@@ -44,10 +44,12 @@ namespace StarlightCabaret
         ConnectionHandler keepAlive;
         NativeCabaretVoice voice;
         bool previousBackground,backgroundOwned;
-        bool requested,active,viewing,returning,protectSaves,choosing;
-        readonly Dictionary<string,RoomInfo> rooms=new Dictionary<string,RoomInfo>();
-        Vector2 roomScroll;
-        CabaretJoinButton checkingButton;
+        bool requested,active,viewing,returning,protectSaves;
+        // (2.30) No room list: the server's rooms in its own order, the first open one with places is entered (PickRoom).
+        readonly Dictionary<string,RoomInfo> rooms=new Dictionary<string,RoomInfo>();readonly List<string> roomOrder=new List<string>();
+        readonly HashSet<string> refused=new HashSet<string>();bool picking,repick,joiningPhase;float listBy;
+        (string head,string why)? failure;
+        CabaretJoinButton checkingButton,lastButton;
         readonly List<Button> blockedButtons=new List<Button>();
         readonly List<MenuSelectableElement> blockedOptions=new List<MenuSelectableElement>();
         int generation;
@@ -159,9 +161,12 @@ namespace StarlightCabaret
             const string serverMapHash="2e0ff1548ec50fe5c9f37847436ee185481b8458abecb6069d05b29e9154f487";
             return hash == visualMapHash || hash == charredFirewoodMapHash || hash == valleyRoofMapHash || hash == noelExpressMapHash ? serverMapHash : hash;
         }
-        void Begin(CabaretJoinButton button)
+        void Begin(CabaretJoinButton button)=>BeginJoin(button,false);
+        /// again: the join window's Retry (the button is still under the closing pop-up, so it is not asked whether it is interactable).
+        void BeginJoin(CabaretJoinButton button,bool again)
         {
-            if (requested || !button.Control.IsInteractable() || !SemiFunc.IsMainMenu() || !enabledSetting.Value) return;
+            if (requested || !button || (!again && !button.Control.IsInteractable()) || !SemiFunc.IsMainMenu() || !enabledSetting.Value) return;
+            lastButton=button;failure=null;
             var chosen=CabaretServerConfig.Resolve(out var problem);
             if(chosen==null){CabaretServerConfig.Explain(problem);return;}
             server=chosen;var host=chosen.Host;
@@ -169,7 +174,7 @@ namespace StarlightCabaret
             button.PlayChime();
             checkingButton = button;
             checkingButton.SetChecking(true);
-            generation++;ResetFrame();inputCredit=2;creditAt=Time.unscaledTimeAsDouble;choosing=false;rooms.Clear();requested=true;hitsKnown=false;hitsSeen=0;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;sprintPresentationUntil=0;prediction.Reset();predictionSupported=false;predictionFrozen=false;crouchToggle=false;deadline=Time.unscaledTime+20;
+            generation++;ResetFrame();inputCredit=2;creditAt=Time.unscaledTimeAsDouble;picking=repick=joiningPhase=false;rooms.Clear();roomOrder.Clear();refused.Clear();requested=true;hitsKnown=false;hitsSeen=0;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;sprintPresentationUntil=0;prediction.Reset();predictionSupported=false;predictionFrozen=false;crouchToggle=false;deadline=Time.unscaledTime+20;
             mapHash=GetNativeMapHash();
             client=new LoadBalancingClient(ConnectionProtocol.Udp);client.AddCallbackTarget(this);
             previousBackground=Application.runInBackground;backgroundOwned=true;Application.runInBackground=true;
@@ -190,8 +195,8 @@ namespace StarlightCabaret
             // Only what has come: what goes, goes at the end of the frame (LateUpdate).
             if(client!=null)while(client.LoadBalancingPeer.DispatchIncomingCommands()){}
             if(client!=null)PlayerList.Tick(client.LoadBalancingPeer.RoundTripTime);
-            if(passwordRetry.HasValue&&!RoomPasswordPrompt.IsOpen&&RoomPasswordPrompt.Settled&&!returning){var r=passwordRetry.Value;passwordRetry=null;AskPassword(r.room,r.code,r.message);}
-            if(requested&&!active&&!choosing&&!RoomPasswordPrompt.IsOpen&&!passwordRetry.HasValue&&Time.unscaledTime>deadline){Fail(CabaretServerConfig.NoAnswer(server));return;}
+            JoinWindow();
+            if(requested&&!active&&!PasswordPending&&Time.unscaledTime>deadline){Fail(CabaretServerConfig.NoAnswer(server),L.T("Сервер не отвечает"));return;}
             if(!Active)return;
             float quiet=Time.unscaledTime-received;
             if(quiet>QuietGiveUp){Fail("Native world state stopped arriving");return;}
@@ -557,10 +562,15 @@ namespace StarlightCabaret
             viewing=true;status=L.T("Загрузка мира…");SceneManager.LoadSceneAsync("Reload");
         }
         internal static bool LeaveRequested(){if(!Instance||!Instance.requested)return false;Instance.StartCoroutine(Instance.Leave(null));return true;}
-        void Fail(string error){if(returning)return;status=error;Debug.LogWarning("[Native Cabaret] "+error);StartCoroutine(Leave(error));}
-        IEnumerator Leave(string error)
+        /// head: the join window's headline for a failure before the hall (null: «could not get in»).
+        void Fail(string error,string head=null){if(returning)return;status=error;Debug.LogWarning("[Native Cabaret] "+error);StartCoroutine(Leave(error,head));}
+        IEnumerator Leave(string error,string head=null)
         {
-            if(returning)yield break;NativePresence.Clear();returning=true;passwordRetry=null;passwordEnter=null;joinPassword=null;joinRoom=null;RoomPasswordPrompt.CloseIfOpen();foreach(var b in blockedButtons)if(b)b.interactable=true;blockedButtons.Clear();foreach(var e in blockedOptions)if(e)e.interactable=true;blockedOptions.Clear();generation++;active=false;requested=false;viewing=false;choosing=false;rooms.Clear();
+            if(returning)yield break;
+            // (2.30) Not yet past the main menu: nothing to reload; the join window says why and offers Retry.
+            bool inMenu=!viewing&&SemiFunc.IsMainMenu();
+            if(inMenu&&error!=null)failure=(head??L.T("Не удалось войти"),error);else CabaretJoinOverlay.CloseIfOpen();
+            NativePresence.Clear();returning=true;passwordRetry=null;passwordEnter=null;joinPassword=null;joinRoom=null;RoomPasswordPrompt.CloseIfOpen();foreach(var b in blockedButtons)if(b)b.interactable=true;blockedButtons.Clear();foreach(var e in blockedOptions)if(e)e.interactable=true;blockedOptions.Clear();generation++;active=false;requested=false;viewing=false;picking=repick=joiningPhase=false;rooms.Clear();roomOrder.Clear();
             if (checkingButton) checkingButton.SetChecking(false);
             checkingButton = null;
             if(voice){voice.Close();voice=null;}
@@ -574,21 +584,76 @@ namespace StarlightCabaret
             if(StatsManager.instance&&oldSave!=null)AccessTools.Field(typeof(StatsManager),"saveFileCurrent").SetValue(StatsManager.instance,oldSave);
             yield return null;
             if(closing!=null){closing.RemoveCallbackTarget(this);closing.Disconnect();closing.Service();closing.LoadBalancingPeer.StopThread();}
+            if(inMenu)yield break;
             if(RunManager.instance){GameManager.instance.SetGameMode(0);RunManager.instance.levelCurrent=RunManager.instance.levelMainMenu;if(error!=null)MenuManager.instance.PagePopUpScheduled(server?.Name??"Event server",Color.red,error,"OK",false);SceneManager.LoadSceneAsync("Reload");}
         }
         void OnApplicationQuit(){returning=true;if(keepAlive)keepAlive.StopFallbackSendAckThread();client?.Disconnect();client?.Service();}
         void OnGUI(){if(!requested||!enabledSetting.Value)return;
-            if(choosing){float width=Mathf.Min(500,Screen.width-32),height=Mathf.Min(420,Screen.height-32);GUILayout.BeginArea(new Rect((Screen.width-width)/2,(Screen.height-height)/2,width,height),GUI.skin.box);GUILayout.Label(L.T("Сервер событий • выберите комнату"));roomScroll=GUILayout.BeginScrollView(roomScroll);foreach(var room in rooms.Values.OrderBy(r=>r.Name)){int places=room.MaxPlayers>0?room.MaxPlayers:60;GUI.enabled=room.IsOpen&&room.PlayerCount<places;if(GUILayout.Button(room.Name+(Locked(room.Name)?"   ["+RoomPasswordPrompt.T(L.T("пароль"),"password")+"]":"")+"   "+room.PlayerCount+"/"+places,GUILayout.Height(42)))JoinNativeRoom(room.Name);}GUI.enabled=true;if(rooms.Count==0)GUILayout.Label(L.T("Открытых комнат нет. Вход открывает администратор."));GUILayout.EndScrollView();if(GUILayout.Button(L.T("Назад"),GUILayout.Height(36)))StartCoroutine(Leave(null));GUILayout.EndArea();return;}
-            // Only while it is getting in: once in the room this box stood over the game's own top left all evening (the
-            // players and their count are on the pause menu's «Игроки» page).
-            if(!Active)GUI.Box(new Rect(12,12,Mathf.Min(Screen.width-24,580),48),L.T("СЕРВЕР СОБЫТИЙ")+(server!=null?" · "+server.Name:"")+" • "+status);
+            // Only while the world loads (before that the join window speaks): once in the room this box stood over the game's
+            // own top left all evening (the players and their count are on the pause menu's «Игроки» page).
+            if(!Active&&viewing)GUI.Box(new Rect(12,12,Mathf.Min(Screen.width-24,580),48),L.T("СЕРВЕР СОБЫТИЙ")+(server!=null?" · "+server.Name:"")+" • "+status);
         }
         public void OnConnected(){}
         public void OnConnectedToMaster()
         {
             // Back from a GameServer refusal (Photon returns to the master by itself): a typed password goes straight in.
             if(passwordEnter.HasValue){var e=passwordEnter.Value;passwordEnter=null;EnterRoom(e.room,e.password,e.keep);return;}
-            status=L.T("Загрузка списка комнат…");choosing=!PasswordPending;if(!client.OpJoinLobby(TypedLobby.Default))Fail("Could not load native room list");
+            // (2.30) Into the lobby only to read which rooms are open; the first one with places is entered by itself (PickRoom).
+            // Back here after a GameServer refusal (full, closed): the list is read afresh, the refused rooms are skipped.
+            status=L.T("Входим в зал…");joiningPhase=true;CabaretJoinOverlay.Joining();rooms.Clear();roomOrder.Clear();repick=false;
+            picking=!PasswordPending;listBy=Time.unscaledTime+ListWait;if(!client.OpJoinLobby(TypedLobby.Default))Fail("Could not load native room list");
+        }
+        /// How long the lobby may take to send its room list; an empty server may send none at all.
+        const float ListWait=3f;
+        static bool HasPlaces(RoomInfo r)=>r.IsOpen&&(r.MaxPlayers==0||r.PlayerCount<r.MaxPlayers);
+        /// The first room that is open and not full, in the server's order; the config's [Native server] Room first if it is.
+        void PickRoom()
+        {
+            picking=false;repick=false;
+            string chosen=null;
+            if(!string.IsNullOrWhiteSpace(server?.Room)&&!refused.Contains(server.Room)&&rooms.TryGetValue(server.Room,out var own)&&HasPlaces(own))chosen=own.Name;
+            if(chosen==null)foreach(var name in roomOrder)if(!refused.Contains(name)&&HasPlaces(rooms[name])){chosen=name;break;}
+            if(chosen==null)
+            {
+                bool anyOpen=roomOrder.Any(n=>rooms[n].IsOpen);
+                Debug.Log("[Native Cabaret] no room to enter: "+roomOrder.Count+" listed, "+(anyOpen?"all open ones full":"none open")+", "+refused.Count+" refused");
+                Fail(anyOpen||refused.Count>0?L.T("Все места в зале заняты."):L.T("Зал ещё не открыт — вход открывает администратор."),L.T("Мест нет — попробуйте позже"));
+                return;
+            }
+            Debug.Log("[Native Cabaret] entering room «"+chosen+"» ("+roomOrder.Count+" listed)");
+            JoinNativeRoom(chosen);
+        }
+        /// The join window, the password window and a failure take turns on the one pop-up (each waits for the last to go).
+        void JoinWindow()
+        {
+            bool settled=RoomPasswordPrompt.Settled&&CabaretJoinOverlay.Settled;
+            if(passwordRetry.HasValue&&!RoomPasswordPrompt.IsOpen&&!returning)
+            {
+                CabaretJoinOverlay.CloseIfOpen();
+                if(settled&&CabaretJoinOverlay.Settled){var r=passwordRetry.Value;passwordRetry=null;AskPassword(r.room,r.code,r.message);}
+                return;
+            }
+            if(requested&&(active||viewing)){CabaretJoinOverlay.CloseIfOpen();return;}
+            if(requested&&!returning&&!PasswordPending&&!CabaretJoinOverlay.IsOpen&&settled)
+            {
+                CabaretJoinOverlay.Open(server?.Name??"",server?.Address??"",()=>{if(requested&&!returning)StartCoroutine(Leave(null));});
+                if(joiningPhase)CabaretJoinOverlay.Joining();
+            }
+            if(failure.HasValue&&!requested&&settled&&!RoomPasswordPrompt.IsOpen&&SemiFunc.IsMainMenu())
+            {
+                var f=failure.Value;failure=null;
+                if(!CabaretJoinOverlay.IsOpen)CabaretJoinOverlay.Open(server?.Name??"",server?.Address??"",null);
+                CabaretJoinOverlay.Error(f.head,f.why,()=>StartCoroutine(Again()),null);
+            }
+            if(requested&&picking&&client!=null&&Time.unscaledTime>listBy)PickRoom();
+            if(requested&&repick&&client!=null&&client.State==ClientState.JoinedLobby)PickRoom();
+        }
+        /// Retry: once the window has gone, the same button again.
+        IEnumerator Again()
+        {
+            float until=Time.unscaledTime+3;
+            while(!(RoomPasswordPrompt.Settled&&CabaretJoinOverlay.Settled)&&Time.unscaledTime<until)yield return null;
+            if(lastButton&&!requested)BeginJoin(lastButton,true);
         }
         // ---- room passwords (RoomPassword.cs): asked only for a room the server marks native_locked, or that refused us
         (string room,short code,string message)? passwordRetry;(string room,string password,bool keep)? passwordEnter;string joinRoom,joinPassword;bool joinKeep;
@@ -601,11 +666,12 @@ namespace StarlightCabaret
         {
             if(!Locked(name)){EnterRoom(name,null,false);return;}
             var kept=RoomPasswords.Recall(ServerKey,name);
-            if(kept!=null)EnterRoom(name,kept,true);else AskPassword(name,0,null);
+            // No list behind it: the password window comes straight up once the join window has gone (JoinWindow).
+            if(kept!=null)EnterRoom(name,kept,true);else{passwordRetry=(name,0,null);status=L.T("Пароль комнаты…");}
         }
         void AskPassword(string name,short code,string message)
         {
-            choosing=false;status=L.T("Пароль комнаты…");var kept=RoomPasswords.Recall(ServerKey,name);
+            status=L.T("Пароль комнаты…");var kept=RoomPasswords.Recall(ServerKey,name);
             RoomPasswordPrompt.Open(name,server!=null?(string.IsNullOrEmpty(server.Name)?server.Address:server.Name):"",RoomPasswords.Reason(code,message),code==RoomPasswords.Wrong||code==RoomPasswords.Throttled,
                 code==RoomPasswords.Wrong?"":kept,kept!=null,
                 (password,keep)=>{if(client==null||returning)return;
@@ -615,7 +681,7 @@ namespace StarlightCabaret
         }
         void EnterRoom(string name,string password,bool keep)
         {
-            choosing=false;deadline=Time.unscaledTime+20;status=L.T("Вход в комнату…");joinRoom=name;joinPassword=password;joinKeep=keep;
+            picking=false;deadline=Time.unscaledTime+20;status=L.T("Входим в зал…");joinRoom=name;joinPassword=password;joinKeep=keep;
             var props=new Props{{(byte)255,client.NickName}};
             // Photon sends the local player's own properties with JoinGame on the GameServer: the password rides there, once.
             client.LocalPlayer.CustomProperties.Remove(RoomPasswords.Key);
@@ -625,7 +691,15 @@ namespace StarlightCabaret
         public void OnJoinedLobby(){}
         public void OnLeftLobby(){}
         public void OnLobbyStatisticsUpdate(List<TypedLobbyInfo> stats){}
-        public void OnRoomListUpdate(List<RoomInfo> updates){foreach(var room in updates){if(room.RemovedFromList)rooms.Remove(room.Name);else if(room.CustomProperties["native_protocol"] is int p&&p==1)rooms[room.Name]=room;}if(choosing&&!string.IsNullOrWhiteSpace(server?.Room)&&rooms.TryGetValue(server.Room,out var preferred)&&preferred.IsOpen)JoinNativeRoom(preferred.Name);}
+        public void OnRoomListUpdate(List<RoomInfo> updates)
+        {
+            foreach(var room in updates)
+            {
+                if(room.RemovedFromList){rooms.Remove(room.Name);roomOrder.Remove(room.Name);}
+                else if(room.CustomProperties["native_protocol"] is int p&&p==1){if(!rooms.ContainsKey(room.Name))roomOrder.Add(room.Name);rooms[room.Name]=room;}
+            }
+            if(picking)PickRoom();
+        }
 
         public void OnJoinedRoom()
         {
@@ -813,12 +887,19 @@ namespace StarlightCabaret
             client.CurrentRoom.CustomProperties["StarlightCabaret.loop.motion"]=new[]{BitConverter.ToInt32(frame,20),BitConverter.ToInt32(frame,24),BitConverter.ToInt32(frame,28),BitConverter.ToInt32(frame,32)};
             if(tick>serverTick)received=Time.unscaledTime;serverTick=tick;
         }
-        public void OnDisconnected(DisconnectCause cause){if(requested&&!returning)Fail(PlayerList.KickMessage(!active)??(active?null:CabaretServerConfig.Unreachable(cause,server))??"Native transport disconnected: "+cause);}
+        public void OnDisconnected(DisconnectCause cause)
+        {
+            if(!requested||returning)return;
+            var kicked=PlayerList.KickMessage(!active);var unreachable=kicked!=null||active?null:CabaretServerConfig.Unreachable(cause,server);
+            Fail(kicked??unreachable??"Native transport disconnected: "+cause,unreachable==null?null:cause==DisconnectCause.DnsExceptionOnConnect?L.T("Сервер не найден"):L.T("Сервер не отвечает"));
+        }
         public void OnJoinRoomFailed(short code,string error)
         {
             client?.LocalPlayer.CustomProperties.Remove(RoomPasswords.Key);
             // A password room: ask (again) once Photon is back at the master, instead of leaving. Not from inside this callback.
             if(RoomPasswords.IsRefusal(code)&&joinRoom!=null){passwordRetry=(joinRoom,code,error);status=L.T("Пароль комнаты…");return;}
+            // Filled or closed since the list was read: the next one (PickRoom, once Photon is back in the lobby).
+            if((code==ErrorCode.GameFull||code==ErrorCode.GameClosed||code==ErrorCode.GameDoesNotExist)&&joinRoom!=null){Debug.Log("[Native Cabaret] room «"+joinRoom+"» refused ("+code+"): "+error);refused.Add(joinRoom);joinRoom=null;repick=true;deadline=Time.unscaledTime+20;return;}
             Fail("Native join failed: "+error);
         }
         public void OnCreateRoomFailed(short code,string error)=>Fail(error);
