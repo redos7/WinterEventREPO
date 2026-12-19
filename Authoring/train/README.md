@@ -12,7 +12,7 @@ The rideable train uses one coach in a hosted game and five on the Event Server.
 
 ## Frost Line path
 
-The 368 points cover 283.486 m. The locomotive stops at 0 m and 25.60 m. The first coach stays 5.30 m behind it so the seats line up with both platforms. Each subsequent coach follows at 5.50 m intervals. Deploy the client and Event Server together because both calculate the carriage positions from the locomotive's distance.
+The 368 points cover 283.486 m. The locomotive stops at 0 m and 25.60 m. The first coach stays 5.30 m behind it so the seats line up with both platforms. Subsequent coaches are 5.65 m apart. This leaves room for a player between the inside corners of the decks on bends. Deploy the client and Event Server together because both calculate the carriage positions from the locomotive's distance.
 
 Each coach spans the points 1.52 m ahead of and behind its centre along the rail. The Event Server keeps the floor level at the centreline height. Hosted coaches pitch with the grade. The wheels steer separately on the two rails. The rear carriage, its passengers and loose cargo all use the same spacing.
 
@@ -54,7 +54,7 @@ For the regression check, measure each 20 ms physics step in addition to the tot
 
 ## Reproduce
 
-Run `python3 -B Authoring/verify_train.py` at the repository root. It compares the authoring points, shipped rail mesh and server path, then samples the rails, platforms, fixed boxes and overhead bells at intervals of at most 5 cm. The server test `train_coach_canopies_clear_one_another_for_a_full_lap` checks neighbouring roofs every 2 cm.
+Run `python3 -B Authoring/verify_train.py` at the repository root. It compares the authoring points, shipped rail mesh and server path, then samples the rails, platforms, fixed boxes and overhead bells at intervals of at most 5 cm. The server test `train_coach_canopies_clear_one_another_for_a_full_lap` checks the gap between adjacent roofs and the 44 cm minimum clearance between decks every 2 cm.
 
 1. From `Server`, run `cargo test --release --locked --offline --no-fail-fast` and `cargo test --release --locked --offline --lib -- --ignored` with the project's Rust dependencies available.
 2. Use a separate offline R.E.P.O. installation with BepInEx and the Cabaret plugin under test. From the repository root run `dotnet build Authoring/train/TrainCheck.csproj -c Release -p:GameRoot=/path/to/REPO`.

@@ -275,7 +275,7 @@ public sealed class TrainCheck : BaseUnityPlugin
                 for(int c=0;c<5;c++)
                 {
                     var car=decks(c);
-                    float s=start-5.3f-c*5.5f;
+                    float s=start-5.3f-c*5.65f;
                     var front=at(s+1.52f);var rear=at(s-1.52f);
                     var expected=(front+rear)*.5f;expected.y=at(s).y;
                     Require(car.gameObject.activeInHierarchy && Vector3.Distance(car.position,root.transform.TransformPoint(expected))<.002f,"wrong car "+c+" at "+start);

@@ -130,8 +130,8 @@ pub fn timetable_every() -> u64 {
 /// seats the teams that wait their turn.
 pub const TRAIN_CARS: usize = 5;
 pub const BERTH_COUNT: usize = TRAIN_CARS * 4;
-/// Distance along the track between coaches, allowing the canopies to clear on the Frost Halt bend.
-pub const CAR_SPACING: f32 = 5.5;
+/// Leave room for a player between the inside deck corners, even on the Frost Halt bend.
+pub const CAR_SPACING: f32 = 5.65;
 pub(crate) const BERTHS: [[f32; 3]; 4] = [
     [-0.48, 1.25, -1.03],
     [-0.48, 1.25, 1.03],

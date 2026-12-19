@@ -19,7 +19,7 @@ namespace StarlightCabaret
         const float Wheelbase=5.30f;
         // On the Event Server the train has five carriages (twenty places): the first is boarded from the platform,
         // the host seats waiting quest teams in the rest. Player-hosted visits keep the single carriage.
-        const int Cars=5;const float CarSpacing=5.5f;
+        const int Cars=5;const float CarSpacing=5.65f;
         readonly Rigidbody[] trailing=new Rigidbody[Cars-1];
         readonly GameObject firstCar;readonly Transform venue;
         readonly Transform music;
