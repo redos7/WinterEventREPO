@@ -147,7 +147,7 @@ namespace StarlightCabaret
                 var c = new GameObject(name + " collision"); c.transform.SetParent(site.Root.transform, false); c.layer = gameObject.layer;
                 var collider = c.AddComponent<MeshCollider>(); collider.sharedMesh = solid;
                 if (site.Id == "owlpost" || site.Id == "boiler" || site.Id == "rooftops") CabaretGround.Mark(collider, transform, global::Materials.Type.Wood);
-                if ((bool?)m["snow"] == true) CabaretGround.Mark(collider, transform, global::Materials.Type.Snow);
+                if ((bool?)m["snow"] == true) Grounds.RegisterSnow(collider, transform);
             }
             // The floor boards, the loft and the bench sound of wood underfoot (VenueModel stood their boxes).
             foreach (var label in new[] { "floor", "loft", "bench", "watch", "south turn", "east turn" })

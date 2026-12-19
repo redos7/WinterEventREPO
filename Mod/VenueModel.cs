@@ -67,12 +67,15 @@ namespace StarlightCabaret
             return false;
         }
         // Snow one can pack a snowball on, as the server has it: rectangles seen from above, each with the height of its top,
-        // and over them the drifts, the embankment and the gallery's deck (Grounds), at whatever height they stand.
+        // and over them the snow meshes registered by Grounds and Places.
         readonly List<(Vector2 min,Vector2 max,float top)> snow = new List<(Vector2,Vector2,float)>();
-        public bool Snowy(Vector3 feet)
+        public bool Snowy(Vector3 feet) => SnowAt(feet, false);
+        internal bool SnowAt(Vector3 feet, bool packing)
         {
             if(snow.Count==0||!Root)return false;var p=Root.transform.InverseTransformPoint(feet);
-            foreach(var field in snow)if(p.x>=field.min.x&&p.x<=field.max.x&&p.z>=field.min.y&&p.z<=field.max.y&&(Mathf.Abs(p.y-field.top)<.2f||Grounds.OnDrift(feet)))return !Icy(feet+Vector3.up*.05f);
+            foreach(var field in snow)
+                if(p.x>=field.min.x&&p.x<=field.max.x&&p.z>=field.min.y&&p.z<=field.max.y
+                   &&(Mathf.Abs(p.y-field.top)<.14f||Grounds.OnDrift(feet,packing)))return !Icy(feet);
             return false;
         }
         // The estate's snowmen as one solid block each: what a server from before 2.17 has them as. A server that builds
@@ -273,34 +276,6 @@ namespace StarlightCabaret
         {
             var go=new GameObject(name);go.transform.SetParent(Root.transform,false);return go;
         }
-        // The GLB also contains individual decorative drifts with buried skirts.
-        // Remove the entire connected drift across a stairwell, including the split
-        // vertices on its flat-shaded edges, without cutting the neighbouring banks.
-        static void ClearStairwells(Mesh banks, JArray cuts)
-        {
-            var v = banks.vertices;
-            var triangles = banks.triangles;
-            var buried = new HashSet<Vector3>();
-            foreach (var cut in cuts)
-            {
-                float x0=(float)cut[0], z0=(float)cut[1], x1=(float)cut[2], z1=(float)cut[3];
-                foreach (var q in v)
-                    if (q.x>=x0 && q.x<=x1 && q.z>=z0 && q.z<=z1) buried.Add(q);
-            }
-            int count;
-            do
-            {
-                count = buried.Count;
-                for (int i=0; i<triangles.Length; i+=3)
-                {
-                    var a=v[triangles[i]]; var b=v[triangles[i+1]]; var c=v[triangles[i+2]];
-                    if (!buried.Contains(a) && !buried.Contains(b) && !buried.Contains(c)) continue;
-                    buried.Add(a); buried.Add(b); buried.Add(c);
-                }
-            } while (count != buried.Count);
-            banks.SetTriangles(triangles.Where(i => !buried.Contains(v[i])).ToArray(), 0, false);
-        }
-
         void BuildRoom()
         {
             var extra=doc["scenes"][0]["extras"];Exit=V(extra["exit"]);Mic=V(extra["microphone"]);
@@ -358,17 +333,27 @@ namespace StarlightCabaret
             JObject beyond;
             using(var more=typeof(VenueModel).Assembly.GetManifestResourceStream("VenueExtras.json"))
             using(var reader=new StreamReader(more)) beyond=JObject.Parse(reader.ReadToEnd());
+            // Open the campfire trail before Grounds cooks the same mesh for collision.
+            if(beyond["railCut"] is JObject crossing)
+            {
+                var trestle=meshes[(int)crossing["mesh"]];
+                int slot=(int)crossing["slot"];
+                var indices=new List<int>(trestle.GetTriangles(slot));
+                indices.RemoveRange((int)crossing["start"],(int)crossing["count"]);
+                trestle.SetTriangles(indices,slot,false);
+            }
             foreach(var n in doc["nodes"])
             {
                 string name=(string)n["name"];
                 if(name=="Toasting fork")continue; // Legacy fixed skewer. Purchased food now travels with its owner.
+                // Grounds draws the same drift mesh the server collides with. The GLB's
+                // earlier decorative mounds would cover players and the stair openings.
+                if(name=="20 | Wind-carved snowbanks")continue;
                 var go=Child(name);
                 go.transform.localPosition=FromGltf(V(n["translation"]));
                 if (n["mesh"]!=null)
                 {
                     int i=(int)n["mesh"];var q=n["rotation"];go.transform.localRotation=new Quaternion(-(float)q[0],-(float)q[1],(float)q[2],(float)q[3]);
-                    if (name=="20 | Wind-carved snowbanks" && beyond["cuts"] is JArray cuts)
-                        ClearStairwells(meshes[i], cuts);
                     // Fit both copies of each seam before cooking the deck collider.
                     if(name=="Frostline road deck" && beyond["deck"] is JArray edits)
                     {

@@ -43,7 +43,7 @@ namespace StarlightCabaret
         internal static readonly List<(Light light, Vector3 at, float level)> LineLights = new List<(Light, Vector3, float)>();
         internal static int RangeTriangles { get; private set; }
         internal static int TerrainTriangles { get; private set; }
-        // The snow one can pack a snowball on besides the flat fields: the drifts, the embankment, the gallery's deck.
+        // Snow meshes registered by the grounds and the landmarks.
         static readonly List<Collider> snowSurfaces = new List<Collider>();
 
         void Awake()
@@ -174,7 +174,7 @@ namespace StarlightCabaret
                 if ((bool?)part["collide"] != true) continue;
                 var solid = new GameObject(name + " collision"); solid.transform.SetParent(transform, false); solid.layer = go.layer;
                 var collider = solid.AddComponent<MeshCollider>(); collider.sharedMesh = mesh; owned.Add(solid);
-                if ((bool?)part["snow"] == true) { CabaretGround.Mark(collider, transform, Materials.Type.Snow); snowSurfaces.Add(collider); }
+                if ((bool?)part["snow"] == true) RegisterSnow(collider, transform);
             }
         }
         // The top of the ground under a point of the world (2.25, for footprints and whatever else lies on the snow): the
@@ -191,12 +191,28 @@ namespace StarlightCabaret
             return hit && best > flat;
         }
         static Grounds Instance; Vector4 snowMask = new Vector4(-46, -70, 49, 33); Vector3[] crests;
-        // Whether feet stand on the snow of a drift, the embankment or the gallery (the flat fields are VenueModel's).
-        internal static bool OnDrift(Vector3 feet)
+        internal static void RegisterSnow(Collider collider, Transform root)
         {
-            var down = new Ray(feet + Vector3.up * .4f, Vector3.down);
-            foreach (var c in snowSurfaces) if (c && c.enabled && c.Raycast(down, out var hit, .8f) && Mathf.Abs(hit.point.y - feet.y) < .2f) return true;
-            return false;
+            CabaretGround.Mark(collider, root, Materials.Type.Snow);
+            snowSurfaces.Add(collider);
+        }
+        // Whether feet stand on a snow mesh (the flat fields are VenueModel's).
+        internal static bool OnDrift(Vector3 feet, bool packing)
+        {
+            if (!packing)
+            {
+                var down = new Ray(feet + Vector3.up * .4f, Vector3.down);
+                foreach (var c in snowSurfaces) if (c && c.enabled && c.Raycast(down, out var hit, .8f) && Mathf.Abs(hit.point.y - feet.y) < .2f) return true;
+                return false;
+            }
+            // A player's rounded foot can touch a steep bank well uphill of its centre.
+            // Use the first surface so a drift under the apron cannot count as snow.
+            const float radius = .2f;
+            return Physics.Raycast(feet + Vector3.up * radius, Vector3.down, out var support, .8f,
+                                               Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                && snowSurfaces.Contains(support.collider)
+                // Project the gap onto the normal, using the same 15 cm ball as Footing.
+                && support.normal.y > 0 && Mathf.Abs(support.distance - radius) * support.normal.y <= .15f;
         }
 
         // ---- the range
@@ -294,17 +310,11 @@ namespace StarlightCabaret
             for (int i = 0; i < Around; i++)
             {
                 float a = i * Mathf.PI * 2 / Around, b = (i + 1) * Mathf.PI * 2 / Around;
-                // Ice: dark in the middle, where it is swept; duller toward the shore, where the snow drifts over it. Its
-                // rim keeps the glaze (Ice blue's glazed copy, VenueModel) all the way to the shore, where the ice ends.
+                // The raised shore is baked into Grounds drifts. End the glaze at
+                // the same outline as the ice region in Server/export_map.py.
                 shape.Tri("Deep glacial ice", centre, At(b, Swept(b), y), At(a, Swept(a), y));
                 shape.Quad("Frost ridge", At(a, Swept(a), y), At(b, Swept(b), y), At(b, Frosted(b), y), At(a, Frosted(a), y));
-                shape.Quad(palette.ContainsKey("Ice blue glaze") ? "Ice blue glaze" : "Ice blue", At(a, Frosted(a), y), At(b, Frosted(b), y), At(b, 1f, y), At(a, 1f, y));
-                // The bank: snow shovelled off the ice into two rows of heaps, no two alike.
-                float ia = .11f + .24f * Turned(a, 17, 6.1f), ib = .11f + .24f * Turned(b, 17, 6.1f), oa = .08f + .34f * Turned(a, 11, 9.4f), ob = .08f + .34f * Turned(b, 11, 9.4f);
-                float wa = 1.25f + .10f * Turned(a, 6, 2.7f), wb = 1.25f + .10f * Turned(b, 6, 2.7f);
-                shape.Quad("Fresh snow", At(a, .985f, y - .03f), At(b, .985f, y - .03f), At(b, 1.06f, ground + ib), At(a, 1.06f, ground + ia));
-                shape.Quad("Fresh snow", At(a, 1.06f, ground + ia), At(b, 1.06f, ground + ib), At(b, 1.15f, ground + ob), At(a, 1.15f, ground + oa));
-                shape.Quad("Fresh snow", At(a, 1.15f, ground + oa), At(b, 1.15f, ground + ob), At(b, wb, ground - .02f), At(a, wa, ground - .02f));
+                shape.Quad(palette.ContainsKey("Ice blue glaze") ? "Ice blue glaze" : "Ice blue", At(a, Frosted(a), y), At(b, Frosted(b), y), At(b, .985f, y), At(a, .985f, y));
             }
             // Drifts lying on the ice.
             for (int k = 0; k < 6; k++)
@@ -531,7 +541,11 @@ namespace StarlightCabaret
                     && !tree.name.StartsWith("Frostline birch grove", StringComparison.Ordinal)) continue;
                 var renderer = tree.GetComponent<MeshRenderer>();
                 if (!renderer) continue;
-                SnowTop(tree.position, out float surface);
+                // Match the painted cedar's trunk centre in Server/export_map.py.
+                // Its mesh origin is about two metres away, over the canopy.
+                var trunk = renderer.sharedMaterial && renderer.sharedMaterial.name == "Tripo painted cedar"
+                    ? tree.TransformPoint(new Vector3(-1.25f, 0, -1.68f)) : tree.position;
+                SnowTop(trunk, out float surface);
                 float gap = renderer.bounds.min.y - surface;
                 if (gap > 0) tree.position -= Vector3.up * (gap + .045f);
             }

@@ -49,6 +49,7 @@ def height(grid,x,z):
 # The bank is everything of the terrain one stands on but the drifts (the embankment and the gallery's deck).
 bank=bucket([p for p in terrain['parts'] if p.get('collide') and p['name']!='Grounds drifts'])
 drifts=bucket([p for p in terrain['parts'] if p['name']=='Grounds drifts'])
+place_snow=bucket([m for m in cab['meshes'] if m.get('snow') and m['name'].startswith('Places ')])
 S=.2;GX0,GZ0,GX1,GZ1=-56.,-80.,59.,48.;GW=int((GX1-GX0)/S)+1;GH=int((GZ1-GZ0)/S)+1
 INF=1e9;dist=[INF]*(GW*GH);lying=[0.]*(GW*GH)
 for j in range(GH):
@@ -92,7 +93,16 @@ for n in doc['nodes']:
     kind=re.match(r'(Winter spruce|Frostline cedar grove|Frostline birch grove)',n.get('name',''))
     if not kind or 'mesh' not in n:continue
     t=n['translation'];x,z=moved.get(n['name'],(t[0],-t[2]))
-    trees.append(dict(node=n['name'],x=x,z=z,r=.41 if kind.group(1)=='Winter spruce' else .3))
+    # Match the actual trunk used by Server/export_map.py. The painted cedar's
+    # origin sits in the canopy, over two metres from the foot.
+    primitive=doc['meshes'][n['mesh']]['primitives'][0]
+    ox=oz=0.;r=.41 if kind.group(1)=='Winter spruce' else .3
+    if doc['materials'][primitive['material']]['name']=='Tripo painted cedar':
+        r=max(r,.36)
+        q=n['rotation'];angle=-2*math.atan2(q[1],q[3])
+        ox=-1.25*math.cos(angle)-1.68*math.sin(angle)
+        oz=1.25*math.sin(angle)-1.68*math.cos(angle)
+    trees.append(dict(node=n['name'],x=x+ox,z=z+oz,ox=ox,oz=oz,r=r))
 for t in layout['trees']:trees.append(dict(tree=t,x=t['at'][0],z=t['at'][1],r=.41))
 # (beyond the walkable ground and two metres more the server has no trunk for a tree, and nothing is built there)
 trees=[t for t in trees if bounds[0]-2<t['x']<bounds[2]+2 and bounds[1]-2<t['z']<bounds[3]+2]
@@ -136,6 +146,7 @@ def why_not(x,z,r,others):
     if foot_d(x,z)<r+FOOT:return 'the bank'
     if track_d(x,z)<5.:return 'the line'
     if drift_h(x,z)>.2:return 'a drift'
+    if height(place_snow,x,z) is not None:return 'a snow-covered place'
     for cx,cz,cr in circles:
         if math.hypot(x-cx,z-cz)<cr+r:return 'a prop'
     for c in boxes:
@@ -154,6 +165,9 @@ for t in buried:
     near=[g for g in groups if any(math.hypot(t['x']-u['x'],t['z']-u['z'])<3.2 for u in g)]
     groups=[g for g in groups if g not in near]+[[t]+[u for g in near for u in g]]
 def split(g):
+    # Moving an entire grove must not preserve overlapping trunks.
+    if any(math.hypot(t['x']-u['x'],t['z']-u['z'])<t['r']+u['r'] for i,t in enumerate(g) for u in g[:i]):
+        return [[t] for t in g]
     if len(g)<=3:return [g]
     a,c=max(((u,v) for u in g for v in g),key=lambda p:math.hypot(p[0]['x']-p[1]['x'],p[0]['z']-p[1]['z']))
     A=[t for t in g if math.hypot(t['x']-a['x'],t['z']-a['z'])<=math.hypot(t['x']-c['x'],t['z']-c['z'])]
@@ -175,14 +189,14 @@ for g in sorted(groups,key=lambda g:(-len(g),min(t['x'] for t in g),min(t['z'] f
     for t,(x,z) in zip(g,spots):
         x,z=round(x,2),round(z,2);report.append((t.get('node') or 'layout spruce',round(t['x'],2),round(t['z'],2),x,z,round(t['over'],2)))
         if 'tree' in t:t['tree']['at']=[x,z]
-        else:moved[t['node']]=[x,z]
+        else:moved[t['node']]=[round(x-t['ox'],2),round(z-t['oz'],2)]
 layout['moved_trees']=[dict(node=k,at=v) for k,v in sorted(moved.items())]
 # (written as the layout is, a value to a line; the apron and the moved trees one to a line, as they are read)
 text=json.dumps(layout,indent=1)
 for key,line in (('raised',lambda v:json.dumps(v)),('moved_trees',lambda v:'[\n'+',\n'.join('  '+json.dumps(m) for m in v)+'\n ]')):
     text=re.sub(r'"%s": \[.*?\n \]'%key,lambda _:'"%s": %s'%(key,line(layout[key])),text,count=1,flags=re.S)
 assert json.loads(text)==layout
-layout_path.write_text(text+'\n')
+if report:layout_path.write_text(text+'\n')
 for name,x0,z0,x1,z1,h in report:print('%-26s (%7.2f,%7.2f) -> (%7.2f,%7.2f)  %.2f m of bank on its trunk, moved %.1f m'%(name,x0,z0,x1,z1,h,math.hypot(x1-x0,z1-z0)))
 print(len(report),'trees off the bank,',lost,'left on it;',len(layout['moved_trees']),'trees of the estate model stand elsewhere')
 

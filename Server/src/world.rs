@@ -830,6 +830,7 @@ pub struct Room {
     pub epoch: u64,
     pub map: Arc<Map>,
     physics: PhysicsWorld,
+    snow_surfaces: Vec<ColliderHandle>,
     /// How many times the movement envelope had to hold a player back since the room was made:
     /// a step longer than ENVELOPE_SPEED allows, and feet higher than ENVELOPE_RISE above their footing.
     pub envelope_trips: [u64; 2],
@@ -902,8 +903,9 @@ impl Room {
                     .build(),
             );
         }
+        let mut snow_surfaces = Vec::new();
         for mesh in &map.meshes {
-            physics.colliders.insert(
+            let handle = physics.colliders.insert(
                 ColliderBuilder::trimesh(
                     mesh.vertices.iter().map(|p| map.point(*p)).collect(),
                     mesh.triangles.clone(),
@@ -912,6 +914,9 @@ impl Room {
                 .friction(0.7)
                 .build(),
             );
+            if mesh.snow {
+                snow_surfaces.push(handle);
+            }
         }
         let gate_body = physics.bodies.insert(
             RigidBodyBuilder::kinematic_position_based()
@@ -1006,6 +1011,7 @@ impl Room {
             epoch,
             map,
             physics,
+            snow_surfaces,
             envelope_trips: [0; 2],
             #[cfg(test)]
             envelope_shove: None,
@@ -3312,6 +3318,43 @@ include!("karaoke.rs");
 #[cfg(test)]
 mod grounds_survey {
     use super::*;
+
+    // A ray on either side of a ledge can find a valid floor even when a
+    // walking capsule stops short. Cross each open yard edge and both trails.
+    #[test]
+    fn yard_pond_and_campfire_approaches_need_no_jump() {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let mut room = Room::new("approaches".into(), map.clone(), 1).unwrap();
+        room.open = true;
+        room.join(1, "walker".into()).unwrap();
+        let body = room.players[&1].body;
+        let mut seq = 0;
+        for (start, direction, ticks, distance) in [
+            ([25., -0.24, -12.4], [0., -1.], 100, 2.),
+            ([35.1, -0.31, -15.], [-1., 0.], 100, 2.),
+            ([35.1, -0.31, -50.], [-1., 0.], 100, 2.),
+            ([25., 0.15, -54.6], [0., 1.], 100, 2.),
+            ([2., -0.31, -42.6], [0., -1.], 62, 2.2),
+            ([-3.5, 2.3, 15.], [-0.39546, 0.91848], 201, 7.),
+        ] {
+            let player = room.players.get_mut(&1).unwrap();
+            player.footing = None;
+            player.motor = Default::default();
+            let from = map.point(start);
+            room.physics.bodies[body].set_translation(from + Vector::Y, true);
+            room.physics.bodies[body].set_linvel(Vector::ZERO, true);
+            for t in -50..ticks {
+                seq += 1;
+                let direction = if t < 0 { [0., 0.] } else { direction };
+                room.input(1, Input { seq, direction, ..Default::default() }).unwrap();
+                room.step();
+            }
+            let delta = room.physics.bodies[body].translation() - from;
+            let along = delta.x * direction[0] + delta.z * direction[1];
+            assert!(along >= distance, "walk from {start:?} stopped after {along} m");
+        }
+    }
+
     /// Wherever somebody on foot can get to from the hall, there is something to stand on. (Before the
     /// inner snowfield was added to the map there were 864 places to step off into nothing: the gardens
     /// beside the hall, west of the courtyard and south of the station.) Run with --nocapture for the plan.
