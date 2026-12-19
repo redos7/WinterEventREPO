@@ -18,6 +18,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -82,6 +83,54 @@ class Passwords(unittest.TestCase):
             panel.write_record(path, panel.password_record("x" * 12))
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
             self.assertIsNotNone(panel.read_panel_password(path))
+
+
+class TickHealth(unittest.TestCase):
+    def setUp(self):
+        panel._ticks.clear()
+        self.addCleanup(panel._ticks.clear)
+
+    def test_compact_snapshot_falls_back_without_affecting_full_diagnostics(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(panel, "CONTROL", Path(tmp)):
+            (panel.CONTROL / "state.json").write_text('{"full":true}')
+            compact = panel.CONTROL / "summary.json"
+            self.assertEqual(panel.snapshot(compact=True), {"full": True})
+            compact.write_text('{"small":true}')
+            self.assertEqual(panel.snapshot(compact=True), {"small": True})
+            self.assertEqual(panel.snapshot(), {"full": True})
+            os.utime(compact, (1, 1))
+            self.assertEqual(panel.snapshot(compact=True), {"full": True})
+            compact.write_text("broken")
+            self.assertEqual(panel.snapshot(compact=True), {"full": True})
+
+    def test_legacy_adapter_stops_reporting_old_rate(self):
+        with patch.object(panel.time, "time", side_effect=[0, 2.5, 5, 7.5, 10, 20, 30]):
+            readings = [panel.tick_rate("hall", tick) for tick in (50, 175, 300, 300, 300, 300, 300)]
+        self.assertEqual(readings, [None, 50, 50, 0, 0, 0, 0])
+
+    def test_tick_clock_uses_file_time_and_resets_on_transitions(self):
+        with patch.object(panel.time, "time", return_value=20):
+            self.assertEqual(panel.tick_health("hall", 1, captured_ms=18500, epoch=5), ("sampling", None, 1500))
+            self.assertEqual(panel.tick_health("hall", 51, captured_ms=19500, epoch=5), ("running", 50, 500))
+            self.assertEqual(panel.tick_health("hall", 52, captured_ms=19750, epoch=6), ("sampling", None, 250))
+            self.assertEqual(panel.tick_health("hall", 52, paused=True, epoch=6), ("paused", None, None))
+            self.assertEqual(panel.tick_health("hall", 53, epoch=6), ("sampling", None, 0))
+            self.assertEqual(panel.tick_health("hall", 53, connected=False), ("offline", None, None))
+
+    def test_summary_distinguishes_pause_stall_and_stale_snapshot(self):
+        state = fake_state()
+        state.update(timestamp=19, timestamp_ms=19800)
+        for r in state["rooms"]:
+            r.update(tick_age_ms=2800, native_world={"tick": 1000, "paused_empty": not r["players"]})
+        with patch.object(panel, "snapshot", return_value=state), patch.object(panel, "processes", return_value={}), \
+             patch.object(panel, "binaries", return_value={}), patch.object(panel.time, "time", return_value=20):
+            paused, stalled = panel.summary()["rooms"]
+            self.assertEqual(paused["tick_status"], "paused")
+            self.assertIsNone(paused["tick_rate"])
+            self.assertEqual((stalled["tick_status"], stalled["tick_rate"], stalled["tick_age_ms"]), ("stalled", 0, 3000))
+            state["timestamp_ms"] = 15000
+            state["rooms"][1]["tick_age_ms"] = 0
+            self.assertEqual(panel.summary()["rooms"][1]["tick_age_ms"], 5000)
 
 
 class RateLimits(unittest.TestCase):

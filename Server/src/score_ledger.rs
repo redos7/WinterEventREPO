@@ -85,7 +85,9 @@ struct LedgerPage {
 #[derive(Clone, Debug, Default)]
 pub struct Ledger {
     seq: u64,
-    entries: std::collections::VecDeque<LedgerEntry>,
+    // Immutable once booked. A pending checkpoint can hold references while the room
+    // keeps playing, without copying thousands of names and descriptions on the tick.
+    entries: std::collections::VecDeque<Arc<LedgerEntry>>,
     page: Option<LedgerPage>,
 }
 impl Ledger {
@@ -96,13 +98,16 @@ impl Ledger {
         self.entries.len()
     }
     pub fn entries(&self) -> impl Iterator<Item = &LedgerEntry> {
-        self.entries.iter()
+        self.entries.iter().map(Arc::as_ref)
+    }
+    pub(crate) fn checkpoint(&self) -> Self {
+        Self { seq: self.seq, entries: self.entries.clone(), page: None }
     }
     fn last_total(&self, name: &str) -> Option<i32> {
         self.entries.iter().rev().find(|e| e.name == name).map(|e| e.total)
     }
     pub fn saved(&self) -> SavedLedger {
-        SavedLedger { seq: self.seq, entries: self.entries.iter().cloned().collect() }
+        SavedLedger { seq: self.seq, entries: self.entries().cloned().collect() }
     }
 }
 /// RED_LEDGER_TRACE=1: every booked line in the world's log (stand checks read it).
@@ -159,7 +164,7 @@ impl Room {
         if ledger_trace() {
             eprintln!("LEDGER {} {} {:?} {:+} = {} | {} | {}", entry.seq, entry.kind, entry.name, entry.delta, entry.total, entry.detail, entry.by);
         }
-        l.entries.push_back(entry);
+        l.entries.push_back(Arc::new(entry));
         while l.entries.len() > LEDGER_CAP {
             l.entries.pop_front();
         }
@@ -206,7 +211,7 @@ impl Room {
             entries.dedup_by_key(|e| e.seq);
             let start = entries.len().saturating_sub(LEDGER_CAP);
             self.ledger.seq = saved.seq.max(entries.last().map_or(0, |e| e.seq));
-            self.ledger.entries = entries.into_iter().skip(start).collect();
+            self.ledger.entries = entries.into_iter().skip(start).map(Arc::new).collect();
         }
         let now = self.ledger_points_now();
         let mut names: Vec<String> = now.keys().cloned().collect();
@@ -261,8 +266,16 @@ impl Room {
     /// page asked for, if any (null otherwise: patches never remove a key).
     pub(crate) fn ledger_snapshot(&self) -> Value {
         let l = &self.ledger;
-        let tail: Vec<Value> = l.entries.iter().skip(l.entries.len().saturating_sub(LEDGER_TAIL)).map(LedgerEntry::row).collect();
+        let tail: Vec<Value> = l.entries.iter().skip(l.entries.len().saturating_sub(LEDGER_TAIL)).map(|e| e.row()).collect();
         let page = l.page.as_ref().map_or(Value::Null, |p| json!({"for":p.viewer,"name":p.name,"before":if p.before == u64::MAX { 0 } else { p.before },"rows":p.rows,"more":p.more}));
         json!({"seq":l.seq,"first":l.entries.front().map_or(0, |e| e.seq),"tail":tail,"page":page})
+    }
+
+    /// Consume the page in the same serial request that authorized it. No later
+    /// player can overwrite it or pick it up in a room-wide snapshot.
+    pub(crate) fn take_private_ledger(&mut self) -> Value {
+        let response = self.ledger_snapshot();
+        self.ledger.page = None;
+        response
     }
 }

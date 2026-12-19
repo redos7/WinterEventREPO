@@ -1,5 +1,6 @@
 #pragma once
 #include "native_voice.hpp"
+#include "native_control_files.hpp"
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -14,23 +15,22 @@ class NativeControl {
   std::map<std::string, std::shared_ptr<NativeModule>> rooms;
   Path root = "control";
   Clock::time_point nextSnapshot{};
-  std::map<std::string, Clock::time_point> pending;
-  static void save(const Path &path, const J &value) {
-    auto tmp = path;
-    tmp += ".tmp";
-    {
-      std::ofstream f(tmp);
-      f << value.dump(2);
-      if (!f)
-        throw std::runtime_error("Native control state write failed");
-    }
-    std::filesystem::rename(tmp, path);
-  }
-  void persist() {
-    J definitions = J::array();
+  using Files = NativeControlFiles;
+  Files files{root};
+  std::string pending;
+  Clock::time_point deadline{};
+  struct Progress {
+    uint64_t epoch, tick;
+    bool paused;
+    Clock::time_point at;
+  };
+  std::map<std::string, Progress> progress;
+
+  J definitions() const {
+    J all = J::array();
     for (auto &[name, room] : rooms)
-      definitions.push_back(room->definition());
-    save(root / "rooms.json", definitions);
+      all.push_back(room->definition());
+    return all;
   }
   void add(const J &definition) {
     std::string name = definition.at("room");
@@ -46,10 +46,72 @@ class NativeControl {
                             manager, wire, name,
                             definition.value("requested_open", false)));
   }
-  void complete(const std::string &id, J reply) {
-    if (!pending.erase(id))
-      return;
-    save(root / "outbox" / id, reply);
+  void complete(const std::string &id, J reply, bool persist = false,
+                std::optional<Files::State> listing = {}) {
+    std::optional<Files::Reply> result;
+    if (pending == id) {
+      pending.clear();
+      result.emplace(Files::Reply{id, std::move(reply), std::move(listing)});
+    }
+    // A late world reply can still change the room definitions after a
+    // timeout. Save that result without issuing a second acknowledgement.
+    files.finish(std::move(result), persist ? std::optional<J>(definitions()) : std::nullopt);
+  }
+  void command(Files::Command command) {
+    const auto &id = command.id;
+    const auto &req = command.body;
+    pending = id;
+    deadline = command.received + std::chrono::seconds(4);
+    try {
+      if (Clock::now() >= deadline)
+        throw std::runtime_error("Native command expired");
+      std::string action = req.at("action");
+      if (action == "list") {
+        complete(id, nullptr, false, snapshot());
+        return;
+      }
+      if (action == "create") {
+        add({{"room", req.at("room")}, {"requested_open", false}});
+        complete(id, {{"ok", true}, {"status", "starting-native-world"}}, true);
+        return;
+      }
+      std::string name = req.at("room");
+      auto it = rooms.find(name);
+      if (it == rooms.end())
+        throw std::runtime_error("Room not found");
+      auto current = it->second->snapshot(false);
+      if (req.value("app", "") != current.at("app").get<std::string>() ||
+          req.value("version", "") != current.at("version").get<std::string>())
+        throw std::runtime_error("Wrong native room identity");
+      if (action == "password" || action == "password_clear") {
+        // Keep the previous lock until the replacement is durably stored.
+        if (action == "password")
+          RoomPasswords::instance().set(name, req.at("record"));
+        else
+          RoomPasswords::instance().clear(name);
+        it->second->apply_lock();
+        std::cerr << "NATIVE room password " << (action == "password" ? "set" : "cleared") << " room=" << name << std::endl;
+        complete(id, {{"ok", true}, {"password", action == "password"}});
+        return;
+      }
+      it->second->admin(req, [this, id, name, action](J reply) {
+        bool changed = reply.value("ok", false) &&
+                       (action == "delete" || action == "open" || action == "close");
+        if (changed && action == "delete") {
+          rooms.erase(name);
+          progress.erase(name);
+          try {
+            RoomPasswords::instance().clear(name);
+          } catch (const std::exception &e) {
+            std::cerr << "NATIVE room password cleanup failed: " << e.what() << std::endl;
+            reply = {{"ok", false}, {"error", "Room removed but its password could not be cleared"}};
+          }
+        }
+        complete(id, std::move(reply), changed);
+      });
+    } catch (const std::exception &e) {
+      complete(id, {{"ok", false}, {"error", e.what()}});
+    }
   }
 
 public:
@@ -61,9 +123,9 @@ public:
     for (const auto &e : std::filesystem::directory_iterator(root / "inbox"))
       if (e.path().extension() == ".pending") {
         auto id = e.path().stem().string() + ".json";
-        save(root / "outbox" / id,
-             {{"ok", false},
-              {"error", "Previous command interrupted; refresh state before "
+        Files::save(root / "outbox" / id,
+                    {{"ok", false},
+                     {"error", "Previous command interrupted; refresh state before "
                         "deciding whether to repeat"}});
         auto cancelled = e.path();
         cancelled += ".cancelled";
@@ -81,122 +143,62 @@ public:
         add(d);
     } else {
       add({{"room", "RED Native Test"}, {"requested_open", true}});
-      persist();
+      Files::save(root / "rooms.json", definitions());
     }
     wire->onLost = [this] {
       for (auto &[name, room] : rooms)
         room->bridge_lost();
     };
   }
-  J snapshot() const {
-    J all = J::array();
-    for (auto &[name, room] : rooms)
-      all.push_back(room->snapshot());
-    return {
-        {"ok", true},
-        {"backend", "rust_native"},
-        {"timestamp", std::chrono::duration_cast<std::chrono::seconds>(
-                          std::chrono::system_clock::now().time_since_epoch())
-                          .count()},
-        {"rooms", all},
-        {"connections", manager.get_connection_count()},
-        {"client_creation", false},
-        {"gameplay_verified", false}};
+  Files::State snapshot() {
+    Files::State state;
+    auto now = Clock::now();
+    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                  std::chrono::system_clock::now().time_since_epoch()).count();
+    state.data = {{"ok", true}, {"backend", "rust_native"},
+                  {"timestamp", ms / 1000}, {"timestamp_ms", ms},
+                  {"rooms", J::array()}, {"connections", manager.get_connection_count()},
+                  {"client_creation", false}, {"gameplay_verified", false}};
+    for (const auto &[name, room] : rooms) {
+      auto info = room->snapshot(false);
+      auto world = room->panel_world();
+      if (info.value("worker_connected", false) && world->contains("tick")) {
+        auto epoch = world->value("epoch", uint64_t(0));
+        auto tick = world->at("tick").get<uint64_t>();
+        auto paused = world->value("paused_empty", false);
+        auto &last = progress[name];
+        if (last.at == Clock::time_point{} || last.epoch != epoch ||
+            last.tick != tick || last.paused != paused)
+          last = {epoch, tick, paused, now};
+        info["tick_age_ms"] = std::chrono::duration_cast<std::chrono::milliseconds>(now - last.at).count();
+      } else {
+        progress.erase(name);
+      }
+      state.worlds.push_back(std::move(world));
+      state.data["rooms"].push_back(std::move(info));
+    }
+    return state;
   }
   void tick() {
     wire->pump();
     for (auto &[name, room] : rooms)
       room->tick();
+    wire->flush();
     std::vector<std::shared_ptr<NativeModule>> current;
     for (auto &[name, room] : rooms)
       current.push_back(room);
     voice.tick(current);
     auto now = Clock::now();
-    if (now < nextSnapshot)
-      return;
-    nextSnapshot = now + std::chrono::milliseconds(250);
-    save(root / "state.json", snapshot());
-    std::vector<std::string> expired;
-    for (auto &[id, at] : pending)
-      if (now - at > std::chrono::seconds(4))
-        expired.push_back(id);
-    for (const auto &id : expired)
-      complete(
-          id,
-          {{"ok", false},
-           {"error",
-            "Native command timed out; refresh state, do not blindly repeat"}});
-    int handled = 0;
-    for (const auto &entry :
-         std::filesystem::directory_iterator(root / "inbox")) {
-      if (handled++ >= 16)
-        break;
-      auto path = entry.path();
-      if (path.extension() != ".json" || entry.is_symlink() ||
-          !entry.is_regular_file())
-        continue;
-      std::string id = path.filename();
-      auto accepted = path;
-      accepted.replace_extension(".pending");
-      std::filesystem::rename(path, accepted);
-      pending.emplace(id, now);
-      try {
-        if (std::filesystem::file_size(accepted) > 16384)
-          throw std::runtime_error("Request too large");
-        std::ifstream file(accepted);
-        J req;
-        file >> req;
-        std::string action = req.at("action");
-        if (action == "list") {
-          complete(id, snapshot());
-          std::filesystem::remove(accepted);
-          continue;
-        }
-        if (action == "create") {
-          add({{"room", req.at("room")}, {"requested_open", false}});
-          persist();
-          complete(id, {{"ok", true}, {"status", "starting-native-world"}});
-          std::filesystem::remove(accepted);
-          continue;
-        }
-        std::string name = req.at("room");
-        auto it = rooms.find(name);
-        if (it == rooms.end())
-          throw std::runtime_error("Room not found");
-        auto current = it->second->snapshot();
-        if (req.value("app", "") != current.at("app").get<std::string>() ||
-            req.value("version", "") !=
-                current.at("version").get<std::string>())
-          throw std::runtime_error("Wrong native room identity");
-        if (action == "password" || action == "password_clear") {
-          // Players already inside stay; only the next joins are asked. The record is a hash made by the panel.
-          if (action == "password")
-            RoomPasswords::instance().set(name, req.at("record"));
-          else
-            RoomPasswords::instance().clear(name);
-          it->second->apply_lock();
-          std::cerr << "NATIVE room password " << (action == "password" ? "set" : "cleared") << " room=" << name << std::endl;
-          complete(id, {{"ok", true}, {"password", action == "password"}});
-          std::filesystem::remove(accepted);
-          continue;
-        }
-        it->second->admin(req, [this, id, accepted, name, action](J reply) {
-          if (reply.value("ok", false)) {
-            if (action == "delete") {
-              rooms.erase(name);
-              try { RoomPasswords::instance().clear(name); } catch (const std::exception &) {}
-            }
-            persist();
-          }
-          complete(id, std::move(reply));
-          if (std::filesystem::exists(accepted))
-            std::filesystem::remove(accepted);
-        });
-      } catch (const std::exception &e) {
-        complete(id, {{"ok", false}, {"error", e.what()}});
-        std::filesystem::remove(accepted);
-      }
+    if (now >= nextSnapshot) {
+      nextSnapshot = now + std::chrono::milliseconds(250);
+      files.publish(snapshot());
     }
+    if (!pending.empty() && now >= deadline) {
+      auto id = pending;
+      complete(id, {{"ok", false}, {"error", "Native command timed out; refresh state, do not blindly repeat"}});
+    }
+    if (auto request = files.take())
+      command(std::move(*request));
   }
   bool message(server::HandlerBase &handler, server::ser::Message &message) {
     if (auto result = voice.message(handler, message); result.has_value())
