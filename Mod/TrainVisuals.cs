@@ -153,7 +153,7 @@ namespace StarlightCabaret
             var renderer=stack.GetComponent<ParticleSystemRenderer>();renderer.sharedMaterial=steamMaterial;
             renderer.renderMode=ParticleSystemRenderMode.Billboard;
         }
-        static readonly Vector3 Wind=new Vector3(.55f,.08f,.22f);
+        static Vector3 Wind => Grounds.Wind.World + Vector3.up * .08f;
         float simmer;int jet;
         void Beat(float size,float lift)
         {

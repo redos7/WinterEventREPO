@@ -445,8 +445,8 @@ namespace StarlightCabaret
         }
         internal void PetardSmoke(ParticleSystem smoke,Vector3 at,int n,float power)
         {
-            // Drifts off with the night's breeze (the snowfall's way, east), rising and opening.
-            var wind=new Vector3(.32f,0,.12f);
+            // A sheltered burst rises in place, even if the viewer is outside.
+            var wind=Snowfall.WindAt(at)*.65f;
             for(int i=0;i<n;i++)
                 Emit(smoke,at+Random.insideUnitSphere*.12f*power,Disk(.35f,R(.15f,.55f),.35f)*power+wind,
                     // Powder smoke is a dirty grey-brown: on white snow a pale puff disappears.

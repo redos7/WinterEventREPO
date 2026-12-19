@@ -19,7 +19,7 @@ namespace StarlightCabaret
             readonly Vector3[] rest, vertices;
             readonly (float Level, Vector3 Center, int[] Indices)[] rings;
             readonly float height, seed, travelTime;
-            readonly Vector3 windAxis;
+            readonly Quaternion toFlame;
             readonly bool candle, courtyard;
             readonly int candleIndex;
             readonly FlameSurface.Flipbook film;
@@ -43,7 +43,7 @@ namespace StarlightCabaret
                 travelTime = candle ? .082f : .15f + height * .32f;
                 // The authored tongues have different yaw angles. A gust should still
                 // bend neighbouring tongues in the same direction across the fire bed.
-                windAxis = Quaternion.Inverse(transform.localRotation) * new Vector3(.94f, 0f, .34f);
+                toFlame = Quaternion.Inverse(transform.localRotation);
                 rings = Enumerable.Range(0, rest.Length).GroupBy(i => rest[i].y).Select(ring =>
                 {
                     var indices = ring.ToArray();
@@ -55,7 +55,7 @@ namespace StarlightCabaret
                 mesh.bounds = bounds;
             }
 
-            public void Update(float time, float hearthBurn, float brazierBurn, float outdoorWind)
+            public void Update(float time, float hearthBurn, float brazierBurn, Vector3 outdoorWind)
             {
                 float burn = candle ? Candle(time, candleIndex) - 1f : courtyard ? brazierBurn : hearthBurn;
                 float stretch = candle ? 1.15f * burn : .34f * burn + .27f * Noise(time * 2.53f, seed);
@@ -71,7 +71,7 @@ namespace StarlightCabaret
                     float expansion = Noise(rising * 1.17f, seed + 12.6f);
                     float span = height * strength * (candle ? .14f : .39f);
                     var bend = new Vector3(curl * span, height * strength * stretch, cross * span * .74f);
-                    if (courtyard) bend += windAxis * (outdoorWind * height * strength * .35f);
+                    if (courtyard) bend += (toFlame * outdoorWind) * (height * strength * .35f);
                     float width = 1f + w * ((candle ? .105f : .35f) * expansion - .40f * stretch);
                     foreach (int i in ring.Indices)
                     {
@@ -107,7 +107,7 @@ namespace StarlightCabaret
                 period = 2.35f + .29f * (index % 7);
             }
 
-            public void Update(float time, float outdoorWind)
+            public void Update(float time, Vector3 outdoorWind)
             {
                 float clock = time / period + seed;
                 int next = Mathf.FloorToInt(clock);
@@ -126,7 +126,7 @@ namespace StarlightCabaret
                 float bend = age * age;
                 float swirl = Mathf.Sin(6f * age + seed + cycle);
                 Vector3 offset = drift * age + new Vector3(swirl * .10f, 0f, Mathf.Cos(seed + 5f * age) * .09f) * age;
-                if (courtyard) offset += new Vector3(.94f, 0f, .34f) * (.42f * outdoorWind * bend);
+                if (courtyard) offset += outdoorWind * (.42f * bend);
                 offset.y = rise * lift;
                 ember.localPosition = origin + offset;
                 ember.localRotation = Quaternion.Euler(24f * swirl, 0f, 35f * Mathf.Sin(seed + 4f * age));
@@ -198,7 +198,7 @@ namespace StarlightCabaret
                 if(stars[i].HasProperty("_EmissionColor"))stars[i].SetColor("_EmissionColor",starlight[i]*glow*1.8f);
             }
             float hearthBurn = Burn(t, HearthSeed), brazierBurn = Burn(t, BrazierSeed);
-            float outdoorWind = .22f + .84f * Noise(t * .63f, BrazierSeed + 1.7f);
+            var outdoorWind = Grounds.Wind.Local * .75f;
             foreach (var flame in flames) if (!flame.Drawn || flame.Drawn.enabled) flame.Update(t, hearthBurn, brazierBurn, outdoorWind);
             foreach (var spark in sparks) { var r = spark.ember.GetComponent<Renderer>(); if (!r || r.enabled) spark.Update(t, outdoorWind); }
             for(int i=0;i<banks.Length;i++)
