@@ -2,6 +2,49 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.32.0: Зимняя лавка и тайные зимние маршруты, фотобудка, новый зал, Ноэль-экспресс, ветер и снегопад — ОБНОВЛЕНИЕ ОБЯЗАТЕЛЬНО
+
+**Обновление обязательно.** Сервер 2.32.0 живёт на новой земле и новом поезде: у поместья поменялись берег катка,
+подходы к станционному двору, сугробы, часть фонарей и деревьев, а вагоны Ноэль-экспресса стоят шире (5,65 м). Клиент
+2.31.0 рисует старое — он увидит сугробы и фонари там, где сервер их уже убрал, и вагоны не там, где сидят пассажиры, —
+и не знает о фотобудке, новой Зимней лавке и тайных маршрутах. Замените DLL — адрес сервера в cfg сохраняется.
+
+**Что нового.**
+- **Зимняя лавка и тайные зимние маршруты:** лавка, её товары и деревня переделаны; по поместью проложены тайные
+  зимние маршруты — их нужно найти самим, а в конце ждут «Звёздные сани». Новые модели, звуки и переводы; сервер
+  ведёт правила и сохраняет прохождение.
+- **Фотобудка у Зимней лавки:** с пустыми руками встаньте на красный ковёр и нажмите **E** — через три секунды общий
+  снимок; ещё одно **E** во время просмотра сохраняет PNG 1600 × 1200 в `BepInEx/config/StarlightCabaret/Photos` и
+  (если сервер предлагает) отправляет фото в общий альбом гостей с никами над головами. Хозяин сервера может скрыть
+  ники или весь альбом.
+- **Главный зал:** новая отделка, гирлянды, игрушки и подарки на ёлке, сцена, рампа и колонки в тон залу и под свет.
+- **Ноэль-экспресс:** выровнены вагоны, сиденья, колёса, сцепки и переезд; поезд идёт плавно и при потерях пакетов;
+  между вагонами на поворотах больше не зажимает прыгнувшего игрока; отключившийся пассажир через 5 с возвращается в зал.
+- **Земля и снег:** снег, тропинки и двор у экспресса совпадают с тем, по чему ходит сервер; открыта тропа к костру;
+  на крутых сугробах снежок лепится под ногами. Вернулся местный снегопад, а ветер общий для снега, огня, дыма, пара,
+  вывесок и колокольчиков.
+- **Напитки:** поверхности напитков доработаны, пролитое у всех происходит в один момент даже под нагрузкой.
+- **Кот у лавки:** поглаживания, отпечатки лап в снегу и игра с клубком стали аккуратнее.
+- **Зимние комнаты и гостиные:** эффекты, анимации и свет идут по общему времени комнаты у всех игроков, звук при
+  повторном входе продолжается с нужного места; зимние гостиные освещены.
+- **Сервер:** меньше задержка и нет «догоняющих» шагов после пропусков ввода; прыжок не теряется; сохранения и запись
+  панели вынесены из игрового цикла.
+
+**Известное / не проверено перед выпуском.** По просьбе владельца сборка выложена сразу (каждая часть проверена
+отдельно); общая проверка — после выпуска.
+
+**What's new (English) — UPDATE REQUIRED.** The 2.32.0 server uses new estate ground and a new train: the rink shore,
+the station-yard approaches, the snowbanks and some lamps and trees changed, and the Noël Express coaches sit further
+apart (5.65 m). A 2.31.0 client draws the old layout (snowbanks and lamps the server has removed, coaches away from their
+riders) and has no photo booth, new Snow Shop or hidden routes. New: a revamped Snow Shop and hidden winter routes to
+discover, ending at the Starfall Sleigh; a photo booth next to the stall (E on the red rug, E again during the preview to
+save a 1600 × 1200 PNG and share it to the guest album with nicknames; the server owner can hide names or the album); a
+redressed main hall, tree, stage and speakers; a smoother Noël Express (packet loss, no squeeze between coaches on bends,
+disconnected riders back in the hall after 5 s); ground and snow that match the server, local snowfall back and one
+shared wind; drink spills in sync for everyone; a gentler market tabby; winter rooms timed on the room clock for all
+players and lit parlours; lower server latency without catch-up steps. Shipped first at the owner's request (each part
+was tested on its own); the combined check runs after release.
+
 ## 2.31.0: вход без списка комнат, история очков, эффекты караоке, следы по походке — обновиться рекомендуется
 
 **Обновиться рекомендуется** (не обязательно). Клиенты 2.30.x на сервере 2.31.0 работают, но нового не увидят: у них
