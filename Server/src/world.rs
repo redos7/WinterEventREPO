@@ -548,6 +548,7 @@ pub(crate) struct Player {
     motor: crate::motor::Motor,
     input: Option<Input>,
     input_tick: u64,
+    spill_cadence: SpillCadence,
     // A press is latched until the next step: inputs are unreliable and more
     // than one can arrive per tick, so the latest sample alone may not carry it.
     jump_pending: bool,
@@ -1180,6 +1181,7 @@ impl Room {
                 motor: Default::default(),
                 input: None,
                 input_tick: self.tick,
+                spill_cadence: SpillCadence::default(),
                 jump_pending: false,
                 jump_held: false,
                 commands: Default::default(),
@@ -1289,6 +1291,7 @@ impl Room {
                 undo_guess(p, &mut self.physics, index);
             }
         }
+        p.spill_cadence.observe(self.tick);
         p.last_seq = input.seq;
         // Clients may repeat the flag in consecutive packets to survive loss;
         // only its rising edge is a new press.

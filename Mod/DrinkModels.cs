@@ -15,7 +15,7 @@ namespace StarlightCabaret
         // For the liquid shaders: how smooth the surface, how much froth, how much fizz, how much of the painted drink shows
         // over the colour its depth gives (a glass); and how much of red, green and blue a metre of it takes.
         static readonly Vector4[] Finish={new Vector4(.62f,.28f,0,1),new Vector4(.42f,.9f,0,1),new Vector4(.93f,0,0,1),new Vector4(.9f,0,0,1),new Vector4(.96f,0,1,.12f),new Vector4(.94f,0,0,.3f)};
-        static readonly Vector4[] Absorb={Vector4.zero,Vector4.zero,Vector4.zero,Vector4.zero,new Vector4(5,9,30,1),new Vector4(16,120,75,1)};
+        static readonly Vector4[] Absorb={Vector4.zero,Vector4.zero,Vector4.zero,Vector4.zero,new Vector4(14,14,32,1),new Vector4(16,120,75,1)};
         readonly Mesh[] meshes=new Mesh[6];readonly Material[][] finishes=new Material[6][];readonly DrinkLiquid.Look[] liquids=new DrinkLiquid.Look[6];
         readonly List<Object> assets=new List<Object>();
         readonly List<DrinkLiquid> poured=new List<DrinkLiquid>();
@@ -58,6 +58,7 @@ namespace StarlightCabaret
             Smooth(mat,index>=4?.85f:.58f);
             // The painted drink and its garnish come out of the shell here (LiquidShape), read off the atlas once.
             var shape=new LiquidShape(index);var pixels=tex.GetPixels32();int w=tex.width,h=tex.height;
+            tex.Apply(false,true);
             shape.Cut(model.vertices,model.normals,model.uv,model.triangles,uv=>Texel(pixels,w,h,uv));
             Object.Destroy(model);
             var mesh=new Mesh{name="Tripo drink • "+Files[index]};assets.Add(mesh);
@@ -70,7 +71,7 @@ namespace StarlightCabaret
             // The drink's own surface: its paint from above, as smooth as the drink is.
             var paint=new Texture2D(LiquidShape.Paint,LiquidShape.Paint,TextureFormat.RGBA32,true){name=Files[index]+" drink surface",filterMode=FilterMode.Trilinear,anisoLevel=2,wrapMode=TextureWrapMode.Clamp};assets.Add(paint);
             paint.SetPixels32(shape.Painted);paint.Apply(true,true);
-            var surface=Lit(Files[index]+" drink");Albedo(surface,paint,Color.white);Smooth(surface,Shine[index]);if(surface.HasProperty("_Metallic"))surface.SetFloat("_Metallic",0);
+            var surface=Lit(Files[index]+" drink");Albedo(surface,paint,shape.K.Air==2?shape.Body:Color.white);Smooth(surface,Shine[index]);if(surface.HasProperty("_Metallic"))surface.SetFloat("_Metallic",0);
             Material body=null;
             if(shape.K.Glass){body=Lit(Files[index]+" drink seen through the glass");Albedo(body,null,shape.Body);Smooth(body,.8f);if(body.HasProperty("_Metallic"))body.SetFloat("_Metallic",0);}
             var dregs=Lit(Files[index]+" dregs");Albedo(dregs,null,shape.Dregs);Smooth(dregs,.7f);if(dregs.HasProperty("_Metallic"))dregs.SetFloat("_Metallic",0);
@@ -81,12 +82,19 @@ namespace StarlightCabaret
                 float tuck=-.0006f;shape.Volume(tuck,out var vv,out var vn,out var vt);
                 volume=new Mesh{name="Drink volume • "+Files[index],vertices=vv,normals=vn};volume.SetTriangles(vt,0,true);volume.UploadMeshData(true);assets.Add(volume);
                 drink=new Material(drinkShader){name=Files[index]+" liquid",enableInstancing=true};assets.Add(drink);
-                drink.SetTexture("_PaintTex",paint);var amb=new Color(.055f,.045f,.075f);drink.SetColor("_Ambient",amb);drink.SetColor("_Body",shape.Body);drink.SetVector("_Absorb",Absorb[index]);
+                // In the flute the strongest absorption is blue. Keep the scattered
+                // light warm so a dark background doesn't turn the wine icy blue.
+                var scatter=shape.K.Air==2?shape.Body*new Color(1,.9f,.46f):shape.Body;
+                drink.SetTexture("_PaintTex",paint);var amb=new Color(.055f,.045f,.075f);drink.SetColor("_Ambient",amb);drink.SetColor("_Body",scatter);drink.SetVector("_Absorb",Absorb[index]);
                 drink.SetVector("_Shape",new Vector4(shape.K.Axis,shape.Bottom,shape.K.Lip,shape.RadiusMost));drink.SetVector("_Finish",Finish[index]);drink.SetFloatArray("_Profile",shape.Profile(tuck));
             }
             liquids[index]=new DrinkLiquid.Look{Shape=shape,Volume=volume,Drink=drink,Surface=surface,Body=body,Finish=mat,Raft=Raft(shape,Files[index]),Dregs=Dregs(shape,Files[index]),Remains=dregs,
                 Steam=shape.K.Air==1?Puff(ref steam,"Drink steam",false,3005):null,Bubble=shape.K.Air==2?Puff(ref bubble,"Drink bubble",true,3002):null,
                 SurfaceTriangles=LiquidShape.SurfaceTriangles(),BandTriangles=shape.K.Glass?LiquidShape.BandTriangles(LiquidShape.SurfaceVertices):null,Light=Night()};
+            // The mesh and texture uploads own these now. Keep only the small hull for fitting.
+            shape.Vertices=shape.Normals=null;shape.Uv=null;shape.Opaque=shape.Clear=null;shape.Painted=null;
+            var raft=shape.Raft;
+            if(raft!=null){raft.Vertices=raft.Normals=null;raft.Uv=null;raft.Triangles=null;}
         }
         static Color Texel(Color32[] pixels,int w,int h,Vector2 uv)
         {
@@ -124,11 +132,18 @@ namespace StarlightCabaret
             {
                 float d=Mathf.Sqrt((x-15.5f)*(x-15.5f)+(y-15.5f)*(y-15.5f))/15.5f,a;
                 if(ring)a=d>1?0:Mathf.Clamp01(.35f+.65f*Mathf.Pow(d,3))*Mathf.Clamp01((1-d)*6);
-                else{float k=Mathf.Clamp01(1-d);a=k*k*k;}
+                else{float k=Mathf.Clamp01(1-d);a=k*k;}
                 px[y*N+x]=new Color(1,1,1,a);
             }
             tex.SetPixels32(px);tex.Apply(true,true);
-            made=new Material(found){name=name,mainTexture=tex,renderQueue=queue};assets.Add(made);return made;
+            made=new Material(found){name=name,mainTexture=tex,renderQueue=queue};
+            if(found.name=="Particles/Standard Unlit")
+            {
+                made.SetFloat("_Mode",2);made.SetOverrideTag("RenderType","Transparent");
+                made.SetInt("_SrcBlend",(int)BlendMode.SrcAlpha);made.SetInt("_DstBlend",(int)BlendMode.OneMinusSrcAlpha);
+                made.SetInt("_ZWrite",0);made.SetInt("_Cull",(int)CullMode.Off);made.EnableKeyword("_ALPHABLEND_ON");
+            }
+            assets.Add(made);return made;
         }
         Mesh Raft(LiquidShape shape,string name)
         {
