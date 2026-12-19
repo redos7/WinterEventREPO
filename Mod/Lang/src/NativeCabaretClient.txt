@@ -8,16 +8,8 @@
 > The server doesn't know that action
 = Загрузка мира…
 > Loading the world…
-= Сервер событий • выберите комнату
-> Event server • pick a room
-= пароль
-> password
-= Открытых комнат нет. Вход открывает администратор.
-> No open rooms. The administrator opens entry.
 = СЕРВЕР СОБЫТИЙ
 > EVENT SERVER
-= Загрузка списка комнат…
-> Loading the room list…
 = Пароль комнаты…
 > Room password…
 = Вход в комнату…
@@ -26,3 +18,17 @@
 > Incompatible server physics: needs the PhysX 50 Hz profile, version 2.20 or newer. Update the mod and the server together.
 = Звёздное кабаре • миром управляет сервер
 > Starlight Cabaret • the server runs the world
+= Сервер не отвечает
+> The server isn't answering
+= Сервер не найден
+> Server not found
+= Не удалось войти
+> Couldn't get in
+= Входим в зал…
+> Joining…
+= Все места в зале заняты.
+> Every place in the hall is taken.
+= Зал ещё не открыт — вход открывает администратор.
+> The hall isn't open yet — the administrator opens entry.
+= Мест нет — попробуйте позже
+> Full — try again later

@@ -56,6 +56,18 @@
    "ru": ": бросить",
    "en": ": throw"
   },
+  "cabaretjoinoverlay.05f3b0f7": {
+   "ru": "Подключаемся к {0}…",
+   "en": "Connecting to {0}…"
+  },
+  "cabaretjoinoverlay.795b5a9f": {
+   "ru": "Входим в зал…",
+   "en": "Joining…"
+  },
+  "cabaretjoinoverlay.9e506acb": {
+   "ru": "Повторить",
+   "en": "Retry"
+  },
   "cabaretpausemenu.16365b55": {
    "ru": "Костюмы",
    "en": "Costumes"
@@ -3872,33 +3884,45 @@
    "ru": " с)",
    "en": " s)"
   },
+  "nativecabaretclient.1489bd54": {
+   "ru": "Зал ещё не открыт — вход открывает администратор.",
+   "en": "The hall isn't open yet — the administrator opens entry."
+  },
   "nativecabaretclient.31f673e0": {
    "ru": "Вход в комнату…",
    "en": "Entering the room…"
-  },
-  "nativecabaretclient.3794125f": {
-   "ru": "Сервер событий • выберите комнату",
-   "en": "Event server • pick a room"
   },
   "nativecabaretclient.3ade66e0": {
    "ru": "Подключение к серверу…",
    "en": "Connecting to the server…"
   },
-  "nativecabaretclient.5670b435": {
-   "ru": "пароль",
-   "en": "password"
+  "nativecabaretclient.631e9669": {
+   "ru": "Все места в зале заняты.",
+   "en": "Every place in the hall is taken."
+  },
+  "nativecabaretclient.651e5305": {
+   "ru": "Мест нет — попробуйте позже",
+   "en": "Full — try again later"
   },
   "nativecabaretclient.676530e8": {
    "ru": "Загрузка мира…",
    "en": "Loading the world…"
   },
+  "nativecabaretclient.7cf8ad91": {
+   "ru": "Сервер не отвечает",
+   "en": "The server isn't answering"
+  },
+  "nativecabaretclient.82e1317e": {
+   "ru": "Сервер не найден",
+   "en": "Server not found"
+  },
   "nativecabaretclient.84dc709f": {
    "ru": "Сервер не знает такого действия",
    "en": "The server doesn't know that action"
   },
-  "nativecabaretclient.8c4d40f5": {
-   "ru": "Загрузка списка комнат…",
-   "en": "Loading the room list…"
+  "nativecabaretclient.9cc5725b": {
+   "ru": "Не удалось войти",
+   "en": "Couldn't get in"
   },
   "nativecabaretclient.a19a8a7a": {
    "ru": "Звёздное кабаре • миром управляет сервер",
@@ -3907,10 +3931,6 @@
   "nativecabaretclient.a2c3461a": {
    "ru": "Пароль комнаты…",
    "en": "Room password…"
-  },
-  "nativecabaretclient.c140f86d": {
-   "ru": "Открытых комнат нет. Вход открывает администратор.",
-   "en": "No open rooms. The administrator opens entry."
   },
   "nativecabaretclient.c78c6cf8": {
    "ru": "СЕРВЕР СОБЫТИЙ",
