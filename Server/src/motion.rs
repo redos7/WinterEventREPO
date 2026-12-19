@@ -9,8 +9,14 @@ impl Room {
         let s = Activities::car_at(self.activities.progress, berth / 4) - crate::activities::BERTHS[berth % 4][2];
         let origin = Vector::from_array(self.map.origin);
         let shape = standing();
-        for offset in [0., 0.82, -0.82, 1.6, -1.6] {
+        // On the inside of a bend the walkway is shorter than the rail. Search
+        // farther along the rail there, but keep every landing near this berth.
+        let beside = origin + crate::route::beside(&track, s, 1.88, 0.);
+        for offset in [0., 0.82, -0.82, 1.6, -1.6, 2., -2., 2.4, -2.4, 2.8, -2.8] {
             let path = origin + crate::route::beside(&track, s + offset, 1.88, 0.);
+            if path.distance(beside) > 1.75 {
+                continue;
+            }
             let ray = Ray::new(path + Vector::Y, Vector::NEG_Y);
             let Some((_, distance)) = self.physics.cast_ray(&ray, 1.3, true, QueryFilter::only_fixed().exclude_sensors()) else {
                 continue;
@@ -91,9 +97,15 @@ impl Room {
     fn deck_targets(&self) -> Vec<(RigidBodyHandle, Pose)> {
         let track = Track::new(&self.map);
         let origin = Vector::from_array(self.map.origin);
-        let rail = |s: f32| Pose::from_parts(track.at(s) + origin, track.frame(s));
         let p = self.activities.progress;
-        self.deck_bodies().into_iter().enumerate().map(|(i, body)| (body, rail(if i == 0 { p } else { Activities::car_at(p, i - 1) }))).collect()
+        self.deck_bodies().into_iter().enumerate().map(|(i, body)| {
+            let (center, turn) = if i == 0 {
+                (track.at(p), track.frame(p))
+            } else {
+                track.coach(Activities::car_at(p, i - 1))
+            };
+            (body, Pose::from_parts(center + origin, turn))
+        }).collect()
     }
     /// What the floor under each player on the express does to their feet this step: how fast the point of the
     /// carriage they stand on goes along the ground, from where it is to its target (the stock controller's
@@ -220,7 +232,7 @@ mod motion_regression {
     /// Next to the first carriage at the home platform, within reach of its berths.
     fn platform(r: &Room) -> Vector {
         let track = Track::new(&r.map);
-        track.at(Activities::car_at(r.activities.progress, 0)) + Vector::new(-2.5, 1.3, 0.) + Vector::from_array(r.map.origin)
+        track.coach(Activities::car_at(r.activities.progress, 0)).0 + Vector::new(-2.5, 1.3, 0.) + Vector::from_array(r.map.origin)
     }
     /// Where a player is in the first carriage's own frame (x across, y up from the rail, z along it).
     fn in_coach(r: &Room, a: i32) -> Vector {
@@ -751,17 +763,48 @@ mod motion_regression {
         assert!(!r.physics.bodies[body].is_dynamic());
     }
     #[test]
+    fn silent_train_rider_returns_to_ground_without_releasing_anyone_else() {
+        let mut r = room_at(&[[-40., 0.24, -48.], [-38., 0.24, -48.], [-36., 0.24, -48.]]);
+        for (actor, berth) in [(1, 0), (2, 1)] {
+            let spot = platform(&r);
+            r.physics.bodies[r.players[&actor].body].set_translation(spot, true);
+            r.action(actor, Action::Board { berth }).unwrap();
+        }
+        r.activities.speed = 4.6;
+        let rev = r.revision;
+        let warp = r.players[&2].warp;
+        assert!(!r.release_silent_rider(0));
+        assert!(!r.release_silent_rider(3));
+        assert!(r.release_silent_rider(2));
+        assert_eq!(r.revision, rev + 1);
+        assert_eq!(r.players[&2].warp, warp + 1);
+        assert!(r.physics.bodies[r.players[&2].body].is_dynamic());
+        assert_eq!(speed(&r, 2), 0.);
+        assert_eq!(&r.activities.berths[..2], &[1, 0]);
+        assert_eq!(r.activities.speed, 4.6);
+        assert!(!r.activities.riding(&2));
+        // A delayed transport close must not evict a replacement passenger.
+        r.activities.speed = 0.;
+        let spot = platform(&r);
+        r.physics.bodies[r.players[&3].body].set_translation(spot, true);
+        r.action(3, Action::Board { berth: 1 }).unwrap();
+        assert!(!r.release_silent_rider(2));
+        r.leave(2).unwrap();
+        assert_eq!(&r.activities.berths[..2], &[1, 3]);
+    }
+    #[test]
     fn getting_off_a_full_carriage_lands_each_rider_on_the_path() {
         let mut r = room_at(&[[-40., 0.24, -48.], [-38., 0.24, -48.], [-36., 0.24, -48.], [-34., 0.24, -48.]]);
         let origin = Vector::from_array(r.map.origin);
-        // Both platforms, the elevated road, and a trailing quest carriage.
-        for (progress, coach) in [(0., 0), (Track::new(&r.map).south, 0), (119., 0), (202., 4)] {
+        // Both platforms, the tight inside bend, the elevated road and a trailing quest carriage.
+        for (progress, coach) in [(0., 0), (Track::new(&r.map).south, 0), (34.3, 0), (119., 0), (202., 4)] {
             r.activities.progress = progress;
             r.kinematic_targets(true);
             r.step();
             let s = Activities::car_at(progress, coach);
             let t = Track::new(&r.map);
-            let (car, turn) = (origin + t.at(s), t.frame(s));
+            let (center, turn) = t.coach(s);
+            let car = origin + center;
             for actor in 1..=4 {
                 let berth = coach * 4 + actor as usize - 1;
                 r.physics.bodies[r.players[&actor].body].set_translation(car + turn * Vector::new(-1.8, 0.9, 0.), true);
@@ -1078,7 +1121,7 @@ mod replay_regression {
                 }
                 40 => {
                     let track = Track::new(&r.map);
-                    let platform = track.at(Activities::car_at(r.activities.progress, 0)) + Vector::new(-2.5, 1.3, 0.);
+                    let platform = track.coach(Activities::car_at(r.activities.progress, 0)).0 + Vector::new(-2.5, 1.3, 0.);
                     r.physics.bodies[r.players[&3].body].set_translation(platform + origin, true);
                 }
                 45 => acted(r, 3, Action::Board { berth: 0 }),
@@ -1156,7 +1199,7 @@ mod replay_regression {
         assert_eq!(state(&one), state(&two));
         let track = Track::new(&one.map);
         let coach = one.physics.bodies[one.coach_body].translation() - Vector::from_array(one.map.origin);
-        assert!(coach.distance(track.at(lived.activities.progress - 5.30)) < 1e-3, "the express is where it was left: {coach:?}");
+        assert!(coach.distance(track.coach(Activities::car_at(lived.activities.progress, 0)).0) < 1e-3, "the express is where it was left: {coach:?}");
         let (a, _) = play(&mut one, 4);
         let (b, _) = play(&mut two, 4);
         assert!(a == b, "two restorations of one save part at tick {:?}", a.iter().zip(&b).position(|(x, y)| x != y));

@@ -448,7 +448,7 @@ namespace StarlightCabaret
             var name = car.name; int n = name.LastIndexOf(' ');
             return name.StartsWith("Guided passenger carriage ") && int.TryParse(name.Substring(n + 1), out int k) ? k - 1 : 0;
         }
-        internal float CoachS(int coach) => track.Wrap(train.TravelDistance - 5.30f - coach * 4.9f);
+        internal float CoachS(int coach) => train.CarPosition(coach);
         internal float Speed => TrainRoute.Speed;
 
         void Update()
@@ -567,7 +567,10 @@ namespace StarlightCabaret
             if (Read("mail") == 0 && toCrane > -3 && toCrane < 12) { Hint = L.T("Мешок с почтой на кране — схватите его (ЛКМ)!"); return; }
             var at = cs; bool near = Targets.Any(t => { float d = track.Delta(at, t.x); return d > -6 && d < 26; });
             if (near) { Hint = (NativeProps.InHand >= 0 && NativeProps.KindOf(NativeProps.InHand) == "snow_lump" ? L.T("В колокол!") : L.T("Колокола: снежок из ящика (держать E), взять — ЛКМ")) + L.T("   •   монетки ") + Mathf.Min(ridesCoins, CoinsARide) + "/" + CoinsARide; return; }
-            if (cs > VillageWindow.x - 20 && cs < VillageWindow.y) { Hint = L.T("Ледянка внизу — потяните шнур свистка (ЛКМ)"); return; }
+            // Route::blow checks the engine's position and the shared whistle and fireworks cooldowns.
+            float engine = train.TravelDistance;
+            if (Speed > .4f && engine >= VillageWindow.x && engine <= VillageWindow.y && Age(Read("whistle")) >= 4f && Age(VillageShow) > 25f)
+                Hint = L.T("Ледянка внизу — потяните шнур свистка (ЛКМ)");
         }
 
         /// The use key aboard, looking at a coach's snow crate: held a moment, it packs a snowball out of it (route_world.rs).

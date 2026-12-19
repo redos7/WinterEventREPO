@@ -119,8 +119,8 @@ pub fn beside(track: &Track, s: f32, side: f32, up: f32) -> Vector {
 }
 /// A point of a coach (its own frame), in the map's own measure.
 pub fn in_coach(track: &Track, progress: f32, car: usize, local: [f32; 3]) -> Vector {
-    let s = Activities::car_at(progress, car);
-    track.at(s) + track.frame(s) * Vector::from_array(local)
+    let (center, turn) = track.coach(Activities::car_at(progress, car));
+    center + turn * Vector::from_array(local)
 }
 
 
@@ -265,7 +265,7 @@ pub fn aboard(a: &Activities, map: &Map, actor: i32, pos: Vector) -> Option<usiz
     }
     let track = Track::new(map);
     (0..TRAIN_CARS).find(|car| {
-        let c = track.at(Activities::car_at(a.progress, *car));
+        let (c, _) = track.coach(Activities::car_at(a.progress, *car));
         let d = pos - c;
         Vector::new(d.x, 0., d.z).length() < 2.6 && d.y > -0.6 && d.y < 3.2
     })

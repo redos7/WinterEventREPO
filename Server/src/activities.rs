@@ -130,8 +130,8 @@ pub fn timetable_every() -> u64 {
 /// seats the teams that wait their turn.
 pub const TRAIN_CARS: usize = 5;
 pub const BERTH_COUNT: usize = TRAIN_CARS * 4;
-/// Distance along the track from one carriage centre to the next.
-pub const CAR_SPACING: f32 = 4.9;
+/// Leave room for a player between the inside deck corners, even on the Frost Halt bend.
+pub const CAR_SPACING: f32 = 5.65;
 pub(crate) const BERTHS: [[f32; 3]; 4] = [
     [-0.48, 1.25, -1.03],
     [-0.48, 1.25, 1.03],
@@ -816,7 +816,7 @@ impl Activities {
             // Brake along a curve gentler than the 2.35 m/s² the next line allows. On the limit
             // itself a tick's lag carried the train past the platform, and with the whole lap
             // "ahead" again it never stopped at a station at all.
-            4.6_f32.min((2. * 1.5 * left).sqrt())
+            track.target_speed(self.progress, left)
         };
         let change = (desired - self.speed).clamp(-2.35 / crate::TICK_HZ as f32, 1.25 / crate::TICK_HZ as f32);
         self.speed = (self.speed + change).max(0.);
@@ -866,9 +866,9 @@ impl Activities {
     pub fn rider(&self, map: &Map, berth: usize) -> (Vector, Rotation) {
         let track = Track::new(map);
         let s = Self::car_at(self.progress, berth / 4);
-        let q = track.frame(s);
+        let (center, q) = track.coach(s);
         (
-            track.at(s) + q * Vector::from_array(BERTHS[berth % 4]) + Vector::Y * 0.85,
+            center + q * Vector::from_array(BERTHS[berth % 4]) + Vector::Y * 0.85,
             q,
         )
     }
@@ -880,7 +880,8 @@ impl Activities {
             return Err("train_moving".into());
         }
         let track = Track::new(map);
-        if pos.distance(track.at(Self::car_at(self.progress, berth / 4)) + Vector::Y * 1.3) > 3.6 {
+        let (center, _) = track.coach(Self::car_at(self.progress, berth / 4));
+        if pos.distance(center + Vector::Y * 1.3) > 3.6 {
             return Err("out_of_reach".into());
         }
         self.berths[berth] = actor;
@@ -943,8 +944,30 @@ impl<'a> Track<'a> {
     pub fn ahead(&self, s: f32, t: f32) -> f32 {
         (t - s).rem_euclid(self.length)
     }
+    /// Frost Halt's tight turn and the reverse curves on the way into Cabaret.
+    /// Match TrainMotion.TargetSpeed. Hold the first limit until the last coach
+    /// clears the bend, and use the station approach deceleration for both.
+    fn target_speed(&self, s: f32, to_stop: f32) -> f32 {
+        let squared = |start: f32, speed: f32| speed * speed + 2. * 1.5 * (start - s).max(0.);
+        let mut limit = (4.6_f32 * 4.6).min(2. * 1.5 * to_stop);
+        if Activities::car_at(s, TRAIN_CARS - 1) < self.south + 7. {
+            limit = limit.min(squared(self.south + 4., 2.65));
+        }
+        limit.min(squared(self.length - 25., 3.1)).sqrt()
+    }
     pub fn delta(&self, s: f32, t: f32) -> f32 {
         (t - s + self.length * 0.5).rem_euclid(self.length) - self.length * 0.5
+    }
+    /// Follow the chord between the coach's two axles. The deck stays level at the
+    /// centreline height, while the running gear follows the grade on the client.
+    pub fn coach(&self, s: f32) -> (Vector, Rotation) {
+        const HALF_BASE: f32 = 1.52;
+        let front = self.at(s + HALF_BASE);
+        let rear = self.at(s - HALF_BASE);
+        let mut center = (front + rear) * 0.5;
+        center.y = self.at(s).y;
+        let back = rear - front;
+        (center, Rotation::from_rotation_y(back.x.atan2(back.z)))
     }
     pub fn frame(&self, s: f32) -> Rotation {
         let heading = (self.at(s + 0.55) - self.at(s - 0.55)).normalize();

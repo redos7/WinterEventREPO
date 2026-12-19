@@ -277,7 +277,7 @@ namespace StarlightCabaret
             if (NativeCabaretClient.Festive?["cat"] is JObject snapshot)
             {
                 double now=playback.Sample(snapshot,NativeCabaretClient.FestiveTick,
-                    NativeProps.CatTickNow(),NativeCabaretClient.TickHz,roam,route);
+                    NativeProps.MotionTickNow(),NativeCabaretClient.TickHz,roam,route);
                 var cat=playback.Current;
                 roomTime=now/NativeCabaretClient.TickHz;
                 ulong until = (ulong)cat["until"];
