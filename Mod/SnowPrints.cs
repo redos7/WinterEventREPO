@@ -393,7 +393,8 @@ namespace StarlightCabaret
                     float ring = Mathf.Exp(-Mathf.Pow((r - .72f) / .12f, 2)) * (.45f + .8f * streak);
                     float clumps = Mathf.Clamp01((Mathf.PerlinNoise(u * 9.1f + 2, v * 9.1f + 7) - .55f) * 5) * Mathf.Exp(-Mathf.Pow((r - .88f) / .1f, 2));
                     float dip = Mathf.Exp(-Mathf.Pow((r - .56f) / .07f, 2)) * (.5f + .5f * streak);
-                    h = .012f * rim * ring + .009f * rim * clumps - .004f * deep * dip;
+                    // (heaped higher than the other marks' lips and with a sharper groove inside, so the lamplit ring reads at night)
+                    h = .022f * rim * ring + .017f * rim * clumps - .009f * deep * dip;
                     cover = Mathf.Clamp01((1.02f - r) / .12f) * Mathf.Clamp01((r - .45f) / .06f);
                     break;
                 }
@@ -578,7 +579,44 @@ namespace StarlightCabaret
             for (int i = 0; i < n; i++) if (hits[i].distance < nearest && !hits[i].collider.attachedRigidbody && !hits[i].collider.GetComponentInParent<PlayerAvatar>()) { nearest = hits[i].distance; at = hits[i].point; }
             return p.Covered(at);
         }
+        // (2.41) THE rule, shared with the world: Server/data/snow_roofs.json, the half-metre cells (venue frame, x and z
+        // times 2, floored) of snow that lies under a roof, each with its snow's height. The world (snow.rs, Map::roofed)
+        // refuses to pack or grow snow in the same cells. Generated in game from CoveredLive below by the probe's steps
+        // "audit" mode (it writes snow_roofs.json); regenerate it when a roof or the snow under one changes.
+        static Dictionary<long, List<float>> roofData; static bool roofDataTried;
+        internal static int RoofDataCells => roofData?.Count ?? -1;
         internal bool Covered(Vector3 point)
+        {
+            if (!roofDataTried)
+            {
+                roofDataTried = true;
+                try
+                {
+                    using var stream = typeof(SnowPrints).Assembly.GetManifestResourceStream("SnowRoofs.json");
+                    if (stream != null)
+                    {
+                        using var reader = new System.IO.StreamReader(stream);
+                        var d = JObject.Parse(reader.ReadToEnd()); roofData = new Dictionary<long, List<float>>();
+                        foreach (var c in (JArray)d["cells"])
+                        {
+                            long k = CellKey((int)c[0], (int)c[1]);
+                            if (!roofData.TryGetValue(k, out var ys)) roofData[k] = ys = new List<float>(1);
+                            ys.Add((float)c[2]);
+                        }
+                    }
+                }
+                catch (Exception e) { roofData = null; Debug.LogWarning("[Starlight Cabaret] snow roofs not read: " + e.Message); }
+            }
+            if (roofData == null || !venue) return false;
+            var l = venue.InverseTransformPoint(point);
+            if (!roofData.TryGetValue(CellKey(Mathf.FloorToInt(l.x * 2), Mathf.FloorToInt(l.z * 2)), out var heights)) return false;
+            foreach (float y in heights) if (Mathf.Abs(l.y - y) < RoofReach) return true;
+            return false;
+        }
+        // (how far above or below the cell's snow a point still counts as on it: the same in snow.rs)
+        internal const float RoofReach = .75f;
+        // The live test the data is made from (colliders overhead, and the roofs that are only drawn).
+        internal bool CoveredLive(Vector3 point)
         {
             int ix = Mathf.FloorToInt(point.x * 2), iz = Mathf.FloorToInt(point.z * 2), iy = Mathf.FloorToInt(point.y / 2.5f);
             long key = ((long)(ix & 0xFFFFF) << 40) | ((long)(iz & 0xFFFFF) << 20) | (long)(iy & 0xFFFFF);

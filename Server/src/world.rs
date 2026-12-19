@@ -93,6 +93,9 @@ pub struct Map {
     /// The tops of the meshes that are snow, seen from above (laid by lay_drifts in snow.rs).
     #[serde(skip)]
     pub drifts: SnowGrid,
+    /// (2.41) Snow under a roof, where none falls (Server/data/snow_roofs.json, shared with the client; snow.rs).
+    #[serde(skip)]
+    pub roofs: SnowRoofs,
     /// The host's gift pool among the props (festive_gifts.rs).
     #[serde(skip)]
     pub gift_pool: GiftPool,
@@ -167,6 +170,7 @@ impl Map {
         if m.fire_sources.is_empty() { m.fire_sources = m.fire_defs(); }
         m.lay_firewood();
         m.lay_drifts();
+        m.lay_roofs();
         m.lay_petards();
         if m.schema != 1
             || m.arrivals.len() != MAP_SEATS
