@@ -1,5 +1,47 @@
 # Changelog
 
+## 2.32.0
+
+**Update required.** The 2.32.0 server uses new estate ground and a new train: the rink shore, the station-yard
+approaches, the snowbanks and some lamps and trees changed, and the Noël Express coaches sit 5.65 m apart. A 2.31.0
+client still draws the old layout (snowbanks and lamps the server has removed, coaches away from their riders) and has
+none of the new places below. Replace the DLL; your cfg is kept.
+
+- **Snow Shop and hidden winter routes:** the stall, its goods and the village are reworked, and hidden winter routes
+  wait to be discovered across the estate, ending at the Starfall Sleigh. New models, foley and translations; the server
+  runs the rules and keeps your progress in the save.
+- **Photo booth** next to the Snow Shop: with empty hands stand on the red rug and press **E** (three-second
+  countdown); press **E** again during the six-second preview to save a 1600 × 1200 PNG in
+  `BepInEx/config/StarlightCabaret/Photos` and, when the prompt offers it, share the JPEG to the guest album, with each
+  guest's nickname over their head. The server owner can hide names or the whole album (see docs/HOSTING.md).
+- **Main hall:** new finishes, garlands, ornaments and gift wrapping on the tree; PA cabinets, footlights and stage
+  trim matched to the hall and dimmed with the lighting cues.
+- **Noël Express:** coach decks, seats, wheels, couplings and the crossing gates aligned with the route on every client;
+  braking matches between the authority and riders, delayed frames are smoothed, trains keep moving through packet
+  loss; no more squeeze between coaches on bends; a disconnected rider returns to the hall after 5 s of silence.
+- **Ground and snow:** snow, paths and the Express yard now match the server's collision; the campfire trail is open;
+  packing a snowball on a steep bank uses your footing. Local snowfall is back, and one shared wind drives snow, fire,
+  smoke, steam, signs and chimes.
+- **Drinks:** polished surfaces; a spill happens at the same moment for everyone, even under load.
+- **Market tabby:** smoother strokes, pawprints that fade into the snow, the yarn ball rolls along its path.
+- **Winter rooms and parlours:** effects, animation and lighting follow the room clock for every player, audio resumes
+  at the right point on re-entry, crystal projections stay aligned; the winter parlours are lit.
+- **Server:** lower latency, no replay of superseded steering after missed inputs, jump presses kept, smaller room
+  updates, checkpoints and panel writes off the simulation loop.
+
+**Known issues / not verified.** Shipped first at the owner's request (every part was tested on its own by its
+author); the combined in-game check runs after release.
+
+### По-русски
+
+**Обновление обязательно.** У сервера 2.32.0 новая земля поместья и новый поезд (берег катка, подходы ко двору
+станции, сугробы, часть фонарей и деревьев; вагоны Ноэль-экспресса через 5,65 м). Клиент 2.31.0 рисует старое и не
+знает новых мест. Новое: Зимняя лавка и тайные зимние маршруты, которые нужно найти, — до «Звёздных саней»; фотобудка
+у лавки (E на красном ковре, ещё E — PNG и общий альбом с никами); новый главный зал, ёлка, сцена и колонки; плавный
+Ноэль-экспресс без зажима между вагонами; земля и снег совпадают с сервером, вернулся снегопад и общий ветер; пролитые
+напитки у всех одновременно; кот у лавки; зимние комнаты по общему времени и освещённые гостиные; меньше задержка
+сервера. Выложено сразу по просьбе владельца; общая проверка — после выпуска.
+
 ## 2.31.0
 
 **Update recommended.** 2.30.x clients keep working on a 2.31.0 server; they just do not get what is new: no score
