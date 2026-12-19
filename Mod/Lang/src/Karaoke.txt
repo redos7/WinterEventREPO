@@ -274,3 +274,17 @@
 > You are signed up · 
 = по нотам
 > with notes
+= серия
+> streak
+= Браво!
+> Bravo!
+= Поём!
+> Sing!
+=  · всего 
+>  · total 
+= НОВЫЙ РЕКОРД ВЕЧЕРА
+> NEW BEST OF THE EVENING
+=  (было 
+>  (was 
+= строка 
+> line 
