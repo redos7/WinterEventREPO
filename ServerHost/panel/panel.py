@@ -615,7 +615,7 @@ input{width:100%;min-width:0;background:#101a21}label{display:block;font-size:14
 .lg-csv{display:inline-flex;align-items:center;min-height:48px;padding:0 14px;border:1px solid #47606f;border-radius:10px;background:var(--btn);color:inherit;text-decoration:none;align-self:flex-end}
 .lg-wrap{max-height:520px;overflow:auto;margin-top:8px;border-top:1px solid var(--line)}
 table.lg{width:100%;border-collapse:collapse;font-size:14px}table.lg th{position:sticky;top:0;background:var(--panel);color:var(--muted);font-weight:600;text-align:left;font-size:13px;text-transform:uppercase;letter-spacing:.04em;padding:6px 8px}
-table.lg td{padding:6px 8px;border-top:1px solid var(--line);overflow-wrap:anywhere}table.lg td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.lg td{padding:6px 8px;border-top:1px solid var(--line);overflow-wrap:anywhere}table.lg td.n,table.lg th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}table.lg td.t{white-space:nowrap;font-variant-numeric:tabular-nums}
 td.plus{color:var(--ok)}td.minus{color:var(--bad)}.kind{display:inline-block;border-radius:6px;padding:1px 7px;font-size:12px;border:1px solid var(--line)}
 .kind.quest{color:#8cc8ff}.kind.hunt{color:#9be89b}.kind.karaoke{color:#f39ae6}.kind.host{color:#ffd66b}.kind.reset,.kind.restore{color:#ff9a90}
 details.danger{border-color:#5a3531}details.danger summary{cursor:pointer;font-weight:600;color:#ffc2bb;min-height:44px;display:flex;align-items:center}
@@ -683,7 +683,7 @@ const T={ru:{
  sec:'с',min:'мин',h:'ч',d:'д',capacity:'мест',logout:'Выйти',
  lgH:'История очков',lgNote:'Каждое начисление и списание очков в мире и откуда оно: комнаты, находки, караоке, ведущий, сбросы. Новые сверху; файл обновляется вместе с сохранением.',
  lgName:'Игрок',lgTeam:'Команда (номер)',lgKind:'Источник',lgAll:'все',lgCsv:'Скачать CSV',lgNone:'Истории пока нет (на этом сервере старый мир или ещё никто не получал очков).',lgEmpty:'Под этот фильтр ничего не подходит.',
- lgCount:(n,t)=>'Показано '+n+' из '+t,lgCols:['Время','Вечер','Игрок','Ком.','±','Итог','Источник','Подробно','Кто'],
+ lgCount:(n,t)=>'Показано '+n+' из '+t,lgCols:['Время','Решено','Игрок','Ком.','±','Итог','Источник','Подробно','Кто'],lgSolvedT:'Сколько комнат вечера было решено к этому моменту (часы до полуночи)',
  lgKinds:{quest:'комната',hunt:'находка',karaoke:'караоке',host:'ведущий',reset:'сброс',restore:'из сохранения'},lgReset:{scores:'очки',scores_records:'очки и рекорды',room_reset:'мир заново',checkpoint:'сохранение'},lgVotes:'голосов: '
 },en:{
  title:'Starlight Cabaret · server control',live:'live',stale:'stale',offline:'offline',
@@ -710,7 +710,7 @@ const T={ru:{
  sec:'s',min:'min',h:'h',d:'d',capacity:'places',logout:'Log out',
  lgH:'Score history',lgNote:'Every point given or taken in the world and where it came from: rooms, finds, karaoke, the host, resets. Newest first; the file is updated with the save.',
  lgName:'Player',lgTeam:'Team (number)',lgKind:'Source',lgAll:'all',lgCsv:'Download CSV',lgNone:'No history yet (an older world on this server, or nobody has scored yet).',lgEmpty:'Nothing matches this filter.',
- lgCount:(n,t)=>'Showing '+n+' of '+t,lgCols:['Time','Evening','Player','Team','±','Total','Source','Detail','By'],
+ lgCount:(n,t)=>'Showing '+n+' of '+t,lgCols:['Time','Solved','Player','Team','±','Total','Source','Detail','By'],lgSolvedT:'How many rooms of the evening were solved by then (the clock to midnight)',
  lgKinds:{quest:'room',hunt:'find',karaoke:'karaoke',host:'host',reset:'reset',restore:'from save'},lgReset:{scores:'points',scores_records:'points and records',room_reset:'world restarted',checkpoint:'save'},lgVotes:'votes: '
 }};
 let lang=localStorage.getItem('panel-lang')||'ru';let L=T[lang]||T.ru;
@@ -805,10 +805,10 @@ function renderLedger(){const box=$('ledger'),cnt=$('ledger-count');const d=ledg
  if(!d.entries.length){box.replaceChildren(h('p',{class:'empty'},L.lgEmpty));cnt.textContent='';return}
  cnt.className='status';cnt.textContent=L.lgCount(d.entries.length,d.total);
  const time=s=>s?new Date(s*1000).toLocaleTimeString(lang==='ru'?'ru-RU':'en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
- box.replaceChildren(h('table',{class:'lg'},h('thead',{},h('tr',{},...L.lgCols.map(c=>h('th',{scope:'col'},c)))),h('tbody',{},...d.entries.map(e=>h('tr',{},
-  h('td',{class:'n',title:e.at?new Date(e.at*1000).toLocaleString():''},time(e.at)),h('td',{class:'n'},String(e.solved)),h('td',{},e.name),h('td',{class:'n'},e.team?String(e.team):''),
+ box.replaceChildren(h('table',{class:'lg'},h('thead',{},h('tr',{},...L.lgCols.map((c,i)=>h('th',{scope:'col',class:[1,3,4,5].includes(i)?'n':null,title:i===1?L.lgSolvedT:null},c)))),h('tbody',{},...d.entries.map(e=>h('tr',{},
+  h('td',{class:'t',title:e.at?new Date(e.at*1000).toLocaleString():''},time(e.at)),h('td',{class:'n'},String(e.solved)),h('td',{},e.name),h('td',{class:'n'},e.team?String(e.team):''),
   h('td',{class:'n '+(e.delta>0?'plus':e.delta<0?'minus':'')},(e.delta>0?'+':e.delta<0?'−':'')+Math.abs(e.delta)),h('td',{class:'n'},String(e.total)),
-  h('td',{},h('span',{class:'kind '+e.kind},L.lgKinds[e.kind]||e.kind)),h('td',{},ledgerDetail(e)),h('td',{},ledgerBy(e))))))))}
+  h('td',{},h('span',{class:'kind '+e.kind},L.lgKinds[e.kind]||e.kind)),h('td',{},ledgerDetail(e)),h('td',{},ledgerBy(e)))))))}
 async function refreshLedger(force){if(ledgerBusy&&!force)return;ledgerBusy=true;const q=ledgerQuery();q.set('limit','400');try{const r=await fetch(BASE+'/api/ledger?'+q.toString(),{cache:'no-store'});if(r.ok){ledgerData=await r.json();renderLedger()}}catch(e){}finally{ledgerBusy=false}$('lg-csv').href=BASE+'/api/ledger.csv?'+ledgerQuery().toString()}
 $('ledger-filter').addEventListener('submit',e=>{e.preventDefault();refreshLedger(true)});for(const id of ['lg-name','lg-team','lg-kind'])$(id).addEventListener(id==='lg-kind'?'change':'input',()=>refreshLedger(true));
 let inflight=false;
