@@ -72,6 +72,7 @@ namespace StarlightCabaret
         bool seeded, filmShown;
         int brightnessShown = 100;
         readonly List<Lamp> lamps = new List<Lamp>();
+        Material velvet; Color velvetGlow; float washShown = 1;
         Material stageStar; Color starGlow; float starShown = 1; bool settled;
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
 
@@ -116,6 +117,11 @@ namespace StarlightCabaret
                     if (!stageStar) { stageStar = new Material(paints[i]) { name = "Star (stage)" }; owned.Add(stageStar); starGlow = stageStar.HasProperty("_EmissionColor") ? stageStar.GetColor("_EmissionColor") : Color.black; }
                     paints[i] = stageStar;
                 }
+                if (name == "07 | Scalloped velvet curtains")
+                {
+                    velvet = paints.FirstOrDefault(m => m && m.name == HallFinishes.Velvet && m.HasProperty("_EmissionMap"));
+                    if (velvet) velvetGlow = velvet.GetColor("_EmissionColor");
+                }
                 renderer.sharedMaterials = paints;
             }
             try { Fixtures(); }
@@ -145,6 +151,12 @@ namespace StarlightCabaret
             settled = idle;
             // The star over the stage (its own paint, see Start) goes down with its glow.
             if (stageStar) { float star = Mathf.Lerp(.12f, 1, Mathf.Clamp01(level[Star])); if (star != starShown) { starShown = star; stageStar.SetColor("_EmissionColor", starGlow * star); } }
+            // The embroidered thread borrows the existing curtain wash and goes dark for films.
+            if (velvet && washShown != level[Wash])
+            {
+                washShown = level[Wash];
+                velvet.SetColor("_EmissionColor", velvetGlow * Mathf.Min(washShown, 1.35f));
+            }
             foreach (var lamp in lamps) lamp.Apply(level[lamp.Channel], visible);
             var cam = Camera.main;
             if (cam)
@@ -457,7 +469,8 @@ namespace StarlightCabaret
             void Set(Light l, float intensity) { l.intensity = intensity; bool on = visible && intensity > .003f; if (l.enabled != on) l.enabled = on; }
             // The concert: a cool back light on the stage, and the follow spot on whoever is on the microphone, else the DJ
             // at the desk, else resting on the microphone.
-            Set(r.Back1, 6f * level[Back]); Set(r.Back2, 6f * level[Back]);
+            // Both beams meet at the microphone. Leave headroom for the key and follow spot.
+            Set(r.Back1, 1.6f * level[Back]); Set(r.Back2, 1.6f * level[Back]);
             Vector3 aim = transform.TransformPoint(Microphone); FollowActor = 0;
             if (level[Follow] > .003f)
             {
@@ -507,7 +520,7 @@ namespace StarlightCabaret
                 r.Washes[i].color = Color.Lerp(WashHues[a % 3], WashHues[(a + 1) % 3], Mathf.SmoothStep(0, 1, k - a));
                 Set(r.Washes[i], 4.5f * level[Colour]);
             }
-            Set(r.Flood1, 7f * level[Flood]); Set(r.Flood2, 7f * level[Flood]);
+            Set(r.Flood1, 2.56f * level[Flood]); Set(r.Flood2, 2.56f * level[Flood]);
             Haze(r, cam, visible);
         }
         // Where a player is drawn (the local one by the game, the rest by the native client), feet.

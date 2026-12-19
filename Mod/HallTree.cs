@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -9,8 +8,8 @@ namespace StarlightCabaret
 {
     // The Christmas tree of the hall. The map's own fir is a few flat skirts; this one is grown here:
     // a trunk, whorls of arching boughs (each a spray of three fronds, so it has depth from every side),
-    // glass balls and drops hung from the tips, a string of gold beads and a red ribbon wound the other
-    // way, a velvet skirt, parcels at the foot and a star on the leader. The map's fir and its lamp
+    // enamelled glass, gold pendants and a string of pearls under a scalloped satin
+    // ribbon, a velvet skirt, parcels at the foot and a star on the leader. The map's fir and its lamp
     // spiral are hidden; FestiveLights takes the lamp seats from here.
     internal static class HallTree
     {
@@ -32,8 +31,8 @@ namespace StarlightCabaret
         /// Where lamp number k of n sits: evenly over the canopy, on the tips of the boughs.
         internal static Vector3 LampSeat(int k, int n)
         {
-            float u = (k + .5f) / n, t = 1 - Mathf.Sqrt(1 - u * .965f), y = Low + .10f + t * (Tall - .42f - Low), a = k * 2.39996323f;
-            float r = Envelope(y) * (.93f + .05f * Mathf.Sin(k * 12.9898f));
+            float u = (k + .5f) / n, t = 1 - Mathf.Sqrt(1 - u), y = Low + .10f + t * (Tall - .10f - Low), a = k * 2.39996323f;
+            float r = Envelope(y) * (1.005f + .032f * Mathf.Sin(k * 12.9898f));
             return new Vector3(r * Mathf.Cos(a), y + .04f, r * Mathf.Sin(a));
         }
 
@@ -50,11 +49,11 @@ namespace StarlightCabaret
             var block = new MaterialPropertyBlock(); var like = old.GetComponent<MeshRenderer>(); if (like) like.GetPropertyBlock(block);
 
             // ---- needles ------------------------------------------------------------------------
-            var fir = new Part(); var tips = new List<(Vector3 at, float level)>();
+            var fir = new Part();
             // Dark mass inside, so the window never shows through the boughs.
             {
-                const int sides = 14; int apex = fir.Add(new Vector3(0, Tall * .93f, 0), Vector3.up, new Vector2(.02f, .02f));
-                for (int i = 0; i < sides; i++) { float a = i * Mathf.PI * 2 / sides; var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); fir.Add(d * (Radius * .50f) + Vector3.up * (Low + .12f), (d + Vector3.up * .4f).normalized, new Vector2(.02f, .02f)); }
+                const int sides = 14; int apex = fir.Add(new Vector3(0, Tall * .93f, 0), Vector3.up, new Vector2(.02f, .125f));
+                for (int i = 0; i < sides; i++) { float a = i * Mathf.PI * 2 / sides; var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); fir.Add(d * (Radius * .50f) + Vector3.up * (Low + .12f), (d + Vector3.up * .4f).normalized, new Vector2(.02f, .125f)); }
                 for (int i = 0; i < sides; i++) fir.Face(apex, apex + 1 + (i + 1) % sides, apex + 1 + i);
             }
             const int levels = 16; int boughs = 0;
@@ -78,7 +77,7 @@ namespace StarlightCabaret
                         float wide = Mathf.Clamp(.27f * far + .05f, .11f, .36f) * (pass == 0 ? 1 : .9f);
                         int steps = Mathf.Clamp(Mathf.RoundToInt(far / .12f), 4, 11);
                         float lean = R(-.2f, .2f);
-                        if (pass == 0) { Frond(fir, from, bend, to, wide, steps, lean, R(0, 1)); Frond(fir, from, bend, to, wide * .9f, steps, lean + 1.02f, R(0, 1)); Frond(fir, from, bend, to, wide * .9f, steps, lean - 1.02f, R(0, 1)); tips.Add((to, t)); }
+                        if (pass == 0) { Frond(fir, from, bend, to, wide, steps, lean, R(0, 1)); Frond(fir, from, bend, to, wide * .9f, steps, lean + 1.02f, R(0, 1)); Frond(fir, from, bend, to, wide * .9f, steps, lean - 1.02f, R(0, 1)); }
                         else { Frond(fir, from, bend, to, wide, steps, lean + .35f, R(0, 1)); Frond(fir, from, bend, to, wide, steps, lean - 1.2f, R(0, 1)); }
                         boughs++;
                     }
@@ -92,8 +91,24 @@ namespace StarlightCabaret
                 Frond(fir, from, from + dir * .10f + Vector3.up * .2f, to, .10f, 5, i * 1.3f, R(0, 1));
             }
             Boughs = boughs;
-            var needles = Needles(owned, random);
-            var green = Paint(owned, "Hall fir", Color.white, .05f, 0, needles, new Color(.30f, .30f, .26f));
+            var textures = new FestiveSurfaces(owned);
+            var needles = textures.Map("fir_spruce", false);
+            needles.wrapMode = TextureWrapMode.Clamp;
+            var green = Paint(owned, "Hall fir", new Color(.56f, .71f, .76f), .08f, 0, needles, new Color(.095f, .16f, .18f));
+            // Soft, matte needles behind the polished glass and metal.
+            if (green.HasProperty("_SpecularHighlights"))
+            {
+                green.SetFloat("_SpecularHighlights", 0);
+                green.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            }
+            if (green.HasProperty("_Cutoff"))
+            {
+                if (green.HasProperty("_Mode")) green.SetFloat("_Mode", 1);
+                green.SetFloat("_Cutoff", .39f);
+                green.SetOverrideTag("RenderType", "TransparentCutout");
+                green.EnableKeyword("_ALPHATEST_ON");
+                green.renderQueue = (int)RenderQueue.AlphaTest;
+            }
             Show(root, owned, block, "Hall fir boughs", fir, green);
 
             // ---- trunk and skirt ----------------------------------------------------------------
@@ -108,70 +123,150 @@ namespace StarlightCabaret
                     {
                         float a = i * Mathf.PI * 2 / folds, wave = Mathf.Sin(a * 10), r = ring == 0 ? .13f : ring == 1 ? .30f + .01f * wave : .48f + .025f * wave, y = ring == 0 ? .30f : ring == 1 ? .13f + .015f * wave : .025f + .012f * (1 + wave);
                         var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                        cloth.Add(d * r + Vector3.up * y, (Vector3.up + d * (.35f + .3f * Mathf.Cos(a * 10))).normalized, new Vector2(i / (float)folds, ring * .5f));
+                        cloth.Add(d * r + Vector3.up * y, (Vector3.up + d * (.35f + .3f * Mathf.Cos(a * 10))).normalized, new Vector2(ring * .5f, 5f * i / folds));
                     }
                 for (int ring = 0; ring < 2; ring++) for (int i = 0; i < folds; i++) { int p = top + ring * (folds + 1) + i, q = p + folds + 1; cloth.Face(p, p + 1, q); cloth.Face(p + 1, q + 1, q); }
             }
-            Show(root, owned, block, "Hall fir skirt", cloth, Paint(owned, "Hall fir velvet", new Color(.46f, .035f, .06f), .22f, 0, null, new Color(.05f, .004f, .007f)));
+            var silk = textures.Map("fir_ribbon", false);
+            silk.wrapModeU = TextureWrapMode.Clamp;
+            Show(root, owned, block, "Hall fir skirt", cloth, Paint(owned, "Hall fir velvet", Color.white*.72f, .22f, 0, silk, Color.white*.12f));
 
             // ---- ornaments ----------------------------------------------------------------------
-            var colours = new[] { new Color(.80f, .06f, .08f), new Color(.98f, .70f, .20f), new Color(.93f, .90f, .82f), new Color(.05f, .46f, .40f), new Color(.60f, .05f, .22f), new Color(.72f, .78f, .86f) };
-            var glass = colours.Select(_ => new Part()).ToArray(); var gold = new Part(); int last = -1, hung = 0;
-            foreach (var (at, level) in tips)
+            // One scalloped path for both the satin and the pearls. Each loop
+            // has a clear space beneath it for the hanging glass.
+            var glass = new Part(); var gold = new Part(); var satin = new Part();
+            // Tuck both ends against the windows behind the tree.
+            const float turns = 5.04f, swags = 5.5f, start = 1.58f;
+            Vector3 Garland(float turn, bool pearl)
             {
-                float roll = R(0, 1); if (roll > .74f || level > .93f) continue;
-                int colour; do colour = random.Next(5); while (colour == last); last = colour;
-                float size = Mathf.Lerp(.088f, .050f, level) * R(.88f, 1.12f);
-                var hang = at + new Vector3(0, -.035f, 0) - new Vector3(at.x, 0, at.z).normalized * .05f;
-                // Leave room under the bottom branches for parcels and their bows.
-                if (hang.y - size * (roll > .60f ? 4.2f : 2f) < .67f) continue;
-                if (roll > .60f) { Drop(glass[5], hang - Vector3.up * size * 2.1f, size * .55f, size * 2.1f); Cap(gold, hang, size * .30f); }
-                else { Ball(glass[colour], hang - Vector3.up * size, size); Cap(gold, hang, size * .34f); }
-                hung++;
+                float phase = Mathf.Repeat(turn * swags, 1);
+                float sag = 4 * phase * (1 - phase), scale = 1 - .55f * turn / turns;
+                float y = 1.10f + .598f * turn - scale * (.17f * sag + (pearl ? .035f + .119f * sag : 0));
+                float depth = Mathf.SmoothStep(0, 1, Mathf.Clamp01(Mathf.Min(turn, turns-turn)*13));
+                float r = (Envelope(y) + .056f * scale) * (.72f + .28f * depth);
+                return Direction(start + turn * Mathf.PI * 2) * r + Vector3.up * y;
             }
-            // Beads one way round, a ribbon the other.
-            var satin = new Part();
-            Vector3 Along(float turns, float u, float start, float sag, float pegs, float outside)
+            int prev = -1;
+            float length = 0;
+            var last = Garland(0, false);
+            const int segments = 540;
+            for (int i = 0; i <= segments; i++)
             {
-                float y = Mathf.Lerp(Low + .30f, Tall - .62f, u), a = start + u * turns * Mathf.PI * 2, swing = Mathf.Repeat(u * Mathf.Abs(turns) * pegs, 1), dip = 4 * swing * (1 - swing);
-                float r = Envelope(y) * (outside - .05f * dip); y -= sag * dip * Mathf.Lerp(1, .45f, u);
-                return new Vector3(r * Mathf.Cos(a), y, r * Mathf.Sin(a));
-            }
-            int beads = 0;
-            for (float u = 0; u < 1;)
-            {
-                var p = Along(6.5f, u, .4f, .085f, 7, 1.0f); Bead(gold, p, .021f); beads++;
-                float step = .0004f; var q = Along(6.5f, u + step, .4f, .085f, 7, 1.0f); u += step * .047f / Mathf.Max(.0005f, (q - p).magnitude);
-            }
-            {
-                int prev = -1; float v = 0; Vector3 before = Along(-4.5f, 0, 2.1f, .13f, 6, 1.02f);
-                for (float u = 0; u <= 1.0001f;)
+                float turn = turns * i / segments;
+                var p = Garland(turn, false);
+                float scale = 1 - .45f * turn / turns;
+                var outward = new Vector3(p.x, 0, p.z).normalized;
+                var tangent = (Garland(turn + .001f, false) - Garland(turn - .001f, false)).normalized;
+                var across = Vector3.Cross(tangent, outward).normalized;
+                length += (p - last).magnitude; last = p;
+                var normal = (outward + Vector3.up * .32f).normalized;
+                // A rolled edge and a shallow ridge keep the satin from looking flat.
+                int here = satin.V.Count;
+                for (int j = -1; j <= 1; j++)
                 {
-                    var p = Along(-4.5f, u, 2.1f, .13f, 6, 1.02f); var q = Along(-4.5f, u + .0005f, 2.1f, .13f, 6, 1.02f);
-                    var along = (q - p).normalized; var outward = new Vector3(p.x, 0, p.z).normalized; var width = Vector3.Cross(along, outward).normalized * .036f;
-                    v += (p - before).magnitude; before = p;
-                    var normal = (outward + Vector3.up * .25f).normalized;
-                    int now = satin.Add(p + width, normal, new Vector2(1, v * 3)); satin.Add(p - width, normal, new Vector2(0, v * 3));
-                    if (prev >= 0) { satin.Leaf(prev, now, prev + 1); satin.Leaf(now, now + 1, prev + 1); }
-                    prev = now; u += .0005f * .06f / Mathf.Max(.0005f, (q - p).magnitude);
+                    var point = p + across * (j * .055f * scale) + normal * ((1 - j*j) * .012f);
+                    satin.Add(point, (normal + across * (j * .32f)).normalized, new Vector2(.5f + .5f*j, length * 2.42f));
                 }
+                if (prev >= 0) Join(satin, prev, here);
+                prev = here;
             }
-            // A gold cord round the hem of the skirt.
-            for (int i = 0; i < 150; i++) { float a = i * Mathf.PI * 2 / 150, wave = Mathf.Sin(a * 10); Bead(gold, new Vector3(Mathf.Cos(a) * (.48f + .025f * wave), .045f + .012f * (1 + wave), Mathf.Sin(a) * (.48f + .025f * wave)), .018f); }
+            var beads = new List<(float turn, Vector3 point)>();
+            for (float t = 0; t < turns;)
+            {
+                var p = Garland(t, true);
+                float r = .020f * (1 - .37f*t/turns);
+                Bead(gold, p, r); beads.Add((t, p));
+                float step = .0005f;
+                t += step * 2.02f * r / Mathf.Max(.0001f, (Garland(t + step, true) - p).magnitude);
+            }
+            for (int i = 1; i < turns*swags; i++)
+            {
+                float t = i / swags;
+                var p = Garland(t, false);
+                var d = new Vector3(p.x, 0, p.z).normalized;
+                if (i % 2 == 1 && t < 4.45f) Bow(satin, gold, p + d*.038f, d, .184f * (1 - .54f*t/turns));
+                else Bead(gold, p + d*.022f, .031f);
+            }
+
+            // Vary the spacing with circumference. Sample both neighbours at the
+            // same azimuth, so a drop can never cut through the next loop.
+            int hung = 0, bead = 0;
+            int[] colours = { 0, 1, 3, 2, 0, 4, 1, 0, 2, 3, 4 };
+            for (float t = .03f; t < turns-.07f;)
+            {
+                float angle = start + t * Mathf.PI * 2;
+                var d = Direction(angle);
+                while (bead + 1 < beads.Count && beads[bead+1].turn <= t) bead++;
+                float above = beads[bead].point.y;
+                float below = t < 1 ? .66f : Garland(t-1, false).y + .061f;
+                float gap = above - below;
+                float y = Mathf.Lerp(below, above, R(.35f, .65f));
+                float r = Mathf.Lerp(.105f, .048f, t / turns) * R(.88f, 1.10f);
+                float room = Mathf.Min(y-below, above-y) - .024f;
+                var centre = d * (Envelope(y) + .63f*r) + Vector3.up * y;
+                // Allow extra space for the knots and split tails at the pins.
+                float pin = t*swags;
+                bool knot = Mathf.RoundToInt(pin)%2 == 1 && Mathf.Abs(pin-Mathf.Round(pin)) < .16f;
+                float lowerPin = (t-1)*swags;
+                bool lowerKnot = t >= 1 && Mathf.RoundToInt(lowerPin)%2 == 1 && Mathf.Abs(lowerPin-Mathf.Round(lowerPin)) < .16f;
+                if (gap > .145f && room > .042f && !(knot && above-y < 2.5f*r) && !(lowerKnot && y-below < 1.42f*r))
+                {
+                    r = Mathf.Min(r, room);
+                    bool drop = hung%6 == 3 && room > 1.24f*r;
+                    bool pendant = hung%6 == 1 && !drop;
+                    float half = drop ? Mathf.Min(room, 1.76f*r) : r;
+                    if (pendant) Pendant(gold, centre, d, r);
+                    else if (drop) Drop(glass, centre, r*.50f, half);
+                    else Ball(glass, centre, r, colours[hung%colours.Length], angle);
+                    var top = centre + Vector3.up*half;
+                    Cap(gold, top, r * (pendant ? .17f : .27f));
+                    // Fasten each thread to a real bead, with a short vertical
+                    // section over the cap before it bends back to the garland.
+                    var join = Vector3.Lerp(top, beads[bead].point, .42f);
+                    join = Vector3.Lerp(join, new Vector3(top.x, join.y, top.z), .65f);
+                    Tube(gold, new[] { top, join, beads[bead].point }, new[] { .003f, .003f, .003f }, 4);
+                    hung++;
+                }
+                t += R(3.03f, 3.80f)*r / (2*Mathf.PI*Envelope(y));
+            }
             Ornaments = hung;
-            var shine = new List<Material>();
-            for (int i = 0; i < glass.Length; i++) shine.Add(Paint(owned, "Hall fir glass " + i, colours[i], .86f, .30f, null, colours[i] * .16f));
-            var ornaments = new GameObject("Hall fir ornaments"); ornaments.transform.SetParent(root, false);
-            for (int i = 0; i < glass.Length; i++) if (glass[i].V.Count > 0) Show(ornaments.transform, owned, block, "Hall fir glass " + i, glass[i], shine[i], true);
-            Show(root, owned, block, "Hall fir gold", gold, Paint(owned, "Hall fir gold", new Color(1f, .74f, .26f), .80f, .55f, null, new Color(.20f, .13f, .03f)), true);
-            Show(root, owned, block, "Hall fir ribbon", satin, Paint(owned, "Hall fir satin", new Color(.74f, .05f, .07f), .62f, .05f, null, new Color(.10f, .006f, .01f)), true);
+
+            // Seat the star inside a ring of small gold lights. The openwork is
+            // double-sided so the crown still reads from the stage and window.
+            var front = new Vector3(-.50f, 0, -.866f).normalized;
+            var right = Vector3.Cross(Vector3.up, front);
+            Bow(satin, gold, Vector3.up*4.12f + front*.14f, front, .243f);
+            for (int i = 0; i <= 64; i++)
+            {
+                float a = 2*Mathf.PI*i/64;
+                var radial = right*Mathf.Cos(a) + Vector3.up*Mathf.Sin(a);
+                int j = gold.V.Count;
+                gold.Add(Star + radial*.350f, front, Vector2.zero);
+                gold.Add(Star + radial*.362f, front, Vector2.zero);
+                if (i != 0) { gold.Leaf(j-2, j-1, j); gold.Leaf(j-1, j+1, j); }
+            }
+            for (int i = 0; i < 32; i++)
+            {
+                float a = 2*Mathf.PI*i/32;
+                var radial = right*Mathf.Cos(a) + Vector3.up*Mathf.Sin(a);
+                Bead(gold, Star + radial*.356f, i%4 == 0 ? .025f : .014f);
+            }
+            for (int i = 0; i < 150; i++)
+            {
+                float a = i * Mathf.PI * 2 / 150, wave = Mathf.Sin(a * 10);
+                Bead(gold, Direction(a)*(.48f + .025f*wave) + Vector3.up*(.045f + .012f*(1+wave)), .018f);
+            }
+            var enamel = textures.Map("fir_enamel", false);
+            enamel.wrapModeV = TextureWrapMode.Clamp;
+            Show(root, owned, block, "Hall fir ornaments", glass, Paint(owned, "Hall fir enamel", Color.white, .81f, .20f, enamel, Color.white*.25f), true);
+            Show(root, owned, block, "Hall fir gold", gold, Paint(owned, "Hall fir gold", new Color(1f, .73f, .26f), .72f, .44f, null, new Color(.39f, .23f, .06f)), true);
+            Show(root, owned, block, "Hall fir ribbon", satin, Paint(owned, "Hall fir satin", Color.white, .39f, .06f, silk, Color.white*.20f), true);
 
             // ---- star and parcels ---------------------------------------------------------------
-            var toHall = -new Vector3(root.localPosition.x, 0, root.localPosition.z).normalized;
             try
             {
                 var star = Model(root, owned, block, "TopperStar", .55f, .72f, new Color(.42f, .32f, .12f));
-                star.localPosition = new Vector3(0, Tall - .40f, 0); star.localRotation = Quaternion.LookRotation(toHall); star.localScale = Vector3.one * 1.25f;
+                star.localPosition = new Vector3(0, Tall - .40f, 0); star.localRotation = Quaternion.LookRotation(front); star.localScale = Vector3.one * 1.25f;
                 foreach (var (angle, far, scale, yaw) in new[] { (55f, 1.08f, .78f, 110f), (127f, 1.08f, .75f, 300f) })
                 {
                     var pile = Model(root, owned, block, "GiftPile", .05f, .35f, new Color(.07f, .07f, .07f));
@@ -185,9 +280,9 @@ namespace StarlightCabaret
             // (Not "enabled": showing the venue switches every renderer of it back on.)
             if (like) like.forceRenderingOff = true;
             var spiral = venue.Find("Cabaret tree light spiral"); var wire = spiral ? spiral.GetComponent<MeshRenderer>() : null; if (wire) wire.forceRenderingOff = true;
-            Triangles = (fir.T.Count + wood.T.Count + cloth.T.Count + glass.Sum(g => g.T.Count) + gold.T.Count + satin.T.Count) / 3;
+            Triangles = (fir.T.Count + wood.T.Count + cloth.T.Count + glass.T.Count + gold.T.Count + satin.T.Count) / 3;
             Shown = true;
-            Debug.Log("[Starlight Cabaret] Hall tree: " + boughs + " boughs, " + hung + " ornaments, " + beads + " beads, " + Triangles + " triangles");
+            Debug.Log("[Starlight Cabaret] Hall tree: " + boughs + " boughs, " + hung + " ornaments, " + beads.Count + " beads, " + Triangles + " triangles");
             return root;
         }
 
@@ -197,27 +292,31 @@ namespace StarlightCabaret
             Vector3 At(float s) => (1 - s) * (1 - s) * from + 2 * s * (1 - s) * bend + s * s * to;
             Vector3 Tangent(float s) => (2 * (1 - s) * (bend - from) + 2 * s * (to - bend)).normalized;
             var outward = new Vector3(to.x - from.x, 0, to.z - from.z).normalized; if (outward.sqrMagnitude < .5f) outward = Vector3.right;
-            float v0 = .06f + .1f * shade;
+            // Choose a row of the spruce atlas by depth. Copying the spray's
+            // full width across each triangle makes the silhouette feathered.
+            float light = Mathf.Clamp01((to.y-Low)/(Tall-Low));
+            float exposed = Mathf.Clamp01(new Vector2(to.x,to.z).magnitude / Envelope(to.y));
+            float Row(float t) => .25f * (.5f + Mathf.Clamp(Mathf.Floor(3.48f*t*exposed + 1.62f*(shade-.5f) + .18f*light), 0, 3));
             for (int i = 0; i < steps; i++)
             {
                 float s = i / (float)steps, mid = (i + .5f) / steps, next = Mathf.Min(1, (i + 1.15f) / steps);
                 Vector3 tangent = Tangent(mid), flat = Vector3.Cross(Vector3.up, tangent).normalized, lift = Vector3.Cross(tangent, flat).normalized;
                 Vector3 side = flat * Mathf.Cos(roll) + lift * Mathf.Sin(roll), face = Vector3.Cross(side, tangent).normalized; if (face.y < 0) face = -face;
                 float reach = wide * (.22f + .78f * Mathf.Max(0, Mathf.Sin(Mathf.PI * (.08f + .92f * mid))));
-                Vector3 a = At(s), b = At(Mathf.Min(1, s + .62f / steps));
+                Vector3 a = At(s), b = At(Mathf.Min(1, s + .91f / steps));
                 var normal = (outward * .55f + Vector3.up * .60f + face * .40f).normalized;
-                float v = Mathf.Lerp(v0, .97f, mid);
+                float v = Row(mid);
                 for (int sign = -1; sign <= 1; sign += 2)
                 {
                     var tip = At(next) + side * (sign * reach) + tangent * (reach * .42f) - Vector3.up * (reach * .16f);
-                    part.Leaf(part.Add(a, normal, new Vector2(.03f, v)), part.Add(b, normal, new Vector2(.03f, v)), part.Add(tip, (normal + side * (sign * .35f)).normalized, new Vector2(.97f, v)));
+                    part.Leaf(part.Add(a, normal, new Vector2(.01f, v-.12f)), part.Add(b, normal, new Vector2(.01f, v+.12f)), part.Add(tip, (normal + side * (sign * .35f)).normalized, new Vector2(.97f, v)));
                 }
             }
             // The tip itself.
             {
                 Vector3 tangent = Tangent(1), flat = Vector3.Cross(Vector3.up, tangent).normalized, lift = Vector3.Cross(tangent, flat).normalized, side = flat * Mathf.Cos(roll) + lift * Mathf.Sin(roll);
                 var normal = (outward * .6f + Vector3.up * .7f).normalized; var back = At(1 - .7f / steps);
-                part.Leaf(part.Add(back + side * (wide * .16f), normal, new Vector2(.03f, .97f)), part.Add(back - side * (wide * .16f), normal, new Vector2(.03f, .97f)), part.Add(to + tangent * (wide * .34f), normal, new Vector2(.97f, .99f)));
+                part.Leaf(part.Add(back + side * (wide * .16f), normal, new Vector2(.01f, Row(1)-.12f)), part.Add(back - side * (wide * .16f), normal, new Vector2(.01f, Row(1)+.12f)), part.Add(to + tangent * (wide * .34f), normal, new Vector2(.97f, Row(1))));
             }
         }
 
@@ -227,22 +326,33 @@ namespace StarlightCabaret
             for (int k = 0; k < spine.Length; k++) for (int i = 0; i <= sides; i++) { float a = i * Mathf.PI * 2 / sides; var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); part.Add(spine[k] + d * radius[k], d, new Vector2(i / (float)sides, k)); }
             for (int k = 0; k + 1 < spine.Length; k++) for (int i = 0; i < sides; i++) { int p = first + k * (sides + 1) + i, q = p + sides + 1; part.Face(p, q, p + 1); part.Face(p + 1, q, q + 1); }
         }
-        static void Ball(Part part, Vector3 centre, float r, float stretch = 1, int around = 10, int rings = 7)
+        static void Ball(Part part, Vector3 centre, float r, int row, float angle, int around = 12, int rings = 8)
         {
             int first = part.V.Count;
             for (int j = 0; j <= rings; j++) for (int i = 0; i <= around; i++)
             {
-                float lat = Mathf.PI * j / rings, lon = Mathf.PI * 2 * i / around; var n = new Vector3(Mathf.Sin(lat) * Mathf.Cos(lon), Mathf.Cos(lat), Mathf.Sin(lat) * Mathf.Sin(lon));
-                part.Add(centre + new Vector3(n.x * r, n.y * r * stretch, n.z * r), n, new Vector2(i / (float)around, j / (float)rings));
+                float lat = Mathf.PI * j / rings, lon = Mathf.PI * 2 * (i / (float)around - .125f) + angle; var n = new Vector3(Mathf.Sin(lat) * Mathf.Cos(lon), Mathf.Cos(lat), Mathf.Sin(lat) * Mathf.Sin(lon));
+                part.Add(centre + n * r, n, new Vector2(i / (float)around, (row+.025f+.95f*j/rings)/6));
             }
-            for (int j = 0; j < rings; j++) for (int i = 0; i < around; i++) { int p = first + j * (around + 1) + i, q = p + around + 1; part.Face(p, p + 1, q); part.Face(p + 1, q + 1, q); }
+            CloseOrnament(part, first, around, rings);
+        }
+
+        static void CloseOrnament(Part part, int first, int around, int rings)
+        {
+            for (int j = 0; j < rings; j++)
+            for (int i = 0; i < around; i++)
+            {
+                int p = first + j * (around + 1) + i, q = p + around + 1;
+                if (j != 0) part.Face(p, p + 1, q);
+                if (j != rings - 1) part.Face(p + 1, q + 1, q);
+            }
         }
         // A long glass drop: a spindle, fat a third of the way down.
         static void Drop(Part part, Vector3 centre, float r, float half)
         {
             const int around = 7; int first = part.V.Count; var profile = new[] { (1f, 0f), (.55f, .7f), (.15f, 1f), (-.45f, .55f), (-1f, 0f) };
-            foreach (var (h, w) in profile) for (int i = 0; i <= around; i++) { float a = i * Mathf.PI * 2 / around; var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); part.Add(centre + Vector3.up * (h * half) + d * (w * r), (d + Vector3.up * (h * .5f)).normalized, new Vector2(i / (float)around, h)); }
-            for (int j = 0; j + 1 < profile.Length; j++) for (int i = 0; i < around; i++) { int p = first + j * (around + 1) + i, q = p + around + 1; part.Face(p, p + 1, q); part.Face(p + 1, q + 1, q); }
+            foreach (var (h, w) in profile) for (int i = 0; i <= around; i++) { float a = i * Mathf.PI * 2 / around; var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); part.Add(centre + Vector3.up * (h * half) + d * (w * r), (d + Vector3.up * (h * .5f)).normalized, new Vector2(i / (float)around, (5.5f-h*.47f)/6)); }
+            CloseOrnament(part, first, around, profile.Length-1);
         }
         static void Cap(Part part, Vector3 top, float r)
         {
@@ -255,21 +365,72 @@ namespace StarlightCabaret
             for (int i = 0; i < 4; i++) { part.Face(first, first + 1 + (i + 1) % 4, first + 1 + i); part.Face(first + 5, first + 1 + i, first + 1 + (i + 1) % 4); }
         }
 
-        static Texture2D Needles(List<UnityEngine.Object> owned, System.Random random)
+        static Vector3 Direction(float angle) => new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+
+        static void Join(Part strip, int a, int b)
         {
-            // u runs from the twig's stem to its tip, v from the trunk to the end of the bough.
-            const int size = 64; var map = new Texture2D(size, size, TextureFormat.RGB24, true) { name = "Hall fir needles", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear }; owned.Add(map);
-            var px = new Color32[size * size]; var across = new float[size]; var along = new float[size];
-            for (int i = 0; i < size; i++) { across[i] = (float)random.NextDouble(); along[i] = (float)random.NextDouble(); }
-            Color deep = new Color(.012f, .060f, .036f), mid = new Color(.050f, .205f, .088f), tip = new Color(.170f, .400f, .150f);
-            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+            for (int j = 0; j < 2; j++)
             {
-                float u = x / (size - 1f), v = y / (size - 1f), grain = .82f + .22f * across[x] + .14f * (along[y] - .5f);
-                var c = u < .6f ? Color.Lerp(deep, mid, u / .6f) : Color.Lerp(mid, tip, (u - .6f) / .4f);
-                c *= grain * (.50f + .50f * Mathf.SmoothStep(0, 1, v));
-                px[y * size + x] = new Color(c.r, c.g, c.b, 1);
+                strip.Leaf(a+j, b+j, a+j+1);
+                strip.Leaf(b+j, b+j+1, a+j+1);
             }
-            map.SetPixels32(px); map.Apply(true, true); return map;
+        }
+
+        // Two folded loops, two forked tails and a faceted knot. All the bows
+        // are batched into the same two meshes as the ribbon and beads.
+        static void Bow(Part silk, Part gold, Vector3 p, Vector3 normal, float radius)
+        {
+            var right = Vector3.Cross(Vector3.up, normal);
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                var side = right*sign;
+                for (int piece = 0; piece < 2; piece++)
+                {
+                    int prev = -1;
+                    for (int i = 0; i <= 12; i++)
+                    {
+                        float t = i/12f, a = Mathf.PI * 2*t;
+                        var along = piece == 0
+                            ? side * (.5f-.5f*Mathf.Cos(a)) + Vector3.up * (.15f-.15f*Mathf.Cos(a)+.27f*Mathf.Sin(a)) + normal*(.26f+.21f*Mathf.Sin(a))
+                            : side*(.17f + .55f*t) - Vector3.up*(1.24f*t) + normal*(.12f+.39f*t+.115f*Mathf.Sin(a));
+                        var across = piece == 0
+                            ? (Vector3.up*.76f + normal*(.45f-.93f*Mathf.Cos(a))).normalized
+                            : (side + .36f*Vector3.up).normalized;
+                        int here = silk.V.Count;
+                        for (int j = -1; j <= 1; j++)
+                        {
+                            var local = along + across*(j*(.145f+.10f*Mathf.Sin(t*Mathf.PI)));
+                            if (j == 0) local += normal*.065f;
+                            if (j == 0 && i == 12 && piece == 1) local += Vector3.up*.22f;
+                            var n = (normal + across*(.52f*j) + Vector3.up*(piece == 0 ? .7f*Mathf.Cos(a) : .15f)).normalized;
+                            silk.Add(p + local*radius, n, new Vector2(.5f+.5f*j, t*(piece == 0 ? 1.5f : .9f)));
+                        }
+                        if (prev >= 0) Join(silk, prev, here);
+                        prev = here;
+                    }
+                }
+            }
+            Bead(gold, p + normal*(.37f*radius), .235f*radius);
+        }
+
+        static void Pendant(Part gold, Vector3 p, Vector3 normal, float r)
+        {
+            var right = Vector3.Cross(Vector3.up, normal);
+            Vector3 Edge(int i)
+            {
+                float a = Mathf.PI*i/8;
+                return p + (right*Mathf.Cos(a) + Vector3.up*Mathf.Sin(a)) * (r*(i%4 == 0 ? 1 : i%2 == 0 ? .69f : .36f));
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var tip = p + normal*(r*.31f*side);
+                for (int i = 0; i < 16; i++)
+                {
+                    var a = Edge(i); var b = Edge(i+side);
+                    var n = Vector3.Cross(a-tip, b-tip).normalized;
+                    gold.Face(gold.Add(tip,n,Vector2.zero), gold.Add(a,n,Vector2.zero), gold.Add(b,n,Vector2.zero));
+                }
+            }
         }
 
         static Material Paint(List<UnityEngine.Object> owned, string name, Color colour, float gloss, float metal, Texture map, Color glow)
