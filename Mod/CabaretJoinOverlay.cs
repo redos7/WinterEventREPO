@@ -23,7 +23,7 @@ namespace StarlightCabaret
         static int alive;static float goneAt=-10,closedAt=-10;
         internal static bool Settled=>alive==0&&Time.unscaledTime-goneAt>.35f||Time.unscaledTime-closedAt>2.5f;
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
-        const float W=440,H=176;
+        const float W=460,H=196;
         static readonly Color Amber=new Color32(250,173,78,255);
         MenuPagePopUp popup;MenuPage page;DeskKit kit;RectTransform layer;TextMeshProUGUI head,detail;RawImage flake;Texture2D flakeArt;
         MenuButton back,retry;Action cancel,again;string phase="";bool done;float opened,spin;
@@ -47,10 +47,10 @@ namespace StarlightCabaret
             layer=new GameObject("Event server join",typeof(RectTransform)).GetComponent<RectTransform>();layer.SetParent(popup.transform,false);
             layer.anchorMin=layer.anchorMax=new Vector2(.5f,.5f);layer.pivot=new Vector2(0,1);layer.sizeDelta=new Vector2(W,H);layer.anchoredPosition=new Vector2(-W/2,H/2);
             // The title as the join button is lettered (painted script); the game's header face if that cannot be made.
-            var title=kit.Text("Join title",layer,16,20,W-32,22,21,new Color(.96f,.90f,.76f,1));title.text=L.T("Сервер событий");
+            var title=kit.Text("Join title",layer,18,22,W-36,26,25,new Color(.96f,.90f,.76f,1));title.text=L.T("Сервер событий");
             if(!FestiveLettering.Restyle(title,Treatment.Painted,FestiveLettering.Seed("join window"),false)){title.font=header.font;title.color=Color.white;title.text=title.text.ToUpperInvariant();}
-            flake=DeskKit.Node("Join snowflake",layer,16,52,18,18).gameObject.AddComponent<RawImage>();flake.raycastTarget=false;flake.color=Amber;
-            flake.rectTransform.pivot=new Vector2(.5f,.5f);flake.rectTransform.anchoredPosition=new Vector2(25,-61);
+            flake=DeskKit.Node("Join snowflake",layer,18,56,22,22).gameObject.AddComponent<RawImage>();flake.raycastTarget=false;flake.color=Amber;
+            flake.rectTransform.pivot=new Vector2(.5f,.5f);flake.rectTransform.anchoredPosition=new Vector2(29,-67);
             try
             {
                 using var file=typeof(CabaretJoinOverlay).Assembly.GetManifestResourceStream("JoinArt.Snowflake.png")??throw new FileNotFoundException("Snowflake.png");
@@ -59,8 +59,8 @@ namespace StarlightCabaret
                 if(ImageConversion.LoadImage(flakeArt,reader.ReadBytes((int)file.Length),true))flake.texture=flakeArt;else flake.enabled=false;
             }
             catch(Exception e){flake.enabled=false;Debug.LogWarning("[Starlight Cabaret] join window snowflake: "+e.GetType().Name);}
-            head=kit.Text("Join headline",layer,42,61,W-58,18,15.5f,DeskKit.Ink);
-            detail=kit.Text("Join detail",layer,16,104,W-32,44,12.5f,DeskKit.Dim,TextAlignmentOptions.TopLeft);
+            head=kit.Text("Join headline",layer,48,67,W-64,22,19f,DeskKit.Ink);
+            detail=kit.Text("Join detail",layer,18,112,W-36,48,14.5f,DeskKit.Dim,TextAlignmentOptions.TopLeft);
             detail.textWrappingMode=TextWrappingModes.Normal;detail.verticalAlignment=VerticalAlignmentOptions.Top;
             back=popup.okButton;back.transform.SetParent(layer,false);back.maxWidth=float.PositiveInfinity;back.transform.localScale=Vector3.one*.66f;kit.Place(back,16,H-22);
             DeskKit.Rebind(back,Back);
