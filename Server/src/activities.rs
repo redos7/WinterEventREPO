@@ -46,32 +46,32 @@ pub struct Activities {
     pub parlours: parlour::Parlours,
     #[serde(skip)]
     pub photobooth: photobooth::PhotoBooth,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub night: NightRide,
     /// Each address can be sealed once. Flights are timed by the room, including on restore.
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub owl_sorted: u8,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub owl_sent: Option<u64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub owl_reply: Option<u64>,
     /// Pins 1–8 run clockwise from the tail. Pin 1 closes the outline.
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub owl_trace: u8,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub owl_wind: Option<u64>,
     /// Shared prefix of the six ringing actions. The final ring starts the carousel.
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub owl_notes: u8,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub owl_carousel: Option<u64>,
     /// Length of the stopped team and tick of the last stop or sleigh encore.
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub owl_deer: u8,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub owl_sleigh: Option<u64>,
     /// Delivered chimneys persist. A live pilot and their flight clock never do.
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub owl_parcels: u8,
     #[serde(skip)]
     pub sky: Option<SkyFlight>,
@@ -82,19 +82,19 @@ pub struct Activities {
     pub encore: [i32; 4],
     pub rail: [i32; 7],
     /// Latching, independent switches. A restored room retains even a partial solve.
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub valves: [Option<u64>; 2],
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub chart: u16,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub star_open: Option<u64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub moon_points: bool,
     /// Scheduled front axle crossing, plus the first trip that unlocks the wall.
     /// Retain both so running another service never shuts the station again.
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub mini_run: Option<u64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     pub first_run: Option<u64>,
     pub direction: i8,
     pub progress: f32,
@@ -111,6 +111,54 @@ pub struct Activities {
     /// What passengers did along the line (2.25, route.rs): not saved.
     #[serde(skip)]
     pub route: crate::route::Route,
+}
+/// (2.32) The estate's hidden-route progress: kept beside the checkpoint (`<state>.estate.json`, engine.rs), never in
+/// it, so a 2.31 world (which rejects unknown Activities fields) still reads the main save and a rollback stays simple.
+/// The same fields in Activities are read when present (a save written by 081ebce) but never written there.
+#[derive(Clone, Default, Serialize, Deserialize, Debug)]
+pub struct EstateSave {
+    #[serde(default)]
+    pub night: NightRide,
+    #[serde(default)]
+    pub owl_sorted: u8,
+    #[serde(default)]
+    pub owl_sent: Option<u64>,
+    #[serde(default)]
+    pub owl_reply: Option<u64>,
+    #[serde(default)]
+    pub owl_trace: u8,
+    #[serde(default)]
+    pub owl_wind: Option<u64>,
+    #[serde(default)]
+    pub owl_notes: u8,
+    #[serde(default)]
+    pub owl_carousel: Option<u64>,
+    #[serde(default)]
+    pub owl_deer: u8,
+    #[serde(default)]
+    pub owl_sleigh: Option<u64>,
+    #[serde(default)]
+    pub owl_parcels: u8,
+    #[serde(default)]
+    pub valves: [Option<u64>; 2],
+    #[serde(default)]
+    pub chart: u16,
+    #[serde(default)]
+    pub star_open: Option<u64>,
+    #[serde(default)]
+    pub moon_points: bool,
+    #[serde(default)]
+    pub mini_run: Option<u64>,
+    #[serde(default)]
+    pub first_run: Option<u64>,
+}
+impl Activities {
+    pub fn estate(&self) -> EstateSave {
+        EstateSave { night: self.night.clone(), owl_sorted: self.owl_sorted.clone(), owl_sent: self.owl_sent.clone(), owl_reply: self.owl_reply.clone(), owl_trace: self.owl_trace.clone(), owl_wind: self.owl_wind.clone(), owl_notes: self.owl_notes.clone(), owl_carousel: self.owl_carousel.clone(), owl_deer: self.owl_deer.clone(), owl_sleigh: self.owl_sleigh.clone(), owl_parcels: self.owl_parcels.clone(), valves: self.valves.clone(), chart: self.chart.clone(), star_open: self.star_open.clone(), moon_points: self.moon_points.clone(), mini_run: self.mini_run.clone(), first_run: self.first_run.clone(), }
+    }
+    pub fn set_estate(&mut self, e: EstateSave) {
+        self.night = e.night; self.owl_sorted = e.owl_sorted; self.owl_sent = e.owl_sent; self.owl_reply = e.owl_reply; self.owl_trace = e.owl_trace; self.owl_wind = e.owl_wind; self.owl_notes = e.owl_notes; self.owl_carousel = e.owl_carousel; self.owl_deer = e.owl_deer; self.owl_sleigh = e.owl_sleigh; self.owl_parcels = e.owl_parcels; self.valves = e.valves; self.chart = e.chart; self.star_open = e.star_open; self.moon_points = e.moon_points; self.mini_run = e.mini_run; self.first_run = e.first_run; 
+    }
 }
 /// The train's own timetable (2.18.3). Standing idle (braked, or arrived where it was sent) it sets
 /// off by itself on the Frost Line round: to the Frost Halt, a stop there, and on round to the

@@ -134,11 +134,24 @@ impl Engine {
         if state.schema != 1 || state.map_sha256 != self.map.glb_sha256 || state.rooms.len() > 16 {
             return Err("state_map_incompatible".into());
         }
+        let mut estates = read_estate(&estate_path(path)).rooms;
         for saved in state.rooms {
             if self.rooms.contains_key(&saved.room) {
                 return Err("duplicate_saved_room".into());
             }
-            let mut room = Room::restore(saved, self.map.clone(), self.epoch)?;
+            // (2.32) The estate's progress from the side file; a side entry the main save cannot accept (older or
+            // newer than its room, a crash between the two renames) is dropped instead of refusing the whole save.
+            let mut room = match estates.remove(&saved.room) {
+                Some(e) => {
+                    let mut merged = saved.clone();
+                    merged.activities.set_estate(e);
+                    Room::restore(merged, self.map.clone(), self.epoch).or_else(|err| {
+                        eprintln!("estate_side_rejected: {} {err} (keeping the main save's)", saved.room);
+                        Room::restore(saved, self.map.clone(), self.epoch)
+                    })?
+                }
+                None => Room::restore(saved, self.map.clone(), self.epoch)?,
+            };
             room.photos.writer = self.photos.clone();
             self.rooms.insert(room.room.clone(), room);
         }
@@ -391,6 +404,40 @@ impl Engine {
 /// (2.31) The score ledger's side file: `worlds.json` → `worlds.ledger.json`.
 pub fn ledger_path(state: &Path) -> std::path::PathBuf {
     state.with_extension("ledger.json")
+}
+/// (2.32) The estate side file: `worlds.json` → `worlds.estate.json` (activities::EstateSave by room). A 2.31 world
+/// never reads it; a missing or unreadable one means the main save's (default) progress.
+pub fn estate_path(state: &Path) -> std::path::PathBuf {
+    state.with_extension("estate.json")
+}
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+pub struct EstateFile {
+    pub schema: u16,
+    #[serde(default)]
+    pub rooms: BTreeMap<String, crate::activities::EstateSave>,
+}
+pub fn read_estate(path: &Path) -> EstateFile {
+    let read = || -> Result<EstateFile> {
+        if fs::symlink_metadata(path).map_err(|e| e.to_string())?.file_type().is_symlink() {
+            return Err("estate_symlink".into());
+        }
+        let data = fs::read(path).map_err(|e| e.to_string())?;
+        if data.len() > 2 * 1024 * 1024 {
+            return Err("estate_too_large".into());
+        }
+        let file: EstateFile = serde_json::from_slice(&data).map_err(|e| e.to_string())?;
+        if file.schema != 1 {
+            return Err("estate_schema".into());
+        }
+        Ok(file)
+    };
+    if !path.exists() {
+        return EstateFile::default();
+    }
+    read().unwrap_or_else(|e| {
+        eprintln!("estate_unreadable: {e} (starting with the main save's progress)");
+        EstateFile::default()
+    })
 }
 pub fn read_ledger(path: &Path) -> LedgerFile {
     let read = || -> Result<LedgerFile> {

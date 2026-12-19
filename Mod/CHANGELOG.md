@@ -28,6 +28,8 @@ none of the new places below. Replace the DLL; your cfg is kept.
   at the right point on re-entry, crystal projections stay aligned; the winter parlours are lit.
 - **Server:** lower latency, no replay of superseded steering after missed inputs, jump presses kept, smaller room
   updates, checkpoints and panel writes off the simulation loop.
+- **Server save:** the hidden-route progress is kept in a side file next to the save (`worlds.estate.json`), so the
+  save itself stays readable by a 2.31 server and a rollback keeps the evening.
 
 **Known issues / not verified.** Shipped first at the owner's request (every part was tested on its own by its
 author); the combined in-game check runs after release.
