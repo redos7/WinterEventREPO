@@ -23,14 +23,16 @@ namespace StarlightCabaret
     [HarmonyPatch]
     internal sealed class SnowPrints : MonoBehaviour
     {
-        internal enum Kind { Foot, Land, Scuff, Slide, Body, Roll, Dent, Blade, Wet, Tread, Blast, Fallen, Trod }
-        const int Kinds = 13, Stages = 8, Cell = 64, Columns = 16;
+        // (2.41) Run: a sprint's leg (longer, toe deep, smeared, a spray thrown ahead); Kick: a jump's take-off (toe-heavy, the
+        // snow shoved back); Splash: the ring of snow a landing throws out round the feet (no hole of its own).
+        internal enum Kind { Foot, Land, Scuff, Slide, Body, Roll, Dent, Blade, Wet, Tread, Blast, Fallen, Trod, Run, Kick, Splash }
+        const int Kinds = 16, Stages = 8, Cell = 64, Columns = 16;
         const float ChunkSize = 16f, Sample = 1f / 15, Reach = 85f;
         const int PerChunk = 256, MaxChunks = 20;           // at most 5120 marks
         internal const int Cap = PerChunk * MaxChunks;
         // How long a mark lasts where no snow falls (seconds); under the estate's snowfall (always, out of doors) it fills in
         // up to half as fast again: a walker's trail reads for about two minutes (the owner asked for shorter than four to six).
-        static readonly float[] Life = { 150, 150, 100, 125, 125, 150, 150, 45, 35, 110, 150, 150, 120 };
+        static readonly float[] Life = { 150, 150, 100, 125, 125, 150, 150, 45, 35, 110, 150, 150, 120, 140, 150, 110 };
         // The semibot's foot, its stance and how it stands (metres; from the stock avatar, see Feet()).
         // A print's cell: the hole (about 14 cm across, 18 long at a walk: the leg's tip sinks into loose snow and is pulled
         // out forward) with its heaped lip, the snow it kicks forward and a short scrape on the inner side. The legs stand
@@ -38,6 +40,8 @@ namespace StarlightCabaret
         internal static float FootLength = .34f, FootWidth = .26f, Stance = .123f;
         // A slide's furrow is as wide as the semibot's two legs and their lips, a tumbling body's as wide as its body.
         const float SlideWidth = .6f, BodyWidth = .62f;
+        // (2.41) a sprint's hole is this much longer than a walk's; a crawl's two knee grooves, their width and how far apart
+        const float RunStretch = 1.32f, KneeWidth = .16f, Knees = .12f;
         static bool litAtlas;
         internal static int Events, Strides;
 
@@ -101,6 +105,11 @@ namespace StarlightCabaret
             internal bool Left, Air, Crouch, Sprint, Sliding, Tumbling, Skates, Bladed, Fresh = true;
             internal int Wet;
             internal readonly Furrow Trail = new Furrow();
+            // (2.41) the gait: crawling (two knee grooves, Knee the second; hand dabs), the last snow stood on (a take-off is
+            // pressed there; a skid where it meets the ice), a tumbling body come to rest, the ice last stood on
+            internal bool Crawl, Rested, Down; internal Vector3 DownP, DownN = Vector3.up, DownF = Vector3.forward; internal readonly Furrow Knee = new Furrow(), Skid = new Furrow();
+            internal Vector3 SnowP, SnowN = Vector3.up, Dab; internal float SnowAt = -10, IceAt = -10, SkidAt = -10, RestSince = -1; internal bool DabLeft;
+            internal NativeGuestView Guest;
         }
         readonly Dictionary<int, Walker> walkers = new Dictionary<int, Walker>();
         readonly List<int> gone = new List<int>();
@@ -341,6 +350,54 @@ namespace StarlightCabaret
                     cover = Mathf.Clamp01((edge + .35f) / .15f);
                     break;
                 }
+                case Kind.Run: case Kind.Kick:
+                {
+                    // (2.41) A sprint's leg goes in further forward and is dragged as it goes: the hole is long, deepest at
+                    // the toe, its back wall a slope smeared out behind it, and the toe throws a fan of loose snow ahead.
+                    // A take-off pushes the toe down hard and the snow back: a short deep toe-pit, the lip heaped behind.
+                    bool kick = kind == Kind.Kick;
+                    float c = kick ? .12f : .16f, ax = (kick ? .55f : .5f) * (1 + .25f * fill), by = (kick ? .5f : .56f) * (1 + .2f * fill);
+                    float x = u / ax, y = (v - c) / by;
+                    float lump = Mathf.PerlinNoise(Mathf.Atan2(y, x) * 1.3f + 4 + (int)kind, 2.2f) - .5f;
+                    float r = Mathf.Sqrt(x * x + y * y) + grain * .12f + lump * .2f;
+                    float pit = Mathf.Clamp01(1 - r);
+                    float sharp = Mathf.Lerp(.75f, .35f, fill);
+                    float funnel = pit * pit * (3 - 2 * pit) * (1 - sharp) + Mathf.Sqrt(pit) * sharp;
+                    // deepest under the toe: the depth runs up from the heel to the front of the hole
+                    float toe = Mathf.Clamp01((y + 1) * .5f);
+                    h = -(kick ? .055f + .05f * toe : .045f + .04f * toe) * deep * funnel;
+                    float behind = Mathf.Clamp01(-y);
+                    h += (kick ? .022f : .012f) * rim * Mathf.Exp(-Mathf.Pow((r - 1.16f) / .28f, 2)) * (kick ? .5f + 1.6f * behind : 1 + .5f * behind) * Mathf.Clamp01(.55f + grain * 2.2f + lump);
+                    // the smear: the back of the hole drawn out into a shallow slope (the leg slid on as it went in)
+                    float smear = 0;
+                    if (!kick)
+                    {
+                        float back = c - by, along = Mathf.Clamp01((back - v) / (back + .98f));
+                        smear = Mathf.Exp(-Mathf.Pow(u / (.42f * (1 - .6f * along) + .05f), 2)) * (1 - along) * Mathf.SmoothStep(0, 1, (back + .25f - v) / .3f);
+                        h -= .022f * deep * smear * (1 - along * .5f);
+                    }
+                    // the spray: loose clumps thrown out ahead of the toe (a sprint: a fan; a take-off: a few, behind)
+                    float fan = kick ? Mathf.Clamp01(-y - .9f) * Mathf.Exp(-u * u / .2f) : Mathf.Clamp01(y - .7f) * Mathf.Exp(-u * u / (.18f + .25f * Mathf.Clamp01(y - 1)));
+                    float clumps = Mathf.Clamp01((Mathf.PerlinNoise(u * 7.3f + 5, v * 7.3f + (int)kind) - .42f) * 4.5f);
+                    float spray = fan * clumps * Mathf.Clamp01((kick ? 1.9f : 2.3f) - r);
+                    h += (kick ? .008f : .011f) * rim * spray;
+                    cover = Mathf.Max(Mathf.Max(Mathf.Clamp01((1.7f - r) / .4f), Mathf.Clamp01(smear * 2.4f)), Mathf.Clamp01(spray * 3));
+                    break;
+                }
+                case Kind.Splash:
+                {
+                    // (2.41) A landing throws the snow out from under the feet: a broken ring of clumps and short streaks
+                    // round them (the holes themselves are the Land marks inside it); nothing is drawn in the middle.
+                    float a = Mathf.Atan2(v, u), r = Mathf.Sqrt(u * u + v * v) + grain * .06f;
+                    float streak = Mathf.Clamp01((Mathf.PerlinNoise(a * 2.6f + 3, r * 2.2f) - .3f) * 2.2f);
+                    float ring = Mathf.Exp(-Mathf.Pow((r - .72f) / .12f, 2)) * (.45f + .8f * streak);
+                    float clumps = Mathf.Clamp01((Mathf.PerlinNoise(u * 9.1f + 2, v * 9.1f + 7) - .55f) * 5) * Mathf.Exp(-Mathf.Pow((r - .88f) / .1f, 2));
+                    float dip = Mathf.Exp(-Mathf.Pow((r - .56f) / .07f, 2)) * (.5f + .5f * streak);
+                    // (heaped higher than the other marks' lips and with a sharper groove inside, so the lamplit ring reads at night)
+                    h = .022f * rim * ring + .017f * rim * clumps - .009f * deep * dip;
+                    cover = Mathf.Clamp01((1.02f - r) / .12f) * Mathf.Clamp01((r - .45f) / .06f);
+                    break;
+                }
                 case Kind.Blade:
                 {
                     float cut = u + .06f * Mathf.Sin(v * 8) + .08f * grain;
@@ -362,7 +419,8 @@ namespace StarlightCabaret
             Kind.Foot or Kind.Land or Kind.Wet => new Vector2(FootWidth, FootLength),
             Kind.Scuff => new Vector2(.42f, .42f), Kind.Slide => new Vector2(SlideWidth, .5f), Kind.Body => new Vector2(BodyWidth, .5f),
             Kind.Roll => new Vector2(.4f, .4f), Kind.Dent => new Vector2(.5f, .5f), Kind.Tread => new Vector2(TreadSize, TreadSize),
-            Kind.Blast => new Vector2(1.6f, 1.6f), Kind.Trod => new Vector2(.79f, .8f), Kind.Fallen => new Vector2(.75f, 1.35f), _ => new Vector2(.06f, .3f)
+            Kind.Blast => new Vector2(1.6f, 1.6f), Kind.Trod => new Vector2(.79f, .8f), Kind.Fallen => new Vector2(.75f, 1.35f),
+            Kind.Run => new Vector2(FootWidth, FootLength * RunStretch), Kind.Kick => new Vector2(FootWidth, FootLength), Kind.Splash => new Vector2(1.2f, 1.2f), _ => new Vector2(.06f, .3f)
         };
         const float TreadSize = 1.45f;
 
@@ -499,7 +557,162 @@ namespace StarlightCabaret
                 float lane = Mathf.Min(Mathf.Abs(p.x), Mathf.Abs(Mathf.Abs(p.x) - 9f));
                 if ((lane < .86f && p.z < -14.04f && p.z > -26.63f) || (Mathf.Abs(p.x) < 8.47f && p.z < -19.96f && p.z > -21.36f)) return Ground.Hard;
             }
+            if (Covered(point)) { CoveredRefused++; return Ground.Hard; }
             return Ground.Snow;
+        }
+
+        // (2.41) Snow lies only where snow falls: under a roof, a canopy, a shed or a bridge (something solid overhead that is
+        // about 2 m across or more: straight up and at five of eight points 0.9 m round) the ground keeps no mark, whatever
+        // the collider under it says. A table, a lamp's head, a bough or a plank overhead does not count. Looked up once per
+        // half-metre cell and storey, kept (the estate does not move; a few thousand cells at most).
+        readonly Dictionary<long, bool> covered = new Dictionary<long, bool>();
+        static readonly RaycastHit[] overhead = new RaycastHit[8];
+        internal static int CoveredRefused, CoverLooks;
+        internal static readonly Vector3[] CoverRound = { new Vector3(.9f, 0, 0), new Vector3(.64f, 0, .64f), new Vector3(0, 0, .9f), new Vector3(-.64f, 0, .64f), new Vector3(-.9f, 0, 0), new Vector3(-.64f, 0, -.64f), new Vector3(0, 0, -.9f), new Vector3(.64f, 0, -.64f) };
+        // (2.41) for the snowball prompt: is the ground under a body roofed over
+        internal static bool UnderRoof(Vector3 body)
+        {
+            var p = Instance;
+            if (!p) return false;
+            int n = Physics.RaycastNonAlloc(body + Vector3.up * .2f, Vector3.down, hits, 2.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float nearest = float.MaxValue; var at = body;
+            for (int i = 0; i < n; i++) if (hits[i].distance < nearest && !hits[i].collider.attachedRigidbody && !hits[i].collider.GetComponentInParent<PlayerAvatar>()) { nearest = hits[i].distance; at = hits[i].point; }
+            return p.Covered(at);
+        }
+        // (2.41) THE rule, shared with the world: Server/data/snow_roofs.json, the half-metre cells (venue frame, x and z
+        // times 2, floored) of snow that lies under a roof, each with its snow's height. The world (snow.rs, Map::roofed)
+        // refuses to pack or grow snow in the same cells. Generated in game from CoveredLive below by the probe's steps
+        // "audit" mode (it writes snow_roofs.json); regenerate it when a roof or the snow under one changes.
+        static Dictionary<long, List<float>> roofData; static bool roofDataTried;
+        internal static int RoofDataCells => roofData?.Count ?? -1;
+        internal bool Covered(Vector3 point)
+        {
+            if (!roofDataTried)
+            {
+                roofDataTried = true;
+                try
+                {
+                    using var stream = typeof(SnowPrints).Assembly.GetManifestResourceStream("SnowRoofs.json");
+                    if (stream != null)
+                    {
+                        using var reader = new System.IO.StreamReader(stream);
+                        var d = JObject.Parse(reader.ReadToEnd()); roofData = new Dictionary<long, List<float>>();
+                        foreach (var c in (JArray)d["cells"])
+                        {
+                            long k = CellKey((int)c[0], (int)c[1]);
+                            if (!roofData.TryGetValue(k, out var ys)) roofData[k] = ys = new List<float>(1);
+                            ys.Add((float)c[2]);
+                        }
+                    }
+                }
+                catch (Exception e) { roofData = null; Debug.LogWarning("[Starlight Cabaret] snow roofs not read: " + e.Message); }
+            }
+            if (roofData == null || !venue) return false;
+            var l = venue.InverseTransformPoint(point);
+            if (!roofData.TryGetValue(CellKey(Mathf.FloorToInt(l.x * 2), Mathf.FloorToInt(l.z * 2)), out var heights)) return false;
+            foreach (float y in heights) if (Mathf.Abs(l.y - y) < RoofReach) return true;
+            return false;
+        }
+        // (how far above or below the cell's snow a point still counts as on it: the same in snow.rs)
+        internal const float RoofReach = .75f;
+        // The live test the data is made from (colliders overhead, and the roofs that are only drawn).
+        internal bool CoveredLive(Vector3 point)
+        {
+            int ix = Mathf.FloorToInt(point.x * 2), iz = Mathf.FloorToInt(point.z * 2), iy = Mathf.FloorToInt(point.y / 2.5f);
+            long key = ((long)(ix & 0xFFFFF) << 40) | ((long)(iz & 0xFFFFF) << 20) | (long)(iy & 0xFFFFF);
+            if (covered.TryGetValue(key, out bool on)) return on;
+            if (covered.Count > 40000) covered.Clear();
+            var at = new Vector3((ix + .5f) * .5f, point.y, (iz + .5f) * .5f);
+            on = false;
+            if (Roofed(at))
+            {
+                int round = 0;
+                foreach (var d in CoverRound) if (Roofed(at + d)) round++;
+                on = round >= 5;
+            }
+            if (!on && Sheltered(at))
+            {
+                int round = 0;
+                foreach (var d in CoverRound) if (Sheltered(at + d)) round++;
+                on = round >= 5;
+            }
+            covered[key] = on; CoverLooks++;
+            return on;
+        }
+
+        // (2.41) The roofs that are only drawn (no collider: a ray cannot find them), found by the snow audit: the line's
+        // lantern snow shed, the south wing's eaves over the courtyard's edge, the station canopy, the lodge's and the
+        // greenhouse's buildings and the wrecked boxcar. Their faces that look up or down (not walls) are laid onto a half-metre
+        // grid seen from above, each cell keeping the heights of the faces over it; sheltered under any face 1-14 m over the snow.
+        static readonly string[] DrawnRoofs = { "Lantern snow shed", "15 | South wing architecture", "32 | Station canopy and clock tower", "Place lodge building", "Place greenhouse building", "Grounds BoxcarWreck" };
+        readonly Dictionary<long, List<float>> roofCells = new Dictionary<long, List<float>>();
+        int roofsFound; float nextRoofLook; int roofLooks;
+        internal static int ShelterCells;
+        static long CellKey(int ix, int iz) => ((long)ix << 32) ^ (uint)iz;
+        bool Sheltered(Vector3 at)
+        {
+            if (roofsFound < DrawnRoofs.Length && Time.time >= nextRoofLook && roofLooks < 12) FindRoofs();
+            if (!roofCells.TryGetValue(CellKey(Mathf.FloorToInt(at.x * 2), Mathf.FloorToInt(at.z * 2)), out var ys)) return false;
+            // (a building's own floor, step or skirt lies in the same cell as its roof: any face 1-14 m over the snow counts)
+            foreach (float y in ys) if (y > at.y + 1f && y < at.y + 14f) return true;
+            return false;
+        }
+        static readonly List<Vector3> roofVerts = new List<Vector3>(); static readonly List<int> roofTris = new List<int>();
+        void FindRoofs()
+        {
+            nextRoofLook = Time.time + 10; roofLooks++;
+            int found = 0; roofCells.Clear();
+            foreach (var mf in FindObjectsOfType<MeshFilter>())
+            {
+                if (!mf || Array.IndexOf(DrawnRoofs, mf.name) < 0 || !mf.sharedMesh || !mf.sharedMesh.isReadable) continue;
+                found++;
+                var m = mf.sharedMesh; var tf = mf.transform;
+                m.GetVertices(roofVerts);
+                for (int v = 0; v < roofVerts.Count; v++) roofVerts[v] = tf.TransformPoint(roofVerts[v]);
+                for (int sub = 0; sub < m.subMeshCount; sub++)
+                {
+                    m.GetTriangles(roofTris, sub);
+                    for (int t = 0; t + 2 < roofTris.Count; t += 3) LayRoof(roofVerts[roofTris[t]], roofVerts[roofTris[t + 1]], roofVerts[roofTris[t + 2]]);
+                }
+            }
+            if (found != roofsFound) covered.Clear();
+            roofsFound = found; ShelterCells = roofCells.Count;
+        }
+        void LayRoof(Vector3 a, Vector3 b, Vector3 c)
+        {
+            var n = Vector3.Cross(b - a, c - a);
+            if (n.sqrMagnitude < 1e-8f || Mathf.Abs(n.normalized.y) < .35f) return;
+            int x0 = Mathf.FloorToInt(Mathf.Min(a.x, Mathf.Min(b.x, c.x)) * 2), x1 = Mathf.FloorToInt(Mathf.Max(a.x, Mathf.Max(b.x, c.x)) * 2);
+            int z0 = Mathf.FloorToInt(Mathf.Min(a.z, Mathf.Min(b.z, c.z)) * 2), z1 = Mathf.FloorToInt(Mathf.Max(a.z, Mathf.Max(b.z, c.z)) * 2);
+            if ((x1 - x0 + 1) * (z1 - z0 + 1) > 40000) return;
+            float low = Mathf.Min(a.y, Mathf.Min(b.y, c.y));
+            for (int ix = x0; ix <= x1; ix++)
+            for (int iz = z0; iz <= z1; iz++)
+            {
+                // the cell's middle inside the triangle (seen from above), or a corner of the triangle inside the cell
+                float px = (ix + .5f) * .5f, pz = (iz + .5f) * .5f;
+                if (!(x0 == x1 || z0 == z1) && !Inside(px, pz, a, b, c)) continue;
+                long k = CellKey(ix, iz);
+                if (!roofCells.TryGetValue(k, out var ys)) roofCells[k] = ys = new List<float>(2);
+                bool near = false; foreach (float y in ys) if (Mathf.Abs(y - low) < .5f) { near = true; break; }
+                if (!near && ys.Count < 8) ys.Add(low);
+            }
+        }
+        static bool Inside(float px, float pz, Vector3 a, Vector3 b, Vector3 c)
+        {
+            float d1 = (px - b.x) * (a.z - b.z) - (a.x - b.x) * (pz - b.z), d2 = (px - c.x) * (b.z - c.z) - (b.x - c.x) * (pz - c.z), d3 = (px - a.x) * (c.z - a.z) - (c.x - a.x) * (pz - a.z);
+            return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+        }
+        static bool Roofed(Vector3 at)
+        {
+            int n = Physics.RaycastNonAlloc(at + Vector3.up * .6f, Vector3.up, overhead, 30f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var c = overhead[i].collider;
+                if (!c || c.attachedRigidbody || c.GetComponentInParent<PlayerAvatar>() || c.GetComponentInParent<NativeGuestView>()) continue;
+                return true;
+            }
+            return false;
         }
 
         // ---------------------------------------------------------------- marks
@@ -557,7 +770,7 @@ namespace StarlightCabaret
             if (!material || (melts.Count > 0 && Melted(point))) return;
             // Snow too steep to keep a mark keeps none (the face of a drift): a leg's hole up to 55 degrees, the larger
             // marks up to 45.
-            bool small = kind == Kind.Foot || kind == Kind.Land || kind == Kind.Wet || kind == Kind.Blade;
+            bool small = kind == Kind.Foot || kind == Kind.Land || kind == Kind.Wet || kind == Kind.Blade || kind == Kind.Run || kind == Kind.Kick;
             if (normal.y < (small ? .57f : .7f)) return;
             var f = forward - normal * Vector3.Dot(forward, normal);
             if (f.sqrMagnitude < 1e-6f) f = Vector3.Cross(normal, Vector3.right);
@@ -1012,7 +1225,7 @@ namespace StarlightCabaret
         internal string Stats()
         {
             int live = 0, drawn = 0; foreach (var c in all) { live += c.Live; if (c.Renderer.enabled) drawn++; }
-            return "prints live " + live + " chunks " + all.Count + " drawn " + drawn + " stamped " + Stamped + " recycled " + Recycled + " refused " + Refused + " (" + string.Join("/", RefusedWhy) + ") walkers " + walkers.Count + " footfalls " + Events + " strides " + Strides + " lit " + lit + " as snow " + AsSnow + " felt plain/deep/packed " + string.Join("/", Felt) + " lands " + Lands + " treads " + Treads + " skipped " + Skipped + " dents " + Dents + " normals smooth " + SmoothHits + " flat " + FlatHits + " tumble seen " + TumbleSeen + " avg height " + (TumbleSeen > 0 ? TumbleHeight / TumbleSeen : 0).ToString("F2") + " cap " + Cap + " by kind " + string.Join(",", made) + " calls " + Calls + " unknown " + Unknown + " own crouch/fast/slide " + OwnCrouch + "/" + OwnFast + "/" + OwnSlide + " furrow ends " + Ends0 + "/" + Ends1 + "/" + Ends2 + Own();
+            return "prints live " + live + " chunks " + all.Count + " drawn " + drawn + " stamped " + Stamped + " recycled " + Recycled + " refused " + Refused + " (" + string.Join("/", RefusedWhy) + ") walkers " + walkers.Count + " footfalls " + Events + " strides " + Strides + " lit " + lit + " as snow " + AsSnow + " felt plain/deep/packed " + string.Join("/", Felt) + " lands " + Lands + " treads " + Treads + " skipped " + Skipped + " dents " + Dents + " normals smooth " + SmoothHits + " flat " + FlatHits + " tumble seen " + TumbleSeen + " avg height " + (TumbleSeen > 0 ? TumbleHeight / TumbleSeen : 0).ToString("F2") + " cap " + Cap + " by kind " + string.Join(",", made) + " calls " + Calls + " unknown " + Unknown + " own crouch/fast/slide " + OwnCrouch + "/" + OwnFast + "/" + OwnSlide + " furrow ends " + Ends0 + "/" + Ends1 + "/" + Ends2 + " gait takeoffs/getups/crawled/skids " + TakeOffs + "/" + GetUps + "/" + Crawled + "/" + Skids + " covered " + CoveredRefused + " shelter cells " + ShelterCells + " roofs " + roofsFound + Own();
         }
 
         static string Own()
@@ -1172,17 +1385,22 @@ namespace StarlightCabaret
                         if (animator && !animator.GetComponent<StepEvents>()) { animator.gameObject.AddComponent<StepEvents>(); animator.fireEvents = true; }
                         keyOfVisual[w.Visual] = key;
                     }
+                    if (!w.Guest) w.Guest = rig.GetComponent<NativeGuestView>();
                     bool tumbling = (bool?)guest["tumbling"] == true;
                     var at = guest["position"] as JArray;
                     float centre = at != null && at.Count == 3 ? (float)at[1] : rig.position.y + .85f;
                     bool crouched = (bool?)guest["crouched"] == true;
                     var sole = rig.position; sole.y = centre - (crouched ? .50f : .85f);
                     var body = tumbling && at != null ? new Vector3((float)at[0], centre, (float)at[2]) : sole;
-                    Step(w, sole, body, rig.forward, crouched, false, false, tumbling, HasSkates((int?)guest["costume"] ?? 0), now, true);
+                    // (2.41) what each client derives for somebody else: the world sends where the body is, how fast it goes,
+                    // crouched and tumbling; crawling is the guest view's own headroom check (as the stock game makes it), a
+                    // sprint is told by pace, a jump and a fall by the body's height over the snow, the feet by its animation
+                    bool crawling = crouched && w.Guest && w.Guest.Crawling;
+                    Step(w, sole, body, rig.forward, crouched, false, false, tumbling, HasSkates((int?)guest["costume"] ?? 0), now, true, crawling);
                 }
             }
             foreach (var entry in walkers) if (now - entry.Value.Seen > 1.5f) gone.Add(entry.Key);
-            foreach (int key in gone) { End(walkers[key].Trail); if (walkers[key].Visual) keyOfVisual.Remove(walkers[key].Visual); walkers.Remove(key); }
+            foreach (int key in gone) { End(walkers[key].Trail); End(walkers[key].Knee); if (walkers[key].Visual) keyOfVisual.Remove(walkers[key].Visual); walkers.Remove(key); }
             gone.Clear();
         }
 
@@ -1213,15 +1431,20 @@ namespace StarlightCabaret
             bool tumbling = Tumbling(avatar);
             var tumble = tumbling ? TumbleOf(avatar) : null;
             var body = tumble ? tumble.transform.position : sole;
-            bool crouch = pc ? pc.Crouching : false, sprint = pc ? pc.sprinting : false;
+            bool crouch = pc ? pc.Crouching : AvatarFlag(Crouching, avatar), sprint = pc ? pc.sprinting : AvatarFlag(Sprinting, avatar);
+            bool crawl = pc ? pc.Crawling && !tumbling : AvatarFlag(CrawlingFlag, avatar);
             bool slide = AvatarSliding(avatar);
             int preset = avatar == PlayerAvatar.instance ? mod.Wardrobe.Selected :
                 avatar.photonView && avatar.photonView.Owner?.CustomProperties["StarlightCabaret.Wardrobe.v1"] is int remote ? remote : 0;
-            Step(w, sole, body, avatar.transform.forward, crouch, sprint, slide, tumbling, HasSkates(ChristmasWardrobe.GuestPreset(preset)), now, false);
+            Step(w, sole, body, avatar.transform.forward, crouch, sprint, slide, tumbling, HasSkates(ChristmasWardrobe.GuestPreset(preset)), now, false, crawl);
         }
+        // (2.41) the stock avatar's own flags for a player of a stock-network room (absent fields read false)
+        static readonly System.Reflection.FieldInfo Crouching = AccessTools.Field(typeof(PlayerAvatar), "isCrouching"),
+            Sprinting = AccessTools.Field(typeof(PlayerAvatar), "isSprinting"), CrawlingFlag = AccessTools.Field(typeof(PlayerAvatar), "isCrawling");
+        static bool AvatarFlag(System.Reflection.FieldInfo f, PlayerAvatar a) => f != null && f.GetValue(a) is bool b && b;
 
         // One sample of a walker: what it is doing over what ground, and the marks that are not footfalls.
-        void Step(Walker w, Vector3 sole, Vector3 body, Vector3 facing, bool crouch, bool sprint, bool slide, bool tumbling, bool skates, float now, bool guest)
+        void Step(Walker w, Vector3 sole, Vector3 body, Vector3 facing, bool crouch, bool sprint, bool slide, bool tumbling, bool skates, float now, bool guest, bool crawl = false)
         {
             float dt = now - w.Seen;
             bool fresh = w.Fresh || dt > .6f || (sole - w.Last).sqrMagnitude > 9f;
@@ -1231,14 +1454,14 @@ namespace StarlightCabaret
             w.Last = sole;
             var flat = new Vector3(w.Velocity.x, 0, w.Velocity.z); float pace = flat.magnitude;
             if (pace > .4f) w.Forward = flat / pace; else if (facing.sqrMagnitude > .01f) w.Forward = new Vector3(facing.x, 0, facing.z).normalized;
-            w.Crouch = crouch; w.Sprint = sprint || pace > 3.2f; w.Skates = skates;
+            w.Crouch = crouch; w.Sprint = sprint || pace > 3.2f; w.Skates = skates; w.Crawl = crawl && !tumbling;
             // guests slide as the stock avatar is drawn sliding: crouched and still fast
             // (the crouch reaches the body about half a second after the key, when a slide out of a sprint has already slowed
             // down to ~2.5 m/s: it begins from 2.2 m/s crouched, a crouched walk being half that, and runs on down to 1.3)
             w.Sliding = !tumbling && (slide || (crouch && (pace > 2.2f || (w.Sliding && pace > 1.3f))));
             if (fresh)
             {
-                End(w.Trail); w.Air = false; w.Tumbling = tumbling; w.Through = body; w.Bladed = false;
+                End(w.Trail); End(w.Knee); w.Air = false; w.Tumbling = tumbling; w.Through = body; w.Bladed = false; w.SnowAt = w.IceAt = -10; w.Down = false;
                 w.Yaw = Mathf.Atan2(facing.x, facing.z) * Mathf.Rad2Deg; w.Turned = w.Phase = 0;
                 return;
             }
@@ -1250,29 +1473,57 @@ namespace StarlightCabaret
             if (tumbling && ground != Ground.None) { TumbleSeen++; TumbleHeight += above; }
             // (a tumbling body's middle stands up to about a body's length above the snow while it rolls on it)
             bool air = ground == Ground.None || above > (tumbling ? 1.05f : .3f);
-            if (air && !w.Air) { w.AirSince = now; w.Fall = 0; }
+            if (air && !w.Air)
+            {
+                w.AirSince = now; w.Fall = 0;
+                // (2.41) a jump off the snow: both feet pushed in together where it left it, toe first
+                if (!tumbling && !w.Crawl && w.Velocity.y > 1.2f && now - w.SnowAt < .35f) TakeOff(w);
+            }
             if (air) w.Fall = Mathf.Min(w.Fall, w.Velocity.y);
             if (!air && w.Air && now - w.AirSince > .25f && ground == Ground.Snow)
             {
                 // Landed: both feet go in deeper, wider apart, toes a little out.
                 float hard = Mathf.Clamp01((-w.Fall - 1.5f) / 5f);
                 var side = Vector3.Cross(Vector3.up, w.Forward);
-                if (tumbling) Stamp(Kind.Fallen, point, normal, w.Forward, .75f * (1 + .15f * hard), 1.35f * (1 + .1f * hard));
-                else for (int f = -1; f <= 1; f += 2)
+                if (tumbling) { Stamp(Kind.Fallen, point, normal, w.Forward, .75f * (1 + .15f * hard), 1.35f * (1 + .1f * hard)); w.Rested = true; }
+                else
                 {
-                    var at = sole + side * (f * Stance * 1.25f);
-                    if (Under(at, out var p2, out var n2) == Ground.Snow)
+                    // (2.41) the ring of snow thrown out round the feet, as wide as the fall was hard (a hop throws none),
+                    // then the two holes in it, as deep as the fall: a hop's are pressed in partly filled already
+                    float drop = -w.Fall;
+                    if (drop > 2.2f) { lastChunk = null; Stamp(Kind.Splash, point, normal, w.Forward, .8f + .8f * hard, .8f + .8f * hard); Gait("splash", point, lastChunk != null); }
+                    float shallow = .45f * (1 - Mathf.Clamp01((drop - 1.5f) / 4f));
+                    for (int f = -1; f <= 1; f += 2)
+                    {
+                        var at = sole + side * (f * Stance * 1.25f);
+                        if (Under(at, out var p2, out var n2) != Ground.Snow) continue;
+                        lastChunk = null;
                         Stamp(Kind.Land, p2, n2, Quaternion.AngleAxis(f * 8, Vector3.up) * w.Forward, FootWidth * (1 + .2f * hard), FootLength * (1 + .15f * hard), f < 0);
+                        Gait("land", p2, lastChunk != null);
+                        Prefill(shallow);
+                    }
                 }
                 w.Landed = now;
                 Lands = (Lands.Length > 160 ? Lands.Substring(Lands.Length - 120) : Lands) + " [" + (guest ? "guest" : "own") + " fall " + w.Fall.ToString("F1") + " hard " + hard.ToString("F2") + (tumbling ? " body" : "") + "]";
             }
             w.Air = air;
+            // (2.41) up again after a tumble: where the body lay it leaves its shape (unless it already did, coming to rest)
+            // and the legs scrabble the snow round it getting up
+            if (!tumbling && w.Down) GetUp(w);
             // (a tumbling body that only bounces keeps its trough going: it is ended only after 0.4 s in the air)
-            if (air) { if (!tumbling || now - w.AirSince > .4f) End(w.Trail); w.Tumbling = tumbling; w.Through = body; return; }
+            if (air) { if (!tumbling || now - w.AirSince > .4f) End(w.Trail); End(w.Knee); w.Tumbling = tumbling; w.Through = body; return; }
+            if (ground == Ground.Snow && !tumbling) { w.SnowP = point; w.SnowN = normal; w.SnowAt = now; }
 
             if (tumbling)
             {
+                // (2.41) a body come to rest on the snow leaves its own shape there (once, until it is thrown on again)
+                if (ground == Ground.Snow) { w.Down = true; w.DownP = point; w.DownN = normal; w.DownF = w.Forward; }
+                if (pace < .6f)
+                {
+                    if (w.RestSince < 0) w.RestSince = now;
+                    else if (!w.Rested && now - w.RestSince > .35f && ground == Ground.Snow) { End(w.Trail); w.Rested = true; Gait("rest", point, Body(point, normal, w.Forward)); }
+                }
+                else { w.RestSince = -1; if (pace > 1.5f) w.Rested = false; }
                 // A tumbling body rolls a trough of its own width; a slide ploughs one with its two legs' grooves in it.
                 if (ground == Ground.Snow) Plough(w.Trail, Kind.Body, point, normal, w.Velocity, BodyWidth, .2f); else End(w.Trail);
                 w.Tumbling = true; return;
@@ -1285,8 +1536,19 @@ namespace StarlightCabaret
                 if (ground == Ground.Snow) Plough(w.Trail, Kind.Slide, point, normal, w.Velocity, SlideWidth, .2f); else End(w.Trail);
                 return;
             }
-            End(w.Trail);
+            if (w.Crawl) { Crawling(w, point, normal, ground, pace); return; }
+            End(w.Trail); End(w.Knee);
             w.Through = sole;
+
+            // (2.41) No prints on the ice; where the snow meets it at speed the feet skid: a short smear on the snow's edge,
+            // leaving it (behind the edge) or coming onto it from the ice (ahead of the edge).
+            if (!skates && pace > 1.6f && now - w.SkidAt > 1.5f)
+            {
+                var dir = flat / pace;
+                if (ground == Ground.Ice && now - w.SnowAt < .4f) Skid(w, w.SnowP - dir * .75f, w.SnowN, dir, now);
+                else if (ground == Ground.Snow && now - w.IceAt < .4f) Skid(w, point, normal, dir, now);
+            }
+            if (ground == Ground.Ice) w.IceAt = now;
 
             // Skates on ice: two thin cuts.
             if (ground == Ground.Ice && skates)
@@ -1332,6 +1594,73 @@ namespace StarlightCabaret
             else if (pace <= .4f) w.Phase = w.Crouch ? .2f : w.Sprint ? .9f : .2f;
         }
 
+        // (2.41) the gaits' own marks
+        void TakeOff(Walker w)
+        {
+            var side = Vector3.Cross(Vector3.up, w.Forward);
+            for (int f = -1; f <= 1; f += 2)
+            {
+                var at = w.SnowP + side * (f * Stance * .8f) + w.Forward * .04f;
+                if (Under(at, out var p, out var n) != Ground.Snow) continue;
+                lastChunk = null;
+                Stamp(Kind.Kick, p, n, Quaternion.AngleAxis(f * 4, Vector3.up) * w.Forward, FootWidth * 1.05f, FootLength * 1.05f, f < 0);
+                Gait("takeoff", p, lastChunk != null);
+            }
+            TakeOffs++;
+        }
+        void GetUp(Walker w)
+        {
+            w.Down = false; w.RestSince = -1;
+            if (!w.Rested) Gait("lay", w.DownP, Body(w.DownP, w.DownN, w.DownF));
+            w.Rested = false;
+            // the scuffs at the body's feet end, where the legs push it up
+            var at = w.DownP - w.DownF * .55f;
+            if (Under(at + Vector3.up * .2f, out var p, out var n) == Ground.Snow) { lastChunk = null; Stamp(Kind.Scuff, p, n, w.DownF, .5f, .5f); Gait("getup", p, lastChunk != null); }
+            at = w.DownP - w.DownF * .3f + Vector3.Cross(Vector3.up, w.DownF) * .35f;
+            if (Under(at + Vector3.up * .2f, out p, out n) == Ground.Snow) Stamp(Kind.Scuff, p, n, -w.DownF, .4f, .4f);
+            GetUps++;
+        }
+        // A body's shape pressed where it lies, tried once: full size, then (on uneven snow, where the full one does not lie
+        // flat) a smaller one turned across, then a plain dent; false when the snow takes none of them.
+        bool Body(Vector3 point, Vector3 normal, Vector3 forward)
+        {
+            lastChunk = null; Stamp(Kind.Fallen, point, normal, forward, .75f, 1.35f);
+            if (lastChunk == null) Stamp(Kind.Fallen, point, normal, Vector3.Cross(Vector3.up, forward), .6f, 1.08f);
+            if (lastChunk == null) Stamp(Kind.Dent, point, normal, forward, .7f, .8f);
+            return lastChunk != null;
+        }
+        // (the first few gait marks are written to the log: what was pressed where, and whether the snow took it)
+        static int gaitNotes;
+        static void Gait(string what, Vector3 at, bool laid) { if (gaitNotes++ < 24) Debug.Log("[Starlight Cabaret] snow gait " + what + " at " + at.ToString("F2") + (laid ? " laid" : " refused")); }
+        // Crawling: the two knees drag two grooves, the hands dab the snow ahead of them by turns; no footprints.
+        void Crawling(Walker w, Vector3 point, Vector3 normal, Ground ground, float pace)
+        {
+            if (ground != Ground.Snow) { End(w.Trail); End(w.Knee); return; }
+            if (pace < .12f) return;
+            var side = Vector3.Cross(Vector3.up, w.Forward);
+            var knees = point - w.Forward * .1f;
+            Plough(w.Trail, Kind.Slide, knees - side * Knees, normal, w.Velocity, KneeWidth, .2f);
+            Plough(w.Knee, Kind.Slide, knees + side * Knees, normal, w.Velocity, KneeWidth, .2f);
+            if ((point - w.Dab).sqrMagnitude < .3f * .3f) return;
+            w.Dab = point; w.DabLeft = !w.DabLeft;
+            var at = point + w.Forward * .34f + side * (w.DabLeft ? -.16f : .16f);
+            if (Under(at, out var p, out var n) == Ground.Snow) Stamp(Kind.Dent, p, n, w.Forward, .13f, .15f);
+            Crawled++;
+        }
+        void Skid(Walker w, Vector3 from, Vector3 normal, Vector3 dir, float now)
+        {
+            w.SkidAt = now; End(w.Skid); Gait("skid", from, true);
+            for (int k = 0; k <= 3; k++) Plough(w.Skid, Kind.Slide, from + dir * (k * .2f), normal, dir, .3f, .18f);
+            End(w.Skid); Skids++;
+        }
+        // a mark just made pressed in already partly filled (a shallower hole)
+        void Prefill(float fill)
+        {
+            if (lastChunk == null || fill <= 0) return;
+            lastChunk.Fill[lastIndex] = fill; lastChunk.Stage[lastIndex] = (byte)(fill * (Stages - 1)); Rows(lastChunk, lastIndex); lastChunk.UvDirty = true;
+        }
+        internal static int TakeOffs, GetUps, Crawled, Skids;
+
         internal static int OwnCrouch, OwnFast, OwnSlide, Ends0, Ends1, Ends2, Ends3;
         internal static int TumbleSeen; internal static float TumbleHeight; internal static string Lands = "";
         static readonly RaycastHit[] below = new RaycastHit[8];
@@ -1347,7 +1676,7 @@ namespace StarlightCabaret
         // A foot put down (the animation's event, or the stride above).
         void Foot(Walker w, bool left, Vector3 fallback, float now, bool stride)
         {
-            if (w.Air || w.Tumbling || w.Sliding || now - w.Landed < .2f) return;
+            if (w.Air || w.Tumbling || w.Sliding || w.Crawl || now - w.Landed < .2f) return;
             var side = Vector3.Cross(Vector3.up, w.Forward);
             var bone = left ? w.LeftFoot : w.RightFoot;
             // A culled or just-teleported rig can still report a tip at its previous pose.
@@ -1357,6 +1686,8 @@ namespace StarlightCabaret
                 var tip = Tip(bone);
                 if ((tip - fallback).sqrMagnitude < .8f * .8f) at = tip;
             }
+            // (2.41) crouched, the legs stand wider apart
+            if (w.Crouch) at += side * (left ? -.045f : .045f);
             var ground = Under(at, out var point, out var normal);
             if (Mathf.Abs(fallback.y - point.y) > .3f) return;
             var forward = Quaternion.AngleAxis(left ? -6 : 6, Vector3.up) * w.Forward;
@@ -1368,7 +1699,7 @@ namespace StarlightCabaret
         internal void Press(Vector3 point, Vector3 normal, Vector3 forward, bool left, bool sprint, bool crouch, float pace, float now)
         {
             if (!Tread(point, now, out bool packed)) return;
-            float stretch = sprint ? 1.12f : 1;
+            float stretch = sprint ? RunStretch : 1;
             // (the disturbed snow round a hole reaches back to the step before: a walker's halos join into one trodden
             // line, which is what reads from fifteen or twenty metres; a sprint's longer stride gets a longer halo)
             float cycle = sprint ? .417f : crouch ? 1.333f : .833f;
@@ -1376,7 +1707,8 @@ namespace StarlightCabaret
             // (in a trodden patch the packed snow takes a shallow, rounder hole and is disturbed already)
             if (AsSnow && !packed) Stamp(Kind.Trod, point + forward * (.03f - (halo - .78f * stretch) * .5f), normal, forward, .62f * 1.26f, halo * 1.1f, left);
             lastChunk = null;
-            Stamp(Kind.Foot, point, normal, forward, FootWidth, FootLength * stretch, left);
+            // (2.41) a sprint's leg: the long, toe-deep, smeared hole with its spray; crouched: a little shorter and wider
+            Stamp(sprint ? Kind.Run : Kind.Foot, point + forward * (sprint ? .04f : 0), normal, forward, FootWidth * (crouch ? 1.06f : 1), FootLength * stretch * (crouch ? .92f : 1), left);
             // (steps-e: .4 left the patch freckled with ringed holes seen from above; .62 = a soft shallow dimple in the packed snow)
             if (packed && lastChunk != null) { lastChunk.Fill[lastIndex] = .62f; lastChunk.Stage[lastIndex] = (byte)(.62f * (Stages - 1)); Rows(lastChunk, lastIndex); lastChunk.UvDirty = true; }
         }
