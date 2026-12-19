@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 pub struct Parlours {
     toys: [(u8, Option<u64>); 9],
     dial: (u8, Option<u64>),
+    fox: Option<u64>,
     // Presentation clocks are transient. Only successful activity transitions
     // may change them, even where several buttons lead to the same result.
     pub(super) workshop: i32,
@@ -67,6 +68,7 @@ impl Parlours {
     pub(super) fn properties(&self, mut put: impl FnMut(&str, Value)) {
         let (route, start) = self.dial;
         put("parlour.dial", json!([route, start.map(Activities::clock).unwrap_or(0)]));
+        put("parlour.fox", json!([u8::from(self.fox.is_some()), self.fox.map(Activities::clock).unwrap_or(0)]));
         put("cue.workshop", json!(self.workshop));
         put("cue.letter", json!(self.letter));
         put("cue.scope", json!(self.scope));
@@ -93,6 +95,17 @@ impl Parlours {
         tick: u64,
         button: Option<i32>,
     ) -> Result<()> {
+        if id == "fox" {
+            if button != Some(1) {
+                return Err("invalid_button".into());
+            }
+            Activities::near(pos, [6.66, 0.63, -19.12], 1.7_f32.sqrt())?;
+            if self.fox.is_some_and(|s| tick.saturating_sub(s) < crate::ticks(0.48)) {
+                return Err("toy_busy".into());
+            }
+            self.fox = Some(tick);
+            return Ok(());
+        }
         if id == "dial" {
             if button != Some(1) || pos.z >= -7.5 {
                 return Err("invalid_button".into());
@@ -170,6 +183,39 @@ mod tests {
     use super::*;
     use crate::world::{Action, Map, Room};
     use std::sync::Arc;
+
+    #[test]
+    fn courtyard_fox_shares_pet_time_and_rejects_stale_or_distant_pets() {
+        const FOX: &str = "StarlightCabaret.parlour.fox";
+        let mut map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
+        map.arrivals[0] = [6.0, 0.55, -19.12];
+        map.arrivals[1] = [7.3, 0.55, -19.12];
+        map.arrivals[2] = [4.0, 0.55, -19.12];
+        let mut room = Room::new("fox".into(), Arc::new(map), 1).unwrap();
+        room.open = true;
+        room.tick = 100;
+        let pet = |expected: Value, button: i32| -> Action {
+            serde_json::from_value(json!({
+                "action":"property", "key":FOX, "expected":expected, "value":button
+            })).unwrap()
+        };
+        room.join(1, "first".into()).unwrap();
+        let idle = json!([0, 0]);
+        assert!(room.action(1, pet(Value::Null, 1)).is_err());
+        assert!(room.action(1, pet(idle.clone(), 2)).is_err());
+        room.action(1, pet(idle.clone(), 1)).unwrap();
+        let start = json!([1, Activities::clock(room.tick)]);
+        room.tick += crate::ticks(0.48) - 1;
+        room.join(2, "late".into()).unwrap();
+        room.join(3, "far".into()).unwrap();
+        assert_eq!(room.snapshot()["properties"][FOX], start);
+        assert_eq!(room.action(2, pet(idle, 1)).unwrap_err(), "state_changed");
+        assert_eq!(room.action(2, pet(start.clone(), 1)).unwrap_err(), "toy_busy");
+        room.tick += 1;
+        assert_eq!(room.action(3, pet(start.clone(), 1)).unwrap_err(), "out_of_reach");
+        room.action(2, pet(start, 1)).unwrap();
+        assert_eq!(room.snapshot()["properties"][FOX], json!([1, Activities::clock(room.tick)]));
+    }
 
     #[test]
     fn native_globe_taps_share_one_cooldown_and_keep_the_winding() {
