@@ -1151,6 +1151,30 @@ impl Room {
     pub fn len(&self) -> usize {
         self.players.len()
     }
+    /// Diagnostics only. Depths are sampled after stepping. Counters cover currently joined players.
+    pub fn input_metrics(&self) -> Value {
+        let mut active = 0;
+        let (mut queued, mut deepest, mut peak) = (0, 0, 0);
+        let (mut drops, mut rollbacks, mut guesses, mut stalls, mut merges) = (0u64, 0u64, 0u64, 0u64, 0u64);
+        for p in self.players.values() {
+            let q = &p.commands;
+            if !q.active { continue; }
+            active += 1;
+            queued += q.depth;
+            deepest = deepest.max(q.depth);
+            peak = peak.max(q.peak_depth);
+            drops += u64::from(q.drops);
+            rollbacks += u64::from(q.rollbacks);
+            guesses += u64::from(q.guesses);
+            stalls += u64::from(q.stalls);
+            merges += u64::from(q.merges);
+        }
+        json!({
+            "active_players":active, "queued_ticks":queued, "max_depth_ticks":deepest,
+            "peak_depth_ticks":peak, "max_backlog_ms":deepest * 1000 / TICK_HZ as usize,
+            "drops":drops, "rollbacks":rollbacks, "guesses":guesses, "stalls":stalls, "merges":merges
+        })
+    }
     pub fn join(&mut self, actor: i32, name: String) -> Result<()> {
         if !self.open {
             return Err("room_closed".into());
@@ -2774,6 +2798,33 @@ mod stock_feel {
         }
         let q = &b.p().commands;
         assert!(q.merges >= 3 && q.executed - 100 >= 239 - 1, "merges {} executed {}", q.merges, q.executed - 100);
+    }
+    #[test]
+    fn turning_through_a_packet_gap_recovers_without_extra_distance() {
+        // A 140 ms gap followed by 50 Hz packets containing the ten most recent commands.
+        let mut w = Walker::new();
+        let command = |i: u32| [0., 1., (2 * i) as f32, 0., 4., 1.];
+        for i in 1..=180u32 {
+            if !(80..87).contains(&i) {
+                let first = i.saturating_sub(9).max(1);
+                let cmds = crate::commands::Commands { first, runs: (first..=i).map(command).collect() };
+                w.r.input(1, Input { seq: i, direction: FORWARD, cmds: Some(cmds), ..Default::default() }).unwrap();
+            }
+            let before = w.at();
+            w.r.step();
+            let moved = w.at() - before;
+            assert!(Vector::new(moved.x, 0., moved.z).length() <= 0.101, "{i} moved {moved:?}");
+            if i >= 87 + crate::TICK_HZ {
+                let wire = w.p().wire();
+                assert!(wire[wire.len() - 2] >= (i - 2) as f32 && wire[wire.len() - 1] == 1.);
+            }
+        }
+        let metrics = w.r.input_metrics();
+        assert!(metrics["peak_depth_ticks"].as_u64().unwrap() >= 7);
+        assert!(metrics["max_backlog_ms"].as_u64().unwrap() <= 40);
+        assert!(w.p().commands.rollbacks > 0 && w.p().commands.drops > 0);
+        assert_eq!(w.p().commands.merges, 0);
+        assert_eq!(w.r.envelope_trips, [0; 2]);
     }
     #[test]
     fn draining_a_queue_through_sprint_acceleration_preserves_the_stride() {

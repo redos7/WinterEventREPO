@@ -530,10 +530,16 @@ namespace StarlightCabaret
         internal static float WireYaw(float x)=>(float)Math.Round(x,2);
         internal bool Unacknowledged(out uint first,List<float[]> runs,int most=MostSent)
         {
-            runs.Clear();first=0;int from=0;
-            while(from<Commands.Count&&!After(Commands[from].Index,AckedCommand))from++;
-            from=Math.Max(from,Commands.Count-most);
+            runs.Clear();first=0;
+            if(most<=0)return false;
+            int oldest=Math.Max(0,Commands.Count-48);
+            while(oldest<Commands.Count&&!After(Commands[oldest].Index,AckedCommand))oldest++;
+            int from=Math.Max(oldest,Commands.Count-most);
             if(from>=Commands.Count)return false;
+            // Cover a 300 ms outage plus a few packets of jitter at 50 Hz. Extend
+            // the contiguous range so each press keeps its original tick for deduplication.
+            for(int i=Math.Max(oldest,Commands.Count-20);i<from;i++)
+                if(Commands[i].Jump){from=i;break;}
             first=Commands[from].Index;float[] run=null;
             for(int i=from;i<Commands.Count;i++)
             {

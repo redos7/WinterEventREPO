@@ -21,7 +21,7 @@ facts and which segments exist. For each video:
 
 A video starts within seconds: the first segments exist long before the download ends. A seek beyond what is made
 starts the encoder again at the seek point (from the cached source). One encoder runs at a time, at low priority:
-the video on the screen first, then the start of the next queued ones. The cache keeps at most --cache-gb; the
+the screens with the least buffered playback first, then the start of the queued videos. The cache keeps at most --cache-gb; the
 least recently wanted videos that no room needs go first.
 
 Only the id from requests.json is used (an 11-character YouTube id, vk<owner>_<video> in digits, plex<10 digits>),
@@ -35,7 +35,7 @@ the picture and the sound together: one download feeds both halves of the encode
 come (the encoder starts at once); a plain MP4 is encoded only once it is whole (its index may be at its end). --serve serves public/ over HTTP (the stand; in production the
 edge's nginx caches it, see the 2.19 notes).
 """
-import argparse, http.server, json, os, random, re, shutil, signal, struct, subprocess, sys, threading, time
+import argparse, http.server, json, math, os, random, re, shutil, signal, struct, subprocess, sys, threading, time
 from pathlib import Path
 from plex_library import PlexLibrary
 
@@ -46,6 +46,8 @@ PROFILE = 'v1'  # in every segment folder's name: a new encoding gets new folder
 SEG = 2.0
 RATE, PACKET = 48000, 960  # Opus at 48 kHz, 20 ms packets
 PREFETCH = 4  # segments made ahead of time for queued videos
+REFILL = 15  # Plex and shared encoders refill below 30 seconds of contiguous playback
+SLICE = 6  # up to 12 seconds at a time when screens share the encoder
 SERVED = re.compile(r'^/screen/(%s-[a-z0-9]{1,16})/([va]\d{5}\.(?:webm|opk))$' % IDS)
 ERRORS = {'live', 'upcoming', 'age_restricted', 'private', 'members_only', 'unavailable', 'too_long', 'download_failed', 'convert_failed', 'no_space', 'timeout', 'failed', 'no_formats', 'geo_blocked', 'plex_unavailable', 'plex_unsupported', 'login_required', 'unreachable'}
 # yt-dlp's words for the refusals the host should read as such.
@@ -277,7 +279,8 @@ class Download:
     def watch(self, done, vid):
         codes = []
         for p in dict.fromkeys(self.processes):  # one download read twice is waited for once
-            tail = p.stderr.read()[-400:].decode('utf-8', 'replace')
+            with p.stderr:
+                tail = p.stderr.read()[-400:].decode('utf-8', 'replace')
             codes.append(p.wait())
             if codes[-1] != 0:
                 log(vid, 'download failed:', tail.replace('\n', ' | ')[-200:])
@@ -310,6 +313,7 @@ class Run:
         self.stopped = False
         self.ended = None  # the return code once it is over
         self.started = time.time()
+        self.last_progress = time.monotonic()
         self.first = None  # seconds to its first published segment
         dl = video.download
         pipes = k0 == 0 and not dl.complete
@@ -350,7 +354,8 @@ class Run:
                  '-segment_list', str(self.tmp / 'list.csv'), '-segment_list_type', 'csv', str(self.tmp / 'v%05d.webm'),
                  ] + sound_skip + until + ['-map', ('1:%d' % video.plex_audio) if getattr(video, 'plex_audio', None) is not None else '1:a:0', '-vn', '-sn', '-dn', '-map_metadata', '-1', '-af', 'aresample=%d' % RATE, '-ac', '2', '-ar', str(RATE),
                  '-c:a', 'libopus', '-b:a', '%dk' % a.audio_kbps, '-frame_duration', '20', '-application', 'audio', '-f', 'ogg', 'pipe:1']
-        self.p = spawn(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=open(self.tmp / 'ffmpeg.log', 'wb'), pass_fds=[r for r, _ in fds])
+        with open(self.tmp / 'ffmpeg.log', 'wb') as errors:
+            self.p = spawn(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors, pass_fds=[r for r, _ in fds])
         for i, (r, w) in enumerate(fds):
             os.close(r)
             threading.Thread(target=self.pump, args=(i, w), daemon=True).start()
@@ -413,6 +418,8 @@ class Run:
                 self.write_sound(k, packets, preskip)
         except Exception as e:  # a broken stream ends the run; the scheduler starts another
             log(self.v.id, 'sound cut failed:', type(e).__name__, str(e)[:120])
+        finally:
+            stream.close()
 
     def edge(self, k):
         """The run's packet that segment k's sound starts with."""
@@ -474,6 +481,30 @@ class Run:
         kill(self.p)
 
 
+class UploadPacer:
+    """One schedule for all GET bodies. Only reserving a chunk takes the lock."""
+    def __init__(self, mbps):
+        self.rate = mbps * 125000  # decimal megabits/s to bytes/s
+        self.chunk = max(1, int(min(16384, self.rate * .02)))
+        self.next = 0.
+        self.lock = threading.Lock()
+
+    def write(self, stream, data):
+        if not self.rate:
+            stream.write(data)
+            return
+        view = memoryview(data)
+        for offset in range(0, len(data), self.chunk):
+            block = view[offset:offset + self.chunk]
+            with self.lock:
+                now = time.monotonic()
+                when = max(now, self.next)
+                self.next = when + len(block) / self.rate
+            if when > now:
+                time.sleep(when - now)
+            stream.write(block)
+
+
 class Fetcher:
     def __init__(self, a):
         self.a = a
@@ -489,6 +520,8 @@ class Fetcher:
         self.wanted = []  # [(id, screen, from)]
         self.lock = threading.RLock()
         self.run = None
+        self.turn = 0  # round-robin tie breaker for screens with equal buffers
+        self.handoff = None  # the ready job that displaced a stalled encoder
         self.resolving = set()
         self.stop = threading.Event()
         self.changed = True
@@ -539,6 +572,8 @@ class Fetcher:
                 return
             videos = {}
             for vid, _, _ in self.wanted:
+                if vid in videos:
+                    continue  # multiple rooms, one set of published segments
                 v = self.videos.get(vid)
                 if not v:
                     continue
@@ -658,6 +693,7 @@ class Fetcher:
                     log(v.id, 'first segment %d after %.1f s of encoding (%.1f s since it went on the screen)' % (k, run.first, since))
                 if k >= run.next:
                     run.next = k + 1
+                    run.last_progress = time.monotonic()
 
     def run_over(self, run):
         with self.lock:
@@ -688,7 +724,8 @@ class Fetcher:
                 if v.failures >= 4:
                     v.state, v.error = 'error', 'convert_failed'
                     self.changed = True
-            if run.limit and v.download and not v.download.complete:
+            if run.limit and v.download and not v.download.complete and not any(
+                    vid == v.id and screen for vid, screen, _ in self.wanted):
                 v.download.stop()  # only its start was wanted ahead of time
                 v.download = None
             if self.run is run:
@@ -699,8 +736,10 @@ class Fetcher:
     def segments(self, v):
         return int((v.duration + v.seg - 1e-6) // v.seg) if v.duration > 0 else 0
 
-    def frontier(self, v, start):
+    def frontier(self, v, start, horizon=None):
         n = self.segments(v)
+        if horizon is not None:
+            n = min(n, start + horizon)
         k = start
         while k < n and k in v.have:
             k += 1
@@ -720,59 +759,84 @@ class Fetcher:
                     v.download.stop()
                     v.download = None
             run = self.run
+            if run and run.stopped:
+                return  # wait for run_over before launching a replacement
             if run and run.v.id not in wanted:
                 run.stop()
                 return
-            screen = next(((self.videos[vid], k or 0) for vid, s, k in self.wanted if s and self.videos[vid].state == 'ready'), None)
-            if screen:
-                v, start = screen
+            stalled = run and time.monotonic() - run.last_progress >= 15
+            if run and not stalled and run.limit and run.next >= run.k0 + run.limit:
+                return  # the final pair is published; let ffmpeg finish normally
+            screens = [(self.videos[vid], k or 0) for vid, active, k in self.wanted
+                       if active and self.videos[vid].state == 'ready']
+            shared = len(screens) > 1
+            jobs = []
+            on_target = False
+            for i, (v, start) in enumerate(screens):
+                bounded = shared or v.formats == ('plex', 'plex')
+                frontier = self.frontier(v, start, 2 * REFILL if bounded else None)
+                if frontier is None:
+                    continue
+                ahead = frontier - start
+                # Keep a run close to its target through small seeks and already-published islands.
+                covered = run and run.v is v and (0 <= frontier - run.next <= 5 or
+                          (run.k0 <= frontier < run.next and ahead >= SLICE))
+                if covered:
+                    on_target = True
+                if bounded and ahead >= REFILL:
+                    continue
+                jobs.append(((v.id, frontier) != self.handoff, ahead, (i - self.turn) % len(screens), i, v, frontier, covered))
+
+            if run and any(run.v is v for v, _ in screens):
+                if not on_target:
+                    if run.next < self.segments(run.v) or stalled:
+                        run.stop()  # seek, or all remaining segments are already cached
+                    return
+                # Do not restart on every planner tick. A second screen can also interrupt a
+                # previously unbounded run, or a source that stopped producing segments.
+                if not shared or (run.next - run.k0 < SLICE and not stalled):
+                    return
+            elif run and (not run.limit or run.k0 or run.limit > PREFETCH):
+                run.stop()  # no longer on a screen; leave only short prefetches running
+                return
+
+            self.handoff = None
+            for _, ahead, _, i, v, frontier, covered in sorted(jobs):
+                if covered:
+                    if not stalled:
+                        return
+                    continue
                 self.ensure_download(v)
                 if v.download is None:
-                    return
-                frontier = self.frontier(v, start)
-                if run and run.v is not v:
-                    if run.limit or frontier is not None:
-                        run.stop()  # the screen's video first
-                    return
-                if frontier is None:
-                    if run and frontier is None and all(k in v.have for k in range(run.next, min(run.next + 6, self.segments(v)))):
-                        run.stop()  # all made from here to the end
-                    return
+                    continue
+                if v.download.failed:
+                    v.state, v.error = 'error', 'download_failed'
+                    self.changed = True
+                    continue
+                if v.failures >= 4 or (not v.download.complete and (not v.streamable or frontier > 0)):
+                    continue  # a plain MP4 or a seek needs a whole file; try another screen
                 if run:
-                    # Keep it while it will reach the frontier soon; otherwise start again where the playhead needs it.
-                    if run.next <= frontier and frontier - run.next <= 5:
-                        return
-                    if run.next > frontier:  # a hole behind the encoder (made from elsewhere): fill it later
-                        if frontier >= start + 6:
-                            return
-                    run.stop()
-                    return
-                if not v.streamable and not v.download.complete:
-                    if v.download.failed:
-                        v.state, v.error = 'error', 'download_failed'
-                        self.changed = True
-                    return  # a plain MP4: encoded once it is whole
-                if frontier > 0 and not v.download.complete:
-                    if v.download.failed:
-                        v.state, v.error = 'error', 'download_failed'
-                        self.changed = True
-                    return  # a seek into what is not downloaded yet: from the cache once it is all there
-                if v.failures >= 4:
+                    # Otherwise a stalled screen's empty buffer wins again as soon as
+                    # run_over clears the old process, starving the playable one.
+                    self.handoff = (v.id, frontier)
+                    run.stop()  # prefetch, or another screen has had its turn
                     return
                 limit = None
                 if v.formats == ('plex', 'plex'):
-                    # Refill in batches once less than 30 s remains; never encode past the 60 s horizon.
-                    if frontier >= start + 15:
-                        return
-                    limit = max(1, min(30, start + 30 - frontier))
+                    limit = 2 * REFILL - ahead  # never encode beyond the 60 s horizon
+                # A growing source cannot be resumed until the download is complete.
+                # Leave its pipe open until another screen can actually take over.
+                if shared and v.download.complete and (limit or frontier + SLICE < self.segments(v)):
+                    limit = SLICE
+                self.turn = i + 1
                 self.run = Run(self, v, frontier, limit=limit)
                 return
             if run:
                 return
-            # Nothing on the screen needs the encoder: make the start of the queued videos ahead of time.
-            for vid, _, _ in self.wanted:
+            # Nothing on the screens needs the encoder: make the start of queued videos ahead of time.
+            for vid, active, _ in self.wanted:
                 v = self.videos[vid]
-                if v.state != 'ready' or v.failures >= 4:
+                if active or v.state != 'ready' or v.failures >= 4:
                     continue
                 n = min(PREFETCH, self.segments(v))
                 if all(k in v.have for k in range(n)):
@@ -836,6 +900,7 @@ class Fetcher:
         public = self.cache / 'public'
         plex = self.plex
         poster_lock = threading.Lock()
+        pacer = UploadPacer(getattr(self.a, 'serve_mbps', 0))
 
         class Segments(http.server.BaseHTTPRequestHandler):
             protocol_version = 'HTTP/1.1'
@@ -851,11 +916,13 @@ class Fetcher:
                                 path.parent.mkdir(parents=True, exist_ok=True)
                                 tmp = path.with_suffix('.tmp'); tmp.write_bytes(data); tmp.replace(path)
                             data = path.read_bytes()
-                        self.send_response(200); self.send_header('Content-Type', 'image/jpeg')
-                        self.send_header('Content-Length', str(len(data))); self.send_header('Cache-Control', 'public, max-age=3600'); self.end_headers()
-                        if body: self.wfile.write(data)
                     except Exception:
                         self.send_response(404); self.send_header('Content-Length', '0'); self.end_headers()
+                        return
+                    self.send_response(200); self.send_header('Content-Type', 'image/jpeg')
+                    self.send_header('Content-Length', str(len(data))); self.send_header('Cache-Control', 'public, max-age=3600'); self.end_headers()
+                    if body:
+                        pacer.write(self.wfile, data)
                     return
                 m = SERVED.match(self.path.split('?')[0])
                 path = public / m.group(1) / m.group(2) if m else None
@@ -876,10 +943,13 @@ class Fetcher:
                 self.send_header('Cache-Control', 'public, max-age=86400, immutable')
                 self.end_headers()
                 if body:
-                    self.wfile.write(data)
+                    pacer.write(self.wfile, data)
 
             def do_GET(self):
-                self.answer(True)
+                try:
+                    self.answer(True)
+                except (BrokenPipeError, ConnectionResetError):
+                    self.close_connection = True
 
             def do_HEAD(self):
                 self.answer(False)
@@ -934,6 +1004,7 @@ def main():
     p.add_argument('--cache', help='where the sources and the segments live (public/ is what clients fetch)')
     p.add_argument('--base-url', help='where clients fetch public/ from, ending in /screen/')
     p.add_argument('--serve', help='host:port: serve public/ over HTTP under /screen/')
+    p.add_argument('--serve-mbps', type=float, help='aggregate HTTP body upload rate in Mbit/s (0 or omitted: unlimited)')
     p.add_argument('--max-minutes', type=float, default=60)
     p.add_argument('--cache-gb', type=float, default=8)
     p.add_argument('--min-free-gb', type=float, default=10)
@@ -961,6 +1032,10 @@ def main():
                 raise SystemExit('unknown config key: ' + k)
             if getattr(a, k) is None or getattr(a, k) == p.get_default(k):
                 setattr(a, k, v)
+    if a.serve_mbps is None:
+        a.serve_mbps = 0
+    if type(a.serve_mbps) not in (int, float) or not math.isfinite(a.serve_mbps) or a.serve_mbps < 0:
+        raise SystemExit('--serve-mbps must be a finite nonnegative number')
     for need in ('screen_dir', 'cache', 'base_url'):
         if not getattr(a, need):
             raise SystemExit('--' + need.replace('_', '-') + ' is required')

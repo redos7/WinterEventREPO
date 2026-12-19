@@ -143,6 +143,20 @@ public:
     }
     write(std::move(command), std::move(completion));
   }
+  // Also used at the end of a control tick. Do not wait another scheduler
+  // interval before publishing a snapshot request made during this tick.
+  void flush() {
+    if (fd < 0)
+      return;
+    flushHeld();
+    if (fd < 0 || tx.empty())
+      return;
+    auto n = send(fd, tx.data(), tx.size(), NATIVE_SEND_FLAGS);
+    if (n > 0)
+      tx.erase(0, n);
+    else if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
+      reset("write_error");
+  }
   void pump() {
     if (fd < 0) {
       if (Clock::now() - lastConnect < std::chrono::milliseconds(250))
@@ -178,18 +192,9 @@ public:
       setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &room, sizeof(room));
       lastReply = Clock::now();
     }
-    flushHeld();
+    flush();
     if (fd < 0)
       return;
-    if (!tx.empty()) {
-      auto n = send(fd, tx.data(), tx.size(), NATIVE_SEND_FLAGS);
-      if (n > 0)
-        tx.erase(0, n);
-      else if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
-        reset("write_error");
-        return;
-      }
-    }
     char buffer[65536];
     // Read at most ~1 MB ahead per pass (the rest waits in the socket); everything read is parsed below.
     for (int i = 0; i < 32 && rx.size() < RX_READ_AHEAD; i++) {

@@ -585,8 +585,12 @@ impl ScreenLink {
     }
     /// What the rooms need; written only when it changes.
     pub fn want(&mut self, mut videos: Vec<ScreenWant>) {
-        videos.sort();
-        videos.dedup_by(|a, b| a.id == b.id && { b.screen |= a.screen; b.from = b.from.or(a.from); true });
+        // Group each id with its active playheads first. A queued copy is redundant,
+        // but two rooms may need the same film at entirely different positions.
+        videos.sort_unstable_by(|a, b| b.cmp(a));
+        videos.dedup_by(|a, b| a.id == b.id && (!a.screen || a.from == b.from));
+        // The fetcher reads at most 200 entries. Keep active screens ahead of prefetches.
+        videos.sort_unstable_by(|a, b| b.screen.cmp(&a.screen).then_with(|| a.cmp(b)));
         if self.told.as_ref() != Some(&videos) {
             self.told = Some(videos.clone());
             let _ = self.wanted.send(videos);
@@ -597,4 +601,19 @@ impl ScreenLink {
         while let Ok(s) = self.status.try_recv() { self.last = Some(s); }
         self.last.as_ref()
     }
+}
+
+#[cfg(test)]
+#[test]
+fn screen_link_preserves_distinct_playheads_before_prefetches() {
+    let (wanted, requests) = std::sync::mpsc::channel();
+    let (_, status) = std::sync::mpsc::channel();
+    let mut link = ScreenLink { wanted, status, told: None, last: None };
+    let item = |id: &str, from: Option<u32>| ScreenWant { id: id.into(), screen: from.is_some(), from };
+    let mut rooms = vec![item("a", None), item("z", Some(88)), item("z", None), item("z", Some(2)), item("z", Some(2))];
+    link.want(rooms.clone());
+    assert_eq!(requests.try_recv().unwrap(), vec![item("z", Some(2)), item("z", Some(88)), item("a", None)]);
+    rooms.reverse();
+    link.want(rooms);
+    assert!(requests.try_recv().is_err());
 }

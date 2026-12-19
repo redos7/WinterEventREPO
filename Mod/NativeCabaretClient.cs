@@ -59,6 +59,9 @@ namespace StarlightCabaret
         int generation;
         string oldSave,mapHash,status="";
         JObject state;
+        // Point at the same objects the view reads, including after a whole refresh or a late join.
+        readonly Dictionary<int,JObject> playersByActor=new Dictionary<int,JObject>();
+        JObject PlayerFor(int actor)=>playersByActor.TryGetValue(actor,out var player)?player:null;
         ulong epoch,serverTick,lastFullTick;
         // The tick the players' places in the state are of (a patch moves the room's tick on and carries no places).
         ulong motionTick;
@@ -126,8 +129,8 @@ namespace StarlightCabaret
         static readonly AccessTools.FieldRef<PlayerAvatar,string> AvatarName=AccessTools.FieldRefAccess<PlayerAvatar,string>("playerName");
         Vector2 inputMove;bool inputCrouch,inputSprint;
         float standColliderHeight;Vector3 standColliderCenter,standColliderSize;
-        internal static string NameFor(int actor){if(!Active)return null;var p=Instance.state?["players"]?.FirstOrDefault(x=>(int)x["actor"]==actor);return (string)p?["name"];}
-        internal static int CostumeFor(int actor){if(!Active)return 0;var p=Instance.state?["players"]?.FirstOrDefault(x=>(int)x["actor"]==actor);return (int?)p?["costume"]??0;}
+        internal static string NameFor(int actor)=>Active?(string)Instance.PlayerFor(actor)?["name"]:null;
+        internal static int CostumeFor(int actor)=>Active?(int?)Instance.PlayerFor(actor)?["costume"]??0:0;
         Vector3 bodyOffset;
         Rigidbody controlled;
         readonly Dictionary<int,NativeGuestView> guests = new Dictionary<int,NativeGuestView>();
@@ -178,6 +181,7 @@ namespace StarlightCabaret
             button.PlayChime();
             checkingButton = button;
             checkingButton.SetChecking(true);
+            playersByActor.Clear();
             generation++;ResetFrame();inputCredit=2;creditAt=Time.unscaledTimeAsDouble;picking=repick=joiningPhase=false;rooms.Clear();roomOrder.Clear();refused.Clear();requested=true;hitsKnown=false;hitsSeen=0;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;sprintPresentationUntil=0;prediction.Reset();predictionSupported=false;predictionFrozen=false;crouchToggle=false;deadline=Time.unscaledTime+20;
             mapHash=GetNativeMapHash();
             client=new LoadBalancingClient(ConnectionProtocol.Udp);client.AddCallbackTarget(this);
@@ -481,7 +485,7 @@ namespace StarlightCabaret
             if(Time.unscaledTime<nextColours)return;nextColours=Time.unscaledTime+2;
             if(!Implements("colors"))return;
             var code=NativeGuestView.ColourCode();if(code==null)return;
-            int me=CabaretNetwork.Actor;var own=state?["players"]?.FirstOrDefault(p=>(int)p["actor"]==me);
+            var own=PlayerFor(CabaretNetwork.Actor);
             if(own==null||(string)own["colors"]==code)return;
             nextColours=Time.unscaledTime+5;Send(new JObject{{"op","action"},{"value",new JObject{{"action","colors"},{"colors",code}}}});
             if(code!=coloursLogged){coloursLogged=code;Debug.Log("[Native Cabaret] own colours said: "+code);}
@@ -490,10 +494,10 @@ namespace StarlightCabaret
         JToken implementedFrom;readonly HashSet<string> implemented=new HashSet<string>();
         internal static void Buy(int kind){if(Drinks?.Count>=36)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","drink_buy"},{"kind",kind}}}});}
         // What one has to spend at the stall (the server counts: three to begin with, more for finds and rooms).
-        internal static int Tokens{get{if(!Active)return 0;var own=Instance.state?["players"]?.FirstOrDefault(p=>(int)p["actor"]==Instance.client.LocalPlayer.ActorNumber);return (int?)own?["tokens"]??0;}}
+        internal static int Tokens=>Active?(int?)Instance.PlayerFor(Client.LocalPlayer.ActorNumber)?["tokens"]??0:0;
         internal static void Drink(string action,int drink){if(Drinks?.Count>=30)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action",action},{"drink",drink}}}});}
         internal static void Costume(int preset){if(Active)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","costume"},{"preset",preset}}}});}
-        internal static bool SupportsExpressions=>Active&&Instance.state?["players"]?.FirstOrDefault(p=>(int)p["actor"]==Client.LocalPlayer.ActorNumber)?["expressions"] is JArray;
+        internal static bool SupportsExpressions=>Active&&Instance.PlayerFor(Client.LocalPlayer.ActorNumber)?["expressions"] is JArray;
         internal static void Expressions(byte[] weights){if(SupportsExpressions)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","expression"},{"weights",new JArray(weights.Select(x=>(int)x))}}}});}
         void Send(JObject payload)
         {
@@ -512,15 +516,47 @@ namespace StarlightCabaret
         double actionDebt,lastActionTime;
         double RemainingDebt(double now)=>Math.Max(0,actionDebt-(now-lastActionTime)*10);
         internal static bool CanSendPhoto=>Active && Instance.RemainingDebt(Time.realtimeSinceStartupAsDouble)<26;
+        // Accepted and rejected actions share one bounded history. Ignore replies that
+        // arrive after their slot has been reused, including across a reconnect.
+        readonly (uint id,double sent)[] recentActions=new (uint,double)[128];
+        uint nextReceipt;
+        bool direct;
+        double nextSlowActionLog;
+        void Confirm(JObject reply)
+        {
+            if(!direct||reply["receipt"]==null)return;
+            uint id=(uint)reply["receipt"];
+            int slot=(int)(id%recentActions.Length);
+            if(id==0||recentActions[slot].id!=id)return;
+            double now=Time.realtimeSinceStartupAsDouble,elapsed=now-recentActions[slot].sent;
+            recentActions[slot]=default;
+            if(elapsed<.25||now<nextSlowActionLog)return;
+            nextSlowActionLog=now+10;
+            Debug.LogWarning($"[Native Cabaret] Action round trip {elapsed*1000:F0} ms");
+        }
         void Transmit(JObject payload,bool reliable)
         {
             if(client?.InRoom!=true)return;
+            uint receipt=0;
             if((string)payload["op"]=="action"){
                 double now=Time.realtimeSinceStartupAsDouble;
                 actionDebt=Math.Min(40,RemainingDebt(now)+1);
                 lastActionTime=now;
+                if(direct)
+                {
+                    unchecked{if(++nextReceipt==0)nextReceipt++;}
+                    payload["receipt"]=receipt=nextReceipt;
+                }
             }
-            client.OpRaiseEvent(180,payload.ToString(Newtonsoft.Json.Formatting.None),new RaiseEventOptions{Receivers=ReceiverGroup.All},reliable?SendOptions.SendReliable:SendOptions.SendUnreliable);
+            string text=payload.ToString(Newtonsoft.Json.Formatting.None);
+            // Preserve the adapter's 4096-byte command budget for large photo chunks.
+            if(receipt!=0&&System.Text.Encoding.UTF8.GetByteCount(text)>4096)
+            {
+                payload.Remove("receipt");receipt=0;
+                text=payload.ToString(Newtonsoft.Json.Formatting.None);
+            }
+            if(client.OpRaiseEvent(180,text,new RaiseEventOptions{Receivers=ReceiverGroup.All},reliable?SendOptions.SendReliable:SendOptions.SendUnreliable)&&receipt!=0)
+                recentActions[receipt%recentActions.Length]=(receipt,lastActionTime);
         }
         internal static bool Change(Props values,Props expected)
         {
@@ -551,18 +587,19 @@ namespace StarlightCabaret
             Instance.status=L.T("Сервер не знает такого действия");return false;
         }
         void SendProperty(string key,object expected,object value)=>Send(new JObject{{"op","action"},{"value",new JObject{{"action","property"},{"key",key},{"expected",expected==null?JValue.CreateNull():JToken.FromObject(expected)},{"value",JToken.FromObject(value)}}}});
-        void ApplyProperties()
+        void ApplyProperties(JObject set,JObject changed=null)
         {
             var props=client.CurrentRoom.CustomProperties;
-            if(state["properties"] is JObject canonical)foreach(var pair in canonical)
+            var canonical=set?["properties"] as JObject??changed;
+            if(canonical!=null)foreach(var pair in canonical)
             {
                 // Reliable world snapshots can arrive after newer unreliable motion.
                 // Never rewind the train to the older full-state sample.
                 if(pair.Key=="StarlightCabaret.loop.motion"&&pair.Value is JArray sample&&sample.Count==4&&props[pair.Key] is int[] current&&current.Length==4&&unchecked((int)sample[0]-current[0])<=0)continue;
                 props[pair.Key]=pair.Value.Type==JTokenType.Array?pair.Value.Select(v=>(int)v).ToArray():pair.Value.Type==JTokenType.Boolean?(object)(bool)pair.Value:(int)pair.Value;
             }
-            var seats=(JArray)state["seats"];for(int i=0;i<seats.Count;i++)props["StarlightCabaret.seat."+(i+1)]=(int)seats[i];
-            props["StarlightCabaret.post.lock"]=(int)state["stamp"];
+            if(set?["seats"] is JArray seats)for(int i=0;i<seats.Count;i++)props["StarlightCabaret.seat."+(i+1)]=(int)seats[i];
+            if(set?["stamp"]!=null)props["StarlightCabaret.post.lock"]=(int)set["stamp"];
         }
         IEnumerator Boot(int token)
         {
@@ -595,6 +632,8 @@ namespace StarlightCabaret
             // removal of this target to the list being walked: InvalidOperationException in MatchMakingCallbacksContainer.
             var closing=client;client=null;
             foreach(var guest in guests.Values)if(guest)Object.Destroy(guest.gameObject);guests.Clear();controlled=null;state=null;ResetFrame();
+            playersByActor.Clear();direct=false;Array.Clear(recentActions,0,recentActions.Length);
+            ScoreLedger.Pull();
             if(StatsManager.instance&&oldSave!=null)AccessTools.Field(typeof(StatsManager),"saveFileCurrent").SetValue(StatsManager.instance,oldSave);
             yield return null;
             if(closing!=null)
@@ -763,7 +802,9 @@ namespace StarlightCabaret
             if(propsSupported)hello["props"]=true;
             // A room of sixty: positions come packed (event 185 "NC03") and state as patches (event 189).
             compactMotion=p["native_motion"] is int motionVersion&&motionVersion>=3;if(compactMotion)hello["motion"]=3;
-            patched=p["native_patch"] is bool patches&&patches;if(patched)hello["patch"]=true;
+            patched=p["native_patch"] is bool patches&&patches;
+            if(patched){hello["patch"]=true;hello["sparse"]=true;}
+            direct=patched&&p["native_direct"] is bool supportedDirect&&supportedDirect;
             Send(hello);
         }
         public void OnEvent(EventData data)
@@ -781,7 +822,7 @@ namespace StarlightCabaret
                 return;
             }
             if(!(data.CustomData is string text)||text.Length>262144)return;
-            if(data.Code==181){try{status=(string)JObject.Parse(text)["error"];LastError=status;LastErrorAt=Time.unscaledTime;PlayerList.Refused(status);}catch{}return;}
+            if(data.Code==181){try{var reply=JObject.Parse(text);Confirm(reply);status=(string)reply["error"];LastError=status;LastErrorAt=Time.unscaledTime;PlayerList.Refused(status);}catch{}return;}
             if(data.Code==186&&active&&(prediction.StockMotor||prediction.Stock2)){
                 try{var packet=JObject.Parse(text);ulong tick=(ulong)packet["tick"];var own=packet["player"];
                     if((ulong)packet["epoch"]!=epoch||tick<=lastMotorTick||(int)own["actor"]!=client.LocalPlayer.ActorNumber)return;
@@ -834,23 +875,28 @@ namespace StarlightCabaret
                 var next=JObject.Parse(text);if((int)next["protocol"]!=1||(string)next["authority"]!="native_server"||(string)next["map"]["sha256"]!=mapHash)throw new InvalidOperationException("Invalid native snapshot");
                 ulong nextEpoch=(ulong)next["epoch"],tick=(ulong)next["tick"];
                 if(active&&nextEpoch!=epoch)throw new InvalidOperationException("Native world epoch changed; reconnect required");
-                if(active&&tick<lastFullTick)return;lastFullTick=tick;
+                if(active&&tick<lastFullTick)return;
+                var own=next["players"].FirstOrDefault(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber);
+                if(own==null)return;
+                lastFullTick=tick;
                 // (The props in it are as of this tick, whatever patches do to the room's tick afterwards: NativeProps.)
                 next["props_tick"]=tick;
                 if(active&&tick<motionTick)foreach(JObject player in next["players"])
                 {
-                    var current=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)player["actor"]) as JObject;
+                    var current=PlayerFor((int)player["actor"]);
                     if(current==null)continue;
                     foreach(var field in current)if(FromMotion(field.Key))player[field.Key]=field.Value.DeepClone();
                 }
-                if(!next["players"].Any(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber))return;
                 if(active)CabaretDrinks.Receive(state["drinks"] as JArray,next["drinks"] as JArray,tick);
                 if(active)StallDressing.ReceiveCat(next["festive"],tick);
                 if(!active||tick>=motionTick)motionTick=tick;
-                if(!active||tick>serverTick)received=Time.unscaledTime;state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;ApplyProperties();status=L.T("Звёздное кабаре • миром управляет сервер");
+                playersByActor.Clear();
+                foreach(JObject player in next["players"])playersByActor[(int)player["actor"]]=player;
+                if(!active||tick>serverTick)received=Time.unscaledTime;state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;ApplyProperties(state);status=L.T("Звёздное кабаре • миром управляет сервер");
                 // (Not from a snapshot older than the newest own frame: that one knows better where the operator is.)
-                if(lastMotorTick==0||tick>=lastMotorTick)FlightBounds(next["players"].First(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber),next["map"]);
-                if(!active){active=true;quietSince=-1;if(predictionSupported){var own=next["players"].First(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber);prediction.Authoritative(client.LocalPlayer.ActorNumber,V(own["position"]),V(own["velocity"]),(bool?)own["crouched"]==true,(ushort)((uint)own["ack"]&0xffff),own["seat"].Type!=JTokenType.Null);}StartCoroutine(Boot(generation));}
+                if(lastMotorTick==0||tick>=lastMotorTick)FlightBounds(own,next["map"]);
+                if(!active){active=true;quietSince=-1;if(predictionSupported)prediction.Authoritative(client.LocalPlayer.ActorNumber,V(own["position"]),V(own["velocity"]),(bool?)own["crouched"]==true,(ushort)((uint)own["ack"]&0xffff),own["seat"].Type!=JTokenType.Null);StartCoroutine(Boot(generation));}
+                if(state["ledger"]!=null)ScoreLedger.Pull();
             }
             catch(Exception e){Fail(e.Message);}
         }
@@ -860,26 +906,62 @@ namespace StarlightCabaret
         void ApplyPatch(JObject patch)
         {
             if((ulong)patch["epoch"]!=epoch||!(state?["players"] is JArray players))return;
+            Confirm(patch);
+            var set=patch["set"] as JObject;
+            var merge=patch["merge"] as JObject;
+            var roomUpdates=patch["quest_rooms"] as JArray;
+            // An acknowledgement can arrive ahead of the next room update. It
+            // carries no new state and must leave both clocks and revision alone.
+            if(patch["receipt"]!=null&&set==null&&merge==null&&roomUpdates==null&&patch["left"]==null&&patch["players"]==null)return;
             ulong tick=(ulong)patch["tick"];if(tick<lastFullTick)return;lastFullTick=tick;
-            if(patch["set"] is JObject set)
+            if(set!=null)
             {
                 if(set["drinks"] is JArray drinks)CabaretDrinks.Receive(state["drinks"] as JArray,drinks,tick);
                 // Reliable changes can arrive together between render frames.
                 StallDressing.ReceiveCat(set["festive"],tick);
                 foreach(var pair in set)state[pair.Key]=pair.Value;
+                // A second page or a fresh tail may replace this one before the UI updates.
+                if(set["ledger"]!=null)ScoreLedger.Pull();
             }
-            if(patch["left"] is JArray left)foreach(var gone in left){var who=players.FirstOrDefault(p=>(int)p["actor"]==(int)gone);if(who!=null)who.Remove();}
+            // Sparse fields are absolute replacements, including arrays and explicit nulls.
+            if(merge!=null)foreach(var group in merge)
+            {
+                if(group.Key!="quest"&&group.Key!="screen"&&group.Key!="properties")continue;
+                if(state[group.Key] is JObject target&&group.Value is JObject fields)
+                    foreach(var field in fields)target[field.Key]=field.Value;
+            }
+            if(roomUpdates!=null&&state["quest"]?["rooms"] is JArray questRooms)
+                foreach(var item in roomUpdates)
+                {
+                    if(!(item is JArray pair)||pair.Count!=2||!(pair[1] is JObject room))continue;
+                    int index=(int)pair[0];
+                    if(index>=0&&index<questRooms.Count&&JToken.DeepEquals(questRooms[index]["id"],room["id"]))questRooms[index]=room;
+                }
+            if(patch["left"] is JArray left)foreach(var gone in left)
+            {
+                int actor=(int)gone;
+                if(!playersByActor.TryGetValue(actor,out var player))continue;
+                playersByActor.Remove(actor);player.Remove();
+            }
             if(patch["players"] is JArray changed)foreach(var item in changed)
             {
                 if(!(item is JObject delta))continue;int actor=(int)delta["actor"];
-                var player=players.FirstOrDefault(p=>(int)p["actor"]==actor) as JObject;
-                if(player==null){if(delta["position"]!=null&&delta["name"]!=null)players.Add(delta);continue;}
+                if(!playersByActor.TryGetValue(actor,out var player))
+                {
+                    if(delta["position"]==null||delta["name"]==null)continue;
+                    players.Add(delta);
+                    // Adding a token with an existing parent clones it in Newtonsoft.Json.
+                    playersByActor[actor]=(JObject)players.Last;
+                    continue;
+                }
                 foreach(var field in delta)
                     if(field.Key!="actor" && (tick>=motionTick||!FromMotion(field.Key)))player[field.Key]=field.Value;
             }
             state["tick"]=Math.Max(tick,serverTick);state["revision"]=patch["revision"];
             if(tick>serverTick){received=Time.unscaledTime;serverTick=tick;}
-            ApplyProperties();
+            var properties=merge?["properties"] as JObject;
+            if(properties!=null||set?["properties"]!=null||set?["seats"]!=null||set?["stamp"]!=null)
+                ApplyProperties(set,properties);
         }
         // Event 185 "NC03": the NC02 header, then 15 bytes a player (see the adapter): actor u16, position in
         // centimetres from the map origin, velocity in quarter metres a second, yaw in 65536ths of a turn (the
@@ -887,14 +969,13 @@ namespace StarlightCabaret
         void ApplyCompactMotion(byte[] frame)
         {
             ulong packetEpoch=BitConverter.ToUInt64(frame,4),tick=BitConverter.ToUInt64(frame,12);int count=frame[36];
-            if(packetEpoch!=epoch||tick<serverTick||count>76||frame.Length!=37+count*15||!(state?["map"]?["origin"] is JArray mo)||!(state["players"] is JArray players))return;
+            if(packetEpoch!=epoch||tick<serverTick||count>76||frame.Length!=37+count*15||!(state?["map"]?["origin"] is JArray mo))return;
             NativeProps.Clock(tick);motionTick=tick;
             var origin=V(mo);
             for(int i=0,offset=37;i<count;i++,offset+=15)
             {
                 int actor=BitConverter.ToUInt16(frame,offset);if(actor<=0)continue;
-                JObject player=null;foreach(var p in players)if((int)p["actor"]==actor){player=p as JObject;break;}
-                if(player==null)continue;
+                if(!playersByActor.TryGetValue(actor,out var player))continue;
                 Put(player,"position",origin.x+BitConverter.ToInt16(frame,offset+2)*.01f,origin.y+BitConverter.ToInt16(frame,offset+4)*.01f,origin.z+BitConverter.ToInt16(frame,offset+6)*.01f);
                 Put(player,"velocity",(sbyte)frame[offset+8]*.25f,(sbyte)frame[offset+9]*.25f,(sbyte)frame[offset+10]*.25f);
                 player["yaw"]=BitConverter.ToUInt16(frame,offset+11)*(360f/65536f);
@@ -932,7 +1013,7 @@ namespace StarlightCabaret
             }
             foreach(var update in updates)
             {
-                var player=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)update["actor"]);
+                var player=PlayerFor((int)update["actor"]);
                 if(player!=null)foreach(var field in update)if(field.Key!="actor")player[field.Key]=field.Value;
             }
             NativeProps.Clock(tick);motionTick=tick;

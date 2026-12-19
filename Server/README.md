@@ -6,6 +6,48 @@ inputs, manages rooms/admissions and transports server snapshots. No Unity,
 Mono, Wine or game DLLs run in the backend. The server is not a Photon actor.
 There are 60 human slots; MasterClientId=-1 is an authority marker, not a player.
 
+## Latency and delivery
+
+The world still runs at 50 Hz. Build the world, `ServerHost/adapter`, panel and
+mod together for all improvements. Existing clients can use the updated server.
+The adapter checks the worker's `bridge_delta` capability before requesting a
+conditional sample or direct action result. Active rooms sample within a 10 ms
+polling interval when the bridge is free. Empty rooms check once a second.
+Joins and control changes wake a room, and a full sample at least every five
+seconds covers changes outside the tick and revision counters.
+
+- Turning with more than two queued commands for 600 ms starts recovery. The
+  world skips superseded steering samples while preserving changes in movement,
+  posture and train coordinates. It still checks each simulated step against
+  the map. The client retains a pending jump for up to 20 commands (400 ms).
+- On a room advertising `native_direct`, clients can include a `receipt` number on
+  an action. The adapter returns it on event 189 or on worker rejection in event
+  181. Accepted cosmetic values and requested ledger pages go to the sender
+  immediately. Room changes still travel on the shared reliable stream.
+- Clients opting into `sparse` in their patch handshake can receive replacements
+  of individual quest, screen and activity fields, plus indexed quest rooms.
+  Event 190 still supplies the initial baseline. Refreshes become eligible after
+  20 seconds per player, with at least 300 ms between routine sends per room.
+  Under load a refresh can wait longer. Owner event 186 carries jump support
+  and held prop samples. Unusually large hand samples fall back to event 188.
+- Checkpoints and panel files use separate workers. A pending write can be replaced
+  by a newer snapshot. The world retries failed saves and flushes on orderly shutdown.
+  The panel reads `control/summary.json` at up to 4 Hz. Full diagnostics in
+  `control/state.json` update about once a second, and the list RPC samples on demand.
+
+For latency investigations compare the ten-second `world_latency` and
+`NATIVE net` logs. `tick_late_us` measures scheduling delay, `step_us` measures
+simulation time and `save_io` records background write time and errors. Input
+counters cover currently connected players. Check `max_depth_ticks`,
+`max_backlog_ms`, `rollbacks` and `drops` alongside the adapter's `missed_ticks`,
+`max_gap_us`, `max_reply_us` and `shed`. Delivery rates are event payloads and
+exclude packet overhead, voice and film service traffic.
+
+Run `cargo run --release --locked --example bench_capacity` from `Server/` for
+the world benchmark with numbered commands, a hunt, a boiler team and held
+props. Measure network latency separately with connected clients. For adapter
+tests see the build instructions in `ServerHost/adapter/tests/`.
+
 ## Market photo booth
 
 Run the matching client and native world with the existing adapter. When a guest chooses to save a

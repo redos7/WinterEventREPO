@@ -1,6 +1,6 @@
 use red_native_world::{
     TICK_HZ,
-    engine::Engine,
+    engine::{CheckpointWriter, Engine},
     world::Map,
 };
 use std::{
@@ -11,9 +11,10 @@ use std::{
         io::AsRawFd,
         net::{UnixListener, UnixStream},
     },
-    path::{Path, PathBuf},
+    path::PathBuf,
     time::{Duration, Instant},
 };
+mod latency;
 /// The longest single request line (its newline not counted). One longer line, or an unfinished one already longer,
 /// is refused and ends the session: that is a broken or hostile peer, not a busy one.
 const MAX_FRAME: usize = 65536;
@@ -112,13 +113,13 @@ fn peer_allowed(s: &UnixStream) -> bool {
 fn session(
     mut stream: UnixStream,
     engine: &mut Engine,
-    state: &Path,
+    writer: &mut CheckpointWriter,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if !peer_allowed(&stream) {
         return Err("wrong_ipc_user".into());
     }
     stream.set_nonblocking(true)?;
-    // A full room's state is some fifty kilobytes, asked for twenty times a second. Through the 8 KB a
+    // A full room's state can exceed 80 KB and is requested at least fifty times a second. Through the 8 KB a
     // local socket has by default it would pass in slices of one adapter tick each, and everything
     // queued behind it (every player's input) would arrive seconds late.
     for option in [libc::SO_SNDBUF, libc::SO_RCVBUF] {
@@ -141,11 +142,12 @@ fn session(
     let mut next = Instant::now();
     let mut saved = Instant::now();
     let mut last_write = Instant::now();
-    // A pass held up this long (the machine busy, a slow save) is told on stderr, at most every ten seconds:
+    // A pass held up this long is told on stderr, at most every ten seconds:
     // what the world was doing when sixty players' inputs piled up.
     let mut last_pass = Instant::now();
     let mut last_told = Instant::now() - Duration::from_secs(10);
-    let mut save_took = Duration::ZERO;
+    let mut metrics = latency::Metrics::default();
+    let mut report = Instant::now();
     let mut held_up = 0u32;
     while !STOP.load(std::sync::atomic::Ordering::Relaxed) {
         let now = Instant::now();
@@ -155,9 +157,9 @@ fn session(
             held_up += 1;
             if last_told.elapsed() >= Duration::from_secs(10) {
                 eprintln!(
-                    "ipc_pass_held_up ms={} last_save_ms={} unread={} unsent={} times={held_up}",
+                    "ipc_pass_held_up ms={} save_io={} unread={} unsent={} times={held_up}",
                     gap.as_millis(),
-                    save_took.as_millis(),
+                    writer.metrics(),
                     inbox.unread(),
                     outgoing.len() - offset
                 );
@@ -167,18 +169,26 @@ fn session(
         }
         let mut catchup = 0;
         while now >= next && catchup < 3 {
+            metrics.tick_late.record(next.elapsed());
+            let started = Instant::now();
             engine.step();
+            metrics.step.record(started.elapsed());
             next += step;
             catchup += 1;
         }
         if now.saturating_duration_since(next) > step * 3 {
+            metrics.skipped += (now.duration_since(next).as_nanos() / step.as_nanos()) as u64 + 1;
             next = now + step;
         }
         if saved.elapsed() >= Duration::from_secs(2) {
             let saving = Instant::now();
-            engine.save(state)?;
-            save_took = saving.elapsed();
+            writer.submit(engine);
+            metrics.capture.record(saving.elapsed());
             saved = Instant::now();
+        }
+        if report.elapsed() >= Duration::from_secs(10) {
+            metrics.report(engine, writer);
+            report = Instant::now();
         }
         let mut progress = false;
         // Take in what has arrived, up to READ_AHEAD unanswered bytes; the rest waits in the socket.
@@ -209,7 +219,9 @@ fn session(
             };
             // Undecodable or oversized exchanges are answered under their own
             // id; they never end the shared session (see Engine::reply).
+            let started = Instant::now();
             let bytes = engine.reply(line, MAX_REPLY);
+            metrics.request(started.elapsed(), bytes.len());
             if outgoing.len() == offset {
                 outgoing.clear();
                 offset = 0;
@@ -310,6 +322,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     listener.set_nonblocking(true)?;
     let _guard = SocketGuard(path.clone());
     fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
+    let mut writer = CheckpointWriter::start(state)?;
     println!(
         "native_ready protocol=1 colliders={} humans_only=true socket={}",
         engine.map.colliders.len(),
@@ -318,11 +331,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     while !STOP.load(std::sync::atomic::Ordering::Relaxed) {
         match listener.accept() {
             Ok((stream, _)) => {
-                if let Err(e) = session(stream, &mut engine, &state) {
+                if let Err(e) = session(stream, &mut engine, &mut writer) {
                     eprintln!("ipc_session_closed: {e}");
                 }
                 engine.detach_all();
-                engine.save(&state).map_err(|e| format!("save: {e}"))?;
+                writer.submit(&mut engine);
             }
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                 std::thread::sleep(Duration::from_millis(10))
@@ -330,7 +343,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             Err(e) => return Err(e.into()),
         }
     }
-    engine.save(&state)?;
+    writer.submit(&mut engine);
+    writer.finish().map_err(|e| format!("save: {e}"))?;
     Ok(())
 }
 fn main() {
