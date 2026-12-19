@@ -1,6 +1,6 @@
 use crate::{
     PROTOCOL,
-    world::{Action, Input, Map, Room, SavedRoom},
+    world::{Action, Input, LedgerFile, Map, Room, SavedRoom},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -79,6 +79,8 @@ pub struct Engine {
     epoch: u64,
     dirty: bool,
     evening: Vec<u64>,
+    /// (2.31) Each room's last score-ledger seq when the side file was written.
+    ledger: Vec<u64>,
     timings: Vec<u64>,
     steps: u64,
     /// The stage screen's fetcher (screen_video.rs), when the world has a state directory for it.
@@ -95,6 +97,7 @@ impl Engine {
                 .as_millis() as u64,
             dirty: false,
             evening: Vec::new(),
+            ledger: Vec::new(),
             timings: Vec::new(),
             steps: 0,
             screen: None,
@@ -128,11 +131,27 @@ impl Engine {
                 Room::restore(saved, self.map.clone(), self.epoch)?,
             );
         }
+        // (2.31) The score ledger lives beside the checkpoint (an older world never reads it); a missing or unreadable
+        // side file only means no history: each person's points then get one `restore` line.
+        let mut ledgers = read_ledger(&ledger_path(path)).rooms;
+        for (name, room) in self.rooms.iter_mut() {
+            room.ledger_restore(ledgers.remove(name));
+        }
+        // Left unrecorded, so the first save writes the side file (with any `restore` lines booked just now).
+        self.ledger.clear();
         Ok(())
     }
     pub fn save(&mut self, path: &Path) -> Result<()> {
         use std::os::unix::fs::OpenOptionsExt;
         let evening: Vec<u64> = self.rooms.values().map(Room::evening_mark).collect();
+        let ledger: Vec<u64> = self.rooms.values().map(|r| r.ledger.seq()).collect();
+        if ledger != self.ledger {
+            // Never fatal: the checkpoint is what counts; the history is tried again on the next save.
+            match write_ledger(&ledger_path(path), &self.rooms, self.steps) {
+                Ok(()) => self.ledger = ledger,
+                Err(e) => eprintln!("ledger_save_failed: {e}"),
+            }
+        }
         if !self.dirty && evening == self.evening {
             return Ok(());
         }
@@ -282,6 +301,10 @@ impl Engine {
                 self.epoch = self.epoch.wrapping_add(1);
                 let mut fresh = Room::new(room.clone(), self.map.clone(), self.epoch)?;
                 fresh.open = open;
+                // (2.31) The history outlives a whole reset; everybody's points going to 0 is booked in it.
+                if let Some(old) = self.rooms.get_mut(&room) {
+                    fresh.ledger_carry(old);
+                }
                 let state = fresh.snapshot();
                 self.rooms.insert(room, fresh);
                 self.dirty = true;
@@ -354,4 +377,41 @@ impl Engine {
             }
         }
     }
+}
+
+/// (2.31) The score ledger's side file: `worlds.json` → `worlds.ledger.json`.
+pub fn ledger_path(state: &Path) -> std::path::PathBuf {
+    state.with_extension("ledger.json")
+}
+pub fn read_ledger(path: &Path) -> LedgerFile {
+    let read = || -> Result<LedgerFile> {
+        if fs::symlink_metadata(path).map_err(|e| e.to_string())?.file_type().is_symlink() {
+            return Err("ledger_symlink".into());
+        }
+        let data = fs::read(path).map_err(|e| e.to_string())?;
+        if data.len() > 32 * 1024 * 1024 {
+            return Err("ledger_too_large".into());
+        }
+        let file: LedgerFile = serde_json::from_slice(&data).map_err(|e| e.to_string())?;
+        if file.schema != 1 {
+            return Err("ledger_schema".into());
+        }
+        Ok(file)
+    };
+    if !path.exists() {
+        return LedgerFile::default();
+    }
+    read().unwrap_or_else(|e| {
+        eprintln!("ledger_unreadable: {e} (starting with no history)");
+        LedgerFile::default()
+    })
+}
+fn write_ledger(path: &Path, rooms: &BTreeMap<String, Room>, steps: u64) -> Result<()> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let file = LedgerFile { schema: 1, rooms: rooms.iter().map(|(n, r)| (n.clone(), r.ledger.saved())).collect() };
+    let data = serde_json::to_vec(&file).map_err(|e| e.to_string())?;
+    let temp = path.with_extension(format!("ledger.{}-{}.tmp", std::process::id(), steps));
+    let mut out = OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temp).map_err(|e| e.to_string())?;
+    out.write_all(&data).and_then(|_| out.sync_all()).map_err(|e| e.to_string())?;
+    fs::rename(&temp, path).map_err(|e| e.to_string())
 }

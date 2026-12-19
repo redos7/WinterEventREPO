@@ -387,6 +387,9 @@ Then «Сервер событий» (Event server) in the main menu, pick a roo
 The whole persistent state is:
 - `/opt/starlight/world/worlds.json` — every room's world (evening, results, items). Written atomically (temp file +
   rename) when something changed and on shutdown, so copying it at any time gives a consistent file.
+- `/opt/starlight/world/worlds.ledger.json` — the score history (every change of points and where it came from, the last
+  5000 a room; the panel's «История очков» reads it). Optional: without it the world starts with no history. Kept apart
+  from `worlds.json` so an older world can still read the save; add it to the backup below when it exists.
 - `/opt/starlight/control/rooms.json` (rooms and whether entry is open), `control/room-passwords.json` (hashes),
   `config.yml`, `settings.sqlite3`, and the panel's `panel-password.json`.
 - Web: `/etc/starlight/web.json` (landing texts), `/etc/starlight/web.env` (domain/IP); the self-signed certificate

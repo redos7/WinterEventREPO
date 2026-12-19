@@ -10,7 +10,7 @@ namespace StarlightCabaret
     internal sealed partial class QuestConsole
     {
         // ======== «Очки»: the table, the hunt, the board on the stage screen, the rooms just played
-        DeskRows scoreRows,resultRows,markRows;TextMeshProUGUI marksCaption;TextMeshProUGUI scoreCaption,huntLine,boardLine;DeskFader hideCount;MenuButton hide,huntHint,huntStop,board,zero,zeroRecords,zeroAlltime,petards,setScore;DeskField scoreField;int scoreActor;string scoreTyped="";readonly List<MenuButton> fightButtons=new List<MenuButton>();TextMeshProUGUI fightLine,petardLine;int hideN=3;
+        DeskRows scoreRows,resultRows,markRows;TextMeshProUGUI marksCaption;TextMeshProUGUI scoreCaption,huntLine,boardLine;DeskFader hideCount;MenuButton scoreHistory,hide,huntHint,huntStop,board,zero,zeroRecords,zeroAlltime,petards,setScore;DeskField scoreField;int scoreActor;string scoreTyped="";readonly List<MenuButton> fightButtons=new List<MenuButton>();TextMeshProUGUI fightLine,petardLine;int hideN=3;
         const float ScoreW=400;
         void BuildScores(RectTransform root)
         {
@@ -19,6 +19,8 @@ namespace StarlightCabaret
             // An exact value (2.25 int, quests' {"do":"score_set"}): «=» on a row picks the player, type the points, «Задать».
             scoreField=new DeskField(kit,root,"Score value",L.T("= на строке, затем число"),12,Main+188,150,13,4,v=>{scoreTyped=v;Refresh(true);});
             setScore=kit.Button(root,L.T("Задать"),()=>{if(scoreActor!=0&&int.TryParse(scoreTyped,out int n)&&n>=0&&n<=9999){Do(new JObject{{"do","score_set"},{"actor",scoreActor},{"points",n}});scoreTyped="";scoreField.Set("");scoreActor=0;Refresh(true);}},.44f);kit.Place(setScore,170,Main+189);
+            // (2.31) The score ledger: every change of points and where from (DeskHistory.cs); a click on a player's line opens theirs.
+            scoreHistory=kit.Button(root,L.T("История очков"),()=>OpenHistory(""),.44f);
             // «Меткий стрелок» (2.25, red/225-hit: the world's `snow.marks` = hits by thrower this room): the best five.
             marksCaption=kit.Text("Marks caption",root,14,Main+202,ScoreW,11,10.5f,DeskKit.Dim);
             markRows=new DeskRows(kit,root,"Marks",12,Main+211,ScoreW,3,18,11,.5f,70,2){Empty=L.T("нет данных: этот сервер не считает попадания снежками")};
@@ -64,7 +66,7 @@ namespace StarlightCabaret
             {
                 int actor=(int)entry["actor"];rank++;string name=(string)entry["name"];if(string.IsNullOrWhiteSpace(name))name=L.T("Игрок ")+actor;
                 items.Add(new DeskRows.Item{Key=actor.ToString(),Text=rank+". "+name+" — "+(int)entry["points"],Tag=L.T("находок ")+(int)entry["finds"]+L.T(" · комнат ")+(int)entry["rooms"]+((bool?)entry["here"]==false?L.T(" · вышел"):""),
-                    Colour=rank<=3?DeskKit.Gold:(Color?)null,Buttons=new (string,UnityAction)[]{("−",()=>Do(new JObject{{"do","score"},{"actor",actor},{"delta",-1}})),("+",()=>Do(new JObject{{"do","score"},{"actor",actor},{"delta",1}})),("=",()=>{scoreActor=actor;scoreField.Set("");scoreTyped="";scoreField.Focus(true);Refresh(true);})},Selected=actor==scoreActor});
+                    Select=ScoreLedger.Supported?()=>OpenHistory(name):(System.Action)null,Colour=rank<=3?DeskKit.Gold:(Color?)null,Buttons=new (string,UnityAction)[]{("−",()=>Do(new JObject{{"do","score"},{"actor",actor},{"delta",-1}})),("+",()=>Do(new JObject{{"do","score"},{"actor",actor},{"delta",1}})),("=",()=>{scoreActor=actor;scoreField.Set("");scoreTyped="";scoreField.Focus(true);Refresh(true);})},Selected=actor==scoreActor});
             }
             scoreRows.Empty=can?L.T("Очков пока нет — их дают комнаты и находки"):L.T("Этот сервер ещё не умеет вести очки");
             scoreRows.Set(items);DeskKit.Say(scoreCaption,L.T("ОЧКИ · ")+items.Count+L.T(" игроков · «+»/«−» — поправить вручную"));
@@ -79,6 +81,7 @@ namespace StarlightCabaret
             DeskKit.Relabel(zero,Sure("scores",L.T("Сбросить очки")));DeskKit.Enable(zero,can);
             DeskKit.Relabel(zeroRecords,Sure("scoresrec",L.T("Очки и рекорды")));DeskKit.Show(zeroRecords,quest["records"]!=null);
             DeskKit.Relabel(zeroAlltime,Sure("alltime",L.T("Рекорды за всё время")));DeskKit.Show(zeroAlltime,quest["alltime"]!=null);
+            DeskKit.Enable(scoreHistory,ScoreLedger.Supported&&scoreActor==0);kit.Place(scoreHistory,12+ScoreW-CabaretPauseMenu.Fit(scoreHistory,kit.Type)*.44f,Main+189);
             bool editing=can&&scoreActor!=0;scoreField.Area.gameObject.SetActive(editing);DeskKit.Show(setScore,editing);
             DeskKit.Enable(setScore,editing&&int.TryParse(scoreTyped,out int typedN)&&typedN>=0&&typedN<=9999);
             if(editing)DeskKit.Say(scoreCaption,L.T("ОЧКИ · задать ")+Name(scoreActor)+L.T(": введите 0–9999 и «Задать»"));

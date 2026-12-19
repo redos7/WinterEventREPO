@@ -104,6 +104,19 @@ namespace StarlightCabaret
                     entry.gameObject.AddComponent<MenuFreeSlot>();
                 }
             }
+            // 2.31: «Мои очки» — my own score history (the world's score ledger), on a world that keeps one; placed as «Караоке» is.
+            if (ScoreLedger.Supported)
+            {
+                var shown = buttons.Where(b => b.isActiveAndEnabled).OrderByDescending(b => b.transform.localPosition.y).ToArray();
+                if (shown.Length > 0)
+                {
+                    var entry = UnityEngine.Object.Instantiate(shown[0], shown[0].transform.parent, false);
+                    entry.name = "My points";
+                    SetAction(entry, L.T("Мои очки"), MyPointsCard.Open);
+                    Pin((RectTransform)entry.transform, shown[shown.Length - 1].transform.localPosition + Vector3.down * 32f);
+                    entry.gameObject.AddComponent<MenuFreeSlot>();
+                }
+            }
             __instance.GetComponent<MenuPage>().WireVerticalNavigation();
         }
 
