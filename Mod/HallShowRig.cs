@@ -46,7 +46,7 @@ namespace StarlightCabaret
             internal Color[] Palette; internal int Aim; internal float Turn = 120, Beam = .20f, Spread = 1, Pool = .9f, Lens = 1;
             internal Color Foot = new Color(1f, .78f, .48f);
         }
-        const int AimFloor = 0, AimStage = 1, AimFan = 2;
+        const int AimFloor = 0, AimStage = 1, AimFan = 2, AimSinger = 3;
         static Color H(float h, float s = .9f) => Color.HSVToRGB(h, s, 1);
         static readonly Style Default = new Style { Palette = new[] { new Color(1f, .80f, .52f) }, Aim = AimStage, Turn = 25 };
         static readonly Dictionary<string, Style> Styles = new Dictionary<string, Style>
@@ -62,7 +62,11 @@ namespace StarlightCabaret
             ["romance"] = new Style { Palette = new[] { new Color(1f, .50f, .26f), new Color(1f, .36f, .48f), new Color(1f, .66f, .34f) }, Aim = AimFloor, Turn = 22, Beam = .26f, Spread = .75f, Pool = 1.4f, Foot = new Color(1f, .62f, .36f) },
             ["show"] = new Style { Palette = new[] { new Color(1f, .93f, .80f), new Color(1f, .84f, .60f) }, Aim = AimStage, Turn = 35, Beam = .18f, Pool = 1f, Foot = new Color(1f, .86f, .64f) },
         };
-        static Style StyleOf(string id) => id != null && Styles.TryGetValue(id, out var s) ? s : Default;
+        // (2.41) The karaoke look (KaraokeFx): the three middle heads of the bar and the ring's front pair on the singer,
+        // warm gold, turning in at 70 degrees a second (the sweep as a song starts); the rest pools on the stage.
+        static readonly Style Karaoke = new Style { Palette = new[] { new Color(1f, .82f, .50f), new Color(1f, .88f, .64f) }, Aim = AimSinger, Turn = 70, Beam = .16f, Pool = .8f, Foot = new Color(1f, .80f, .52f) };
+        static Style StyleOf(string id) => id == "karaoke" ? Karaoke : id != null && Styles.TryGetValue(id, out var s) ? s : Default;
+        static Vector3 singerLocal; static bool singerKnown;
 
         // ---- what the probe and the report read
         internal static HallShowRig Instance;
@@ -277,6 +281,7 @@ namespace StarlightCabaret
             if (!near) { Quads = 0; return; }
             var style = StyleOf(HallLightScenes.Shown);
             var moves = HallMusic.Moves;
+            var singer = style.Aim == AimSinger ? KaraokeFx.SingerAt : null; singerKnown = singer.HasValue; if (singerKnown) singerLocal = transform.InverseTransformPoint(singer.Value);
             float blend = 1 - Mathf.Exp(-dt / .25f), slowBlend = 1 - Mathf.Exp(-dt / 1.2f);
             // The heads: aim (eased, capped) and colour (the scene's palette, stepping round with the music as the movers do).
             int h = moves.HueStep, np = style.Palette.Length; float t = now;
@@ -302,7 +307,9 @@ namespace StarlightCabaret
         {
             moves.Spot(i % HallMoves.Movers, out float sx, out float sz);
             float mirror = (i & 1) == 0 ? 1 : -1;
-            if (style.Aim == AimStage)
+            if (style.Aim == AimSinger && singerKnown && (i >= 1 && i <= 3 || i == 7 || i == 8))
+                return new Vector3(singerLocal.x + (i - 2) * .12f, Mathf.Max(StageTop, singerLocal.y), singerLocal.z + .05f * sz);
+            if (style.Aim == AimStage || style.Aim == AimSinger)
             {
                 // Over the stage: fixed pools across it (a slow drift with the music's sweep, a hand's breadth).
                 float x = i < StageHeads ? -2.4f + 1.2f * i : (i % 2 == 0 ? -1.2f : 1.2f);

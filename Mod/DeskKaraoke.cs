@@ -5,6 +5,7 @@ using System.Linq;
 using Newtonsoft.Json.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 namespace StarlightCabaret
 {
     internal sealed partial class QuestConsole
@@ -56,13 +57,16 @@ namespace StarlightCabaret
             kit.Text("Karaoke folder",root,KLeft+2,Main+254,KLeftW,13,KUi.MinType,DeskKit.Dim).text=L.T("Папка нот: BepInEx/config/StarlightCabaret/Karaoke");
             // ---- the right: the queue
             kAsksCaption=KCaption(root,"Karaoke asks caption",KRight,Main+8,KRightW);
-            kAsks=new KRows(kit,root,"Karaoke asks",KRight,Main+16,KRightW,3,20,16){Empty=L.T("Никто не записался (гости: Esc → «Караоке»)")};
+            kAsks=new KRows(kit,root,"Karaoke asks",KRight,Main+16,KRightW,3,20,16){Empty=L.T("Никто не записался (гости: Esc → «Караоке»)"),Slide=true};
             // The song on: who, what, how long, the score, and its actions.
             float c=KCardTop;KUi.Framed("Now panel",root,KRight,c,KRightW,KCardH,new Color(.07f,.09f,.13f,.92f),DeskKit.Faded(DeskKit.Gold,.35f));
             kNowCaption=KCaption(root,"Karaoke now caption",KRight+7,c+10,80);kNowCaption.text=L.T("НА СЦЕНЕ");
             kNowBadge=new KBadge(kit,root,"Karaoke now badge");
             kNowTime=kit.Text("Karaoke now time",root,KRight+KRightW-118,c+10,110,13,12,DeskKit.Dim,TextAlignmentOptions.Right);
-            kNowLine=kit.Text("Karaoke now",root,KRight+8,c+28,KRightW-126,16,15,DeskKit.Gold);kNowLine.fontStyle=FontStyles.Bold;
+            kNowLine=kit.Text("Karaoke now",root,KRight+8,c+28,KRightW-126-KMeterW-6,16,15,DeskKit.Gold);kNowLine.fontStyle=FontStyles.Bold;
+            // (2.41) Live: the singer's microphone as I hear it (a small meter by the name) and the line being sung (a thin bar).
+            for(int i=0;i<KMeterBars;i++)kMeter[i]=DeskKit.Box("Karaoke mic level",root,KRight+KRightW-124-KMeterW+i*5,c+21,4,14,new Color(1,1,1,.08f));
+            kLineBack=DeskKit.Box("Karaoke line progress",root,KRight+8,c+54,KRightW-136,3,new Color(1,1,1,.07f));kLineFill=DeskKit.Box("Fill",kLineBack.transform,0,0,0,3,DeskKit.Gold);
             kNowMore=kit.Text("Karaoke now more",root,KRight+8,c+45,KRightW-126,14,12,DeskKit.Ink);
             kNowScore=kit.Text("Karaoke now score",root,KRight+KRightW-118,c+29,110,18,17,DeskKit.Gold,TextAlignmentOptions.Right);kNowScore.fontStyle=FontStyles.Bold;
             kNowScoreSays=kit.Text("Karaoke now score says",root,KRight+KRightW-118,c+46,110,13,KUi.MinType,DeskKit.Dim,TextAlignmentOptions.Right);
@@ -88,8 +92,25 @@ namespace StarlightCabaret
             Karaoke.Send(new JObject{{"op","song_set"},{"song",kPicked},{"offset_ms",offset+by}});
         }
         int KSetting(string key,int fallback)=>(int?)Karaoke.State?[key]??fallback;
+        const int KMeterBars=8;const float KMeterW=KMeterBars*5-1;readonly Image[] kMeter=new Image[KMeterBars];Image kLineBack,kLineFill;float kLevel;
+        /// Every frame while the desk is open: the singer's level (the voice as this desk hears it, eased) and the line's progress.
+        void KaraokeLive()
+        {
+            string phase=Karaoke.Phase;bool live=phase=="called"||phase=="singing";int singer=Karaoke.Singer;
+            float level=live&&singer>0&&NativeCabaretVoice.Current?NativeCabaretVoice.Current.LevelOf(singer):0;
+            kLevel=level>kLevel?Mathf.Lerp(kLevel,level,.6f):Mathf.MoveTowards(kLevel,level,Time.unscaledDeltaTime*.8f);
+            float lit=Mathf.Clamp01(Mathf.Sqrt(kLevel*4))*KMeterBars;
+            for(int i=0;i<KMeterBars;i++){if(!kMeter[i])continue;DeskKit.Show(kMeter[i],live);if(!live)continue;bool on=i<lit;
+                DeskKit.Tint(kMeter[i],!on?new Color(1,1,1,.08f):i>=KMeterBars-1?new Color(1f,.42f,.36f,1):i>=KMeterBars-3?new Color(1f,.80f,.38f,1):new Color(.55f,.88f,.60f,1));}
+            var notes=Karaoke.Notes;double t=Karaoke.VideoTime;bool line=phase=="singing"&&notes!=null&&!double.IsNaN(t)&&kLineBack;if(kLineBack){DeskKit.Show(kLineBack,line);}
+            if(!line)return;
+            double beat=notes.BeatAt(t);int at=notes.LineAt(beat);float part=0;
+            if(at>=0){var l=notes.Lines[at];part=Mathf.Clamp01((float)((beat-l.Start)/Math.Max(1,l.End-l.Start)));}else part=1;
+            var r=kLineFill.rectTransform;float w=(KRightW-136)*part;if(Mathf.Abs(r.sizeDelta.x-w)>.3f)r.sizeDelta=new Vector2(w,r.sizeDelta.y);
+        }
         void FrameKaraoke()
         {
+            KaraokeLive();
             kSongs.Frame();kAsks.Frame();kResults.Frame();kLink.Frame();kTitle.Frame();kDelay.Frame();kWeight.Frame();kHush.Frame();
             foreach(var p in new[]{kAdd,kFilePrev,kFileNext,kFileSend,kFileClear,kOffDown,kOffUp,kStart,kFinish,kCancel,kAgain,kCall,kVote})p.Frame();
             // A note file goes in parts, a few a second (each part is one action of at most 4 kB).
@@ -186,7 +207,7 @@ namespace StarlightCabaret
                 var r=run["result"] as JObject;
                 if(phase=="result"&&r!=null){DeskKit.Say(kNowScore,((int?)r["total"]??0).ToString());DeskKit.Say(kNowScoreSays,L.T("итог · +")+(int?)r["points"]+L.T(" очков"));}
                 else if(phase=="voting"){DeskKit.Say(kNowScore,((int?)run["votes"]??0).ToString());DeskKit.Say(kNowScoreSays,L.T("голосов"));}
-                else if(song?["notes"] is JObject&&phase=="singing"){DeskKit.Say(kNowScore,((int?)run["pitch"]??0).ToString());DeskKit.Say(kNowScoreSays,L.T("по нотам · строк ")+(int?)run["lines"]);}
+                else if(song?["notes"] is JObject&&phase=="singing"){var kn=Karaoke.Notes;double kt=Karaoke.VideoTime;int kl=kn!=null&&!double.IsNaN(kt)?kn.LineAt(kn.BeatAt(kt)):-1;DeskKit.Say(kNowScore,((int?)run["pitch"]??0).ToString());DeskKit.Say(kNowScoreSays,kn!=null&&kl>=0?L.T("строка ")+(kl+1)+L.T(" из ")+kn.Lines.Length:L.T("по нотам · строк ")+(int?)run["lines"]);}
                 else{DeskKit.Say(kNowScore,"");DeskKit.Say(kNowScoreSays,phase=="called"?L.T("«Старт песни» включит видео"):"");}
             }
             kCall.Show(phase!="singing"&&phase!="voting"&&asks.Any(a=>(bool?)a["ok"]==true));kStart.Show(phase=="called");kFinish.Show(phase=="singing");kAgain.Show(phase=="result"||phase=="called");kCancel.Show(run!=null&&phase!="result");
