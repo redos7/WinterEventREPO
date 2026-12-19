@@ -71,6 +71,8 @@ namespace StarlightCabaret
             }
             shore.Sort((a,b) => Bearing(a.At).CompareTo(Bearing(b.At)));
             MakeWinterScenes();
+            BuildParlours();
+            BuildPhotoBooth();
             MakeLanterns();
             var shader = Shader.Find("Sprites/Default");
             if (!shader || !shader.isSupported) return;

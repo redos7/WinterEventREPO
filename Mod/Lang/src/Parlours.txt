@@ -1,0 +1,40 @@
+= Сыграть марш щелкунчиков
+> Play the nutcracker march
+= Сыграть барабанную дробь
+> Play a drum roll
+= Завязать мятный бант
+> Tie a mint bow
+= Завязать золотой бант
+> Tie a gold bow
+= Завязать алый бант
+> Tie a scarlet bow
+= Выбрать лазурный перезвон
+> Choose the azure chime
+= Выбрать золотой перезвон
+> Choose the golden chime
+= Выбрать рубиновый перезвон
+> Choose the ruby chime
+= Завести каминные часы
+> Wind the mantel clock
+= Отправить крылатое письмо
+> Send a winged letter
+= Зажечь созвездие зайца
+> Light the Hare constellation
+= Зажечь созвездие ели
+> Light the Fir constellation
+= Зажечь созвездие оленя
+> Light the Stag constellation
+= Напечатать зимнюю открытку
+> Print a winter postcard
+= Разбудить кукушку
+> Wake the cuckoo
+= Ледяной орган
+> Ice organ
+= Ускорить колесо
+> Speed up the wheel
+= Пустить колесо назад
+> Reverse the wheel
+= Завести снежное колесо
+> Wind the snow wheel
+=    Встряхнуть снег
+>    Shake the snow

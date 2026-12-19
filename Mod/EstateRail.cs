@@ -33,16 +33,14 @@ namespace StarlightCabaret
             Star(s,Red,Z*.012f,.069f);
             for(int i=-1;i<=1;i+=2)s.Box(Gold,V(i*.115f,0,.009f),V(.061f,.017f,.008f));
             var paper=Mount(root,"Punched ticket",O,s);
-            int previous=rail.Read(0);float last=-10;
             scenes.Add((root,t=>{
                 int punched=rail.Read(0);
-                if(previous!=punched){previous=punched;last=t;}
-                float age=t-Mathf.Max(last,rail.LastPrint);
+                float age=rail.PrintAge;
                 float fly=Mathf.SmoothStep(0,1,age/.68f);
                 Show(paper,punched!=0);
                 paper.localPosition=V(.39f*fly,.15f+.37f*Pulse(age,1.45f)-.13f*fly,.28f+.043f*fly);
                 paper.localRotation=Quaternion.Euler(-90+83*Pulse(age,1.45f),12*fly,0);
-                clerk(t,Mathf.Max(Pulse(age,2),.42f*Mathf.Clamp01(3-(visitor-root.localPosition).magnitude)));
+                clerk(RoomSeconds,age<2?Pulse(age,2):.42f*Mathf.Clamp01(3-(visitor-root.localPosition).magnitude));
             }));
         }
 
@@ -81,11 +79,11 @@ namespace StarlightCabaret
             scenes.Add((root,t=>{
                 for(int i=0;i<5;i++){
                     Show(rings[i],rail.Illuminated>=i);
-                    rings[i].localRotation=Quaternion.Euler(0,55*t+60*i,0);
+                    rings[i].localRotation=Quaternion.Euler(0,RoomDegrees(55)+60*i,0);
                 }
                 Show(glints,rail.Illuminated==4);
-                glints.localRotation=Quaternion.Euler(0,49*t,0);
-                glints.localPosition=V(2,1.46f+.17f*Wave(3*t),-2.58f);
+                glints.localRotation=Quaternion.Euler(0,RoomDegrees(49),0);
+                glints.localPosition=V(2,1.46f+.17f*Wave(RoomPhase(3)),-2.58f);
             }));
         }
 
@@ -133,24 +131,19 @@ namespace StarlightCabaret
             var stop=Signal(Ruby);var go=Signal(Mint);
             var master=Attendant(root,V(3.78f,1.09f,-2.55f),-85,.47f,Sky,true);
             var pulse=Flurry(root,V(3.45f,1.51f,-2.35f),.32f,.53f,Lit,14);
-            var steam=Flurry(root,O,.25f,.53f,Blue,25);
             // Keep the wheels on the rails and the chimney below the 1.91 m portal lintel.
             var train=rail.Engine;
             var bounds=train.GetComponent<MeshFilter>().sharedMesh.bounds;
             float scale=Mathf.Min(1,.73f/bounds.size.y);
             train.localScale=Vector3.one*scale;
-            var stack=V(bounds.size.x*.31f,bounds.max.y,0)*scale;
             scenes.Add((root,t=>{
                 float age=rail.Age(4);
                 bool ready=rail.Illuminated==4 || rail.Read(5)!=0;
                 for(int i=0;i<3;i++)Show(signals[i],rail.Illuminated>i+1);
                 Show(stop,!ready);Show(go,ready);
-                blade.localRotation=Quaternion.RotateTowards(blade.localRotation,Quaternion.Euler(0,0,ready?50:0),Time.deltaTime*120);
-                master(t,age<12?1:ready?.48f:0);
+                blade.localRotation=Quaternion.Euler(0,0,rail.SemaphoreAngle);
+                master(RoomSeconds,age<12?1:ready?.48f:0);
                 Show(pulse,age<2);pulse.localScale=Vector3.one*Pulse(age,2);
-                Show(steam,age<12.1f);
-                steam.localPosition=train.localPosition-root.localPosition+stack+Y*(.11f*Wave(t*8));
-                steam.localRotation=Quaternion.Euler(0,87*t,0);
             }));
         }
 
@@ -158,8 +151,8 @@ namespace StarlightCabaret
         {
             var root=Room("Watchmaker",V(0,0,-38.99f));
             var village=rail.Village;
-            var keeper=Attendant(village,V(-.39f,.13f,.425f),37,.168f,Red,false);
-            var fox=Fox(village,V(.36f,.13f,.43f),-34,.21f);
+            var keeper=Attendant(village,V(-.353f,.193f,.478f),31,.151f,Red,false);
+            var fox=Fox(village,V(.269f,.193f,.437f),-34,.207f);
             var s=new Shape();
             for(int i=-1;i<=1;i+=2){
                 var at=V(i*2.85f,0,-1.95f);
@@ -186,18 +179,13 @@ namespace StarlightCabaret
                 if(j%3==0)Gem(wheel,Blue,a*.31f,.046f);
             }
             var key=Mount(root,"Winding gear",atKey,wheel);
-            var snow=Flurry(root,Y*1.36f,.87f,.95f,Blue,64);
+            var globe=SnowGlobe(root,village);
             scenes.Add((root,t=>{
-                float age=rail.Age(6);
-                bool active=age<12;
-                keeper(t,active?1:0);fox(t,active?1:0);
-                key.localRotation=Quaternion.Euler(0,0,-360*Mathf.SmoothStep(0,1,age/2));
-                Show(snow,active);
-                if(active){
-                    snow.localRotation=Quaternion.Euler(0,-age*66,0);
-                    snow.localPosition=Y*(1.34f+.12f*Wave(age*2));
-                    snow.localScale=Vector3.one*Mathf.Clamp01(Mathf.Min(age,12-age)*2);
-                }
+                float age=Mathf.Min(12,rail.Age(6));
+                keeper(t,age<12?1:0);fox(t,age<12?1:0);
+                float spin=Mathf.SmoothStep(0,1,age/2);
+                key.localRotation=Quaternion.Euler(0,0,-360*spin+18*Pulse(t-rail.LastTap,.45f));
+                globe(age);
             }));
         }
     }

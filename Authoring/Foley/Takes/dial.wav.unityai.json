@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a28e68-f179-7041-862e-d3c50c9a96d7",
+  "assetId": "01a28e69-1029-7e44-af47-5d00bd0a1c3d",
+  "approval": "yes",
+  "prompt": "Three tiny dry ratchet detent clicks as a brass control dial turns. Isolated high fidelity game sound effect. No background score or speech.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Three tiny dry ratchet detent clicks as a brass control dial turns. Isolated high fidelity game sound effect. No background score or speech.",
+    "duration": 0.5,
+    "output_format": "wav"
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a28e68-f179-7041-862e-d3c50c9a96d7",
+    "format": "wav",
+    "sha256": "9e5526e46c73c016a691e383ec4b1eb23a80ca8382c18bad4100bae04ad649ad"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-19T13:06:21.5144230+00:00"
+}

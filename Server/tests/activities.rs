@@ -402,3 +402,90 @@ fn invalid_saved_state_and_metadata_fail_closed() {
     data["express_path"][1] = data["express_path"][0].clone();
     assert!(Map::read(&serde_json::to_vec(&data).unwrap()).is_err());
 }
+#[test]
+fn shared_room_cues_follow_accepted_actions_and_clear_on_restore() {
+    let m = map();
+    let mut a = Activities::default();
+    let prop =
+        |a: &Activities, k: &str| a.properties(900)[&format!("StarlightCabaret.{k}")].clone();
+    let dial = [-2.03, 1.1, -8.8];
+    edit(&mut a, &m, 1, dial, 30, "parlour.dial", json!(1)).unwrap();
+    let route = prop(&a, "parlour.dial");
+    assert_eq!(route, json!([1, 1000]));
+    // A second player racing the same turn cannot replace an accepted choice.
+    assert!(
+        a.intent(
+            &m,
+            2,
+            Vector::from_array(dial),
+            80,
+            "StarlightCabaret.parlour.dial",
+            &json!([0, 0]),
+            &json!(1)
+        )
+        .is_err()
+    );
+    assert!(edit(&mut a, &m, 2, [0., 1., -20.], 60, "parlour.dial", json!(1)).is_err());
+    assert_eq!(prop(&a, "parlour.dial"), route);
+    edit(&mut a, &m, 2, dial, 60, "parlour.dial", json!(1)).unwrap();
+    assert_eq!(prop(&a, "parlour.dial"), json!([2, 2000]));
+
+    let middle = m.festival_stations[1];
+    edit(&mut a, &m, 1, middle, 90, "v1.festival", json!(0)).unwrap();
+    assert_eq!(prop(&a, "cue.bell1"), 3000);
+    edit(
+        &mut a,
+        &m,
+        2,
+        m.festival_stations[0],
+        120,
+        "v1.festival",
+        json!(1),
+    )
+    .unwrap();
+    assert_eq!(prop(&a, "cue.workshop"), 4000);
+    // A wrong note rings even when the melody stays at step one.
+    edit(&mut a, &m, 1, middle, 150, "v1.festival", json!(1)).unwrap();
+    assert_eq!(prop(&a, "cue.bell1"), 5000);
+    assert!(edit(&mut a, &m, 1, middle, 180, "v1.festival", json!(2)).is_err());
+    assert_eq!(prop(&a, "cue.bell1"), 5000);
+    assert!(edit(&mut a, &m, 1, middle, 180, "cue.bell1", json!(17)).is_err());
+
+    for (i, key) in ["post.letter", "post.tag", "post.atlas"].iter().enumerate() {
+        edit(&mut a, &m, 1, m.post_clues[i], 180, key, json!(1)).unwrap();
+    }
+    edit(&mut a, &m, 2, m.post_clues[0], 210, "post.letter", json!(1)).unwrap();
+    assert_eq!(prop(&a, "cue.letter"), 7000);
+    edit(&mut a, &m, 1, m.seal_buttons[0], 240, "post.lock", json!(0)).unwrap();
+    assert_eq!(prop(&a, "cue.seal0"), 8000);
+    edit(&mut a, &m, 2, m.seal_buttons[1], 270, "post.lock", json!(1)).unwrap();
+    assert_eq!(prop(&a, "cue.seal1"), 9000);
+    edit(&mut a, &m, 2, m.telescope, 300, "post.bearing", json!(1)).unwrap();
+    assert_eq!(prop(&a, "cue.scope"), 10000);
+    for actor in 1..=2 {
+        edit(
+            &mut a,
+            &m,
+            actor,
+            m.rail_stations[0],
+            300 + actor as u64 * 30,
+            "rail.ticket",
+            json!(1),
+        )
+        .unwrap();
+    }
+    assert_eq!(prop(&a, "cue.rail0"), 12000);
+    for (i, key) in ["rail.west", "rail.north", "rail.east"].iter().enumerate() {
+        edit(&mut a, &m, 2, m.rail_stations[i + 1], 390, key, json!(1)).unwrap();
+        assert_eq!(prop(&a, &format!("cue.rail{}", i + 1)), 13000);
+    }
+    a.restore();
+    assert_eq!(prop(&a, "parlour.dial"), json!([0, 0]));
+    assert_eq!(prop(&a, "rail.ticket"), 1);
+    assert_eq!(prop(&a, "post.lock"), 1);
+    assert!(
+        a.properties(900)
+            .iter()
+            .all(|(k, v)| !k.starts_with("StarlightCabaret.cue.") || v == 0)
+    );
+}

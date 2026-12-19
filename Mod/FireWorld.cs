@@ -24,7 +24,6 @@ namespace StarlightCabaret
         FireFx.Candles candles;
         GameObject hall;
         bool hallDone, groundsDone, wingDone;
-        float nextWing;
         int[] serverToSource;
         uint lastEvent;
         bool seenEvents;
@@ -52,6 +51,13 @@ namespace StarlightCabaret
             return b;
         }
 
+        // VenueModel.SetVisible re-enables active renderers on a return visit.
+        static void Retire(Renderer r)
+        {
+            r.enabled = false;
+            r.gameObject.SetActive(false);
+        }
+
         void BindHall()
         {
             var nodes = hall.GetComponentsInChildren<Transform>(true);
@@ -66,10 +72,13 @@ namespace StarlightCabaret
                 var pool = lights.FirstOrDefault(l => l.name == light);
                 var fx = FireFx.Create(hall.transform, foot, look, radius, sources.Count + 3, false, null);
                 if (!fx) continue;
-                fx.Pool = null; // VenuePracticalLights keeps animating the pool; it reads LevelNear() to follow the fire.
-                foreach (var r in tongues) r.enabled = false;
+                // Fuel in the hall mesh shares paints with the other fire.
+                // Dim only this renderer's material slots when the bed cools.
+                var shell = hall.transform.Find(look == FireLook.Hearth ? "17 | Carillon hearth lounge" : "18 | Snow court and lantern walks");
+                if (shell) fx.BindFuel(shell.GetComponent<Renderer>());
+                foreach (var r in tongues) Retire(r);
                 string sparkPrefix = prefix.Replace("tongue", "spark");
-                foreach (var t in nodes.Where(t => t.name.StartsWith(sparkPrefix))) { var r = t.GetComponent<Renderer>(); if (r) r.enabled = false; }
+                foreach (var t in nodes.Where(t => t.name.StartsWith(sparkPrefix))) { var r = t.GetComponent<Renderer>(); if (r) Retire(r); }
                 // The 2.24 crackle loop on the light's node: the fire has its own now.
                 var old = pool ? pool.GetComponent<AudioSource>() : null; if (old) { old.Stop(); old.enabled = false; }
                 sources.Add(new Source { Fx = fx, Foot = foot, Outdoor = look == FireLook.Brazier });
@@ -81,24 +90,42 @@ namespace StarlightCabaret
                 var at = wicks.Select(r => r.transform.position).ToArray(); // (the wick node stands at the wick's foot)
                 var matched = at.Select(w => glows.OrderBy(g => (g.transform.position - w).sqrMagnitude).FirstOrDefault()).ToArray();
                 candles = new FireFx.Candles(hall.transform, at, matched);
-                foreach (var r in wicks) r.enabled = false;
+                foreach (var r in wicks) Retire(r);
                 for (int i = 0; i < at.Length; i++) sources.Add(new Source { Candle = i, Row = candles, Foot = at[i] });
             }
             hallDone = true; serverToSource = null;
             Debug.Log("[Starlight Cabaret] Fires: " + sources.Count(s => s.Fx) + " fires and " + (candles?.Wicks.Length ?? 0) + " candles drawn");
         }
 
+        // A fallback may already exist when a streamed prop finally arrives.
+        void Register(Source actual)
+        {
+            if (!actual.Fx) return;
+            for (int i = sources.Count-1; i >= 0; i--) {
+                var s = sources[i];
+                if (!s.Spawned || !s.Fx || s.Fx.Look != actual.Fx.Look ||
+                    (s.Foot-actual.Foot).sqrMagnitude > 2.5f*2.5f) continue;
+                actual.Fx.Level = s.Fx.Level;
+                s.Fx.gameObject.SetActive(false);
+                Destroy(s.Fx.gameObject);
+                sources.RemoveAt(i);
+                break;
+            }
+            sources.Add(actual);
+            serverToSource = null;
+        }
+
         void BindGrounds()
         {
-            var light = Object.FindObjectsOfType<Light>().FirstOrDefault(l => l.name == "Grounds firelight");
+            var light = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).FirstOrDefault(l => l.name == "Grounds firelight");
             if (!light) return;
             var model = light.transform.parent ? light.transform.parent.GetComponentsInChildren<Renderer>(true)
-                .Where(r => r.name.StartsWith("Campfire") && (r.bounds.center - light.transform.position).sqrMagnitude < 4).OrderBy(r => (r.bounds.center - light.transform.position).sqrMagnitude).FirstOrDefault() : null;
+                .Where(r => r.name == "Grounds Campfire" && (r.bounds.center - light.transform.position).sqrMagnitude < 4).OrderBy(r => (r.bounds.center - light.transform.position).sqrMagnitude).FirstOrDefault() : null;
             Vector3 foot = light.transform.position - Vector3.up * .45f;
             if (model) { var b = model.bounds; foot = new Vector3(b.center.x, b.min.y + b.size.y * .35f, b.center.z); }
             // (Grounds keeps animating its light, by LevelNear.)
             var fx = FireFx.Create(light.transform.parent, foot, FireLook.Campfire, .4f, 1, true, null);
-            if (fx) sources.Add(new Source { Fx = fx, Foot = foot, Outdoor = true });
+            Register(new Source { Fx = fx, Foot = foot, Outdoor = true });
             groundsDone = true; serverToSource = null;
             Debug.Log("[Starlight Cabaret] Fires: campfire at " + foot.ToString("F2") + (model ? " on " + model.name : ""));
         }
@@ -112,13 +139,12 @@ namespace StarlightCabaret
             wingDone = true;
             var rs = wing.GetComponentsInChildren<Renderer>(true);
             var stoves = rs.Where(r => r.name == "kitchen_stove").ToArray();
-            var boilers = rs.Where(r => r.name.StartsWith("boiler_tank")).ToArray();
             int n = 0, bins = 0;
-            foreach (var s in stoves) if (ClosedGlow.Stove(wing.transform, s)) n++;
+            foreach (var s in stoves) if (ClosedGlow.Stove(s.transform.parent, s)) n++;
             foreach (var b in rs.Where(r => r.name.StartsWith("coal_bin")))
             {
                 // Every coal bin glows, the cellar's too (owner, 10 Dec): it was only those by a stove or a boiler.
-                if (ClosedGlow.CoalBin(wing.transform, b)) bins++;
+                if (ClosedGlow.CoalBin(b.transform.parent, b)) bins++;
             }
             Debug.Log("[Starlight Cabaret] Fires: " + n + " stove(s) and " + bins + " coal bin(s) glowing in the wing");
         }
@@ -129,7 +155,7 @@ namespace StarlightCabaret
             if (!Instance) return 1;
             Source best = null; float d = 9;
             foreach (var s in Instance.sources) if (s.Fx) { float e = (s.Foot - at).sqrMagnitude; if (e < d) { d = e; best = s; } }
-            return best != null ? Mathf.Clamp(best.Fx.Level, .05f, 1.5f) : 1;
+            return best != null ? Mathf.Clamp(best.Fx.Heat, 0, 1.5f) : 1;
         }
 
         void Update()
@@ -137,25 +163,19 @@ namespace StarlightCabaret
             float t = Time.time;
             if (adopted.Count > 0)
             {
-                foreach (var a in adopted)
-                {
-                    foreach (var s in sources) if (s.Spawned && s.Fx && (s.Foot - a.Foot).magnitude < 1.5f) { Destroy(s.Fx.gameObject); s.Fx = null; }
-                    sources.RemoveAll(s => s.Spawned && !s.Fx);
-                    sources.Add(a);
-                }
-                adopted.Clear(); serverToSource = null;
+                foreach (var a in adopted) Register(a);
+                adopted.Clear();
             }
             if (!hallDone && hall) BindHall();
             if (!groundsDone && t > nextLook) { nextLook = t + 2; BindGrounds(); }
-            if (!wingDone && t > nextWing) { nextWing = t + 3; BindWing(); }
+            if (!wingDone && QuestWing.Instance && QuestWing.Instance.Ready) BindWing();
             float wind = .22f + .84f * Mathf.PerlinNoise(t * .63f, 31.31f);
             foreach (var s in sources) if (s.Fx && s.Outdoor) s.Fx.Wind = new Vector3(.94f, 0, .34f) * (wind * 1.4f);
             if (candles != null && PlayerController.instance && PlayerController.instance.rb)
             {
                 // Air pushed by somebody walking past a table candle: the nearest wick within a metre leans.
-                var me = PlayerController.instance.rb; float near = 0;
-                foreach (var w in candles.Wicks) near = Mathf.Max(near, 1 - (w - me.position).magnitude);
-                candles.Lean(me.velocity, Mathf.Clamp01(near));
+                var me = PlayerController.instance.rb;
+                candles.Lean(me.worldCenterOfMass, me.linearVelocity);
             }
             var heat = NativeCabaretClient.Festive?["heat"] as JObject;
             if (heat == null) return;
@@ -194,7 +214,7 @@ namespace StarlightCabaret
                 }
                 var look = kind == "hearth" ? FireLook.Hearth : kind == "brazier" ? FireLook.Brazier : kind == "stove" ? FireLook.Stove : FireLook.Campfire;
                 var fx = FireFx.Create(transform, at, look, r, 40 + i, false, null);
-                if (fx) { sources.Add(new Source { Fx = fx, Foot = at, Outdoor = true, Spawned = true }); Debug.Log("[Starlight Cabaret] Fires: drew the world's " + kind + " at " + at.ToString("F2")); }
+                if (fx) { sources.Add(new Source { Fx = fx, Foot = at, Outdoor = look == FireLook.Campfire || look == FireLook.Brazier, Spawned = true }); Debug.Log("[Starlight Cabaret] Fires: drew the world's " + kind + " at " + at.ToString("F2")); }
             }
             serverToSource = null;
         }
@@ -264,13 +284,13 @@ namespace StarlightCabaret
                     if (!burningSugar.TryGetValue(prop, out var fx) || !fx)
                     {
                         fx = FireFx.Create(model, model.TransformPoint(0, .30f, 0), FireLook.Torch, .035f, prop);
-                        if (fx) { fx.transform.localScale = Vector3.one * .45f; burningSugar[prop] = fx; }
+                        if (fx) burningSugar[prop] = fx;
                     }
                     if (fx)
                     {
                         // A carried flame trails the way it moves.
                         var body = model.GetComponentInParent<Rigidbody>();
-                        fx.Wind = body ? -body.velocity * 1.5f : Vector3.zero;
+                        fx.Wind = body ? -body.linearVelocity * 1.5f : Vector3.zero;
                         fx.transform.position = model.TransformPoint(0, .30f, 0);
                     }
                 }

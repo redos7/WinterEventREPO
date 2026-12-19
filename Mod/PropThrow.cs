@@ -180,17 +180,7 @@ namespace StarlightCabaret
         {
             try
             {
-                if (!whoosh)
-                {
-                    const int Rate = 44100; int n = (int)(Rate * .32f); var data = new float[n]; var random = new System.Random(2180); float low = 0, band = 0;
-                    for (int i = 0; i < n; i++)
-                    {
-                        float t = i / (float)Rate, white = (float)random.NextDouble() * 2 - 1, sweep = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / .32f));
-                        low += (white - low) * Mathf.Lerp(.05f, .32f, sweep); band += (low - band) * .2f;
-                        data[i] = Mathf.Clamp((low - band) * sweep * sweep * 2.4f, -1, 1);
-                    }
-                    whoosh = AudioClip.Create("Throw swish", n, 1, Rate, false); whoosh.SetData(data, 0);
-                }
+                if (!whoosh) whoosh = EventFoley.Effect("swish");
                 var voice = new GameObject("Throw swish").AddComponent<AudioSource>(); voice.transform.SetParent(transform, true); voice.transform.position = at;
                 voice.clip = whoosh; voice.spatialBlend = .6f; voice.minDistance = 1.5f; voice.maxDistance = 14; voice.rolloffMode = AudioRolloffMode.Linear;
                 voice.volume = .18f + .4f * strength; voice.pitch = .85f + .45f * strength;

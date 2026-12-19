@@ -131,7 +131,9 @@ namespace StarlightCabaret
                 Vector3 P(float x, float z) => matrix.MultiplyPoint3x4(middle + new Vector3(size.x * x, size.y * .5f, size.z * z));
                 Vector3 a = P(-.5f, -.5f), b = P(.5f, -.5f), c = P(.5f, .5f), d = P(-.5f, .5f);
                 float thick = matrix.MultiplyVector(new Vector3(0, size.y, 0)).magnitude, wide = Mathf.Min((b - a).magnitude, (d - a).magnitude);
-                if (thick > .4f || wide < 4f || a.y < 2.5f || Mathf.Abs(a.y - c.y) > .5f) continue;
+                if (thick > .4f || a.y < 2.5f || Mathf.Abs(a.y - c.y) > .5f) continue;
+                // The photo booth has a smaller canopy than the station and hall roofs.
+                if (wide < 4f && !box.GetComponent<PhotoBooth>()) continue;
                 Cover(a, b, c); Cover(a, c, d); slabs++;
             }
             void Cover(Vector3 a, Vector3 b, Vector3 c)

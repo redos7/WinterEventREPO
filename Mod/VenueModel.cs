@@ -117,6 +117,7 @@ namespace StarlightCabaret
                 meshes = new Mesh[doc["meshes"].Count()];
                 palettes = new Material[meshes.Length][];
                 var finishes = new HallFinishes(owned);
+                var parlours = new ParlourFinishes(owned);
                 for (int i = 0; i < meshes.Length; i++)
                 {
                     meshes[i] = new Mesh();
@@ -125,6 +126,7 @@ namespace StarlightCabaret
                     model.FillMesh(meshes[i], i, false, hallWindows ? null : "WindowGlass");
                     palettes[i] = doc["meshes"][i]["primitives"].Select(p => materials[(int)p["material"]]).ToArray();
                     palettes[i] = finishes.Apply(meshes[i], palettes[i]);
+                    parlours.Shell(meshes[i], palettes[i]);
                     if (palettes[i].Length == 1 && (palettes[i][0] == fireSurface || palettes[i][0] == wickSurface))
                         FlameSurface.ShapeVenueFlame(meshes[i], palettes[i][0] == wickSurface);
                 }

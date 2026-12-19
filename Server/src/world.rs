@@ -1,6 +1,6 @@
 use crate::{
     HUMAN_LIMIT, MAP_SEATS, MAX_SEATS, PROTOCOL, TICK_HZ,
-    activities::{Activities, Track},
+    activities::{Activities, Track, photobooth},
 };
 use crate::physics::*;
 use serde::{Deserialize, Serialize};
@@ -823,6 +823,9 @@ pub fn envelope_stride(before: Vector, after: Vector) -> (Vector, bool) {
     let kept = flat * (limit / flat.length());
     (Vector::new(before.x + kept.x, after.y, before.z + kept.z), true)
 }
+#[path = "photo_archive.rs"]
+pub(crate) mod photo_archive;
+
 pub struct Room {
     pub room: String,
     pub open: bool,
@@ -864,6 +867,7 @@ pub struct Room {
     dj_track_at: Option<u64>,
     hall: HallLightState,
     screen: Screen,
+    pub(crate) photos: photo_archive::Archive,
     stamp: u8,
     activities: Activities,
     gate_body: RigidBodyHandle,
@@ -894,8 +898,11 @@ impl Room {
                     .build(),
             );
         }
-        // The route's bell boards and mail crane (2.25, route.rs), solid as the client draws them.
-        for b in &crate::route::colliders(&map) {
+        // Fixtures built at runtime on both sides of the connection.
+        for b in crate::route::colliders(&map).into_iter()
+            .chain(crate::activities::parlour::colliders())
+            .chain(photobooth::colliders())
+        {
             physics.colliders.insert(
                 ColliderBuilder::cuboid(b.size[0] / 2., b.size[1] / 2., b.size[2] / 2.)
                     .translation(map.point(b.center))
@@ -1036,6 +1043,7 @@ impl Room {
             dj_track_at: None,
             hall: HallLightState::default(),
             screen: Screen::default(),
+            photos: photo_archive::Archive::default(),
             stamp: 0,
             activities: Activities::default(),
             train_every: crate::activities::timetable_every(),
@@ -1263,6 +1271,7 @@ impl Room {
         }
         self.quest_leave(actor, &p.name);
         self.screen_leave(actor);
+        self.photos.leave(actor);
         self.karaoke_leave(actor);
         self.physics.remove_body(p.body);
         self.revision += 1;
@@ -1332,6 +1341,11 @@ impl Room {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         if p.removed {
             return Err("removed".into());
+        }
+        if let Action::Property { key, expected, value } = &action
+            && key == photo_archive::KEY
+        {
+            return self.upload_photo(actor, expected, value);
         }
         let position = self.physics.bodies[p.body].translation();
         if p.role.flying && !matches!(action,Action::FestiveUse { mode: Some(FestiveMode::Stow), .. }|Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::RoleGoto{..}|Action::RoleFollow{..}|Action::Quest{..}|Action::Screen{..}|Action::Expression{..}|Action::Costume{..}|Action::Colors{..}) {return Err("land_before_interaction".into());}
@@ -1469,6 +1483,9 @@ impl Room {
             } => {
                 if key == "StarlightCabaret.loop.direction" && self.quest_voyage() {
                     return Err("voyage_running".into());
+                }
+                if key == photobooth::KEY && (p.seat.is_some() || p.tumble.is_some()) {
+                    return Err("invalid_photobooth_action".into());
                 }
                 self.activities.intent(
                     &self.map,
@@ -1618,6 +1635,13 @@ impl Room {
             return;
         }
         self.tick += 1;
+        if self.photos.poll(self.tick) {
+            self.revision += 1;
+        }
+        if self.activities.photobooth.expire(self.tick) {
+            self.photos.exposure = None;
+            self.revision += 1;
+        }
         self.midnight_arrival();
         self.sky_arrival();
         // A client that sends its ticks: this step is the next of them (crate::commands), whatever its latest
@@ -2295,6 +2319,9 @@ impl Room {
         self.step_stall_cat();
         self.festive_step(); // Check the final corrected positions, including seated bodies.
         self.fire_step();
+        if let Some(stamp) = self.activities.photobooth.shutter(self.tick) {
+            self.record_portrait(stamp);
+        }
         if phys_trace() {
             self.phys_trace();
         }
@@ -2371,6 +2398,9 @@ impl Room {
         }).collect();
         let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"hall_music":self.hall_music_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","third_chairs","stall","festive","festive_props","festive_petards","stall_gifts","gift_slots","snow","snow_shatter","throw","throw_aim","colors","screen","tick_input","deck","crawl","ping","kick","hall_lights_dj","hall_scenes_more"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         state["players"] = Value::Array(players);
+        if let Some(archive) = self.photos.snapshot() {
+            state["photo_archive"] = archive;
+        }
         state["host_hall"] = self.host_hall_snapshot();
         // 2.31: the karaoke evening (karaoke.rs); older worlds leave both out (the client then hides karaoke).
         state["karaoke"] = self.karaoke_snapshot();

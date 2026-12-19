@@ -26,7 +26,7 @@ Only `Scarf`, `ScarfHem` and `Fringe` drive the loose end. The neck wrap follows
 
 `Mod/StallCatCues.cs` follows the room clock for contact sounds and the local animation clock for calls. Hidden stalls and time jumps discard missed cues. The jaw follows the meow and two-part chirp with a slower release than opening. A shortened nap skips the yawn. An outdoor greeting waits for a pause of at least 0.82 seconds. The cat has separate spatial sources for the purr and short effects through the existing festive sound settings. Paw contact, collar jingle, landing, grooming and calls follow the cat, leaving the shop bell on the counter.
 
-Run `python3 Authoring/shopcat/foley.py` from the checkout to rebuild the eight contact effects from the venue's snow and wood recordings and synthesized cloth and brass. The four calls under `Audio/stall-cat-*.wav` with Unity AI sidecars are processed ElevenLabs Sound Effects V3 generations. Their checked-in mono PCM files are ready to use. The remaining purr is the existing loop. Neither local build script contacts a service or spends credits.
+Run `python3 Authoring/foley.py` to rebuild the eight contact effects from the Unity AI paw, snow, wood, brush and sleigh recordings. The four calls under `Audio/stall-cat-*.wav` with Unity AI sidecars are processed ElevenLabs Sound Effects V3 generations. Their checked-in mono PCM files are ready to use. The remaining purr is the existing loop. Neither local build script contacts a service or spends credits.
 
 ## Movement and interaction
 

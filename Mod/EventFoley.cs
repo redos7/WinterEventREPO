@@ -20,7 +20,7 @@ namespace StarlightCabaret
             {
                 var key=Path.GetFileNameWithoutExtension(name.Substring("CabaretAudio.".Length));
                 // The shop loads and owns its spatial clips (including archived fallback clips).
-                if(key.StartsWith("stall-cat-",StringComparison.Ordinal))continue;
+                if(key.StartsWith("stall-cat-",StringComparison.Ordinal) || key.StartsWith("foley-",StringComparison.Ordinal))continue;
                 if(key.StartsWith("fx_festive_",StringComparison.Ordinal)||key.StartsWith("shop-",StringComparison.Ordinal)||key.StartsWith("fire_",StringComparison.Ordinal))continue; // fire_: FireKit (2.25)
                 using var source=assembly.GetManifestResourceStream(name);
                 using var reader=new BinaryReader(source,Encoding.UTF8);
@@ -90,6 +90,18 @@ namespace StarlightCabaret
         internal void PlayNote(int index,float volume)
         {
             if(clips.TryGetValue("note-"+index,out var note))chimes.PlayOneShot(note,volume);
+        }
+        // A train or quest can initialise before the venue bank. Load its
+        // recordings on demand and give the calling owner their lifetime.
+        internal static AudioClip Effect(string name,List<UnityEngine.Object> owner=null)
+        {
+            string key="foley-"+name;
+            using var stream=typeof(EventFoley).Assembly.GetManifestResourceStream("CabaretAudio."+key+".wav")
+                ?? throw new InvalidDataException("Missing recording "+key);
+            using var reader=new BinaryReader(stream,Encoding.UTF8);
+            var clip=ReadPcm(reader,key);
+            owner?.Add(clip);
+            return clip;
         }
         internal static AudioClip ReadPcm(BinaryReader r,string label)
         {

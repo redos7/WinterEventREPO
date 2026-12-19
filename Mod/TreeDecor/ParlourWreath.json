@@ -1,0 +1,8 @@
+{
+  "source": "Meshy T3, private image-to-3D generation",
+  "source_sha256": "6d26887e83af33215087d372ed62d056624935a234fc9f0a557db075f48bdd89",
+  "runtime_sha256": "eb7a9efa5fefa7c4c0c254b3a7c4d199a732ecb9adfc72e3c95eaeb46804c6ab",
+  "source_triangles": 10949,
+  "runtime_triangles": 10949,
+  "split_normals": 824
+}

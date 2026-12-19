@@ -41,14 +41,13 @@ namespace StarlightCabaret
             var atlas=new Shape();Star(atlas,Blue,O,.094f,4);
             var marker=Mount(root,"Atlas marker",V(1.55f,-2.32f,2.22f),atlas);
             scenes.Add((root,t=>{
-                // MoveTowardsAngle can return the same bearing in either revolution.
                 float angle=Mathf.Clamp(Mathf.DeltaAngle(0,post.Bearing)/36+2,0,2);
                 aim.localPosition=angle<1?Vector3.Lerp(targets[0],targets[1],angle):Vector3.Lerp(targets[1],targets[2],angle-1);
-                aim.localRotation=Quaternion.Euler(0,0,t*24);
-                for(int i=0;i<3;i++)axes[i].localRotation=Quaternion.Euler(16-i*10,post.Bearing,i*11-11)*Quaternion.Euler(0,t*(35-i*12)+i*110,0);
+                aim.localRotation=Quaternion.Euler(0,0,RoomDegrees(24));
+                for(int i=0;i<3;i++)axes[i].localRotation=Quaternion.Euler(16-i*10,post.Bearing,i*11-11)*Quaternion.Euler(0,RoomDegrees(35-i*12)+i*110,0);
                 float flare=Pulse(post.Age(6),MidnightPost.ShowerDuration);
-                Show(dust,flare>0);dust.localScale=Vector3.one*flare;dust.localRotation=Quaternion.Euler(0,t*40,0);
-                Show(marker,post.Read(2)==0);marker.localRotation=Quaternion.Euler(0,0,18*Mathf.Sin(2*t));
+                Show(dust,flare>0);dust.localScale=Vector3.one*flare;dust.localRotation=Quaternion.Euler(0,RoomDegrees(40),0);
+                Show(marker,post.Read(2)==0);marker.localRotation=Quaternion.Euler(0,0,18*Mathf.Sin(RoomPhase(2)));
             }));
         }
 
@@ -100,18 +99,18 @@ namespace StarlightCabaret
             }
             var notes=Flurry(root,Y*1.41f,.92f,1.1f,Lit,25);
             scenes.Add((root,t=>{
-                float lift=Pulse(t-post.LetterRead,3);
+                float lift=Pulse(post.Letter.Age,3);
                 letter.localPosition=V(-3.60f,1.366f+lift*.51f,-2.54f+lift*.22f);
                 letter.localRotation=Quaternion.Euler(-90+lift*81,17*lift,0);
                 int count=post.Read(3);
                 for(int i=0;i<3;i++){
                     Show(gems[i],count>(i==0?1:i==1?0:2));
-                    float tap=post.Button==i?Pulse(t-post.LastStamp,.58f):0;
+                    float tap=Pulse(post.Seals[i].Age,.58f);
                     Show(collars[i],tap>0 || (count<3 && post.Read(i)==1));
                     collars[i].localScale=Vector3.one*(1+tap*.36f);
                 }
                 float spark=Pulse(post.Age(4),7);
-                Show(notes,spark>0);notes.localScale=Vector3.one*spark;notes.localRotation=Quaternion.Euler(0,55*t,0);
+                Show(notes,spark>0);notes.localScale=Vector3.one*spark;notes.localRotation=Quaternion.Euler(0,RoomDegrees(55),0);
             }));
         }
     }

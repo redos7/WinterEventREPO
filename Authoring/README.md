@@ -40,7 +40,7 @@ To build the plugin with a .NET SDK capable of targeting netstandard2.1:
 
 The generated DLL embeds the map. The mod does not distribute any game assemblies. The preview images are offline renders of the generated geometry. The station previews show the train in transit and the icehouse signal aligned. The layout is a roof cutaway. The game adds moving snowfall, chimes and the fireside toasting fork.
 
-Authoring/express_yard.py builds the exterior rail yard beyond the east gate in the garden. The full-size engine has its own Tripo bodywork. Authoring/starfall_express.py clips the fixed undercarriage and fits articulated spoked wheels, coupling rods, a pilot, coach lamps and a wreath. Mod/ExcursionTrain.cs assembles the engine, coach and headlight as a driven rigidbody and a separately guided passenger carriage. The host applies traction and braking forces, and peers receive timed motion samples. Four rider berths use room property compare-and-swap to resolve simultaneous boarding. TrainSounds.cs plays the recorded rolling loop and whistle, with synthesized backups if the clips are missing. The cabaret runner uses adjacent polygons for the inlays and the stage is a single stepped shell. The painted hero meshes undergo coplanar overlap trimming during import.
+Authoring/express_yard.py builds the exterior rail yard beyond the east gate in the garden. The full-size engine has its own Tripo bodywork. Authoring/starfall_express.py clips the fixed undercarriage and fits articulated spoked wheels, coupling rods, a pilot, coach lamps and a wreath. Mod/ExcursionTrain.cs assembles the engine, coach and headlight as a driven rigidbody and a separately guided passenger carriage. The host applies traction and braking forces, and peers receive timed motion samples. Four rider berths use room property compare-and-swap to resolve simultaneous boarding. TrainSounds.cs plays the recorded rolling loop and whistle, with short Unity AI recordings as backups. The cabaret runner uses adjacent polygons for the inlays and the stage is a single stepped shell. The painted hero meshes undergo coplanar overlap trimming during import.
 
 The Frostline Circuit shares a closed, graded centreline between the track mesh and both train bodies. The route includes a station straight, a snow cutting, a trestle above Glasswater Creek and the northern birch grove. Each fire and candle has an animated wick- or ember-anchored mesh. The tree lights run on eight emissive circuits. The sky uses a camera-centred star field with twelve independently animated banks, drifting aurora and cirrus layers, and an opaque, closed lunar mesh. Authoring/starfall_route.py builds the snow shed, ice arcade and bell crossing. Mod/CabaretLevel.cs registers the dedicated level. CabaretCartography.cs creates the native handheld map floor markers, rail outline and room volumes.
 
@@ -48,7 +48,7 @@ The Frostline Circuit shares a closed, graded centreline between the track mesh 
 
 The 13 stereo takes in `AudioSources/` include their original Unity AI JSON metadata. All were generated in Unity 6.6 with ElevenLabs Sound Effects V3. Run `python3 Authoring/prepare_audio.py` to rebuild the mono 44.1 kHz PCM16 assets. The 43 footsteps cover oak, snow, gravel, ice, wool carpet and ceramic tile. The other nine files in `Audio/` are three loops (fire, rolling train and background music), the train whistle, the crossing bell and four pitched handbell notes. The Join button reads its chime from `Mod/JoinArt/JoinChime.wav`.
 
-The handbell take has a dominant frequency of 1581 Hz. The export tunes it to the four pitches used by the game (392, 494, 587 and 784 Hz). The crossing uses one separate strike played at three speeds. The train’s synthesized whistle and exhaust are fallbacks only.
+The handbell take has a dominant frequency of 1581 Hz. The export tunes it to the four pitches used by the game (392, 494, 587 and 784 Hz). The crossing uses one separate strike played at three speeds. The shorter train whistle and exhaust are fallbacks only.
 
 The 16-second preview in `UnityAI-Soundcheck.wav` plays the carpet and tile steps, the four handbell notes, the three crossing pitches and the Join chime.
 
@@ -153,15 +153,18 @@ See the [ground audit](GROUND_AUDIT.md) for measured seams, the export order and
 
 Run `python3 Authoring/winter_coach.py` to rebuild `Mod/Grounds/MidwinterCoach.glb`. Its three material slots are lacquer and fabric, brass, then luminous glass. The model uses the estate frame and includes the parcels, runners and lanterns. The moving bells, stag and reins are separate. Check the hardware from below as well as from the side.
 
-Run `python3 Authoring/winter_cues.py` to rebuild the five embedded mono PCM16 cues at 32 kHz. Keep the flock score aligned with the wing phase and glide envelope in `EstateFlight.cs`, the ice and music box scores aligned with the strikes in `EstateFrost.cs` and the bells aligned with the 0.69 s stride in `EstateCourier.cs`. Use `python3 ci/package.py --build` to refresh the packaged client after changes.
+Run `python3 Authoring/foley.py` to rebuild the five embedded mono PCM16 cues at 32 kHz. Keep the flock score aligned with the wing phase and glide envelope in `EstateFlight.cs`, the ice and music box scores aligned with the strikes in `EstateFrost.cs` and the bells aligned with the 0.69 s stride in `EstateCourier.cs`. Use `python3 ci/package.py --build` to refresh the packaged client after changes.
 
 For a visual check, watch from the north campfire, the east snowmen, the grotto approach, the station apron and the foyer doorway. Look for a clear doorway below the pendant, a powder crest near 9 s and the expanding ring on the last ice chord. Seek to the middle of a visit and compare with continuous playback. The same clock should give the same poses and trails. The foyer tune can overlap the outdoor channel, with its own nine-metre listening radius.
+
+The interactive globe and game effects use the same recording bank. See
+[the recording notes](Foley/README.md) for provenance, retuning and verification.
 
 ### Aurora Bells
 
 `bell_score.py` supplies the casting pitches, six-note phrase and listening
-tempo for both the model layout and the synthesizer. Run
-`python3 Authoring/owl_music.py` to regenerate the mono PCM sounds, then
+tempo for both the model layout and the sampled score. Run
+`python3 Authoring/foley.py` to regenerate the mono PCM sounds, then
 `python3 Authoring/paint_routes.py` for the meshes and pivots. The hanging
 instruments reuse the tea bell casting. Shutters, carousel, reindeer and pearls
 have individual pivots. All mounts sit on existing structures.
@@ -194,7 +197,7 @@ and the Stag of the North. The sleigh and team reuse the cabinet figures.
 The village uses the existing `town` mesh, drawn only for the pilot in a
 second layer 40 m higher, clear of the underground station's ceiling.
 No new ground collisions are needed. Rebuild art with
-`python3 Authoring/paint_routes.py` and sounds with `python3 Authoring/owl_music.py`.
+`python3 Authoring/paint_routes.py` and sounds with `python3 Authoring/foley.py`.
 Run `python3 Authoring/verify_routes.py` to compare the baked targets, game
 and server route knots and new audio. The route loops every 32 seconds.
 The bakery, clockmaker and post office are at knots 1, 3 and 5.

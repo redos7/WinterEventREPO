@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a28e68-ad2b-7957-9b9a-78ac34bada2f",
+  "assetId": "01a28e68-cabe-7554-8692-e60030f36984",
+  "approval": "yes",
+  "prompt": "One heavy steel bolt slides home with a chunky clunk. Isolated high fidelity game sound effect. No background score or speech.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "One heavy steel bolt slides home with a chunky clunk. Isolated high fidelity game sound effect. No background score or speech.",
+    "duration": 0.65,
+    "output_format": "wav"
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a28e68-ad2b-7957-9b9a-78ac34bada2f",
+    "format": "wav",
+    "sha256": "552a0a4a09b9d422abe741ad1c83de5a643d160c5cfbceb1f94436844b64c3b8"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-19T13:06:04.2321010+00:00"
+}

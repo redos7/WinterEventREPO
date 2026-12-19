@@ -3984,6 +3984,154 @@
    "ru": "Левое плечо",
    "en": "Left shoulder"
   },
+  "parlours.1c3464a1": {
+   "ru": "Зажечь созвездие ели",
+   "en": "Light the Fir constellation"
+  },
+  "parlours.225403d6": {
+   "ru": "Пустить колесо назад",
+   "en": "Reverse the wheel"
+  },
+  "parlours.2943aff4": {
+   "ru": "Завязать золотой бант",
+   "en": "Tie a gold bow"
+  },
+  "parlours.54a92564": {
+   "ru": "Выбрать лазурный перезвон",
+   "en": "Choose the azure chime"
+  },
+  "parlours.597a422c": {
+   "ru": "Выбрать золотой перезвон",
+   "en": "Choose the golden chime"
+  },
+  "parlours.5b1d8a6f": {
+   "ru": "Напечатать зимнюю открытку",
+   "en": "Print a winter postcard"
+  },
+  "parlours.5da53628": {
+   "ru": "Отправить крылатое письмо",
+   "en": "Send a winged letter"
+  },
+  "parlours.6139bce5": {
+   "ru": "Завязать алый бант",
+   "en": "Tie a scarlet bow"
+  },
+  "parlours.6d414362": {
+   "ru": "Выбрать рубиновый перезвон",
+   "en": "Choose the ruby chime"
+  },
+  "parlours.74c69ba5": {
+   "ru": "Сыграть барабанную дробь",
+   "en": "Play a drum roll"
+  },
+  "parlours.765ace12": {
+   "ru": "Разбудить кукушку",
+   "en": "Wake the cuckoo"
+  },
+  "parlours.813d6866": {
+   "ru": "Ледяной орган",
+   "en": "Ice organ"
+  },
+  "parlours.8695ad1a": {
+   "ru": "Завязать мятный бант",
+   "en": "Tie a mint bow"
+  },
+  "parlours.8bce526a": {
+   "ru": "Завести каминные часы",
+   "en": "Wind the mantel clock"
+  },
+  "parlours.ada992b8": {
+   "ru": "Сыграть марш щелкунчиков",
+   "en": "Play the nutcracker march"
+  },
+  "parlours.b3db99db": {
+   "ru": "Зажечь созвездие зайца",
+   "en": "Light the Hare constellation"
+  },
+  "parlours.bf71cb75": {
+   "ru": "   Встряхнуть снег",
+   "en": "   Shake the snow"
+  },
+  "parlours.c58e2a6a": {
+   "ru": "Завести снежное колесо",
+   "en": "Wind the snow wheel"
+  },
+  "parlours.cc9e3e2f": {
+   "ru": "Ускорить колесо",
+   "en": "Speed up the wheel"
+  },
+  "parlours.e8f5f5fd": {
+   "ru": "Зажечь созвездие оленя",
+   "en": "Light the Stag constellation"
+  },
+  "photobooth.1a9b9729": {
+   "ru": "{0}   Фотобудка • Сделать снимок",
+   "en": "{0}   Photo booth • Take a photo"
+  },
+  "photobooth.31fdf67d": {
+   "ru": "Не удалось сделать снимок",
+   "en": "Could not take the photo"
+  },
+  "photobooth.33b61eee": {
+   "ru": "Снимок сохранён в StarlightCabaret/Photos",
+   "en": "Saved in StarlightCabaret/Photos"
+  },
+  "photobooth.3770c4a1": {
+   "ru": "{0}   Сохранить снимок • PNG",
+   "en": "{0}   Save photo • PNG"
+  },
+  "photobooth.47b2d360": {
+   "ru": "{0}   Ошибка записи • Повторить",
+   "en": "{0}   Save failed • Retry"
+  },
+  "photobooth.77e20d9c": {
+   "ru": "Смотрите на выход • {0}",
+   "en": "Face the entrance • {0}"
+  },
+  "photobooth.852e1095": {
+   "ru": "Фотобудка • Проявляем снимок",
+   "en": "Photo booth • Developing photo"
+  },
+  "photobooth.9cc331af": {
+   "ru": "Фотобудка",
+   "en": "Photo booth"
+  },
+  "photobooth.b5d9751d": {
+   "ru": "{0}   Сохранить PNG и отправить фото с никами на сайт",
+   "en": "{0}   Save PNG and share photo with nicknames on the site"
+  },
+  "photobooth.b7ec43f9": {
+   "ru": "Фотобудка • Встаньте на ковёр",
+   "en": "Photo booth • Step onto the rug"
+  },
+  "photobooth.d4222ad8": {
+   "ru": "Фото и ники могут появиться на сайте • {0}",
+   "en": "Photos and nicknames may appear on the site • {0}"
+  },
+  "photoupload.1595aa65": {
+   "ru": "Очередь снимков на сервер заполнена",
+   "en": "Photo upload queue is full"
+  },
+  "photoupload.20680de8": {
+   "ru": "Отправка снимка на сервер • {0}%",
+   "en": "Uploading photo • {0}%"
+  },
+  "photoupload.30f8f2fe": {
+   "ru": "Ждём подтверждения сервера…",
+   "en": "Waiting for server confirmation…"
+  },
+  "photoupload.44e792cc": {
+   "ru": "Не удалось отправить снимок на сервер",
+   "en": "Could not upload the photo"
+  },
+  "photoupload.6db5d52b": {
+   "ru": "Сервер не подтвердил сохранение снимка",
+   "en": "The server did not confirm the save"
+  },
+  "photoupload.cda0c2e9": {
+   "ru": "Снимок сохранён на сервере",
+   "en": "Photo saved on the server"
+  },
   "place.belfry.note1": {
    "ru": "Звонить, когда почтовый у поворота.\nТри удара — всё в порядке.\nОдин — беда, идите к сторожке.\n\n— К.",
    "en": "Ring when the mail train is at the bend.\nThree strokes — all is well.\nOne — trouble, go to the hut.\n\n— K."
@@ -7086,7 +7234,7 @@
   },
   "world.5603117b": {
    "ru": "У маленького кабаре стоят два фонаря. Здесь кого-то ждали.",
-   "en": "Two lanterns stand by the little cabaret. Someone was waited for here."
+   "en": "Two lanterns outside the little cabaret. They were waiting for someone."
   },
   "world.57c311fa": {
    "ru": "Фотография: обходчик у сторожки, рядом — девочка с фонарём. На обороте: «Ёлка, 19.. Кузьма и Варя».",

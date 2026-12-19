@@ -24,29 +24,15 @@ namespace StarlightCabaret
         void Awake()
         {
             exhaust=Source(.37f);whistle=Source(.46f);
-            puff=Synthesize(false);departure=Synthesize(true);
+            puff=EventFoley.Effect("puff");departure=EventFoley.Effect("whistle");
             previousPosition=transform.position;
-            joints=Source(.30f);squeal=Source(0);clack=Clack();screech=Screech();
+            joints=Source(.30f);squeal=Source(0);clack=EventFoley.Effect("joint");screech=EventFoley.Effect("brake");
         }
         // 2.25: the rails. A joint every 12.5 m of line: each bogie's two axles strike it, at the engine and again at
         // the coach behind it, so the beat follows the speed. Braking hard the shoes squeal; the cord blows the whistle.
         AudioSource joints,squeal;AudioClip clack,screech;Transform coach;
         float jointTravel,decel,lastSpeed;readonly System.Collections.Generic.List<(float at,float pitch,bool rear)> clacks=new System.Collections.Generic.List<(float,float,bool)>();
         internal void Blow(){whistle.PlayOneShot(Whistle?Whistle:departure);var v=GetComponentInParent<TrainVisuals>();if(v)v.WhistleSteam();}
-        static AudioClip Clack()
-        {
-            const int hz=22050;var samples=new float[2400];var random=new System.Random(225);
-            for(int i=0;i<samples.Length;i++){float t=(float)i/hz;float ring=Mathf.Sin(2*Mathf.PI*1240*t)*.35f+Mathf.Sin(2*Mathf.PI*2310*t)*.18f+Mathf.Sin(2*Mathf.PI*180*t)*.5f;
-                samples[i]=(ring*Mathf.Exp(-t*55)+((float)random.NextDouble()*2-1)*.55f*Mathf.Exp(-t*160))*Mathf.Min(1,t*900);}
-            var clip=AudioClip.Create("Rail joint",samples.Length,1,hz,false);clip.SetData(samples,0);return clip;
-        }
-        static AudioClip Screech()
-        {
-            const int hz=22050;var samples=new float[hz];var random=new System.Random(7);float n=0;
-            for(int i=0;i<samples.Length;i++){float t=(float)i/hz;n=.95f*n+.05f*((float)random.NextDouble()*2-1);
-                float wobble=1+.012f*Mathf.Sin(2*Mathf.PI*5.5f*t);samples[i]=(.22f*Mathf.Sin(2*Mathf.PI*2093*wobble*t)+.12f*Mathf.Sin(2*Mathf.PI*3140*wobble*t))*(.7f+.3f*n*8)+.15f*n;}
-            var clip=AudioClip.Create("Brake squeal",samples.Length,1,hz,false);clip.SetData(samples,0);return clip;
-        }
         void Rails(float travel,float dt)
         {
             if(!coach&&transform.parent)coach=transform.parent.Find("Guided passenger carriage");
@@ -82,27 +68,7 @@ namespace StarlightCabaret
             source.rolloffMode=AudioRolloffMode.Linear;source.minDistance=1.8f;source.maxDistance=22;
             return source;
         }
-        static AudioClip Synthesize(bool whistle)
-        {
-            const int hz=22050;
-            var samples=new float[whistle?20620:3080];
-            var random=new System.Random(1947);float noise=0;
-            for(int i=0;i<samples.Length;i++)
-            {
-                float t=(float)i/hz,progress=(float)i/samples.Length;
-                noise=.69f*noise+.31f*((float)random.NextDouble()*2-1);
-                if(whistle)
-                {
-                    float phase=2*Mathf.PI*(t+.0045f*Mathf.Sin(2*Mathf.PI*t*.9f));
-                    float chord=.34f*Mathf.Sin(396*phase)+.19f*Mathf.Sin(498*phase)+.10f*Mathf.Sin(597*phase);
-                    float envelope=Mathf.Min(1,t*9)*Mathf.Clamp01((1-progress)*5);
-                    samples[i]=(chord+.085f*noise)*envelope;
-                }
-                else samples[i]=noise*Mathf.Min(1,t*230)*Mathf.Exp(-t*24);
-            }
-            var clip=AudioClip.Create(whistle?"Noël departure whistle":"Cylinder exhaust",samples.Length,1,hz,false);
-            clip.SetData(samples,0);return clip;
-        }
+
         void Update()
         {
             if(secondRing>0&&Time.time>=secondRing){secondRing=-1;if(bell&&Bell)bell.PlayOneShot(Bell);}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a28e69-5b1f-726d-a4a2-eca894f031fc",
+  "assetId": "01a28e69-79c6-77fd-988f-ec47219e32ca",
+  "approval": "yes",
+  "prompt": "Brief rummage and crinkle of a stiff brown paper bag. Isolated high fidelity game sound effect. No background score or speech.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Brief rummage and crinkle of a stiff brown paper bag. Isolated high fidelity game sound effect. No background score or speech.",
+    "duration": 0.65,
+    "output_format": "wav"
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a28e69-5b1f-726d-a4a2-eca894f031fc",
+    "format": "wav",
+    "sha256": "9bb97754b5bf5ee3954d165da0882076a1dfd42e589577da0a4cf0662ac904b7"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-19T13:06:48.4611000+00:00"
+}

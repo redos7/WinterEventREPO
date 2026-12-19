@@ -24,9 +24,9 @@ namespace StarlightCabaret
         readonly Transform lid, carousel, tube;
         readonly Vector3 carouselBase;
         readonly MeshRenderer carouselRenderer;
-        internal float LetterRead {get;private set;}=-10;
-        internal float LastStamp {get;private set;}=-10;
-        internal int Button {get;private set;}
+        internal readonly EstateCue Letter=new EstateCue("letter");
+        internal readonly EstateCue[] Seals={new EstateCue("seal0"),new EstateCue("seal1"),new EstateCue("seal2")};
+        readonly EstateCue scope=new EstateCue("scope");
         internal float Bearing=>turn;
         bool journal;
         int lastBeat=-1, lastMusic;
@@ -66,19 +66,21 @@ namespace StarlightCabaret
         }
         internal float Age(int id)=>PostRules.Age(Clock,Read(id));
         internal int Read(int id)=>Online?(CabaretNetwork.Room.CustomProperties[Prefix+Keys[id]] as int? ?? 0):solo[id];
-        void Write(int id,int value,int expected,int timer=-1)
+        void Write(int id,int value,int expected,int timer=-1,EstateCue cue=null)
         {
             int now=Clock;
             if(now==0)now=1;
             if(!Online)
             {
                 if(solo[id]!=expected)return;
+                cue?.Mark(null,now);
                 solo[id]=value;
                 if(timer>=0)solo[timer]=now;
                 return;
             }
             string key=Prefix+Keys[id];
             var edit=new Props{{key,value}};
+            cue?.Mark(edit,now);
             if(timer>=0)edit[Prefix+Keys[timer]]=now;
             CabaretNetwork.Room.SetCustomProperties(edit,new Props{{key,expected}});
         }
@@ -110,7 +112,9 @@ namespace StarlightCabaret
                 int beat=(int)((age-.65f)/.46f);
                 if(beat!=lastBeat){play(Tune[beat]);lastBeat=beat;}
             }
-            turn=Mathf.MoveTowardsAngle(turn,(Read(5)-2)*36,110*Time.deltaTime);
+            int bearing=Read(5);
+            float angle=(bearing-2)*36;
+            turn=Mathf.MoveTowards(((bearing+2)%3-2)*36,angle,110*Mathf.Min(scope.Age,1));
             tube.localRotation=Quaternion.Euler(0,turn,0);
         }
 
@@ -120,7 +124,7 @@ namespace StarlightCabaret
             if(Vector3.Distance(pos,new Vector3(-24.44f,1.81f,-12.80f))<1.55f)
             {
                 hint=key+L.T("   Прочесть копию книги ночного писаря");
-                if(pressed){if(Read(0)==0)Write(0,1,0);Say(L.T("Полуденная ведомость • Рядом с подписью архивариуса писарь оттиснул печать с елью."));}
+                if(pressed){Write(0,1,Read(0),cue:Letter);Say(L.T("Полуденная ведомость • Рядом с подписью архивариуса писарь оттиснул печать с елью."));}
                 return true;
             }
             for(int i=0;i<hall.PostClues.Length;i++)
@@ -128,7 +132,7 @@ namespace StarlightCabaret
                 float distance=Vector3.Distance(pos,hall.PostClues[i]);
                 if(distance>1.60f || (i==2 && Vector3.Distance(pos,hall.Telescope)<distance))continue;
                 hint=key+"   "+Labels[i];
-                if(pressed){if(i==0)LetterRead=Time.time;if(Read(i)==0)Write(i,1,0);Say(Evidence[i]);}
+                if(pressed){if(i==0)Write(0,1,Read(0),cue:Letter);else if(Read(i)==0)Write(i,1,0);Say(Evidence[i]);}
                 return true;
             }
             if(Vector3.Distance(pos,hall.Telescope)<1.9f)
@@ -138,7 +142,7 @@ namespace StarlightCabaret
                 hint=shower?L.T("Звездопад   •   Смотрите на север сквозь стекло или из сада"):key+L.T("   Навести телескоп на ")+Bearings[next];
                 if(pressed && !shower)
                 {
-                    Write(5,next,bearing,next==2?6:-1);
+                    Write(5,next,bearing,next==2?6:-1,scope);
                     Say(next==2?L.T("Комета! Над северным небом идёт звездопад."):L.T("Латунная труба поворачивается: теперь в ней ")+new[]{L.T("Очаг"),L.T("Корона"),L.T("Комета")}[next]+".");
                 }
                 return true;
@@ -165,9 +169,8 @@ namespace StarlightCabaret
             hint=key+L.T("   Печать: ")+Buttons[button]+L.T("   •   депеша: ")+new[]{L.T("рассвет"),L.T("полдень"),L.T("полночь")}[progress];
             if(pressed)
             {
-                LastStamp=Time.time;Button=button;
                 int next=PostRules.Stamp(progress,button);
-                Write(3,next,progress,next==3?4:-1);
+                Write(3,next,progress,next==3?4:-1,Seals[button]);
                 Say(next==0?L.T("Защёлка соскочила. Начните снова с рассветной депеши."):next<3?L.T("Печать подошла. Следующая защёлка готова."):L.T("Последняя защёлка открыта."));
             }
             return true;

@@ -16,10 +16,17 @@ server. (Hosting at home behind a router is covered briefly in Appendix A.)
   been run end to end on a clean machine yet**. If a step fails, the troubleshooting section lists every failure seen
   this week.
 - `ServerHost/adapter` was built from scratch (fresh download of Luxon Server, patches applied) on macOS and passed the
-  adapter test suite. It has not been built from scratch on Linux with this exact CMake file (the production deployment script builds the
-  same sources from a local copy of Luxon Server).
+  adapter test suite, and on Linux by `build-linux.sh` in the full install below (19 Dec 2026).
 - `ServerHost/adapter` holds the same adapter sources the production server runs (room passwords, and the queue policy
   described in section 2), built as a Release binary.
+- The web server (section 7a: landing page, `/admin/` login, Caddy, self-signed HTTPS on the IP, ufw) is tested in an
+  Ubuntu 24.04 container with a fake world (`ServerHost/webserver/tests/docker-web-test.sh`). On 19 Dec 2026 the whole
+  procedure of this guide ran on a fresh rented Ubuntu 24.04 x86_64 server (2 dedicated vCPU, 8 GB):
+  `sudo ServerHost/build-linux.sh --public-ip <IP> --room "Test"` from a copy of the repository built the world and the
+  adapter (under 30 min including the toolchain) and started everything; from outside, the landing showed live status, a game
+  client that joined appeared in its player list within ~3 s, the `/admin/` login, lockout, `reset-password` and
+  `regen-cert` worked, and only 22, 80, 443, 27000-27002/udp and 28090 were reachable. A real certificate for a domain
+  is still to be tried.
 - The server supports **only the latest published mod release**. Keep server and mod in step (see "Updating").
 - **Placeholder:** section 9 describes the mod's server settings as in the 2.29 release candidate; 2.29 is not released
   yet. The published 2.28 mod already reads `Host`, `Port` and `Room` from the same `[Native server]` section.
@@ -99,11 +106,26 @@ The game itself is **not** needed on the server.
 
 ```sh
 sudo ServerHost/build-linux.sh --public-ip 203.0.113.10 --capacity 60 --room "My Winter Room"   # --no-films: no film fetcher
+# with a domain that points at the server (real HTTPS certificate):  ... --domain play.example.org
 ```
 
 It installs the toolchain, builds the world (~5 min on 2 vCPU) and the adapter (~2 min, Release), installs everything
 to `/opt/starlight` (user `starlight`), creates `config.yml` with your address, lets Luxon create `settings.sqlite3`,
-sets the capacity, and starts the systemd units. Re-running it rebuilds and keeps your config, save and passwords.
+sets the capacity, and starts the systemd units. It also installs the **web server** (section 7a): a public landing page
+at `https://<your domain or IP>/` and the panel behind a password at `/admin/`; the admin password is generated and
+printed **once** at the end. And it sets up the firewall (ufw, section 5). Re-running it rebuilds and keeps your
+config, save, passwords and web settings.
+
+| Flag | Default | What |
+|---|---|---|
+| `--public-ip <ip>` | guessed | the address players and browsers use |
+| `--domain <name>` | none | real HTTPS (Let's Encrypt, automatic) for that name; without it: HTTPS on the IP, self-signed |
+| `--email <addr>` | none | ACME account e-mail for the domain certificate (optional) |
+| `--hostname <name>` | none | extra name in the self-signed certificate (repeatable) |
+| `--public-names yes\|no` | yes | player names on the landing page, or only the count |
+| `--no-web` | web on | no web server: panel on loopback only (SSH tunnel), as before |
+| `--web-only` | | install/refresh only the panel and the web parts (no toolchain, no world/adapter build) |
+| `--no-firewall` | firewall on | leave ufw alone |
 
 ### The same by hand
 
@@ -171,11 +193,17 @@ separate from the (optional) film source, which has its own files (section 12).
 | 27001 | UDP | MasterServer: room list | yes |
 | 27002 | UDP | GameServer: the room, game traffic and voice | yes |
 | 28090 | TCP | film segments for the stage screen (only with the film fetcher) | yes, if you show films |
-| 5090 | TCP | control panel | **no** — loopback only; use SSH port forwarding or a TLS proxy |
+| 80, 443 | TCP (+443 UDP) | web server: landing page, `/admin/` (section 7a); 80 only redirects to HTTPS | yes, with the web server |
+| 5090 | TCP | control panel | **no** — loopback only; reached through the web server at `/admin/` or SSH port forwarding |
 | 5088 | TCP | Luxon's monitor page | no (loopback, or `enabled: false`) |
+| 2019 | TCP | Caddy's admin API | no (loopback) |
+
+`build-linux.sh` adds these ufw rules and enables ufw (existing rules are kept; SSH: 22 and the port `sshd` really
+listens on); `--no-firewall` skips it. By hand:
 
 ```sh
-sudo ufw allow 22/tcp && sudo ufw allow 27000:27002/udp && sudo ufw allow 28090/tcp && sudo ufw enable
+sudo ufw allow 22/tcp && sudo ufw allow 27000:27002/udp && sudo ufw allow 28090/tcp \
+  && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw allow 443/udp && sudo ufw enable
 ```
 
 ### `/opt/starlight/config.yml`
@@ -223,7 +251,10 @@ Then the panel shows a login page; sessions are HttpOnly, SameSite=Strict cookie
 address lock that address for 15 minutes, 30 from anywhere lock all logins for 15 minutes. `panel.py clear-password`
 removes it.
 
-**Reverse proxy with TLS** (e.g. to use it from a phone). Keep the panel on 127.0.0.1 and let nginx terminate TLS:
+**From the internet: use the web server (section 7a)** — `build-linux.sh` already puts the panel behind Caddy at
+`https://<your server>/admin/` with a generated password. The rest of this section is for running your own proxy instead.
+
+**Your own reverse proxy with TLS** (instead of the bundled Caddy, `--no-web`). Keep the panel on 127.0.0.1 and let nginx terminate TLS:
 
 ```nginx
 server {
@@ -237,6 +268,83 @@ server {
 
 and start the panel with `--public-origin https://panel.example.org --secure-cookie --trust-proxy` (edit
 `ExecStart` in `starlight-panel.service`). A panel password is required for this; never expose the panel without one.
+
+## 7a. Web: landing page and admin login
+
+`build-linux.sh` (unless `--no-web`) installs **Caddy** from its official apt repository and serves, on ports 80/443:
+
+| Path | What |
+|---|---|
+| `/` | the public **landing page** (static files from `ServerHost/web/`, installed to `/opt/starlight/web/`): the mod, how to join this server, live status |
+| `/api/public/status` | read-only JSON for the landing (below) |
+| `/api/public/photos` | the guest album, with nicknames over each guest’s head when enabled |
+| `/api/public/photos/<id>.jpg` | a single published portrait |
+| `/api/public/info` | the operator's texts from `/etc/starlight/web.json` |
+| `/admin/` | the **control panel** (section 7) behind its password login; its API is `/admin/api/…` |
+
+The panel itself still listens only on 127.0.0.1:5090 and serves both the panel (under the `/admin` prefix) and the
+public API (one process: it already reads the world state; no second service to keep running). Caddy adds the security
+headers (CSP, nosniff, referrer policy, no framing; HSTS only with a domain), zstd/gzip, no directory listings, and an
+access log at `/var/log/caddy/starlight-access.log` (rolled at 10 MB, 10 files, 30 days).
+
+**HTTPS, always.**
+- **With `--domain play.example.org`** (an A record pointing at the server, ports 80/443 open): Caddy gets and renews a
+  free Let's Encrypt certificate by itself. Browsers show no warning. This is the recommended setup; a free real
+  certificate needs a domain (any cheap or free domain/subdomain works).
+- **Without a domain**: HTTPS on the IP with a **self-signed certificate** made by the installer (P-256, valid 825
+  days, for the IP and every `--hostname`; key in `/etc/starlight/tls/`, readable by root and Caddy only). Port 80
+  redirects to HTTPS. Browsers warn **once** ("not private"/"potential risk"): compare the SHA-256 fingerprint the
+  installer printed (`sudo starlight-admin show-url` shows it again) with the one in the browser's certificate details,
+  then continue. No HSTS here, so a later certificate change never locks browsers out. `sudo starlight-admin
+  regen-cert` makes a new certificate (the fingerprint changes; browsers warn once more).
+
+**The admin password** is generated by the installer: 4 groups of 5 characters from a 32-symbol alphabet without
+`i l o u` (e.g. `k7m2q-x9vbn-3hd8w-pt4ac`, exactly 100 bits), shown once at the end of the install and written to
+`/etc/starlight/admin-password.txt` (root, 0600) — put it in your password manager and **delete that file**. The panel
+keeps only a salted PBKDF2-SHA256 record (`/opt/starlight/panel-password.json`, the same format as `panel.py
+set-password`). Case, spaces and dashes do not matter when typing it. Login: 5 wrong tries from one address lock it for
+15 minutes (30 from anywhere lock all logins), session cookie `HttpOnly; Secure; SameSite=Strict; Path=/admin/` for 12 h,
+every action CSRF-protected. The panel takes the client address from Caddy's `X-Forwarded-For` only when the connection
+comes from 127.0.0.1, and accepts only the configured site names in `Host`/`Origin`.
+
+**`starlight-admin`** (in `/usr/local/sbin`, run with sudo):
+
+```sh
+sudo starlight-admin show-url               # landing and admin URLs (+ certificate fingerprint without a domain)
+sudo starlight-admin reset-password         # new admin password, printed once; everyone logged in is logged out
+sudo starlight-admin public-names no        # landing shows only the number of players, not their names (yes = names)
+sudo starlight-admin regen-cert             # new self-signed certificate (no-domain mode)
+sudo starlight-admin apply                  # after editing /etc/starlight/web.env (DOMAIN, ADDRESS, HOSTNAMES, EMAIL)
+```
+
+**Landing texts**: `/etc/starlight/web.json` (created once by the installer, safe to edit, read within seconds):
+`display_name` (default: the `--room` name), `description_ru`, `description_en`, `public_names`, `discord`, `site`
+(https links only), `address`/`port` (the join address shown on the page; the installer sets the domain or IP).
+
+**Guest album** (`/#photos`). Install the matching client, native world, panel and web assets. The second press of
+Interact on the pond rug saves a PNG locally and sends a JPEG to the server. The landing page publishes each saved
+portrait from all rooms with nicknames placed over the guests’ heads in the image. The original JPEG stays unmarked. A participant can share a group
+photo that includes other guests. Tell guests this before they join.
+
+In `/etc/starlight/web.json`, set `"public_names": false` to hide nicknames on the site or `"public_photos": false`
+to hide the album and block the individual image URLs. Both settings default to true. Disabling publication leaves
+server storage enabled. The panel reads paired JPEG and JSON files under `/opt/starlight/world/photos/`, or
+`$REPOMODS_WORLD_DIR/photos/` for a custom state directory. Keep the state directory outside the web root.
+To withdraw an image, move its JSON file out of that folder first, then move its matching JPEG. See
+[the world notes](../Server/README.md#market-photo-booth) for storage limits and permissions.
+
+**Public status** (`GET /api/public/status`, schema 1, `Cache-Control: public, max-age=2`, computed at most every 2 s,
+about 1 request/s per address with bursts of 20, then 429): server name, join address and port, room, mod version and
+world commit, online, uptime, capacity, whether the room has a password; players now — with names, role, team, where
+(hall/room/train) and score only when `public_names` is on; the evening (running, start, teams with colours and scores,
+what is on the screen). Never player addresses, ids, file paths or secrets; offline gives `online: false`.
+
+**Without the web server** (`--no-web`) the panel is loopback-only at `/`, reached with an SSH tunnel (section 7).
+
+**Updating only the web parts** (new landing page, panel): `sudo ServerHost/build-linux.sh --web-only` — no rebuild of
+the world or adapter, the password and settings are kept. Tests: `python3 ServerHost/panel/test_panel.py` (login,
+prefix, cookies, public status) and `ServerHost/webserver/tests/docker-web-test.sh` (the whole web install in an Ubuntu
+24.04 container with a fake world; on Apple Silicon run it with `PLATFORM=linux/arm64`).
 
 ## 8. Room passwords
 
@@ -270,11 +378,11 @@ The mod has no server built in (from 2.29). Players set, in
 [Native server]
 Host = your.server.address      ; host name or IPv4, no port, no http://
 Port = 27000                    ; the NameServer port from config.yml
-Room =                          ; optional: a room name to join straight away (empty = room list)
+Room =                          ; optional: a room to prefer (empty = the first open room with places)
 Display name =                  ; optional: shown while connecting
 ```
 
-Then «Сервер событий» (Event server) in the main menu, pick a room. Instead of editing the cfg you can hand players a
+Then «Сервер событий» (Event server) in the main menu: the client joins the first open room with places by itself (no room list). Instead of editing the cfg you can hand players a
 `StarlightCabaret.server.json` to put next to `StarlightCabaret.dll`:
 `{ "host": "your.server.address", "port": 27000, "room": "", "name": "My Winter Server" }` (a non-empty cfg `Host` wins).
 
@@ -285,6 +393,7 @@ Then «Сервер событий» (Event server) in the main menu, pick a roo
   сервер вместе" ("update the mod and the server together") or as a protocol/map mismatch.
 - To update: `git fetch && git checkout <release tag>`, re-run `sudo ServerHost/build-linux.sh` (it stops the services,
   installs, starts again), ideally with nobody connected. Close entry first and wait for 0 players.
+- Back up `world/photos/` with its paired JPEGs and JSON metadata. Preserve the private directory (0700) and file (0600) permissions.
 - Back up `world/worlds.json` before every update. A newer world reads older saves; an older world may not read a newer
   save (rolling back after an update can need the backup).
 
@@ -293,8 +402,13 @@ Then «Сервер событий» (Event server) in the main menu, pick a roo
 The whole persistent state is:
 - `/opt/starlight/world/worlds.json` — every room's world (evening, results, items). Written atomically (temp file +
   rename) when something changed and on shutdown, so copying it at any time gives a consistent file.
+- `/opt/starlight/world/worlds.ledger.json` — the score history (every change of points and where it came from, the last
+  5000 a room; the panel's «История очков» reads it). Optional: without it the world starts with no history. Kept apart
+  from `worlds.json` so an older world can still read the save; add it to the backup below when it exists.
 - `/opt/starlight/control/rooms.json` (rooms and whether entry is open), `control/room-passwords.json` (hashes),
   `config.yml`, `settings.sqlite3`, and the panel's `panel-password.json`.
+- Web: `/etc/starlight/web.json` (landing texts), `/etc/starlight/web.env` (domain/IP); the self-signed certificate
+  can simply be regenerated, a domain certificate is fetched again by Caddy.
 
 ```sh
 sudo tar czf starlight-$(date +%F).tgz -C /opt/starlight world/worlds.json control/rooms.json control/room-passwords.json config.yml settings.sqlite3
@@ -314,16 +428,28 @@ Its configuration is separate from the game server's:
 
 - **YouTube** works out of the box *if your server's address is not blocked*: YouTube often refuses data-centre
   addresses ("Sign in to confirm you're not a bot"); that film then shows an error and everything else carries on. Keep
-  yt-dlp updated (`sudo /usr/local/bin/yt-dlp -U`). `yt_dlp_proxy` in screen.json can point yt-dlp at an HTTP/SOCKS
-  proxy you control, if you have one.
-- **VK Video** (2.30) links (vk.com, vk.ru, vkvideo.ru) go out *directly*: `yt_dlp_proxy` is used for YouTube only, and
-  `vk_proxy` in screen.json sends VK through a proxy of its own if you need one. Only public videos play (no account,
+  yt-dlp updated (`sudo /usr/local/bin/yt-dlp -U`).
+- **VK Video** (2.30) links (vk.com, vk.ru, vkvideo.ru) are fetched by yt-dlp like YouTube. Only public videos play (no account,
   no cookies); yt-dlp reads vk.com and then fetches from whatever media hosts VK names (HTTPS, port 443). Where
-  VK is blocked (for example in Ukraine) the host sees «сервер не может связаться с сайтом видео». A proxy that only
-  takes addresses (Cloudflare WARP's local proxy mode, where the local DNS also lies about vk.com) works with
-  `"vk_proxy": "socks5://127.0.0.1:40000", "vk_dns": "doh"`: the fetcher then resolves VK's own names (vk.com,
-  vkvideo.ru, okcdn.ru, userapi.com, ...) over DNS-over-HTTPS at 1.1.1.1 itself and gives yt-dlp a localhost relay
-  that refuses every other name.
+  VK is blocked (for example in Ukraine) the host sees «сервер не может связаться с сайтом видео».
+- **The way out, per source** (screen.json; the fetcher logs the route of each source at start-up):
+
+  | Key | What |
+  |---|---|
+  | `"youtube_proxy"` | how yt-dlp reaches YouTube |
+  | `"vk_proxy"` | how yt-dlp reaches VK Video (the pages and every media host VK names) |
+
+  `""` (or no key) = direct from this machine. Otherwise a proxy URL with host and port: `socks5h://` (the proxy resolves
+  the names: usually what you want), `socks5://`, `socks4://`, `socks4a://`, `http://`, `https://`, optionally `user:pass@`.
+  Nothing else in the fetcher goes out (Plex is read from your Plex, the encoder reads local files only). A value that is not
+  such a URL is reported at start-up (`vk_proxy is not a proxy URL …`); that source's videos are then refused with
+  «сервер не может связаться с сайтом видео» and everything else works. Examples:
+  - direct: `"youtube_proxy": "", "vk_proxy": ""`
+  - a SOCKS proxy on the same machine (any SOCKS server you run there, listening on 127.0.0.1:1081): `"vk_proxy": "socks5h://127.0.0.1:1081"`
+  - out through another machine of yours over ssh (that machine opens the tunnel; port 1080 on the server becomes a SOCKS
+    proxy leaving from the other machine): there `ssh -N -R 127.0.0.1:1080 root@YOUR.SERVER`, here
+    `"youtube_proxy": "socks5h://127.0.0.1:1080"`. To use a SOCKS proxy running on the other machine instead:
+    `ssh -N -R 127.0.0.1:1081:127.0.0.1:<its port> root@YOUR.SERVER` and `"vk_proxy": "socks5h://127.0.0.1:1081"`.
 - **Plex** is your own server. Put its URL and token in `/etc/starlight/plex.env`; systemd reads that root-only file and
   passes the values to the fetcher. By default the fetcher reads each film from Plex over HTTP (Plex can be on this
   machine or elsewhere; while encoding it pulls roughly 3× the film's bitrate from Plex). If the fetcher runs on the same
@@ -349,7 +475,7 @@ Its configuration is separate from the game server's:
 | Players see «Обновите мод» / "update the mod" / physics or map mismatch | mod and server versions differ | everyone on the latest release, server built from that release |
 | Old mod: "This room has a password. Update Starlight Cabaret…" | password room + old mod | players update, or remove the password |
 | "Too many password attempts; try again in N s" | rate limit (possibly someone else on the same NAT guessing) | wait; use a stronger password; check `journalctl -u starlight-adapter | grep password` |
-| Film: "Sign in to confirm you're not a bot" | YouTube blocks data-centre IPs | use your own Plex, or `yt_dlp_proxy` with a proxy you control |
+| Film: "Sign in to confirm you're not a bot" | YouTube blocks data-centre IPs | use your own Plex, or `youtube_proxy` with a proxy you control |
 | Panel: "Refusing a public/wildcard bind without a panel password" | binding 0.0.0.0 / a public IP without a password | bind 127.0.0.1 + SSH port forwarding, or `panel.py set-password` + TLS proxy |
 | Panel: 403 "Trusted LAN access only" | wrong Host / not loopback or LAN | use `http://127.0.0.1:5090/` through SSH port forwarding, or `--public-origin` behind a proxy |
 | Two world tests fail on x86_64 (curling Hard, snowman seed 17) | PhysX differs slightly from Apple silicon | known; not a build problem |
@@ -360,6 +486,8 @@ Its configuration is separate from the game server's:
    in THIRD_PARTY_NOTICES.md must ship with them.
 2. **Config keys** in section 9: confirm against the released 2.29 README (they come from the release candidate).
 3. `ServerHost/build-linux.sh` has not yet been run end to end on a clean Ubuntu machine.
+4. The web server's real Let's Encrypt certificate (`--domain`) has not been issued in a test yet (the container test
+   checks the domain Caddyfile only); the self-signed IP mode was tested end to end in a container.
 
 ## Appendix A. Hosting at home / behind NAT
 

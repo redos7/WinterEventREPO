@@ -139,11 +139,22 @@ namespace StarlightCabaret
             ("Entry amber", 1.15f, 1.35f), ("Cloakroom lamp", 1.25f, 1.15f), ("Station side", 1.7f, 1.45f), ("Platform apron", 1.35f, 1.2f),
             ("Ticket office pendant", 1.2f, 1.1f), ("Ice arcade uplight", 1.6f, 1.35f), ("Bell crossing", 1.35f, 1.2f), ("Keepsake glow", 1.2f, 1.1f),
         };
+        // Give the travelling patterns room on lacquer and brass. Keep
+        // the original fill if the additive material is unavailable.
+        static readonly (string name,float level)[] ParlourFill={
+            ("Cloakroom lamp", .73f), ("Station side", .55f), ("Platform apron", .44f),
+            ("Ticket office pendant", .47f), ("Keepsake glow", .48f), ("Workshop pendant", .65f),
+            ("Postal cabinet glow", .64f), ("Post desk lamp", .83f), ("Bell room lamp", .72f),
+            ("Stone mantel bounce", .73f), ("Observatory chart", .79f)
+        };
         void Balance(List<Lamp> found)
         {
+            bool reflected=FireKit.Supported && FireKit.Sparks;
             foreach (var light in GetComponentsInChildren<Light>(true))
             {
                 string name = light.name;
+                if(reflected)foreach(var entry in ParlourFill)
+                    if(name.StartsWith(entry.name,StringComparison.Ordinal))light.intensity*=entry.level;
                 foreach (var lift in Lift) if (name.StartsWith(lift.name, StringComparison.Ordinal)) { light.intensity *= lift.power; light.range *= lift.range; }
                 bool fixture = name.IndexOf("lantern", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("lamp", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("pendant", StringComparison.OrdinalIgnoreCase) >= 0
                     || name.StartsWith("Chandelier", StringComparison.Ordinal) || name.IndexOf("marker", StringComparison.OrdinalIgnoreCase) >= 0;

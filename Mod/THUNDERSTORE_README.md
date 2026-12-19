@@ -51,6 +51,16 @@ Which one is used: a non-empty `Host` in the player's cfg wins (with that cfg's 
 `StarlightCabaret.server.json` preset; otherwise no server. `Room` and `Display name` from the cfg, when set,
 also override the preset's.
 
+## Market photo booth
+
+Find the brass camera next to the winter market stall by the station. With empty hands, stand on the red rug facing out.
+Press **E** for a three-second countdown. Press **E** again during the six-second preview to save the group PNG
+in `BepInEx/config/StarlightCabaret/Photos`. Walking away discards an unsaved preview.
+
+When the prompt offers to share, the second press also sends the JPEG to the server. The guest album can show
+each guest’s nickname directly over their head in the photo. The local PNG includes these names too. Anyone in the group can share it. Stay connected until the upload
+is confirmed. Offline visits and rooms without an archive save locally only.
+
 ## Languages
 
 English and Russian. The language follows the game's language setting (Russian if the game is set to Russian,

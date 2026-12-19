@@ -502,9 +502,19 @@ namespace StarlightCabaret
             }
             Transmit(payload,true);
         }
+        // Photo chunks share the adapter's 10 actions/s, burst 40 budget
+        // with expressions and interactions. Back off before the burst runs out.
+        double actionDebt,lastActionTime;
+        double RemainingDebt(double now)=>Math.Max(0,actionDebt-(now-lastActionTime)*10);
+        internal static bool CanSendPhoto=>Active && Instance.RemainingDebt(Time.realtimeSinceStartupAsDouble)<26;
         void Transmit(JObject payload,bool reliable)
         {
             if(client?.InRoom!=true)return;
+            if((string)payload["op"]=="action"){
+                double now=Time.realtimeSinceStartupAsDouble;
+                actionDebt=Math.Min(40,RemainingDebt(now)+1);
+                lastActionTime=now;
+            }
             client.OpRaiseEvent(180,payload.ToString(Newtonsoft.Json.Formatting.None),new RaiseEventOptions{Receivers=ReceiverGroup.All},reliable?SendOptions.SendReliable:SendOptions.SendUnreliable);
         }
         internal static bool Change(Props values,Props expected)

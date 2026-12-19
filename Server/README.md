@@ -6,6 +6,37 @@ inputs, manages rooms/admissions and transports server snapshots. No Unity,
 Mono, Wine or game DLLs run in the backend. The server is not a Photon actor.
 There are 60 human slots; MasterClientId=-1 is an authority marker, not a player.
 
+## Market photo booth
+
+Run the matching client and native world with the existing adapter. When a guest chooses to save a
+portrait, the client sends the server a 1600 × 1200 JPEG. The world stores the image and a matching
+JSON file under `<private-state-dir>/photos/` with generated filenames, directory mode 0700 and
+file mode 0600. The JSON records `taken_at` in Unix seconds and `names` in photo order, left to
+right. Each matching `heads` entry is an integer `[x,y]` in pixels measured from the top left of
+the image to the top of the guest’s head or hat. The gallery places each name above that point.
+The JPEG itself has no name labels. Older portraits may lack head positions.
+
+The world records visible guests on the rug at the shutter tick. Only the server supplies names.
+The first packet may include up to 12 `[actor,x,y]` hints for costume details. The server checks
+these against the guest’s position and pose, estimating missing or implausible points from the
+booth camera. Game snapshots carry only the last successful shutter stamp per actor in `photo_archive`.
+
+The separate landing-page service can publish saved portraits and guest nicknames. Run it as the
+world account and point `REPOMODS_WORLD_DIR` at the private state directory. Keep that directory
+outside the web root. Tell guests that saving a group photo shares the picture and all participating
+nicknames. Setting `public_names` to false hides names and head positions on the landing page.
+To withdraw a portrait, remove its JSON file first, then its matching JPEG.
+
+An upload must start on the rug during the six-second review. It may finish after the guest walks
+away. The server accepts up to three in-progress pictures per guest and sixteen per room. Each is
+limited to 512 KiB and 65 seconds. Leaving the room clears partial transfers and receipts. A worker
+checks the JPEG and publishes the caption last. The server acknowledges the save after both writes.
+
+The directory holds up to 2,048 photo pairs across all rooms (at most 1 GiB of JPEGs). The server
+never deletes old photos to make space. Move files out and restart the world to recount available
+slots. If the directory is full or unsafe at startup, the world logs `photo_archive_unavailable`
+and runs without archiving. A running server logs `photo_archive_full` when it uses its last slot.
+
 ## Movement by the tick in 2.24.0
 
 Update the world, the transport and the clients together; older clients keep the latest-sample input and work as

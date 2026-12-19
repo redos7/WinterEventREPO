@@ -17,7 +17,7 @@
 = Последний поезд подходит к платформе 3
 > The last train is coming in to platform 3
 = У маленького кабаре стоят два фонаря. Здесь кого-то ждали.
-> Two lanterns stand by the little cabaret. Someone was waited for here.
+> Two lanterns outside the little cabaret. They were waiting for someone.
 =    Завести снежный шар смотрителя
 >    Wind the keeper's snow globe
 = подарок

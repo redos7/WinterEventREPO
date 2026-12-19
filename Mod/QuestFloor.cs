@@ -70,7 +70,8 @@ namespace StarlightCabaret
             }
             dust=Dust(root);
             Motes(root,wide,deep);
-            creaks=Enumerable.Range(0,4).Select(i=>Creak(i)).ToArray();crack=Crack();
+            creaks=Enumerable.Range(0,4).Select(i=>EventFoley.Effect("creak"+i,owned)).ToArray();
+            crack=EventFoley.Effect("crack",owned);
             for(int i=0;i<voices.Length;i++)
             {
                 var a=new GameObject("Quest floor voice").AddComponent<AudioSource>();a.transform.SetParent(root,false);a.playOnAwake=false;a.spatialBlend=1;
@@ -254,39 +255,6 @@ namespace StarlightCabaret
             if(!a.outputAudioMixerGroup&&PlayerAvatar.instance){var mixed=PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true);if(mixed)foreach(var v in voices)if(v)v.outputAudioMixerGroup=mixed.outputAudioMixerGroup;}
             a.transform.position=at+Vector3.up*.05f;a.clip=clip;a.volume=volume;a.pitch=pitch;a.Play();
         }
-        // A board under weight: the stick and slip of wood on a nail, a rasping train of clicks that glides in pitch
-        // through the board's own hollow ring.
-        AudioClip Creak(int variant)
-        {
-            const int hz=22050;var random=new System.Random(4100+variant);float length=.35f+.12f*variant;int n=(int)(hz*length);var data=new float[n];
-            float f0=70+25*variant,f1=f0*(1.6f+.25f*(variant%2)),phase=0;float y1=0,y2=0,z1=0,z2=0;
-            float r1=.985f,w1=2*Mathf.PI*(380+60*variant)/hz,r2=.975f,w2=2*Mathf.PI*(920+110*variant)/hz;
-            for(int i=0;i<n;i++)
-            {
-                float t=i/(float)n,f=Mathf.Lerp(f0,f1,Mathf.Sin(t*Mathf.PI*.9f))*(1+.08f*((float)random.NextDouble()-.5f));phase+=f/hz;float x=0;
-                if(phase>=1){phase-=1;x=.6f+.4f*(float)random.NextDouble();}
-                x+=((float)random.NextDouble()-.5f)*.04f;
-                float a=2*r1*Mathf.Cos(w1)*y1-r1*r1*y2+x;y2=y1;y1=a;float b=2*r2*Mathf.Cos(w2)*z1-r2*r2*z2+x;z2=z1;z1=b;
-                float env=Mathf.Min(1,t*14)*Mathf.Pow(1-t,1.4f);data[i]=(a*.06f+b*.035f)*env;
-            }
-            Normalise(data,.8f);var clip=AudioClip.Create("Quest floor creak "+variant,n,1,hz,false);clip.SetData(data,0);owned.Add(clip);return clip;
-        }
-        // The panel giving way: a split of wood, a hollow knock and the rattle of it settling.
-        AudioClip Crack()
-        {
-            const int hz=22050;var random=new System.Random(77);int n=(int)(hz*.9f);var data=new float[n];float low=0,band=0;
-            for(int i=0;i<n;i++)
-            {
-                float t=i/(float)hz,white=(float)random.NextDouble()*2-1;low+=(white-low)*.35f;band+=(low-band)*.12f;
-                float split=(low-band)*Mathf.Exp(-t*38)*1.6f;
-                float knock=Mathf.Sin(2*Mathf.PI*(62+40*Mathf.Exp(-t*9))*t)*Mathf.Exp(-t*7)*.9f;
-                float rattle=t>.18f&&t<.6f?white*Mathf.Exp(-(t-.18f)*14)*.25f*(Mathf.Sin(t*170)>.6f?1:.15f):0;
-                data[i]=split+knock+rattle;
-            }
-            Normalise(data,.95f);var clip=AudioClip.Create("Quest floor crack",n,1,hz,false);clip.SetData(data,0);owned.Add(clip);return clip;
-        }
-        static void Normalise(float[] data,float to){float peak=data.Max(Mathf.Abs);if(peak>1e-5f)for(int i=0;i<data.Length;i++)data[i]*=to/peak;}
-
         // ---- pictures
         // Four ways of laying four planks in a square panel, side by side in the four quarters of one picture: grain,
         // knots, the seams between the planks, a darker worn rim and two nails at each plank's ends.

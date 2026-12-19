@@ -13,7 +13,6 @@ namespace StarlightCabaret
     {
         internal static string Title => L.T("ЗИМНЯЯ ЛАВКА");
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
-        FireFx wick;
         Light lantern, inside, canopy; Transform flame; Vector3 flameScale; float seed;
         // 2.25 pass 4 (stall-e): the stall's real lamps live under one holder, switched off past FadeTo or off-screen.
         Transform lamps; MeshRenderer bodyDraw; float nextCull, lampFade = 1; bool warm;
@@ -31,7 +30,7 @@ namespace StarlightCabaret
         void Start()
         {
             shop = GetComponentInParent<FestiveShop>(); shop?.MountDisplay(transform);
-            try { Build(); Built++; Debug.Log("[Starlight Cabaret] Stall dressed: flame " + (flame != null) + ", lantern " + (lantern != null) + ", steam " + (transform.Find("Samovar steam") != null) + ", lettering " + GetComponentsInChildren<TextMeshPro>().Length + ", bulbs " + (halo?.Length ?? 0) + ", bell " + (bell != null)); }
+            try { Build(); Built++; Debug.Log("[Starlight Cabaret] Stall dressed: flame " + (flame || GetComponentInChildren<FireMesh>(true)) + ", lantern " + (lantern != null) + ", steam " + (transform.Find("Samovar steam") != null) + ", lettering " + GetComponentsInChildren<TextMeshPro>().Length + ", bulbs " + (halo?.Length ?? 0) + ", bell " + (bell != null)); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Stall dressing unavailable: " + e.GetType().Name + " " + e.Message); }
         }
         void OnDestroy() { foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
@@ -71,12 +70,13 @@ namespace StarlightCabaret
                 hot.SetTexture("_EmissionMap", ramp); hot.SetColor("_EmissionColor", Color.white * 1.15f);
                 hot.EnableKeyword("_EMISSION"); hot.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
                 candle.sharedMaterial = hot; flame = candle.transform; flameScale = flame.localScale;
-                // (2.25 int, fire/API.md) The shared flame look for the lantern's wick (Torch, scaled to a lantern); the lantern's
-                // light keeps its own flicker and fade below (no pool: FireFx would fight lampFade). Without FireFx: the old card.
+                // The card shader takes metres, independent of the holder's scale.
                 if (FireFx.Supported)
                 {
-                    wick = FireFx.Create(candle.transform.parent, candle.bounds.center - Vector3.up * candle.bounds.extents.y * .8f, FireLook.Torch, .02f, 17);
-                    if (wick) { wick.transform.localScale = Vector3.one * Mathf.Clamp(candle.bounds.size.y / .3f, .12f, .45f); wick.Level = 1f; candle.forceRenderingOff = true; flame = null; }
+                    var foot = candle.bounds.center - Vector3.up * candle.bounds.extents.y * .8f;
+                    new FireFx.Candles(candle.transform.parent, new[] { foot }, Array.Empty<Light>());
+                    candle.forceRenderingOff = true;
+                    flame = null;
                 }
             }
             glint = new Texture2D(32, 32, TextureFormat.RGBA32, true) { name = "Stall starlight", wrapMode = TextureWrapMode.Clamp };
@@ -122,7 +122,6 @@ namespace StarlightCabaret
             var body = GetComponent<MeshRenderer>();
             if (body && !body.enabled)
             {
-                if (wick) wick.enabled = false;
                 foreach (var text in GetComponentsInChildren<TextMeshPro>()) text.ForceMeshUpdate();
                 foreach (var draw in GetComponentsInChildren<Renderer>()) draw.enabled = false;
                 foreach (var lamp in GetComponentsInChildren<Light>()) lamp.enabled = false;
@@ -312,7 +311,7 @@ namespace StarlightCabaret
             }
             halos.SetParticles(halo, halo.Length);
         }
-        // The hand bell on the counter: it rings (a synthesized brass ping, nothing shipped) and swings when anybody
+        // The hand bell on the counter: it rings (a recorded brass ping) and swings when anybody
         // buys anything here, the lantern brightens a moment and a few gold sparks jump off the bell.
         void Bell(StaticGltf source)
         {
@@ -324,18 +323,7 @@ namespace StarlightCabaret
             if (brass.HasProperty("_Metallic")) brass.SetFloat("_Metallic", .9f);
             if (brass.HasProperty("_Glossiness")) brass.SetFloat("_Glossiness", .68f); if (brass.HasProperty("_Smoothness")) brass.SetFloat("_Smoothness", .68f);
             b.sharedMaterial = brass; b.shadowCastingMode = ShadowCastingMode.On; bell = b.transform; bellRest = bell.localRotation;
-            if (!bellClip)
-            {
-                const int rate = 44100; int count = (int)(rate * 1.2f); var data = new float[count];
-                float[] ratio = { 1f, 2.76f, 5.40f, 8.93f }, level = { .50f, .24f, .12f, .05f }, fade = { 3.0f, 4.6f, 7.5f, 11f };
-                for (int i = 0; i < count; i++)
-                {
-                    float s = 0, time = i / (float)rate;
-                    for (int j = 0; j < ratio.Length; j++) s += level[j] * Mathf.Exp(-fade[j] * time) * Mathf.Sin(2 * Mathf.PI * 1396.9f * ratio[j] * time);
-                    data[i] = s * Mathf.Clamp01(time * 800f) * .8f;
-                }
-                bellClip = AudioClip.Create("Stall hand bell", count, 1, rate, false); bellClip.SetData(data, 0);
-            }
+            if (!bellClip) bellClip = EventFoley.Effect("handbell");
             ding = b.gameObject.AddComponent<AudioSource>(); ding.playOnAwake = false; ding.clip = bellClip; FestiveItemArt.ConfigureSound(ding); ding.volume = .55f; ding.maxDistance = 16;
             var shader = new[] { "Sprites/Default", "Particles/Standard Unlit" }.Select(Shader.Find).FirstOrDefault(sh => sh && sh.isSupported);
             if (!shader) return;
@@ -394,7 +382,6 @@ namespace StarlightCabaret
         void Update()
         {
             float t = Time.time, n = Mathf.PerlinNoise(t * 3.1f, seed), quick = Mathf.Sin(t * 13.7f + seed) * .5f + .5f;
-            if (wick && bodyDraw && wick.enabled != bodyDraw.enabled) wick.enabled = bodyDraw.enabled;
             if (Time.unscaledTime >= nextSale) Sales();
             if (Time.unscaledTime >= nextBoardCheck) UpdateBoard();
             flare = Mathf.Max(0, flare - Time.deltaTime * 1.6f);

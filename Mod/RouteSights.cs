@@ -181,7 +181,7 @@ namespace StarlightCabaret
             }
             ding = Voice(transform, Vector3.zero, 4, 45, .5f);
             hand = Voice(transform, Vector3.zero, 2, 25, .7f); coinClip = Clip("route-coin-reward"); cordClip = Clip("route-cord-pull"); mailClip = Clip("route-mail-grab");
-            dingClip = BellClip(); owned.Add(dingClip);
+            dingClip = EventFoley.Effect("board",owned);
             var shedGo = new GameObject("Route snow shed echo"); shedGo.transform.SetParent(transform, false); shedGo.transform.localPosition = track.At((ShedFrom + ShedTo) / 2);
             shed = shedGo.AddComponent<AudioReverbZone>(); shed.reverbPreset = AudioReverbPreset.StoneCorridor; shed.minDistance = 7; shed.maxDistance = 11;
             lastS = train.TravelDistance;
@@ -415,17 +415,7 @@ namespace StarlightCabaret
             var go = new GameObject("Route voice"); go.transform.SetParent(parent, false); go.transform.localPosition = at;
             var a = go.AddComponent<AudioSource>(); a.playOnAwake = false; a.spatialBlend = 1; a.rolloffMode = AudioRolloffMode.Linear; a.minDistance = near; a.maxDistance = far; a.volume = volume; return a;
         }
-        static AudioClip BellClip()
-        {
-            const int hz = 22050, n = hz * 3 / 2;
-            var x = new float[n];
-            for (int i = 0; i < n; i++)
-            {
-                float t = (float)i / hz;
-                x[i] = (.45f * Mathf.Sin(2 * Mathf.PI * 1568 * t) + .25f * Mathf.Sin(2 * Mathf.PI * 3920 * t) + .15f * Mathf.Sin(2 * Mathf.PI * 2350 * t)) * Mathf.Exp(-t * 3.2f) * Mathf.Min(1, t * 2000);
-            }
-            var clip = AudioClip.Create("Route bell", n, 1, hz, false); clip.SetData(x, 0); return clip;
-        }
+
 
         internal static int VillageShow => Read("show");
         static int Read(string key) => CabaretNetwork.Online && CabaretNetwork.Room != null && CabaretNetwork.Room.CustomProperties[P + key] is int v ? v : 0;

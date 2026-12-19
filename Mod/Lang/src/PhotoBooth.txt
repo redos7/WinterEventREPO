@@ -1,0 +1,23 @@
+= Фотобудка
+> Photo booth
+= Фотобудка • Встаньте на ковёр
+> Photo booth • Step onto the rug
+= {0}   Фотобудка • Сделать снимок
+> {0}   Photo booth • Take a photo
+= Смотрите на выход • {0}
+> Face the entrance • {0}
+= Не удалось сделать снимок
+> Could not take the photo
+= Снимок сохранён в StarlightCabaret/Photos
+> Saved in StarlightCabaret/Photos
+= {0}   Ошибка записи • Повторить
+> {0}   Save failed • Retry
+= {0}   Сохранить снимок • PNG
+> {0}   Save photo • PNG
+@ photobooth.b5d9751d
+= {0}   Сохранить PNG и отправить фото с никами на сайт
+> {0}   Save PNG and share photo with nicknames on the site
+= Фото и ники могут появиться на сайте • {0}
+> Photos and nicknames may appear on the site • {0}
+= Фотобудка • Проявляем снимок
+> Photo booth • Developing photo

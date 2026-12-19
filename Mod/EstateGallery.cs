@@ -7,21 +7,39 @@ namespace StarlightCabaret
     {
         static readonly Vector3 dial=V(-2.03f,1.53f,-7.93f);
         static readonly string[] routes={L.T("Мастерская лент"),L.T("Почтовый архив"),L.T("Билетная касса")};
-        readonly float[] strikes={-10,-10,-10};
-        int route=-1;
-        float until;
-        internal void Strike(int bell)=>strikes[bell]=Time.time;
+        internal readonly EstateCue[] Bells={new EstateCue("bell0"),new EstateCue("bell1"),new EstateCue("bell2")};
+        internal readonly EstateCue WorkshopCue=new EstateCue("workshop");
+        readonly EstateAction guide=new EstateAction("dial",3);
+        readonly int[] heardBells=new int[3];
+        int route=-1,heardGuide;
+        float guideAge=60;
 
-        // Personal wayfinding and petting never consume a shared turn.
+        void TickGallery()
+        {
+            var state=guide.State;
+            route=state[0]-1;
+            guideAge=PostRules.Age(roomTick,state[1]);
+            if(heardGuide!=state[1]){
+                heardGuide=state[1];
+                if(route>=0 && guideAge<.5f && (visitor-dial).sqrMagnitude<49)
+                    CabaretPlugin.Active?.Foley?.PlayNote(route,.22f);
+            }
+            for(int i=0;i<3;i++){
+                int start=Bells[i].Start;
+                if(heardBells[i]==start)continue;
+                heardBells[i]=start;
+                if(PostRules.Age(roomTick,start)<.55f)
+                    CabaretPlugin.Active?.Foley?.PlayNote(i,.31f);
+            }
+        }
+
         internal bool Use(Vector3 pos,bool pressed,KeyCode key,out string hint)
         {
-            if((pos-dial).sqrMagnitude<2.89f){
-                if(pressed){
-                    route=(route+1)%routes.Length;until=Time.time+45;
-                    CabaretPlugin.Active?.Foley?.PlayNote(route,.22f);
-                }
+            if(UseParlour(pos,pressed,key,out hint))return true;
+            if((pos-dial).sqrMagnitude<2.89f && pos.z< -7.5f && guide.Available){
+                if(pressed)guide.Press(1);
                 hint=key+L.T("   Показать путь   •   ")+routes[(route+1)%routes.Length];
-                if(Time.time<until)hint=L.T("По огонькам → ")+routes[route]+"     "+hint;
+                if(route>=0 && guideAge<45)hint=L.T("По огонькам → ")+routes[route]+"     "+hint;
                 return true;
             }
             if((pos-foxAt-Y*.63f).sqrMagnitude<1.7f){
@@ -90,8 +108,10 @@ namespace StarlightCabaret
                 paths[i]=Mount(root,routes[i],O,trail);Show(paths[i],false);
             }
             scenes.Add((root,t=>{
-                hand.localRotation=Quaternion.RotateTowards(hand.localRotation,Quaternion.Euler(0,0,route<0?0:90*route),Time.deltaTime*285);
-                for(int i=0;i<3;i++)Show(paths[i],i==route && t<until);
+                float turn=Mathf.SmoothStep(0,1,guideAge/.36f);
+                float angle=route<0?180:route==0?180*(1-turn):90*(route-1+turn);
+                hand.localRotation=Quaternion.Euler(0,0,angle);
+                for(int i=0;i<3;i++)Show(paths[i],i==route && guideAge<45);
             }));
         }
 
@@ -134,11 +154,9 @@ namespace StarlightCabaret
             for(int i=0;i<10;i++)Star(lace,i%2==0?Lit:Red,Arc(Tau*i/10)*.48f,.061f,4);
             var wheel=Mount(root,"Gilded turntable",Z*.11f,lace);
             var spark=Flurry(root,O,.58f,1.06f,Lit,32);
-            int previous=-1;float start=-10;
             scenes.Add((root,t=>{
-                if(previous==0 && festival==1)start=t;
-                previous=festival;
-                float f=Pulse(t-start,2);
+                float f=festival==0?0:Pulse(WorkshopCue.Age,2);
+                t=RoomSeconds;
                 wheel.localRotation=Quaternion.Euler(0,0,festival==0?0:18*t+120*f);
                 Show(spark,f>0);spark.localScale=Vector3.one*f;
                 spark.localRotation=Quaternion.Euler(0,t*120,0);
@@ -153,15 +171,6 @@ namespace StarlightCabaret
                 Rod(frame,Gold,V(i*1.56f,0,0),V(i*1.56f,.58f,.53f),.037f);
                 Lantern(frame,V(i*1.56f,.091f,0),.316f);
                 Rod(frame,Gold,V(i*1.56f,-2.29f,0),V(i*1.56f,-2.05f,0),.196f,.136f);
-            }
-            // The fire and the bell sequence share a mantelpiece.
-            for(int j=0;j<3;j++){
-                var stocking=V(2.92f+.51f*j,-.604f,-.509f);
-                Rod(frame,Gold,stocking,stocking+Z*.43f,.031f);
-                Rod(frame,Cream,stocking,stocking-Y*.079f,.107f);
-                Rod(frame,j==1?Pine:Red,stocking-Y*.079f,stocking-Y*.34f,.093f,.076f);
-                Gem(frame,j==1?Pine:Red,stocking+V(.055f,-.337f,0),.139f,.081f,.079f);
-                Gem(frame,Cream,stocking+V(.154f,-.334f,0),.063f,.073f,.073f);
             }
             Mount(root,"Bell crown",O,frame);
             var hands=new Transform[3];var rings=new Transform[3];var lights=new Transform[3];
@@ -179,12 +188,12 @@ namespace StarlightCabaret
             }
             scenes.Add((root,t=>{
                 for(int i=0;i<3;i++){
-                    float age=t-strikes[i];
+                    float age=Bells[i].Age;
                     hands[i].localRotation=Quaternion.Euler(27-34*Pulse(age,.29f)+7*Pulse(age-.29f,.34f),0,0);
                     Show(rings[i],age<.68f);
                     rings[i].localScale=Vector3.one*(.76f+Pulse(age,.68f)*.54f);
                     Show(lights[i],age<.68f || festival==(i==0?1:i==1?3:2));
-                    lights[i].localScale=Vector3.one*(.79f+.26f*Wave(t*6));
+                    lights[i].localScale=Vector3.one*(.79f+.26f*Wave(RoomPhase(6)));
                 }
             }));
         }
