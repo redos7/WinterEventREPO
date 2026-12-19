@@ -243,7 +243,7 @@
   "Mod/CabaretMenuPointer.cs": "5ecff0eb6009c683fb46dc09db5c8163d72d97b96b19c2ff1c42cef399b375fe",
   "Mod/CabaretNetwork.cs": "10ed88e88287908b658d00f5f35e33ca152bbad3455935a578847ece048d0fa6",
   "Mod/CabaretPauseMenu.cs": "c1ae63a4782b7f978b4c4aef9d1854dab53d0a31ac0d98032fe19a7eba5ee9f7",
-  "Mod/CabaretPlugin.cs": "83f34d94fb44a928f353807701b3b937af566c63b8813b26dbf98950788c6abc",
+  "Mod/CabaretPlugin.cs": "dd32bd16ed3f32c5d7478ae83d702a1204e0ed15362ba041a910d3c0adf74574",
   "Mod/CabaretSeats.cs": "e4777bca31953f398613ee33949a29df1ab615734c21aa929ed64eb33327993b",
   "Mod/CabaretServerConfig.cs": "9ae7904efdd56da246a64c3a1bc8ca7de9e1235437d0baaec96c03d79d494436",
   "Mod/CabaretServerJoin.cs": "a6f230499e08d53c5c634a384d46fefa74f20f308daea13c663e65d94ef737a9",
@@ -621,7 +621,7 @@
   "Mod/StallStock.cs": "fe918da6448892ae6bc01089e58b7afcf24fbff7250c653f938857aef93cea95",
   "Mod/Starfall.cs": "59c8ace46d1fe5c29c79131c46dddbfd27c58298e8ebc39bfe02d165ef15e2a2",
   "Mod/StarfallSleigh.cs": "6e69b82c1bc280f24627d9c56f26be6e3d9e7ddeb4291bcac5ca06b51266d76b",
-  "Mod/StarlightCabaret.csproj": "a2270c9dcaea2bfa2377821302212615faa17786440e8fa0d1774c53bc10b7b3",
+  "Mod/StarlightCabaret.csproj": "bb48d5af59af1b9df8ca2a6afc9659388e73a1ccedf4277885c24ab48e8ffb64",
   "Mod/StaticGltf.cs": "2779509dee62e899d666c935ca933f8e731e532268b33bc1a27947e21f204357",
   "Mod/StockRoomMute.cs": "14d035a0fd4c78469f2665aeffcfc3ab466a211db6db8086c5d7d2d782cb3f37",
   "Mod/TrackLength.cs": "83209c4987aff43fe65806fceebd82bf52d3ad36fbfdbc84771141aabff7b78d",
@@ -694,5 +694,5 @@
   "Players/Christmas/VinylDJ.glb": "7fb54bdffe3e7934a6bfca82d4728316427afbfc24cd581efd2f64fcc81b2fca",
   "Players/Christmas/Yelena.glb": "54494302892fdf4da6ea80f987a2fc27ba0433e137bdf890171a2ef28062c9fc",
   "Server/data/snow_roofs.json": "abb7b395bbb281e1266f5c89b0415d5088e8c028d1040ddf8cc3b2555ef7c81f",
-  "ci/plugin/StarlightCabaret.dll": "eb159879cb79f9b4e7648ef4ea610ed483d245c73345d43292c6edfaaaa31492"
+  "ci/plugin/StarlightCabaret.dll": "25b81432448879953131fe9d8ee6b4591cf1150d5f2f54b583066f8b8cf2d08e"
 }
