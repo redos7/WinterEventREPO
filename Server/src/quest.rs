@@ -473,6 +473,15 @@ pub enum QuestCommand {
     },
     /// (2.30, players_kick.rs) Any player's own round trip in ms; not a host command (checked before the host test).
     Ping { ms: u32 },
+    /// (2.31, score_ledger.rs) Ask for older lines of the score ledger, newest first, before seq `before` (0: from the
+    /// newest), of the player named `name` (empty: everybody; a guest gets only their own). Not a host command. A world
+    /// without it refuses the unknown command; clients send it only when the snapshot has `ledger`.
+    Ledger {
+        #[serde(default)]
+        before: u64,
+        #[serde(default)]
+        name: String,
+    },
     /// How hard the rooms started from now on are (a running room keeps its own).
     Difficulty { level: Difficulty },
     /// The snow fight (2.25), 0 off .. 3 wild, as `Action::SnowFight`; here too because the Luxon adapter forwards
@@ -1019,6 +1028,10 @@ impl Room {
         if let QuestCommand::Ping { ms } = command {
             return self.ping_report(actor, ms);
         }
+        // (2.31) The score ledger's older lines: the host anybody's, a guest only their own (score_ledger.rs).
+        if let QuestCommand::Ledger { before, name } = command {
+            return self.ledger_request(actor, before, name);
+        }
         // (2.31) Karaoke: guests ask, vote and react too; its own permissions (karaoke.rs).
         let command = match command { QuestCommand::Karaoke { k } => return self.karaoke_command(actor, k), c => c };
         if self.players.get(&actor).ok_or("not_joined")?.role.kind != StageRole::Host {
@@ -1237,9 +1250,17 @@ impl Room {
             QuestCommand::HuntHint => {
                 self.quest.hunt.as_mut().filter(|h| h.over == 0).ok_or("hunt_idle")?.hint = true;
             }
-            QuestCommand::Score { actor: who, delta } => self.quest_score(who, |was| was + delta, (-9999..=9999).contains(&delta))?,
-            QuestCommand::ScoreSet { actor: who, points } => self.quest_score(who, |_| points, (0..=9999).contains(&points))?,
+            QuestCommand::Score { actor: who, delta } => {
+                let by = self.host_name(actor);
+                self.quest_score(who, |was| was + delta, (-9999..=9999).contains(&delta), PointSource::new("host", format!("{delta:+}"), by))?
+            }
+            QuestCommand::ScoreSet { actor: who, points } => {
+                let by = self.host_name(actor);
+                self.quest_score(who, |_| points, (0..=9999).contains(&points), PointSource::new("host", format!("={points}"), by))?
+            }
             QuestCommand::ScoresReset { records } => {
+                let by = self.host_name(actor);
+                self.ledger_reset(if records { "scores_records" } else { "scores" }, by);
                 self.quest.scores.clear();
                 // And the points of people who are away (they would bring them back on return).
                 // Spent tokens too, as for people here (their whole line goes), so nobody comes back owing the stall.
@@ -1285,6 +1306,7 @@ impl Room {
             }
             QuestCommand::Remove { actor: who, reason } => self.kick(actor, who, &reason)?,
             QuestCommand::Ping { ms } => return self.ping_report(actor, ms),
+            QuestCommand::Ledger { before, name } => return self.ledger_request(actor, before, name),
             QuestCommand::Difficulty { level } => {
                 self.quest_def()?;
                 self.quest.difficulty = level;
@@ -1585,24 +1607,19 @@ impl Room {
         need
     }
     /// The host's hand on one player's points (here, or away with points on the board): never under 0.
-    fn quest_score(&mut self, who: i32, to: impl Fn(i32) -> i32, valid: bool) -> Result<()> {
+    /// (2.31) Booked in the score ledger with the host's name (score_ledger.rs).
+    fn quest_score(&mut self, who: i32, to: impl Fn(i32) -> i32, valid: bool, source: PointSource) -> Result<()> {
         if !valid {
             return Err("invalid_score".into());
         }
-        let name = self.players.get(&who).map(|p| p.name.clone());
-        let entry = match (self.quest.scores.get_mut(&who), name) {
-            (Some(entry), _) => entry,
-            (None, Some(name)) => self.quest.scores.entry(who).or_insert(Score { name, ..Default::default() }),
-            (None, None) => return Err("not_joined".into()),
-        };
-        entry.points = to(entry.points).clamp(0, 9999);
-        Ok(())
+        self.points_book(who, |was| to(was).clamp(0, 9999), source).map(|_| ())
     }
-    fn quest_award(&mut self, actor: i32, points: i32, find: bool) {
-        let Some(name) = self.players.get(&actor).map(|p| p.name.clone()) else { return };
+    fn quest_award(&mut self, actor: i32, points: i32, find: bool, source: PointSource) {
+        if !self.players.contains_key(&actor) {
+            return;
+        }
+        let _ = self.points_book(actor, |was| (was + points).clamp(-9999, 9999), source);
         let entry = self.quest.scores.entry(actor).or_default();
-        entry.name = name;
-        entry.points = (entry.points + points).clamp(-9999, 9999);
         if find {
             entry.finds += 1;
         } else {
@@ -1646,7 +1663,7 @@ impl Room {
         if hunt.items.iter().all(|i| i.found != 0) {
             hunt.over = tick;
         }
-        self.quest_award(actor, HUNT_POINTS, true);
+        self.quest_award(actor, HUNT_POINTS, true, PointSource::new("hunt", "", ""));
         Ok(())
     }
     /// Coins on the grounds: one at a time, every five to ten minutes, to whoever walks over it first.
