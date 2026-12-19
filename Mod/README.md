@@ -2,6 +2,54 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.31.0: вход без списка комнат, история очков, эффекты караоке, следы по походке — обновиться рекомендуется
+
+**Обновиться рекомендуется** (не обязательно). Клиенты 2.30.x на сервере 2.31.0 работают, но нового не увидят: у них
+нет истории очков, остаётся старый список комнат, нет эффектов караоке и новых следов, а под крышей подсказка «слепить
+снежок» у них видна, но сервер откажет. Клиент 2.31.0 на старом сервере прячет кнопки истории очков и работает как
+раньше. Замените DLL — адрес сервера в cfg сохраняется.
+
+**Что нового.**
+- **Без списка комнат:** «Сервер событий» подключается и сразу входит в зал — в комнату из `[Native server] Room`, если
+  она открыта и в ней есть места, иначе в первую открытую комнату с местами. Окно в стиле мода: «Подключаемся…» →
+  «Входим в зал…» с кнопкой «Отмена»; если войти нельзя, там же причина («Сервер не отвечает», «Мест нет — попробуйте
+  позже», другая версия) и «Повторить». Комната с паролем сразу спрашивает пароль. Выключенный сервер теперь
+  отвечает «Сервер не отвечает» за ~20 с вместо вечной «Загрузки списка комнат…». **Если на сервере несколько
+  открытых комнат**, клиент войдёт в первую; чтобы отправить игроков в другую — закройте лишние в панели или задайте
+  Room в cfg.
+- **История очков:** каждое начисление и снятие очков записывается с причиной — пройдена комната, находка, итог
+  караоке, ± от ведущего, сбросы. У ведущего: «Очки» → «История очков» (новые сверху, фильтры по источнику, команде и
+  игроку; клик по игроку — его история). У игрока: Esc → «Мои очки» (только свои). В панели администратора — таблица
+  и «Скачать CSV». Сервер хранит историю в отдельном файле рядом с сохранением, само сохранение не меняется.
+- **Караоке-шоу:** ноты едут лентой, голос — золотой след, серии, оценка каждой строки, отсчёт «3-2-1 Поём!» и «Браво!»;
+  на полосе в зале слоги закрашиваются в такт; зал уходит в караоке-свет с прожектором на поющем; аплодисменты,
+  конфетти по счёту, фанфары на новый рекорд вечера; оживлённые карточки оценки и итога; у ведущего — уровень микрофона
+  и прогресс строк. Настройка `[Karaoke] Effects = full | reduced | off` (reduced — без прыжков и пролётов, треть
+  частиц; off — вид 2.30).
+- **Следы по походке:** бег, присед, прыжок и приземление (с брызгами после высокого падения), ползком — борозды от
+  колен, отпечаток тела после падения, полоса заноса на краю льда. **Под крышами снега нет:** ни следов, ни снежков,
+  ни комьев под навесами, карнизами, у станции, домика, теплицы, вагона и под мостами — сервер тоже отказывает.
+- **Исправление сервера:** игрока могло выбросить из тонкой доски (спинки стула) быстрее бега (только на Linux).
+
+**Известное / не проверено.** Геймпад в окне входа; тексты «сервер не найден» и «зал ещё не открыт» на стенде не
+показывались; чужое ползание глазами второго человека; эффекты караоке с настоящим микрофоном и вторым живым певцом.
+
+**What's new (English) — update recommended.** 2.30.x clients keep working on a 2.31.0 server but miss the new parts
+(no score history, the old room list, no karaoke effects, the old footprints; under a roof their «make a snowball» prompt
+shows but the server refuses it); a 2.31.0 client on an older server hides the score-history controls. No room list:
+«Event Server» connects and walks into the hall — the cfg's Room if it is open and has places, else the first open room
+with places — in a small window with Cancel, and says why it cannot get in (not answering, full, wrong version) with
+Retry; a password room asks for the password at once; a parked server answers «not answering» within ~20 s. On a server
+with several open rooms the client joins the first one: close the others in the panel or set Room in the cfg. Score
+history: every point given or taken with its source (room, find, karaoke, host, resets) — host desk «Points» → «Score
+history» with filters, Esc → «My points» for players, a table and CSV in the admin panel; kept in a side file next to the
+save, the save itself is unchanged. Karaoke show effects (note lane, gold voice trail, line ratings, syllable wipe in the
+hall, follow spot, confetti, fanfare on a new best) with the option `[Karaoke] Effects = full | reduced | off`.
+Footprints by gait (sprint, crouch, jump, landing splash, crawl, tumble, skid) and no snow under roofs (no marks, no
+snowballs or lumps; the server refuses them too). Server fix: a body on foot is no longer thrown out of a thin board
+faster than it can run (Linux). Known: gamepad in the join window, «server not found» / «hall not open yet» texts and a
+second human seeing another's crawl not verified.
+
 ## 2.30.3: новый вид караоке, переезд для саней, видео через прокси по источнику для хостов — обновиться рекомендуется
 
 **Обновиться рекомендуется** (не обязательно). Это изменения только в клиенте: сервер и протокол те же, клиенты 2.30.x
