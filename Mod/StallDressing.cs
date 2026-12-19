@@ -47,7 +47,7 @@ namespace StarlightCabaret
         readonly TMPro.TextMeshPro[] tags = new TMPro.TextMeshPro[4];
         readonly int[] tagPrices = new int[4];
         readonly Transform[] icicles = new Transform[4]; readonly float[] icicleGone = { -1, -1, -1, -1 }; Vector3[] icicleScale = new Vector3[4];
-        Vector3 samovarLid; Transform steamFx; Vector3 wind; float nextGlint, nextClaim, nextCull, seed, lastSaleAt = -1000; bool culled, firstSale = true;
+        Vector3 samovarLid; ParticleSystem steamFx; float nextGlint, nextClaim, nextCull, seed, lastSaleAt = -1000; bool culled, firstSale = true;
         Vector3[] propLast = new Vector3[0], propVelocity = new Vector3[0]; bool[] propNear = new bool[0];
         readonly Dictionary<int, (Vector3 at, Vector3 velocity, bool near, float peak, bool spent)> walkers = new Dictionary<int, (Vector3, Vector3, bool, float, bool)>();
         readonly Transform[,] wobbling = new Transform[2, 4]; readonly Quaternion[,] wobbleRest = new Quaternion[2, 4]; float wobble, wobbleAt;
@@ -107,7 +107,8 @@ namespace StarlightCabaret
             }
             foreach (var name in new[] { "phys_bell", "phys_mug", "phys_cocoa", "phys_log" }) { var m = KitNodes.Mesh(source, name); if (m) { owned.Add(m); models[name] = m; } }
             samovarLid = KitNodes.At(source, "samovar_lid") ?? new Vector3(-.98f, 1.25f, -.80f);
-            steamFx = transform.Find("Samovar steam");
+            steamFx = transform.Find("Samovar steam")?.GetComponent<ParticleSystem>();
+            if (steamFx) { var force = steamFx.forceOverLifetime; force.enabled = true; force.space = ParticleSystemSimulationSpace.World; }
             Chime(); Icicles(); Sounds(); Effects(star); Spill(); Windows(); Tags();
             RefreshTags();
             SnowBurst.Struck += OnBurst;
@@ -410,7 +411,7 @@ namespace StarlightCabaret
             if (lid)
             {
                 if (Sound(lidClip, transform.TransformPoint(samovarLid), .7f)) Count("samovar lid");
-                if (steamFx && steamFx.GetComponent<ParticleSystem>() is ParticleSystem steam) steam.Emit(10);
+                if (steamFx) steamFx.Emit(10);
             }
             for (int g = 0; g < 4; g++)
             {
@@ -492,11 +493,19 @@ namespace StarlightCabaret
             float t = Time.time, dt = Mathf.Min(Time.deltaTime, .05f);
             if (Time.unscaledTime >= nextClaim) Claim();
             if (Time.unscaledTime >= nextCull) Cull();
-            // a slow wind with gusts, the same shape on every client (time-seeded noise, not synchronised: weather, not a cause)
-            float gust = Mathf.PerlinNoise(t * .07f, 3.1f); wind = new Vector3(Mathf.PerlinNoise(t * .05f, 1.3f) - .45f, 0, Mathf.PerlinNoise(t * .05f, 7.7f) - .5f) * (.4f + 1.4f * gust * gust);
+            // The canopy softens the same gust that lifts snow off the banks.
+            var weather = Grounds.Wind;
+            float gust = weather.Gust;
+            var wind = weather.World * .55f;
             var windLocal = transform.InverseTransformDirection(wind);
-            if (!culled) foreach (var s in swings) s.Step(dt, new Vector2(windLocal.z, -windLocal.x) * (s == chime ? 9f : 3f) + new Vector2(Mathf.PerlinNoise(t * .9f, s.Pace) - .5f, Mathf.PerlinNoise(t * .9f, s.Pace + 4) - .5f) * (s == chime ? 14f : 4f) * gust);
-            if (steamFx && steamFx.GetComponent<ParticleSystem>() is ParticleSystem steam) { var force = steam.forceOverLifetime; force.enabled = true; force.space = ParticleSystemSimulationSpace.World; force.x = wind.x * .35f; force.z = wind.z * .35f; force.y = 0; }
+            // The pivots hang down, so a positive rotation around Z swings the tip toward +X.
+            var push = new Vector2(-windLocal.z, windLocal.x);
+            if (!culled) foreach (var s in swings)
+            {
+                var flutter = new Vector2(Mathf.PerlinNoise(t * .9f, s.Pace) - .5f, Mathf.PerlinNoise(t * .9f, s.Pace + 4) - .5f);
+                s.Step(dt, push * (s == chime ? 9f : 3f) + flutter * (s == chime ? 14f : 4f) * gust);
+            }
+            if (steamFx) { var force = steamFx.forceOverLifetime; force.x = wind.x * .35f; force.z = wind.z * .35f; }
             Bell(dt); Props(dt); People(); Cat(t, dt); Wobble(t); Ice(t);
             if (chime != null && gust > .93f && Time.time - lastChimeGust > 40f) { lastChimeGust = Time.time; if (Sound(chimeClip, chime.T.position, .22f)) { Count("chime wind"); cat?.Notice(chime.T.position); } }
         }

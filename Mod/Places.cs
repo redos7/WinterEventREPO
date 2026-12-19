@@ -294,9 +294,7 @@ namespace StarlightCabaret
             var fade = puffs.colorOverLifetime; fade.enabled = true; var g = new Gradient();
             g.SetKeys(new[] { new GradientColorKey(new Color(1f, .8f, .6f), 0), new GradientColorKey(Color.white, .25f), new GradientColorKey(Color.white, 1) },
                 new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, .12f), new GradientAlphaKey(.55f, .55f), new GradientAlphaKey(0, 1) }); fade.color = g;
-            // The wind takes it toward the south-east, as it lays the drifts.
             var wind = puffs.velocityOverLifetime; wind.enabled = true; wind.space = ParticleSystemSimulationSpace.World;
-            wind.x = new ParticleSystem.MinMaxCurve(.25f, .45f); wind.y = new ParticleSystem.MinMaxCurve(0, 0); wind.z = new ParticleSystem.MinMaxCurve(-.25f, -.1f);
             var drift = puffs.noise; drift.enabled = true; drift.strength = .25f; drift.frequency = .35f; drift.scrollSpeed = .2f;
             var paint = new Material(shader) { name = "Place smoke", mainTexture = Soft() }; owned.Add(paint);
             if (paint.HasProperty("_TintColor")) paint.SetColor("_TintColor", new Color(.5f, .5f, .5f, .5f));
@@ -668,6 +666,12 @@ namespace StarlightCabaret
                 float far = eye ? Vector3.Distance(eye.position, transform.TransformPoint(site.Centre)) : 0;
                 bool near = far < 45; if (near != site.Near) { site.Near = near; foreach (var d in site.Detail) if (d) d.SetActive(near); }
                 if (near && site.IcicleMesh) Icicles(site, t);
+                if (site.Smoke)
+                {
+                    var breeze = Snowfall.WindAt(site.Smoke.transform.position) * .75f;
+                    var drift = site.Smoke.velocityOverLifetime;
+                    drift.x = breeze.x; drift.y = 0; drift.z = breeze.z;
+                }
                 // The bell rings for everybody on the estate, near or far.
                 if (site.Bell) SwingBell(site, Mathf.Max(Time.deltaTime, .001f));
                 // The fire wavers; so does the light it lets out.

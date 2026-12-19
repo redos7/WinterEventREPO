@@ -10,11 +10,11 @@ namespace StarlightCabaret
     // the caps wear ("Ice blue", "Fresh snow", "Snow") are given the Snow shader of Mod/SnowShaders (Authoring/SnowShaders):
     // wind ripples, glints that twinkle as one walks, light soaking in, a rim on crests, darker trodden snow and soft
     // contact shade from the map's snow mask (Mod/Grounds/snowmask.png, Authoring/snow_grounds.py). The paints keep
-    // their names, colours and glow, so whatever looks them up by name still finds them; off Windows/D3D11 (or with
-    // no bundle) nothing changes.
+    // their names, colours and glow. Without the bundle the ground keeps its paints and only powder uses a fallback.
     internal static class SnowSurface
     {
         static bool attempted, struck; static Shader snow, spindrift; static Texture2D ripples, mask;
+        static Material drift; // also used by ShedFx's persistent powder system
         internal static bool Ready => snow;
         internal static Shader Spindrift => spindrift;
         internal static int Painted { get; private set; }
@@ -26,7 +26,7 @@ namespace StarlightCabaret
         // the shader they had, and the caps, icicles and spindrift are hidden.
         internal static void Toggle(bool on)
         {
-            if (!snow || on == On) return; On = on;
+            if (on == On) return; On = on;
             foreach (var (paint, was, _) in swapped) if (paint) paint.shader = on ? snow : was;
             foreach (var go in Extras) if (go) go.SetActive(on);
         }
@@ -56,9 +56,23 @@ namespace StarlightCabaret
         }
 
         // `rect`: the mask's x0, z0, x1, z1 in the grounds' frame; `plain`: the plain's height there; `wind`: where it blows to.
-        internal static void Apply(Transform grounds, Material[] paints, Vector4 rect, float plain, Vector2 wind, Vector3[] crests)
+        internal static void Apply(Transform grounds, Material[] paints, Vector4 rect, float plain, Vector2 wind, Vector3[] crests, List<UnityEngine.Object> owned)
         {
             if (!attempted) Load();
+            Extras.Clear();
+            if (!drift && spindrift) drift = new Material(spindrift) { name = "Spindrift" };
+            if (crests != null && crests.Length > 0)
+            {
+                // Ground shading needs the bundle. Blowing powder can also use a soft sprite.
+                var paint = drift;
+                if (!paint && Shader.Find("Sprites/Default") is Shader sprite && sprite.isSupported)
+                    paint = QuestKit.Particles(new Color(.80f, .88f, 1f, .32f), owned);
+                if (paint)
+                {
+                    var go = new GameObject("Spindrift"); go.transform.SetParent(grounds, false);
+                    go.AddComponent<Spindrift>().Bind(crests, paint); Extras.Add(go);
+                }
+            }
             if (!snow) return;
             try
             {
@@ -77,19 +91,12 @@ namespace StarlightCabaret
                 Shader.SetGlobalVector("_SnowWind", new Vector4(wind.x, wind.y, 0, 0));
                 Shader.SetGlobalVector("_SnowLevel", new Vector4(plain, 1.6f, 0, 0));
                 Follow(grounds);
-                Extras.Clear();
                 Material capPaint = null, boughPaint = null;
                 foreach (var paint in paints) { if (paint && paint.name == "Fresh snow") capPaint = paint; if (paint && paint.name == "Frost tips") boughPaint = paint; }
-                Material drift = spindrift ? new Material(spindrift) { name = "Spindrift" } : null;
                 ShedFx.Bind(capPaint, drift, boughPaint);
                 if (!struck) { struck = true; SnowBurst.Struck += ShedFx.Hit; }
                 foreach (Transform child in grounds) if (child.name == "Grounds snow caps" || child.name == "Grounds icicles" || child.name == "Grounds eave snow") { Extras.Add(child.gameObject); child.gameObject.AddComponent<SnowShedding>(); }
                 var warm = new GameObject("Warm light on snow"); warm.transform.SetParent(grounds, false); warm.AddComponent<WarmLights>(); Extras.Add(warm);
-                if (spindrift && crests != null && crests.Length > 0)
-                {
-                    var go = new GameObject("Spindrift"); go.transform.SetParent(grounds, false);
-                    go.AddComponent<Spindrift>().Bind(crests, drift); Extras.Add(go);
-                }
                 foreach (var paint in paints)
                 {
                     if (!paint || paint.shader == snow) continue;
@@ -205,10 +212,14 @@ namespace StarlightCabaret
 
     // Spindrift (2.25 drifts-b): fine snow the wind lifts off the crests of the drifts and streams downwind, in gusts,
     // only from crests near the camera (the generator lists the crests: terrain.json "crests"). One particle system,
-    // at most a few hundred wisps alive, nothing at all when the camera is indoors (MoonLight.Outdoors).
+    // at most a few hundred wisps alive. Sample the roof plan at the eye and along each wisp's path.
     internal sealed class Spindrift : MonoBehaviour
     {
-        Vector3[] crests; ParticleSystem system; float next; readonly System.Collections.Generic.List<int> near = new System.Collections.Generic.List<int>();
+        Vector3[] crests; ParticleSystem system;
+        float next, carry;
+        readonly List<Vector3> near = new List<Vector3>();
+        readonly System.Random random = new System.Random(1226);
+        float Range(float lo, float hi) => lo + (hi - lo) * (float)random.NextDouble();
         internal static int Emitted { get; private set; }
         internal static float Gust = -1;       // >= 0: the gusts held at that (the probe's spindrift strips)
         internal void Bind(Vector3[] at, Material paint)
@@ -216,42 +227,90 @@ namespace StarlightCabaret
             crests = at;
             system = gameObject.AddComponent<ParticleSystem>(); system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = system.main; main.loop = true; main.playOnAwake = true; main.maxParticles = 560; main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.startLifetime = 1.6f; main.startSpeed = 0; main.startSize = .3f; main.gravityModifier = .02f; main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            main.startLifetime = 1.6f; main.startSpeed = 0; main.startSize = .3f; main.gravityModifier = .032f; main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
             var emission = system.emission; emission.enabled = false;
             var shape = system.shape; shape.enabled = false;
             var fade = system.colorOverLifetime; fade.enabled = true;
             var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(.55f, .2f), new GradientAlphaKey(.35f, .6f), new GradientAlphaKey(0, 1) });
             fade.color = g;
             var grow = system.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, .6f, 1, 1.8f));
-            var noise = system.noise; noise.enabled = true; noise.strength = .35f; noise.frequency = .8f; noise.scrollSpeed = .6f; noise.quality = ParticleSystemNoiseQuality.Low;
-            var r = GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = paint; r.renderMode = ParticleSystemRenderMode.Stretch; r.lengthScale = 2.8f; r.velocityScale = .12f;
+            var noise = system.noise; noise.enabled = true; noise.strength = .16f; noise.frequency = .8f; noise.scrollSpeed = .6f; noise.quality = ParticleSystemNoiseQuality.Low;
+            var r = GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = paint; r.renderMode = ParticleSystemRenderMode.Stretch; r.lengthScale = 3.2f; r.velocityScale = .16f;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; r.sortingFudge = 2;
             if (gameObject.activeInHierarchy) system.Play();
         }
+        void Clear()
+        {
+            if (next == 0) return;
+            carry = next = 0;
+            near.Clear();
+            if (system) system.Clear(false);
+        }
+        void OnDisable() => Clear();
+
         void Update()
         {
-            var cam = Camera.main; if (!cam || crests == null || Time.time < next) return;
-            next = Time.time + .12f;
-            if (MoonLight.Outdoors < .5f) return;
-            var wind = Snowfall.Wind(Time.time, out float gust);
-            if (gust < .05f) return;
-            var eye = transform.InverseTransformPoint(cam.transform.position); var ahead = transform.InverseTransformDirection(cam.transform.forward);
-            near.Clear();
-            for (int i = 0; i < crests.Length; i++)
+            var cam = Camera.main;
+            if (!system || !Snowfall.Ready || !Grounds.HasSky(cam)) { Clear(); return; }
+            var eye = transform.InverseTransformPoint(cam.transform.position);
+            if (Snowfall.TopAt(eye.x, eye.z) >= eye.y) { Clear(); return; }
+            var wind = Grounds.Wind;
+            if (wind.Gust < .05f) { carry = 0; return; }
+            if (Time.time >= next)
             {
-                var d = crests[i] - eye; float m = d.x * d.x + d.z * d.z;
-                if (m < 22f * 22f && (m < 9f || Vector3.Dot(d, ahead) > 0)) near.Add(i);
+                next = Time.time + .12f;
+                var ahead = transform.InverseTransformDirection(cam.transform.forward);
+                near.Clear();
+                foreach (var crest in crests)
+                {
+                    var d = crest - eye;
+                    if (d.sqrMagnitude < 22f * 22f && (d.sqrMagnitude < 9f || Vector3.Dot(d, ahead) > 0))
+                        near.Add(crest);
+                }
             }
             if (near.Count == 0) return;
-            var world = transform.TransformDirection(wind);
-            int count = Mathf.Min(9, Mathf.CeilToInt(near.Count * .06f * gust) + 1);
-            for (int k = 0; k < count; k++)
+            // Fractional groups per second. No minimum burst in a lull or catch-up after a hitch.
+            carry += Mathf.Min(Time.deltaTime, .12f) * Mathf.Min(60, near.Count * .9f) * wind.Gust;
+            while (carry >= 1)
             {
-                var at = crests[near[UnityEngine.Random.Range(0, near.Count)]];
-                var p = transform.TransformPoint(at + new Vector3(UnityEngine.Random.Range(-.35f, .35f), .03f, UnityEngine.Random.Range(-.35f, .35f)));
-                float speed = UnityEngine.Random.Range(1.2f, 3.2f) * (.6f + gust);
-                var e = new ParticleSystem.EmitParams { position = p, velocity = world * speed + Vector3.up * UnityEngine.Random.Range(.05f, .35f), startSize = UnityEngine.Random.Range(.22f, .5f), startLifetime = UnityEngine.Random.Range(1.1f, 2.2f), startColor = new Color(1, 1, 1, UnityEngine.Random.Range(.5f, .9f)) };
-                system.Emit(e, UnityEngine.Random.Range(2, 5)); Emitted++;
+                carry--;
+                // Favour the foreground without spending more particles on crowded banks.
+                var a = near[random.Next(near.Count)];
+                var b = near[random.Next(near.Count)];
+                Lift((a - eye).sqrMagnitude < (b - eye).sqrMagnitude ? a : b, wind);
+            }
+        }
+
+        void Lift(Vector3 crest, EstateWind wind)
+        {
+            var along = wind.Direction;
+            var across = Vector3.Cross(Vector3.up, along);
+            float speed = Range(1.8f, 3f) * (.55f + wind.Gust);
+            // A leading curl lifts clear of the ridge, trailing smaller grains in its wake.
+            for (int i = 0; i < 3; i++)
+            {
+                var start = crest + across * Range(-.32f, .32f) + along * Range(-.16f, .16f);
+                start.y += Range(.05f, .14f);
+                float run = speed * (1 - .12f * i);
+                float life = Range(1.15f, 2.05f);
+                // Stop short of a wall or canopy, allowing for the relief of the snow itself.
+                for (float d = 0; d < run * life; d += .35f)
+                {
+                    var p = start + along * d;
+                    if (Snowfall.TopAt(p.x, p.z) <= start.y + .38f) continue;
+                    life = (d - .35f) / run;
+                    break;
+                }
+                if (life < .45f) continue;
+                var e = new ParticleSystem.EmitParams {
+                    position = transform.TransformPoint(start),
+                    velocity = transform.TransformDirection(along * run + Vector3.up * Range(.23f, .49f)),
+                    startSize = Range(.37f, .60f) * (1 - .22f * i), startLifetime = life,
+                    startColor = new Color(.9f, .94f, 1, Range(.7f, 1f) * (.5f + .5f * wind.Gust))
+                };
+                system.Emit(e, 1);
+                Emitted++;
             }
         }
     }

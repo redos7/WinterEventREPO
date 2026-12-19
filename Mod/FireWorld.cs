@@ -171,8 +171,8 @@ namespace StarlightCabaret
             if (!hallDone && hall) BindHall();
             if (!groundsDone && t > nextLook) { nextLook = t + 2; BindGrounds(); }
             if (!wingDone && QuestWing.Instance && QuestWing.Instance.Ready) BindWing();
-            float wind = .22f + .84f * FireTime.Noise(FireTime.Seconds, .63, 31.31f);
-            foreach (var s in sources) if (s.Fx && s.Outdoor) s.Fx.Wind = new Vector3(.94f, 0, .34f) * (wind * 1.4f);
+            var wind = Grounds.Wind.World;
+            foreach (var s in sources) if (s.Fx && s.Outdoor) s.Fx.Wind = wind;
             if (candles != null && PlayerController.instance && PlayerController.instance.rb)
             {
                 // Air pushed by somebody walking past a table candle: the nearest wick within a metre leans.
