@@ -57,7 +57,7 @@ namespace StarlightCabaret
                     YarnHit=bat || caught;
                     if (Passed(.367f) || bat) Play?.Invoke(Sound.Brush,.23f);
                     if (caught) Play?.Invoke(Sound.Charm,.24f);
-                    if (Passed(3.66f)) Play?.Invoke(Sound.Brush,.17f);
+                    if (Passed(StallCatReaction.Release)) Play?.Invoke(Sound.Brush,.17f);
                 }
                 Heart=(stroke && reaction.Event==StallCatReaction.Kind.Stroke && Passed(.39f))
                     || (reaction.Event==StallCatReaction.Kind.Nuzzle && Passed(.42f));
