@@ -12,7 +12,7 @@ if quest_path.exists():
  quest=json.loads(quest_path.read_text());base=len(props)
  props=props+json.loads((pathlib.Path(__file__).parent/'data/quest_props.json').read_text())
  for room in quest['rooms']:room['props']=[base+i for i in room['props']]
-def collision_mesh(doc,binary,node,omit=()):
+def collision_mesh(doc,binary,node,omit=(),cut=None):
  """Mirror the triangles the venue loader gives Unity after its terrain cuts."""
  name=node['name']
  def accessor(index):
@@ -22,7 +22,7 @@ def collision_mesh(doc,binary,node,omit=()):
   return [struct.unpack_from('<'+fmt*components,binary,offset+i*stride) for i in range(a['count'])]
  assert node.get('rotation',[0,0,0,1])==[0,0,0,1] and node.get('scale',[1,1,1])==[1,1,1], 'Unsupported collision transform'
  translation=node.get('translation',[0,0,0]);vertices=[];triangles=[];bases={}
- for primitive in doc['meshes'][node['mesh']]['primitives']:
+ for slot,primitive in enumerate(doc['meshes'][node['mesh']]['primitives']):
   if omit and doc['materials'][primitive['material']]['name'] in omit:continue
   assert primitive.get('mode',4)==4
   pos=primitive['attributes']['POSITION']
@@ -30,6 +30,13 @@ def collision_mesh(doc,binary,node,omit=()):
    bases[pos]=len(vertices)
    vertices += [[p[0]+translation[0],p[1]+translation[1],-p[2]-translation[2]] for p in accessor(pos)]
   indices=[i[0]+bases[pos] for i in accessor(primitive['indices'])]
+  if cut and slot==cut['slot']:
+   span=slice(cut['start'],cut['start']+cut['count'])
+   # Check the actual bar before opening the path, even if the GLB is reordered.
+   for axis in (0,2):
+    coords=[vertices[i][axis] for i in indices[span]]
+    assert abs((min(coords)+max(coords))/2-cut['center'][axis])<.01
+   del indices[span]
   triangles += [[indices[i],indices[i+2],indices[i+1]] for i in range(0,len(indices),3)]
  return dict(name=name,vertices=vertices,triangles=triangles)
 
@@ -76,7 +83,7 @@ def dress(m):
  offpath=json.loads((pathlib.Path(__file__).resolve().parents[1]/'Mod/Places/places.json').read_text())
  m['boiler']=next(site['route']['lock'] for site in offpath['places'] if site['id']=='boiler')
  cuts=offpath['cuts']
- replaced=['Canopy overhead']
+ replaced=['Canopy overhead','Trestle handrail']
  m['colliders']=[c for c in m['colliders'] if c.get('name') not in replaced]
  def subtract(rect):
   tiles=[rect]
@@ -122,9 +129,22 @@ def dress(m):
  # put a vertical wall across both ends of the walk beneath the railway.
  surfaces={'Trestle towers and windbreaks':{'Mountain'}, 'Glasswater creek and moraine':set()}
  m['meshes']=[v for v in m['meshes'] if v['name'] not in surfaces]
+ # The trail to the campfire crosses the inside rail. scenic_line.build emits
+ # one bronze beam per handrail box, in the same order. Keep both end posts.
+ rails=[c for c in doc['scenes'][0]['extras']['colliders'] if c['name']=='Trestle handrail']
+ gap,=[i for i,c in enumerate(rails) if math.hypot(c['center'][0]+3.37,c['center'][2]-16.28)<.1]
+ crossing=rails.pop(gap)
+ m['colliders'].extend(rails);added.extend(rails)
  for name,omit in surfaces.items():
   node=next(n for n in nodes if n.get('name')==name)
-  m['meshes'].append(collision_mesh(doc,glb[28+size:],node,omit))
+  cut=None
+  if name=='Trestle towers and windbreaks':
+   primitives=doc['meshes'][node['mesh']]['primitives']
+   slot,=[i for i,p in enumerate(primitives) if doc['materials'][p['material']]['name']=='Bronze']
+   count,remainder=divmod(doc['accessors'][primitives[slot]['indices']]['count'],len(rails)+1)
+   assert not remainder and count==60
+   railCut=cut=dict(mesh=node['mesh'],slot=slot,start=gap*count,count=count,center=crossing['center'])
+  m['meshes'].append(collision_mesh(doc,glb[28+size:],node,omit,cut))
  m['colliders']=[c for c in m['colliders'] if not c['name'].startswith('Fixture ')]
  for box in furniture():
   m['colliders'].append(box);added.append(box)
@@ -296,7 +316,7 @@ def dress(m):
  # buildings, the fields beyond it and the courtyard.
  m['snow']=[dict(min=[round(c['center'][0]-c['size'][0]/2,3),round(c['center'][2]-c['size'][2]/2,3)],max=[round(c['center'][0]+c['size'][0]/2,3),round(c['center'][2]+c['size'][2]/2,3)],top=round(c['center'][1]+c['size'][1]/2,3)) for c in m['colliders'] if c.get('name') in ('Inner snowfield','Outer snowfield','Courtyard floor') and not c.get('yaw')]
  out=pathlib.Path(__file__).resolve().parents[1]/'Mod/Venue/extras.json';out.parent.mkdir(exist_ok=True)
- out.write_text(json.dumps(dict(colliders=added,replaced=replaced,surface=surface,cuts=cuts,ice=m['ice'],seats=outdoor,stall=stall,snow=m['snow'],deck=edits),separators=(',',':'))+'\n')
+ out.write_text(json.dumps(dict(colliders=added,replaced=replaced,surface=surface,cuts=cuts,ice=m['ice'],seats=outdoor,stall=stall,snow=m['snow'],deck=edits,railCut=railCut),separators=(',',':'))+'\n')
  print(len(m['ice']),'sheet of ice,',len(outdoor),'seats out of doors,',len(snowmen),'snowmen on',len(m['snow']),'fields of snow')
  print(len(added),'colliders beyond the GLB:',sum(1 for c in added if c['name']=='Tree trunk'),'tree trunks,',sum(1 for c in added if c['name']=='Tree gap'),'gaps between them closed,',sum(1 for c in added if c['name'].startswith('Grounds ')) ,'on the grounds, stairwells',cuts)
 if a.props_only:
