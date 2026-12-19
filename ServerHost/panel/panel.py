@@ -141,6 +141,93 @@ def checkpoint_age():
     return None
 
 
+# ---------------------------------------------------------------- score history (2.31, the world's score ledger)
+# The world keeps every change of points with its source in a side file next to its save (world/worlds.ledger.json,
+# written with the checkpoint every few seconds; see Server/src/score_ledger.rs). Read here only, never written.
+LEDGER_KINDS = ("quest", "hunt", "karaoke", "host", "reset", "restore")
+LEDGER_FIELDS = ("seq", "at", "solved", "room", "name", "actor", "team", "delta", "total", "kind", "detail", "by")
+
+
+def ledger_file():
+    for folder in (os.environ.get("REPOMODS_WORLD_DIR"), ROOT / "world", ROOT / "runtime"):
+        if folder and (Path(folder) / "worlds.json").is_file():
+            return Path(folder) / "worlds.ledger.json"
+    return None
+
+
+_ledger_cache = {}
+
+
+def ledger_rooms():
+    """{room: [entries oldest first]} from the side file (cached by mtime); {} when there is none or it is unreadable."""
+    path = ledger_file()
+    try:
+        stat = path.stat() if path else None
+    except OSError:
+        stat = None
+    if stat is None or stat.st_size > 64 * 1024 * 1024:
+        return {}
+    key = (str(path), stat.st_mtime_ns, stat.st_size)
+    if _ledger_cache.get("key") != key:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            rooms = {str(name): [e for e in (r.get("entries") or []) if isinstance(e, dict)]
+                     for name, r in (data.get("rooms") or {}).items() if isinstance(r, dict)}
+        except (OSError, ValueError, AttributeError):
+            rooms = {}
+        _ledger_cache.update(key=key, rooms=rooms)
+    return _ledger_cache["rooms"]
+
+
+def ledger_query(query):
+    """Filtered history, newest first: room, name (exact, case-insensitive), team (number), kind, limit (<= 5000)."""
+    one = lambda k: (query.get(k) or [""])[0].strip()
+    rooms = ledger_rooms()
+    room = one("room") or (sorted(rooms)[0] if rooms else "")
+    name, kind = one("name").casefold(), one("kind")
+    digits = lambda k, d: int(one(k)) if one(k).isdigit() and len(one(k)) < 7 else d
+    team = digits("team", 0)
+    limit = max(1, min(5000, digits("limit", 500)))
+    rows = []
+    for e in reversed(rooms.get(room, [])):
+        if name and str(e.get("name", "")).casefold() != name:
+            continue
+        if kind and e.get("kind") != kind and not (kind == "reset" and e.get("kind") == "restore"):
+            continue
+        if team and int_or(e.get("team"), 0) != team:
+            continue
+        rows.append({"seq": int_or(e.get("seq")), "at": int_or(e.get("at")), "solved": int_or(e.get("solved")), "room": room,
+                     "name": clean_text(e.get("name")), "actor": int_or(e.get("actor")), "team": int_or(e.get("team")),
+                     "delta": int_or(e.get("delta")), "total": int_or(e.get("total")), "kind": clean_text(e.get("kind"), 16),
+                     "detail": clean_text(e.get("detail"), 80), "by": clean_text(e.get("by"), 64)})
+    total = len(rows)
+    names = sorted({clean_text(e.get("name")) for e in rooms.get(room, [])}, key=str.casefold)
+    return {"ok": True, "available": ledger_file() is not None and bool(rooms), "rooms": sorted(rooms), "room": room,
+            "names": names, "kinds": list(LEDGER_KINDS), "total": total, "entries": rows[:limit]}
+
+
+def csv_cell(value):
+    text = str(value)
+    # A name typed in the game must not become a formula in a spreadsheet.
+    if isinstance(value, str) and text[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        text = "'" + text
+    return text
+
+
+def ledger_csv(query):
+    import csv
+    import io
+    result = ledger_query(dict(query, limit=["5000"]))
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator="\r\n")
+    w.writerow(("seq", "time_utc", "evening_rooms_solved", "room", "player", "actor", "team", "delta", "total", "source", "detail", "by"))
+    for e in result["entries"]:
+        when = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(e["at"])) if e["at"] else ""
+        w.writerow((e["seq"], when, e["solved"], csv_cell(e["room"]), csv_cell(e["name"]), e["actor"], e["team"], e["delta"],
+                    e["total"], e["kind"], csv_cell(e["detail"]), csv_cell(e["by"])))
+    return "\ufeff" + out.getvalue()
+
+
 def tick_rate(room, tick):
     now = time.time()
     samples = _ticks.setdefault(room, [])
@@ -524,6 +611,13 @@ input{width:100%;min-width:0;background:#101a21}label{display:block;font-size:14
 .prow .name{font-weight:600;overflow-wrap:anywhere}.prow select{width:100%}
 .prow .rs{grid-column:1/-1;margin:0}
 .empty{color:var(--muted);padding:8px 0}
+.lg-narrow{flex:0 1 170px}.lg-narrow select{width:100%}
+.lg-csv{display:inline-flex;align-items:center;min-height:48px;padding:0 14px;border:1px solid #47606f;border-radius:10px;background:var(--btn);color:inherit;text-decoration:none;align-self:flex-end}
+.lg-wrap{max-height:520px;overflow:auto;margin-top:8px;border-top:1px solid var(--line)}
+table.lg{width:100%;border-collapse:collapse;font-size:14px}table.lg th{position:sticky;top:0;background:var(--panel);color:var(--muted);font-weight:600;text-align:left;font-size:13px;text-transform:uppercase;letter-spacing:.04em;padding:6px 8px}
+table.lg td{padding:6px 8px;border-top:1px solid var(--line);overflow-wrap:anywhere}table.lg td.n,table.lg th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}table.lg td.t{white-space:nowrap;font-variant-numeric:tabular-nums}
+td.plus{color:var(--ok)}td.minus{color:var(--bad)}.kind{display:inline-block;border-radius:6px;padding:1px 7px;font-size:12px;border:1px solid var(--line)}
+.kind.quest{color:#8cc8ff}.kind.hunt{color:#9be89b}.kind.karaoke{color:#f39ae6}.kind.host{color:#ffd66b}.kind.reset,.kind.restore{color:#ff9a90}
 details.danger{border-color:#5a3531}details.danger summary{cursor:pointer;font-weight:600;color:#ffc2bb;min-height:44px;display:flex;align-items:center}
 ul.plain{list-style:none;padding:0;margin:0}ul.plain li{padding:5px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}ul.plain li:first-child{border-top:0}
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;max-width:min(520px,92vw);padding:18px}
@@ -551,6 +645,11 @@ __LOGOUT__</div></header>
 <main><div id="stale" class="banner" role="alert" hidden></div>
 <div id="cards" class="cards" aria-label="health"></div>
 <h2 id="rooms-h"></h2><div id="tabs" class="tabs" role="tablist"></div><div id="room"></div>
+<section class="box" id="ledger-box"><h3 id="ledger-h"></h3><p class="muted small" id="ledger-note"></p>
+<form id="ledger-filter" class="row" autocomplete="off"><div class="field"><label for="lg-name" id="lg-name-l"></label><input id="lg-name" list="lg-names" maxlength="64"><datalist id="lg-names"></datalist></div>
+<div class="field lg-narrow"><label for="lg-team" id="lg-team-l"></label><input id="lg-team" inputmode="numeric" maxlength="2"></div>
+<div class="field lg-narrow"><label for="lg-kind" id="lg-kind-l"></label><select id="lg-kind"></select></div>
+<a id="lg-csv" class="lg-csv" href="#"></a></form><div class="status" id="ledger-count" role="status" aria-live="polite"></div><div id="ledger" class="lg-wrap"></div></section>
 <section class="box" id="create-box"><h3 id="create-h"></h3><p class="muted small" id="create-note"></p>
 <form id="create" class="row" autocomplete="off"><div class="field"><label for="create-name" id="create-label"></label><input id="create-name" name="room" maxlength="80" required></div>
 <button class="primary" id="create-btn"></button></form><div class="status" id="create-status" role="status" aria-live="polite"></div></section>
@@ -581,7 +680,11 @@ const T={ru:{
  create:'Новая комната',createNote:'Комната создаётся закрытой и сохраняется после выхода всех игроков. Откройте вход, когда будете готовы.',createLabel:'Название',createBtn:'Создать комнату',
  cancel:'Отмена',yes:'Да, выполнить',done:'Готово',busy:'Выполняется…',failed:'Не выполнено: ',session:'Сессия истекла — войдите снова.',
  foot:'Панель видна только из локальной сети, через проброс порта по SSH или через прокси с паролем. Photon ID гостей не подтверждают личность Steam — постоянный бан по ним не предлагается.',
- sec:'с',min:'мин',h:'ч',d:'д',capacity:'мест',logout:'Выйти'
+ sec:'с',min:'мин',h:'ч',d:'д',capacity:'мест',logout:'Выйти',
+ lgH:'История очков',lgNote:'Каждое начисление и списание очков в мире и откуда оно: комнаты, находки, караоке, ведущий, сбросы. Новые сверху; файл обновляется вместе с сохранением.',
+ lgName:'Игрок',lgTeam:'Команда (номер)',lgKind:'Источник',lgAll:'все',lgCsv:'Скачать CSV',lgNone:'Истории пока нет (на этом сервере старый мир или ещё никто не получал очков).',lgEmpty:'Под этот фильтр ничего не подходит.',
+ lgCount:(n,t)=>'Показано '+n+' из '+t,lgCols:['Время','Решено','Игрок','Ком.','±','Итог','Источник','Подробно','Кто'],lgSolvedT:'Сколько комнат вечера было решено к этому моменту (часы до полуночи)',
+ lgKinds:{quest:'комната',hunt:'находка',karaoke:'караоке',host:'ведущий',reset:'сброс',restore:'из сохранения'},lgReset:{scores:'очки',scores_records:'очки и рекорды',room_reset:'мир заново',checkpoint:'сохранение'},lgVotes:'голосов: '
 },en:{
  title:'Starlight Cabaret · server control',live:'live',stale:'stale',offline:'offline',
  staleText:s=>'No fresh data from the server for '+s+' s. Showing the last known state; actions are disabled.',
@@ -604,7 +707,11 @@ const T={ru:{
  create:'New room',createNote:'A room starts closed and is kept after everyone leaves. Open entry when you are ready.',createLabel:'Name',createBtn:'Create room',
  cancel:'Cancel',yes:'Yes, do it',done:'Done',busy:'Working…',failed:'Failed: ',session:'Session expired — log in again.',
  foot:'The panel is reachable only from the local network, through SSH port forwarding or a password-protected proxy. Guest Photon IDs do not prove a Steam identity, so no permanent ban is offered.',
- sec:'s',min:'min',h:'h',d:'d',capacity:'places',logout:'Log out'
+ sec:'s',min:'min',h:'h',d:'d',capacity:'places',logout:'Log out',
+ lgH:'Score history',lgNote:'Every point given or taken in the world and where it came from: rooms, finds, karaoke, the host, resets. Newest first; the file is updated with the save.',
+ lgName:'Player',lgTeam:'Team (number)',lgKind:'Source',lgAll:'all',lgCsv:'Download CSV',lgNone:'No history yet (an older world on this server, or nobody has scored yet).',lgEmpty:'Nothing matches this filter.',
+ lgCount:(n,t)=>'Showing '+n+' of '+t,lgCols:['Time','Solved','Player','Team','±','Total','Source','Detail','By'],lgSolvedT:'How many rooms of the evening were solved by then (the clock to midnight)',
+ lgKinds:{quest:'room',hunt:'find',karaoke:'karaoke',host:'host',reset:'reset',restore:'from save'},lgReset:{scores:'points',scores_records:'points and records',room_reset:'world restarted',checkpoint:'save'},lgVotes:'votes: '
 }};
 let lang=localStorage.getItem('panel-lang')||'ru';let L=T[lang]||T.ru;
 const $=id=>document.getElementById(id);
@@ -684,13 +791,32 @@ function renderConn(){const c=$('conn'),b=$('stale');const age=data?data.age:nul
  c.className='pill '+cls;c.textContent=txt;b.hidden=!ban;b.textContent=ban}
 function texts(){document.documentElement.lang=lang;document.title=L.title;$('title').textContent=L.title;$('rooms-h').textContent=L.rooms;$('create-h').textContent=L.create;$('create-note').textContent=L.createNote;$('create-label').textContent=L.createLabel;$('create-btn').textContent=L.createBtn;$('foot').textContent=L.foot;
  for(const b of document.querySelectorAll('[data-lang]'))b.setAttribute('aria-pressed',String(b.dataset.lang===lang));const lo=$('logout');if(lo)lo.textContent=L.logout}
-function render(){texts();renderConn();if(!data)return;renderCards();renderTabs();renderRoom()}
+function render(){texts();renderConn();ledgerTexts();if(!data)return;renderCards();renderTabs();renderRoom()}
+let ledgerData=null,ledgerKey='',ledgerBusy=false;
+function ledgerQuery(){const p=new URLSearchParams();if(selected)p.set('room',selected);const n=$('lg-name').value.trim(),t=$('lg-team').value.trim(),k=$('lg-kind').value;if(n)p.set('name',n);if(/^[0-9]+$/.test(t))p.set('team',t);if(k)p.set('kind',k);return p}
+function ledgerTexts(){$('ledger-h').textContent=L.lgH;$('ledger-note').textContent=L.lgNote;$('lg-name-l').textContent=L.lgName;$('lg-team-l').textContent=L.lgTeam;$('lg-kind-l').textContent=L.lgKind;$('lg-csv').textContent=L.lgCsv;
+ const sel=$('lg-kind'),v=sel.value;sel.replaceChildren(h('option',{value:''},L.lgAll),...['quest','hunt','karaoke','host','reset'].map(k=>h('option',{value:k},L.lgKinds[k])));sel.value=v;
+ const q=ledgerQuery();$('lg-csv').href=BASE+'/api/ledger.csv?'+q.toString();$('lg-csv').setAttribute('download','');renderLedger()}
+function ledgerDetail(e){if(e.kind==='host')return e.detail.startsWith('=')?'= '+e.detail.slice(1):e.detail;if(e.kind==='reset'||e.kind==='restore')return L.lgReset[e.detail]||e.detail;if(e.kind==='karaoke')return e.detail;return e.detail}
+function ledgerBy(e){if(e.kind==='karaoke')return e.by?L.lgVotes+e.by:'';if(e.kind==='reset'&&e.detail==='room_reset')return '';return e.by}
+function renderLedger(){const box=$('ledger'),cnt=$('ledger-count');const d=ledgerData;if(!d){box.replaceChildren();cnt.textContent='';return}
+ $('lg-names').replaceChildren(...(d.names||[]).map(n=>h('option',{value:n})));
+ if(!d.available){box.replaceChildren(h('p',{class:'empty'},L.lgNone));cnt.textContent='';return}
+ if(!d.entries.length){box.replaceChildren(h('p',{class:'empty'},L.lgEmpty));cnt.textContent='';return}
+ cnt.className='status';cnt.textContent=L.lgCount(d.entries.length,d.total);
+ const time=s=>s?new Date(s*1000).toLocaleTimeString(lang==='ru'?'ru-RU':'en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
+ box.replaceChildren(h('table',{class:'lg'},h('thead',{},h('tr',{},...L.lgCols.map((c,i)=>h('th',{scope:'col',class:[1,3,4,5].includes(i)?'n':null,title:i===1?L.lgSolvedT:null},c)))),h('tbody',{},...d.entries.map(e=>h('tr',{},
+  h('td',{class:'t',title:e.at?new Date(e.at*1000).toLocaleString():''},time(e.at)),h('td',{class:'n'},String(e.solved)),h('td',{},e.name),h('td',{class:'n'},e.team?String(e.team):''),
+  h('td',{class:'n '+(e.delta>0?'plus':e.delta<0?'minus':'')},(e.delta>0?'+':e.delta<0?'−':'')+Math.abs(e.delta)),h('td',{class:'n'},String(e.total)),
+  h('td',{},h('span',{class:'kind '+e.kind},L.lgKinds[e.kind]||e.kind)),h('td',{},ledgerDetail(e)),h('td',{},ledgerBy(e)))))))}
+async function refreshLedger(force){if(ledgerBusy&&!force)return;ledgerBusy=true;const q=ledgerQuery();q.set('limit','400');try{const r=await fetch(BASE+'/api/ledger?'+q.toString(),{cache:'no-store'});if(r.ok){ledgerData=await r.json();renderLedger()}}catch(e){}finally{ledgerBusy=false}$('lg-csv').href=BASE+'/api/ledger.csv?'+ledgerQuery().toString()}
+$('ledger-filter').addEventListener('submit',e=>{e.preventDefault();refreshLedger(true)});for(const id of ['lg-name','lg-team','lg-kind'])$(id).addEventListener(id==='lg-kind'?'change':'input',()=>refreshLedger(true));
 let inflight=false;
 async function refresh(force){if(inflight&&!force)return;inflight=true;try{const r=await fetch(BASE+'/api/summary',{cache:'no-store'});if(r.status===401){location.reload();return}const j=await r.json();if(!r.ok)throw Error(j.error||r.status);data=j;failures=0;lastOk=Date.now()}catch(e){failures++}finally{inflight=false;render()}}
 for(const b of document.querySelectorAll('[data-lang]'))b.onclick=()=>{lang=b.dataset.lang;L=T[lang];localStorage.setItem('panel-lang',lang);keys={};render()};
 $('create').onsubmit=async e=>{e.preventDefault();const n=$('create-name').value.trim();if(!n)return;if(await post({action:'create',room:n,app:'__APP__',version:'__VERSION__'},$('create-status'))){$('create-name').value='';selected=n;localStorage.setItem('panel-room',n)}};
 const lo=$('logout');if(lo)lo.onclick=async()=>{await fetch(BASE+'/logout',{method:'POST',headers:{'X-Admin-Token':CSRF}});location.reload()};
-render();refresh();setInterval(refresh,2500);
+render();refresh();setInterval(refresh,2500);refreshLedger(true);setInterval(()=>refreshLedger(false),5000);
 </script></body></html>'''
 
 # The login page alone is styled like the public landing (ServerHost/web: --night-0/2/3, --gold/--gold-2, --ink).
@@ -934,6 +1060,15 @@ def main(argv=None):
                     return self.respond(200, snapshot() if path == "/api/state" else summary())
                 except (OSError, ValueError, KeyError):
                     return self.respond(503, {"error": "Luxon control service is not ready"})
+            if path in ("/api/ledger", "/api/ledger.csv"):
+                if csrf is None:
+                    return self.respond(401, {"error": "Login required"})
+                query = parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+                if path == "/api/ledger":
+                    return self.respond(200, ledger_query(query))
+                stamp = time.strftime("%Y%m%d-%H%M")
+                return self.respond(200, ledger_csv(query), "text/csv",
+                                    extra=(("Content-Disposition", f'attachment; filename="score-history-{stamp}.csv"'),))
             return self.respond(404, {"error": "Not found"})
 
         def body(self, limit=16384):

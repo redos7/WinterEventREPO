@@ -189,6 +189,65 @@ def free_port():
         return s.getsockname()[1]
 
 
+def fake_ledger():
+    """The world's side file (Server/src/score_ledger.rs): one room, a room solve, the host's hand, karaoke, a name that
+    would be a spreadsheet formula."""
+    e = lambda seq, name, team, delta, total, kind, detail="", by="": {"seq": seq, "at": 1766140000 + seq, "tick": seq * 50, "solved": 1,
+                                                                    "actor": seq, "name": name, "team": team, "delta": delta, "total": total,
+                                                                    "kind": kind, "detail": detail, "by": by}
+    return {"schema": 1, "rooms": {"Starlight Cabaret": {"seq": 5, "entries": [
+        e(1, "Petya", 1, 40, 40, "quest", "Зеркала", "Owls"), e(2, "Masha", 1, 40, 40, "quest", "Зеркала", "Owls"),
+        e(3, "Petya", 1, 5, 45, "host", "+5", "Anna"), e(4, "=cmd()", 0, 12, 12, "karaoke", "Jingle", "3"),
+        e(5, "Masha", 1, -40, 0, "reset", "scores", "Anna")]}}}
+
+
+class Ledger(unittest.TestCase):
+    """The history as the panel reads it from the side file: filters, newest first, CSV safe for spreadsheets."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        world = Path(self.tmp.name)
+        (world / "worlds.json").write_text("{}")
+        (world / "worlds.ledger.json").write_text(json.dumps(fake_ledger()))
+        self.old = os.environ.get("REPOMODS_WORLD_DIR")
+        os.environ["REPOMODS_WORLD_DIR"] = str(world)
+        self.world = world
+
+    def tearDown(self):
+        if self.old is None:
+            os.environ.pop("REPOMODS_WORLD_DIR", None)
+        else:
+            os.environ["REPOMODS_WORLD_DIR"] = self.old
+        self.tmp.cleanup()
+
+    def test_newest_first_and_filters(self):
+        q = panel.ledger_query({})
+        self.assertTrue(q["available"])
+        self.assertEqual(q["room"], "Starlight Cabaret")
+        self.assertEqual([e["seq"] for e in q["entries"]], [5, 4, 3, 2, 1])
+        self.assertEqual([e["seq"] for e in panel.ledger_query({"name": ["petya"]})["entries"]], [3, 1])
+        self.assertEqual([e["seq"] for e in panel.ledger_query({"kind": ["host"]})["entries"]], [3])
+        self.assertEqual([e["seq"] for e in panel.ledger_query({"team": ["1"], "limit": ["2"]})["entries"]], [5, 3])
+        self.assertEqual(panel.ledger_query({"team": ["1"], "limit": ["2"]})["total"], 4)
+        self.assertEqual(panel.ledger_query({"team": ["x; drop"]})["total"], 5, "a bad number is no filter")
+        self.assertEqual(panel.ledger_query({"room": ["nope"]})["entries"], [])
+
+    def test_csv_is_safe_and_complete(self):
+        text = panel.ledger_csv({})
+        self.assertTrue(text.startswith("\ufeffseq,time_utc,"))
+        lines = text.strip().split("\r\n")
+        self.assertEqual(len(lines), 6)
+        self.assertIn("'=cmd()", lines[2], "a formula-looking name is quoted")
+        self.assertIn(",Petya,3,1,5,45,host,'+5,Anna", lines[3])
+
+    def test_no_side_file_or_broken_one(self):
+        (self.world / "worlds.ledger.json").write_text("{broken")
+        self.assertEqual(panel.ledger_query({})["entries"], [])
+        self.assertFalse(panel.ledger_query({})["available"])
+        (self.world / "worlds.ledger.json").unlink()
+        self.assertFalse(panel.ledger_query({})["available"])
+
+
 class Http(unittest.TestCase):
     """The panel as the web server runs it, spoken to like Caddy does (Host, X-Forwarded-For, https Origin)."""
 
@@ -200,7 +259,11 @@ class Http(unittest.TestCase):
         (root / "control" / "outbox").mkdir()
         (root / "control" / "state.json").write_text(json.dumps(fake_state()))
         (root / "web.json").write_text(json.dumps({"display_name": "Night", "address": "203.0.113.10"}))
+        (root / "world").mkdir()
+        (root / "world" / "worlds.json").write_text("{}")
+        (root / "world" / "worlds.ledger.json").write_text(json.dumps(fake_ledger()))
         env = dict(os.environ, REPOMODS_LUXON_ROOT=str(root))
+        env.pop("REPOMODS_WORLD_DIR", None)
         pwfile = root / "panel-password.json"
         cls.password = subprocess.run([sys.executable, str(HERE / "panel.py"), "generate-password", "--password-file", str(pwfile)],
                                       env=env, capture_output=True, text=True, check=True).stdout.strip()
@@ -295,6 +358,36 @@ class Http(unittest.TestCase):
         self.assertIn("Max-Age=0", r.getheader("Set-Cookie"))
         r, _ = self.req("GET", "/admin/api/summary", headers=jar)
         self.assertEqual(r.status, 401, "session closed")
+
+    def test_ledger_needs_login_then_json_and_csv(self):
+        r, _ = self.req("GET", "/admin/api/ledger")
+        self.assertEqual(r.status, 401)
+        r, _ = self.req("GET", "/admin/api/ledger.csv")
+        self.assertEqual(r.status, 401)
+        r, _ = self.login(self.password, "198.51.100.31")
+        jar = {"Cookie": r.getheader("Set-Cookie").split(";", 1)[0]}
+        r, data = self.req("GET", "/admin/api/ledger?name=Masha", headers=jar)
+        self.assertEqual(r.status, 200)
+        self.assertEqual([e["seq"] for e in json.loads(data)["entries"]], [5, 2])
+        r, data = self.req("GET", "/admin/api/ledger.csv?kind=quest", headers=jar)
+        self.assertEqual(r.status, 200)
+        self.assertTrue(r.getheader("Content-Type").startswith("text/csv"))
+        self.assertIn("attachment;", r.getheader("Content-Disposition"))
+        self.assertEqual(len(data.decode("utf-8-sig").strip().split("\r\n")), 3)
+        r, page = self.req("GET", "/admin/", headers=jar)
+        self.assertIn(b'id="ledger-box"', page)
+        # The page's script must parse (a stray bracket once left the whole page without its script).
+        import shutil
+        node = shutil.which("node")
+        if node:
+            script = re.findall(rb"<script[^>]*>(.*?)</script>", page, re.S)[-1]
+            with tempfile.NamedTemporaryFile("wb", suffix=".js", delete=False) as f:
+                f.write(script)
+            try:
+                check = subprocess.run([node, "--check", f.name], capture_output=True, text=True)
+                self.assertEqual(check.returncode, 0, check.stderr[-400:])
+            finally:
+                os.unlink(f.name)
 
     def test_public_status(self):
         r, data = self.req("GET", "/api/public/status", client="198.51.100.40", host="anything.example")

@@ -16,7 +16,7 @@ namespace StarlightCabaret
     // by a player who has the role; the server checks the role again on every command.
     internal sealed partial class QuestConsole : MonoBehaviour
     {
-        internal enum Section{Evening,People,Stage,Scores,Shop,Camera,Rooms,Karaoke}
+        internal enum Section{Evening,People,Stage,Scores,Shop,Camera,Rooms,Karaoke,History}
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage,MenuPage> Under=HarmonyLib.AccessTools.FieldRefAccess<MenuPage,MenuPage>("pageUnderThisPage");
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         // Menu units: the panel takes nearly all of the menu canvas (about 720 by 405).
@@ -118,11 +118,12 @@ namespace StarlightCabaret
                 case Section.Shop:BuildShop(r);break;
                 case Section.Rooms:BuildRooms(r);break;
                 case Section.Karaoke:BuildKaraoke(r);break;
+                case Section.History:BuildHistory(r);break;
                 default:BuildCamera(r);break;
             }
             return r;
         }
-        static readonly Dictionary<Section,string> Names=new Dictionary<Section,string>{{Section.Evening,L.T("Вечер")},{Section.People,L.T("Люди")},{Section.Stage,L.T("Сцена")},{Section.Scores,L.T("Очки")},{Section.Shop,L.T("Лавка")},{Section.Camera,L.T("Камеры")},{Section.Karaoke,L.T("Караоке")},{Section.Rooms,L.T("Комнаты")}};
+        static readonly Dictionary<Section,string> Names=new Dictionary<Section,string>{{Section.Evening,L.T("Вечер")},{Section.People,L.T("Люди")},{Section.Stage,L.T("Сцена")},{Section.Scores,L.T("Очки")},{Section.Shop,L.T("Лавка")},{Section.Camera,L.T("Камеры")},{Section.Karaoke,L.T("Караоке")},{Section.History,L.T("История очков")},{Section.Rooms,L.T("Комнаты")}};
         internal void Show(Section s)
         {
             if(DeskField.Typing!=null)DeskField.Typing.Focus(false);
@@ -130,9 +131,9 @@ namespace StarlightCabaret
             if(s!=Section.Rooms)StopPreviews();
             foreach(var kv in roots)if(kv.Value)DeskKit.Show(kv.Value,kv.Key==s);
             var root=Root(s);DeskKit.Show(root,true);
-            foreach(var (t,b) in tabs)DeskKit.Colour(b,t==s?DeskKit.Gold:new Color(.7f,.76f,.82f));
+            var lit=s==Section.History?Section.Scores:s;foreach(var (t,b) in tabs)DeskKit.Colour(b,t==lit?DeskKit.Gold:new Color(.7f,.76f,.82f));
             // The section's name underlined in gold: which one is open, read at a glance.
-            if(tabX.TryGetValue(s,out var at)&&tabs.Count>1){if(!tabMark)tabMark=DeskKit.Box("Tab mark",layer,0,27,10,2,DeskKit.Gold);DeskKit.Put(tabMark.rectTransform,at.x,27.5f,at.w,2);}
+            if(tabX.TryGetValue(lit,out var at)&&tabs.Count>1){if(!tabMark)tabMark=DeskKit.Box("Tab mark",layer,0,27,10,2,DeskKit.Gold);DeskKit.Put(tabMark.rectTransform,at.x,27.5f,at.w,2);}
             page.menuHeader.text=(host?L.T("ВЕДУЩИЙ · "):L.T("ОПЕРАТОР · "))+Names[s];
             Refresh(true);Wire();
         }
@@ -165,6 +166,7 @@ namespace StarlightCabaret
                 case Section.Shop:FrameShop();break;
                 case Section.Rooms:FrameRooms();break;
                 case Section.Karaoke:FrameKaraoke();break;
+                case Section.History:FrameHistory();break;
                 default:FrameCamera();break;
             }
             FrameDrag();
@@ -190,6 +192,7 @@ namespace StarlightCabaret
                 case Section.People:peopleRows.Scroll(turn*12);break;
                 case Section.Stage:TurnFilms(turn);break;
                 case Section.Scores:scoreRows.Scroll(turn*12);break;
+                case Section.History:historyRows.Scroll(turn*12);break;
                 case Section.Camera:cameraRows.Scroll(turn*12);break;
                 case Section.Rooms:if(roomPicked>=0)StepRoom(turn);else TurnViews(turn);break;
             }
@@ -218,6 +221,7 @@ namespace StarlightCabaret
                 case Section.Shop:RefreshShop(force);break;
                 case Section.Rooms:RefreshRooms(force);break;
                 case Section.Karaoke:RefreshKaraoke(force);break;
+                case Section.History:RefreshHistory(force);break;
                 default:RefreshCamera(force);break;
             }
         }

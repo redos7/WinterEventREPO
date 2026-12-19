@@ -6096,6 +6096,158 @@
    "ru": "Снежок на ящике — возьмите его рукой (ЛКМ)",
    "en": "The snowball is on the box — pick it up (LMB)"
   },
+  "scoreledger.07ec2991": {
+   "ru": "Перенос",
+   "en": "Carried over"
+  },
+  "scoreledger.0e488402": {
+   "ru": "Сброс мира",
+   "en": "World restarted"
+  },
+  "scoreledger.215bac63": {
+   "ru": "Ведущий ",
+   "en": "Host "
+  },
+  "scoreledger.23f46058": {
+   "ru": "Очки из сохранения вечера",
+   "en": "Points from the evening's save"
+  },
+  "scoreledger.2a83451a": {
+   "ru": "Пока ни одного начисления — их дают комнаты, находки и караоке",
+   "en": "No points yet — rooms, finds and karaoke give them"
+  },
+  "scoreledger.2aead0ee": {
+   "ru": "задал ",
+   "en": "set to "
+  },
+  "scoreledger.2c6033bd": {
+   "ru": "Команда: все",
+   "en": "Team: all"
+  },
+  "scoreledger.2fa3a1a4": {
+   "ru": "Сейчас у вас ",
+   "en": "You have "
+  },
+  "scoreledger.321ae26d": {
+   "ru": "загружаю старые записи…",
+   "en": "loading older entries…"
+  },
+  "scoreledger.3b64a69f": {
+   "ru": " · игрок ",
+   "en": " · player "
+  },
+  "scoreledger.43cc68bd": {
+   "ru": "Сброс очков",
+   "en": "Points reset"
+  },
+  "scoreledger.467db1ff": {
+   "ru": "Находка",
+   "en": "Find"
+  },
+  "scoreledger.469243fe": {
+   "ru": "Загрузить старые",
+   "en": "Load older"
+  },
+  "scoreledger.5079e019": {
+   "ru": "ИСТОРИЯ ОЧКОВ · ",
+   "en": "SCORE HISTORY · "
+  },
+  "scoreledger.55c7c486": {
+   "ru": "вся история вечера здесь · щелчок по строке — только этот игрок",
+   "en": "the whole evening is here · click a line for that player only"
+  },
+  "scoreledger.5d1f35b6": {
+   "ru": "Комната «",
+   "en": "Room “"
+  },
+  "scoreledger.60b72004": {
+   "ru": "← К очкам",
+   "en": "← Back to points"
+  },
+  "scoreledger.6bbc0e34": {
+   "ru": "Мои очки",
+   "en": "My points"
+  },
+  "scoreledger.6eba3c66": {
+   "ru": "Сбросы",
+   "en": "Resets"
+  },
+  "scoreledger.75f70c9b": {
+   "ru": " · начислений ",
+   "en": " · entries "
+  },
+  "scoreledger.7abb851f": {
+   "ru": "Этот сервер не ведёт историю очков",
+   "en": "This server keeps no score history"
+  },
+  "scoreledger.7b6d95ec": {
+   "ru": "Все игроки",
+   "en": "All players"
+  },
+  "scoreledger.7f404c23": {
+   "ru": "Комната",
+   "en": "Room"
+  },
+  "scoreledger.8ba0e408": {
+   "ru": "Команда: ",
+   "en": "Team: "
+  },
+  "scoreledger.8c5d47f5": {
+   "ru": " · голосов ",
+   "en": " · votes "
+  },
+  "scoreledger.a46cee2c": {
+   "ru": "Сброс очков и рекордов",
+   "en": "Points and records reset"
+  },
+  "scoreledger.a520f883": {
+   "ru": " · новые сверху",
+   "en": " · newest first"
+  },
+  "scoreledger.bcb1a30d": {
+   "ru": "Находка на усадьбе",
+   "en": "A find on the estate"
+  },
+  "scoreledger.c09b4eb1": {
+   "ru": "У этого игрока пока нет начислений",
+   "en": "This player has no points history yet"
+  },
+  "scoreledger.c11bfe19": {
+   "ru": "Пока ни одного начисления",
+   "en": "No points given yet"
+  },
+  "scoreledger.c938461e": {
+   "ru": "есть старые записи — прокрутите вниз",
+   "en": "older entries exist — scroll down"
+  },
+  "scoreledger.cb211d14": {
+   "ru": " записей",
+   "en": " entries"
+  },
+  "scoreledger.d8f7cf66": {
+   "ru": "История очков",
+   "en": "Score history"
+  },
+  "scoreledger.e45bd8bf": {
+   "ru": "Караоке «",
+   "en": "Karaoke “"
+  },
+  "scoreledger.ec364fe7": {
+   "ru": "видны только ваши начисления",
+   "en": "only your own entries are shown"
+  },
+  "scoreledger.ed71ead9": {
+   "ru": "МОИ ОЧКИ",
+   "en": "MY POINTS"
+  },
+  "scoreledger.f0127750": {
+   "ru": "стало ",
+   "en": "now "
+  },
+  "scoreledger.fa3a994d": {
+   "ru": "Находки",
+   "en": "Finds"
+  },
   "screenconsole.04344a9d": {
    "ru": "Это видео показать нельзя",
    "en": "That video can't be shown"
