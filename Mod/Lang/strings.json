@@ -3172,6 +3172,10 @@
    "ru": "итог",
    "en": "result"
   },
+  "karaoke.48fc570b": {
+   "ru": "Поём!",
+   "en": "Sing!"
+  },
   "karaoke.4a9643be": {
    "ru": "ПЕСНИ ВЕЧЕРА · ",
    "en": "SONGS OF THE EVENING · "
@@ -3179,6 +3183,10 @@
   "karaoke.4cbf68a8": {
    "ru": "пущен",
    "en": "let on"
+  },
+  "karaoke.4cc847b8": {
+   "ru": " · всего ",
+   "en": " · total "
   },
   "karaoke.4cf97495": {
    "ru": " · ноты: ",
@@ -3203,6 +3211,10 @@
   "karaoke.5160aea6": {
    "ru": " мс",
    "en": " ms"
+  },
+  "karaoke.519da015": {
+   "ru": "серия",
+   "en": "streak"
   },
   "karaoke.52db0594": {
    "ru": " · ноты загружаются…",
@@ -3304,6 +3316,10 @@
    "ru": "ссылка YouTube / VK (Ctrl+V)",
    "en": "YouTube / VK link (Ctrl+V)"
   },
+  "karaoke.798ed9d9": {
+   "ru": "НОВЫЙ РЕКОРД ВЕЧЕРА",
+   "en": "NEW BEST OF THE EVENING"
+  },
   "karaoke.79cb7968": {
    "ru": "В папке нет файлов .txt",
    "en": "No .txt files in the folder"
@@ -3368,6 +3384,10 @@
    "ru": "ноты: ошибка",
    "en": "notes: error"
   },
+  "karaoke.98287086": {
+   "ru": "Браво!",
+   "en": "Bravo!"
+  },
   "karaoke.9adbb166": {
    "ru": " · ошибка видео",
    "en": " · video error"
@@ -3403,6 +3423,10 @@
   "karaoke.a5788e07": {
    "ru": "ноты ",
    "en": "notes "
+  },
+  "karaoke.a6308c06": {
+   "ru": "строка ",
+   "en": "line "
   },
   "karaoke.a8cd139a": {
    "ru": "Оцените выступление: ",
@@ -3507,6 +3531,10 @@
   "karaoke.d59f2396": {
    "ru": "Пустите кого-нибудь из очереди",
    "en": "Let someone on from the queue"
+  },
+  "karaoke.d5f6fd74": {
+   "ru": " (было ",
+   "en": " (was "
   },
   "karaoke.d9619a60": {
    "ru": " — клавиши 1–5",

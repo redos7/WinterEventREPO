@@ -50,6 +50,8 @@ namespace StarlightCabaret
         {
             if(!popup||!MenuManager.instance||CurrentPage(MenuManager.instance)!=page)return;
             songs.Frame();withdraw.Frame();backPlate.Frame();
+            // (2.41) Signed up: the status badge pops (and the song's row flashed gold in Refresh).
+            if(mine!=null){var mr=mine.Rect;float s=KaraokeFx.Pop(Time.unscaledTime-mineAt,.4f,.28f);if(mr&&Mathf.Abs(mr.localScale.x-s)>.001f)mr.localScale=Vector3.one*s;}
             if(!DeskKit.Held&&Time.unscaledTime>=nextRefresh){nextRefresh=Time.unscaledTime+.3f;Refresh();}
         }
         void Refresh()
@@ -66,6 +68,9 @@ namespace StarlightCabaret
             // My place: a status badge.
             if(my==null)mine.Set(L.T("Вы не записаны"),KUi.Muted,16,Top+33);
             else mine.Set(L.T("Вы записаны · ")+(at+1)+L.T("-й в очереди · ")+((bool?)my["ok"]==true?L.T("ведущий пустил"):L.T("ждём ответа ведущего")),(bool?)my["ok"]==true?KUi.Ready:KUi.Wait,16,Top+33);
+            bool signed=my!=null;int okNow=(bool?)my?["ok"]==true?1:0;
+            if(refreshed&&(signed&&!wasSigned||signed&&okNow>wasOk)){mineAt=Time.unscaledTime;flashSong=(int?)my["song"]??0;}
+            wasSigned=signed;wasOk=okNow;refreshed=true;
             int mySong=(int?)my?["song"]??0;var list=(k["songs"] as JArray)?.OfType<JObject>().ToList()??new List<JObject>();
             withdraw.Show(my!=null&&list.All(s=>(int?)s["id"]!=mySong));
             var rows=new List<KRows.Item>();int n=0;
@@ -80,6 +85,8 @@ namespace StarlightCabaret
                 rows.Add(new KRows.Item{Key="s"+id,Lead=n+".",Text=Karaoke.Title(s),Badges=badges.ToArray(),Selected=chosen,Acts=new[]{act}});
             }
             songs.Set(rows);
+            if(flashSong>0){songs.FlashKey("s"+flashSong);flashSong=0;}
         }
+        bool refreshed,wasSigned;int wasOk,flashSong;float mineAt=-10;
     }
 }
