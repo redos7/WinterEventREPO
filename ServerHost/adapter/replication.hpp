@@ -94,7 +94,7 @@ inline std::string owner_frame(const Json &data, const Json &player, bool compac
   auto &mine = packet["player"];
   for (const auto *key : {"actor", "position", "velocity", "yaw", "ack", "motor",
                          "crouched", "tumbling", "spin", "riding", "seat", "wing",
-                         "warp", "role", "grab", "hand_prop", "launch"})
+                         "warp", "doorway", "role", "grab", "hand_prop", "launch"})
     if (auto field = player.find(key); field != player.end())
       mine[key] = *field;
   auto text = packet.dump();

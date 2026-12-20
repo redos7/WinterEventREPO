@@ -1,0 +1,362 @@
+using System.Collections.Generic;
+using System.IO;
+using Newtonsoft.Json;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace StarlightCabaret
+{
+    // The grove and the library share the very same floor. Only an approach
+    // from the south into the opening changes which space the walker occupies.
+    internal static class MoonDoor
+    {
+        internal static readonly Vector3 Local = new Vector3(-42.25f, -.31f, 24.35f);
+        internal static readonly Rect SnowCut = new Rect(Local.x-1.64f, Local.z+3.8f-1.64f, 3.28f, 3.28f);
+        internal const float Width = .95f, Height = 2.6f;
+        internal const float OutsideScale = 1, EntranceHalfWidth = Width, EntryLimit = Width + .000002f;
+        internal static float ScaleAt(Vector3 worldFeet) => 1;
+        internal static Vector3 EyeAt(Vector3 worldFeet, Vector3 worldEye) => worldEye;
+
+        internal const float HalfRoom = 3.75f, Depth = 7.9f, Shelf = .2f;
+        const float Radius = .2f;
+        internal static readonly Rect[] Furniture = ReadFurniture();
+        static readonly Rect[] Contacts = System.Array.ConvertAll(Furniture, r => Rect.MinMaxRect(
+            r.xMin - Radius, r.yMin - Radius, r.xMax + Radius, r.yMax + Radius));
+
+        static Rect[] ReadFurniture()
+        {
+            using var resource = typeof(MoonDoor).Assembly.GetManifestResourceStream("MoonDoor.furniture");
+            using var reader = new StreamReader(resource);
+            var rows = JsonConvert.DeserializeObject<float[][]>(reader.ReadToEnd());
+            return System.Array.ConvertAll(rows, row => Rect.MinMaxRect(row[0], row[1], row[2], row[3]));
+        }
+
+        static float Slide(float before, float target, float low, float high) =>
+            before <= low ? Mathf.Min(low, target) : before >= high ? Mathf.Max(high, target) : target;
+
+        // Use the crossing point, not the end of a diagonal movement tick.
+        // Allow for rounding when subtracting the sill at either edge.
+        internal static bool Enters(Vector3 before, Vector3 after, Vector3 sill)
+        {
+            if (before.z >= sill.z || after.z < sill.z) return false;
+            float t = (sill.z - before.z) / (after.z - before.z);
+            float x = before.x + (after.x - before.x) * t;
+            return Mathf.Abs((float)x - sill.x) <= EntryLimit;
+        }
+
+        // Mirror Server/src/doorway.rs. At a crossing neither position nor
+        // velocity changes. Only contact with a closed wall stops the walker.
+        internal static void Step(Vector3 before, float half, ref Vector3 position, ref Vector3 velocity, ref bool inside)
+        {
+            var door = CabaretPlugin.Origin + Local;
+            if (!inside && !Enters(before, position, door)) return;
+            var p = position - door;
+            bool open = (!inside || Mathf.Abs(p.x) <= EntryLimit) && p.y - half >= -.25f && p.y + half <= Height;
+            if (open && (!inside || p.z < 0)) { inside = !inside; return; }
+            if (!inside || p.y - half < -.25f) return;
+            const float side = HalfRoom - Shelf - Radius;
+            float x = Mathf.Clamp(position.x, door.x - side, door.x + side);
+            float z = Mathf.Clamp(position.z, door.z + (open ? 0 : Radius), door.z + (Depth - Radius));
+            // Resolve the two components in the same order on each replay.
+            foreach (var r in Contacts)
+                if (before.z > door.z + r.yMin && before.z < door.z + r.yMax)
+                    x = Slide(before.x, x, door.x + r.xMin, door.x + r.xMax);
+            foreach (var r in Contacts)
+                if (x > door.x + r.xMin && x < door.x + r.xMax)
+                    z = Slide(before.z, z, door.z + r.yMin, door.z + r.yMax);
+            if (x != position.x) { position.x = x; velocity.x = 0; }
+            if (z != position.z) { position.z = z; velocity.z = 0; }
+        }
+    }
+
+    internal sealed partial class Places
+    {
+        const int LibraryLayer = 29;
+        const float HalfDoor = MoonDoor.Width, DoorTop = MoonDoor.Height;
+        Transform doorFrame, exteriorFrame;
+        MeshRenderer library, cranes, opening;
+        MeshRenderer[] interior;
+        Transform minuteHand, hourHand, pendulum, redPlanet, bluePlanet;
+        Camera throughDoor, doorViewer;
+        LibraryAcoustics libraryAcoustics;
+        RenderTexture doorImage;
+        Vector3 previousVisitor;
+        bool haveVisitor, inLibrary, eyeEntered;
+        Vector3 previousEye;
+        internal static bool UnderLibraryRoof => instance && instance.inLibrary;
+        GameObject libraryWalls;
+        readonly Plane[] doorPlanes = new Plane[6];
+        readonly List<Renderer> guestPieces = new List<Renderer>();
+        readonly List<(Renderer piece, int layer)> atSill = new();
+        readonly List<Renderer> branches = new List<Renderer>();
+        readonly List<(Renderer piece, int layer, bool off, ShadowCastingMode shadows)> changedPieces = new();
+
+        void BuildDoor()
+        {
+            LoadPlaceArt("moondoor");
+            doorFrame = new GameObject("Moon door").transform;
+            doorFrame.SetParent(transform, false);
+            doorFrame.localPosition = MoonDoor.Local;
+            libraryAcoustics = new LibraryAcoustics(doorFrame);
+            exteriorFrame = ArtPart(doorFrame, "Moon door surround", "frame");
+            library = ArtPart(doorFrame, "Library of winter nights", "library").GetComponent<MeshRenderer>();
+            cranes = ArtPart(doorFrame, "Paper cranes", "birds").GetComponent<MeshRenderer>();
+            cranes.transform.localPosition = new Vector3(0, 3.1f, 3.8f);
+            hourHand = ArtPart(doorFrame, "Hour hand", "hour");
+            minuteHand = ArtPart(doorFrame, "Minute hand", "minute");
+            pendulum = ArtPart(doorFrame, "Brass pendulum", "pendulum");
+            hourHand.localPosition = new Vector3(2.74f, 1.89f, 7.048f);
+            minuteHand.localPosition = new Vector3(2.74f, 1.89f, 7.016f);
+            pendulum.localPosition = new Vector3(2.74f, 1.405f, 7.143f);
+            redPlanet = ArtPart(doorFrame, "Inner planet", "vermilion");
+            bluePlanet = ArtPart(doorFrame, "Outer planet", "azure");
+            redPlanet.localPosition = bluePlanet.localPosition = new Vector3(.271f, 1.31666f, 7.07626f);
+            var study = ArtPart(doorFrame, "Astronomer’s instruments and furnishings", "study");
+            interior = new[] { library, study.GetComponent<MeshRenderer>(), cranes, hourHand.GetComponent<MeshRenderer>(),
+                minuteHand.GetComponent<MeshRenderer>(), pendulum.GetComponent<MeshRenderer>(),
+                redPlanet.GetComponent<MeshRenderer>(), bluePlanet.GetComponent<MeshRenderer>() };
+            BuildStarTide();
+            libraryLight = new LibraryLight(this);
+            DrawInterior(false);
+            // The trees are separate renderers. Their trunks stay outdoors
+            // but the two nearest crowns reach through the library wall.
+            foreach (Transform child in transform)
+                if (Grounds.IsTree(child) && child.TryGetComponent<MeshRenderer>(out var tree)
+                    && tree.bounds.Intersects(library.bounds)) branches.Add(tree);
+
+            // Offline visits use the game's rigidbody controller. The event
+            // server and its client prediction have their own per-player walls.
+            libraryWalls = new GameObject("Library walls");
+            libraryWalls.transform.SetParent(doorFrame, false);
+            libraryWalls.SetActive(false);
+            void Wall(float x, float z, float width, float depth)
+            {
+                var box = libraryWalls.AddComponent<BoxCollider>();
+                box.center = new Vector3(x, 2.5f, z);
+                box.size = new Vector3(width, 5, depth);
+            }
+            const float side = MoonDoor.HalfRoom - MoonDoor.Shelf;
+            Wall(0, MoonDoor.Depth + .1f, MoonDoor.HalfRoom * 2, .2f);
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                Wall(sign * (side + .1f), MoonDoor.Depth / 2, .2f, MoonDoor.Depth);
+                Wall(sign * (side + HalfDoor) / 2, -.1f, side - HalfDoor, .2f);
+            }
+            foreach (var r in MoonDoor.Furniture) Wall(r.center.x, r.center.y, r.width, r.height);
+            BuildStairs();
+
+            // A single opaque, depth-tested face at the opening. Its four
+            // corners correspond exactly to the four rays of the off-axis view.
+            var mesh = new Mesh { name = "Moon door aperture" };
+            mesh.vertices = new[] { new Vector3(-HalfDoor,0,0), new Vector3(-HalfDoor,DoorTop,0),
+                                    new Vector3(HalfDoor,DoorTop,0), new Vector3(HalfDoor,0,0) };
+            mesh.uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right };
+            mesh.triangles = new[] { 0,1,2, 0,2,3 };
+            opening = Pane("Through the moon door", mesh);
+            exteriorFrame.localScale = opening.transform.localScale = Vector3.one * MoonDoor.OutsideScale;
+            throughDoor = Lens("Moon door lens", 0, LibraryLayer);
+            Camera.onPreCull += LookThroughDoor;
+            Camera.onPostRender += RestoreDoor;
+        }
+
+        void UnbindDoor()
+        {
+            libraryAcoustics?.Dispose();
+            SetStairFloor(false);
+            Camera.onPreCull -= LookThroughDoor;
+            Camera.onPostRender -= RestoreDoor;
+            if (doorViewer) RestoreDoor(doorViewer);
+            if (throughDoor) throughDoor.targetTexture = null;
+            if (doorImage) doorImage.Release();
+            if (skyView) skyView.targetTexture = null;
+            if (skyImage) skyImage.Release();
+        }
+
+        void TrackVisitor(Vector3 eye)
+        {
+            bool online = NativeCabaretClient.Active;
+            if (online) inLibrary = NativeCabaretClient.InLibrary;
+            else
+            {
+                var pc = PlayerController.instance;
+                // The menu and free cameras can have an unrelated controller
+                // in the scene. Use the body only for a first-person view.
+                var p = pc && pc.rb ? doorFrame.InverseTransformPoint(pc.rb.position) : eye;
+                if ((eye - p).sqrMagnitude > 9) p = eye;
+                if (!haveVisitor || (p - previousVisitor).sqrMagnitude > 4) inLibrary = false;
+                else if (p.z < 0 && p.y >= -.25f) inLibrary = false;
+                else if (MoonDoor.Enters(previousVisitor, p, Vector3.zero) && p.y >= -.25f && p.y <= DoorTop)
+                    inLibrary = true;
+                previousVisitor = p;
+            }
+            haveVisitor = !online;
+            SetStairFloor(inLibrary);
+            if (libraryWalls.activeSelf != (!online && inLibrary)) libraryWalls.SetActive(!online && inLibrary);
+            // The eye can lead the capsule through the frame by a few cm.
+            // Follow it only while straddling the sill, never on a walk round.
+            if (eye.z < 0 || eye.z > .4f || Mathf.Abs(eye.x) > MoonDoor.EntryLimit || eye.y < 0 || eye.y > DoorTop)
+                eyeEntered = false;
+            else if ((eye - previousEye).sqrMagnitude < 1 && MoonDoor.Enters(previousEye, eye, Vector3.zero))
+                eyeEntered = true;
+            previousEye = eye;
+        }
+
+        bool WithinOpening(Camera cam, Vector3 eye)
+        {
+            const float half = MoonDoor.EntranceHalfWidth, top = DoorTop * MoonDoor.OutsideScale;
+            if (eye.z >= 0 || eye.z < -1.5f || Mathf.Abs(eye.x) > MoonDoor.EntryLimit || eye.y <= 0 || eye.y > top) return false;
+            if (-eye.z < cam.nearClipPlane * 1.6f) return true;
+            // As the doorway fills the picture the texture would magnify.
+            // Switch to the real room as soon as all four rays fit through.
+            for (int i=0; i<4; i++)
+            {
+                var ray = cam.ViewportPointToRay(new Vector3(i & 1, i >> 1, 0));
+                var d = doorFrame.InverseTransformDirection(ray.direction);
+                if (d.z <= 0) return false;
+                var point = eye - d * (eye.z / d.z);
+                if (Mathf.Abs(point.x) >= half || point.y <= 0 || point.y >= top) return false;
+            }
+            return true;
+        }
+
+        void DrawInterior(bool visible, int layer = 0)
+        {
+            foreach (var piece in interior)
+                if (piece)
+                {
+                    if (piece.gameObject.layer != layer) piece.gameObject.layer = layer;
+                    piece.forceRenderingOff = !visible;
+                }
+        }
+
+        void LookThroughDoor(Camera cam)
+        {
+            if (!isActiveAndEnabled || cam == throughDoor || doorViewer || cam != Camera.main ||
+                !doorFrame || !opening.enabled || (estate != null && !estate.Visible)) return;
+            var eye = doorFrame.InverseTransformPoint(cam.transform.position);
+            TrackVisitor(eye);
+            if (!inLibrary && revealStarted >= 0) CloseVault();
+            bool insideView = (inLibrary && (eye.z >= 0 || eye.y < -.25f)) || eyeEntered;
+            doorViewer = cam;
+            // When the lens itself is in the opening the display surface
+            // would be clipped. Draw the same meshes at full resolution here.
+            bool direct = insideView || WithinOpening(cam, eye);
+            bool window = !direct && eye.z < -.001f && eye.sqrMagnitude < 90 * 90;
+            if (window)
+            {
+                GeometryUtility.CalculateFrustumPlanes(cam, doorPlanes);
+                window = GeometryUtility.TestPlanesAABB(doorPlanes, opening.bounds);
+            }
+            DoorGuests(direct, window);
+            if (!direct && !window) return;
+            cranes.transform.localRotation = Quaternion.Euler(0, Time.time * 13f, 0);
+            var time = System.DateTime.Now.TimeOfDay;
+            hourHand.localRotation = Quaternion.Euler(0, 0, -30 * (float)time.TotalHours);
+            minuteHand.localRotation = Quaternion.Euler(0, 0, -6 * (float)time.TotalMinutes);
+            // Small-angle pendulum with a 75 cm rod.
+            pendulum.localRotation = Quaternion.Euler(0, 0, 7.2f * Mathf.Sin(Time.time * 3.61f));
+            // The two brass ellipses on the star atlas are circular orbits
+            // inclined by acos(.9) and acos(.3) to the viewer.
+            redPlanet.localRotation = Quaternion.Euler(25.842f, 0, 128f + Time.time * 39f);
+            bluePlanet.localRotation = Quaternion.Euler(72.542f, 0, -28f + Time.time * 17.7f);
+            if (direct)
+            {
+                // The eye sees into the room a fraction before the body
+                // crosses. Remove the snow from this view only.
+                if (cutBank && drift) drift.sharedMesh = cutBank;
+                if (inLibrary) StarTide(cam, eye);
+                libraryLight.Show(this, cam, eye, 0);
+                DrawInterior(true);
+                foreach (var tree in branches)
+                    if (tree && !tree.forceRenderingOff)
+                    {
+                        // The snow through the exit stays in the shade of
+                        // the same trees even when the branches are hidden.
+                        var shadows = tree.shadowCastingMode;
+                        changedPieces.Add((tree, tree.gameObject.layer, false, shadows));
+                        if (tree == snowLid || shadows == ShadowCastingMode.Off) tree.forceRenderingOff = true;
+                        else tree.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                    }
+                return;
+            }
+
+            // Off-axis frustum with its near plane on the physical posts.
+            if (!doorImage) doorImage = ViewTexture(throughDoor, opening, 768, 1024);
+            throughDoor.transform.localPosition = eye;
+            throughDoor.nearClipPlane = -eye.z;
+            throughDoor.farClipPlane = 12 - eye.z;
+            float half = HalfDoor;
+            throughDoor.projectionMatrix = Matrix4x4.Frustum(-half - eye.x, half - eye.x,
+                -eye.y, DoorTop - eye.y, -eye.z, 12 - eye.z);
+            DrawInterior(true, LibraryLayer);
+            try
+            {
+                libraryLight.Show(this, throughDoor, eye, LibraryLayer);
+                throughDoor.Render();
+            }
+            finally
+            {
+                libraryLight.Hide();
+                RestoreLensGuests();
+                DrawInterior(false);
+                foreach (var kept in changedPieces) if (kept.piece) kept.piece.forceRenderingOff = true;
+            }
+            opening.forceRenderingOff = false;
+        }
+
+        // Interior visitors appear through the aperture. From inside, the
+        // outside guests on the approach remain visible through the exit.
+        void DoorGuests(bool direct, bool window)
+        {
+            var guests = NativeCabaretClient.DoorGuests;
+            if (guests == null) return;
+            foreach (var pair in guests)
+            {
+                var guest = pair.Value;
+                if (!guest || !guest.gameObject.activeInHierarchy) continue;
+                bool inside = guest.ShownInside((bool?)NativeCabaretClient.PlayerRow(pair.Key)?["doorway"] == true, doorFrame.position);
+                var p = guest.transform.position - doorFrame.position;
+                // Render both halves of a crossing. The door camera clips at
+                // the sill and the opaque aperture depth-tests the snow side.
+                bool split = window && Mathf.Abs(p.z) < .18f && Mathf.Abs(p.x) <= MoonDoor.EntryLimit
+                    && Mathf.Abs(p.y) < .25f && (inside || p.z < 0);
+                if (!split && (inside == direct || (!inside && p.z < 0))) continue;
+                guest.GetComponentsInChildren(true, guestPieces);
+                foreach (var piece in guestPieces)
+                {
+                    if (split) atSill.Add((piece, piece.gameObject.layer));
+                    else changedPieces.Add((piece, piece.gameObject.layer, piece.forceRenderingOff, piece.shadowCastingMode));
+                    if (window) piece.gameObject.layer = LibraryLayer;
+                    else piece.forceRenderingOff = true;
+                }
+            }
+        }
+
+        void RestoreLensGuests()
+        {
+            foreach (var saved in atSill)
+                if (saved.piece) saved.piece.gameObject.layer = saved.layer;
+            atSill.Clear();
+        }
+
+        void RestoreDoor(Camera cam)
+        {
+            if (cam != doorViewer) return;
+            libraryLight?.Hide();
+            RestoreLensGuests();
+            doorViewer = null;
+            foreach (var kept in changedPieces)
+                if (kept.piece)
+                {
+                    kept.piece.gameObject.layer = kept.layer;
+                    kept.piece.forceRenderingOff = kept.off;
+                    if (kept.piece.shadowCastingMode != kept.shadows) kept.piece.shadowCastingMode = kept.shadows;
+                }
+            changedPieces.Clear();
+            if (cutBank && drift && drift.sharedMesh == cutBank) drift.sharedMesh = fullBank;
+            HideStarTide();
+            DrawInterior(false);
+            if (opening) opening.forceRenderingOff = true;
+        }
+    }
+}

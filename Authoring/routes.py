@@ -131,9 +131,17 @@ def corridor(p, mouth, direction):
     block(p,'passage',STONE,at(length/2,-.115),size(length,.23,2.62))
     block(p,'vault',STONE,at(length/2,2.65),size(length,.26,2.62))
     for k in (-1,1):
-        block(p,'wall',STONE,at(length/2,1.25,k*1.19),size(length,2.6,.22))
-        for h,r in ((.32,.091),(.61,.052)):
-            s.log(COPPER,f,at(-.15,h,.894*k),at(length+.18,h,.894*k),r,9,GOLD)
+        # The middle panel on the inward side opens into the crossing.
+        # End the pipes at the jambs as well as cutting the collision wall.
+        portal = k == (1 if dz else -1)
+        spans = [(0,2*length/5),(3*length/5,length)] if portal else [(0,length)]
+        for a,b in spans:
+            block(p,'wall',STONE,at((a+b)/2,1.25,k*1.19),size(b-a,2.6,.22))
+            for h,r in ((.32,.091),(.61,.052)):
+                s.log(COPPER,f,at(a if a else -.15,h,.894*k),at(b if b<length else b+.18,h,.894*k),r,9,GOLD)
+        if portal:
+            from undertide import doorway
+            doorway(p,at(length/2,1.26,k*1.19),length/5,90 if dz else 0)
         for i in range(6):
             d=length*i/5
             s.box(INK,f,at(d,1.24,1.012*k),size(.119,2.51,.136))
@@ -144,6 +152,7 @@ def corridor(p, mouth, direction):
         s.box(INK,f,at(i*length/5,2.42),size(.124,.164,1.08))
     for k in (-1,1):
         for i in range(5):
+            if i==2 and k==(1 if dz else -1): continue
             d=length*(i+.5)/5
             s.box('Slate tile',f,at(d,1.34,1.066*k),size(length/5-.15,1.071,.053))
             s.box(PINE,f,at(d,1.33,1.03*k),size(length/5-.23,.922,.045))
@@ -163,6 +172,7 @@ def corridor(p, mouth, direction):
     from winter_details import cylinder,bead
     for k in (-1,1):
         for i in range(5):
+            if i==2 and k==(1 if dz else -1): continue
             d=length*(i+.5)/5
             # Brass rails and a repeated pressure seal on the pump gallery panels.
             for h in (.92,1.741):
@@ -191,11 +201,13 @@ def boiler():
                     (-2.5,-21.87,.2,1.34),
                     (-5.8,-21.3,6.4,.2),(-7.92,-27.5,2.16,.2),(-3.64,-27.5,2.08,.2)]:
         block(p,'brickwork',BRICK,(x,-2.35,z),(w,2.7,d))
-    p.mesh('stairs',p.faces)
     from moon_vault import mechanism, vault
     engine_room(p)
     mechanism(p, wheel, BRICK, STONE)
     vault(p,block,STONE,COPPER)
+    from undertide import crossing
+    crossing(p,block,slab)
+    p.mesh('stairs',p.faces)
     return p
 
 

@@ -40,7 +40,7 @@ namespace StarlightCabaret
                 return Vector3.zero;
             return p.y > instance.Top(p.x, p.z) ? Grounds.Wind.World : Vector3.zero;
         }
-        static readonly string[] SkyLayers = { "Moon and aurora sky", "Lunar mare", "Winter star field", "Passing cirrus", "Auroral curtains" };
+        static readonly string[] SkyLayers = { "Moon and aurora sky", "Lunar mare", "Winter star field", "Passing cirrus", "Auroral curtains", "Moon door" };
         static Snowfall instance;
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         float[] top; bool ready;
@@ -185,6 +185,10 @@ namespace StarlightCabaret
             float least = Mathf.Clamp(LeastRows * .5f * Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad) / Mathf.Max(60f, rows * .5f), .0012f, .014f);
             if (!told) { told = true; Debug.Log("[Starlight Cabaret] Snowfall: the picture has " + rows + " rows, view " + cam.fieldOfView.ToString("F0") + " degrees; least flake " + (least * 2000).ToString("F1") + " mm across a metre away"); }
             int falling = 0;
+            // Only the person through the frame has a roof here. Leave the
+            // approach snowy so flakes are still visible through the exit.
+            bool library = Places.UnderLibraryRoof || (eye.z < MoonDoor.Local.z && eye.z > MoonDoor.Local.z - 1.5f
+                && Mathf.Abs(eye.x - MoonDoor.Local.x) < MoonDoor.EntranceHalfWidth && eye.y < MoonDoor.Local.y + MoonDoor.Height);
             for (int i = 0; i < Count; i++)
             {
                 ref var f = ref flakes[i]; var depth = Depths[f.Depth]; var half = depth.Half; var corner = eye - half; int v = i * 4;
@@ -197,7 +201,7 @@ namespace StarlightCabaret
                 p.x = corner.x + Mathf.Repeat(p.x - corner.x, half.x * 2); p.y = corner.y + Mathf.Repeat(p.y - corner.y, half.y * 2); p.z = corner.z + Mathf.Repeat(p.z - corner.z, half.z * 2);
                 f.Home = p - sway;
                 var away = p - eye; float ahead = Vector3.Dot(away, forward);
-                if (ahead < .25f || p.y < Top(p.x, p.z) + .03f) { at[v] = at[v + 1] = at[v + 2] = at[v + 3] = Vector3.zero; continue; }
+                if (ahead < .25f || (library && p.z >= MoonDoor.Local.z) || p.y < Top(p.x, p.z) + .03f) { at[v] = at[v + 1] = at[v + 2] = at[v + 3] = Vector3.zero; continue; }
                 // Each depth thins toward the eye (the nearer depth takes over there; nothing lands on the lens) and
                 // toward its own far side, above as well as around, so that no wall or lid of snow shows.
                 float far = away.magnitude, tall = away.y * half.x / half.y, round = Mathf.Sqrt(away.x * away.x + away.z * away.z + tall * tall);
