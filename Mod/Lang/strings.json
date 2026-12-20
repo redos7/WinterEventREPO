@@ -4820,6 +4820,10 @@
    "ru": "Не дайте водящему передать вам звезду",
    "en": "Dodge the player with the star"
   },
+  "partygame.5c80b956": {
+   "ru": "+2 очка · Водящий покинул игру",
+   "en": "+2 points · The last chaser left the game"
+  },
   "partygame.6b2562d1": {
    "ru": "Вас разморозит касание товарища",
    "en": "A teammate can touch you to thaw you"
@@ -4855,6 +4859,10 @@
   "partygame.b247847a": {
    "ru": "Подождите, пока все спрячутся",
    "en": "Wait for everyone to hide"
+  },
+  "partygame.b32b9d65": {
+   "ru": "Водящий покинул игру",
+   "en": "The last chaser left the game"
   },
   "partygame.b559c4f2": {
    "ru": "Открыта запись",
