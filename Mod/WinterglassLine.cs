@@ -13,6 +13,9 @@ namespace StarlightCabaret
         static readonly string[] RoomKeys=Keys.Select(key=>Prefix+key).ToArray();
         readonly int[] solo=new int[Keys.Length];
         readonly Vector3[] stations;
+        readonly Transform venue;
+        internal static int SaleStamp=>(int?)NativeCabaretClient.Festive?["ticket_at"]??0;
+        internal static float SaleAge=>PostRules.Age(Clock,SaleStamp);
         readonly Transform engine,screen,village;
         readonly Transform[] mirrors,beams;
         readonly MeshRenderer[] beamRenderers;
@@ -32,7 +35,7 @@ namespace StarlightCabaret
         public WinterglassLine(VenueModel hall)
         {
             stations=hall.RailStations;
-            Transform root=hall.Root.transform;
+            Transform root=venue=hall.Root.transform;
             engine=root.Find("Winterglass locomotive");screen=root.Find("Lost luggage screen");village=root.Find("Keepsake village");
             mirrors=Enumerable.Range(1,3).Select(i=>root.Find("Prism mirror "+i)).ToArray();
             beams=Enumerable.Range(0,4).Select(i=>root.Find("Moonbeam "+i)).ToArray();
@@ -149,9 +152,33 @@ namespace StarlightCabaret
                 village.localRotation=Quaternion.Euler(0,360*Mathf.SmoothStep(0,1,u),0);
             }
         }
+        // The green clerk stands beside the separate free story punch.
+        // Use the same reach and customer side of the counter as train_ticket.rs.
+        internal static bool AtWindow(Vector3 pos,Vector3 press)
+        {
+            var clerk=press-Vector3.right*.74f;
+            return pos.z>clerk.z-.15f && (pos-clerk).sqrMagnitude<=1.85f*1.85f;
+        }
+        internal static bool AimingAtClerk(Vector3 eye,Vector3 forward,Vector3 press)
+        {
+            var ray=press+new Vector3(-.71f,.37f,-.78f)-eye;
+            float along=Vector3.Dot(ray,forward);
+            return along>0 && (ray-forward*along).sqrMagnitude<=.29f*.29f;
+        }
         public bool Use(Vector3 pos,bool pressed,KeyCode key,out string hint)
         {
             hint="";
+            bool window=AtWindow(pos,stations[0])&&NativeCabaretClient.Implements("train_ticket");
+            if(window&&Camera.main)
+            {
+                var eye=Camera.main.transform;
+                if(AimingAtClerk(venue.InverseTransformPoint(eye.position),venue.InverseTransformDirection(eye.forward),stations[0]))
+                {
+                    hint=key+L.T("   Купить билет на поезд   •   1 монета");
+                    if(pressed)FestiveShop.Order(FestiveShop.TrainTicket);
+                    return true;
+                }
+            }
             int closest=-1;float best=float.PositiveInfinity;
             for(int i=0;i<stations.Length;i++)
             {
@@ -159,12 +186,17 @@ namespace StarlightCabaret
                 // The bowl and pedestal are wider than the other machines.
                 if(d<best && d<(i==5 ? 2.25f : 1.85f)){closest=i;best=d;}
             }
-            if(closest<0)return false;
+            if(closest<0)
+            {
+                if(window)hint=L.T("Посмотрите на кассира   •   Билет на поезд за 1 монету");
+                return window;
+            }
             int now=Clock;if(now==0)now=1;
             if(closest==0)
             {
                 bool punched=Read(0)!=0;
                 hint=punched?key+L.T("   Получить копию   •   ")+(Read(5)!=0?L.T("Путь к хранителю открыт"):L.T("Следуйте за лучом в леднике")):key+L.T("   Пробить билет последнего пассажира");
+                if(window)hint+=L.T("   •   Билеты на поезд у кассира");
                 if(pressed)Write(0,punched?1:0,1);
             }
             else if(closest<=3)

@@ -52,7 +52,7 @@ namespace StarlightCabaret
             self.domes = Enumerable.Range(0, 3).Select(i => Dome(i)).ToArray(); owned.AddRange(self.domes);
             self.splats = Enumerable.Range(0, 3).Select(i => Splat(i)).ToArray(); owned.AddRange(self.splats);
             self.pok = EventFoley.Effect("pok"); owned.Add(self.pok);
-            self.pokVoice = go.AddComponent<AudioSource>(); self.pokVoice.playOnAwake = false; self.pokVoice.spatialBlend = 0; self.pokVoice.clip = self.pok;
+            self.pokVoice = go.AddMapSound(); self.pokVoice.playOnAwake = false; self.pokVoice.spatialBlend = 0; self.pokVoice.clip = self.pok;
             Debug.Log("[Starlight Cabaret] Snow hits: splats, patches and the thrower's hit sound ready");
         }
 
@@ -322,7 +322,6 @@ namespace StarlightCabaret
         {
             if (!pokVoice) return;
             pokVoice.pitch = UnityEngine.Random.Range(.95f, 1.08f); pokVoice.volume = .55f * loud;
-            if (!pokVoice.outputAudioMixerGroup) { var mixed = PlayerAvatar.instance ? PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true) : null; if (mixed) pokVoice.outputAudioMixerGroup = mixed.outputAudioMixerGroup; }
             pokVoice.PlayOneShot(pok);
         }
 

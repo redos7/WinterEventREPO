@@ -297,6 +297,9 @@ namespace StarlightCabaret
                 emit.startSize = R(.012f, .03f); emit.startLifetime = R(.8f, 2.2f); emit.startColor = new Color(.86f, .92f, 1f, R(.7f, 1f)); emit.randomSeed = Seed32();
                 glints.Emit(emit, 1);
             }
+            // A powder-only impact has no physical fragments. Keep the powder
+            // and glints above, without meshes that look like new grabbable snow.
+            if (level > 0 && pieces == 0 && NativeCabaretClient.Implements("snow_impact")) return true;
             // (2.30, RED: «сделай чтобы снежки полностью разбивались») A snowball shatters: its own snow in chunks of a few
             // centimetres thrown off what it hit, out of it and on along it the way the ball came (a ball that skims a wall
             // sprays along the wall), that fall, tumble and melt away within a second or two; and a splat of it left on what

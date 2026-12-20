@@ -76,12 +76,16 @@ static void sparse_test() {
 static void owner_test() {
   Json data = {{"epoch",1},{"tick",22}};
   Json p = {{"actor",4},{"launch",false},{"hand_prop",{1,2,3}},{"motor",{4,5}},{"costume",55}};
-  auto owner = Json::parse(replication::owner_frame(data, p, true)).at("player");
+  auto frame = Json::parse(replication::owner_frame(data, p, true, UINT32_MAX));
+  assert(frame.at("seq") == UINT32_MAX && frame.at("tick") == 22);
+  auto owner = frame.at("player");
   assert(owner.at("launch") == false && owner.at("hand_prop") == p["hand_prop"]);
   assert(!owner.contains("costume"));
-  assert(Json::parse(replication::owner_frame(data,p,false)).at("player") == p);
+  frame = Json::parse(replication::owner_frame(data, p, false, 0));
+  assert(frame.at("seq") == 0 && frame.at("player") == p);
   p["hand_prop"] = std::vector<double>(150,1.123456789);
-  auto packet = replication::owner_frame(data,p,true);
+  auto packet = replication::owner_frame(data, p, true, 1);
+  assert(Json::parse(packet).at("seq") == 1);
   assert(packet.size() <= 1150);
   owner = Json::parse(packet).at("player");
   assert(owner.at("motor") == p["motor"] && owner.contains("launch"));
@@ -89,6 +93,14 @@ static void owner_test() {
 }
 
 int main() {
+  for (int state = 0; state < 8; ++state) {
+    for (int pitch = -90; pitch <= 90; ++pitch) {
+      int flags = replication::pose_flags(state & 1, state & 2, state & 4, pitch);
+      assert((flags & 7) == state);
+      assert((flags >> 3) != 0);
+      assert(std::abs(((flags >> 3) - 16) * 6 - pitch) <= 3);
+    }
+  }
   refresh_test();
   sparse_test();
   owner_test();

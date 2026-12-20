@@ -38,18 +38,18 @@ namespace StarlightCabaret {
   /// The surround delays (the probe compares them off and other sets); how often a speaker had to be put back in step.
   internal static bool Delays=true;internal static int[] DelayOverride=null;internal static int Resyncs;internal static int ProfileOverride;
   NativeVoiceReference voiceReference;
-  AudioSource avatar;float gain=1,idle,tone=8000;RemoteVoiceLink link;volatile UnityAudioOut output;volatile bool music;readonly Chain chain=new Chain();float[] work=new float[0];
+  AudioSource avatar;float gain=1,idle;RemoteVoiceLink link;volatile UnityAudioOut output;volatile bool music;readonly Chain chain=new Chain();float[] work=new float[0];
   // delaySet: what each delay filter was last told; it is told again only when that changes (setting a delay restarts
   // the filter's line, and its reading back need not match a fraction of a millisecond).
-  AudioSource[] outs;float[] level;int[] slips;AudioEchoFilter[] delays;float[] delaySet;AudioLowPassFilter directTone,airTone,slapTone;
-  int Sub=>Hall.Length;int Direct=>Hall.Length+1;int Air=>Hall.Length+2;int Slap=>Hall.Length+3;
+  AudioSource[] outs;float[] level;int[] slips;AudioEchoFilter[] delays;float[] delaySet;EstateSpeaker estate;
+  int Sub=>Hall.Length;int Direct=>Hall.Length+1;
   /// How much of this voice I am to hear: my own setting for the player times the host's for everybody.
   internal float Trim=1;
   /// The processing's meters (the probe reads them).
   internal Chain Processing=>chain;
   internal DjBeat Beat=>voiceReference.Meter;
   internal void Bind(int actor,AudioSource source){avatar=source;gain=source.volume;voiceReference=source.gameObject.AddComponent<NativeVoiceReference>();source.SetCustomCurve(AudioSourceCurveType.CustomRolloff,RoomLaw);}
-  AudioSource Create(string label,Vector3 local,bool estate,float near=4,float far=24){var go=new GameObject(label);go.transform.SetParent(transform,false);go.transform.position=CabaretPlugin.Origin+local;var a=go.AddComponent<AudioSource>();a.outputAudioMixerGroup=avatar.outputAudioMixerGroup;a.spatialBlend=1;a.dopplerLevel=0;a.priority=255;a.playOnAwake=false;a.volume=0;
+  AudioSource Create(string label,Vector3 local,bool estate,float near=4,float far=24){var go=new GameObject(label);go.transform.SetParent(transform,false);go.transform.position=CabaretPlugin.Origin+local;var a=go.AddMapSound(MapBus.Voice);a.spatialBlend=1;a.dopplerLevel=0;a.priority=255;a.playOnAwake=false;a.volume=0;
    // Out of doors the distance law is this class's own (Estate); in the hall the cabinets fall off gently with distance.
    if(estate){a.rolloffMode=AudioRolloffMode.Custom;a.SetCustomCurve(AudioSourceCurveType.CustomRolloff,AnimationCurve.Constant(0,1,1));a.maxDistance=500;}
    else{a.rolloffMode=AudioRolloffMode.Linear;a.minDistance=near;a.maxDistance=far;}
@@ -59,36 +59,41 @@ namespace StarlightCabaret {
   int channels=1,rate=48000;
   void Open(Speaker speaker){
    if(link!=speaker.RemoteVoice){if(link!=null)link.FloatFrameDecoded-=FrameDecoded;link=speaker.RemoteVoice;link.FloatFrameDecoded+=FrameDecoded;}
-   int n=Hall.Length+4;outs=new AudioSource[n];level=new float[n];slips=new int[n];delays=new AudioEchoFilter[n];delaySet=new float[n];
+   int n=Hall.Length+2;outs=new AudioSource[n];level=new float[n];slips=new int[n];delays=new AudioEchoFilter[n];delaySet=new float[n];
    // The fills throw only to the first tables (Unity's sources have no direction: anything more is only the front louder).
    for(int i=0;i<Hall.Length;i++)outs[i]=Hall[i].name.StartsWith("fill")?Create("Cabaret PA "+Hall[i].name,Hall[i].at,false,1.5f,7):Create("Cabaret PA "+Hall[i].name,Hall[i].at,false);
    outs[Sub]=Create("Cabaret PA sub",SubAt,false,9,30);outs[Sub].spatialBlend=.5f;var low=outs[Sub].gameObject.AddComponent<AudioLowPassFilter>();low.cutoffFrequency=110;low.lowpassResonanceQ=1;
-   outs[Direct]=Create("Estate PA direct",Vector3.zero,true);outs[Air]=Create("Estate PA air",Vector3.zero,true);outs[Slap]=Create("Estate PA echo",Vector3.zero,true);
+   outs[Direct]=Create("Estate PA direct",Vector3.zero,true);estate=outs[Direct].gameObject.AddComponent<EstateSpeaker>();
    var info=link.VoiceInfo;channels=Mathf.Max(1,info.Channels);rate=info.SamplingRate;chain.Reset();
    var o=new UnityAudioOut(outs[0],speaker.PlayDelayConfig,new PALogger(),"cabaret-pa",false);o.Start(info.SamplingRate,info.Channels,info.FrameDurationSamples);
    for(int i=1;i<n;i++){outs[i].clip=outs[0].clip;outs[i].loop=true;outs[i].timeSamples=outs[0].timeSamples;outs[i].Play();}
    for(int i=0;i<Hall.Length;i++)if(Hall[i].delay>0){var d=delays[i]=outs[i].gameObject.AddComponent<AudioEchoFilter>();d.delay=delaySet[i]=Hall[i].delay;d.decayRatio=0;d.wetMix=1;d.dryMix=0;d.enabled=Delays;}
-   // Out of doors: what comes through the doors and the glass, muffled with distance (Estate), and the estate's answer
-   // to it. The answer is a dark diffuse tail with the near walls' early reflections, half spread round the listener
-   // (air), and one slap-back 120 ms late from the buildings and trees on the far side of the listener (echo).
-   directTone=outs[Direct].gameObject.AddComponent<AudioLowPassFilter>();directTone.cutoffFrequency=tone;
-   airTone=outs[Air].gameObject.AddComponent<AudioLowPassFilter>();airTone.cutoffFrequency=tone*.55f;
-   var room=outs[Air].gameObject.AddComponent<AudioReverbFilter>();room.reverbPreset=AudioReverbPreset.User;room.dryLevel=-10000;room.room=0;room.roomHF=-1200;room.roomLF=0;
-   room.decayTime=1.6f;room.decayHFRatio=.45f;room.reflectionsLevel=-200;room.reflectionsDelay=.06f;room.reverbLevel=-400;room.reverbDelay=.05f;room.hfReference=2500;room.lfReference=250;room.diffusion=80;room.density=80;
-   outs[Air].spatialBlend=.5f;outs[Air].spread=180;
-   var late=outs[Slap].gameObject.AddComponent<AudioEchoFilter>();late.delay=120;late.decayRatio=0;late.wetMix=1;late.dryMix=0;
-   slapTone=outs[Slap].gameObject.AddComponent<AudioLowPassFilter>();slapTone.cutoffFrequency=tone*.7f;outs[Slap].spread=60;
    output=o;Debug.Log("[Starlight Cabaret] Hall PA on: "+n+" loudspeakers from one buffer of "+outs[0].clip.samples+" samples, "+(music?"music":"speech")+" processing; delays set "+delaySet[Hall.Length-1].ToString("F3")+" ms, read back "+delays[Hall.Length-1].delay.ToString("F3"));
   }
   void Close(){var o=output;output=null;for(int i=1;i<outs.Length;i++)if(outs[i])outs[i].Stop();o.Stop();foreach(var a in outs)if(a)Destroy(a.gameObject);outs=null;Debug.Log("[Starlight Cabaret] Hall PA off");}
-  // Every speaker reads the front left's clip at its playing position. Two readings a mixer block apart differ for a
-  // frame; a speaker still out of step three frames running is put back. A bigger difference is the front left's
-  // buffer jumping to keep its delay and is followed at once: at 15 frames a second three frames are 200 ms of every
-  // loudspeaker playing a different moment (heard as a doubled voice, and the hall's measurements fall apart).
-  void Keep(){var master=outs[0];if(!master.isPlaying)return;int at=master.timeSamples,len=master.clip?master.clip.samples:0;
-   for(int i=1;i<outs.Length;i++){var a=outs[i];if(!a.isPlaying){a.timeSamples=at;a.Play();continue;}int d=Mathf.Abs(a.timeSamples-at);if(len>0)d=Mathf.Min(d,len-d);
-    if(d==0){slips[i]=0;continue;}if(d<=2048&&++slips[i]<3)continue;a.timeSamples=master.timeSamples;slips[i]=0;Resyncs++;}}
-  void Level(int i,float want){level[i]=Mathf.Lerp(level[i],want,1-Mathf.Exp(-Time.unscaledDeltaTime/.12f));if(want<=0&&level[i]<.001f)level[i]=0;outs[i].volume=level[i];outs[i].priority=level[i]>0?16:255;}
+  // Keep the playback clock at high priority even when the front left is
+  // silent outside. Virtual and real audio cursors can report slightly different
+  // positions. Seeking to every such reading cuts the waveform mid-cycle.
+  internal static int Keep(AudioSource[] speakers,int[] slips)
+  {
+   var master=speakers[0];
+   if(!master.isPlaying||!master.clip)return 0;
+   int at=master.timeSamples,length=master.clip.samples,changed=0;
+   int tolerance=Math.Max(1,master.clip.frequency/1000);
+   for(int i=1;i<speakers.Length;i++){
+    var source=speakers[i];
+    if(!source.isPlaying){source.timeSamples=at;source.Play();slips[i]=0;continue;}
+    int d=Math.Abs(source.timeSamples-at);
+    d=Math.Min(d,length-d);
+    if(d<=tolerance||source.isVirtual){slips[i]=0;continue;}
+    // A discrepancy across two mixer reads is transient. A real jump in
+    // Photon playback, bigger than 43 ms, still needs immediate correction.
+    if(d<=43*tolerance&&++slips[i]<3)continue;
+    source.timeSamples=master.timeSamples;slips[i]=0;changed++;
+   }
+   return changed;
+  }
+  void Level(int i,float want){level[i]=Mathf.Lerp(level[i],want,1-Mathf.Exp(-Time.unscaledDeltaTime/.12f));if(want<=0&&level[i]<.001f)level[i]=0;outs[i].volume=level[i];outs[i].priority=i==0?8:level[i]>0?16:255;}
   internal void Frame(int actor){if(!avatar)return;var speaker=GetComponent<Speaker>();
    bool stage=StageRoles.Amplified(actor),active=(stage||StageRoles.OnAir(actor))&&!avatar.mute;float heard=Mathf.Clamp01(gain*Trim);
    var ears=Ears();var p=ears?ears.position-CabaretPlugin.Origin:new Vector3(0,1.6f,0);float inside=Inside(p);
@@ -113,20 +118,12 @@ namespace StarlightCabaret {
    else if(voiceReference.Meter==null)voiceReference.Meter=new DjBeat(AudioSettings.outputSampleRate);
    if(output==null){if(!active||speaker.RemoteVoice==null)return;Open(speaker);}
    else if(idle>6){Close();return;}
-   output.Service();Keep();
+   output.Service();Resyncs+=Keep(outs,slips);
    float programme=active?heard*(stage?1f:.75f):0,outside=(1-inside)*(InWing()?0:1);
    for(int i=0;i<Hall.Length;i++){outs[i].transform.position=CabaretPlugin.Origin+Hall[i].at;Level(i,programme*Hall[i].gain*inside);
     if(delays[i]){float want=DelayOverride!=null?DelayOverride[i]:Hall[i].delay;bool on=Delays&&want>0;if(delays[i].enabled!=on)delays[i].enabled=on;if(on&&delaySet[i]!=want)delays[i].delay=delaySet[i]=want;}}
    outs[Sub].transform.position=CabaretPlugin.Origin+SubAt;Level(Sub,programme*SubGain*inside);
-   Estate(p,out var from,out float direct,out float air,out float slap,out float cutoff,out float spread);
-   // Out of doors the law above is the level (Lift, on the signal, puts back what the volumes leave out). 2.18 stopped
-   // it at a volume of 1, which near the back door held the whole way from the door into the lobby (the DJ is at about
-   // 1.4 there: the door and the glass both carry, so the lobby stays as loud as the doorway, measured).
-   Level(Direct,programme*direct*outside/Lift);Level(Air,programme*air*outside/Lift);Level(Slap,programme*slap*outside/Lift);
-   outs[Direct].transform.position=outs[Air].transform.position=CabaretPlugin.Origin+from;outs[Direct].spread=spread;
-   // The slap-back comes from beyond the listener, away from the building.
-   var away=p-from;away.y=0;outs[Slap].transform.position=CabaretPlugin.Origin+p+(away.sqrMagnitude>.01f?away.normalized:Vector3.back)*25+Vector3.up*2;
-   tone=Mathf.Exp(Mathf.Lerp(Mathf.Log(tone),Mathf.Log(cutoff),1-Mathf.Exp(-Time.unscaledDeltaTime/.25f)));directTone.cutoffFrequency=tone;airTone.cutoffFrequency=Mathf.Max(220,tone*.55f);slapTone.cutoffFrequency=Mathf.Max(220,tone*.7f);
+   Level(Direct,estate.Set(p,outs[Direct],programme*outside));
   }
   // A voice in the hall: full up to 2 m, then 3 dB less each doubling of the distance (a room's direct sound falls 6 dB
   // a doubling, its reverberation not at all; between the two), 9 dB down at 16 m and gone at the old 28 m. 2.17's

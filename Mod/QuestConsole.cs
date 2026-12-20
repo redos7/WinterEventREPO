@@ -191,6 +191,11 @@ namespace StarlightCabaret
                 case Section.Evening:TurnRooms(turn);break;
                 case Section.People:peopleRows.Scroll(turn*12);break;
                 case Section.Stage:TurnFilms(turn);break;
+                case Section.Karaoke:
+                    if(DeskKit.Over(kAsks.Area))kAsks.Page(turn);
+                    else if(kTab==1)PickSong(turn);
+                    else (kTab==2?kResults:kSongs).Page(turn);
+                    break;
                 case Section.Scores:scoreRows.Scroll(turn*12);break;
                 case Section.History:historyRows.Scroll(turn*12);break;
                 case Section.Camera:cameraRows.Scroll(turn*12);break;
@@ -238,7 +243,7 @@ namespace StarlightCabaret
         void Notice()
         {
             float since=Time.unscaledTime-NativeCabaretClient.LastErrorAt;
-            string say=NativeCabaretClient.LastErrorAt>opened&&since<5?Refusal(NativeCabaretClient.LastError):"";
+            string say=NativeCabaretClient.LastErrorAt>opened&&since<5?(section==Section.Karaoke?Karaoke.Refusal(NativeCabaretClient.LastError):null)??Refusal(NativeCabaretClient.LastError):"";
             if(say.Length==0&&Time.unscaledTime<ScreenConsole.InputErrorUntil)say=ScreenConsole.InputError;
             if(say.Length==0&&confirming==null&&duration!=null&&(duration.Dragging||DeskKit.Over(duration.Area)))
             {
@@ -299,6 +304,7 @@ namespace StarlightCabaret
                 case "train_away":return L.T("Поезд не на перроне — дождитесь его");
                 case "voyage_running":return L.T("Идёт «Ночной рейс» — поезд занят");
                 case "hunt_running":return L.T("Поиск уже идёт");
+                case "hunt_changed":return L.T("Поиск уже изменился");
                 case "hunt_idle":return L.T("Поиск сейчас не идёт");
                 case "no_hiding_places":return L.T("Сейчас некуда прятать — попробуйте ещё раз");
                 case "too_many_teams":return L.T("Получается больше восьми команд — увеличьте размер");

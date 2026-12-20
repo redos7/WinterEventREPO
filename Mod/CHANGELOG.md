@@ -1,6 +1,133 @@
 # Changelog
 
+## 2.34.1
+
+- The Aurora Loom needle accounts for connection delay. Late updates no longer pull it backwards.
+- A delayed button press cannot spend an attempt on the next sweep or interact with a hidden item after leaving the room.
+- Update the native server and all clients together. The 2.34.0 map is unchanged.
+
+## 2.34.0
+
+- New quest room for one to four players. In Aurora Loom, catch the moving needle inside the gold band to weave the northern lights. Partners share the last sweep. A miss costs a try and keeps the cloth you have woven.
+- Includes English and Russian instructions, timing and streak displays, a live host preview, and three difficulty levels.
+- Install the 2.34.0 client and update the native server and map together.
+
+## 2.33.8
+
+- Keep the balance pans, chains and beam moving together for both players while the load changes.
+- Curling results in the host console show the points each team earned. A losing team no longer sees a timeout when the result arrives after the rink resets.
+- Client update for the 2.33.3 server.
+
+## 2.33.7
+
+- Keep the entire footprint on snow at the courtyard paving and station approach, including the transparent edge. When only the edge crosses dry ground, the print can shrink slightly around the planted foot.
+- Client update for the 2.33.3 server.
+
+## 2.33.6
+
+- Footprints stay on exposed snow at the edges of the Frostline deck, courtyard paving and station paths. A heel or toe can still leave a mark at a tight corner.
+- Roof snow now sits above the rolled eaves and icehouse trim. Boots no longer leave hidden marks under the grotto ice, wagon steps or ice arches.
+- In the Snowman yard, steps fit around the fence drifts and the barrel by the bench.
+- Client update for the 2.33.3 server.
+
+## 2.33.5
+
+- Footprints now follow uneven snow around the creek, railway, embankments and courtyard. A heel or toe can leave a partial impression on either side of a sharp fold.
+- A sprint can leave a print at the planted foot even when the toe crosses onto stone. A loose plank blocks marks and snowball tracks until it moves away.
+- Reshaped 22 drifts along the Snowman yard fence to reveal steps and rolling tracks. Skate cuts now appear on the curling ice and stop at the wooden deck.
+- Client update for the 2.33.3 server.
+
+## 2.33.4
+
+- Turning around on the steep Glasswater bank keeps each partial boot print on the same patch of snow. The toe and heel still follow the direction of travel.
+- This client update works with the 2.33.3 server.
+
+## 2.33.3
+
+- Boots leave partial prints on sharp snowy crests at Glasswater. The impression fits the patch of snow under the boot.
+- A rolling snowball stops growing and kicking up powder as soon as it rolls onto a wooden walk, a loose plank or swept paving. It can collect snow again on the other side.
+- Hosts should update the server and mod together.
+
+## 2.33.2
+
+- Snow now reaches the four outside corners of the observatory and the exposed station edge. The telescope floor, platforms and track bed stay clear.
+- Look for drifts along the Frostline walkway, at the creek and around the courtyard paving. The frozen creek keeps its normal footing.
+- Pack snow on the Winterglass slopes, the open railway shoulders and the snowy ridges at Glasswater. The roof walk stays wooden.
+- Snow rests on the hall ribs, the observatory frame, the archive stair roof, garden lamps and exposed mail sacks. Icicles hang from the dome frame. The archive stair rails stay dry.
+- Falling snow stops at the Owl Post and the boiler stair canopies.
+
+Update the client and event server together so everyone stands on the same snow.
+
+## 2.33.1
+
+- In the belfry, listen for the bells, then wait for **Repeat**. The strip shows the beat, which bells you can ring and how much of the phrase your team has played. On Hard, identify each note by ear.
+- Two players can run the boiler on every difficulty. Each covers one side. Vent once when the arrows light up, then move to your other valve. Hard still sends steam to the next boiler.
+- The balance beam follows its pans through the full swing. Watch the pointer and hold meter while the last weight settles.
+- In the Snowman yard, look down at the snow with empty hands and press **E** to pack a snowball.
+- The exposed station yard around the shop has snow, with packed paths to the counter and platform.
+- Four original scores play across 20 rooms. The belfry stays quiet between notes and the Night Express keeps its own music.
+
+Update the client and server together for matching station terrain and quest rules.
+
+## 2.33.0
+
+Open **Players** for the host, DJ and operator above a Guests divider. Guests are sorted by points.
+The list shows ping and incoming movement packet loss. A dash means the client has no recent measurement.
+
+- On the telegraph, call out three signs at a time. The labels change after each group. Normal keeps completed groups after a mistake. Hard resets the code. Easy keeps the number keys.
+- Match two pairs in a row to glimpse a letter in a blue drawer. In the mirror room, line up the hands with the blue notches, then stand on the lit plates together.
+- Read the boiler's safe range on each gauge. Watch the vent cue, turning handwheels, steam and flowing greenhouse pipes. The scales and bell labels are easier to read.
+- Teams can recover when a clue reader leaves. Empty runs close, and a new deal clears departed players' team reservations while keeping their scores.
+- The bell puzzle leaves room to hear the notes. Quest sounds follow the master volume and no longer replay old actions on entry.
+- Look through the rooftop telescope for three rebuilt planets, a two-tailed comet and a fireball that breaks into glowing fragments.
+
+Hosts should update the mod, native adapter and Rust world together.
+
+## 2.32.2
+
+At Winterglass, look at the green-uniformed clerk and press **E** to buy a ticket for **1 coin**.
+Grab it from the counter. Press **1**, **2** or **3** to store it, then press the same key to take it back out.
+Tap **E** while holding it to teleport into a free seat on the Noël Express, even while the train is moving.
+If the train is full, you keep the ticket. The puzzle press beside the clerk is still free.
+
+The clerk now stamps his ledger when you buy a ticket. The engine has working pistons, a swinging bell and steam jets.
+Inside the coaches, stars light up around your seat as you arrive. The station clock and its gears share one compact housing.
+Update the client and native world together, including the new map data.
+
+## 2.32.1
+
+Tap or charge **E** while holding a snowball of any size and it bursts on first contact.
+Diving into a snowball with **Sprint + Q** also breaks it. Both leave only snow particles.
+Release the grab normally to roll snow or build a snowman. Update the server and client together.
+
+The photo booth now shows a live preview throughout the booth, including when you crouch with **Ctrl** or tumble with **Q**.
+The countdown lights follow the curtain up to the shutter. Falling snow, moving aurora and twinkling stars frame the group.
+The station clock now fits its rooftop housing and leaves the ridge walkway clear.
+Fixed the long wire that could appear between the hall and the lodge lantern after joining a room.
+The painted glass at the back of the hall now sits clear of the wooden rails so it no longer flickers.
+
 ## 2.32.0
+
+Update the client DLL, Rust world and native adapter together to enable the complete set of changes.
+Your existing server address and scores are preserved.
+
+- **Shared carrying.** Up to four players can hold a prop together, including shop items. Each hand has its own
+  beam and grip point. Releasing or trying to throw while someone else holds on releases your hand. Wait until
+  you are the only holder before storing or using a shop item.
+- **Player movement.** Heads and torsos follow the view. Eyes track held objects and nearby speakers. Space
+  while crawling gives a small hop if there is clearance and a visible reaction even under a low ceiling.
+- **Estate hunt.** On the host desk, open Points and confirm Clear all to remove the current or finished
+  hunt and its hints. Points, finds, records and puzzle rooms are preserved.
+- **Karaoke.** Guests can search by song or artist, see their place, change songs without losing it,
+  withdraw and vote with the star buttons. Hosts can manage songs, UltraStar notes, sound and results while
+  the stage and queue stay visible. Uploads continue after the desk closes in the same room.
+- **Animals.** The fox notices nearby visitors and reacts to petting. Approach with free hands to play
+  with a snowball. The cat varies its visits, sticks around for quiet company and dodges approaching runners.
+- **Audio.** Map effects, music and voices follow the game mixer. Fireworks carry farther, quiet cues are
+  louder, and the outdoor DJ and video feeds now use a single playback clock per source.
+- **Snow.** Reused snowballs wait for their new position. The client removes old meshes when room state changes.
+
+### Winter routes, Snow Shop and Noël Express
 
 **Update required.** The 2.32.0 server uses new estate ground and a new train: the rink shore, the station-yard
 approaches, the snowbanks and some lamps and trees changed, and the Noël Express coaches sit 5.65 m apart. A 2.31.0

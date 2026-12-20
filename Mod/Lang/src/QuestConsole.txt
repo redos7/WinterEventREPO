@@ -44,3 +44,5 @@
 > Team name 
 = Готово
 > Done
+= Поиск уже изменился
+> The scavenger hunt has changed

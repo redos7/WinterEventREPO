@@ -345,7 +345,6 @@ namespace StarlightCabaret
                     heard=winding;
                     var clip=foley.WinterCue("winter-globe");
                     if(clip && age<clip.length){
-                        if(AudioManager.instance)sound.outputAudioMixerGroup=AudioManager.instance.SoundMasterGroup;
                         sound.clip=clip;sound.time=age;sound.Play();
                     }
                 }
@@ -353,7 +352,6 @@ namespace StarlightCabaret
                     heardTap=tap;
                     var ring=foley.WinterCue("winter-room-pipe4");
                     if(ring && since<ring.length && since<1.7f){
-                        if(AudioManager.instance)chime.outputAudioMixerGroup=AudioManager.instance.SoundMasterGroup;
                         chime.clip=ring;chime.time=since;chime.Play();
                     }
                 }

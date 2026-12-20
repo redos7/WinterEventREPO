@@ -9,8 +9,19 @@ namespace StarlightCabaret
 {
     internal sealed partial class QuestConsole
     {
+        // Curling records a non-winning side as "timeout" even for a match
+        // played to the last stone. The award survives after the rink resets.
+        static string OutcomeLabel(JToken result,string solved)
+        {
+            string outcome=(string)result["outcome"];
+            if(outcome=="skipped")return L.T("пропуск");
+            if((string)result["room"]=="curling" && result["points"]?.Type==JTokenType.Integer)
+                return (int)result["points"]+L.T(" очк.");
+            return outcome=="solved"?solved:L.T("время");
+        }
+
         // ======== «Очки»: the table, the hunt, the board on the stage screen, the rooms just played
-        DeskRows scoreRows,resultRows,markRows;TextMeshProUGUI marksCaption;TextMeshProUGUI scoreCaption,huntLine,boardLine;DeskFader hideCount;MenuButton scoreHistory,hide,huntHint,huntStop,board,zero,zeroRecords,zeroAlltime,petards,setScore;DeskField scoreField;int scoreActor;string scoreTyped="";readonly List<MenuButton> fightButtons=new List<MenuButton>();TextMeshProUGUI fightLine,petardLine;int hideN=3;
+        DeskRows scoreRows,resultRows,markRows;TextMeshProUGUI marksCaption;TextMeshProUGUI scoreCaption,huntLine,boardLine;DeskFader hideCount;MenuButton scoreHistory,hide,huntHint,huntStop,huntClear,board,zero,zeroRecords,zeroAlltime,petards,setScore;DeskField scoreField;int scoreActor;string scoreTyped="";readonly List<MenuButton> fightButtons=new List<MenuButton>();TextMeshProUGUI fightLine,petardLine;int hideN=3;
         const float ScoreW=400;
         void BuildScores(RectTransform root)
         {
@@ -32,6 +43,8 @@ namespace StarlightCabaret
             hide=kit.Button(root,L.T("Спрятать"),()=>Do(new JObject{{"do","hunt"},{"count",hideN}}),.5f);kit.Place(hide,x+w-72,Main+41);
             huntHint=kit.Button(root,L.T("Подсказка"),()=>Do(new JObject{{"do","hunt_hint"}}),.5f);
             huntStop=kit.Button(root,L.T("Стоп"),()=>Confirmed("huntstop",L.T("остановить поиск предметов"),()=>Do(new JObject{{"do","hunt_stop"}})),.5f);
+            huntClear=kit.Button(root,L.T("Убрать всё"),ClearHunt,.46f);
+            DeskKit.Colour(huntClear,DeskKit.Hot);
             float bx=x+8;bx+=kit.Place(huntHint,bx,Main+41)+14;kit.Place(huntStop,bx,Main+41);
             DeskKit.Box("Split",root,x+8,Main+56,w-16,1,DeskKit.Line);
             boardLine=kit.Text("Board line",root,x+8,Main+68,w-90,12,11,DeskKit.Ink);
@@ -56,6 +69,14 @@ namespace StarlightCabaret
             zeroAlltime=kit.Button(root,L.T("Рекорды за всё время"),()=>Confirmed("alltime",L.T("сбросить только рекорды за всё время (очки и рекорды вечера останутся)"),()=>Do(new JObject{{"do","alltime_reset"}})),.44f);
             float zx=x+14;zx+=kit.Place(zero,zx,Foot-26)+12;zx+=kit.Place(zeroRecords,zx,Foot-26)+12;kit.Place(zeroAlltime,zx,Foot-26);
         }
+        void ClearHunt()
+        {
+            var hunt=NativeCabaretClient.Quest?["hunt"] as JObject;
+            if(hunt==null||!host)return;
+            uint round=(uint)hunt["round"];
+            Confirmed("huntclear"+round,L.T("убрать предметы и подсказки, оставить очки"),
+                ()=>Do(new JObject{{"do","hunt_clear"},{"round",round}}));
+        }
         void FrameScores(){scoreRows.Frame();scoreField.Frame();markRows.Frame();resultRows.Frame();hideCount.Frame();}
         void RefreshScores(bool force)
         {
@@ -74,6 +95,17 @@ namespace StarlightCabaret
             DeskKit.Tint(huntLine,running?DeskKit.Gold:DeskKit.Dim);
             DeskKit.Enable(hide,can&&!running);DeskKit.Enable(huntHint,can&&running);DeskKit.Enable(huntStop,can&&running);hideCount.Visible(can&&!running);
             DeskKit.Relabel(huntStop,Sure("huntstop",L.T("Стоп")));
+            bool clear=host&&hunt!=null&&(bool?)defs["hunt"]?["clear"]==true;
+            DeskKit.Enable(huntClear,clear);
+            float labelWidth=W-12-(12+ScoreW+10)-16;
+            if(clear&&!running)labelWidth-=84;
+            huntLine.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,labelWidth);
+            if(clear)
+            {
+                DeskKit.Relabel(huntClear,Sure("huntclear"+(uint)hunt["round"],L.T("Убрать всё")));
+                kit.Place(huntClear,W-20-CabaretPauseMenu.Fit(huntClear,kit.Type)*.46f,Main+(running?41:24));
+                if(!running)DeskKit.Say(huntLine,L.T("Поиск окончен: найдено ")+((JArray)hunt["found"]).Count+L.T(" из ")+(int)hunt["count"]);
+            }
             bool covered=shown&&(ScreenVideo.OnScreen||((int?)NativeCabaretClient.World?["stage_roles"]?["broadcast"]??0)>0);
             DeskKit.Say(boardLine,L.T("Очки на экране сцены: ")+(!shown?L.T("нет"):covered?L.T("ждут, пока идёт видео"):L.T("показаны")));DeskKit.Tint(boardLine,covered?DeskKit.Busy:DeskKit.Ink);DeskKit.Enable(board,can);DeskKit.Relabel(board,shown?L.T("Убрать"):L.T("Показать"));
             float x=12+ScoreW+10,w=W-12-x;kit.Place(board,x+w-8-CabaretPauseMenu.Fit(board,kit.Type)*.5f,Main+68);
@@ -87,7 +119,7 @@ namespace StarlightCabaret
             if(editing)DeskKit.Say(scoreCaption,L.T("ОЧКИ · задать ")+Name(scoreActor)+L.T(": введите 0–9999 и «Задать»"));
             var results=new List<DeskRows.Item>();var rooms=(JArray)defs["rooms"];
             foreach(var r in ((quest["results"] as JArray)??new JArray()).Reverse().Take(24))
-                results.Add(new DeskRows.Item{Text=TeamLabel(teams,(int)r["team"])+" · "+(rooms.FirstOrDefault(x2=>(string)x2["id"]==(string)r["room"])?["title"])+" · "+((string)r["outcome"]=="solved"?L.T("решено"):(string)r["outcome"]=="timeout"?L.T("время"):L.T("пропуск"))+" · "+Clock((int)r["seconds"])+LevelTag(r["level"]),
+                results.Add(new DeskRows.Item{Text=TeamLabel(teams,(int)r["team"])+" · "+(rooms.FirstOrDefault(x2=>(string)x2["id"]==(string)r["room"])?["title"])+" · "+OutcomeLabel(r,L.T("решено"))+" · "+Clock((int)r["seconds"])+LevelTag(r["level"]),
                     Colour=(string)r["outcome"]=="solved"?DeskKit.Go:(Color?)null});
             // Room records (2.25 world): the evening's best of each room, the all-time one beside it when it is another.
             if(quest["records"] is JObject records&&records.Count>0)

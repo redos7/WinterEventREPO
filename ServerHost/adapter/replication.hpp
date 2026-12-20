@@ -4,12 +4,20 @@
 #include <string>
 #include <algorithm>
 #include <cstdint>
+#include <cmath>
 
 // Transport policy shared with the standalone replication test. All time is monotonic.
 namespace replication {
 using Json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
 using namespace std::chrono_literals;
+
+// NC03's five unused flag bits carry head pitch. Zero means the old sender
+// supplied no angle. Keep all 15 bytes per player and all three posture bits.
+inline uint8_t pose_flags(bool crouched, bool riding, bool tumbling, double pitch) {
+  const int angle = 16 + int(std::lround(std::clamp(pitch, -90., 90.) / 6.));
+  return uint8_t((angle << 3) | (crouched ? 1 : 0) | (riding ? 2 : 0) | (tumbling ? 4 : 0));
+}
 
 struct Refresh {
   // Keep joins immediate. Spread catch-up even if sixty sessions joined together
@@ -77,8 +85,8 @@ inline void sparse(Json &patch, const Json &before) {
   if (set->empty()) patch.erase("set");
 }
 
-inline std::string owner_frame(const Json &data, const Json &player, bool compact) {
-  Json packet = {{"epoch", data.at("epoch")}, {"tick", data.at("tick")}};
+inline std::string owner_frame(const Json &data, const Json &player, bool compact, uint32_t seq) {
+  Json packet = {{"epoch", data.at("epoch")}, {"tick", data.at("tick")}, {"seq", seq}};
   if (!compact) {
     packet["player"] = player;
     return packet.dump();

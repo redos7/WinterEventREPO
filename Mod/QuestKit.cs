@@ -29,24 +29,52 @@ namespace StarlightCabaret
         /// A tube along a path of points (round, `sides` facets), open ends.
         internal void Tube(IList<Vector3> path,float radius,int sides=6)
         {
-            int start=v.Count;var up=Vector3.up;
+            if(path.Count<2)return;
+            int start=v.Count;
+            var dir=(path[1]-path[0]).normalized;
+            var side=Vector3.Cross(dir,Mathf.Abs(dir.y)>.95f?Vector3.right:Vector3.up).normalized;
             for(int i=0;i<path.Count;i++)
             {
-                var dir=(i<path.Count-1?path[i+1]-path[i]:path[i]-path[i-1]).normalized;if(Mathf.Abs(Vector3.Dot(dir,up))>.95f)up=Vector3.right;
-                var side=Vector3.Cross(dir,up).normalized;var other=Vector3.Cross(side,dir);
+                // Transport the preceding frame around bends instead of changing
+                // reference axes halfway through a nearly vertical pipe or wire.
+                var incoming=i>0?(path[i]-path[i-1]).normalized:dir;
+                var outgoing=i<path.Count-1?(path[i+1]-path[i]).normalized:incoming;
+                var tangent=(incoming+outgoing).normalized;
+                if(tangent.sqrMagnitude<.5f)tangent=dir;
+                side=Quaternion.FromToRotation(dir,tangent)*side;
+                dir=tangent;
+                var other=Vector3.Cross(side,dir);
                 for(int k=0;k<sides;k++){float a=k*Mathf.PI*2/sides;var o=side*Mathf.Cos(a)+other*Mathf.Sin(a);v.Add(path[i]+o*radius);n.Add(o);}
             }
-            for(int i=0;i<path.Count-1;i++)for(int k=0;k<sides;k++)
+            for(int i=0;i<path.Count-1;i++)Join(start+i*sides,start+(i+1)*sides,sides);
+        }
+        void Join(int first,int next,int sides)
+        {
+            for(int k=0;k<sides;k++)
             {
-                int a=start+i*sides+k,b=start+i*sides+(k+1)%sides,c=a+sides,d=b+sides;
+                int a=first+k,b=first+(k+1)%sides,c=next+k,d=next+(k+1)%sides;
                 t.Add(a);t.Add(c);t.Add(b);t.Add(b);t.Add(c);t.Add(d);
             }
         }
-        /// A ring (torus) around local z of `r`, centre `c`.
+        /// A ring (torus) around local z of r. Rotate one radial profile around
+        /// the axis, joining the last section directly to the first.
         internal void Ring(Vector3 c,Quaternion r,float radius,float tube,int segments=20,int sides=6)
         {
-            var path=new List<Vector3>();for(int i=0;i<=segments;i++){float a=i*Mathf.PI*2/segments;path.Add(c+r*new Vector3(Mathf.Cos(a)*radius,Mathf.Sin(a)*radius,0));}
-            Tube(path,tube,sides);
+            int start=v.Count;
+            var axis=r*Vector3.forward;
+            for(int i=0;i<segments;i++)
+            {
+                float a=i*Mathf.PI*2/segments;
+                var radial=r*new Vector3(Mathf.Cos(a),Mathf.Sin(a),0);
+                for(int k=0;k<sides;k++)
+                {
+                    float b=k*Mathf.PI*2/sides;
+                    var normal=radial*Mathf.Cos(b)+axis*Mathf.Sin(b);
+                    v.Add(c+radial*radius+normal*tube);
+                    n.Add(normal);
+                }
+                Join(start+i*sides,start+(i+1)%segments*sides,sides);
+            }
         }
         /// A capped cylinder along local z of `r` (a rod, a bolt, a hub, a disc).
         internal void Cylinder(Vector3 c,Quaternion r,float radius,float length,int sides=12)
@@ -54,7 +82,7 @@ namespace StarlightCabaret
             var axis=r*Vector3.forward;var a=c-axis*length*.5f;var b=c+axis*length*.5f;
             var side=r*Vector3.right;var other=r*Vector3.up;int start=v.Count;
             for(int k=0;k<=sides;k++){float ang=k*Mathf.PI*2/sides;var o=side*Mathf.Cos(ang)+other*Mathf.Sin(ang);v.Add(a+o*radius);n.Add(o);v.Add(b+o*radius);n.Add(o);}
-            for(int k=0;k<sides;k++){int i=start+k*2;t.Add(i);t.Add(i+1);t.Add(i+2);t.Add(i+2);t.Add(i+1);t.Add(i+3);}
+            for(int k=0;k<sides;k++){int i=start+k*2;t.Add(i);t.Add(i+2);t.Add(i+1);t.Add(i+2);t.Add(i+3);t.Add(i+1);}
             foreach(var (end,sign) in new[]{(a,-1f),(b,1f)})
             {
                 int centre=v.Count;v.Add(end);n.Add(axis*sign);
@@ -79,6 +107,28 @@ namespace StarlightCabaret
             go.AddComponent<MeshFilter>().sharedMesh=mesh;var r=go.AddComponent<MeshRenderer>();r.sharedMaterial=material;
             r.shadowCastingMode=shadows?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;return go;
         }
+        // A coloured scale on a dial. The arcs meet at exact angles, clockwise
+        // from noon. Rebuild only when the server changes the working limits.
+        internal static void Dial(Mesh mesh,float inner,float outer,float start,params (float end, Color tint)[] arcs)
+        {
+            var points=new List<Vector3>(); var colours=new List<Color>(); var triangles=new List<int>();
+            foreach(var arc in arcs)
+            {
+                for(int i=0;i<=24;i++)
+                {
+                    float a=Mathf.Lerp(start,arc.end,i/24f)*Mathf.Deg2Rad;
+                    var dir=new Vector3(Mathf.Sin(a),Mathf.Cos(a),0);
+                    int n=points.Count;
+                    points.Add(dir*inner);points.Add(dir*outer);colours.Add(arc.tint);colours.Add(arc.tint);
+                    if(i==0)continue;
+                    triangles.Add(n-2);triangles.Add(n-1);triangles.Add(n);
+                    triangles.Add(n);triangles.Add(n-1);triangles.Add(n+1);
+                }
+                start=arc.end;
+            }
+            mesh.SetVertices(points);mesh.SetColors(colours);mesh.SetTriangles(triangles,0);
+        }
+
         /// A soft round dot texture for particles (dust, snow, sparks).
         static Texture2D dot;
         internal static Material Particles(Color c,List<Object> owned)

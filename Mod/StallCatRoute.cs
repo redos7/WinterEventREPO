@@ -155,7 +155,8 @@ namespace StarlightCabaret
         {
             internal Vector3 At;
             internal float Yaw, ExitYaw, Walk, Stride, Hop, Pitch, Crouch, Rest, Elapsed, Remaining;
-            internal float Turn, LookAhead, TrailSniff, Flight, Push, Land, Gather, Height;
+            internal float Turn, LookAhead, TrailSniff, Flight, Push, Land, Gather, Height, Rhythm;
+            internal float BellBeat => 1.46f+1.04f*Rhythm;
             internal StallCatFootwork Steps;
             internal StallCatGait Gait;
             internal StallCatRoam.Intent Mode;

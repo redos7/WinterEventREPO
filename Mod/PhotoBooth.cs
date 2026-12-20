@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Props = ExitGames.Client.Photon.Hashtable;
@@ -19,6 +20,30 @@ namespace StarlightCabaret
             return Mathf.Abs(p.x)<=1.58f && p.z>=-1.06f && p.z<=.85f && p.y>=.1f && p.y<=2.35f;
         }
 
+        // The aperture is wider than the embroidered rug. Stay in the live view
+        // right up to the walls, including low poses and the doorstep.
+        static bool Inside(Vector3 pos)
+        {
+            var p=pos-Centre;
+            return Mathf.Abs(p.x)<=1.94f && p.z>=-1.35f && p.z<=1.45f && p.y>=-.45f && p.y<=2.78f;
+        }
+
+        static readonly AccessTools.FieldRef<PlayerAvatar,bool> Tumbling=AccessTools.FieldRefAccess<PlayerAvatar,bool>("isTumbling");
+        static readonly AccessTools.FieldRef<PlayerAvatar,PlayerTumble> Tumble=AccessTools.FieldRefAccess<PlayerAvatar,PlayerTumble>("tumble");
+        // Ctrl scales the stock collider a second time on a native crouch.
+        // Q disables it altogether. Follow the same bodies the camera sees.
+        internal static Vector3 GuestCentre(PlayerController pc)=>BodyCentre(pc,pc.rb.position)-CabaretPlugin.Origin;
+
+        // World-space centre for a sampled foot position. Presentation and
+        // interaction must measure reach from the same pose, including Ctrl/Q.
+        internal static Vector3 BodyCentre(PlayerController pc,Vector3 feet)
+        {
+            var avatar=PlayerAvatar.instance;
+            var tumble=avatar && Tumbling(avatar)?Tumble(avatar):null;
+            if(tumble)return tumble.transform.position;
+            return feet+Vector3.up*(pc && pc.Crouching?.2125f:.85f);
+        }
+
         Camera lens;
         Action<float,bool> lightShow;
         readonly PhotoUpload upload=new PhotoUpload();
@@ -32,7 +57,9 @@ namespace StarlightCabaret
         float age=float.PositiveInfinity;
         RenderTexture preview;
         Texture2D portrait;
-        int shown=-1;
+        int shown=-1,posingFrame=-2;
+        bool onRug;
+        float opened,printed;
         float nextFrame;
         bool failed,saved,saveError,lit,archiveRequested;
         readonly List<Renderer> body=new List<Renderer>(),revealed=new List<Renderer>();
@@ -72,7 +99,7 @@ namespace StarlightCabaret
             lens.clearFlags=CameraClearFlags.SolidColor;
             lens.backgroundColor=new Color32(21,23,42,255);
             portraitLayers=LayerMask.GetMask("Default","PlayerVisuals","PlayerVisualsLocal");
-            voice=mount.gameObject.AddComponent<AudioSource>();
+            voice=mount.gameObject.AddMapSound();
             voice.playOnAwake=false;voice.spatialBlend=1;voice.dopplerLevel=0;
             voice.rolloffMode=AudioRolloffMode.Linear;voice.minDistance=1.8f;voice.maxDistance=10;
             fill=new GameObject("Portrait light").AddComponent<Light>();
@@ -113,7 +140,15 @@ namespace StarlightCabaret
             }
             fill.enabled=near;
             softbox.enabled=false;
-            if(shown>=0 && (!near || !OnRug(pos) || age>=End))Release();
+            if(Inside(pos) && !OwnShadow.Hidden && !StageRoles.Flying){
+                if(portrait && age>=End)Release();
+                if(shown<0)opened=Time.unscaledTime;
+                shown=Time.frameCount;
+                onRug=OnRug(pos);
+            }else if(shown>=0){
+                Release();
+                failed=false;
+            }
             if(lit||near)lightShow(age,near);
             lit=near;
             if(!near)return;
@@ -122,8 +157,7 @@ namespace StarlightCabaret
             if(beat!=step){
                 beat=step;
                 if(step>=0 && age-step<.45f){
-                    if(AudioManager.instance)voice.outputAudioMixerGroup=AudioManager.instance.SoundMasterGroup;
-                    voice.PlayOneShot(step==3?click:tick,step==3?.75f:.42f);
+                    voice.PlayOneShot(step==3?click:tick,step==3?.75f:.54f);
                 }
             }
             // A brief warm pulse after the exposure, never a full-screen flash.
@@ -141,6 +175,12 @@ namespace StarlightCabaret
                 hint=L.T("Фотобудка • Встаньте на ковёр");
                 return true;
             }
+            // A native room allows posing in a tumble but requires getting up
+            // before triggering the shutter or starting a transfer.
+            if(NativeCabaretClient.Active && PlayerAvatar.instance && Tumbling(PlayerAvatar.instance) && (age>=End || portrait)){
+                hint=L.T("Фотобудка • Встаньте, чтобы воспользоваться камерой");
+                return true;
+            }
             if(stamp==0 || (!NativeCabaretClient.Active && age>=End)){
                 hint=L.F("{0}   Фотобудка • Сделать снимок",key);
                 if(pressed){
@@ -154,24 +194,6 @@ namespace StarlightCabaret
                     }else solo=now;
                 }
                 return true;
-            }
-            if(!failed){
-                try{
-                    if(!portrait && age<Shutter && Time.unscaledTime>=nextFrame){
-                        if(!preview)preview=RenderTexture.GetTemporary(640,480,24,RenderTextureFormat.ARGB32);
-                        Expose(preview);
-                        nextFrame=Time.unscaledTime+.1f;
-                    }
-                    if(age>=Shutter && preview && !portrait){
-                        // A late arrival cannot trigger a second exposure of different people.
-                        if(shown>=Time.frameCount-1 && age<Shutter+1)Print();
-                        ReleasePreview();
-                        pressed=false;
-                    }
-                }catch(Exception e){
-                    Debug.LogWarning("[Starlight Cabaret] Photo booth capture failed: "+e.Message);
-                    failed=true;Release();
-                }
             }
             if(failed)hint=L.T("Не удалось сделать снимок");
             else if(age<Shutter)hint=upload.Available?
@@ -188,8 +210,33 @@ namespace StarlightCabaret
                     L.F("{0}   Сохранить снимок • PNG",key);
             }
             else hint=L.T("Фотобудка • Проявляем снимок");
-            shown=Time.frameCount;
             return true;
+        }
+
+        // The viewfinder belongs to the room, independently of which object
+        // consumes E. Render after movement and costume animations for this pose.
+        void LateUpdate()
+        {
+            if(shown!=Time.frameCount || failed || portrait)return;
+            try{
+                // Only a guest present for this countdown can develop its print.
+                // An idle preview or an arrival after the shutter never qualifies.
+                if(onRug && age>=Shutter && age<Shutter+1 && posingFrame==Time.frameCount-1){
+                    Print();
+                    printed=Time.unscaledTime;
+                    ReleasePreview();
+                    return;
+                }
+                if(onRug && age<Shutter)posingFrame=Time.frameCount;
+                if(Time.unscaledTime<nextFrame)return;
+                if(!preview)preview=RenderTexture.GetTemporary(640,480,24,RenderTextureFormat.ARGB32);
+                Expose(preview);
+                nextFrame=Time.unscaledTime+(age<Shutter?1f/20:1f/12);
+            }catch(Exception e){
+                Debug.LogWarning("[Starlight Cabaret] Photo booth capture failed: "+e.Message);
+                failed=true;
+                Release();
+            }
         }
 
         void Expose(RenderTexture target)
@@ -291,17 +338,7 @@ namespace StarlightCabaret
             upload.Draw();
             if(shown!=Time.frameCount || Event.current.type!=EventType.Repaint)return;
             Texture image=portrait?(Texture)portrait:preview;
-            if(!image)return;
-            float h=Mathf.Min(Screen.height*.56f,Screen.width*.56f),w=h*4/3;
-            float x=(Screen.width-w)*.5f,y=(Screen.height-h)*.42f;
-            var old=GUI.color;
-            GUI.color=new Color32(21,23,42,220);
-            GUI.DrawTexture(new Rect(x-8,y-8,w+16,h+20),Texture2D.whiteTexture);
-            GUI.color=new Color32(255,235,190,255);
-            GUI.DrawTexture(new Rect(x-5,y-5,w+10,h+14),Texture2D.whiteTexture);
-            GUI.color=Color.white;
-            GUI.DrawTexture(new Rect(x,y,w,h),image);
-            GUI.color=old;
+            if(image)DrawFinder(image);
         }
 
         void ReleasePreview()
@@ -319,6 +356,7 @@ namespace StarlightCabaret
             heads.Clear();guests.Clear();
             portrait=null;
             shown=-1;
+            posingFrame=-2;
         }
         void Update()
         {

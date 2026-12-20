@@ -396,7 +396,7 @@ namespace StarlightCabaret
         {
             var clip = FireKit.Clip(key); if (!clip) return;
             var s = voices[voice];
-            if (!s) { s = voices[voice] = new GameObject("Fire one-off voice").AddComponent<AudioSource>(); s.transform.SetParent(root.transform, false); FireKit.Configure(s, .8f, 11); }
+            if (!s) { s = voices[voice] = new GameObject("Fire one-off voice").AddMapSound(); s.transform.SetParent(root.transform, false); FireKit.Configure(s, .8f, 11); }
             voice = (voice + 1) % voices.Length;
             s.transform.position = at; s.clip = clip; s.volume = volume; s.pitch = Random.Range(.95f, 1.05f); s.Play();
         }

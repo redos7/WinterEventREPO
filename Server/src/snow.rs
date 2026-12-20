@@ -2,10 +2,9 @@
 // (props.rs): held by the stock grabber, thrown, pushed along. Rolled over snow it grows and grows heavy.
 // A lump set on a bigger one sticks to it; two or three of them standing so are a snowman, and stand
 // fast. A snowman is broken by whoever runs or falls into it, by anything thrown at it hard, or simply
-// by taking a lump off it with the grab. A lump of any size thrown or dropped hard onto something breaks,
-// as the game's fragile things break (2.18; the client shows a burst of snow); a heavy one that hits
-// somebody knocks them down. One bigger than a snowball falls into pieces by its size, real lumps one can
-// take up again (2.18.1); a snowball only puffs. The estate's own snowmen are built of the same lumps and
+// by taking a lump off it with the grab. An E throw bursts on first impact at any size, as does a loose
+// lump hit by a sprint dive (2.32.1). Both leave only powder. A heavy one can knock somebody down.
+// A large lump dropped hard without E can still split into smaller lumps (2.18.1). The estate's own snowmen are built of the same lumps and
 // come back when they have been knocked about and nobody is by.
 //
 // The lumps are props after the cups: a fixed number of them, kept out of sight (and fixed) until they
@@ -18,6 +17,7 @@ pub const SNOW_LUMPS: usize = 36;
 pub const SNOW_BASE: f32 = 0.25;
 const SNOW_MIN: f32 = 0.10;
 const SNOW_MAX: f32 = 0.55;
+const SNOW_PROBE_LIFT: f32 = 0.05;
 /// Radius gained for every metre rolled over snow.
 const SNOW_GROW: f32 = 0.03;
 /// A snowball smaller than this knocks nobody down.
@@ -31,10 +31,7 @@ const SNOW_SOFT: f32 = 0.17;
 /// it goes at 5.5 sqrt(0.17 m / r): a lump of 0.36 m (2 kg) at 3.8 m/s, thrown at a wall or at somebody, or
 /// dropped from the height of a hand onto stone; set down from lower it is not.
 const SNOW_CRUMBLE_SPEED: f32 = 5.5;
-/// Snow under it is softer: one tossed (a tap of the use key, props.rs) comes down whole at over five metres a
-/// second from the height of a hand; one thrown in earnest bursts there too, even skimming along it (it need
-/// only lose a quarter of its pace, as on anything hard, where a blow taking nearly half of it also does). A
-/// bigger lump in proportion (one of 0.36 m dropped from two metres).
+/// Snow under a dropped lump cushions the fall. This threshold applies only without an explicit throw.
 const SNOW_CRUMBLE_ON_SNOW: f32 = 9.;
 /// What a blow must take of its pace against something hard, or what it keeps at most of it after the blow.
 const SNOW_STOPPED: f32 = 0.45;
@@ -214,36 +211,37 @@ pub struct SnowmanDef {
     pub face: f32,
     pub radii: Vec<f32>,
 }
-/// The tops of the snow meshes seen from above, every STEP metres (the map's own measure).
+/// One metre cells index the actual faces. Averaging sampled heights across
+/// the trestle edge used to put the snow halfway down to the creek.
 #[derive(Clone, Default)]
 pub struct SnowGrid {
     x0: f32,
     z0: f32,
     nx: usize,
     nz: usize,
-    top: Vec<f32>,
+    cells: Arc<Vec<Vec<u32>>>,
+    faces: Arc<Vec<[[f32; 3]; 3]>>,
 }
 impl SnowGrid {
-    const STEP: f32 = 0.25;
-    /// The height of the snow's top here, where there is any: between the four points of the grid
-    /// round it (on the embankment's slope the nearest alone can be a fifth of a metre out), or the
-    /// nearest where some of the four have no snow.
+    fn heights(&self, x: f32, z: f32) -> impl Iterator<Item = f32> + '_ {
+        let (i, j) = ((x - self.x0).floor(), (z - self.z0).floor());
+        let ids = if i >= 0. && i < self.nx as f32 && j >= 0. && j < self.nz as f32 {
+            self.cells[j as usize * self.nx + i as usize].as_slice()
+        } else {
+            &[]
+        };
+        ids.iter().filter_map(move |&id| {
+            let [a, b, c] = self.faces[id as usize];
+            let area = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+            let u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / area;
+            let v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / area;
+            // Include seams shared by neighbouring triangles.
+            (u >= -1e-5 && v >= -1e-5 && u + v <= 1.00001)
+                .then(|| u * a[1] + v * b[1] + (1. - u - v) * c[1])
+        })
+    }
     pub fn top(&self, x: f32, z: f32) -> Option<f32> {
-        if self.top.is_empty() {
-            return None;
-        }
-        let (fx, fz) = ((x - self.x0) / Self::STEP, (z - self.z0) / Self::STEP);
-        if fx < -0.5 || fz < -0.5 || fx > self.nx as f32 - 0.5 || fz > self.nz as f32 - 0.5 {
-            return None;
-        }
-        let at = |i: f32, j: f32| self.top[(j.clamp(0., self.nz as f32 - 1.) as usize) * self.nx + i.clamp(0., self.nx as f32 - 1.) as usize];
-        let (i, j) = (fx.floor(), fz.floor());
-        let (u, v) = (fx - i, fz - j);
-        let corners = [at(i, j), at(i + 1., j), at(i, j + 1.), at(i + 1., j + 1.)];
-        if corners.iter().all(|t| t.is_finite()) {
-            return Some((corners[0] * (1. - u) + corners[1] * u) * (1. - v) + (corners[2] * (1. - u) + corners[3] * u) * v);
-        }
-        Some(at(fx.round(), fz.round())).filter(|t| t.is_finite())
+        self.heights(x, z).reduce(f32::max)
     }
 }
 /// Ground that is snow: a rectangle seen from above and the height of its top.
@@ -289,6 +287,8 @@ struct Lump {
     /// Radius, to the centimetre.
     r: f32,
     state: LumpState,
+    /// First pose valid for this use of the pooled body.
+    placed: u64,
     /// Which snowman it is part of, or -1.
     man: i32,
     radius: f32,
@@ -317,16 +317,25 @@ struct Lump {
     // A snowball thrown (2.30): it left a hand at SNOW_FLUNG or faster, not along the ground, and has hit nothing since.
     // The first thing it hits it bursts on, whatever that is and however slowly it comes (SNOW_FLUNG_BLOW).
     flung: bool,
+    // An explicit throw or a direct sprint dive bursts into particles at any size.
+    // A normal release can still be used to roll, stack or split a lump.
+    shatter: bool,
     // (2.30, owner 20:16) A snowball let go out of a hand (thrown or not) and not yet come to rest: it bursts on a blow over
     // SNOW_LOOSE_BLOW (a fall from a hand). One just made at one's feet, a piece, one nudged along: not this.
     released: bool,
 }
-/// On the wire a lump is three numbers, `[radius in centimetres, state (0 stock, 1 loose, 2 packed),
-/// snowman or -1]`: the whole list goes to everybody whenever one of them grows a centimetre. Which
+/// On the wire a lump is, `[radius in centimetres, state (0 stock, 1 loose, 2 packed),
+/// snowman or -1, optional placement tick]`: the whole list goes to everybody whenever one of them grows a centimetre. Which
 /// prop it is follows from its place in the list (`snow.first` + index).
 impl Serialize for Lump {
     fn serialize<S: serde::Serializer>(&self, to: S) -> std::result::Result<S::Ok, S::Error> {
-        ((self.r * 100.).round() as i32, self.state as u8, self.man).serialize(to)
+        let cm = (self.r * 100.).round() as i32;
+        // Keep stock and initial map placements compact. They have no previous pose to invalidate.
+        if self.placed == 0 {
+            (cm, self.state as u8, self.man).serialize(to)
+        } else {
+            (cm, self.state as u8, self.man, self.placed).serialize(to)
+        }
     }
 }
 #[derive(Clone, Serialize)]
@@ -450,20 +459,28 @@ impl Map {
         // (A map whose props were set by hand, as some tests do, has none.)
         self.props.iter().skip(self.first_lump).take_while(|p| p.kind == "snow_lump").count()
     }
-    /// Whether a point with its foot at this height (in the world) is on snow one can pack or roll on:
-    /// the flat of a field, or the top of a drift or of the embankment over it; not under a roof (2.41).
+    /// Snow near a world point, excluding roofs. This map query has no
+    /// information about props or boards between that point and the snow.
+    /// Moving balls use Room::snow_contact with the actual physics hit.
     pub fn snowy(&self, x: f32, foot: f32, z: f32) -> bool {
         self.snow_ground(x, foot, z) && !self.roofed(x, foot, z)
     }
     /// The ground that is snow, roofed over or not.
     pub fn snow_ground(&self, x: f32, foot: f32, z: f32) -> bool {
         let [ox, oy, oz] = self.origin;
-        let drift = self.drifts.top(x - ox, z - oz).is_some_and(|top| (foot - oy - top).abs() < 0.2);
+        // The bridge and the bank below it can both be snow at the same x,z.
+        let drift = self.drifts.heights(x - ox, z - oz).any(|y| (foot - oy - y).abs() < 0.2);
         self.snow_at(x, foot, z, drift)
     }
     fn snow_at(&self, x: f32, foot: f32, z: f32, drift: bool) -> bool {
+        self.on_snow_field(x, foot, z, drift, 0.14)
+    }
+    fn on_snow_field(&self, x: f32, foot: f32, z: f32, drift: bool, flat_margin: f32) -> bool {
         let (lx, ly, lz) = (x - self.origin[0], foot - self.origin[1], z - self.origin[2]);
-        self.snow.iter().any(|g| lx >= g.min[0] && lx <= g.max[0] && lz >= g.min[1] && lz <= g.max[1] && ((ly - g.top).abs() < 0.14 || drift)) && !self.icy(x, foot, z)
+        self.snow.iter().any(|g| {
+            lx >= g.min[0] && lx <= g.max[0] && lz >= g.min[1] && lz <= g.max[1]
+                && (drift || (ly - g.top).abs() < flat_margin)
+        }) && !self.icy(x, foot, z)
     }
     /// (2.41) Whether a point is on snow under a roof (the snow shed over the line, the south wing's eaves, the bridges
     /// over the creek, the station canopy's edge, the lodge, the greenhouse, the wrecked boxcar): no snow falls there, so
@@ -483,21 +500,34 @@ impl Map {
         }
         self.roofs = roofs;
     }
-    /// The tops of the meshes that are snow, drawn onto a grid seen from above (the highest where they overlap).
+    /// Index snow by its horizontal footprint once per map. Cloned maps
+    /// share both the candidate lists and the immutable triangle data.
     pub(crate) fn lay_drifts(&mut self) {
-        let mut grid = SnowGrid::default();
-        let tops: Vec<[f32; 3]> = self.meshes.iter().filter(|m| m.snow).flat_map(|m| m.vertices.iter().copied()).collect();
-        if tops.is_empty() || tops.len() > 400_000 || !tops.iter().flatten().all(|v| v.is_finite()) {
-            self.drifts = grid;
+        self.drifts = SnowGrid::default();
+        let mut bounds = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
+        let mut count = 0;
+        for mesh in self.meshes.iter().filter(|m| m.snow) {
+            count += mesh.vertices.len();
+            if count > 400_000 || !mesh.vertices.iter().flatten().all(|v| v.is_finite()) {
+                return;
+            }
+            for &[x, _, z] in &mesh.vertices {
+                bounds = [bounds[0].min(x), bounds[1].min(z), bounds[2].max(x), bounds[3].max(z)];
+            }
+        }
+        if count == 0 {
             return;
         }
-        let (x0, z0) = tops.iter().fold((f32::MAX, f32::MAX), |(x, z), v| (x.min(v[0]), z.min(v[2])));
-        let (x1, z1) = tops.iter().fold((f32::MIN, f32::MIN), |(x, z), v| (x.max(v[0]), z.max(v[2])));
-        grid.x0 = x0;
-        grid.z0 = z0;
-        grid.nx = (((x1 - x0) / SnowGrid::STEP).ceil() as usize + 1).min(2048);
-        grid.nz = (((z1 - z0) / SnowGrid::STEP).ceil() as usize + 1).min(2048);
-        grid.top = vec![f32::NEG_INFINITY; grid.nx * grid.nz];
+        let [x0, z0, x1, z1] = bounds;
+        let nx = (x1 - x0).floor() as usize;
+        let nz = (z1 - z0).floor() as usize;
+        if nx > 512 || nz > 512 {
+            return;
+        }
+        let (nx, nz) = (nx + 1, nz + 1);
+        let mut cells = vec![Vec::new(); nx * nz];
+        let mut faces = Vec::new();
+        let mut entries = 0;
         for mesh in self.meshes.iter().filter(|m| m.snow) {
             for t in &mesh.triangles {
                 let (Some(&a), Some(&b), Some(&c)) = (mesh.vertices.get(t[0] as usize), mesh.vertices.get(t[1] as usize), mesh.vertices.get(t[2] as usize)) else { continue };
@@ -505,33 +535,32 @@ impl Map {
                 if area.abs() < 1e-6 {
                     continue;
                 }
-                let cell = |v: f32, o: f32, n: usize| (((v - o) / SnowGrid::STEP).max(0.) as usize).min(n - 1);
-                let (i0, i1) = (cell(a[0].min(b[0]).min(c[0]), x0, grid.nx), cell(a[0].max(b[0]).max(c[0]), x0, grid.nx) + 1);
-                let (j0, j1) = (cell(a[2].min(b[2]).min(c[2]), z0, grid.nz), cell(a[2].max(b[2]).max(c[2]), z0, grid.nz) + 1);
-                for j in j0..=j1.min(grid.nz - 1) {
-                    for i in i0..=i1.min(grid.nx - 1) {
-                        let (x, z) = (x0 + i as f32 * SnowGrid::STEP, z0 + j as f32 * SnowGrid::STEP);
-                        let u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / area;
-                        let v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / area;
-                        // (a little over the edges, so that no point between two triangles falls through)
-                        if u < -0.02 || v < -0.02 || u + v > 1.02 {
-                            continue;
-                        }
-                        let y = u * a[1] + v * b[1] + (1. - u - v) * c[1];
-                        let k = j * grid.nx + i;
-                        grid.top[k] = grid.top[k].max(y);
+                let i0 = (a[0].min(b[0]).min(c[0]) - x0) as usize;
+                let i1 = (a[0].max(b[0]).max(c[0]) - x0) as usize;
+                let j0 = (a[2].min(b[2]).min(c[2]) - z0) as usize;
+                let j1 = (a[2].max(b[2]).max(c[2]) - z0) as usize;
+                // Bound the index even for a malformed map of overlapping faces.
+                entries += (i1 - i0 + 1) * (j1 - j0 + 1);
+                if entries > 4_000_000 {
+                    return;
+                }
+                let id = faces.len() as u32;
+                faces.push([a, b, c]);
+                for j in j0..=j1 {
+                    for i in i0..=i1 {
+                        cells[j * nx + i].push(id);
                     }
                 }
             }
         }
-        self.drifts = grid;
+        self.drifts = SnowGrid { x0, z0, nx, nz, cells: Arc::new(cells), faces: Arc::new(faces) };
     }
 }
 
 impl Room {
     fn snow_new(map: &Map) -> Snow {
         let lumps = (0..map.lumps())
-            .map(|i| Lump { prop: map.first_lump + i, r: SNOW_BASE, state: LumpState::Stock, man: -1, radius: SNOW_BASE, shaped: SNOW_BASE, idle: 0, rest: 0, pace: 0., was: Vector::ZERO, grounded: true, spent: 0, shoved: 0, apart: 0, whole: 0, holder: 0, loosed: 0, flung: false, released: false })
+            .map(|i| Lump { prop: map.first_lump + i, r: SNOW_BASE, state: LumpState::Stock, placed: 0, man: -1, radius: SNOW_BASE, shaped: SNOW_BASE, idle: 0, rest: 0, pace: 0., was: Vector::ZERO, grounded: true, spent: 0, shoved: 0, apart: 0, whole: 0, holder: 0, loosed: 0, flung: false, shatter: false, released: false })
             .collect();
         Snow { first: map.first_lump, lumps, gone: vec![SNOW_RESPAWN_TICKS; map.snowmen.len()], fight: 2, ..Default::default() }
     }
@@ -574,6 +603,7 @@ impl Room {
             if p.grab.as_ref().is_some_and(|g| g.prop == prop) {
                 p.grab = None;
             }
+            if p.hand_prop.is_some_and(|(index, _)| index == prop) { p.hand_prop = None; }
         }
         self.snow_size(lump, SNOW_BASE);
         let home = self.props[prop].home;
@@ -584,6 +614,7 @@ impl Room {
         body.set_angvel(Vector::ZERO, true);
         let l = &mut self.snow.lumps[lump];
         l.state = LumpState::Stock;
+        l.placed = 0;
         l.man = -1;
         l.idle = 0;
         l.rest = 0;
@@ -593,6 +624,7 @@ impl Room {
         l.shoved = 0;
         l.whole = 0;
         l.flung = false;
+        l.shatter = false;
         l.released = false;
     }
     fn snow_loose(&mut self, lump: usize, velocity: Vector) {
@@ -601,6 +633,7 @@ impl Room {
         body.set_body_type(RigidBodyType::Dynamic, true);
         body.set_linvel(velocity, true);
         let l = &mut self.snow.lumps[lump];
+        if l.state == LumpState::Stock { l.placed = self.tick; }
         l.state = LumpState::Loose;
         l.man = -1;
         l.idle = 0;
@@ -610,6 +643,7 @@ impl Room {
         // (Coming off a snowman it stood on something: only a fall from there counts as flying.)
         l.grounded = true;
         l.flung = false;
+        l.shatter = false;
         l.released = false;
     }
     fn snow_fix(&mut self, lump: usize, at: Vector, man: usize) {
@@ -623,6 +657,7 @@ impl Room {
             eprintln!("snow_trace tick {} lump {lump} fixed man {man} at {:.2?}", self.tick, at.to_array());
         }
         let l = &mut self.snow.lumps[lump];
+        if l.state == LumpState::Stock { l.placed = self.tick; }
         l.state = LumpState::Packed;
         l.man = man as i32;
         l.rest = 0;
@@ -980,8 +1015,7 @@ impl Room {
         placed.len() as u8
     }
     /// A player's lower capsule can touch a steep bank uphill of its centre. For that
-    /// case measure the distance to the first surface along its normal. Rolling lumps
-    /// still use the point test, independent of the player's radius.
+    /// case measure the distance to the first surface along its normal.
     fn snow_underfoot(&self, p: &Player) -> bool {
         if !p.grounded {
             return false;
@@ -1036,6 +1070,7 @@ impl Room {
         body.set_linvel(Vector::ZERO, true);
         body.set_angvel(Vector::ZERO, true);
         let l = &mut self.snow.lumps[lump];
+        if l.state == LumpState::Stock { l.placed = self.tick; }
         l.state = LumpState::Loose;
         l.man = -1;
         l.idle = 0;
@@ -1054,6 +1089,7 @@ impl Room {
     /// Somebody has taken hold of this prop: a lump taken off a snowman comes off it, with all above it.
     pub(crate) fn snow_grabbed(&mut self, prop: usize) {
         let Some(lump) = self.snow.lumps.iter().position(|l| l.prop == prop) else { return };
+        self.snow.lumps[lump].shatter = false;
         if self.snow.lumps[lump].state != LumpState::Packed {
             return;
         }
@@ -1087,25 +1123,59 @@ impl Room {
     }
     /// A lump let go or thrown (props.rs): the pace it leaves the hand with is the hand's doing, not a blow (one carried
     /// at a run or swung round and thrown would otherwise break at the hand).
-    pub(crate) fn snow_thrown(&mut self, prop: usize) {
+    pub(crate) fn snow_thrown(&mut self, prop: usize, thrower: Option<i32>) {
         let Some(lump) = self.snow.lumps.iter().position(|l| l.prop == prop) else { return };
         let velocity = self.physics.bodies[self.props[prop].body].linvel();
         let l = &mut self.snow.lumps[lump];
         l.was = velocity;
         l.pace = velocity.length();
-        // (2.30, RED: «сделай чтобы снежки полностью разбивались».) A snowball that leaves the hand at a throw's pace (a toss
-        // with the key is 3.5 m/s, a throw 14; a swing let go at a walk's pace counts) is thrown, and bursts on whatever it
-        // first meets. One let go slower than that is set down or dropped, as before, and lies whole unless it falls hard.
+        // Only prop_throw arms a guaranteed break. A full-size lump barely moves
+        // on an E tap, so neither radius nor launch speed can identify this input.
+        l.shatter = thrower.is_some();
+        if let Some(actor) = thrower {
+            l.holder = actor;
+            l.loosed = 0;
+            l.shoved = 0;
+            l.whole = 0;
+            if let Some(trail) = self.snow.trails.get_mut(lump) {
+                *trail = Trail { at: self.physics.bodies[self.props[prop].body].translation(), seen: self.tick, ..Trail::default() };
+            }
+        }
+        // Preserve the existing break thresholds for a swing or a drop without E.
         l.flung = l.radius < SNOW_SOFT && l.pace >= SNOW_FLUNG && !l.grounded;
         l.released = l.radius < SNOW_SOFT;
     }
-    /// Whether what a lump has come down on is snow: the snow of the ground, or another lump.
-    fn snow_under(&self, lump: usize, at: Vector, r: f32) -> bool {
-        self.map.snowy(at.x, at.y - r, at.z)
-            || self.snow.lumps.iter().enumerate().any(|(j, o)| {
-                let q = self.physics.bodies[self.props[o.prop].body].translation();
-                j != lump && o.state != LumpState::Stock && q.y < at.y && q.distance(at) < (r + o.radius) * 1.15
-            })
+    /// Use the same first solid as the grounding ray. The rolling allowance
+    /// is for the ball's height above its support, never for buried snow.
+    fn snow_contact(&self, at: Vector, r: f32, handle: ColliderHandle, y: f32, normal_y: f32) -> bool {
+        let drift = self.snow_surfaces.contains(&handle);
+        let gap = (at.y - y - r).abs();
+        let tolerance = if drift { 0.2 } else { 0.14 };
+        if normal_y <= 0. || gap >= tolerance {
+            return false;
+        }
+        if !drift {
+            // A loose plank or another ball is never part of a flat field.
+            if self.physics.colliders[handle].parent().is_some() {
+                return false;
+            }
+            // The garden paving shares the snow slab. Match SnowPrints.OnPaving
+            // only on the slab itself, leaving the drifts over its edges soft.
+            let x = (at.x - self.map.origin[0]).abs();
+            let z = at.z - self.map.origin[2];
+            if (x.min((x - 9.).abs()) < 0.86 && z < -14.04 && z > -26.63)
+                || (x < 8.47 && z < -19.96 && z > -21.36) {
+                return false;
+            }
+        }
+        self.map.on_snow_field(at.x, y, at.z, drift, 0.001) && !self.map.roofed(at.x, y, at.z)
+    }
+    /// Landing on another lump cushions the blow without feeding growth.
+    fn snow_lump_below(&self, lump: usize, at: Vector, r: f32) -> bool {
+        self.snow.lumps.iter().enumerate().any(|(j, o)| {
+            let q = self.physics.bodies[self.props[o.prop].body].translation();
+            j != lump && o.state != LumpState::Stock && q.y < at.y && q.distance(at) < (r + o.radius) * 1.15
+        })
     }
     /// After the physics step.
     fn snow_step(&mut self) {
@@ -1127,6 +1197,12 @@ impl Room {
                 let pace = if p.tumble.is_some() { body.linvel() } else { Vector::new(p.motor.state[4], 0., p.motor.state[5]) };
                 (*actor, body.translation(), pace, p.tumble.is_some(), p.half())
             })
+            .collect();
+        // Test the real rotating tumble collider after the solver. At this point
+        // even a fast dive can already be stationary against a heavy snowball.
+        let divers: Vec<_> = self.players.values()
+            .filter(|p| p.tumble.is_some_and(|t| t.sprint_dive) && p.freeze.is_none())
+            .map(|p| p.collider)
             .collect();
         let mut knocked: Vec<(i32, Vector)> = Vec::new();
         // (Who is down now, for SNOW_FELL_CALM; the rolls of over a second ago are done with.)
@@ -1168,6 +1244,19 @@ impl Room {
             if !at.is_finite() {
                 continue;
             }
+            // The two PhysX shapes each have 1 cm of contact offset. A dive
+            // counts only at the snowball, never just because Q was pressed.
+            let impact_radius = self.snow.lumps[i].shaped + 0.02;
+            if !divers.is_empty() && self.physics.intersect_shape(
+                Pose::from_translation(at), &SharedShape::ball(impact_radius),
+                QueryFilter::default().predicate(&|h, _| divers.contains(&h)),
+            ).next().is_some() {
+                self.snow.lumps[i].shatter = true;
+                self.snow.trails[i] = Trail::default();
+                gone.push((i, at, velocity, Vector::Y, 2, Vec::new(), 0));
+                continue;
+            }
+            let thrown = self.snow.lumps[i].shatter;
             // Whom it touched on its way this step (2.25): a lump flying at somebody has hit them, whether it breaks on
             // them, flies on past them or drops off them whole. Once a flight; not its own thrower for two seconds.
             let tick = self.tick;
@@ -1182,14 +1271,16 @@ impl Room {
                 self.snow.rolls.retain(|(l, _), _| *l != i);
             }
             let flying = !self.snow.lumps[i].grounded;
-            if held.is_empty() && !piece && flying && self.snow.lumps[i].shoved == 0 && trail.touched == 0 && before.max(speed) > SNOW_HIT_PACE {
+            if held.is_empty() && trail.touched == 0
+                && (thrown || !piece && flying && self.snow.lumps[i].shoved == 0 && before.max(speed) > SNOW_HIT_PACE)
+            {
                 // (Flying at them: its pace toward them, theirs taken off; not one rolling along the ground, run into or
                 // pushed along.)
                 let near = people
                     .iter()
                     .filter(|(a, q, pace, down, _)| {
                         let to = Vector::new(q.x - from.x, 0., q.z - from.z).try_normalize().unwrap_or(Vector::ZERO);
-                        !*down && !(own.1 && *a == own.0) && (last - *pace).dot(to) > SNOW_HIT_PACE
+                        !(own.1 && *a == own.0) && (thrown || !*down && (last - *pace).dot(to) > SNOW_HIT_PACE)
                     })
                     .map(|(a, q, _, _, half)| (*a, *q, *half, path_to_body(from, at, *q, *half)))
                     .filter(|(.., d)| *d < crate::world::PLAYER_RADIUS + self.snow.lumps[i].radius + SNOW_HIT_REACH)
@@ -1216,17 +1307,25 @@ impl Room {
             // Whether it lies, rolls or slides on something now (what comes at the ground under it faster than a metre a
             // second is coming down on it, not rolling down a slope of it), and whether it did after the last step.
             let collider = self.props[prop].collider;
-            let grounded = self
-                .physics
-                .cast_ray_and_get_normal(&Ray::new(at, Vector::NEG_Y), r * 1.25 + 0.05, true, QueryFilter::default().exclude_sensors().exclude_collider(collider))
-                .is_some_and(|(_, hit)| velocity.dot(hit.normal) > -1.);
+            // After a fast drop a small ball's centre can pass just inside the
+            // floor for one tick. Start just above centre, keeping the same
+            // bottom clearance, so the ray still meets the top of that floor.
+            let origin = at + Vector::Y * SNOW_PROBE_LIFT;
+            let support = self.physics.cast_ray_and_get_normal(
+                &Ray::new(origin, Vector::NEG_Y), SNOW_PROBE_LIFT + r * 1.25 + 0.05, true,
+                QueryFilter::default().exclude_sensors().exclude_collider(collider),
+            );
+            let grounded = support.is_some_and(|(_, hit)| velocity.dot(hit.normal) > -1.);
+            let on_snow = support.is_some_and(|(handle, hit)| {
+                self.snow_contact(at, r, handle, origin.y - hit.time_of_impact, hit.normal.y)
+            });
             let aloft = !std::mem::replace(&mut self.snow.lumps[i].grounded, grounded);
             // Rolled over snow, it grows.
             let flat = Vector::new(velocity.x, 0., velocity.z).length();
             // (Not while somebody is lifting it: a lump too heavy to come clear of the ground at once would grow
             // heavier still under the hand. Drawn along with the hand held low, it grows as when pushed.)
             let lifted = held.iter().any(|a| self.players.get(a).and_then(|p| p.input.as_ref()).and_then(|i| i.pull).is_some_and(|pull| pull[1] > at.y + 0.25));
-            if flat > 0.25 && r < SNOW_MAX && !lifted && self.map.snowy(at.x, at.y - r, at.z) {
+            if !thrown && flat > 0.25 && r < SNOW_MAX && !lifted && grounded && on_snow {
                 let grown = (r + SNOW_GROW * flat * dt).min(SNOW_MAX);
                 let was = self.snow.lumps[i].r;
                 self.snow_size(i, grown);
@@ -1244,14 +1343,14 @@ impl Room {
             // it (the ground, another lump) gives. Rolled or pushed along the ground it does not break.
             let blow = velocity - last + Vector::Y * GRAVITY * dt;
             let below = blow.y > 0.7 * blow.length();
-            let soft = below && self.snow_under(i, at, r);
+            let soft = below && (on_snow || self.snow_lump_below(i, at, r));
             let needed = snow_break_pace(r, soft);
             let rolled = !aloft && before < SNOW_ROLL;
             // Run into or pushed on by somebody (it gained pace with somebody up against it), it is not thrown for a
             // second, and does not knock its pusher down as one just let go does not its holder: squeezed between a
             // runner and a wall the physics can send it off faster than they run, back at them.
             let mut own = own;
-            if held.is_empty() && speed > before && blow.length() > SNOW_SHOVE * dt {
+            if !thrown && held.is_empty() && speed > before && blow.length() > SNOW_SHOVE * dt {
                 let pusher = people.iter().find(|(_, q, _, _, half)| Vector::new(at.x - q.x, 0., at.z - q.z).length() < r + 0.5 && (q.y - at.y).abs() < half + r);
                 if let Some((actor, ..)) = pusher {
                     let l = &mut self.snow.lumps[i];
@@ -1278,13 +1377,23 @@ impl Room {
             if self.snow.lumps[i].released && held.is_empty() && !aloft && grounded && self.snow.lumps[i].loosed > 2 {
                 self.snow.lumps[i].released = false;
             }
-            let flung_hit = held.is_empty()
+            // A slow graze may barely change velocity. Check the actual surfaces
+            // within the solver margin, ignoring the thrower and triggers.
+            let impact = thrown && (touched_now || {
+                let thrower = self.players.get(&own.0).map(|p| p.collider);
+                self.physics.intersect_shape(
+                    Pose::from_translation(at), &SharedShape::ball(impact_radius),
+                    QueryFilter::default().exclude_collider(collider).exclude_sensors()
+                        .predicate(&|h, _| Some(h) != thrower),
+                ).next().is_some()
+            });
+            let flung_hit = impact || !thrown && held.is_empty()
                 && self.snow.lumps[i].loosed >= 2
                 && (self.snow.lumps[i].flung && (blow.length() > SNOW_FLUNG_BLOW || aloft && grounded || touched_now) || snowball && aloft && below && blow.length() > SNOW_LOOSE_BLOW);
             if snow_trace() && flung_hit && !(before > needed && stopped) {
                 eprintln!("snow_trace tick {} lump {i} r {r:.2} thrown snowball hits at {before:.2} m/s blow {:.2} touched {touched_now} at {:.2?}", self.tick, blow.length(), at.to_array());
             }
-            if held.is_empty() && !piece && (flung_hit || !rolled && !shoved && before > needed && stopped) {
+            if held.is_empty() && !piece && (flung_hit || !thrown && !rolled && !shoved && before > needed && stopped) {
                 // (Thrown at somebody, it bursts on them, where it touched them: not on past them.)
                 let at = if flung_hit && touched_now { self.snow.trails[i].on } else { at };
                 // How hard, as the stock game grades a break (light, medium, heavy at 3, 4 and 5 of its measure).
@@ -1362,7 +1471,6 @@ impl Room {
             // Let go on the snow it does not roll far, and lying there it sits in it: what is set down on it or
             // leans against it does not send it off (one could not build on a lump that rolled away from under
             // the next). Somebody walking into it still rolls it along. On the ice it slides on further (SNOW_ON_ICE).
-            let on_snow = self.map.snowy(at.x, at.y - r, at.z);
             let on_ice = !on_snow && grounded && self.map.icy(at.x, at.y - r, at.z);
             if held.is_empty() && flat > 0.02 && (on_snow || on_ice) {
                 let keep = (if on_ice { SNOW_ON_ICE } else if flat < 0.5 { SNOW_STICK } else { SNOW_DRAG }).powf(dt / SNOW_DRAG_SPAN);
@@ -1379,14 +1487,14 @@ impl Room {
             // even within the three seconds after it was taken off a snowman (`apart`: what falls off one does not
             // make another where it lands; a head lifted and set straight back is put there on purpose).
             let set_down = self.snow.lumps[i].holder != 0 && self.snow.lumps[i].loosed == 1;
-            if held.is_empty() && speed < 1.2 && (self.snow.lumps[i].apart == 0 || set_down) {
+            if !thrown && held.is_empty() && speed < 1.2 && (self.snow.lumps[i].apart == 0 || set_down) {
                 for j in 0..self.snow.lumps.len() {
                     let o = &self.snow.lumps[j];
                     // (Nor on one that has broken this tick and goes back to stock below.)
                     if j == i || o.state == LumpState::Stock || o.radius < r * 0.95 || gone.iter().any(|g| g.0 == j) {
                         continue;
                     }
-                    if o.state == LumpState::Loose && (self.prop_holders(o.prop).next().is_some() || o.pace > 0.2) {
+                    if o.state == LumpState::Loose && (o.shatter || self.prop_holders(o.prop).next().is_some() || o.pace > 0.2) {
                         continue;
                     }
                     // Onto the top of a snowman only, and no taller than four.
@@ -1445,7 +1553,10 @@ impl Room {
         }
         // Into stock, all of them first: a piece of one is not another broken this tick, unless nothing else is left.
         let broke: Vec<usize> = gone.iter().map(|g| g.0).collect();
-        let sizes: Vec<f32> = broke.iter().map(|l| self.snow.lumps[*l].radius).collect();
+        let sizes: Vec<_> = broke.iter().map(|&i| {
+            let lump = &self.snow.lumps[i];
+            (lump.radius, lump.shatter)
+        }).collect();
         for lump in &broke {
             self.snow_stock(*lump);
         }
@@ -1465,8 +1576,8 @@ impl Room {
                 caught.push((t.touched, by, t.pace, snow_mass(r)));
             }
         }
-        for ((lump, at, velocity, away, level, hit, by), size) in gone.into_iter().zip(sizes) {
-            let pieces = self.snow_split(lump, at, size, velocity, away, level, &broke);
+        for ((lump, at, velocity, away, level, hit, by), (size, shatter)) in gone.into_iter().zip(sizes) {
+            let pieces = if shatter { 0 } else { self.snow_split(lump, at, size, velocity, away, level, &broke) };
             if snow_trace() {
                 eprintln!("snow_trace tick {} lump {lump} r {size:.2} broke at {:.2?} into {pieces} pieces", self.tick, at.to_array());
             }
@@ -1600,6 +1711,22 @@ mod snow_regression {
     // An open place on the snow, away from everything that stands on the grounds.
     const OPEN: [f32; 2] = [-30., -30.];
     #[test]
+    fn a_recycled_snowball_requires_a_new_pose_and_forgets_the_old_hand() {
+        let mut r = field(1, OPEN);
+        let at = r.map.point([-30., 1., -30.]);
+        let slot = set_down(&mut r, 0.3, at);
+        let prop = r.snow.lumps[slot].prop;
+        let before = r.tick;
+        assert_eq!(json!(&r.snow.lumps[slot]), json!([30, 1, -1, before]));
+        r.players.get_mut(&1).unwrap().hand_prop = Some((prop, before));
+        r.snow_stock(slot);
+        assert!(r.players[&1].hand_prop.is_none());
+        assert_eq!(json!(&r.snow.lumps[slot])[1], 0);
+        r.step();
+        assert_eq!(set_down(&mut r, 0.12, at + Vector::X), slot);
+        assert_eq!(json!(&r.snow.lumps[slot]), json!([12, 1, -1, before + 1]));
+    }
+    #[test]
     fn packing_follows_the_players_footing_on_the_campfire_bank_and_snowy_places() {
         let mut r = field(1, OPEN);
         let body = r.players[&1].body;
@@ -1625,13 +1752,138 @@ mod snow_regression {
         }
     }
     #[test]
-    fn packing_stays_off_the_rink_and_station_apron() {
-        for point in [[2., -50.], [17., -29.], [33.4, -50.]] {
+    fn packing_works_on_the_station_snow_but_stays_off_the_rink_crossing_shelter_and_tracks() {
+        for point in [[17., -25.], [17., -29.], [20.7, -31.8], [25.85, -32.], [32.5, -35.], [33.4, -50.]] {
             let mut r = field(1, point);
-            assert!(r.players[&1].grounded);
+            let p = &r.players[&1];
+            assert!(p.grounded, "{point:?}");
+            let at = r.physics.bodies[p.body].translation();
+            assert!(r.map.snowy(at.x, at.y - p.half(), at.z), "rolling at {point:?}");
+            r.action(1, Action::SnowMake).unwrap_or_else(|e| panic!("packing at {point:?}: {e}"));
+        }
+        for point in [[2., -50.], [17., -20.34], [17.2, -31.6], [26.55, -19.], [26.55, -42.], [29.65, -30.]] {
+            let mut r = field(1, point);
+            let p = &r.players[&1];
+            assert!(p.grounded);
+            let at = r.physics.bodies[p.body].translation();
+            assert!(!r.map.snowy(at.x, at.y - p.half(), at.z), "bare at {point:?}");
             assert_eq!(r.action(1, Action::SnowMake).unwrap_err(), "no_snow_here", "{point:?}");
         }
     }
+    #[test]
+    fn the_first_surface_at_the_winterglass_ramps_decides_whether_a_ball_finds_snow() {
+        let room = field(1, OPEN);
+        // On the southeast ramp the timber is only 15 mm above the snow.
+        for (point, snow) in [
+            ([9.6, 3.625, -35.62], false), ([7.5, 4.587, -31.5], false),
+            ([2.8, 4.806, -30.], true), ([-9., 4.089, -33.5], true),
+            ([0., 3.843, -36.5], true), ([10., 4.224, -30.1], true),
+        ] {
+            let ground = room.map.point(point);
+            for radius in [0.1, 0.6] {
+                let centre = ground + Vector::Y * radius;
+                let origin = centre + Vector::Y * SNOW_PROBE_LIFT;
+                let (handle, hit) = room.physics.cast_ray_and_get_normal(
+                    &Ray::new(origin, Vector::NEG_Y), SNOW_PROBE_LIFT + radius * 1.25 + 0.05, true,
+                    QueryFilter::default().exclude_sensors(),
+                ).unwrap();
+                let y = origin.y - hit.time_of_impact;
+                assert!((ground.y - y).abs() < 0.005, "{point:?} support at {y}");
+                assert_eq!(room.snow_contact(centre, radius, handle, y, hit.normal.y), snow, "{point:?}, r={radius}");
+            }
+        }
+    }
+
+    #[test]
+    fn rolling_on_wood_does_not_gather_the_snow_underneath() {
+        // Both the boards of the lodge and the loose plank lying on them are within
+        // 14 cm of the plain. Neither location is excluded by the map's roof mask.
+        let roll = |at: [f32; 3], direction: Vector, on_plank: bool| {
+            let mut r = field(1, OPEN);
+            let radius = 0.12;
+            let centre = r.map.point(at) + Vector::Y * (radius + 0.005);
+            let lump = set_down(&mut r, radius, centre);
+            let body = r.snow_body(lump);
+            let prop = r.snow.lumps[lump].prop;
+            for _ in 0..10 { r.step(); }
+            let start = lump_at(&r, lump);
+            let before = r.snow.lumps[lump].radius;
+            r.physics.bodies[body].set_linvel(direction * 2., true);
+            r.physics.bodies[body].set_angvel(Vector::Y.cross(direction) * (2. / radius), true);
+            for _ in 0..18 {
+                r.step();
+                let now = lump_at(&r, lump);
+                let filter = QueryFilter::default().exclude_sensors().exclude_collider(r.props[prop].collider);
+                let (h, hit) = r.physics.cast_ray_and_get_normal(&Ray::new(now, Vector::NEG_Y), 0.25, true, filter).unwrap();
+                let floor = now.y - hit.time_of_impact;
+                assert!(!r.map.roofed(now.x, floor, now.z));
+                assert!((floor - centre.y + radius + 0.005).abs() < 0.012, "{at:?} support at {floor}");
+                if on_plank {
+                    assert!(r.props.iter().enumerate().any(|(j, p)| p.collider == h && r.map.props[j].kind == "plank"));
+                }
+            }
+            let travel = (lump_at(&r, lump) - start).dot(direction);
+            assert!(travel > 0.25, "{at:?} moved only {travel}");
+            r.snow.lumps[lump].radius - before
+        };
+        let plain = roll([37., -0.31, -29.], Vector::Z, false);
+        // These three walks sit only 3, 5.5 and 9 cm above the snowy pitches.
+        for board in [[0., 5.52, -31.5], [-10.15, 4.595, -31.5], [0., 4.38, -38.5]] {
+            assert_eq!(roll(board, Vector::X, false), 0., "gained snow on {board:?}");
+        }
+        assert_eq!(roll([0.28, 0., -16.6], Vector::Z, false), 0., "gained snow on paving");
+        let floor = roll([-42.12, -0.265, 16.02], Vector::Z, false);
+        let plank = roll([-41.63, -0.205, 16.6], Vector::new(0.156434, 0., 0.987688), true);
+        assert!(plain > 0.005, "only gained {plain} on open snow");
+        assert_eq!((floor, plank), (0., 0.), "gained snow through wood");
+    }
+
+    #[test]
+    fn trestle_snow_is_separate_from_the_creek_bank_below() {
+        let map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
+        let (x, z) = (-36.815388, -31.929947);
+        let top = map.drifts.top(x, z).unwrap();
+        assert!((top - 4.12726).abs() < 0.002);
+        let bank = -0.19216;
+        assert!(map.drifts.heights(x, z).any(|y| (y - bank).abs() < 0.002));
+        for y in [top, bank, 2.] {
+            let p = map.point([x, y, z]);
+            assert_eq!(map.snow_ground(p.x, p.y, p.z), y != 2.);
+        }
+    }
+
+    #[test]
+    fn exposed_banks_take_snow_but_the_observatory_tiles_and_roof_walk_stay_dry() {
+        let mut map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
+        for (x, y, z, soft) in [
+            (13.32, 0.10, -7.85, true), (20.75, 0.10, -7.77, true),
+            (20.64, 0.10, -13.79, true), (13.32, 0.10, -13.8, true),
+            (14., 0., -8.75, false), (20., 0., -12.7, false),
+            (31.05, 0.06, -27., true),       // Outer Frostline shoulder
+            (-16.875, 2.443, -60.125, true), // Glasswater moraine
+            (-27.125, -0.225, -28.375, true), // Frosted creek
+            (-10., 4., -34., true), (0., 3.73, -41., true),
+            (-10., 4.595, -31.5, false), (0., 4.38, -39.01, false),
+        ] {
+            map.arrivals[0] = [x, y + 0.91, z];
+            let mut room = Room::new("surface".into(), Arc::new(map.clone()), 1).unwrap();
+            room.open = true;
+            room.join(1, "guest".into()).unwrap();
+            for _ in 0..crate::ticks(2.) {
+                room.step();
+            }
+            let player = &room.players[&1];
+            let feet = room.physics.bodies[player.body].translation().y - player.half() - map.origin[1];
+            assert!(player.grounded && (feet - y).abs() < 0.18, "feet {feet} near {x},{y},{z}");
+            let result = room.action(1, Action::SnowMake);
+            if soft {
+                result.unwrap_or_else(|e| panic!("packing at {x},{z}: {e}"));
+            } else {
+                assert_eq!(result.unwrap_err(), "no_snow_here", "{x},{z}");
+            }
+        }
+    }
+
     #[test]
     fn the_estates_snowmen_stand_built_of_lumps() {
         let r = field(1, OPEN);
@@ -2109,6 +2361,10 @@ mod snow_regression {
             }
         }
         assert!(r.players[&2].tumble.is_some() && r.players[&1].tumble.is_none(), "guest 2 is knocked down, the thrower stands");
+        let burst = r.snow.puffs.last().unwrap();
+        assert_eq!(burst.hit, vec![2]);
+        assert_eq!(burst.pieces, 0);
+        assert!(loose(&r).is_empty());
     }
     #[test]
     fn over_open_snow_any_throw_or_drop_bursts_where_it_comes_down() {
@@ -2152,9 +2408,7 @@ mod snow_regression {
             }
         }
     }
-    /// (2.30) A thrown snowball bursts on the first thing it meets however it meets it: straight at the fence, skimming
-    /// along it, slowly; one dropped from the hand at the foot of it lies whole; a bigger lump thrown softly at it does not
-    /// break (only snowballs are thrown to burst: a lump falls into pieces by the old rule).
+    /// Letting go of the grab after a swing (without E) retains the original speed and size thresholds.
     #[test]
     fn a_thrown_snowball_bursts_on_the_fence_straight_or_skimming_slow_or_fast_one_dropped_too_one_set_down_not() {
         let mut r = field(1, BY_FENCE);
@@ -2169,7 +2423,7 @@ mod snow_regression {
             r.physics.bodies[body].set_linvel(Vector::new(-into, 0.3, along), true);
             r.snow.lumps[lump].grounded = false;
             let prop = r.snow.lumps[lump].prop;
-            r.snow_thrown(prop);
+            r.snow_thrown(prop, None);
             let mut broke_at = None;
             for k in 0..crate::ticks(2.) {
                 r.step();
@@ -2200,7 +2454,7 @@ mod snow_regression {
             r.physics.bodies[body].set_linvel(v, true);
             let prop = r.snow.lumps[lump].prop;
             r.snow.lumps[lump].holder = 1;
-            r.snow_thrown(prop);
+            r.snow_thrown(prop, None);
             for _ in 0..crate::ticks(2.) {
                 r.step();
             }
@@ -2338,7 +2592,7 @@ mod snow_regression {
         }
     }
     #[test]
-    fn a_lump_carried_at_a_run_or_swung_round_and_thrown_leaves_the_hand_whole() {
+    fn a_lump_carried_at_a_run_or_swung_round_breaks_only_on_contact_after_e() {
         // Held out before one at a sprint, or swung round with a quick turn, and thrown as hard as one can or tossed: it
         // leaves the hand whole whatever pace the hand gave it (it breaks only on what it comes to).
         for (radius, strength, sprint) in [(0.12f32, 1f32, true), (0.25, 1., true), (0.36, 1., true), (0.36, 0., true), (0.12, 1., false), (0.25, 1., false)] {
@@ -2368,20 +2622,31 @@ mod snow_regression {
                 fastest = fastest.max(r.snow.lumps[lump].pace);
             }
             let serial = r.snow.serial;
+            // At a sprint the heaviest one drags along the ground. It must survive
+            // the pull and burst immediately when thrown there, even on a tap.
+            let ray = Ray::new(lump_at(&r, lump), Vector::NEG_Y);
+            let dragging = r.physics.cast_ray(&ray, radius + 0.02, true, QueryFilter::only_fixed().exclude_sensors()).is_some();
+            assert_eq!(dragging, radius == 0.36);
             r.action(1, Action::PropThrow { strength, aim: None }).unwrap();
-            for _ in 0..crate::ticks(2. / 10.) {
+            assert_eq!(r.snow.serial, serial);
+            if dragging {
                 r.step();
+                assert_eq!(r.snow.serial, serial + 1);
+                assert_eq!(r.snow.puffs.last().unwrap().pieces, 0);
+                assert!(loose(&r).is_empty());
+            } else {
+                for _ in 0..crate::ticks(2. / 10.) { r.step(); }
+                assert!(r.snow.lumps[lump].state == LumpState::Loose && r.snow.serial == serial, "{radius} m stays whole until contact");
             }
-            assert!(r.snow.lumps[lump].state == LumpState::Loose && r.snow.serial == serial, "{radius} m carried at up to {fastest:.1} m/s ({}) and thrown at strength {strength}: whole out of the hand", if sprint { "a sprint" } else { "a quick turn" });
             assert!(fastest > snow_break_pace(radius, false) * 0.7, "{radius} m: the hand moved it at {fastest:.1} m/s, too slow to matter");
         }
     }
     #[test]
-    fn a_big_lump_thrown_with_the_key_at_the_fence_breaks_and_one_tossed_lies_whole() {
+    fn a_big_lump_tossed_or_thrown_with_the_key_at_the_fence_leaves_only_powder() {
         // Guest 1 stands two metres east of the fence, looking at it: a lump of 0.32 m (1.4 kg, the base of the
         // estate's small snowmen) at their feet is taken, held up at the height of the eyes a metre from the fence,
         // and thrown as hard as one can (4.4 m/s); another is tossed with a tap of the key.
-        for (strength, breaks) in [(1f32, true), (0., false)] {
+        for strength in [1f32, 0.] {
             let mut r = field(1, [FENCE + 2.2, BY_FENCE[1]]);
             let me = r.physics.bodies[r.players[&1].body].translation();
             let snow = ground(&r, FENCE + 2.2, BY_FENCE[1] + 0.8);
@@ -2412,14 +2677,63 @@ mod snow_regression {
                     break;
                 }
             }
-            if breaks {
-                let told = r.snow.puffs.last().unwrap();
-                assert!(r.snow.lumps[lump].state == LumpState::Stock && r.snow.serial == serial + 1 && told.kind >= 1 && told.at[0] - wall.x < 0.6, "thrown at the fence from {:.1} m it breaks there: kind {} at {:.2} m from it", from.x - wall.x, told.kind, told.at[0] - wall.x);
-                assert!(r.players[&1].tumble.is_none() && told.hit.is_empty(), "and catches nobody");
-            } else {
-                assert!(r.snow.lumps[lump].state == LumpState::Loose && r.snow.serial == serial, "tossed it lies whole");
+            let told = r.snow.puffs.last().unwrap();
+            assert_eq!(r.snow.lumps[lump].state, LumpState::Stock);
+            assert!(r.snow.serial == serial + 1 && told.kind >= 1 && told.pieces == 0 && loose(&r).is_empty());
+            if strength > 0. {
+                assert!(told.at[0] - wall.x < 0.6, "thrown from {:.1} m it breaks {:.2} m from the fence", from.x - wall.x, told.at[0] - wall.x);
+            }
+            assert!(r.players[&1].tumble.is_none() && told.hit.is_empty(), "and catches nobody");
+        }
+    }
+    #[test]
+    fn tapping_or_charging_e_bursts_each_size_once_on_landing() {
+        for radius in [SNOW_MIN, SNOW_SOFT - 0.01, SNOW_SOFT, 0.32, SNOW_MAX] {
+            for strength in [0., 1.] {
+                let mut r = field(1, OPEN);
+                let start = r.eye(&r.players[&1]) + Vector::Z * 1.5;
+                let lump = set_down(&mut r, radius, start);
+                let prop = r.snow.lumps[lump].prop;
+                r.input(1, Input { seq: 1, ..Default::default() }).unwrap();
+                r.step();
+                let serial = r.snow.serial;
+                r.action(1, Action::PropGrab { prop, point: None }).unwrap();
+                r.action(1, Action::PropThrow { strength, aim: None }).unwrap();
+                r.step();
+                assert_eq!(r.snow.serial, serial, "no impact in mid-air at {radius} m, strength {strength}");
+                for _ in 0..crate::ticks(2.) {
+                    r.step();
+                    if r.snow.serial != serial { break; }
+                }
+                let puff = r.snow.puffs.last().expect("one burst at the ground");
+                assert_eq!(puff.pieces, 0);
+                assert!(puff.kind > 0 && puff.hit.is_empty() && (puff.size - radius).abs() < 0.011);
+                let at = Vector::from_array(puff.at);
+                let ray = Ray::new(at, Vector::NEG_Y);
+                assert!(r.physics.cast_ray(&ray, radius + 0.03, true, QueryFilter::only_fixed().exclude_sensors()).is_some(),
+                    "on contact at {at:?}, radius {radius}, strength {strength}");
+                for _ in 0..5 { r.step(); }
+                assert_eq!(r.snow.serial, serial + 1);
+                assert!(loose(&r).is_empty());
             }
         }
+    }
+    #[test]
+    fn e_against_the_ground_bursts_on_the_first_step() {
+        let mut r = field(1, OPEN);
+        let at = ground(&r, OPEN[0], OPEN[1] + 1.2) + Vector::Y * SNOW_MAX;
+        let lump = set_down(&mut r, SNOW_MAX, at);
+        let prop = r.snow.lumps[lump].prop;
+        let to = at - r.eye(&r.players[&1]);
+        r.input(1, Input { seq: 1, pitch: (-to.y).atan2(to.z).to_degrees(), ..Default::default() }).unwrap();
+        r.step();
+        let serial = r.snow.serial;
+        r.action(1, Action::PropGrab { prop, point: None }).unwrap();
+        r.action(1, Action::PropThrow { strength: 0., aim: None }).unwrap();
+        r.step();
+        assert_eq!(r.snow.serial, serial + 1);
+        assert!(loose(&r).is_empty());
+        assert_eq!(r.snow.puffs.last().unwrap().pieces, 0);
     }
     #[test]
     fn broken_lumps_are_told_each_with_its_size_kind_and_way_and_the_2_17_puff_is_the_last() {

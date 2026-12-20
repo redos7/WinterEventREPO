@@ -16,6 +16,12 @@
 // the house. Hard: two ends for 8, two guards, and only the button and middle ring count. Versus: three stones a side,
 // one end (easy) or two.
 
+/// Enable stone telemetry explicitly for trajectory measurements.
+fn curling_trace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("RED_CURLING_TRACE").is_some())
+}
+
 const CURLING_LOBBY: u64 = 15 * TICK_HZ as u64;
 /// What a stone sliding on the ice loses of its pace every second, alone and swept.
 const CURLING_SLOW: f32 = 0.12;
@@ -263,7 +269,7 @@ impl Room {
             let flat = Vector::new(v.x, 0., v.z);
             let speed = flat.length();
             // (The stand's trace: the stone up while it is carried onto the ice and let go, a line every fifth of a second.)
-            if c.stones[k] == StoneAt::Rack && c.order.get(c.next) == Some(&k) && on_sheet && self.tick % 10 == 0 {
+            if self.tick % 10 == 0 && curling_trace() && c.stones[k] == StoneAt::Rack && c.order.get(c.next) == Some(&k) && on_sheet {
                 eprintln!("CURLTRACE tick {} up stone {k} held {} z {:.2} speed {:.2} vz {:.2}", self.tick, held(self, k), p.z, speed, v.z);
             }
             // Delivered: the stone up let go on the ice going toward the house.
@@ -271,7 +277,9 @@ impl Room {
                 if c.order.get(c.next) == Some(&k) && p.z < *hog_near + 0.5 {
                     // One line a stone (the stand compares where it stops with the slowing here): let go at, how fast,
                     // and where it would stop unswept.
-                    eprintln!("CURLTRACE tick {} deliver stone {k} z {:.2} x {:.2} speed {:.2} unswept_stop_z {:.2} tee {:.2}", self.tick, p.z, p.x, speed, p.z + speed * speed / (2. * CURLING_SLOW), tee);
+                    if curling_trace() {
+                        eprintln!("CURLTRACE tick {} deliver stone {k} z {:.2} x {:.2} speed {:.2} unswept_stop_z {:.2} tee {:.2}", self.tick, p.z, p.x, speed, p.z + speed * speed / (2. * CURLING_SLOW), tee);
+                    }
                     c.stones[k] = StoneAt::Moving;
                     c.delivered += 1;
                     told = true;
@@ -321,7 +329,7 @@ impl Room {
                 let off = !on_sheet && !held(self, k);
                 let short = speed < CURLING_REST && p.z < *hog_far;
                 if past_back || off || short {
-                    if c.stones[k] == StoneAt::Moving {
+                    if c.stones[k] == StoneAt::Moving && curling_trace() {
                         eprintln!("CURLTRACE tick {} out stone {k} z {:.2} x {:.2} past_back {past_back} off {off} short {short}", self.tick, p.z, p.x);
                     }
                     c.stones[k] = StoneAt::Out;
@@ -333,7 +341,9 @@ impl Room {
                         rb.set_linvel(Vector::ZERO, true);
                     }
                 } else if speed < CURLING_REST && c.stones[k] == StoneAt::Moving {
-                    eprintln!("CURLTRACE tick {} rest stone {k} z {:.2} x {:.2} from_button {:.2}", self.tick, p.z, p.x, Vector::new(p.x - x, 0., p.z - tee).length());
+                    if curling_trace() {
+                        eprintln!("CURLTRACE tick {} rest stone {k} z {:.2} x {:.2} from_button {:.2}", self.tick, p.z, p.x, Vector::new(p.x - x, 0., p.z - tee).length());
+                    }
                     c.stones[k] = StoneAt::InPlay;
                     told = true;
                 }

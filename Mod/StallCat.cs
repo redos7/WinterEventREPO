@@ -25,7 +25,7 @@ namespace StarlightCabaret
         // Some deployed event rooms have no cat in their festive snapshot.
         // Never replace an existing room plan, even during the indoor part.
         static bool RoomCat => NativeCabaretClient.Active && NativeCabaretClient.Festive?["cat"] is JObject;
-        float visitorScore, guestSpeed, reactionSide, nextNuzzle, nextEffect;
+        float visitorScore, gazeScore, guestSpeed, reactionSide, nextNuzzle, nextEffect, patience;
         ulong? spark;
         bool greeted;
         int preferred, selected;
@@ -45,7 +45,7 @@ namespace StarlightCabaret
 
         internal void BeginGuests()
         {
-            closest = 2.15f * 2.15f;
+            gazeScore = closest = 2.15f * 2.15f;
             visitorScore = 29;
             preferred = selected;
             selected = -1;
@@ -72,12 +72,17 @@ namespace StarlightCabaret
                     companion=at+Vector3.up*(.18f+.54f*(1-Mathf.Clamp01(velocity.magnitude/1.5f)));
                 }
             }
-            if (d < closest)
+            // Keep listening to the same person through a close pass.
+            // A fast approach can still take priority over a quiet guest.
+            float closing=Vector3.Dot(velocity,(Root.position-at).normalized);
+            float rank=d*(watching && id==lastGuest ? .72f : 1)*(closing>2.45f ? .55f : 1);
+            if (d < 2.15f*2.15f && (rank < gazeScore || rank==gazeScore && id<nearest))
             {
+                gazeScore = rank;
                 closest = d;
                 nearest = id;
                 guestSpeed=velocity.magnitude;
-                approach = Vector3.Dot(velocity,(Root.position-at).normalized);
+                approach = closing;
                 guest = at + Vector3.up * .46f;
             }
             if (roam.Actor!=0 && id==roam.Actor)
@@ -204,7 +209,12 @@ namespace StarlightCabaret
                 interestedUntil=0;
             if (guest.HasValue)
             {
-                if (!watching || nearest!=lastGuest) { nearbySince=t; greeted=false; }
+                if (!watching || nearest!=lastGuest)
+                {
+                    nearbySince=t;
+                    greeted=false;
+                    patience=Mathf.Repeat((float)(renderTime%73)*.347f+nearest*.618034f,1);
+                }
                 if ((!watching || nearest!=lastGuest) && t>interestedUntil && t-lastSeen>.85f)
                     Attend(Reaction.Visitor,guest.Value,t,1.85f);
                 lastSeen = t;
@@ -229,13 +239,13 @@ namespace StarlightCabaret
             }
             // A single cheek offer to a visitor who stays nearby. A
             // bystander must not pull the cat away from a moving target.
-            if (watching && !greeted && t>=nextNuzzle && t>=interestedUntil && t-nearbySince>2.1f &&
+            if (watching && !greeted && t>=nextNuzzle && t>=interestedUntil && t-nearbySince>1.9f+patience*1.6f &&
                 closest<1.5f*1.5f && guestSpeed<.22f && pose.Rest>.7f && pose.Remaining>1.25f &&
                 pose.Act==StallCatRoute.Activity.Greet && Vector3.Dot(guest.Value-Root.position,Root.forward)>0)
             {
                 Attend(Reaction.Nuzzle,guest.Value,t,1.68f);
                 greeted=true;
-                nextNuzzle=t+12;
+                nextNuzzle=t+10+8*patience;
             }
             bool active = t<interestedUntil;
             Response = active ? new StallCatReaction(reaction,t-eventTime,side:reactionSide) : default;
@@ -256,11 +266,12 @@ namespace StarlightCabaret
             // Renew attention when boots approach. For a stationary guest,
             // glance back occasionally with a different hold each time.
             float age=t-nearbySince;
-            float window=Mathf.Floor(age/7);
-            float start=2+3*Mathf.Repeat(window*.618034f+.23f,1);
-            float hold=.8f+1.5f*Mathf.Repeat(window*.414214f+.65f,1);
-            float since=age-window*7-start;
-            bool watch = watching && (approach>.45f || age<3.2f || since>=0 && since<hold);
+            float span=5.3f+3.2f*patience;
+            float window=Mathf.Floor(age/span);
+            float start=1.8f+(span-4)*Mathf.Repeat(window*.618034f+patience,1);
+            float hold=.68f+1.53f*Mathf.Repeat(window*.414214f+.65f-patience,1);
+            float since=age-window*span-start;
+            bool watch = watching && (approach>.45f || age<2.2f+patience*1.8f || since>=0 && since<hold);
             return watch ? guest : null;
         }
 
@@ -354,6 +365,9 @@ namespace StarlightCabaret
                 if (roam.Outside) roam.Reset(true);
                 pose=roam.Indoor(route,renderTime-house,dt,house!=0);
             }
+            // Derive the rhythm from the beginning of this stop. It stays
+            // fixed through pauses, late joins and different frame rates.
+            pose.Rhythm=Mathf.Repeat((float)(System.Math.Round(renderTime-pose.Elapsed,1)%503)*.618034f,1);
             rig.LegDistance=guest.HasValue ? Vector3.ProjectOnPlane(guest.Value-Root.position,Vector3.up).magnitude : float.PositiveInfinity;
             var target = Attention(t);
             float surprise = paused ? 0 : Mathf.Clamp01(1 - (t - startledAt) / .52f);
@@ -366,14 +380,23 @@ namespace StarlightCabaret
             float animationTime=t;
             if (RoomCat)
                 animationTime=(float)(roomTime+(paused ? presentedAge-actionAge : renderTime-clock));
-            rig.Animate(pose,animationTime,dt,target,stroke ? 1 : 0,surprise,bellHome,hello,call,Response);
+            // The route is measured from the shop slab. Follow the snow at
+            // ground level without feeding the adjustment back into the route.
+            var draw = pose;
+            if (draw.At.y < .25f)
+            {
+                var at = Root.parent.TransformPoint(draw.At);
+                if (Grounds.SnowTop(at, out float top) && top > at.y && top-at.y < .25f)
+                    draw.At.y = Root.parent.InverseTransformPoint(new Vector3(at.x, top, at.z)).y;
+            }
+            rig.Animate(draw,animationTime,dt,target,stroke ? 1 : 0,surprise,bellHome,hello,call,Response);
             Effects?.Emit(rig,Cues);
             bool uneasy=Response.Event==Reaction.Rush || Response.Event==Reaction.Snow ||
                 Response.Event==Reaction.Pop || Response.Event==Reaction.Steam;
             Purr = Response.Event==Reaction.Nuzzle ? .63f : !paused && pose.Mode==Intent.Rub ? .67f :
                 !paused && roam.Hunting ? 0 : stroke ? (familiar ? .85f : .72f) :
                 guest.HasValue && surprise==0 && !pose.Jumping && !playing && !uneasy ? .34f : 0;
-            bool touch = pose.Act == StallCatRoute.Activity.Bell && pose.Elapsed >= 1.46f && pose.Elapsed < 1.75f;
+            bool touch = pose.Act == StallCatRoute.Activity.Bell && pose.Elapsed >= pose.BellBeat && pose.Elapsed < pose.BellBeat+.29f;
             bool tap = ready && touch && !tapping && bellHome && !paused;
             tapping = touch;
             ready = true;
@@ -425,6 +448,7 @@ namespace StarlightCabaret
                 {
                     actor = NativeCabaretClient.Active ? CabaretNetwork.Actor : 0;
                     localPlay = play;
+                    roam.Stay(renderTime,play);
                     familiar = localUntil>0 && Clock-localUntil<120;
                     double duration = play ? StallCatReaction.Duration : 2.4;
                     localUntil = Clock + duration;

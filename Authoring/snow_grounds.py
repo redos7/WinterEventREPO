@@ -98,7 +98,7 @@ for x0,z0,x1,z1 in rects:
     for k,x,z in cells(x0-1,z0-1,x1+1,z1+1):
         out=max(x0-x,x-x1,z0-z,z-z1);mask[k]=min(mask[k],smooth(0,.6,out))
 # The express yard's floor stands a step over the plain: the snow is banked up against its edge (2.25), so that its top
-# meets the yard's (no ditch at its foot), and nothing lies on the yard itself.
+# meets the yard's (no ditch at its foot). Its own higher layer is built in station_snow.
 for k,x,z in cells(YARD[0]-.3,YARD[1]-.3,YARD[2]+.3,YARD[3]+.3):
     if YARD[0]-.02<=x<=YARD[2]+.02 and YARD[1]-.02<=z<=YARD[3]+.02:mask[k]=0.
 for k,x,z in cells(POND['at'][0]-20,POND['at'][1]-12,POND['at'][0]+20,POND['at'][1]+12):mask[k]=min(mask[k],smooth(1.45,1.8,pond_f(x,z)))
@@ -382,15 +382,19 @@ for k in range(NX*NZ):
 # approaches but its embankment stops short of the raised gravel slab.
 def yard_edge():
     x0,z0,x1,z1=YARD
-    rise=-PLAIN-.02+SINK  # keep the crest below the gravel and the road deck
+    rise=-PLAIN-.02+SINK  # default to a crest below the gravel and road deck
     west,east=sorted(rect(c) for c in cab['colliders'] if c.get('name')=='Express yard fence')
     for k,x,z in cells(x0-2,z0-2,x1+2,z1+2):
         out=max(x0-x,x-x1,z0-z,z-z1)
         if out<=-3*G or out>=2:continue
         width=1.2+.45*wobble((x+z)/2.3,331)
-        # Carry the crest just under the slab so the last exterior
-        # triangle cannot slope back down into a ditch at the edge.
-        ramp=max(0.,rise+.70*min(0.,out+G/2))*(1-sstep(out/width))
+        # Bring the outside bank over the lip of the raised apron and
+        # meet station_snow inside the slab. Otherwise a bright strip of
+        # gravel shows between the two slopes. Keep the boarding lane,
+        # the tracks and the junction with the garden level.
+        exposed = smooth(26.4,25.6,x) + smooth(32.4,33.25,x)
+        crest = rise + .083*exposed
+        ramp=max(0.,crest+.70*min(0.,out+G/2))*(1-sstep(out/width))
         # Keep the snowfield alongside the east fence flat, and the west
         # pavement clear where the yard joins the courtyard and observatory.
         if x>x1-3*G:ramp*=1-smooth(east[1],east[1]+1.5,z)*smooth(east[3],east[3]-1.5,z)
@@ -416,6 +420,34 @@ def pond_bank():
         crest=(.16+.15*noise2(x*.65,z*.65,88))*smooth(.25,.9,dist)*smooth(1.8,.9,dist)
         height[k]=max(height[k],crest*clear*(1-trodden[k]))
 pond_bank()
+
+def creek_banks():
+    # The frost is 8.5 cm above the plain. Follow the actual quadrilateral
+    # edges from scenic_line, including the transverse end by the west stair.
+    # Let the two lips run a little onto the ice without hiding the channel.
+    trunks=[p['center'][::2] for p in cab['colliders'] if p['name']=='Tree trunk'
+            and p['center'][0]<-14 and -36<p['center'][2]<-21]
+    for k,x,z in cells(X0,-36,-14,-21):
+        if indoors[k]:continue
+        f=min(len(CREEK)-1.,(x-CREEK[0][0])/.99)
+        i=min(len(CREEK)-2,int(f))
+        mid=CREEK[i][1]+(CREEK[i+1][1]-CREEK[i][1])*(f-i)
+        width=2.1+.65*((1-f+i)*math.sin(i*.19)+(f-i)*math.sin((i+1)*.19))
+        d=max(abs(z-mid)-width,x-CREEK[-1][0])
+        if d>1.45:continue
+        swell=noise2(.52*x,.52*z,605)
+        ripple=noise2(1.7*x,1.7*z,606)
+        d+=.16*(ripple-.5)
+        edge=(.18+.13*swell+.047*ripple)*smooth(-.51-.33*swell,.09,d)*smooth(1.02+.33*swell,.09,d)
+        clear=min(smooth(r,r+.48,math.hypot(x-u,z-v)) for u,v,r in bank_clear)
+        # The old ice ribbon runs through a few spruces. Round the
+        # banks around the trunks so they emerge from snowy ground.
+        island=max(.32*smooth(1.12+.25*swell,.24,math.hypot(x-a,z-b)) for a,b in trunks)
+        # The open bend between the birches is a level place to build
+        # snowmen. Sweep a low approach from the north down to the ice.
+        ford=smooth(-31.9,-30.7,x)*smooth(-24.15,-25.45,x)*smooth(-29.95,-29.05,z)
+        height[k]=max(height[k],max(edge,island)*clear*(1-ford))
+creek_banks()
 
 # Cut clearings once, before baking the triangles, lighting normals and wind mask.
 # Fade through the plain rather than leaving two snow surfaces at exactly -0.31.
@@ -650,6 +682,98 @@ parts=[dict(name='Grounds drifts',material='Ice blue',collide=True,snow=True,ver
        dict(name='Grounds gallery timber',material='Walnut',collide=True,vertices=timber[0],triangles=timber[1])]
 from passage import cut_drifts
 cut_drifts(parts[0])
+# The yard sits 31 cm above the plain, so its snow is a separate skin.
+# Use the same triangles for the shader, footing, paw prints and snowballs.
+def station_snow():
+    x0,z0,x1,z1=YARD
+    # From the garden crossing to the shop, then between the photo lodge
+    # and the freight pile, with a short branch to the north-facing door.
+    walks=[[(15.,-20.8),(17.4,-23.1),(17.5,-25.1),(17.4,-27.),(18.,-28.23),
+            (19.63,-29.14),(20.55,-30.28),(20.72,-31.8),(19.66,-34.92),
+            (19.84,-37.6),(21.2,-40.9),(25.7,-42.8)],[(17.4,-27.),(17.2,-30.)],
+           [(17.6,-24.2),(20.7,-21.7),(25.9,-21.9)]]
+    paths=[(a,b) for walk in walks for a,b in zip(walk,walk[1:])]
+    # Follow the outside of the rail bed as it swings out of the yard.
+    rail=[at(i,ROAD[1],0) for i in range(N)]
+    def track_edge(z):
+        return max(a[0]+(b[0]-a[0])*(z-a[2])/(b[2]-a[2])
+                   for a,b in zip(rail,rail[1:]+rail[:1]) if min(a[2],b[2])<=z<max(a[2],b[2]))
+    def cover(x,z,edge):
+        def box(l,s,r,n):
+            return max(l-x,x-r,s-z,z-n)
+        # Leave the station canopies, stall awning, menu and the firewood
+        # clear. A return to the log pile must land on its original level.
+        bare=min(box(18.82,-26.65,22.11,-23.33),box(18.86,-27.32,19.23,-26.71),
+                 box(19.55,-27.94,20.61,-26.85),box(20.42,-27.12,21.64,-26.65))
+        bare+=.22*(wobble((z+x)*2.45,735)-.5)
+        # EstatePhotoBooth builds this after the map loads. Follow its
+        # 4.65 x 3.26 canopy, keeping the boards, sill and posing rug dry.
+        bare=min(bare,box(14.875,-33.23,19.525,-29.97))
+        wind=wobble(z*.84+x*.19,731)*.6+wobble((x-z)*.57,732)*.4
+        # The plough leaves a scalloped shoulder just over the outer edge
+        # of the tiled platform. Retain the central lane and the crossing.
+        canopy=min(abs(z+17.1),abs(z+42.7))
+        platform=25.54+.78*smooth(2.58,3.55,canopy)+.38*(wind-.5)
+        lane=abs(z+20.34)-.68+.23*(wobble(x*1.5,733)-.5)
+        side=max(min(platform-x,lane),x-edge)
+        clearance=min(bare,side,x-x0,x1-x,z-z0,z1-z)
+        distance=min(seg_dist(x,z,a,b)[0] for a,b in paths)
+        packed=1-smooth(.49,1.17,distance+.32*(wind-.5))
+        # Windrows along the railings, the cleared crossings, and a few
+        # soft wind-scoured ripples on the open side of the platform.
+        wave=wobble(.77*x+.35*z+.24*math.sin(z*1.9),734)
+        depth=.031+.037*wave+.031*wind
+        fence=min(box(13.48,-48,13.87,-27.43),box(33.18,-46.5,33.5,-16))
+        depth+=.18*wind*(1-smooth(.1,1.32,fence))
+        depth=depth*(1-.74*packed)+.05*wind*math.exp(-((distance-1.28)/.43)**2)
+        depth+=.125*(.56+wind)*math.exp(-((side-.52)/.56)**2)
+        # The shop cat, cart and luggage stand on shallower packed snow.
+        depth*=.27+.73*smooth(.1,1.15,min(bare,math.hypot(x-23.5,z+31.5)-.72,
+                                            math.hypot(x-21.5,z+35)-.62,math.hypot(x-26.3,z+49.4)-.32))
+        depth+=.028*wind*math.exp(-((bare-.49)/.38)**2)
+        return -.012+(depth+.012)*smooth(0,.51,clearance),packed
+    # The normal wind, contact shade and compressed path channels of the
+    # ground mask also apply here. The field below has already been baked.
+    for k,x,z in cells(*YARD):
+        if x0<x<x1 and z0<z<z1:
+            h,path=cover(x,z,track_edge(z))
+            height[k]=max(0,h)
+            trodden[k]=max(trodden[k],path*.86)
+    # Bury each open edge in the stone rather than leaving a floating lip
+    # or a second coplanar face. Don't span bare areas with hidden triangles.
+    vertices=[];faces=[];ids={}
+    def point(p):
+        if p not in ids:
+            ids[p]=len(vertices)
+            vertices.append(p)
+        return ids[p]
+    def triangle(a,b,c):
+        if max(a[1],b[1],c[1])>0:faces.append([point(a),point(b),point(c)])
+    for j in range(4*int(z1-z0)+1):
+        z=z0+j*.25;edge=track_edge(z)
+        row=[]
+        for i in range(4*int(x1-x0)+1):
+            x=x0+i*.25
+            y=round(cover(x,z,edge)[0],3)
+            row.append((x,y or -.001,z))
+            if i and j:
+                a,b,c,d=last[i-1],row[i-1],row[i],last[i]
+                if (i+j)%2:triangle(a,b,c);triangle(c,d,a)
+                else:triangle(b,c,d);triangle(d,a,b)
+        last=row
+    # The yard and the fields share a material, a draw call and a physics
+    # mesh. Keep the vertices separate so the ramp below the slab cannot
+    # pull down its surface normals or weld to the exposed snow.
+    field=parts[0]
+    offset=len(field['vertices'])
+    field['vertices'].extend(vertices)
+    field['triangles'].extend([[offset+a,offset+b,offset+c] for a,b,c in faces])
+    field['normals'].extend(__import__('snow_caps').smooth_normals(vertices,faces))
+station_snow()
+from snow_margins import add_margins
+add_margins(parts[0],cab)
+from snow_frames import courtyard
+courtyard(cab,parts[0])
 # ---- the snow's mask (drifts-b), read by the Snow shader in the grounds' frame, a texel per grid point:
 # R contact shade (dark where snow meets a wall, a rail, a trunk, a post), G trodden, B exposed to the wind (windward
 # faces rippled, lee faces smooth), A crest (convex: a soft rim of light). Mod/Grounds/snowmask.png.
@@ -702,7 +826,7 @@ print('spindrift crests',len(crest_pts))
 out=dict(cut=[dict(part='Trestle towers and windbreaks',material='Mountain')],parts=parts,
          crests=[v[0] for v in crest_pts.values()],mask=[round(X0-G/2,3),round(Z0-G/2,3),round(X0+(NX-.5)*G,3),round(Z0+(NZ-.5)*G,3)])
 (ROOT/'Mod/Grounds/terrain.json').write_text(json.dumps(out,separators=(',',':'))+'\n')
-print('drifts',len(drifts[0]),'vertices',len(drifts[1]),'triangles;',trees,'trees,',smalls,'small things,',mounds,'cells of swell,',len(walls),'walls')
+print('drifts',len(parts[0]['vertices']),'vertices',len(parts[0]['triangles']),'triangles;',trees,'trees,',smalls,'small things,',mounds,'cells of swell,',len(walls),'walls')
 print('embankment',len(bank[0]),'vertices',len(bank[1]),'triangles; gallery',len(deck[1]),'+',len(fascia[1]),'+',len(timber[1]),'triangles')
 print('highest drift',round(max(height),2),'m; bank reaches',round(min(min(r) for r,t in zip(reach,tops) if t is not None),2),'..',round(max(max(r) for r in reach),2),'m')
 for w in warnings:print('Check bank clearance near sample',w[0],'side',w[1],'height',w[2],'clear from the road',w[3])

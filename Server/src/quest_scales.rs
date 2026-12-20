@@ -136,8 +136,8 @@ impl ScalesRun {
             // Hard: what the weights weigh is not cast on them (clients show «?»).
             "values": if self.marked { json!(self.values) } else { json!(self.values.iter().map(|_| 0).collect::<Vec<_>>()) },
             "marked": self.marked, "reader": if self.reader { owner } else { 0 },
-            // Easy: the needle is on the floor too.
-            "open": self.level == Difficulty::Easy,
+            // Without a reader the needle is on the floor too.
+            "open": !self.reader,
             "events": self.events.iter().map(|(s, w, a)| json!([s, w, a])).collect::<Vec<_>>(),
             "steps": self.stage,
         })
@@ -305,6 +305,9 @@ impl Room {
             let home = map.point(*p) + Vector::new(0., lift - 0.45, 0.);
             self.physics.bodies[self.props[i].body].set_next_kinematic_translation(home);
         }
+        // A solo survivor cannot both stand on a pan and watch from the gallery.
+        r.reader = r.level != Difficulty::Easy && here.len() > 1;
+        changed |= r.reader != run.reader;
         // Judged: the difference on the mark, the beam still, the reader on the gallery.
         let reader_up = !r.reader || here.iter().any(|(a, at)| *a == reader && gallery.contains(&map, *at));
         let target = r.target(tick);

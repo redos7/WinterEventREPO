@@ -23,7 +23,7 @@ namespace StarlightCabaret
         {
             internal GameObject Root;internal Rigidbody Body;internal PhysGrabObject Grab;internal Collider Collider;internal bool Pushable;
             // The newest pose the server sent, as of its tick; how fast it went and turned from the one before (Span seconds earlier).
-            internal Vector3 ToPosition;internal Quaternion ToRotation=Quaternion.identity;internal ulong Tick;internal int Holder,Holders;internal bool Asleep,Placed;internal LineRenderer Beam;
+            internal Vector3 ToPosition;internal Quaternion ToRotation=Quaternion.identity;internal ulong Tick;internal int Holder,Holders;internal bool Asleep,Placed;
             internal Vector3 Velocity,Spin,Raw;internal bool Falling,HandInterval;internal float Span;
             // Drawn: the base pose (Remote, or the Hand's own) plus what is left of the last correction, fading.
             internal Vector3 Offset,Shown;internal Quaternion Twist=Quaternion.identity,ShownRotation=Quaternion.identity;
@@ -41,7 +41,7 @@ namespace StarlightCabaret
         readonly HashSet<PhysGrabObjectImpactDetector> impacts=new HashSet<PhysGrabObjectImpactDetector>();
         internal static bool Owns(PhysGrabObjectImpactDetector detector)=>instance&&instance.impacts.Contains(detector);
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
-        string built;ulong appliedFull;JArray appliedFrom;int sent=-1;float sentAt,nextDrop,throwing;
+        string built;ulong appliedFull;JArray appliedFrom;int sent=-1;bool sharedHold;float sentAt,nextDrop,throwing;
         internal static int Count=>instance?instance.items.Length:0;
         /// The prop the local player holds and the server agrees they hold, or -1.
         internal static int InHand=>instance&&instance.sent>=0&&Mine()==instance.sent?instance.sent:-1;
@@ -97,6 +97,17 @@ namespace StarlightCabaret
             var turn=Quaternion.AngleAxis(angle*Mathf.Rad2Deg,u);
             p=h.At+turn*arm0;q=(turn*h.HomeQ).normalized;v=Vector3.Cross(u*spin,turn*arm0);w=u*spin;
         }
+        // The home pin identifies a fixture even at the end of its swing.
+        // Before the first pose, every new prop overlaps the venue origin.
+        internal Transform MountedAt(string kind,Vector3 anchor)
+        {
+            foreach(var item in items)
+                if(item.Kind==kind && item.Placed && item.Root && item.Root.activeInHierarchy &&
+                   item.Pin!=null && (item.Pin.At-anchor).sqrMagnitude<.01f*.01f)
+                    return item.Root.transform;
+            return null;
+        }
+
         /// Where the prop of a kind closest to a point is right now.
         internal static bool Nearest(string kind,Vector3 to,out Vector3 at)
         {
@@ -106,6 +117,10 @@ namespace StarlightCabaret
         }
         /// Prediction walks through the sides of pushable props: the server lets a walking player shove them aside, so treating them as walls would stall the local view until the correction arrives. Their tops still carry weight.
         internal static bool Yields(Collider collider,Vector3 normal)=>instance&&collider&&instance.byCollider.TryGetValue(collider,out var item)&&item.Pushable&&(normal.y<.5f||item.Pin!=null);
+        // A loose plank can cover snow. Ignore the player's own body and
+        // snow lumps, which probe the ground below themselves for tracks.
+        internal static bool CoversGround(Collider collider)
+            => instance && instance.byCollider.TryGetValue(collider, out var item) && item.Kind != "snow_lump";
         internal static bool SupportsJump(Collider collider)
         {
             if(!instance||!instance.byCollider.TryGetValue(collider,out var item))return true;
@@ -118,7 +133,7 @@ namespace StarlightCabaret
         {
             foreach(var item in items)if(item.Root)Destroy(item.Root);
             foreach(var o in owned)if(o)Destroy(o);
-            owned.Clear();items=Array.Empty<Item>();byCollider.Clear();impacts.Clear();built=null;sent=-1;appliedFull=0;appliedFrom=null;hand.Reset();clocked=false;aimFrame=-1;
+            owned.Clear();items=Array.Empty<Item>();byCollider.Clear();impacts.Clear();built=null;sent=-1;sharedHold=false;appliedFull=0;appliedFrom=null;hand.Reset();clocked=false;aimFrame=-1;
         }
         void Build(string source)
         {
@@ -156,7 +171,7 @@ namespace StarlightCabaret
             foreach(var field in typeof(PhysGrabObjectImpactDetector).GetFields(System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic))
                 if(field.FieldType==typeof(UnityEngine.Events.UnityEvent)&&field.GetValue(impact)==null)field.SetValue(impact,new UnityEngine.Events.UnityEvent());
             var festive=kind.StartsWith("festive_",StringComparison.Ordinal);
-            if(festive)renderer.enabled=false; // Mesh comes from FestiveItemArt.
+            if(festive||kind=="snow_lump")renderer.forceRenderingOff=true; // A collider only. FestiveItemArt / Snowmen own the mesh.
             var item=new Item{Index=index,Festive=festive,Root=root,Body=body,Grab=grab,Collider=collider,Pushable=(bool?)def["pushable"]!=false,Kind=kind,Type=type,Size=scale,Mass=body.mass,Plain=renderer};item.Pin=ReadHinge(def["hinge"] as JObject);if(item.Pin!=null){item.Pin.At=transform.TransformPoint(item.Pin.At);item.Pin.HomeP=transform.TransformPoint(item.Pin.HomeP);item.Pin.Axis=transform.TransformDirection(item.Pin.Axis).normalized;item.Pin.HomeQ=transform.rotation*item.Pin.HomeQ;}
             if(def["mat"] is JArray mat&&mat.Count==2){item.Friction=(float)mat[0];item.Restitution=(float)mat[1];}
             else if(kind=="snow_lump"){item.Friction=.9f;item.Restitution=.02f;}
@@ -175,11 +190,8 @@ namespace StarlightCabaret
                 flame.type=LightType.Point;flame.color=new Color(1f,.74f,.42f);flame.range=6.5f;flame.intensity=2.1f;flame.shadows=LightShadows.None;
             }
             byCollider[collider]=item;impacts.Add(impact);
-            var beam=new GameObject("Holder beam").AddComponent<LineRenderer>();beam.transform.SetParent(root.transform,false);beam.useWorldSpace=true;beam.positionCount=2;beam.startWidth=.035f;beam.endWidth=.012f;beam.material=BeamMaterial();beam.enabled=false;beam.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;item.Beam=beam;
             return item;
         }
-        Material beamMaterial;
-        Material BeamMaterial(){if(!beamMaterial){beamMaterial=new Material(Shader.Find("Sprites/Default")){color=new Color(1f,.62f,.18f,.55f)};owned.Add(beamMaterial);}return beamMaterial;}
         static readonly Dictionary<string,(string asset,Color tint)> Models=new Dictionary<string,(string,Color)>
         {
             {"gift",("gift_parcel",Color.white)},{"trunk",("travel_trunk",Color.white)},{"chest",("travel_trunk",Color.white)},{"keg",("oak_keg",Color.white)},{"crate",("wooden_crate",Color.white)},
@@ -253,7 +265,13 @@ namespace StarlightCabaret
             // shown with it going, not with the room's state a fifth of a second later (Snowmen.EarlyBreak; the server's own puff
             // for it is then not shown again). (One lain still a minute melts away the same way: that one was not moving.)
             if(jump&&item.Placed&&asleep&&!item.Asleep&&holders==0&&item.Holders==0&&item.Kind=="snow_lump"&&Snowmen.StateOf(index)==1)
-                Snowmen.EarlyBreak(index,hand.Index==index?item.ToPosition:item.Shown,item.Velocity,LumpRadius(index),0,false);
+            {
+                // Only the server puff distinguishes a large lump bursting into
+                // powder on a throw or sprint dive from a split into smaller lumps.
+                float radius=LumpRadius(index);
+                if(radius<.17f||!NativeCabaretClient.Implements("snow_impact"))
+                    Snowmen.EarlyBreak(index,hand.Index==index?item.ToPosition:item.Shown,item.Velocity,radius,0,false);
+            }
             // How fast it goes and turns, from this pose and the one before it: what carries the picture forward to now.
             // (Not across a long gap: the 1 s repetition of a prop at rest, or a pose from before a bounce.)
             Vector3 velocity=Vector3.zero,spin=Vector3.zero,raw=Vector3.zero;bool falling=false;float span=(tick-item.Tick)/NativeCabaretClient.TickHz;
@@ -419,7 +437,10 @@ namespace StarlightCabaret
         void Remote(Item item,out Vector3 position,out Quaternion rotation)
         {
             position=item.ToPosition;rotation=item.ToRotation;
-            if(item.Asleep||(item.Velocity==Vector3.zero&&item.Spin==Vector3.zero))return;
+            // The pans are kinematic. Their undersides travel through the floor
+            // by design. Use the normal pose smoothing without predicting a
+            // fall or pushing either pan out of its shaft during collision checks.
+            if(item.Kind=="scale_pan"||item.Asleep||(item.Velocity==Vector3.zero&&item.Spin==Vector3.zero))return;
             // Compensate normal transit and one observed sample interval at full speed.
             // If the next sample is overdue, progressively limit additional travel to one interval.
             float interval=Mathf.Clamp(item.Span,Tick,.06f),delay=clocked?SampleDelay(item.Tick):0;
@@ -494,25 +515,40 @@ namespace StarlightCabaret
             hand.Advance(this,Time.unscaledDeltaTime);
             Present();Dress();
             if(Camera.main)foreach(var item in items)if(item.Tag)item.Tag.rotation=Quaternion.LookRotation(item.Tag.position-Camera.main.transform.position,Vector3.up);
-            int me=CabaretNetwork.Actor;
-            foreach(var item in items)
-            {
-                bool remote=item.Holders>0&&item.Holder!=me&&item.Root.activeSelf;var mount=remote?NativeCabaretClient.FindGuest(item.Holder):null;
-                item.Beam.enabled=mount;
-                if(mount){item.Beam.SetPosition(0,mount.position+mount.rotation*new Vector3(.18f,1.05f,.25f));item.Beam.SetPosition(1,item.Root.transform.position);}
-            }
         }
+        // Each guest has its own grip, including when the local player holds the same object.
+        // Follow the displayed pose, so smoothing a network correction moves both ends together.
+        internal static bool TryGrip(int actor,int prop,out Vector3 worldPoint)
+        {
+            worldPoint=default;
+            var self=instance;
+            if(!self||(uint)prop>=(uint)self.items.Length)return false;
+            var item=self.items[prop];
+            if(!item.Placed||!item.Root||!item.Root.activeInHierarchy)return false;
+            var player=NativeCabaretClient.PlayerRow(actor);
+            if((int?)player?["grab"]!=prop)return false;
+            // Older worlds report only the prop index. The centre is a safe fallback.
+            var grip=StageRoles.V(player["grip"]);
+            worldPoint=item.Root.transform.TransformPoint(grip);
+            return true;
+        }
+        internal static bool Shared(int prop)=>instance&&(uint)prop<(uint)instance.items.Length&&instance.items[prop].Holders>1;
         // The stock body would otherwise simulate locally the moment the level finished generating. The picture itself
         // is placed every frame (Present); the kinematic body is kept with it for the grabber's aim and the walk.
         void FixedUpdate()
         {
+            var snow=NativeCabaretClient.World?["snow"] as JObject;
+            var lumps=snow?["lumps"] as JArray;
+            int first=(int?)snow?["first"]??-1;
             foreach(var item in items)
             {
                 if(!item.Root)continue;
                 // Item ownership and transforms travel on separate channels. Wait for a pose at least
                 // as new as the take or purchase before enabling a collider at its world location.
                 var unit=item.Festive?FestiveShop.WorldItem(item.Index):null;
-                if(item.Festive&&(unit==null||item.Tick<((ulong?)unit["world_tick"]??0)))
+                int slot=item.Index-first;
+                bool waiting=item.Kind=="snow_lump"&&(first<0||lumps==null||slot<0||slot>=lumps.Count||!SnowReady(item,lumps[slot] as JArray));
+                if(waiting||item.Festive&&(unit==null||item.Tick<((ulong?)unit["world_tick"]??0)))
                 {
                     if(item.Root.activeSelf)
                     {
@@ -551,21 +587,42 @@ namespace StarlightCabaret
                 if(sent>=0&&Mine()==sent&&Time.unscaledTime>throwing){NativeCabaretClient.PropAction(new JObject{{"action","prop_release"}});nextDrop=Time.unscaledTime+.4f;}
                 // Let go: the throw the server will give it, given here too, and its flight followed (only if the server had it
                 // in this hand: a grab it never confirmed has nothing to throw).
-                if(sent>=0&&hand.Index==sent)hand.Release(this,Mine()==sent||hand.Confirmed);
+                if(sent>=0&&hand.Index==sent)hand.Release(this,!Shared(sent)&&(Mine()==sent||hand.Confirmed));
+                sharedHold=held>=0&&items[held].Holders>0;
                 if(held>=0)
                 {
-                    var point=grabber.physGrabPoint.position;if(items[held].Festive)Debug.Log("[Cabaret] GIFT GRAB send prop "+held+" point "+point.ToString("F2"));NativeCabaretClient.PropAction(new JObject{{"action","prop_grab"},{"prop",held},{"point",new JArray(point.x,point.y,point.z)}});sentAt=Time.unscaledTime;
+                    var point=grabber.physGrabPoint.position;NativeCabaretClient.PropAction(new JObject{{"action","prop_grab"},{"prop",held},{"point",new JArray(point.x,point.y,point.z)}});sentAt=Time.unscaledTime;
                     if(hand.Index>=0)hand.End(this,true);
                     // Taken in hand: from now on it is simulated here (unless somebody else has it too).
                     var item=items[held];
-                    if(item.Root.activeSelf&&item.Holders==0){Base(item,out var position,out var rotation);hand.Begin(this,item,held,point,position+item.Offset,item.Twist*rotation,item.Asleep?Vector3.zero:item.Velocity,item.Asleep?Vector3.zero:item.Spin);item.Offset=Vector3.zero;item.Twist=Quaternion.identity;}
+                    if(item.Root.activeSelf&&item.Holders==0)PredictHold(item,point);
                 }
                 sent=held;
             }
             // The server refused or ended the hold (out of reach from its point of view, too many holders, prop returned home): let go locally too.
             else if(held>=0&&Time.unscaledTime-sentAt>.75f&&Mine()!=held){grabber.ReleaseObject(-1);sent=-1;if(hand.Index==held)hand.End(this,true);}
+            // Once the helpers let go, resume prediction from the last shared pose with this
+            // player's own anchor. While sharing, all hands still send pull and rotation input.
+            else if(held>=0&&Shared(held))
+            {
+                sharedHold=true;
+                if(hand.Index==held)hand.End(this,true);
+            }
+            else if(sharedHold&&held>=0&&hand.Index<0&&items[held].Holders==1&&items[held].Holder==CabaretNetwork.Actor&&Mine()==held&&items[held].Root.activeSelf)
+            {
+                sharedHold=false;
+                PredictHold(items[held],grabber.physGrabPoint.position);
+            }
             // The reverse: nothing in hand here, but the server still has a hold (a tap released before the grab was confirmed). Drop it there.
             if(held<0&&Mine()>=0&&Time.unscaledTime>=nextDrop&&Time.unscaledTime>throwing){NativeCabaretClient.PropAction(new JObject{{"action","prop_release"}});nextDrop=Time.unscaledTime+.4f;}
+        }
+        void PredictHold(Item item,Vector3 point)
+        {
+            Base(item,out var position,out var rotation);
+            hand.Begin(this,item,item.Index,point,position+item.Offset,item.Twist*rotation,
+                item.Asleep?Vector3.zero:item.Velocity,item.Asleep?Vector3.zero:item.Spin);
+            item.Offset=Vector3.zero;
+            item.Twist=Quaternion.identity;
         }
         // Wait for both the confirmed take and its nearby physics pose. The normal stock override
         // also honours the user's auto-hold preference and leaves normal release input in charge.
@@ -575,7 +632,7 @@ namespace StarlightCabaret
             if(!self||index<0||index>=self.items.Length||!grabber||!eye||grabber.grabbed||!grabber.playerAvatar||!grabber.playerAvatar.localCamera)return false;
             var item=self.items[index];
             // (A festive good, or a host's gift cup just taken out of a slot: FestiveGifts.cs.)
-            if(!(item.Festive||item.Kind.StartsWith("drink_",StringComparison.Ordinal))||!item.Placed||!item.Root.activeInHierarchy||item.Holders!=0||
+            if(!(item.Festive||item.Kind.StartsWith("drink_",StringComparison.Ordinal))||!item.Placed||!item.Root.activeInHierarchy||item.Holders>=4||
                 (item.Root.transform.position-eye.transform.position).sqrMagnitude>3f*3f)return false;
             grabber.OverrideGrab(item.Grab,.25f);return true;
         }
@@ -658,7 +715,7 @@ namespace StarlightCabaret
         internal static void Thrown(Vector3 velocity)
         {
             var self=instance;if(!self||self.sent<0)return;
-            self.throwing=Time.unscaledTime+.5f;self.hand.Thrown(velocity);
+            self.throwing=Time.unscaledTime+.5f;if(self.hand.Index==self.sent)self.hand.Thrown(velocity);
         }
         /// What the prop in this player's hand weighs on the server (a lump of snow by its size), or 0.
         internal static float HeldMass=>instance&&instance.sent>=0&&instance.hand.Index==instance.sent?instance.hand.Mass:0;
@@ -697,7 +754,7 @@ namespace StarlightCabaret
             // round trip and a state later. Thrown hard onto something it breaks (snow.rs snow_step); set on a bigger one it
             // stays there (it sticks); over the snow it drags. `rest` counts the steps it has lain on another, `apartUntil` is
             // when one just taken off a snowman may stick again, `unstuck` that the server would not have it stick this time.
-            bool snow,broke,grounded,unstuck;float radius,apartUntil;int rest;
+            bool snow,broke,grounded,unstuck,breakOnContact;float radius,apartUntil;int rest;
             internal void Reset(){Index=-1;item=null;pendingCount=0;sentNext=sentCount=ackNext=ackCount=0;processed=lastReceived=missingSince=0;}
 
             int compared,corrected;float worst,sum;
@@ -728,7 +785,7 @@ namespace StarlightCabaret
                 Index=index;this.item=item;p=before=position;q=beforeTurn=rotation;v=velocity;w=spin;force=torque=kick=flung=Vector3.zero;throwing=false;held=true;pulling=false;Confirmed=false;acc=loose=0;mismatch=0;first=k;processed=lastReceived=phaseStart=item.Tick;missingSince=0;pendingCount=0;sentNext=sentCount=0;
                 lastHolder=item.Holder;lastHolders=item.Holders;lastAsleep=item.Asleep;
                 var scale=item.Collider?item.Collider.transform.lossyScale:item.Size;
-                snow=item.Kind=="snow_lump";mass=item.Mass;broke=unstuck=false;grounded=true;rest=0;radius=0;apartUntil=0;
+                snow=item.Kind=="snow_lump";mass=item.Mass;broke=unstuck=breakOnContact=false;grounded=true;rest=0;radius=0;apartUntil=0;
                 if(snow){float r=owner.LumpRadius(index);if(r>0){mass=Mathf.Max(.3f,42*r*r*r);radius=r;}
                     // (Taken off a snowman, it and all above it do not stick again for three seconds: snow.rs snow_part.)
                     if(Snowmen.StateOf(index)==2)apartUntil=Time.unscaledTime+3;}
@@ -751,6 +808,9 @@ namespace StarlightCabaret
                 var eye=Eye();var point=p+q*local;var puller=eye+Vector3.ClampMagnitude(pull-eye,HoldMax+1);
                 // (A throw counts for the release that follows it at once; a refused one's hand opens later, as a stock release.)
                 if(throwing&&Time.unscaledTime-flungAt>.5f)throwing=false;
+                // Only prop_throw arms this. A normal release can still roll or stack,
+                // and a sprinting player's dive is resolved by the server.
+                breakOnContact=throwing&&snow&&radius>0&&NativeCabaretClient.Implements("snow_impact");
                 if(!throwing)kick+=Vector3.ClampMagnitude(puller-point,GrabForceMax)*Mathf.Max(mass*1.5f,1)*.5f/mass;
                 held=false;loose=0;touched=false;thrownBall=false;flungKnown=false;
             }
@@ -789,11 +849,19 @@ namespace StarlightCabaret
                     // (A throw sets it going in the first step after the hand let go, as prop_throw does between two ticks.)
                     bool flings=throwing&&!held;
                     var s=new Step{K=k,Held=held,Pulling=pulling,Pull=pull,Turn=turn,Standing=standing,Eye=held?Eye():default,Kick=kick,Flings=flings,Fling=flung};kick=Vector3.zero;if(flings)throwing=false;
-                    if(snow&&radius>0&&!held&&!flings)Stick(owner,ref s);
+                    if(snow&&radius>0&&!held&&!flings&&!breakOnContact)Stick(owner,ref s);
                     var lastV=v;
                     Simulate(owner,ref s,p,q,v,w,force,torque);
                     before=p;beforeTurn=q;p=s.P;q=s.Q;v=s.V;w=s.W;force=s.F;torque=s.T;steps[k%steps.Length]=s;k++;
                     if(!held)loose+=Tick;
+                    if(breakOnContact)
+                    {
+                        // A slow toss can graze a wall on the very first tick. Use the
+                        // actual contact, never the speed lost or proximity to the floor.
+                        if(!HitsGuest(before,s.P,out var at)&&!contact)continue;
+                        Snowmen.EarlyBreak(item.Index,at,flings?flung:lastV,radius,0,true,powderOnly:true);
+                        broke=true;break;
+                    }
                     // (2.30, snow.rs snow_thrown) A snowball that left the hand at a throw's pace, not along the ground, is thrown: it
                     // bursts on the first thing it meets. Told by the first step out of the hand, a little over the server's line
                     // (2.5 m/s) so that a near thing is left to the server; only against a world that does so (Implements).
@@ -810,6 +878,40 @@ namespace StarlightCabaret
                 // Let go, it is followed until it lies still (as the server says) or for three seconds at most.
                 if(!held&&loose>3)End(owner,true);else TryPending(owner);
             }
+            // Guests have no local collider. Sample the same capsule path as
+            // snow.rs path_to_body, including glances below the old hit speed.
+            // EarlyBreak handles the hit effect and matching the server puff.
+            bool HitsGuest(Vector3 from,Vector3 to,out Vector3 at)
+            {
+                at=to;
+                if(!(NativeCabaretClient.World?["players"] is JArray players))return false;
+                const int samples=5;
+                const float body=.2f;
+                int me=CabaretNetwork.Actor,first=samples;
+                float reach=body+radius+.06f;
+                foreach(var player in players)
+                {
+                    if(!(player is JObject))continue;
+                    int actor=(int?)player["actor"]??0;
+                    if(actor==0||actor==me||(bool?)player["role"]?["flying"]==true||
+                       player["seat"]?.Type==JTokenType.Integer||player["wing"]?.Type==JTokenType.Integer)continue;
+                    var guest=NativeCabaretClient.FindGuest(actor);if(!guest)continue;
+                    bool fallen=(bool?)player["tumbling"]==true;
+                    float half=.85f;
+                    if(fallen)half=.30f;
+                    else if((bool?)player["crouched"]==true)half=.50f-((bool?)player["low"]==true?NativeMotionPrediction.LowLift:0);
+                    var centre=guest.position;if(!fallen)centre.y+=half;
+                    for(int i=0;i<first;i++)
+                    {
+                        var point=Vector3.Lerp(from,to,(float)i/(samples-1));
+                        var delta=point-centre;
+                        delta.y-=Mathf.Clamp(delta.y,body-half,half-body);
+                        if(delta.sqrMagnitude>=reach*reach)continue;
+                        at=point;first=i;break;
+                    }
+                }
+                return first<samples;
+            }
             /// snow.rs snow_step, the break of a loose lump: a blow that took much of its pace at once (stopped short, or come
             /// down hard), faster than what breaks one of its size on what it met (snow gives: the ground's snow, another lump).
             /// Not one rolled along the ground. Shown at once, where it is drawn to meet what it met.
@@ -818,7 +920,7 @@ namespace StarlightCabaret
                 float r=radius,before=last.magnitude,speed=s.V.magnitude;bool aloft=!grounded;
                 grounded=owner.Grounded(item,s.P,r,s.V);
                 var blow=s.V-last-Gravity*Tick;
-                bool below=blow.y>.7f*blow.magnitude,soft=below&&(Snowmen.Snowy(s.P+Vector3.down*r)||owner.LumpBelow(item,s.P,r));
+                bool below=blow.y>.7f*blow.magnitude,soft=below&&(Snowmen.SnowContact(s.P,r,item.Root.transform)||owner.LumpBelow(item,s.P,r));
                 float needed=(soft?9f:5.5f)*Mathf.Sqrt(.17f/Mathf.Max(r,.17f));
                 bool rolled=!aloft&&before<6,stopped=speed<before*.75f||!soft&&blow.magnitude>before*.45f;
                 // (2.30) Thrown, a snowball bursts on whatever it meets, however slowly (snow.rs SNOW_FLUNG_BLOW .6 m/s; here .8).
@@ -884,12 +986,12 @@ namespace StarlightCabaret
                 w=Vector3.ClampMagnitude(w*Mathf.Max(0,1-Tick*angular),20f);
                 var next=p+v*Tick;
                 float turnBy=w.magnitude*Tick*Mathf.Rad2Deg;var nextTurn=turnBy>.0001f?(Quaternion.AngleAxis(turnBy,w.normalized)*q).normalized:q;
-                next=owner.Clear(item,p,next,nextTurn,ref v,out contact);
+                next=owner.Clear(item,p,next,nextTurn,ref v,out contact,breakOnContact&&!s.Held);
                 // snow.rs: let go on the snow a lump does not roll far (a slow one sits in it).
                 if(snow&&radius>0&&!s.Held)
                 {
                     float flat=new Vector2(v.x,v.z).magnitude;
-                    if(flat>.02f&&Snowmen.Snowy(next+Vector3.down*radius)){float keep=Mathf.Pow(flat<.5f?.5f:.9f,Tick*30);v.x*=keep;v.z*=keep;w*=keep;}
+                    if(flat>.02f&&Snowmen.SnowContact(next,radius,item.Root.transform)){float keep=Mathf.Pow(flat<.5f?.5f:.9f,Tick*30);v.x*=keep;v.z*=keep;w*=keep;}
                 }
                 if(item.Pin!=null)Pin(item.Pin,inertia,mass,ref next,ref nextTurn,ref v,ref w);
                 v=Vector3.ClampMagnitude(v,PropMaxSpeed);w=Vector3.ClampMagnitude(w,PropMaxSpin);
@@ -1045,13 +1147,38 @@ namespace StarlightCabaret
             return new Vector3(mass*(scale.y*scale.y+scale.z*scale.z)/12,mass*(scale.x*scale.x+scale.z*scale.z)/12,mass*(scale.x*scale.x+scale.y*scale.y)/12);
         }
         /// snow.rs: whether a lump lies, rolls or slides on something (what comes at the ground faster than 1 m/s is coming down on it).
-        bool Grounded(Item item,Vector3 p,float r,Vector3 v)
+        // A board can be only 3 cm above a drift. Use the nearest solid
+        // under the ball, including loose planks, and skip its own replica.
+        static readonly RaycastHit[] ballHits = new RaycastHit[16];
+        internal static bool BallSupport(Transform ball, Vector3 centre, float radius, out RaycastHit support)
         {
-            foreach(var hit in Physics.RaycastAll(p,Vector3.down,r*1.25f+.05f,Solids(),QueryTriggerInteraction.Ignore))
-                if(Solid(hit.collider,item)&&Vector3.Dot(v,hit.normal)>-1)return true;
-            return false;
+            // A fast landing can put a small ball's centre just inside the
+            // floor. Match snow_step without extending the reach below it.
+            const float lift = .05f;
+            var origin = centre + Vector3.up * lift;
+            float reach = lift + radius * 1.25f + .05f;
+            var hits = ballHits;
+            int count = Physics.RaycastNonAlloc(origin, Vector3.down, hits, reach, Solids(), QueryTriggerInteraction.Ignore);
+            if (count == hits.Length)
+            {
+                hits = Physics.RaycastAll(origin, Vector3.down, reach, Solids(), QueryTriggerInteraction.Ignore);
+                count = hits.Length;
+            }
+            support = default;
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < count; ++i)
+            {
+                var h = hits[i];
+                if (h.distance >= nearest || !SolidForProp(h.collider, ball)) continue;
+                nearest = h.distance;
+                support = h;
+            }
+            return support.collider;
         }
-        /// snow.rs snow_under: another lump (out of stock) under this one, touching.
+
+        bool Grounded(Item item,Vector3 p,float r,Vector3 v)
+            => BallSupport(item.Root.transform,p,r,out var hit) && Vector3.Dot(v,hit.normal)>-1;
+        /// snow.rs snow_lump_below: another lump (out of stock) under this one, touching.
         bool LumpBelow(Item self,Vector3 at,float r)
         {
             foreach(var o in items)
@@ -1079,6 +1206,15 @@ namespace StarlightCabaret
             }
             return found;
         }
+        // The pose stream and the snow list can arrive in either order. Initial placements and older servers have three fields.
+        static bool SnowReady(Item item,JArray row)=>item.Placed&&row!=null&&row.Count>=3&&
+            ((int)row[1]==1||(int)row[1]==2)&&(row.Count<4||item.Tick>=(ulong)row[3]);
+        internal static bool SnowVisible(int index,JArray row)
+        {
+            if(!instance||(uint)index>=(uint)instance.items.Length)return false;
+            var item=instance.items[index];
+            return item.Kind=="snow_lump"&&SnowReady(item,row)&&item.Root&&item.Root.activeInHierarchy;
+        }
         float LumpRadius(int index)
         {
             var snow=NativeCabaretClient.World?["snow"] as JObject;int first=(int?)snow?["first"]??-1;
@@ -1094,9 +1230,10 @@ namespace StarlightCabaret
             for(int l=0;l<32;l++)if(layer<0||!Physics.GetIgnoreLayerCollision(layer,l))mask|=1<<l;
             return solids=mask;
         }
-        bool Solid(Collider c,Item self)
+        bool Solid(Collider c,Item self) => c!=self.Collider && SolidForProp(c,self.Root.transform);
+        static bool SolidForProp(Collider c,Transform self)
         {
-            if(!c||c.isTrigger||c==self.Collider||c.transform.IsChildOf(self.Root.transform))return false;
+            if(!c||c.isTrigger||(self&&c.transform.IsChildOf(self)))return false;
             var pc=PlayerController.instance;var avatar=PlayerAvatar.instance;
             if(pc&&(c==pc.col||c.transform.IsChildOf(pc.transform)))return false;
             return !(avatar&&c.transform.IsChildOf(avatar.transform));
@@ -1105,7 +1242,7 @@ namespace StarlightCabaret
         // Sweep the translation first. For cylinders use an inscribed capsule, then the actual convex
         // mesh for the overlap pass. Never let the prop's own kinematic copy stop its flight.
         readonly RaycastHit[] sweepHits=new RaycastHit[32];
-        bool Sweep(Item item,Vector3 from,ref Vector3 to,Quaternion q,Vector3 scale,int mask,ref Vector3 velocity)
+        bool Sweep(Item item,Vector3 from,ref Vector3 to,Quaternion q,Vector3 scale,int mask,ref Vector3 velocity,bool firstHit=false)
         {
             var half=Extent(item.Type,scale);
             float radius=Mathf.Min(half.x,Mathf.Min(half.y,half.z));
@@ -1113,7 +1250,7 @@ namespace StarlightCabaret
             for(int pass=0;pass<3;pass++)
             {
                 var delta=to-from;
-                if(delta.sqrMagnitude<=radius*radius)break;
+                if(delta.sqrMagnitude<=(firstHit?1e-10f:radius*radius))break;
                 float distance=delta.magnitude;var dir=delta/distance;
                 int count;
                 if(item.Type=="box")count=Physics.BoxCastNonAlloc(from,half,dir,sweepHits,q,distance,mask,QueryTriggerInteraction.Ignore);
@@ -1139,6 +1276,7 @@ namespace StarlightCabaret
                 if(!nearest)break;
                 contact=true;
                 from+=dir*distance;
+                if(firstHit){to=from;return true;}
                 Respond(item,nearest,from,normal,ref velocity);
                 // Continue along the surface. Sweep again in case the slide also meets a wall.
                 to=from+Vector3.ProjectOnPlane(to-from,normal);
@@ -1159,13 +1297,15 @@ namespace StarlightCabaret
             var along=Vector3.ProjectOnPlane(v,normal);
             v-=Vector3.ClampMagnitude(along,incoming*(1+bounce)*mu);
         }
-        Vector3 Clear(Item item,Vector3 from,Vector3 p,Quaternion q,ref Vector3 v,out bool contact)
+        Vector3 Clear(Item item,Vector3 from,Vector3 p,Quaternion q,ref Vector3 v,out bool contact,bool firstHit=false)
         {
             contact=false;var c=item.Collider;if(!c)return p;var s=c.transform.lossyScale;int n,mask=Solids();
-            contact=Sweep(item,from,ref p,q,s,mask,ref v);
+            contact=Sweep(item,from,ref p,q,s,mask,ref v,firstHit);
+            if(contact&&firstHit)return p;
             switch(item.Type)
             {
-                case "sphere":n=Physics.OverlapSphereNonAlloc(p,s.x/2+.01f,around,mask,QueryTriggerInteraction.Ignore);break;
+                // snow.rs uses a 2 cm contact tolerance after the physics step.
+                case "sphere":n=Physics.OverlapSphereNonAlloc(p,s.x/2+(firstHit?.02f:.01f),around,mask,QueryTriggerInteraction.Ignore);break;
                 case "capsule":{float r=s.x/2;var axis=q*Vector3.up*Mathf.Max(0,s.y-r);n=Physics.OverlapCapsuleNonAlloc(p+axis,p-axis,r+.01f,around,mask,QueryTriggerInteraction.Ignore);break;}
                 case "cylinder":n=Physics.OverlapBoxNonAlloc(p,new Vector3(s.x/2+.01f,s.y+.01f,s.z/2+.01f),around,q,mask,QueryTriggerInteraction.Ignore);break;
                 default:n=Physics.OverlapBoxNonAlloc(p,s/2+Vector3.one*.01f,around,q,mask,QueryTriggerInteraction.Ignore);break;
@@ -1176,6 +1316,7 @@ namespace StarlightCabaret
                 for(int i=0;i<n;i++)
                 {
                     var other=around[i];if(!Solid(other,item))continue;
+                    if(firstHit){contact=true;return p;}
                     if(!Physics.ComputePenetration(c,p,q,other,other.transform.position,other.transform.rotation,out var away,out float depth)||depth<=0)continue;
                     p+=away*depth;moved=contact=true;
                     Respond(item,other,p,away,ref v);

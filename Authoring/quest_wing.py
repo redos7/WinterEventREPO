@@ -564,6 +564,25 @@ exec((ROOT / 'Authoring/quest_replace.py').read_text())
 # 2.25: the safe, the snowman and the curling sheet (their own file; added last, so no older index moves).
 exec((ROOT / 'Authoring/quest_newrooms.py').read_text())
 
+# 23. Aurora Loom. The mod draws the workshop, gauges and cloth together
+# (LoomHall.cs and QuestLoom.cs). All solid surfaces are authored here.
+cx, cz = 250, -54
+w, h, d = 14, 6, 10
+box([cx, -.2, cz], [w + 2 * WALL, .4, d + 2 * WALL])
+box([cx, h + .2, cz], [w + 2 * WALL, .4, d + 2 * WALL])
+for side in (-1, 1):
+    box([cx + side * (w + WALL) / 2, h / 2, cz], [WALL, h, d + 2 * WALL])
+    box([cx, h / 2, cz + side * (d + WALL) / 2], [w + 2 * WALL, h, WALL])
+shuttles = row(cx, cz + .85, step=3, y=1.25)
+for x, _, _ in shuttles:
+    box([x, .475, cz + 1.2], [2.45, .95, .65])
+# The hanging cloth and its frame occupy the last bay against the north wall.
+box([cx, 2.67, cz + 4.42], [12.6, 5.34, 1.24])
+room('loom', 'Ткацкая северного сияния', [cx, 0, cz], [w, h, d], [cx - 6.9, 2.05, cz - 1.8, 90],
+     row(cx, cz - .5, step=3), 180, 25,
+     'Следите за подсвеченным станком. Нажимайте, когда стрелка входит в золотую зону. В финале поймайте нить на всех подсвеченных станках за один проход.',
+     dict(type='loom', buttons=shuttles))
+
 data = ROOT / 'Server/data'
 # Where the host's hunt may hide something: places in the estate a guest can walk to. Each is a point
 # about chest height; the server lets the thing fall from there onto whatever is underneath.
@@ -584,7 +603,7 @@ hunt = [dict(at=[x, 2.6 if area in OUTDOORS else 1.5, z], area=area) for x, z, a
 out = ROOT / 'Authoring/quest'
 out.mkdir(exist_ok=True)
 (out / 'layout.json').write_text(json.dumps(dict(shells=shells, solids=solids, dressing=dressing, lights=lights,
-                                                 boards=[dict(room=r['id'], board=r['board']) for r in rooms]), ensure_ascii=False, indent=1) + '\n')
+                                                 boards=[dict(room=r['id'], board=r['board']) for r in rooms if r['id'] != 'loom']), ensure_ascii=False, indent=1) + '\n')
 # The client meets the same walls and gets the same lamps (embedded in the mod as QuestWing.json).
 (ROOT / 'Mod/Quest').mkdir(exist_ok=True)
 (ROOT / 'Mod/Quest/wing.json').write_text(json.dumps(dict(colliders=colliders, lights=lights, dim=dims, retired=retired, **NEW_GROUNDS), separators=(',', ':')) + '\n')

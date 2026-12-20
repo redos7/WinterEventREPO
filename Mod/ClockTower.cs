@@ -5,16 +5,8 @@ using UnityEngine;
 using UnityEngine.Rendering;
 namespace StarlightCabaret
 {
-    // The station's clock tower. The estate model carries a plain block with a
-    // painted dial, perched on the front slope of the middle canopy and hanging
-    // out over its eave; this takes that block out of the station mesh and
-    // builds a proper turret from the estate's own materials where a turret
-    // goes, astride the ridge: a boarded base cut to the roof's pitch and set
-    // into its snow, lead flashing along the slopes and snow banked against it;
-    // on that the boarded shaft with corner posts, a dentilled cornice, a flared
-    // snow roof, a lit lantern stage and a spire. It has three dials, on the
-    // front and both sides, and they keep the time of the computer the game
-    // runs on.
+    // A single clock case. Its three dials share the level of the moving
+    // escapement on the back, clear of the ridge walkway behind it.
     //
     // Built in Awake, like everything on the venue root that has to be hidden
     // and shown with it.
@@ -27,8 +19,6 @@ namespace StarlightCabaret
         // whose underside is the station's ceiling seen from the platform (see Reface).
         const float RidgeZ = -31.5f, RidgeY = 5.35f, EaveY = 3.47f, HalfSpan = 4.12f, SnowDepth = .14f, Pitch = (RidgeY - EaveY) / HalfSpan;
         static float SnowTop(float z) => RidgeY + SnowDepth - Pitch * Mathf.Abs(z - RidgeZ);
-        // The turret stands on the ridge, its front dial to the courtyard (+z).
-        static readonly Vector3 Centre = new Vector3(0, 0, RidgeZ);
         // Venue-local: the old block, on the front slope, that is taken out.
         static readonly Bounds Old = new Bounds(new Vector3(0, 6.65f, -28.42f), new Vector3(3.7f, 5.4f, 3.2f));
         sealed class Dial { internal Transform Hour, Minute, Second; }
@@ -100,13 +90,10 @@ namespace StarlightCabaret
         }
 
         // Walk a footprint clockwise as seen from above (x east, z north) and every wall faces out.
-        static List<Vector2> Along(Vector2 a, Vector2 b) { var l = new List<Vector2> { a }; if ((a.y - RidgeZ) * (b.y - RidgeZ) < 0) l.Add(Vector2.Lerp(a, b, (RidgeZ - a.y) / (b.y - a.y))); l.Add(b); return l; }
         static Vector3 At(Vector2 p, float y) => new Vector3(p.x, y, p.y);
-        // A wall from a to b (venue x,z) between a foot and a head given along z, bent where it crosses the ridge.
-        static void Wall(Shape s, string m, Vector2 a, Vector2 b, Func<float, float> foot, Func<float, float> head)
+        static void Wall(Shape s, string m, Vector2 a, Vector2 b, float topA, float topB)
         {
-            var l = Along(a, b);
-            for (int i = 0; i + 1 < l.Count; i++) s.Quad(m, At(l[i], foot(l[i].y)), At(l[i + 1], foot(l[i + 1].y)), At(l[i + 1], head(l[i + 1].y)), At(l[i], head(l[i].y)));
+            s.Quad(m, At(a, SnowTop(a.y) - .01f), At(b, SnowTop(b.y) - .01f), At(b, topB), At(a, topA));
         }
         static void QuadOut(Shape s, string m, Vector3 outward, Vector3 a, Vector3 b, Vector3 c, Vector3 d) { if (Vector3.Dot(Vector3.Cross(b - a, c - a), outward) < 0) s.Quad(m, d, c, b, a); else s.Quad(m, a, b, c, d); }
         static void TriOut(Shape s, string m, Vector3 outward, Vector3 a, Vector3 b, Vector3 c) { if (Vector3.Dot(Vector3.Cross(b - a, c - a), outward) < 0) s.Tri(m, a, c, b); else s.Tri(m, a, b, c); }
@@ -130,6 +117,43 @@ namespace StarlightCabaret
             return best;
         }
 
+        static void Foot(Shape s, Vector3 c, float w, float depth, float floor, string lead)
+        {
+            // Only the sill projects over the eave. The curb, its flashing and
+            // the snow bank all land on the slope, above the platform ceiling.
+            float sill = floor - .15f; const float lap = .035f;
+            float half = w / 2 + .04f, front = RidgeZ + HalfSpan - .23f, back = c.z - depth / 2 - .02f;
+            var foot = new[] { new Vector2(c.x - half, front), new Vector2(c.x + half, front),
+                               new Vector2(c.x + half, back), new Vector2(c.x - half, back) };
+            for (int i = 0; i < 4; i++)
+            {
+                Vector2 a = foot[i], b = foot[(i + 1) % 4], dir = (b - a).normalized;
+                Wall(s, "Chestnut", a, b, sill, sill);
+                var post = new Vector3(a.x - Mathf.Sign(a.x - c.x) * .05f, 0, a.y - Mathf.Sign(a.y - c.z) * .05f);
+                s.Block("OakLight", post, Vector2.one * .14f, Vector2.one * .14f, SnowTop(a.y) + .10f, sill);
+                Vector2 n = new Vector2(-dir.y, dir.x) * lap, l = a + n - dir * lap, r = b + n + dir * lap;
+                Vector3 Lip(Vector2 p) => At(p, SnowTop(p.y) + .12f);
+                Wall(s, lead, l, r, Lip(l).y, Lip(r).y);
+                QuadOut(s, lead, Vector3.up, Lip(l), Lip(r), Lip(r - n), Lip(l - n));
+            }
+            // Snow tapers into the roof just short of the gutter.
+            Vector3 Bank(float x, float d, float lift) => new Vector3(c.x + x, SnowTop(front + d) + lift, front + d);
+            Vector3 T(float x) => Bank(x, .005f, .156f);
+            Vector3 M(float x) => Bank(x, .1f, .095f);
+            Vector3 O(float x) => Bank(x, .21f, -.01f);
+            float full = half - .22f;
+            var outward = Vector3.up + Vector3.forward;
+            QuadOut(s, "Fresh snow", outward, T(-full), T(full), M(full), M(-full));
+            QuadOut(s, "Fresh snow", outward, M(-full), M(full), O(full), O(-full));
+            foreach (int e in new[] { -1, 1 })
+            {
+                var tip = Bank(e * half, .005f, -.01f);
+                TriOut(s, "Fresh snow", outward + Vector3.right * e, T(e * full), M(e * full), tip);
+                TriOut(s, "Fresh snow", outward + Vector3.right * e, M(e * full), O(e * full), tip);
+            }
+            s.Box("Oak", c + Vector3.up * (sill + .075f), new Vector3(w + .36f, .15f, depth + .18f));
+        }
+
         void Build()
         {
             var part = transform.Find(StationPart); var filter = part ? part.GetComponent<MeshFilter>() : null; var painted = part ? part.GetComponent<MeshRenderer>() : null;
@@ -139,112 +163,78 @@ namespace StarlightCabaret
             // The flashing is the estate's iron, which the station part itself does not use.
             foreach (var other in GetComponentsInChildren<MeshRenderer>(true)) foreach (var m in other.sharedMaterials) if (m && m.name == "Iron" && !palette.ContainsKey(m.name)) palette[m.name] = m;
             string lead = palette.ContainsKey("Iron") ? "Iron" : "Ink";
+            // Read the same solid the server uses. Its top is the eave board and
+            // its rear edge meets the inspection hatch built by the rooftop route.
+            var anchor = transform.Find("Places rooftops clock collision");
+            var box = anchor ? anchor.GetComponent<BoxCollider>() : null;
+            if (!box) throw new InvalidOperationException("station clock solid not found");
+            var c = new Vector3(anchor.localPosition.x, 0, anchor.localPosition.z);
+            float y1 = anchor.localPosition.y + box.size.y / 2 - .12f, y0 = y1 - 2.32f;
+            float W = box.size.x - .4f, Dp = box.size.z;
             // Everything below is fitted to the roof as written above; say so if the estate's roof is not there.
             float ridgeSnow = SnowAt(filter.sharedMesh, painted.sharedMaterials, part, RidgeZ), slopeSnow = SnowAt(filter.sharedMesh, painted.sharedMaterials, part, RidgeZ + 1.5f);
             if (!(Mathf.Abs(ridgeSnow - SnowTop(RidgeZ)) <= .03f && Mathf.Abs(slopeSnow - SnowTop(RidgeZ + 1.5f)) <= .03f)) Debug.LogWarning("[Starlight Cabaret] Clock tower: the station roof is not where the turret expects it (snow at " + ridgeSnow.ToString("F2") + " on the ridge, " + slopeSnow.ToString("F2") + " on the slope)");
             Strip(filter.sharedMesh, painted.sharedMaterials, part);
             Reface(filter.sharedMesh, painted.sharedMaterials, part);
 
-            var s = new Shape(); var c = Centre; const float W = 2.6f, Dp = 2.1f;   // shaft width (x) and depth (z)
-            // Base: a timber curb astride the ridge, a little wider than the shaft, its sides cut to the pitch so it
-            // stands on both slopes. Its walls go a centimetre into the snow, well clear of the ceiling under the slab.
-            const float BW = W + .5f, BD = Dp + .5f, Sink = .01f, Lap = .035f;   // Lap: the flashing's stand-off, clear of the corner boards
-            float top = SnowTop(c.z) + .26f, front = c.z + BD / 2, back = c.z - BD / 2;
-            var foot = new[] { new Vector2(-BW / 2, front), new Vector2(BW / 2, front), new Vector2(BW / 2, back), new Vector2(-BW / 2, back) };
-            for (int i = 0; i < 4; i++) Wall(s, "Chestnut", foot[i], foot[(i + 1) % 4], z => SnowTop(z) - Sink, z => top);
-            foreach (var k in foot)
+            var s = new Shape();
+            string glow = palette.ContainsKey("Filament honey") ? "Filament honey" : "Star";
+            Foot(s, c, W, Dp, y0, lead);
+            // The rear laps two centimetres under the hatch. Keep the front
+            // battens and posts clear of the gears and the route's side trim.
+            float dy = (y0 + y1) / 2, tall = y1 - y0;
+            s.Box("Petrol", c + new Vector3(0, dy, -.01f), new Vector3(W + .08f, tall, Dp + .02f));
+            for (float x = -1; x <= 1; x += .4f)
+                s.Box("Chestnut", c + new Vector3(x, dy, Dp / 2 + .012f), new Vector3(.055f, tall, .035f));
+            foreach (int sx in new[] { -1, 1 })
             {
-                // Corner boards, standing 2 cm proud of both faces, down to the flashing.
-                float sz = Mathf.Sign(k.y - c.z), sx = Mathf.Sign(k.x);
-                s.Block("OakLight", new Vector3(k.x - sx * .05f, 0, k.y - sz * .05f), new Vector2(.14f, .14f), new Vector2(.14f, .14f), SnowTop(k.y) + .1f, top);
-            }
-            s.Box("Oak", c + new Vector3(0, top + .05f, 0), new Vector3(BW + .16f, .1f, BD + .16f));
-            s.Box("OakLight", c + new Vector3(0, top + .125f, 0), new Vector3(BW + .02f, .05f, BD + .02f));
-            // Lead flashing round its foot: a strip standing 12 cm out of the snow, dressed down into it.
-            for (int i = 0; i < 4; i++)
-            {
-                Vector2 a = foot[i], b = foot[(i + 1) % 4], dir = (b - a).normalized, n = new Vector2(-dir.y, dir.x) * Lap, oa = a + n - dir * Lap, ob = b + n + dir * Lap;
-                Wall(s, lead, oa, ob, z => SnowTop(z) - Sink, z => SnowTop(z) + .12f);
-                var line = Along(oa, ob);
-                for (int k = 0; k + 1 < line.Count; k++) QuadOut(s, lead, Vector3.up, At(line[k], SnowTop(line[k].y) + .12f), At(line[k + 1], SnowTop(line[k + 1].y) + .12f), At(line[k + 1] - n, SnowTop(line[k + 1].y) + .12f), At(line[k] - n, SnowTop(line[k].y) + .12f));
-            }
-            // Snow banked against the front and the back, over the flashing, thinning out to nothing at the corners.
-            foreach (int side in new[] { 1, -1 })
-            {
-                // `d` is out from the flashing's face, `lift` over the roof's snow there: 17 cm deep at the wall, gone 42 cm out.
-                float wall = c.z + side * (BD / 2 + Lap); const float full = BW / 2 - .22f;
-                Vector3 Bank(float x, float d, float lift) => new Vector3(x, SnowTop(wall + side * d) + lift, wall + side * d);
-                Vector3 T(float x) => Bank(x, -.03f, .156f); Vector3 M(float x) => Bank(x, .16f, .095f); Vector3 O(float x) => Bank(x, .42f, -Sink);
-                var outward = new Vector3(0, 1, side);
-                QuadOut(s, "Fresh snow", outward, T(-full), T(full), M(full), M(-full)); QuadOut(s, "Fresh snow", outward, M(-full), M(full), O(full), O(-full));
-                foreach (int e in new[] { -1, 1 })
-                {
-                    var tip = Bank(e * BW / 2, -.03f, -Sink);   // at the corner board, down in the snow
-                    TriOut(s, "Fresh snow", outward + Vector3.right * e, T(e * full), M(e * full), tip); TriOut(s, "Fresh snow", outward + Vector3.right * e, M(e * full), O(e * full), tip);
-                }
-            }
-            // Shaft, boarded: a batten every forty centimetres on each face.
-            float y0 = top + .15f, y1 = y0 + 2.32f, mid = (y0 + y1) / 2, tall = y1 - y0;
-            s.Box("Petrol", c + new Vector3(0, mid, 0), new Vector3(W, tall, Dp));
-            for (int side = -1; side <= 1; side += 2)
-            {
-                for (float x = -W / 2 + .42f; x < W / 2 - .3f; x += .4f) s.Box("Chestnut", c + new Vector3(x, mid, side * (Dp / 2 + .012f)), new Vector3(.055f, tall, .035f));
-                for (float z = -Dp / 2 + .45f; z < Dp / 2 - .3f; z += .4f) s.Box("Chestnut", c + new Vector3(side * (W / 2 + .012f), mid, z), new Vector3(.035f, tall, .055f));
-            }
-            // Corner posts with a foot and a head.
-            foreach (int sx in new[] { -1, 1 }) foreach (int sz in new[] { -1, 1 })
-            {
-                var at = c + new Vector3(sx * (W / 2 - .04f), 0, sz * (Dp / 2 - .04f));
-                s.Box("OakLight", at + Vector3.up * mid, new Vector3(.26f, tall, .26f));
-                s.Box("Oak", at + Vector3.up * (y0 + .09f), new Vector3(.36f, .18f, .36f));
-                s.Box("Oak", at + Vector3.up * (y1 - .08f), new Vector3(.36f, .16f, .36f));
+                var post = c + new Vector3(sx * (W / 2 - .04f), 0, Dp / 2 - .04f);
+                s.Box("OakLight", post + Vector3.up * dy, new Vector3(.26f, tall, .26f));
+                s.Box("Oak", post + Vector3.up * (y0 + .09f), new Vector3(.36f, .18f, .36f));
+                s.Box("Oak", post + Vector3.up * (y1 - .08f), new Vector3(.36f, .16f, .36f));
             }
             // Cornice: a band, a row of dentils under it, and the eave board.
-            s.Box("OakLight", c + new Vector3(0, y1 + .06f, 0), new Vector3(W + .3f, .12f, Dp + .3f));
+            s.Box("OakLight", c + new Vector3(0, y1 + .06f, 0), new Vector3(W + .56f, .12f, Dp + .3f));
             for (int side = -1; side <= 1; side += 2)
             {
                 for (float x = -W / 2 + .08f; x <= W / 2 - .05f; x += .2f) s.Box("Ivory", c + new Vector3(x, y1 - .06f, side * (Dp / 2 + .09f)), new Vector3(.1f, .1f, .09f));
-                for (float z = -Dp / 2 + .1f; z <= Dp / 2 - .05f; z += .2f) s.Box("Ivory", c + new Vector3(side * (W / 2 + .09f), y1 - .06f, z), new Vector3(.09f, .1f, .1f));
+                for (float z = -Dp / 2 + .1f; z <= Dp / 2 - .05f; z += .2f) s.Box("Ivory", c + new Vector3(side * (W / 2 + .18f), y1 - .06f, z), new Vector3(.32f, .1f, .1f));
             }
             s.Box("Chestnut", c + new Vector3(0, y1 + .16f, 0), new Vector3(W + .9f, .08f, Dp + .9f));
-            // Flared roof under snow.
-            float r0 = y1 + .2f, r1 = r0 + .78f;
-            s.Block("Fresh snow", c, new Vector2(W + .98f, Dp + .98f), new Vector2(1.72f, 1.42f), r0, r1);
-            // Lantern stage: a small lit room with louvres, under its own cornice.
-            float l1 = r1 + .78f;
-            s.Box("Petrol", c + new Vector3(0, (r1 + l1) / 2, 0), new Vector3(1.5f, l1 - r1, 1.2f));
-            foreach (int sx in new[] { -1, 1 }) foreach (int sz in new[] { -1, 1 }) s.Box("OakLight", c + new Vector3(sx * .73f, (r1 + l1) / 2, sz * .58f), new Vector3(.14f, l1 - r1, .14f));
-            string glow = palette.ContainsKey("Filament honey") ? "Filament honey" : "Star";
-            for (int side = -1; side <= 1; side += 2)
-            {
-                s.Box(glow, c + new Vector3(0, (r1 + l1) / 2, side * .605f), new Vector3(.9f, .46f, .02f));
-                s.Box(glow, c + new Vector3(side * .755f, (r1 + l1) / 2, 0), new Vector3(.02f, .46f, .66f));
-                for (int k = 0; k < 4; k++)
-                {
-                    float y = r1 + .2f + k * .13f;
-                    s.Box("Oak", c + new Vector3(0, y, side * .63f), new Vector3(.96f, .035f, .05f));
-                    s.Box("Oak", c + new Vector3(side * .78f, y, 0), new Vector3(.05f, .035f, .72f));
-                }
-            }
-            s.Box("OakLight", c + new Vector3(0, l1 + .05f, 0), new Vector3(1.74f, .1f, 1.44f));
-            s.Box("Chestnut", c + new Vector3(0, l1 + .13f, 0), new Vector3(2.0f, .06f, 1.7f));
-            // Spire, finial and star.
-            float sp0 = l1 + .16f, sp1 = sp0 + 1.9f;
-            s.Block("Fresh snow", c, new Vector2(1.9f, 1.6f), new Vector2(.5f, .42f), sp0, sp0 + .5f);
-            s.Block("Fresh snow", c, new Vector2(.5f, .42f), new Vector2(.02f, .02f), sp0 + .5f, sp1);
-            s.Block("Brass", c, new Vector2(.02f, .02f), new Vector2(.2f, .2f), sp1 - .12f, sp1 + .02f); s.Block("Brass", c, new Vector2(.2f, .2f), new Vector2(.02f, .02f), sp1 + .02f, sp1 + .2f);
-            s.Box("Brass", c + new Vector3(0, sp1 + .42f, 0), new Vector3(.035f, .5f, .035f));
-            float star = sp1 + .92f;
+            // One hipped snow cap, directly on the clock cornice.
+            float r0 = y1 + .2f, r1 = r0 + .68f;
+            s.Block("Fresh snow", c, new Vector2(W + .98f, Dp + .98f), new Vector2(.76f, .38f), r0, r1);
+            s.Block("Brass", c, new Vector2(.5f, .29f), new Vector2(.22f, .12f), r1, r1 + .065f);
+            s.Box("Brass", c + Vector3.up * (r1 + .15f), new Vector3(.035f, .18f, .035f));
+            float star = r1 + .36f;
             for (int k = 0; k < 4; k++)
             {
-                var out2 = Quaternion.Euler(0, 0, k * 90) * Vector3.up * .4f; var side2 = Quaternion.Euler(0, 0, k * 90 + 45) * Vector3.up * .12f; var prev = Quaternion.Euler(0, 0, k * 90 - 45) * Vector3.up * .12f; var o = c + Vector3.up * star;
+                var out2 = Quaternion.Euler(0, 0, k * 90) * Vector3.up * .22f; var side2 = Quaternion.Euler(0, 0, k * 90 + 45) * Vector3.up * .065f; var prev = Quaternion.Euler(0, 0, k * 90 - 45) * Vector3.up * .065f; var o = c + Vector3.up * star;
                 foreach (int f in new[] { -1, 1 }) { var nose = Vector3.forward * (.05f * f); if (f > 0) { s.Tri("Star", o + nose, o + out2, o + side2); s.Tri("Star", o + nose, o + prev, o + out2); } else { s.Tri("Star", o + nose, o + side2, o + out2); s.Tri("Star", o + nose, o + out2, o + prev); } }
             }
             // Dial surrounds: a brass bezel standing out of the boards.
-            float dy = y0 + 1.16f;
-            s.Ring("Brass", c + new Vector3(0, dy, Dp / 2 + .03f), Vector3.forward, .9f, 1.04f, .1f);
-            s.Ring("Oak", c + new Vector3(0, dy, Dp / 2 + .03f), Vector3.forward, 1.04f, 1.12f, .05f);
-            foreach (int sx in new[] { -1, 1 }) { s.Ring("Brass", c + new Vector3(sx * (W / 2 + .03f), dy, 0), Vector3.right * sx, .7f, .82f, .09f); s.Ring("Oak", c + new Vector3(sx * (W / 2 + .03f), dy, 0), Vector3.right * sx, .82f, .89f, .045f); }
+            s.Ring("Brass", c + new Vector3(0, dy, Dp / 2 + .03f), Vector3.forward, .9f, .98f, .1f);
+            s.Ring("Oak", c + new Vector3(0, dy, Dp / 2 + .03f), Vector3.forward, .98f, 1.035f, .05f);
+            // Mount the side dials on opaque enamel plates between the old
+            // posts. Their backs clear the outermost mullions (x = 1.492)
+            // and their tops stay below the snow already on the side frames.
+            float plate = box.size.x / 2;
+            const float sideRadius = .525f;
+            foreach (int sx in new[] { -1, 1 })
+            {
+                var normal = Vector3.right * sx;
+                var at = c + new Vector3(sx * plate, dy, 0);
+                s.Box("Petrol", at + normal * .02f, new Vector3(.04f, 1.328f, 1.635f));
+                foreach (int k in new[] { -1, 1 })
+                {
+                    s.Box("Oak", at + new Vector3(-sx * .068f, k * .615f, 0), new Vector3(.148f, .082f, 1.62f));
+                    s.Box("Brass", at + new Vector3(sx * .048f, k * .646f, 0), new Vector3(.018f, .027f, 1.635f));
+                    foreach (int j in new[] { -1, 1 })
+                        s.Ring("Brass", at + new Vector3(sx * .04f, k * .475f, j * .64f), normal, 0, .044f, .018f, 8);
+                }
+                s.Ring("Brass", at + normal * .04f, normal, sideRadius, .594f, .064f);
+                s.Ring("Oak", at + normal * .04f, normal, .594f, .628f, .039f);
+            }
             // Two brass lanterns on the front posts light the face.
             foreach (int sx in new[] { -1, 1 })
             {
@@ -259,17 +249,15 @@ namespace StarlightCabaret
             renderer.shadowCastingMode = ShadowCastingMode.On; renderer.lightProbeUsage = painted.lightProbeUsage; renderer.reflectionProbeUsage = painted.reflectionProbeUsage;
             // The estate's meshes carry their own night bounce (see VenueModel); without it the snow on this roof would be the one dark roof in the yard.
             var bounce = new MaterialPropertyBlock(); painted.GetPropertyBlock(bounce); if (!bounce.isEmpty) renderer.SetPropertyBlock(bounce);
+            // Reuse the original lamp for one of the two lanterns on the case.
+            var beacon = GetComponentsInChildren<Light>(true).FirstOrDefault(l => l.name == "Clock lantern");
             foreach (int sx in new[] { -1, 1 })
             {
-                var lamp = new GameObject("Clock tower lantern").AddComponent<Light>(); lamp.transform.SetParent(body.transform, false); lamp.transform.localPosition = c + new Vector3(sx * (W / 2 + .1f), y0 + .49f, Dp / 2 + .45f);
-                lamp.type = LightType.Point; lamp.color = new Color(1f, .72f, .4f); lamp.intensity = 1.5f; lamp.range = 5.5f; lamp.shadows = LightShadows.None;
+                var lamp = sx < 0 && beacon ? beacon : new GameObject("Clock tower lantern").AddComponent<Light>();
+                lamp.transform.SetParent(body.transform, false);
+                lamp.transform.localPosition = c + new Vector3(sx * (W / 2 + .1f), y0 + .49f, Dp / 2 + .45f);
+                lamp.type = LightType.Point; lamp.color = new Color(1f, .72f, .4f); lamp.intensity = 1f; lamp.range = 5.5f; lamp.shadows = LightShadows.None;
             }
-            // The estate's own clock lamp hung in the air before the old block's dial. It becomes the lantern stage's
-            // light, just inside the front window, where the glow FestiveLights gives every lantern reads as the stage lit.
-            var beacon = GetComponentsInChildren<Light>(true).FirstOrDefault(l => l.name == "Clock lantern");
-            if (!beacon) { beacon = new GameObject("Clock tower lantern room").AddComponent<Light>(); beacon.transform.SetParent(body.transform, false); }
-            beacon.transform.position = transform.TransformPoint(c + new Vector3(0, (r1 + l1) / 2, .4f));
-            beacon.type = LightType.Point; beacon.color = new Color(1f, .78f, .45f); beacon.intensity = 1.2f; beacon.range = 6f; beacon.shadows = LightShadows.None;
 
             // The dials themselves.
             var face = Face(); var faceMaterial = new Material(WardrobeModels.LitShader()) { name = "Clock dial" }; owned.Add(faceMaterial);
@@ -279,21 +267,67 @@ namespace StarlightCabaret
             if (faceMaterial.HasProperty("_EmissionMap")) { faceMaterial.SetTexture("_EmissionMap", face); faceMaterial.SetColor("_EmissionColor", new Color(.95f, .78f, .52f) * .85f); faceMaterial.EnableKeyword("_EMISSION"); faceMaterial.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
             var second = palette.TryGetValue("Berry", out var berry) ? berry : palette["Brass"];
             MakeDial(body.transform, c + new Vector3(0, dy, Dp / 2 + .11f), Vector3.forward, .9f, faceMaterial, palette["Ink"], second, palette["Brass"]);
-            foreach (int sx in new[] { -1, 1 }) MakeDial(body.transform, c + new Vector3(sx * (W / 2 + .1f), dy, 0), Vector3.right * sx, .7f, faceMaterial, palette["Ink"], second, palette["Brass"]);
+            foreach (int sx in new[] { -1, 1 }) MakeDial(body.transform, c + new Vector3(sx * (plate + .09f), dy, 0), Vector3.right * sx, sideRadius, faceMaterial, palette["Ink"], second, palette["Brass"]);
             Set(DateTime.Now, 1);
-            Debug.Log("[Starlight Cabaret] Clock tower built on the ridge (roof snow " + ridgeSnow.ToString("F2") + " there, " + slopeSnow.ToString("F2") + " 1.5 m down the slope): " + mesh.vertexCount + " vertices, " + dials.Count + " dials showing " + DateTime.Now.ToString("HH:mm:ss"));
+            Debug.Log("[Starlight Cabaret] Clock tower built on the courtyard slope (roof snow " + ridgeSnow.ToString("F2") + " at ridge, " + slopeSnow.ToString("F2") + " 1.5 m down the slope): " + mesh.vertexCount + " vertices, " + dials.Count + " dials showing " + DateTime.Now.ToString("HH:mm:ss"));
         }
 
-        // The estate gives the middle canopy a snow slab .14 deep, and its front half (with the eave and the gable
-        // ends there) is inside out. The game draws one side of a face, so from above that slope showed the slab's
-        // underside, .14 under the snow on the back slope, and from the platform its top: the turret's foot stood
-        // over the snow one saw there and showed under the ceiling, and the beam the old block stood on showed
-        // through the snow. This turns those faces, with their normals, the right way out.
+        // The four canopy slabs are inside out on the courtyard slope. Match
+        // all three corners to one slab, including at the shared gables, so
+        // the visible surface sits on the walkable snow, not 14 cm below it.
+        static bool Inward(Vector3 a, Vector3 b, Vector3 c)
+        {
+            foreach (var roof in Canopies)
+            {
+                float Top(float z) => CanopyTop(roof, z);
+                bool On(Vector3 v) => Mathf.Abs(v.x - roof.x) <= roof.halfWidth + .005f && Mathf.Abs(v.z - roof.z) <= roof.span + .005f &&
+                    Mathf.Abs(v.y - (Top(v.z) - SnowDepth / 2)) <= SnowDepth / 2 + .005f;
+                if (!On(a) || !On(b) || !On(c)) continue;
+                Vector3 n = Vector3.Cross(b - a, c - a).normalized, m = (a + b + c) / 3;
+                if (Mathf.Abs(n.y) > .5f) return n.y * (m.y - Top(m.z) + SnowDepth / 2) < 0;
+                if (Mathf.Abs(n.z) > Mathf.Abs(n.x)) return n.z * (m.z - roof.z) < 0;
+                return n.x * (m.x - roof.x) < 0;
+            }
+            return false;
+        }
+        static readonly (float x, float z, float halfWidth, float span, float height)[] Canopies =
+        {
+            (0, RidgeZ, 5, HalfSpan, RidgeY), (-9, RidgeZ, 4, HalfSpan, 4.4f),
+            (9, RidgeZ, 4, HalfSpan, 4.4f), (0, -38.5f, 4, 3.04f, 4.15f)
+        };
+        static float CanopyTop((float x, float z, float halfWidth, float span, float height) roof, float z) =>
+            EaveY + SnowDepth + (roof.height - EaveY) * (1 - Mathf.Abs(z - roof.z) / roof.span);
+
+        // Both the rolled eaves and the icehouse vault are decorative, authored in
+        // venue space. Tuck their crowns under the walkable snow once at load.
+        internal static void FitCanopyTrim(Vector3[] points)
+        {
+            for (int i = 0; i < points.Length; ++i)
+            {
+                var p = points[i];
+                float edge = float.PositiveInfinity, top = float.PositiveInfinity;
+                foreach (var roof in Canopies)
+                {
+                    float distance = Mathf.Max(Mathf.Abs(p.x - roof.x) - roof.halfWidth, Mathf.Abs(p.z - roof.z) - roof.span);
+                    // Triangles straddling a seam need clearance under both slopes.
+                    if (distance > .4f) continue;
+                    edge = Mathf.Min(edge, distance);
+                    top = Mathf.Min(top, Mathf.Max(EaveY + SnowDepth, CanopyTop(roof, p.z)));
+                }
+                if (edge >= .24f) continue;
+                // Compress the last 4 cm instead of flattening the lip. Leave 8 mm
+                // beneath the slab and blend back to the full roll beyond the edge.
+                float start = top - .048f, excess = p.y - start;
+                if (excess <= 0) continue;
+                float fitted = start + .04f * excess / (.04f + excess);
+                points[i].y = Mathf.Lerp(fitted, p.y, Mathf.InverseLerp(.11f, .24f, edge));
+            }
+        }
+
         void Reface(Mesh mesh, Material[] materials, Transform part)
         {
             var to = transform.worldToLocalMatrix * part.localToWorldMatrix; var source = mesh.vertices; var p = new Vector3[source.Length];
             for (int i = 0; i < p.Length; i++) p[i] = to.MultiplyPoint3x4(source[i]);
-            bool Over(Vector3 q) => Mathf.Abs(q.x) <= 5.3f && q.z >= RidgeZ - HalfSpan - .2f && q.z <= RidgeZ + HalfSpan + .2f && q.y >= EaveY - .17f && q.y <= RidgeY + .35f;
             var turn = new Dictionary<int, HashSet<int>>(); var mine = new HashSet<int>();
             for (int sub = 0; sub < mesh.subMeshCount && sub < materials.Length; sub++)
             {
@@ -301,12 +335,7 @@ namespace StarlightCabaret
                 var t = mesh.GetTriangles(sub);
                 for (int k = 0; k < t.Length; k += 3)
                 {
-                    Vector3 a = p[t[k]], b = p[t[k + 1]], c = p[t[k + 2]];
-                    if (!Over(a) || !Over(b) || !Over(c)) continue;
-                    // Out of the slab is up from its top, down from its underside, away from the ridge at an eave, away from the middle at a gable end.
-                    Vector3 n = Vector3.Cross(b - a, c - a).normalized, m = (a + b + c) / 3;
-                    float outward = Mathf.Abs(n.y) > .5f ? n.y * (m.y > SnowTop(m.z) - SnowDepth / 2 ? 1 : -1) : Mathf.Abs(n.z) > Mathf.Abs(n.x) ? n.z * (m.z - RidgeZ) : n.x * m.x;
-                    if (outward >= 0) continue;
+                    if (!Inward(p[t[k]], p[t[k + 1]], p[t[k + 2]])) continue;
                     if (!turn.TryGetValue(sub, out var set)) turn[sub] = set = new HashSet<int>();
                     set.Add(k); mine.Add(t[k]); mine.Add(t[k + 1]); mine.Add(t[k + 2]);
                 }
@@ -327,7 +356,7 @@ namespace StarlightCabaret
                 mesh.SetTriangles(t, pair.Key, false);
             }
             if (normals.Length == source.Length) mesh.normals = normals;
-            Debug.Log("[Starlight Cabaret] Clock tower: " + turned + " faces of the middle canopy's snow turned right side out");
+            Debug.Log("[Starlight Cabaret] Clock tower: " + turned + " station canopy faces turned right side out");
         }
 
         // Take the old block, its painted dial and its roof out of the station mesh. Garland bulbs are left alone.

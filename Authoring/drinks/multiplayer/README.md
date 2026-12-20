@@ -2,12 +2,28 @@
 
 For real Photon UDP and multi-actor load tests, see the [private live room check](../photon/README.md). The file relay below remains useful for controlled comparisons.
 
+## Run a supervised pair
+
+Use macOS on APFS with Python 3.11+, the .NET 10 SDK and CrossOver's Steam bottle. From the repository root, set `game` to a disposable Windows game copy containing BepInEx and `BepInEx/plugins/StarlightCabaret.dll`. Set `world` to a matching unpacked macOS world containing `red-native-world` and `data/cabaret.json`.
+
+```sh
+work=$(mktemp -d /private/tmp/spill-relay.XXXXXXXX)
+python3 Authoring/drinks/multiplayer/run.py "$game" "$world" "$work/control" --jitter --cadence-ms 0
+python3 Authoring/drinks/multiplayer/run.py "$game" "$world" "$work/load" --jitter --follow-b --stall-ms 360
+```
+
+Each run creates a new directory with two clean game copies, `A` and `B`, and builds the relay probe there. Each probe warms up the test camera for at least 180 frames and disables unused offline menu input before reporting ready. The launcher waits up to 90 seconds for both players to report `READY`, runs `trial.py`, then gives delayed packets one more second to arrive before signalling both players to stop. It passes `--stall-ms` and the `--follow-b` pulse flag to B only.
+
+Check `trial.log` for the server's timing, `A/events.txt` and `B/events.txt` for individual spills and `results.txt` for the comparison. Each player's `shutdown.log` must record `SAVED`, `REQUEST_QUIT` and `QUITTING` in order. Both players and their wrappers must exit successfully within a shared 30 seconds. Only the launcher writes `DONE` in the pair directory, after shutdown and a passing timing comparison. A timeout fails the run and targets only its disposable players. To exercise both coordinators without a game, run `python3 -m unittest discover -s Authoring/drinks/multiplayer`.
+
+## Run the relay manually
+
 Use two disposable game copies called `A` and `B` on the same machine with identical client DLLs. This test exits both players. Keep it outside the regular BepInEx profile.
 
 1. Build `SpillCheck.csproj` with `dotnet build -c Release -p:GameRoot=/absolute/path/to/A`. Place `SpillCheck.dll` in both copies’ BepInEx plugins directories.
-2. Start each copy from its own game directory with `-batchmode -force-d3d11` in separate offline profiles. Use fresh directories for each run. For a controlled main-thread stall, add `-spillStallMs 360` to **B only**. Omit this option on both copies for a control run.
+2. Start each copy from its own game directory with `-batchmode -force-d3d11 -spillRelay` in separate offline profiles. Use fresh directories for each run. For a controlled main-thread stall, add `-spillStallMs 360` to **B only**. Omit this option on both copies for a control run.
 3. From the parent of A and B, once both report READY in `events.txt`, run `python3 /path/to/trial.py /path/to/unpacked-world --jitter --cadence-ms 360`. Use `--cadence-ms 0` for a control. Save the trial output alongside both event logs. Omit `--jitter` to use fixed delays. The trial uses a private Unix socket, a temporary copy of the map with six cups placed within reach, and two actors in one running native world.
-4. After the trial finishes, wait one second and create empty files `A/stop` and `B/stop`. Wait for both games to exit and run `python3 /path/to/compare.py --expect-stall-ms 360` from the same parent directory. Use `--expect-stall-ms 0` for a control. The probe writes READY immediately and flushes the remaining measurements when it exits. The timeout is 180 seconds from startup.
+4. After the trial finishes, wait one second and create empty files `A/stop` and `B/stop`. Confirm both games exit with status zero and both shutdown logs are complete. Run `python3 /path/to/compare.py --expect-stall-ms 360` from the same parent directory. Use `--expect-stall-ms 0` for a control. The probe writes READY immediately and flushes the remaining measurements when it exits. The timeout is 180 seconds from startup.
 
 The relay scripts three throws and three held tips. It delivers live drink updates, prop poses and tick samples through files, simulating 10 and 85 ms one-way delay and the associated round trips. Jitter adds 0–18 ms and drops some motion-only packets. The probe supplies the Photon room context locally. This exercises the client’s motion clock, reliable patch handler, rendering and effects. It does not connect to Steam or measure real Photon transport, GPU presentation latency or audio output.
 

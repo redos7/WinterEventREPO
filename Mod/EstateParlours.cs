@@ -227,7 +227,6 @@ namespace StarlightCabaret
                         var clip=CabaretPlugin.Active.Foley?.WinterCue("winter-room-"+cue);
                         if(clip && age<clip.length)
                         {
-                            if(AudioManager.instance)p.Voice.outputAudioMixerGroup=AudioManager.instance.SoundMasterGroup;
                             p.Voice.transform.position=source;
                             p.Voice.clip=clip;
                             p.Voice.time=age;

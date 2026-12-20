@@ -445,7 +445,7 @@ impl Activities {
         }
         if let Some(id) = key.strip_prefix("StarlightCabaret.parlour.") {
             if expected.is_null() || self.riding(&actor) { return Err("invalid_toy_action".into()); }
-            return self.parlours.press(id, pos, tick, i);
+            return self.parlours.press(id, actor, pos, tick, i);
         }
         if let Some(field) = key.strip_prefix("StarlightCabaret.owl.") {
             let track = map.midnight_track().ok_or("unsupported_property")?;

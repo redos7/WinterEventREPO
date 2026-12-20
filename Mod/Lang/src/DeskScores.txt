@@ -114,3 +114,7 @@
 > All-time records
 =  попаданий
 >  hits
+= Убрать всё
+> Clear all
+= убрать предметы и подсказки, оставить очки
+> clear all items and clues but keep the scores

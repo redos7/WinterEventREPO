@@ -39,9 +39,10 @@ public sealed class TrainCheck : BaseUnityPlugin
     {
         if(!checking)yield break;
         yield return new WaitForSecondsRealtime(2);
-        var mod=Chainloader.PluginInfos["winterevent.starlightcabaret"].Instance;
+        BaseUnityPlugin mod;
         try
         {
+            mod=Chainloader.PluginInfos["winterevent.starlightcabaret"].Instance;
             // Mirror the railway portion of PrepareVenue in isolation from the main menu.
             Type Model(string name)=>mod.GetType().Assembly.GetType("StarlightCabaret."+name,true);
             object Create(string name,params object[] args)=>Activator.CreateInstance(Model(name),args);
@@ -87,8 +88,7 @@ public sealed class TrainCheck : BaseUnityPlugin
         catch(Exception ex){error=ex;}
         Physics.simulationMode=mode;
         Time.fixedDeltaTime=dt;
-        // Give Unity a frame to release the scene's meshes, materials and lights.
-        yield return null;
+        // Finish on the measurement frame. Unity retires the scene on exit.
         Finish(error);
     }
 
@@ -250,6 +250,9 @@ public sealed class TrainCheck : BaseUnityPlugin
                 step();
                 Physics.Simulate(.02f);
                 Call(visuals,"LateUpdate");
+                // Each synthetic join starts with an uninitialised crossing.
+                // Carrying the preceding join's animation samples a moving gate.
+                Write(extras,"armPhase",-1f);
                 Call(extras,"Update");
                 if(start==39.3f)Photograph(root.transform,"Bend");
                 if(start==73f)Photograph(root.transform.Find("Route level crossing"),"Crossing");
@@ -258,9 +261,11 @@ public sealed class TrainCheck : BaseUnityPlugin
                     var gates=(Transform[])Read(extras,"arms");
                     for(int k=0;k<2;k++)
                     {
-                        var tip=gates[k].TransformPoint(0,0,k==0?4:-4);
+                        // Probe the striped arm pointing across the road, not its counterweight.
+                        float towardRoad=k==0?-1f:1f;
+                        var tip=gates[k].TransformPoint(0,0,towardRoad*4);
                         var local=gates[k].parent.parent.InverseTransformPoint(tip);
-                        Require(start==73f ? (k==0?local.z:-local.z)>1.6f : tip.y-gates[k].position.y>3.9f,"gate "+k+" at "+start);
+                        Require(start==73f ? towardRoad*local.z>1.6f : tip.y-gates[k].position.y>3.9f,"gate "+k+" at "+start);
                     }
                 }
                 for(int i=0;i<4;i++)
@@ -377,7 +382,8 @@ public sealed class TrainCheck : BaseUnityPlugin
         results.Add(error==null?"PASS":"FAIL "+error);
         checking=false;
         Application.wantsToQuit-=AllowQuit;
-        File.WriteAllLines("TrainCheck.txt",results);
+        try { File.WriteAllLines("TrainCheck.txt",results); }
+        catch(Exception ex){Logger.LogError(ex);error=ex;}
         Application.Quit(error==null?0:1);
     }
 }

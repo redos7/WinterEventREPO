@@ -119,7 +119,7 @@ impl Game {
         }
     }
     fn press(&mut self, actor: i32, button: usize) -> Result<(), String> {
-        self.r.action(actor, Action::QuestPress { button })
+        self.r.action(actor, Action::QuestPress { button, begun: None, attempt: None })
     }
     /// Pick a prop up, walk it to `dest` (world) and set it down there.
     fn carry(&mut self, actor: i32, index: usize, dest: [f32; 3]) {
@@ -601,6 +601,84 @@ fn boiler_needs_every_valve_tended() {
 }
 
 #[test]
+fn two_stokers_walk_between_their_valves_and_clear_the_boiler_at_every_level() {
+    for level in LEVELS {
+        let mut g = at_level(2, level, "boiler");
+        let def = g.def("boiler");
+        assert_eq!(def["min"], 2);
+        let valves: Vec<_> = def["puzzle"]["valves"].as_array().unwrap().iter().map(p3).collect();
+        let initial = state_of(&g, "boiler");
+        assert_eq!(initial["owners"], json!([1, 2, 1, 2]));
+        assert_eq!(initial["paired"], true);
+        let (low, high) = (initial["band"][0].as_f64().unwrap() as i64, initial["band"][1].as_f64().unwrap() as i64);
+        let due = (low + initial["vent"].as_f64().unwrap() as i64 + 1).max(50);
+        let mut next = [0, 1];
+        let mut reading = [None; 2];
+        let mut tended = [false; 4];
+        // Walk (no sprint), turn and check a gauge at the actual publication
+        // cadence. React to an old reading, 0.68 s and 1.02 s later respectively.
+        let frame = red_native_world::ticks(1. / 3.);
+        for scan in 0..180 {
+            let state = state_of(&g, "boiler");
+            let mut controls = [Input::default(), Input::default()];
+            for side in 0..2 {
+                let actor = side as i32 + 1;
+                let valve = next[side];
+                let at = g.at(actor);
+                let (x, z) = (valves[valve][0] - at[0], valves[valve][2] - at[2]);
+                let d = x.hypot(z);
+                controls[side].yaw = x.atan2(z).to_degrees();
+                if d > 1.9 {
+                    controls[side].direction = [x/d, z/d];
+                } else if let Some((when, value)) = reading[side] {
+                    if scan >= when {
+                        if value >= due {
+                            g.press(actor, valve).unwrap();
+                            tended[valve] = true;
+                        }
+                        if value <= high { next[side] = (valve + 2) % 4; }
+                        reading[side] = None;
+                    }
+                } else {
+                    reading[side] = Some((scan + 2 + side, state["pressure"][valve].as_i64().unwrap()));
+                }
+            }
+            for _ in 0..frame {
+                for (side, input) in controls.iter().enumerate() {
+                    g.seq += 1;
+                    g.r.input(side as i32 + 1, Input { seq: g.seq, ..input.clone() }).unwrap();
+                }
+                g.r.step();
+            }
+            if g.result("boiler").is_some() { break; }
+        }
+        assert_eq!(tended, [true; 4]);
+        let result = solved(&mut g, "boiler", level);
+        assert_eq!(result["mistakes"], 0);
+    }
+}
+
+#[test]
+fn paired_boiler_cannot_clear_itself_when_other_stokers_leave() {
+    for level in LEVELS {
+        let mut g = at_level(4, level, "boiler");
+        let full = state_of(&g, "boiler");
+        assert_eq!(full["paired"], false);
+        g.host(QuestCommand::Home { actor: 2 }).unwrap();
+        assert_eq!(state_of(&g, "boiler")["rate"], full["rate"]);
+        g.host(QuestCommand::Home { actor: 4 }).unwrap();
+        let pair = state_of(&g, "boiler");
+        assert_eq!(pair["paired"], true);
+        assert_eq!(pair["owners"], json!([1, 3, 1, 3]));
+        assert_eq!(pair["pressure"], full["pressure"]);
+        assert_eq!(pair["steady"], full["steady"]);
+        g.wait(30 * 50);
+        assert!(g.result("boiler").is_none(), "waiting cleared the boiler on {level:?}");
+        assert!(g.room("boiler")["mistakes"].as_u64().unwrap() > 0);
+    }
+}
+
+#[test]
 fn memory_pairs_are_found_by_opening_drawers() {
     let mut g = Game::new(1);
     g.host(QuestCommand::Deal { size: 1 }).unwrap();
@@ -1069,10 +1147,10 @@ fn quest_is_described_once_and_decodes_from_the_wire() {
     call(json!({"op":"create","room":"r"}));
     let opened = call(json!({"op":"open","room":"r","open":true}));
     let defs = &opened["data"]["quest_defs"];
-    assert_eq!(defs["rooms"].as_array().unwrap().len(), 22, "21 rooms - mail/workshop/scale/plates + mailrush/scales (replace) + safe/snowman/curling (newrooms)");
+    assert_eq!(defs["rooms"].as_array().unwrap().len(), 23, "the shipped quest wing including the Aurora Loom");
     assert_eq!(defs["goal"], 12);
     assert!(serde_json::to_vec(defs).unwrap().len() < 12000, "descriptions fit a room property");
-    for id in ["wardrobe", "telegraph", "chest", "warehouse", "boiler", "floor", "memory", "mirrors", "bridge", "greenhouse", "kitchen", "library", "mailrush", "scales", "range", "photolab", "cellar", "belfry", "voyage"] {
+    for id in ["wardrobe", "telegraph", "chest", "warehouse", "boiler", "floor", "memory", "mirrors", "bridge", "greenhouse", "kitchen", "library", "mailrush", "scales", "range", "photolab", "cellar", "belfry", "voyage", "safe", "snowman", "curling", "loom"] {
         assert!(defs["rooms"].as_array().unwrap().iter().any(|r| r["id"] == id), "{id} missing");
     }
     assert_eq!(call(json!({"op":"join","room":"r","actor":1,"name":"a"}))["data"]["quest"]["teams"], json!([]));
@@ -1729,7 +1807,7 @@ fn hard_is_harder_and_easy_easier_room_by_room() {
     // What each level draws, room by room: [easy, normal, hard].
     let mut seen: std::collections::BTreeMap<&str, Vec<Value>> = Default::default();
     for level in LEVELS {
-        for (room, guests) in [("wardrobe", 2), ("telegraph", 2), ("boiler", 2), ("memory", 1), ("kitchen", 1), ("range", 1), ("photolab", 2), ("cellar", 1), ("belfry", 1), ("voyage", 2), ("library", 2)] {
+        for (room, guests) in [("wardrobe", 2), ("telegraph", 2), ("boiler", 4), ("memory", 1), ("kitchen", 1), ("range", 1), ("photolab", 2), ("cellar", 1), ("belfry", 1), ("voyage", 2), ("library", 2)] {
             let g = at_level(guests, level, room);
             seen.entry(room).or_default().push(g.room(room));
         }
@@ -2252,8 +2330,10 @@ fn belfry_tune_is_heard_and_rung_back_as_it_grows() {
             if s["beat"].as_u64().unwrap() != beat {
                 beat = s["beat"].as_u64().unwrap();
                 heard.push(s["cue"].as_i64().unwrap() as usize);
+                assert_eq!(s["position"], heard.len(), "beat within a phrase");
             }
             if s["listening"] == true {
+                assert_eq!(s["position"], 0, "no cue during response");
                 break;
             }
             g.stand(1, 1);
@@ -2273,6 +2353,7 @@ fn belfry_tune_is_heard_and_rung_back_as_it_grows() {
                 if s["beat"].as_u64().unwrap() != beat {
                     beat = s["beat"].as_u64().unwrap();
                     again.push(s["cue"].as_i64().unwrap() as usize);
+                    assert_eq!(s["position"], again.len(), "retry starts on the first beat");
                 }
                 if s["listening"] == true {
                     break;
@@ -2380,11 +2461,37 @@ fn every_hiding_place_of_the_hunt_can_be_used_and_reached() {
 }
 
 #[test]
+fn clearing_a_hunt_is_host_only_and_does_not_erase_points_or_a_new_round() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Hunt { count: 3 }).unwrap();
+    g.host(QuestCommand::HuntHint).unwrap();
+    g.host(QuestCommand::Score { actor: 1, delta: 12 }).unwrap();
+    let clear = || serde_json::from_value::<QuestCommand>(serde_json::json!({"do":"hunt_clear","round":1})).unwrap();
+    assert_eq!(g.r.action(2, Action::Quest { command: clear() }).unwrap_err(), "host_required");
+    let before = g.snap();
+    assert!(before["quest"]["hunt"]["hint"].is_array());
+    g.host(clear()).unwrap();
+    g.wait(2);
+    let after = g.snap();
+    assert_eq!(after["quest"]["hunt"], Value::Null);
+    for key in ["scores", "teams", "rooms", "board"] {
+        assert_eq!(before["quest"][key], after["quest"][key]);
+    }
+    assert_eq!(g.r.action(1, Action::QuestPress { button: 0, begun: None, attempt: None }).unwrap_err(), "not_in_room");
+    g.host(QuestCommand::Hunt { count: 1 }).unwrap();
+    assert_eq!(g.host(clear()).unwrap_err(), "hunt_changed");
+    assert_eq!(g.snap()["quest"]["hunt"]["running"], true);
+    g.host(QuestCommand::HuntStop).unwrap();
+    g.host(QuestCommand::HuntClear { round: 2 }).unwrap();
+    assert!(g.snap()["quest"]["hunt"].is_null());
+}
+
+#[test]
 fn the_hunt_is_found_on_foot_scored_and_shown() {
     let mut g = Game::new(2);
     // Only the host starts it, and a guest far from everything is told nothing about where things lie.
     assert_eq!(g.r.action(1, Action::Quest { command: QuestCommand::Hunt { count: 3 } }).unwrap_err(), "host_required");
-    assert_eq!(g.r.action(1, Action::QuestPress { button: 0 }).unwrap_err(), "not_in_room");
+    assert_eq!(g.r.action(1, Action::QuestPress { button: 0, begun: None, attempt: None }).unwrap_err(), "not_in_room");
     g.host(QuestCommand::Hunt { count: 3 }).unwrap();
     assert_eq!(g.host(QuestCommand::Hunt { count: 1 }).unwrap_err(), "hunt_running");
     g.wait(2);
@@ -2392,7 +2499,7 @@ fn the_hunt_is_found_on_foot_scored_and_shown() {
     assert_eq!((hunt["round"].as_u64(), hunt["count"].as_u64(), hunt["running"].as_bool()), (Some(1), Some(3), Some(true)));
     assert!(hunt["items"].as_array().unwrap().is_empty(), "nothing is revealed before anybody is near: {hunt}");
     assert!(hunt["hint"].is_null() && hunt["kind"].as_u64().unwrap() < 6);
-    assert_eq!(g.r.action(1, Action::QuestPress { button: 0 }).unwrap_err(), "out_of_reach");
+    assert_eq!(g.r.action(1, Action::QuestPress { button: 0, begun: None, attempt: None }).unwrap_err(), "out_of_reach");
     // Found the way players find things: the hint names the areas, and somebody goes to each place there and looks.
     g.host(QuestCommand::HuntHint).unwrap();
     let areas: Vec<String> = g.snap()["quest"]["hunt"]["hint"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect();
@@ -2411,8 +2518,8 @@ fn the_hunt_is_found_on_foot_scored_and_shown() {
                 break; // nothing was hidden at this place
             }
             // Staff do not play, even standing on it.
-            assert_eq!(g.r.action(HOST, Action::QuestPress { button: 0 }).unwrap_err(), "staff_do_not_hunt");
-            if g.r.action(1, Action::QuestPress { button: 0 }).is_ok() {
+            assert_eq!(g.r.action(HOST, Action::QuestPress { button: 0, begun: None, attempt: None }).unwrap_err(), "staff_do_not_hunt");
+            if g.r.action(1, Action::QuestPress { button: 0, begun: None, attempt: None }).is_ok() {
                 found += 1;
                 break;
             }
@@ -3266,6 +3373,94 @@ fn gone(g: &mut Game, actor: i32, how: &str) {
     }
     g.wait(10);
 }
+
+#[test]
+fn a_redeal_keeps_the_returning_guests_score_but_not_the_old_team_number() {
+    let mut g = Game::new(5);
+    g.host(QuestCommand::Deal { size: 4 }).unwrap();
+    g.host(QuestCommand::Score { actor: 1, delta: 7 }).unwrap();
+    g.r.leave(1).unwrap();
+    g.host(QuestCommand::Deal { size: 4 }).unwrap();
+    g.r.join(11, "guest1".into()).unwrap();
+    let q = g.snap()["quest"].clone();
+    assert_eq!(q["teams"][0]["members"], json!([2, 3, 4, 5]));
+    assert_eq!(q["scores"][0]["points"], 7);
+    start(&mut g, 1, "wardrobe");
+}
+
+#[test]
+fn a_team_in_the_hall_no_longer_blocks_the_wing_or_the_train() {
+    for id in ["kitchen", "voyage"] {
+        for how in GONE {
+            let mut g = at_level(1, Difficulty::Normal, id);
+            gone(&mut g, 1, how);
+            assert_eq!(g.room(id)["team"], 0, "{id}: {how}");
+            assert_eq!(g.result(id).unwrap()["outcome"], "skipped");
+            assert_eq!(g.snap()["quest"]["minutes"], 0);
+        }
+    }
+}
+
+#[test]
+fn lost_readers_and_operators_are_replaced_and_a_lone_survivor_gets_both_roles() {
+    for (id, controls) in [("telegraph", 2), ("photolab", 2), ("library", 1)] {
+        let mut g = at_level(3, Difficulty::Hard, id);
+        // With the only person on one side gone, the third player fills it.
+        gone(&mut g, 2, "came back");
+        let at_controls = |g: &Game, actor| if id == "library" { g.at(actor)[1] < 2.0 } else { g.at(actor)[0] > 180.0 };
+        assert_eq!(at_controls(&g, 3), controls == 2);
+        assert_eq!(at_controls(&g, 1), controls == 1);
+        assert!(state_of(&g, id).get("solo").is_none());
+        let reader = if controls == 2 { 1 } else { 3 };
+        gone(&mut g, reader, "sent home");
+        let survivor = 4 - reader;
+        assert_eq!(state_of(&g, id)["solo"], true);
+        assert!(at_controls(&g, survivor));
+        let warp = g.player(survivor)["warp"].clone();
+        g.wait(8);
+        assert_eq!(g.player(survivor)["warp"], warp);
+    }
+    let mut g = at_level(2, Difficulty::Hard, "telegraph");
+    gone(&mut g, 2, "sent home");
+    let buttons: Vec<_> = g.def("telegraph")["puzzle"]["buttons"].as_array().unwrap().iter().map(p3).collect();
+    for b in usizes(&state_of(&g, "telegraph")["code"]) {
+        assert!(g.walk(1, buttons[b][0] - 0.9, buttons[b][2]));
+        g.press(1, b).unwrap();
+    }
+    solved(&mut g, "telegraph", Difficulty::Hard);
+
+    let mut g = at_level(2, Difficulty::Hard, "photolab");
+    gone(&mut g, 1, "dropped");
+    play_photolab(&mut g);
+    solved(&mut g, "photolab", Difficulty::Hard);
+}
+
+#[test]
+fn the_floor_path_is_shared_only_after_the_current_guide_leaves() {
+    for swapped in [false, true] {
+        let mut g = at_level(2, Difficulty::Hard, "floor");
+        if swapped {
+            play_floor_actor(&mut g, 1);
+            g.wait(5);
+            assert_eq!(state_of(&g, "floor")["half"], 1);
+        }
+        assert!(state_of(&g, "floor").get("solo").is_none());
+        let walker = if swapped { 2 } else { 1 };
+        gone(&mut g, 3 - walker, "sent home");
+        assert_eq!(state_of(&g, "floor")["solo"], true);
+        play_floor_actor(&mut g, walker);
+        solved(&mut g, "floor", Difficulty::Hard);
+    }
+}
+
+#[test]
+fn the_vault_releases_the_last_player_if_no_partner_can_read_the_manual() {
+    let mut g = at_level(2, Difficulty::Hard, "safe");
+    gone(&mut g, 1, "sent home");
+    assert_eq!(g.result("safe").unwrap()["outcome"], "skipped");
+    assert!(g.player(2)["wing"].is_null());
+}
+
 /// How the room ended, once it has.
 fn ended(g: &mut Game, room: &str, how: &str) -> Value {
     for _ in 0..300 {

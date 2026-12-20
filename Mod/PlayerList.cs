@@ -19,7 +19,9 @@ namespace StarlightCabaret
             if(!NativeCabaretClient.Active||!NativeCabaretClient.Implements("ping")||roundTrip<=0||Time.unscaledTime<nextPing)return;
             var mine=StageRoles.Mine;if(mine==null||(bool?)mine["removed"]==true)return;
             nextPing=Time.unscaledTime+PingEvery;
-            NativeCabaretClient.AnyAction(new JObject{{"action","quest"},{"command",new JObject{{"do","ping"},{"ms",roundTrip}}}});
+            var command=new JObject{{"do","ping"},{"ms",roundTrip}};
+            if(NativeCabaretClient.Implements("packet_loss") && PacketLoss.Permille is int loss)command["loss"]=loss;
+            NativeCabaretClient.AnyAction(new JObject{{"action","quest"},{"command",command}});
         }
         internal static int? Ping(JObject row)=>NativeCabaretClient.Implements("ping")&&row?["ping"] is JValue v&&v.Type==JTokenType.Integer?(int?)(int)v:null;
         internal static string PingText(JObject row)
@@ -30,6 +32,11 @@ namespace StarlightCabaret
         {
             var ms=Ping(row);return ms==null?DeskKit.Free:ms<PingGood?DeskKit.Go:ms<PingFair?DeskKit.Busy:DeskKit.Late;
         }
+        internal static int? Loss(JObject row) => NativeCabaretClient.Implements("packet_loss") &&
+            row?["loss"]?.Type==JTokenType.Integer && (int)row["loss"] is >=0 and <=1000 ? (int?)row["loss"] : null;
+        internal static string LossText(int? loss) => loss.HasValue ? (loss.Value*.1f).ToString("0.#")+"%" : "—";
+        internal static Color LossColour(int? loss) => !loss.HasValue ? DeskKit.Free :
+            loss<10 ? DeskKit.Go : loss<50 ? DeskKit.Busy : DeskKit.Late;
         // ---- the score: the world's quest scores by actor (guests always have a line; staff only once they earned something).
         internal static int? Points(int actor)
         {

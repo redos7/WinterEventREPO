@@ -99,7 +99,7 @@
 = На сцене никого
 > Nobody on the stage
 = На сцену
-> To the stage
+> Call singer
 = Неплохо
 > Not bad
 = Нет
@@ -112,8 +112,8 @@
 > Excellent!
 = Оцените выступление: 
 > Rate the performance: 
-= ПЕСНИ ВЕЧЕРА · 
-> SONGS OF THE EVENING · 
+= ПЕСНИ ВЕЧЕРА ·
+> SONG LIST ·
 = Передумал
 > Changed my mind
 = Пока кто-то поёт: B — аплодисменты, V — «браво!». После песни: 1–5 — оценка. Поют в наушниках.
@@ -147,7 +147,7 @@
 = Хорошо
 > Good
 = Хочу спеть
-> I want to sing
+> Request song
 = Экран для зала позже
 > Hall screen later by
 = Этот сервер ещё не умеет караоке
@@ -174,12 +174,10 @@
 > going to the microphone
 = итог
 > result
-= итог 
-> total 
 = на сцену
 > to the stage
 = название (можно пусто)
-> title (may be empty)
+> Title (optional)
 = ноты: 
 > notes: 
 = папка: BepInEx/config/StarlightCabaret/Karaoke · смещение нот: − / + на строке песни
@@ -230,8 +228,6 @@
 > NOTES FOR: 
 = ждёт
 > waiting
-= · ещё 
-> · left 
 = итог · +
 > total · +
 = голосов
@@ -269,7 +265,7 @@
 = Выберите песню и нажмите «Хочу спеть» — ведущий позовёт на сцену
 > Pick a song and press «I want to sing» — the host calls you to the stage
 = Вы не записаны
-> You are not signed up
+> No request yet
 = Вы записаны · 
 > You are signed up · 
 = по нотам
@@ -288,3 +284,87 @@
 >  (was 
 = строка 
 > line 
+= Этой песни больше нет в списке
+> This song is no longer on the list
+= Очередь заполнена. Попробуйте позже.
+> The queue is full. Try again later.
+= Заявки уже нет в очереди
+> This request is no longer in the queue
+= Голосование окончено
+> Voting has ended
+= Эта песня уже в списке
+> This song is already on the list
+= В списке уже 16 песен. Уберите одну.
+> The list has 16 songs. Remove one to add another.
+= Дождитесь окончания выступления
+> Wait for the performance to end
+= Сначала примите заявку
+> Accept a request first
+= Сначала позовите певца на сцену
+> Call the singer to the stage first
+= Не удалось загрузить ноты
+> Couldn’t load the notes
+= Поиск по названию или исполнителю
+> Search by song or artist
+= Очередь пуста
+> The queue is empty
+= Выберите песню. Ведущий позовёт вас на сцену.
+> Pick a song. The host will call you to the stage.
+= Вы
+> You
+= Вы на сцене
+> You’re on stage
+= Вы приняты
+> Accepted
+= На проверке
+> Pending
+= Микрофон активен
+> Mic live
+= Подойдите к микрофону
+> Step up to the mic
+= Ваша песня появится здесь
+> Your song will appear here
+= По вашему запросу песен нет
+> No matching songs
+= Сменить песню
+> Change song
+= Закройте меню, чтобы видеть слова песни
+> Close the menu to see the lyrics
+= Можно сменить песню без потери места в очереди
+> Change songs without losing your place in the queue
+= B — аплодисменты   ·   V — браво   ·   1–5 — оценка
+> B — Applaud   ·   V — Bravo   ·   1–5 — Rate
+= Песни
+> Songs
+= Ноты
+> Notes
+= Звук и итоги
+> Sound & results
+= Вставьте ссылку на караоке-видео
+> Paste a karaoke video link
+= Завершить
+> Finish
+= завершить выступление
+> end the performance
+= убрать ноты песни
+> remove this song’s notes
+= − раньше   ·   + позже   ·   шаг 50 мс
+> − earlier   ·   + later   ·   50 ms steps
+= Файлы UltraStar (.txt) в папке
+> UltraStar files (.txt) in the folder
+= убрать песню и её заявки
+> remove this song and its requests
+= Далее ·
+> Up next ·
+= У микрофона
+> At the mic
+= Ждём певца
+> Waiting for singer
+= Принять
+> Approve
+= принят
+> approved
+= Отозвать
+> Withdraw
+= Примите заявку из очереди
+> Approve a request in the queue

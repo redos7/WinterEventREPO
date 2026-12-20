@@ -34,7 +34,7 @@ namespace StarlightCabaret
 
         internal static float Yawn(Pose p) => p.Act == Activity.Blanket
             ? Ease((p.Elapsed - 6.55f) / .47f) * Ease((8.02f - p.Elapsed) / .46f) : 0;
-        internal static float Groom(Pose p) => Mathf.Repeat(Mathf.Max(0, p.Elapsed - 1.15f) / 1.53f, 1);
+        internal static float Groom(Pose p) => Mathf.Repeat(Mathf.Max(0, p.Elapsed - 1.15f) / (1.38f+.34f*p.Rhythm), 1);
 
         internal float Step(Pose p, double clock, float t, bool visitor, bool attentive, bool stroke, bool sold, bool startled,
                             StallCatReaction reaction = default)

@@ -1,0 +1,24 @@
+= В золотой зоне
+> In the gold band
+= Вместе
+> Together
+= ИДЕАЛЬНО
+> PERFECT
+= Нить поймана
+> Thread caught
+= Поймать нить
+> Catch thread
+= Сейчас!
+> Now!
+= Серия
+> Streak
+= Станок
+> Loom
+= Точно
+> Perfect
+= Узор
+> Pattern
+= Ход
+> Turn
+= Подойдите к станку
+> Move to your loom

@@ -30,7 +30,7 @@ namespace StarlightCabaret
 
         AudioSource WinterSource(string name,Vector3 at,float volume)
         {
-            var voice=Child(transform,name,at).gameObject.AddComponent<AudioSource>();
+            var voice=Child(transform,name,at).gameObject.AddMapSound();
             voice.playOnAwake=false;
             voice.spatialBlend=1;
             voice.dopplerLevel=0;
@@ -59,7 +59,6 @@ namespace StarlightCabaret
             var plugin=CabaretPlugin.Active;
             var clip=plugin ? plugin.Foley?.WinterCue(name) : null;
             if(!clip || e.Age>=clip.length)return;
-            if(AudioManager.instance)voice.outputAudioMixerGroup=AudioManager.instance.SoundMasterGroup;
             voice.maxDistance=range;
             voice.clip=clip;
             voice.time=e.Age;

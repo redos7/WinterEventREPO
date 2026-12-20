@@ -83,42 +83,31 @@ namespace StarlightCabaret {
   // ---- the sound: a ring clip written ahead of the PA's play position
   // Written half a second ahead of the PA's play position (a game frame held up that long does not run it dry).
   const int Ring=Rate*2,Ahead=Rate/2,Lead=Rate/20;
-  AudioClip ring;AudioSource[] outs;float[] level;int[] slips;AudioEchoFilter[] delays;AudioLowPassFilter directTone,airTone,slapTone;float tone=8000;
+  AudioClip ring;AudioSource[] outs;float[] level;int[] slips;AudioEchoFilter[] delays;EstateSpeaker estate;
   readonly StagePA.Chain chain=new StagePA.Chain();float[] media=new float[Rate],mono=new float[Rate],processed=new float[Rate];
   int lastPos;long wraps,written;double writeMedia;bool synced;float gain;
-  int Sub=>StagePA.Hall.Length;int Direct=>StagePA.Hall.Length+1;int Air=>StagePA.Hall.Length+2;int Slap=>StagePA.Hall.Length+3;
+  int Sub=>StagePA.Hall.Length;int Direct=>StagePA.Hall.Length+1;
   AudioSource Create(string label,Vector3 local,bool estate,float near=4,float far=24){
-   var go=new GameObject(label);go.transform.SetParent(transform,false);go.transform.position=CabaretPlugin.Origin+local;var a=go.AddComponent<AudioSource>();
-   // Through the voice group, as the PA's other music (the DJ's): the master and voice settings and the room's reverb apply.
-   var group=AudioManager.instance?AudioManager.instance.MicrophoneSoundGroup:null;if(group)a.outputAudioMixerGroup=group;
+   var go=new GameObject(label);go.transform.SetParent(transform,false);go.transform.position=CabaretPlugin.Origin+local;var a=go.AddMapSound(MapBus.Voice);
    a.spatialBlend=1;a.dopplerLevel=0;a.priority=255;a.playOnAwake=false;a.volume=0;a.clip=ring;a.loop=true;
    if(estate){a.rolloffMode=AudioRolloffMode.Custom;a.SetCustomCurve(AudioSourceCurveType.CustomRolloff,AnimationCurve.Constant(0,1,1));a.maxDistance=500;}
    else{a.rolloffMode=AudioRolloffMode.Linear;a.minDistance=near;a.maxDistance=far;}
    return a;}
   void Open(){
    ring=AudioClip.Create("Stage screen sound",Ring,1,Rate,false);ring.SetData(new float[Ring],0);
-   var hall=StagePA.Hall;int n=hall.Length+4;outs=new AudioSource[n];level=new float[n];slips=new int[n];delays=new AudioEchoFilter[n];
+   var hall=StagePA.Hall;int n=hall.Length+2;outs=new AudioSource[n];level=new float[n];slips=new int[n];delays=new AudioEchoFilter[n];
    for(int i=0;i<hall.Length;i++)outs[i]=hall[i].name.StartsWith("fill")?Create("Screen PA "+hall[i].name,hall[i].at,false,1.5f,7):Create("Screen PA "+hall[i].name,hall[i].at,false);
    outs[Sub]=Create("Screen PA sub",StagePA.SubAt,false,9,30);outs[Sub].spatialBlend=.5f;var low=outs[Sub].gameObject.AddComponent<AudioLowPassFilter>();low.cutoffFrequency=110;low.lowpassResonanceQ=1;
-   outs[Direct]=Create("Screen estate direct",Vector3.zero,true);outs[Air]=Create("Screen estate air",Vector3.zero,true);outs[Slap]=Create("Screen estate echo",Vector3.zero,true);
+   outs[Direct]=Create("Screen estate direct",Vector3.zero,true);estate=outs[Direct].gameObject.AddComponent<EstateSpeaker>();
    for(int i=0;i<hall.Length;i++)if(hall[i].delay>0){var d=delays[i]=outs[i].gameObject.AddComponent<AudioEchoFilter>();d.delay=hall[i].delay;d.decayRatio=0;d.wetMix=1;d.dryMix=0;}
-   directTone=outs[Direct].gameObject.AddComponent<AudioLowPassFilter>();directTone.cutoffFrequency=tone;
-   airTone=outs[Air].gameObject.AddComponent<AudioLowPassFilter>();airTone.cutoffFrequency=tone*.55f;
-   var room=outs[Air].gameObject.AddComponent<AudioReverbFilter>();room.reverbPreset=AudioReverbPreset.User;room.dryLevel=-10000;room.room=0;room.roomHF=-1200;room.roomLF=0;
-   room.decayTime=1.6f;room.decayHFRatio=.45f;room.reflectionsLevel=-200;room.reflectionsDelay=.06f;room.reverbLevel=-400;room.reverbDelay=.05f;room.hfReference=2500;room.lfReference=250;room.diffusion=80;room.density=80;
-   outs[Air].spatialBlend=.5f;outs[Air].spread=180;
-   var late=outs[Slap].gameObject.AddComponent<AudioEchoFilter>();late.delay=120;late.decayRatio=0;late.wetMix=1;late.dryMix=0;
-   slapTone=outs[Slap].gameObject.AddComponent<AudioLowPassFilter>();slapTone.cutoffFrequency=tone*.7f;outs[Slap].spread=60;
    foreach(var a in outs)a.Play();lastPos=0;wraps=0;written=0;synced=false;
    Debug.Log("[Starlight Cabaret] Screen PA on: "+n+" loudspeakers from one ring of "+Ring+" samples");
   }
   long Played(){var master=outs[0];int pos=master.timeSamples;if(pos<lastPos)wraps++;lastPos=pos;return wraps*Ring+pos;}
-  // Every loudspeaker reads the front left's clip at its position (StagePA.Keep): one ring, many outs, never apart.
-  void Keep(){var master=outs[0];int at=master.timeSamples;for(int i=1;i<outs.Length;i++){var a=outs[i];if(!a.isPlaying){a.timeSamples=at;a.Play();continue;}int d=Mathf.Abs(a.timeSamples-at);d=Mathf.Min(d,Ring-d);if(d==0){slips[i]=0;continue;}if(d<=2048&&++slips[i]<3)continue;a.timeSamples=master.timeSamples;slips[i]=0;}}
-  void Level(int i,float want){level[i]=Mathf.Lerp(level[i],want,1-Mathf.Exp(-Time.unscaledDeltaTime/.12f));if(want<=0&&level[i]<.001f)level[i]=0;outs[i].volume=level[i];outs[i].priority=level[i]>0?16:255;}
+  void Level(int i,float want){level[i]=Mathf.Lerp(level[i],want,1-Mathf.Exp(-Time.unscaledDeltaTime/.12f));if(want<=0&&level[i]<.001f)level[i]=0;outs[i].volume=level[i];outs[i].priority=i==0?8:level[i]>0?16:255;}
   void Sound(double target,bool run,float volume){
    if(outs==null){if(!run)return;Open();}
-   Keep();long played=Played();
+   StagePA.Keep(outs,slips);long played=Played();
    // Not running (paused, held, nobody on the screen): the outs fall silent; when it runs again it starts afresh.
    if(!run||decoder==null){synced=false;Write(played,null,1,0);Speakers(0);ErrorMs=0;Media=target;return;}
    double now=writeMedia-(written-played);ErrorMs=synced?(now/Rate-target)*1000:0;Media=synced?now/Rate:target;
@@ -149,11 +138,7 @@ namespace StarlightCabaret {
    float programme=volume;var hall=StagePA.Hall;
    for(int i=0;i<hall.Length;i++){outs[i].transform.position=CabaretPlugin.Origin+hall[i].at;Level(i,programme*hall[i].gain*inside);}
    outs[Sub].transform.position=CabaretPlugin.Origin+StagePA.SubAt;Level(Sub,programme*StagePA.SubGain*inside);
-   StagePA.Estate(p,out var from,out float direct,out float air,out float slap,out float cutoff,out float spread);
-   Level(Direct,programme*direct*outside/StagePA.Lift);Level(Air,programme*air*outside/StagePA.Lift);Level(Slap,programme*slap*outside/StagePA.Lift);
-   outs[Direct].transform.position=outs[Air].transform.position=CabaretPlugin.Origin+from;outs[Direct].spread=spread;
-   var away=p-from;away.y=0;outs[Slap].transform.position=CabaretPlugin.Origin+p+(away.sqrMagnitude>.01f?away.normalized:Vector3.back)*25+Vector3.up*2;
-   tone=Mathf.Exp(Mathf.Lerp(Mathf.Log(tone),Mathf.Log(cutoff),1-Mathf.Exp(-Time.unscaledDeltaTime/.25f)));directTone.cutoffFrequency=tone;airTone.cutoffFrequency=Mathf.Max(220,tone*.55f);slapTone.cutoffFrequency=Mathf.Max(220,tone*.7f);
+   Level(Direct,estate.Set(p,outs[Direct],programme*outside));
   }
   /// The PA's level at a listener: the loudest out's volume times how near it is (the probe compares a seat with outdoors).
   internal static float Heard(){var self=Instance;if(!self||self.outs==null)return 0;return self.level.Max();}

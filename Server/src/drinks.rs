@@ -438,7 +438,7 @@ mod drinks_regression {
         let (mut r, _) = room(2);
         look(&mut r, 1, 1, Vector::ZERO);
         let now = r.tick;
-        r.ping_report(2, 281).unwrap();
+        r.ping_report(2, 281, None).unwrap();
         assert_eq!(spill_presentation(&r.players, now), now + SPILL_LEAD);
         look(&mut r, 2, 1, Vector::ZERO);
         // 140.5 ms of travel rounds up to eight ticks, plus three for delivery.
@@ -458,9 +458,9 @@ mod drinks_regression {
         let now = r.tick;
         for actor in 1..=2 { look(&mut r, actor, 1, Vector::ZERO); }
         assert_eq!(spill_presentation(&r.players, now), now + SPILL_LEAD);
-        r.ping_report(1, 120).unwrap();
+        r.ping_report(1, 120, None).unwrap();
         assert_eq!(spill_presentation(&r.players, now), now + SPILL_LEAD);
-        r.ping_report(2, 9999).unwrap();
+        r.ping_report(2, 9999, None).unwrap();
         assert_eq!(spill_presentation(&r.players, now), now + crate::ticks(0.36));
         let short = now + crate::ticks(0.12);
         r.players.get_mut(&1).unwrap().spill_cadence.observe(short);
@@ -855,12 +855,16 @@ mod drinks_regression {
         let (drink, mut seq) = (tables + 3, 0);
         let cup = r.drinks[drink].prop;
         take(&mut r, 1, &mut seq, cup);
-        let counter = r.map.point(stall.counter);
+        // The first guest stands directly over stall.counter. Looking at the
+        // point underfoot can release into their capsule or the countertop as
+        // snow changes their footing. Aim above the actual serving position.
+        let over_counter = r.map.point(stall.serve[3]) + Vector::Y * 0.45;
         for _ in 0..crate::ticks(20. / 30.) {
             seq += 1;
-            look(&mut r, 1, seq, counter);
+            look(&mut r, 1, seq, over_counter);
             r.step();
         }
+        assert_eq!(r.drinks[drink].sips, CUP_SIPS, "still full before the toss");
         r.action(1, Action::PropThrow { strength: 0., aim: None }).unwrap();
         r.step();
         let f = r.drinks[drink].flight.clone().expect("tossed full, it is in the air");

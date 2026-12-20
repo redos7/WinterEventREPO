@@ -113,6 +113,31 @@ mod replace_regression {
         assert_eq!(scales(&r, i).robots, [0, 1], "on the right pan");
     }
 
+    #[test]
+    fn a_shared_range_ball_belongs_to_the_last_hand_even_on_a_single_tick() {
+        for release in [Action::PropRelease, Action::PropThrow { strength: 0.5, aim: None }] {
+            let (mut r, i) = room_at(2, Difficulty::Hard, "range");
+            let d = def(&r, i);
+            let ball = d.props[0];
+            let PuzzleDef::Toss { targets, .. } = d.puzzle else { unreachable!() };
+            let mut seq = 5000;
+            drive(&mut r, &mut seq, &[(1, Input { yaw: 40., pitch: 40., ..Default::default() }),
+                (2, Input { yaw: -20., pitch: 40., ..Default::default() })]);
+            for actor in [1, 2] {
+                r.action(actor, Action::PropGrab { prop: ball, point: None }).unwrap();
+            }
+            r.step();
+            r.action(1, Action::PropRelease).unwrap();
+            r.action(2, release).unwrap();
+            let PuzzleState::Toss { order, .. } = &r.quest.runs[i].as_ref().unwrap().state else { unreachable!() };
+            let target = mid(&targets[order[0]], &r.map) + Vector::Y * 0.2;
+            put(&mut r, ball, target);
+            r.step();
+            let PuzzleState::Toss { by, .. } = &r.quest.runs[i].as_ref().unwrap().state else { unreachable!() };
+            assert_eq!(by, &[2]);
+        }
+    }
+
     // ------------------------------------------------------------------------------------------- the mail rush
     fn mail(r: &Room, i: usize) -> MailRun {
         match &r.quest.runs[i].as_ref().unwrap().state {
@@ -177,6 +202,30 @@ mod replace_regression {
         assert!(mail(&r, i).events.iter().any(|e| e.1 == EV_OVERFLOW));
         let _ = overflow;
         assert_eq!(r.quest.runs[i].as_ref().unwrap().mistakes, 0, "running off the belt is no mistake");
+    }
+
+    #[test]
+    fn the_last_postal_worker_can_lift_the_sack_without_their_missing_partner() {
+        for level in [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard] {
+            let (mut r, i) = room_at(2, level, "mailrush");
+            let sack = mail(&r, i).parcels.iter().find(|p| p.kind == KIND_SACK).unwrap().prop;
+            let mass = |r: &Room| r.physics.colliders[r.props[sack].collider].mass();
+            assert!((mass(&r) - 2. * level.each_carries()).abs() < 0.01);
+            r.quest_command(HOST, QuestCommand::Home { actor: 1 }).unwrap();
+            let spot = r.map.point([190., 0.3, 1.]);
+            put(&mut r, sack, spot);
+            stand_at(&mut r, 2, spot + Vector::new(-1.1, 0.7, 0.));
+            steps(&mut r, 0.6);
+            assert!((mass(&r) - level.each_carries()).abs() < 0.01);
+            let mut seq = 1000;
+            drive(&mut r, &mut seq, &[(2, Input { yaw: 90., pitch: 35., ..Default::default() })]);
+            r.action(2, Action::PropGrab { prop: sack, point: None }).unwrap();
+            let pull = Some((spot + Vector::Y * 1.1).to_array());
+            for _ in 0..crate::ticks(2.) {
+                drive(&mut r, &mut seq, &[(2, Input { yaw: 90., pitch: 20., pull, turn: Some([0., 0., 0., 1.]), ..Default::default() })]);
+            }
+            assert!(r.physics.bodies[r.props[sack].body].translation().y > spot.y + 0.4, "{level:?}");
+        }
     }
 
     #[test]
@@ -302,17 +351,17 @@ mod replace_regression {
         assert_eq!(mail(&r, i).on_pad, Some(reg), "on the pad");
         let hour = mail(&r, i).clock(r.tick).0;
         while mail(&r, i).dial != (hour + 1) % 12 {
-            r.action(1, Action::QuestPress { button: 1 }).unwrap();
+            r.action(1, Action::QuestPress { button: 1, begun: None, attempt: None }).unwrap();
         }
-        r.action(1, Action::QuestPress { button: 2 }).unwrap();
+        r.action(1, Action::QuestPress { button: 2, begun: None, attempt: None }).unwrap();
         assert!(!mail(&r, i).parcels[reg].stamped);
         assert_eq!(r.quest.runs[i].as_ref().unwrap().mistakes, 3, "the wrong hour");
-        r.action(1, Action::QuestPress { button: 0 }).unwrap();
-        r.action(1, Action::QuestPress { button: 2 }).unwrap();
+        r.action(1, Action::QuestPress { button: 0, begun: None, attempt: None }).unwrap();
+        r.action(1, Action::QuestPress { button: 2, begun: None, attempt: None }).unwrap();
         assert!(mail(&r, i).parcels[reg].stamped, "stamped with the clock's hour");
         stand_at(&mut r, 1, map.point([181., 0.9, -6.]));
         steps(&mut r, 0.2);
-        assert_eq!(r.action(1, Action::QuestPress { button: 2 }).unwrap_err(), "out_of_reach");
+        assert_eq!(r.action(1, Action::QuestPress { button: 2, begun: None, attempt: None }).unwrap_err(), "out_of_reach");
     }
 
     /// How long a person takes over each job (seconds), from what the hall asks: a letter is caught off the belt
@@ -385,9 +434,9 @@ mod replace_regression {
                         if mail(&r, i).dial == hour {
                             break;
                         }
-                        r.action(who[0], Action::QuestPress { button: 1 }).unwrap();
+                        r.action(who[0], Action::QuestPress { button: 1, begun: None, attempt: None }).unwrap();
                     }
-                    r.action(who[0], Action::QuestPress { button: 2 }).unwrap();
+                    r.action(who[0], Action::QuestPress { button: 2, begun: None, attempt: None }).unwrap();
                 }
                 let m = mail(&r, i);
                 let place = if read {
@@ -480,6 +529,34 @@ mod replace_regression {
         let lift = if k == 0 { s.s } else { -s.s };
         let step = size / 3.;
         c + Vector::new(((n % 3) as f32 - 1.) * step, lift + high, ((n / 3 % 3) as f32 - 1.) * step)
+    }
+
+    #[test]
+    fn with_the_reader_gone_the_last_player_can_balance_the_first_load() {
+        for level in [Difficulty::Normal, Difficulty::Hard] {
+            let (mut r, i) = room_at(2, level, "scales");
+            assert!(scales(&r, i).reader);
+            r.leave(1).unwrap();
+            steps(&mut r, 1.);
+            let s = scales(&r, i);
+            assert_eq!(s.public(r.tick, 2)["open"], true);
+            assert_eq!(s.public(r.tick, 2)["reader"], 0);
+            let stand = on_pan(&r, i, 1, 8, 1.);
+            stand_at(&mut r, 2, stand);
+            let rest = s.stages[0].cargo - ROBOT_KG;
+            let mask = (0..1 << s.values.len()).find(|m| {
+                s.values.iter().enumerate().filter(|(k, _)| m & (1 << k) != 0).map(|(_, w)| *w).sum::<i32>() == rest
+            }).unwrap();
+            for (k, prop) in def(&r, i).props.iter().skip(2).enumerate() {
+                if mask & (1 << k) != 0 {
+                    let at = on_pan(&r, i, 1, k, 0.35);
+                    put(&mut r, *prop, at);
+                }
+            }
+            // Allow the beam to damp out before the hold countdown starts.
+            steps(&mut r, 14.);
+            assert!(scales(&r, i).stage >= 1, "{level:?}: {:?}", scales(&r, i));
+        }
     }
 
     #[test]
