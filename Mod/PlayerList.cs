@@ -54,6 +54,7 @@ namespace StarlightCabaret
         /// Where somebody is: a quest room's title, the train, outdoors, or the hall (the world's own 15 x 15 m round the origin).
         internal static string Where(JObject row)
         {
+            if(PartyGame.Concealed((int?)row?["actor"]??0))return "";
             if(row==null)return "";string room=RoomTitle(row["wing"]);if(room!=null)return L.Open+Short(room,16)+L.Close;
             if((bool?)row["riding"]==true)return L.T("поезд");
             var at=row["position"] as JArray;if(at==null||at.Count<3)return "";

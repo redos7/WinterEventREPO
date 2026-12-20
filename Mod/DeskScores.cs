@@ -56,7 +56,9 @@ namespace StarlightCabaret
             // SnowFight.Set = {"action":"quest","command":{"do":"snow_fight","level":0..3}}, state snow.fight; players only) and the firecrackers (red/225-petards,
             // FestiveShop.PetardsAllow = festive_use kind 4 enable/disable, state festive.petards.off). Each is shown greyed on a world without it.
             DeskKit.Box("Split",root,x+8,Main+170,w-16,1,DeskKit.Line);
-            kit.Text("Fun caption",root,x+8,Main+178,w-16,11,10.5f,DeskKit.Dim).text=L.T("ЗАБАВЫ ВЕЧЕРА");
+            kit.Text("Fun caption",root,x+8,Main+179,118,11,10.5f,DeskKit.Dim).text=L.T("ЗАБАВЫ ВЕЧЕРА");
+            partyOpen=kit.Button(root,L.T("Прятки и салки"),()=>Show(Section.Party),.46f);
+            kit.Place(partyOpen,x+w-8-CabaretPauseMenu.Fit(partyOpen,kit.Type)*.46f,Main+179);
             fightLine=kit.Text("Fight line",root,x+8,Main+194,w-16,12,11,DeskKit.Ink);
             float fx=x+100;string[] levels={L.T("нет"),L.T("редко"),L.T("обычно"),L.T("часто")};
             for(int i=0;i<4;i++){int level=i;var b=kit.Button(root,levels[i],()=>SnowFight.Set(level),.44f);fx+=kit.Place(b,fx,Main+200)+10;fightButtons.Add(b);}
@@ -93,7 +95,8 @@ namespace StarlightCabaret
             scoreRows.Set(items);DeskKit.Say(scoreCaption,L.T("ОЧКИ · ")+items.Count+L.T(" игроков · «+»/«−» — поправить вручную"));
             DeskKit.Say(huntLine,!can?L.T("не поддерживается"):running?QuestRooms.HuntKind(hunt).name+L.T(" · найдено ")+((JArray)hunt["found"]).Count+L.T(" из ")+(int)hunt["count"]+" · "+Clock((int?)hunt["remaining"]??0):L.T("не идёт"));
             DeskKit.Tint(huntLine,running?DeskKit.Gold:DeskKit.Dim);
-            DeskKit.Enable(hide,can&&!running);DeskKit.Enable(huntHint,can&&running);DeskKit.Enable(huntStop,can&&running);hideCount.Visible(can&&!running);
+            DeskKit.Enable(hide,can&&!running&&!PartyBusy);DeskKit.Enable(huntHint,can&&running);DeskKit.Enable(huntStop,can&&running);hideCount.Visible(can&&!running&&!PartyBusy);
+            if(PartyBusy)DeskKit.Say(huntLine,L.T("Поиск недоступен во время игры"));
             DeskKit.Relabel(huntStop,Sure("huntstop",L.T("Стоп")));
             bool clear=host&&hunt!=null&&(bool?)defs["hunt"]?["clear"]==true;
             DeskKit.Enable(huntClear,clear);
@@ -140,6 +143,8 @@ namespace StarlightCabaret
         }
         void RefreshFun(float x,float w)
         {
+            DeskKit.Enable(partyOpen,PartySupported);
+            DeskKit.Colour(partyOpen,PartyBusy?DeskKit.Go:DeskKit.Gold);
             int? fight=(int?)NativeCabaretClient.World?["snow"]?["fight"];DeskKit.Say(fightLine,fight!=null?L.T("Снежки сбивают:"):L.T("Снежки: нет на сервере"));DeskKit.Tint(fightLine,fight!=null?DeskKit.Ink:DeskKit.Dim);
             for(int i=0;i<fightButtons.Count;i++){DeskKit.Show(fightButtons[i],fight!=null);DeskKit.Colour(fightButtons[i],fight==i?DeskKit.Gold:DeskKit.Ink);}
             var petard=NativeCabaretClient.Festive?["petards"];bool? off=(bool?)petard?["off"];

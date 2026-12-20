@@ -195,7 +195,8 @@ namespace StarlightCabaret
             // Ice is where the map says it is, for the server and for this alike.
             bool ice=grounded&&Ice!=null&&Ice(Position+Vector3.down*feet);bool wasSliding=walk.Sliding;
             walk.S[4]=Velocity.x;walk.S[5]=Velocity.z;
-            walk.Tick(keys,yaw,Crouched,sprint,grounded,ice);
+            // Keep the wire input normalized. Only the active chaser gets the server's extra pace.
+            walk.Tick(PartyGame.Boost?keys*1.08f:keys,yaw,Crouched,sprint,grounded,ice);
             if(live&&walk.Sliding&&!wasSliding)SlideBegan=true;
             // Asked to go somewhere (or on ice), the body is given just that; asked nothing, it is given nothing and its
             // Idle material's grip stops it on the ground within the step.
@@ -524,7 +525,7 @@ namespace StarlightCabaret
         }
         void Body(float h)
         {
-            if(!flyingTick){TickMove(h);HostHall.Fence(ref Position,ref Velocity,false);return;}
+            if(!flyingTick){TickMove(h);GroundFence();return;}
             Position+=Velocity*h;Position=new Vector3(Mathf.Clamp(Position.x,FlightMin.x,FlightMax.x),Mathf.Clamp(Position.y,FlightMin.y,FlightMax.y),Mathf.Clamp(Position.z,FlightMin.z,FlightMax.z));HostHall.Fence(ref Position,ref Velocity,true);
         }
         static bool After(uint a,uint b)=>(int)(a-b)>0;
@@ -586,7 +587,7 @@ namespace StarlightCabaret
         }
         void Step(Sample s)
         {
-            if(Stock2&&!s.Fly){StockStep(s);HostHall.Fence(ref Position,ref Velocity,false);return;}
+            if(Stock2&&!s.Fly){StockStep(s);GroundFence();return;}
             if(s.Fly){Crouched=false;Velocity=Vector3.ClampMagnitude(new Vector3(s.Move.x,s.Vertical,s.Move.y),1)*6;Position+=Velocity*s.Dt;Position=new Vector3(Mathf.Clamp(Position.x,FlightMin.x,FlightMax.x),Mathf.Clamp(Position.y,FlightMin.y,FlightMax.y),Mathf.Clamp(Position.z,FlightMin.z,FlightMax.z));HostHall.Fence(ref Position,ref Velocity,true);return;}
             if(s.Crouch!=Crouched)
             {
@@ -612,7 +613,18 @@ namespace StarlightCabaret
                 remaining=Vector3.ProjectOnPlane(remaining*(1-Mathf.Min(1,allowed/distance)),hit.normal);
                 Velocity=Vector3.ProjectOnPlane(Velocity,hit.normal);
             }
+            GroundFence();
+        }
+        void GroundFence()
+        {
             HostHall.Fence(ref Position,ref Velocity,false);
+            if(!PartyGame.AtPond)return;
+            var origin=CabaretPlugin.Origin;
+            var bounds=PartyGame.Pond;
+            float x=Mathf.Clamp(Position.x,origin.x+bounds.xMin,origin.x+bounds.xMax);
+            float z=Mathf.Clamp(Position.z,origin.z+bounds.yMin,origin.z+bounds.yMax);
+            if(x!=Position.x){Position.x=x;Velocity.x=0;}
+            if(z!=Position.z){Position.z=z;Velocity.z=0;}
         }
         internal void Advance(uint seq,Vector2 move,float dt,bool jump,bool crouch,bool sprint,bool fly=false,float vertical=0,Vector2 keys=default,float yaw=0)
         {

@@ -425,6 +425,11 @@ fn default_fireworks_seconds() -> u8 { 16 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case", deny_unknown_fields)]
 pub enum QuestCommand {
+    PartyOpen { mode: String, seconds: u32 },
+    PartyJoin { join: bool },
+    PartyStart { actors: Vec<i32> },
+    PartyCatch { target: i32 },
+    PartyStop,
     /// Put a player in a team (1..=8) or take them out (0).
     Assign { actor: i32, team: u8 },
     /// (2.30) The host walks into a quest room to look in on it, and back (host_visit.rs). A quest command rather
@@ -838,6 +843,7 @@ pub(crate) struct Quest {
     seed: u64,
     scores: BTreeMap<i32, Score>,
     // Matches are live only. The points they earn survive a restart with the evening.
+    party: party::Party,
     hunt: Option<Hunt>,
     hunt_round: u32,
     board: bool,
@@ -1107,6 +1113,11 @@ impl Room {
         }
     }
     pub fn quest_command(&mut self, actor: i32, command: QuestCommand) -> Result<()> {
+        match command {
+            QuestCommand::PartyJoin { join } => return self.party_join(actor, join),
+            QuestCommand::PartyCatch { target } => return self.party_catch(actor, target),
+            _ => {}
+        }
         if let QuestCommand::Ping { ms, loss } = command {
             return self.ping_report(actor, ms, loss);
         }
@@ -1120,7 +1131,28 @@ impl Room {
             return Err("host_required".into());
         }
         let team_ok = |t: u8| (1..=MAX_TEAMS as u8).contains(&t);
+        if self.quest.party.running() {
+            let conflict = match &command {
+                QuestCommand::Hunt { .. } => true,
+                QuestCommand::Deal { .. } | QuestCommand::Gather => self.quest.party.phase() != "signup",
+                QuestCommand::Home { actor } => self.quest.party.active(*actor),
+                QuestCommand::Start { team, .. } | QuestCommand::Send { team, .. } =>
+                    self.quest.members(*team).iter().any(|a| self.quest.party.active(*a)),
+                _ => false,
+            };
+            if conflict { return Err("party_running".into()); }
+        }
         match command {
+            QuestCommand::PartyJoin { .. } | QuestCommand::PartyCatch { .. } => unreachable!("handled above"),
+            QuestCommand::PartyOpen { mode, seconds } => {
+                self.quest_def()?;
+                if self.quest.hunt.as_ref().is_some_and(|h| h.over == 0) {
+                    return Err("hunt_running".into());
+                }
+                self.quest.party.open(&mode, seconds, self.tick)?;
+            }
+            QuestCommand::PartyStart { actors } => self.party_start(actors)?,
+            QuestCommand::PartyStop => self.quest.party.stop(),
             QuestCommand::Visit { room } => return self.role_visit(actor, &room),
             QuestCommand::Back => return self.role_back(actor),
             QuestCommand::Assign { actor: who, team } => {
@@ -2881,6 +2913,7 @@ impl Room {
         let zone = |z: &Zone| json!({"min":point(&z.min),"max":point(&z.max)});
         json!({
             "goal": QUEST_GOAL,
+            "party": true,
             "hunt": {"clear": true, "spots": quest.hunt.len(), "kinds": HUNT_KINDS, "points": HUNT_POINTS, "room_points": ROOM_BASE, "reach": HUNT_REACH},
             // What a solved room pays each member at each level, and what a mistake costs on hard.
             // `room_points`: the least a solved room pays at each level (quest_score.rs has the bonuses).
@@ -3100,6 +3133,7 @@ impl Room {
         let records = |all: &BTreeMap<String, RoomRecord>| all.iter().map(|(room, r)| (room.clone(), r.public())).collect::<serde_json::Map<_, _>>();
         // `minutes` is the clock face older clients draw; `solved` of `goal` is the evening's real count.
         json!({"minutes":self.quest_clock(),"solved":self.quest.solved,"goal":self.quest.goal,"goal_suggested":goal_suggested((1..=MAX_TEAMS as u8).filter(|t| !self.quest.members(*t).is_empty()).count()),
+        "party": self.quest.party.snapshot(),
         "records":records(&self.quest.records),"alltime":records(&self.quest.alltime),"struck":self.quest.struck,"difficulty":self.quest.difficulty.name(),"teams":teams,"rooms":rooms,"results":results,"result_offset":self.quest.result_offset,"scores":scores,"hunt":hunt,"board":self.quest.board,"coin":self.quest.coin.as_ref().map_or(Value::Null,|c|json!({"round":c.round,"at":c.at.to_array().map(|x|round(x,1e3))})),"coin_taken":{"round":self.quest.coin_taken.0,"actor":self.quest.coin_taken.1}})
     }
 }

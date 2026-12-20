@@ -1,0 +1,70 @@
+= Наведите прицел на игрока в пределах 4 м
+> Aim at a player within 4 m
+= Вы записаны
+> You're signed up
+= Открыта запись
+> Signups open
+= [P] Отказаться от участия
+> [P] Withdraw
+= [P] Присоединиться к игре
+> [P] Join the game
+= Победа!
+> Victory!
+= Игра окончена
+> Game over
+= Звезда в конце матча у {0}
+> {0} finished with the star
+= Искатели нашли всех
+> The seekers found everyone
+= Остались незамеченными · {0}
+> Still hidden · {0}
+= Все игроки заморожены
+> All runners are frozen
+= Побеждают убегающие
+> The runners win
+=  · Раунд {0}/3
+>  · Round {0}/3
+= Вы ищете
+> You're seeking
+= Прячьтесь!
+> Hide!
+= Вас ещё не нашли
+> You're still hidden
+=  · Осталось найти {0}
+>  · Left to find {0}
+= Подождите, пока все спрячутся
+> Wait for everyone to hide
+= Укройтесь в усадьбе до начала поиска
+> Find a hiding spot on the estate
+= [{0}] Поймать в пределах 4 м
+> [{0}] Catch a hider within 4 m
+= Вас выдаёт звон колокольчиков!
+> Your bells are giving you away!
+= Следы на снегу могут вас выдать
+> Watch your tracks in the snow
+=  · Заморожено {0}/{1}
+>  · Frozen {0}/{1}
+= Вы водите
+> You're It
+= Вы заморожены
+> You're frozen
+= У вас защита
+> You're protected
+= Убегайте!
+> Run!
+= Вы проиграли раунд. Приготовьтесь!
+> You lost the round. Get ready!
+= +2 очка · Звезда осталась у {0}
+> +2 points · {0} finished with the star
+= Оставайтесь внутри огней у пруда
+> Stay inside the lights around the pond
+= Коснитесь игрока, чтобы передать звезду
+> Touch a player to pass the star
+= Не дайте водящему передать вам звезду
+> Dodge the player with the star
+= Коснитесь всех, чтобы заморозить их
+> Touch every runner to freeze them
+= Вас разморозит касание товарища
+> A teammate can touch you to thaw you
+= Касайтесь замороженных, чтобы спасти их
+> Touch frozen teammates to thaw them
