@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.2
+
+- Hosts can run Hide & Seek on the estate or choose Classic Tag or Freeze Tag at the pond. Guests press **P** to join. The stage scoreboard and score history include game points.
+- Ведущий может запустить прятки в усадьбе, классические салки или заморозки у пруда. Гости записываются клавишей **P**. Очки за игры видны на экране сцены и в истории начислений.
+
 ## 2.34.1
 
 - The Aurora Loom needle accounts for connection delay. Late updates no longer pull it backwards.

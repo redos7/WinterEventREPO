@@ -1337,6 +1337,11 @@ impl Room {
     pub fn leave(&mut self, actor: i32) -> Result<()> {
         self.festive_leave(actor);
         let p = self.players.remove(&actor).ok_or("not_joined")?;
+        self.quest.party.leave(actor);
+        if p.role.kind == StageRole::Host && self.quest.party.phase() == "signup"
+            && !self.players.values().any(|guest| guest.role.kind == StageRole::Host) {
+            self.quest.party.stop();
+        }
         if self.broadcast == actor { self.broadcast = 0; }
         if self.microphone_owner == actor { self.microphone_owner = 0; }
         if self.dj_track.as_ref().is_some_and(|t| t.actor == actor) { self.dj_track = None; }
@@ -1348,6 +1353,7 @@ impl Room {
         // completes its circuit for the people watching from the platform.
         let night = &mut self.activities.night;
         if self.players.is_empty() {
+            self.quest.party.stop();
             night.trip = None;
             night.route = NightRoute::Loop;
         } else if !night.route.empty() && night.seats == [0; 2] && night.trip.zip(self.map.midnight_track()).is_some_and(|(start, track)| {
@@ -1437,6 +1443,10 @@ impl Room {
         if p.role.flying && !matches!(action,Action::FestiveUse { mode: Some(FestiveMode::Stow), .. }|Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::RoleGoto{..}|Action::RoleFollow{..}|Action::Quest{..}|Action::Screen{..}|Action::Expression{..}|Action::Costume{..}|Action::Colors{..}) {return Err("land_before_interaction".into());}
         if self.visit_refuses(actor, &action) {
             return Err("visiting".into());
+        }
+        if self.quest.party.active(actor) && (matches!(action, Action::Board { .. } | Action::Sit { .. })
+            || matches!(&action, Action::Property { key, .. } if key.starts_with("StarlightCabaret.skyRide.") || key.starts_with("StarlightCabaret.nightRide."))) {
+            return Err("party_ineligible".into());
         }
         if let Action::Property {key,expected,value} = &action {
             if let Some(k) = key.strip_prefix("StarlightCabaret.skyRide.") {
@@ -1741,6 +1751,7 @@ impl Room {
             // while walking). Not in the air, sliding, on ice, seated, riding, flying, down, about to jump, or
             // brushing anything (a wall, a step, another player).
             let stride = p.commands.merge_candidate().and_then(|m| {
+                if self.quest.party.blocked(*actor) { return None; }
                 let body = &self.physics.bodies[p.body];
                 let (v, at) = (body.linvel(), body.translation());
                 let flat = Vector::new(v.x, 0., v.z);
@@ -1768,6 +1779,7 @@ impl Room {
                 let mut motor = p.motor.clone();
                 let (sin, cos) = m.yaw.to_radians().sin_cos();
                 let keys = [m.direction[0] * cos - m.direction[1] * sin, m.direction[0] * sin + m.direction[1] * cos];
+                let keys = if self.quest.party.boost(*actor) { keys.map(|v| v * 1.08) } else { keys };
                 motor.state[4] = v.x;
                 motor.state[5] = v.z;
                 motor.advance(crate::motor::Drive { keys, yaw: m.yaw, crouch: p.crouched, sprint: m.sprint, grounded: true, ice: false }, dt);
@@ -1824,6 +1836,21 @@ impl Room {
                 if p.commands.real {
                     p.input_tick = self.tick;
                 }
+            }
+            // Keep consuming numbered commands, including yaw, while frozen. Never queue a jump for the thaw.
+            if self.quest.party.blocked(*actor) {
+                if let Some(input) = p.input.as_mut() {
+                    input.direction = [0.; 2];
+                    input.sprint = false;
+                    input.crouch = p.crouched;
+                }
+                p.motor = Default::default();
+                p.jump_pending = false;
+                p.jump_buffer = 0.;
+                p.tumble_pending = false;
+                p.knocked = None;
+                let body = &mut self.physics.bodies[p.body];
+                body.set_linvel(Vector::Y * body.linvel().y.min(0.), true);
             }
         }
         // Sample before actions inside the step can drop a hold (timeout, tumble, seat or warp).
@@ -2178,6 +2205,7 @@ impl Room {
             // The client sends where it wants to go in the world; the motor wants the keys.
             let (sin, cos) = yaw.to_radians().sin_cos();
             let keys = [direction[0] * cos - direction[1] * sin, direction[0] * sin + direction[1] * cos];
+            let keys = if self.quest.party.boost(*actor) { keys.map(|v| v * 1.08) } else { keys };
             let velocity = self.physics.bodies[p.body].linvel();
             let at = self.physics.bodies[p.body].translation();
             let ice = p.grounded && self.map.icy(at.x, at.y - p.half(), at.z);
@@ -2330,8 +2358,12 @@ impl Room {
                     let half = p.half();
                     // On foot, not thrown down, not on the express, and nothing that moves (a player, a prop, a
                     // carriage, the gate) anywhere near: the legs' pace (foot_stride).
-                    let mut clamped = false;
-                    if !fast && p.tumble.is_none() && p.deck.is_none() && p.deck_carry == Vector::ZERO {
+                    let mut clamped = self.quest.party.blocked(*actor);
+                    if clamped {
+                        kept.x = before.x;
+                        kept.z = before.z;
+                    }
+                    if !clamped && !fast && p.tumble.is_none() && p.deck.is_none() && p.deck_carry == Vector::ZERO {
                         let v = self.physics.bodies[p.body].linvel();
                         let pace = paces.iter().find(|(a, _)| a == actor).map_or(0., |(_, pace)| *pace);
                         let (foot, over) = foot_stride(before, after, Vector::new(v.x, 0., v.z).length().max(pace));
@@ -2444,6 +2476,19 @@ impl Room {
             let bounds = wing.map_or(self.map.bounds, |(quest, _)| quest.bounds);
             pos.x = pos.x.clamp(origin[0] + bounds[0] + 0.3, origin[0] + bounds[2] - 0.3);
             pos.z = pos.z.clamp(origin[2] + bounds[1] + 0.3, origin[2] + bounds[3] - 0.3);
+            if self.quest.party.pond() && self.quest.party.active(*actor) && wing.is_none() {
+                let [left, near, right, far] = POND_BOUNDS;
+                let x = pos.x.clamp(origin[0] + left, origin[0] + right);
+                let z = pos.z.clamp(origin[2] + near, origin[2] + far);
+                if x != pos.x || z != pos.z {
+                    let mut v = rb.linvel();
+                    if x != pos.x { v.x = 0.; }
+                    if z != pos.z { v.z = 0.; }
+                    rb.set_linvel(v, true);
+                    pos.x = x;
+                    pos.z = z;
+                }
+            }
             if let Some(seat) = p.seat {
                 pos = self.map.point(self.map.seats[seat].position) + Vector::Y * 1.4;
             }
@@ -2454,6 +2499,7 @@ impl Room {
             }
         }
         self.stage_fence_step();
+        self.party_step();
         self.step_stall_cat();
         self.festive_step(); // Check the final corrected positions, including seated bodies.
         self.fire_step();
@@ -3552,6 +3598,7 @@ include!("motion.rs");
 include!("parity.rs");
 include!("tidy.rs");
 include!("quest.rs");
+include!("party_world.rs");
 include!("screen_video.rs");
 include!("host_visit.rs");
 include!("karaoke.rs");

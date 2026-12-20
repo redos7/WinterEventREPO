@@ -224,6 +224,7 @@ namespace StarlightCabaret
             if(controlled!=pc.rb){controlled=pc.rb;bodyOffset=pc.col?pc.col.bounds.center-pc.rb.position:Vector3.up*.4f;controlled.isKinematic=true;controlled.interpolation=RigidbodyInterpolation.None;if(pc.col is CapsuleCollider capsule){standColliderHeight=capsule.height;standColliderCenter=capsule.center;}else if(pc.col is BoxCollider box){standColliderSize=box.size;standColliderCenter=box.center;}}
             bool accepting=(Application.isFocused&&Cursor.lockState==CursorLockMode.Locked&&!Cursor.visible)||UnattendedInput;
             StageRoles.Keys(accepting);Karaoke.Keys(accepting);
+            if(PartyGame.Blocked){accepting=false;jumpPackets=0;tumblePackets=0;}
             bool flying=StageRoles.Flying;
             float vertical=flying&&accepting?((Input.GetKey(KeyCode.Space)?1:0)-(Input.GetKey(KeyCode.LeftControl)?1:0)):0;
             bool jumped=!flying&&accepting&&!DjDeck.KeysActive&&SemiFunc.InputDown(InputKey.Jump);// (At the DJ desk the space bar is play/pause, not a jump.) (A jump goes out in the frame it is pressed, not at the next tick: the server leaves the ground that much sooner after the picture does.)
@@ -254,7 +255,7 @@ namespace StarlightCabaret
             prediction.Ticked=predictionSupported&&prediction.Stock2&&Implements("tick_input");
             prediction.Decks=prediction.Ticked&&Implements("deck");prediction.Low=prediction.Ticked&&Implements("crawl");
             prediction.CrawlHop=prediction.Low&&PlayerFor(client.LocalPlayer.ActorNumber)?["crawl_impulse"]!=null;
-            if(predictionSupported&&!predictionFrozen)prediction.Advance(inputSequence,inputMove,Time.unscaledDeltaTime,jumped,inputCrouch,inputSprint,flying,vertical,movement,yaw);
+            if(predictionSupported&&!predictionFrozen&&!PartyGame.Blocked)prediction.Advance(inputSequence,inputMove,Time.unscaledDeltaTime,jumped,inputCrouch,inputSprint,flying,vertical,movement,yaw);
             else if(predictionSupported)prediction.Pace(inputMove,Time.unscaledDeltaTime,jumped,inputCrouch,inputSprint,flying,vertical,movement,yaw);
             if(prediction.Stock2)
             {
@@ -554,7 +555,9 @@ namespace StarlightCabaret
             {
                 // Legacy cup splashes use the most recent input to aim. Other actions
                 // keep their original order with any grab or release already queued.
-                if((string)payload["value"]?["action"]=="drink_splash")handEdge=true;
+                // Send the current frame's view before the server checks a seeker's aim.
+                if((string)payload["value"]?["action"]=="drink_splash" ||
+                    (string)payload["value"]?["command"]?["do"]=="party_catch")handEdge=true;
                 if(handEdge||frameActions.Count!=0){frameActions.Add(payload);return;}
             }
             Transmit(payload,true);
@@ -891,6 +894,7 @@ namespace StarlightCabaret
                     NativeProps.OwnerFrame(tick,(uint)own["ack"],own["hand_prop"]);lastMotorTick=tick;ObserveSweep(tick);predictionFrozen=own["seat"].Type!=JTokenType.Null||(bool?)own["riding"]==true||ownTumbling;
                     float[] deck=null;if(motor.Length==NativeMotionPrediction.Wire+10){deck=motor.Skip(NativeMotionPrediction.Wire+2).ToArray();motor=motor.Take(NativeMotionPrediction.Wire+2).ToArray();}
                     else if(own["deck"] is JArray d&&d.Count==8){deck=d.ToObject<float[]>();if(deck.Any(x=>float.IsNaN(x)||float.IsInfinity(x)))deck=null;}
+                    predictionFrozen|=PartyGame.Blocked;
                     prediction.Authoritative(client.LocalPlayer.ActorNumber,pos,vel,(bool)own["crouched"],(ushort)((uint)own["ack"]&0xffff),predictionFrozen,tick,motor,deck,(bool?)own["launch"]??true);
                 }catch(Exception e){Debug.LogWarning("[Native Cabaret] Invalid motor frame: "+e.GetType().Name);}return;
             }

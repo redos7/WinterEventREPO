@@ -1,0 +1,128 @@
+= Прятки и салки
+> Hide & Seek and Tag
+= Прятки
+> Hide & Seek
+= Салки
+> Tag
+= Классические
+> Classic
+= Заморозки
+> Freeze Tag
+= Открыть запись
+> Open signups
+= закрыть запись или остановить игру
+> close signups or stop the game
+= Нет свободных гостей
+> No guests available
+= Выбрать всех
+> Select all
+= Только записавшиеся
+> Volunteers only
+= Время раунда × 3
+> Round time × 3
+= Время игры
+> Game time
+= Игры недоступны на этом сервере
+> Games are unavailable on this server
+= {0} · итоги
+> {0} · results
+= Выберите игру
+> Choose a game
+= Запись открыта
+> Signups open
+= Первые 30 секунд на укрытие
+> 30 seconds to hide at the start
+= Гости записываются клавишей P
+> Guests press P to sign up
+= Приготовьтесь
+> Get ready
+= Гости прячутся
+> Guests are hiding
+= Раунд {0} из 3
+> Round {0} of 3
+= Идёт поиск
+> Seeking
+= Идут заморозки
+> Freeze Tag in progress
+= Усадьба · 3–30 игроков
+> Estate · 3–30 players
+= Пруд · 3–16 игроков
+> Pond · 3–16 players
+= Пруд · 3–30 игроков
+> Pond · 3–30 players
+= Наведитесь на гостя до 4 м и нажмите {0}.
+> Aim at a guest within 4 m and press {0}.
+= Коснитесь игрока, чтобы передать звезду.
+> Touch another player to pass the star.
+= Водящий замораживает касанием.
+> Chasers freeze players on contact.
+= Пойманные тоже начинают искать.
+> Caught players become seekers.
+= У кого звезда в конце, тот проиграл.
+> Whoever ends with the star loses.
+= Коснитесь товарища, чтобы отогреть его.
+> Touch a teammate to thaw them.
+= За раунд без звезды на финише +2 очка
+> +2 points per round ending without the star
+= Каждому победителю +5 очков
+> +5 points for each winner
+= Сначала завершите поиск предметов
+> Finish the scavenger hunt first
+= После записи можно изменить состав.
+> You can edit the roster after signups open.
+= Очки попадут на табло вечера.
+> Points go on the evening scoreboard.
+= Нужно хотя бы три игрока
+> At least three players needed
+= Оставьте не больше {0} игроков
+> Select at most {0} players
+= Нажмите имя, чтобы изменить состав.
+> Click a name to edit the roster.
+= В игре
+> Playing
+= Вне игры
+> Sitting out
+= Победа
+> Victory
+= Водящий
+> Chaser
+= Во льду
+> Frozen
+= Прячется
+> Hiding
+= Убегает
+> Running
+= Выбрано {0} из {1}
+> Selected {0} of {1}
+= Участники · {0}
+> Players · {0}
+= Свободные гости · {0}
+> Available guests · {0}
+= Победителей · {0}
+> Winners · {0}
+= Только гости пешком вне поезда и квест-комнат.
+> Only guests on foot, outside trains and quest rooms.
+= Осталось найти · {0}
+> Left to find · {0}
+= Во льду · {0}
+> Frozen · {0}
+= Звезда в конце раунда у {0}
+> Last round ended with the star on {0}
+= Сначала завершите прятки или салки
+> Finish Hide & Seek or Tag first
+= Проверьте длительность раунда
+> Check the round duration
+= Запись на игру закрыта
+> Signups are closed
+= Проверьте число участников и свободные места
+> Check the player count and open slots
+= Для игры нужно быть на ногах в усадьбе
+> Players must be on foot in the estate
+= Сейчас нельзя ловить этого игрока
+> You cannot catch this player right now
+= Подойдите ближе и посмотрите на игрока
+> Move closer and look at the player
+= Поиск недоступен во время игры
+> Hunt unavailable during the game
+= Игры
+> Games

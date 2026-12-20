@@ -29,6 +29,7 @@ namespace StarlightCabaret
                 if(!(NativeCabaretClient.World?["players"] is JArray players))return;
                 foreach(var player in players){
                     int id=(int)player["actor"];
+                    if(PartyGame.Concealed(id))continue;
                     var rig=id==CabaretNetwork.Actor?LocalRig(me):NativeCabaretClient.FindGuest(id);
                     MarkGuest(id,(string)player["name"],rig);
                 }

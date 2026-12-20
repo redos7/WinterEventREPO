@@ -205,6 +205,44 @@ hide it by itself, by the client writing it out only on the reader's side (the
 telegraph's code, the photolab's called sign) or on the gallery's deck (the
 floor's path, the library's catalogue).
 
+## Hide & Seek and Tag
+
+Open **Host → Points → Hide & Seek and Tag**. Choose the game and duration, then open signups.
+Guests on foot in the estate press **P** to join or withdraw. The host can change the list before
+starting. Only the selected players move to the starting area. A scavenger hunt and a game cannot
+run together. Guests outside the roster can keep playing in the estate and quest rooms.
+
+| Game | Guests | Default | How to win |
+| --- | --- | --- | --- |
+| Hide & Seek | 3–30 | 4 min including 30 s to hide | Stay hidden until time runs out, or find everyone as an original seeker. Winners earn 5 points each. |
+| Classic Tag | 3–16 | 3 rounds of 60 s | Pass the star by touch. Each player without the star at the bell earns 2 points. Fewest losses wins the match. |
+| Freeze Tag | 3–30 | 2 min | Freeze every runner, or keep at least one runner free. Everyone on the winning side earns 5 points. |
+
+Hide & Seek starts in the hall. One seeker per eight players waits behind a dark screen.
+Look at a hider within 4 m and press the interaction key to recruit them as a seeker.
+Players can use footprints as clues. Hiders give off bell sounds in the final 30 seconds.
+
+Both Tag variants use the lights around the pond as a boundary. Chasers move 8% faster.
+The server checks distance and visibility for every touch. In Classic, the previous chaser is
+protected for 3 seconds. In Freeze Tag, touch a teammate who has been frozen for at least a
+second to free them. They get 3 seconds of protection.
+
+Servers advertise `quest_defs.party`. The existing `quest` action carries these commands.
+
+| Sender | Command |
+| --- | --- |
+| Host | `{"do":"party_open","mode":"hide","seconds":240}` |
+| Guest | `{"do":"party_join","join":true}` |
+| Host | `{"do":"party_start","actors":[1,2,3]}` |
+| Seeker | `{"do":"party_catch","target":2}` |
+| Host | `{"do":"party_stop"}` |
+
+Modes are `hide` (120–360 s), `tag` (30–120 s per round) and `freeze` (60–240 s).
+Zero selects the default. The server publishes `quest.party` with participant IDs, roles,
+protection, the current phase, its absolute end tick and results. A stop cancels the current
+round and retains points from completed rounds. Live roles expire on restart. Points persist
+in the evening scores with ledger kind `party` and the mode in `detail`.
+
 ## The hunt and the scores
 
 Between rooms the host can hide things around the estate: `{"do":"hunt","count":1..8}`
