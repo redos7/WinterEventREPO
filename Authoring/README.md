@@ -160,6 +160,189 @@ For a visual check, watch from the north campfire, the east snowmen, the grotto 
 The interactive globe and game effects use the same recording bank. See
 [the recording notes](Foley/README.md) for provenance, retuning and verification.
 
+### Undertide
+
+The middle green panel on the inner wall of each pipe gallery leads onto
+the same bridge. From its compass, walk south through the clock to the
+inverted parlour or west down the slope to the lighthouse. The other two
+arms return to the stairs. The boiler valves and orrery stay independent.
+
+`routes.py` cuts the two openings. `undertide.py` and `tide_clock.py` build
+the rooms, their supports and the beacon. The wall paintings and orbiting
+lights in `Mod/Undertide.cs` have no collision. Their motion reveals the
+actual floor and room behind each wall. Keep `Places.RecoveryHeight` in
+sync with the incline and lighthouse if either floor moves.
+
+Run these from the repository root. Use the incremental export so the
+hand-authored fire sources and their prop indices stay in the map.
+
+```sh
+python3 Authoring/paint_routes.py
+python3 Server/export_map.py . --props-only
+python3 Authoring/verify_routes.py
+python3 Authoring/verify_ground.py
+python3 Authoring/verify_overlap.py
+cargo test --release --manifest-path Server/Cargo.toml --test hidden_routes
+```
+
+Use the rebuilt client and `Server/data/cabaret.json` together. The tests
+walk both routes from the snow and back, check the walls and guardrails,
+and fail on a warp or discontinuity.
+
+### Moon door
+
+Go around the west side of the lineman’s lodge. The frame stands in a grove
+at estate coordinates `(-42.25, -0.31, 24.35)`, facing south. Both sides of
+the frame and the visitor stay at full size. The opening measures 1.9 × 2.6 m.
+The posts and lintel are solid from either side. Walk through from the north
+to stay outside, or approach from the south to enter the library.
+
+`pocket_room.py` builds the frame, room and flock in the frame’s coordinates.
+The off-axis camera draws the study through the opening. During a crossing,
+the cameras clip the visitor at the sill. The main camera draws the room
+directly when its four corner rays fit within the opening. Every position
+uses ordinary world metres. Crossing changes the visitor’s collision group
+and visible geometry while preserving their position and velocity.
+
+Keep `MoonDoor.Local` in `Mod/PocketLibrary.cs`, the fixtures in
+`Server/export_map.py` and the packed snow in `snow_grounds.py` aligned.
+The two spruces on the approach are in `Mod/Grounds/layout.json`. Keep
+tree trunks clear of the floor plan including the snow behind the frame.
+
+The upper room measures 7.5 × 7.9 m. The side aisles pass between the
+spiral and the furniture. `moon_desk.py` builds the writing set, `moon_tree.py`
+builds the fir and presents, and `moon_furnishings.py` builds the seating,
+instruments, clock and drapery. The desk lamp moves with the writing set.
+The planets rotate about the sun on the atlas. The clock shows each
+visitor’s local time, with its pendulum driven by the game clock.
+
+The `study` texture page gives the furnishings and instruments their own
+3072 × 3072 atlas. The library walls, furniture and upper spiral cast
+shadows across the three pages. `library_finishes.hpp` contains the
+patterns for the carpet, clock, marbled crescent, atlas and archive tiles.
+They use coordinates in metres, so moving the desk, clock or carpet may
+require moving the corresponding pattern. The sideways room transforms
+the atlas back into desk coordinates before shading.
+
+`Mod/LibraryLight.cs` draws the lamp halos, shafts, glints, steam and
+particles in a shared transparent mesh. It uses the door camera for a
+view through the opening and the main camera for a direct view. Two
+point lights illuminate moving players and props in direct views. Keep
+their objects inactive between renders so opening the venue cannot
+enable them in the snowfield. Adjust the effect locations alongside
+the corresponding props in the authoring scripts.
+
+### The Star Tide
+
+Walk towards the brass rail on the carpet and look up as the vault opens.
+The reveal is local to each visitor. It stays open for the rest of the
+visit, including a trip to the archive, and resets on exit.
+
+`Mod/StarTide.cs` drives both halves of the vault and two counter-rotating
+galleries. `moon_sky.py` builds one gallery bay, repeated twelve times per
+level, the star field and the eclipse. The whale from `moon_whale.py`
+swims along its local +Z axis. The mesh retains a copy of its resting
+vertices for the tail and flipper strokes.
+
+### Archive of Lost Tides
+
+Follow the three luminous arrows on the left of the carpet to the gap in
+the railing. The first tread is 1.03 m left of the centreline and 3.8 m
+from the sill. Two turns of the spiral descend 6.48 m into a 12 × 12 m
+library. Four aisles lead to the ship, gramophone, hourglass and reading
+octopus. Return by the same stairs. There is no change of coordinates.
+
+`moon_stairs.py` draws the treads, rails, ceiling and planetary core.
+`moon_archive.py` builds the shelves and exhibits. The bake also writes
+`Server/data/library_stairs.json`. Each row contains the centre, full
+dimensions, yaw and pitch of a box in the door frame. The pitch carries
+local +Z down the slope and yaw turns it about Y. Each spiral has 48 steps
+on 72 overlapping sloped surfaces. The server and client use the same boxes
+for these ramps, railings, floors, walls, and the 12 lower furnishings.
+
+`Mod/LibraryStairs.cs` swaps out the section of snow crossing the stair
+opening while the local visitor is inside. The server assigns the grove
+and library to separate collision groups. Walking under the entrance
+or beyond the surface boundary on the lower floor keeps the visitor inside.
+
+The staircases and the lower archive also have individual lightmaps.
+`paint_routes.py` transforms the neighbouring meshes into each room's
+coordinates and passes them to the baker as shadow casters. These faces
+participate in the lighting calculation without occupying space on another
+texture page. Moving parts stay out of the static shadows. The lamps use
+seven visibility samples over each light source to soften shadow edges.
+Keep the stair and furniture positions in sync when rebaking.
+
+### The Clockwork Abyss
+
+The blue spiral starts near the ship at door coordinates
+`(-0.954, -6.48, 6.92)`. It descends 6 m to the first numbered landing.
+Thirteen straight flights take you 3 m deeper apiece. The numbers on the
+landings measure depth below the archive. The branches at 12 and 27 lead
+to the sideways study and the clock. At 45, a ring of bridges connects
+eight floating islands. Their decks sit 51.48 m below the study upstairs.
+
+`moon_descent.py` supplies the layout, treads and rails. The lights and
+furniture of the sideways study turn together in `moon_paradox.py`.
+`moon_abyss.py` makes the inverted stacks, sky and rotating books.
+`moon_inversion.py` builds the village and its walkways. The main camera
+sees all the way down through real openings. `Mod/MoonAbyss.cs` moves
+the books, whirlpool and clockwork independently of the walkable geometry.
+
+### Walking on the wall and ceiling
+
+On the 12 m side branch, follow the gold arrows at the south edge of
+the jetty. The red carpet curves onto the wall. At 45 m, walk across
+the first island and follow the blue arrows straight ahead. At the end
+of the half-loop the snow under the houses becomes the walking surface.
+You can walk the upper circuit and return by the same curve.
+
+`moon_paradox.wall_walk` and `moon_inversion.half_loop` place a collision
+slab every 4.5 degrees. The two turns have radii 2.34 m and 3.813 m.
+In coordinates relative to the well lip, the axes pass through
+`(14.1, -9.66, -6.9)` and `(0, -41.187, -14.8)` along X. Keep these
+values in sync with `Server/src/library_gravity.rs` and
+`Mod/LibraryGravity.cs`. Local up points toward the axis. Jumps in the
+study are limited to 5.5 m/s to keep the body clear of the bend’s centre.
+
+The host and client predict in the visitor’s local walking frame. Each
+snapshot carries a world centre, world velocity and local look angles.
+The camera and interpolated guest models derive their rotation from
+the same radial direction. Offline, `Mod/StockLibraryGravity.cs` rotates
+the controller’s impulse and gravity only on the affected rigidbody.
+
+`Mod/LibraryAcoustics.cs` interpolates seven reverb settings at the
+local listener. Clock, page, bell and glass sounds use the effects bus.
+The zone and emitters turn off when the listener leaves.
+
+The door bake also generates `Server/tests/data/library_abyss_path.json`
+with foot positions in door coordinates. The host test follows those
+points and reverses the route using ordinary player commands. The art
+checks probe the route for floor support and head clearance. Rebuild
+both the client and host when changing the shared floor data.
+
+When the exit is visible, the sky above the cornice has its own horizontal
+aperture so you can still see the trestle and winter sky through the door.
+This lens and the exterior doorway lens share layer 29. They run at
+different times and share the main camera’s eye position.
+
+`Server/src/doorway.rs` locates the opening from the lintel and records
+which players crossed it.
+Both the client and the server also embed `Server/data/library.json` at
+build time. Each row gives the left, front, right and rear edges of an upper
+furniture group in metres from the threshold. Rebuild both programs after
+changing either file. Ship the map, world, adapter and client together so predicted
+crossings can be replayed from the same state the server acknowledged.
+
+```sh
+python3 Authoring/paint_routes.py --moon-door
+python3 Authoring/verify_village.py
+python3 Server/export_map.py . --props-only
+python3 Authoring/snow_grounds.py
+python3 Server/export_map.py . --props-only
+cargo test --release --manifest-path Server/Cargo.toml --test hidden_routes
+```
+
 ### Aurora Bells
 
 `bell_score.py` supplies the casting pitches, six-note phrase and listening

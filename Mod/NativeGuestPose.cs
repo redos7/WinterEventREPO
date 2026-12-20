@@ -9,6 +9,9 @@ namespace StarlightCabaret
     {
         readonly List<(int actor, Vector3 point, bool held)> targets = new();
 
+        static Vector3 LocalEye(PlayerAvatar avatar, Transform view) => MoonDoorPlayers.Walking(avatar)
+            ? MoonDoor.EyeAt(avatar.transform.position, view.position) : view.position;
+
         internal void Begin(int actor, PlayerAvatar avatar)
         {
             targets.Clear();
@@ -19,7 +22,7 @@ namespace StarlightCabaret
             if (NativeVoicePresentation.LocalLevel > .005f && avatar.localCamera)
             {
                 var view = avatar.localCamera.GetOverrideTransform();
-                if (view) targets.Add((actor, view.position, false));
+                if (view) targets.Add((actor, LocalEye(avatar, view), false));
             }
         }
 
@@ -55,7 +58,7 @@ namespace StarlightCabaret
             if (!avatar || !avatar.localCamera || !avatar.playerAvatarVisuals) return;
             var eyes = avatar.playerAvatarVisuals.playerEyes;
             var view = avatar.localCamera.GetOverrideTransform();
-            if (eyes && view && Focus(actor, view.position, view.forward, out var target))
+            if (eyes && view && Focus(actor, LocalEye(avatar, view), view.forward, out var target))
                 eyes.OverrideSoft(target, .1f, eyes.gameObject);
         }
     }
@@ -92,7 +95,7 @@ namespace StarlightCabaret
             eyeR = eyes.springQuaternionRight;
         }
 
-        internal Vector3 Head => left && right ? (left.position + right.position) * .5f : root.position + Vector3.up;
+        internal Vector3 Head => left && right ? (left.position + right.position) * .5f : root.TransformPoint(Vector3.up);
 
         internal void Hop(ulong impulse, ulong tick)
         {
@@ -112,16 +115,17 @@ namespace StarlightCabaret
             started = true;
             // A moving camera leads the body. The eyes settle before the head,
             // the head before the chest. Keep a seated player's hips on the seat.
-            float side = Mathf.Clamp(Mathf.DeltaAngle(root.eulerAngles.y, yaw), -85f, 85f);
+            var axes=fallen?Quaternion.identity:LibraryGravity.Frame(root.position);
+            float side = Mathf.Clamp(Mathf.DeltaAngle((Quaternion.Inverse(axes)*root.rotation).eulerAngles.y, yaw), -85f, 85f);
             float rise = aimPitch;
             Vector3 eye = Head;
-            Vector3 forward = Quaternion.Euler(aimPitch, yaw, 0) * Vector3.forward;
+            Vector3 forward = axes*Quaternion.Euler(aimPitch, yaw, 0) * Vector3.forward;
             bool focused = held || attention.Focus(actor, eye, forward, out grip);
             Vector3 target = focused ? grip : eye + forward * 4;
             var ray = target - eye;
             if (focused && ray.sqrMagnitude > .001f)
             {
-                var look = Quaternion.LookRotation(SemiFunc.ClampDirection(ray, forward, 40f)).eulerAngles;
+                var look = Quaternion.LookRotation(Quaternion.Inverse(axes)*SemiFunc.ClampDirection(ray, forward, 40f)).eulerAngles;
                 side = Mathf.Clamp(side + Mathf.DeltaAngle(yaw, look.y), -85f, 85f);
                 rise = Mathf.DeltaAngle(0, look.x);
             }
@@ -144,7 +148,7 @@ namespace StarlightCabaret
             if (lean) lean.localRotation = SemiFunc.SpringQuaternionGet(leanSpring,
                 Quaternion.Euler(step.z * 3 + pitch * .05f + recoil * .3f, 0, -step.x * 3), dt);
             if (legs) legs.localRotation = SemiFunc.SpringQuaternionGet(legSpring,
-                step == Vector3.zero || Mathf.Abs(velocity.y) > 1.2f ? Quaternion.identity : Quaternion.LookRotation(step), dt);
+                step == Vector3.zero || Mathf.Abs(Vector3.Dot(velocity,axes*Vector3.up)) > 1.2f ? Quaternion.identity : Quaternion.LookRotation(step), dt);
 
             // Rotate the eyeballs independently. Pupil size, lid and expression
             // offsets belong to NativeGuestExpression and remain additive.

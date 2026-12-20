@@ -615,6 +615,8 @@ pub(crate) struct Player {
     wing: Option<usize>,
     // Bumped on every teleport so a client knows not to smooth across it.
     warp: u32,
+    // The freestanding door changes space without ever changing the warp counter.
+    doorway_at_warp: Option<u32>,
     seat: Option<usize>,
     arrival: usize,
     // Movement envelope (see `Room::step`): where the body was before this step's physics, the
@@ -679,6 +681,7 @@ pub(crate) fn wall_ms() -> f64 {
 pub(crate) fn reshape(p: &mut Player, physics: &mut PhysicsWorld, shape: SharedShape) {
     let Some(mut collider) = physics.remove_collider(p.collider) else { return };
     collider.set_shape(shape);
+    collider.set_collision_groups(door_groups(p.in_doorway()));
     p.collider = physics.insert_collider(collider, Some(p.body));
 }
 /// To so many parts of one (a body lying still sends the same numbers, and a patch carries no change of it).
@@ -772,13 +775,13 @@ pub(crate) fn low_crouching() -> SharedShape {
 // A normal 8.3 m/s takeoff could cross a thin tabletop in one step. At 50 Hz
 // the two low takeoffs peak at 16.4 and 3.7 cm. Check the full space above
 // the current capsule first, leaving margin for the contact solver.
-fn crawl_takeoff(physics: &PhysicsWorld, at: Vector, own: ColliderHandle) -> f32 {
-    let shape = low_crouching();
+fn crawl_takeoff(physics: &PhysicsWorld, at: Vector, own: ColliderHandle, turn: Rotation) -> f32 {
+    let shape = physics.colliders[own].shape();
     for (lift, speed) in [(0.18, 2.8), (0.055, 1.3)] {
         if physics.intersect_shape(
-            Pose::from_translation(at + Vector::Y * lift),
-            &shape,
-            QueryFilter::default().exclude_collider(own).exclude_sensors(),
+            Pose::from_parts(at + turn * Vector::Y * lift, turn),
+            shape,
+            player_query(physics, own),
         ).next().is_none() {
             return speed;
         }
@@ -790,13 +793,13 @@ fn crawl_takeoff(physics: &PhysicsWorld, at: Vector, own: ColliderHandle) -> f32
 pub(crate) const HEADROOM_RADIUS: f32 = 0.19;
 pub(crate) const HEADROOM_FROM: f32 = 0.10;
 pub(crate) const HEADROOM_TO: f32 = 1.80;
-pub(crate) fn headroom_blocked(physics: &PhysicsWorld, feet: Vector, own: ColliderHandle) -> bool {
+fn headroom_blocked(physics: &PhysicsWorld, feet: Vector, own: ColliderHandle, turn: Rotation) -> bool {
     let half = (HEADROOM_TO - HEADROOM_FROM) / 2.;
     physics
         .intersect_shape(
-            Pose::from_translation(feet + Vector::Y * (HEADROOM_FROM + half)),
+            Pose::from_parts(feet + turn * Vector::Y * (HEADROOM_FROM + half), turn),
             &SharedShape::capsule_y(half - HEADROOM_RADIUS, HEADROOM_RADIUS),
-            QueryFilter::default().exclude_collider(own).exclude_sensors(),
+            player_query(physics, own),
         )
         .next()
         .is_some()
@@ -930,6 +933,7 @@ pub struct Room {
     activities: Activities,
     gate_body: RigidBodyHandle,
     boiler_wall: Option<RigidBodyHandle>,
+    library_door: Option<Vector>,
     star_door: Option<RigidBodyHandle>,
     station_door: Option<RigidBodyHandle>,
     engine_body: RigidBodyHandle,
@@ -948,10 +952,12 @@ impl Room {
         // Unity's own step (physics::STEP), not a round fiftieth: what the game's bodies do, step for step.
         physics.integration_parameters.dt = crate::physics::STEP;
         for b in &map.colliders {
+            let library_frame = b.name.starts_with("Fixture moon door ");
             physics.colliders.insert(
                 ColliderBuilder::cuboid(b.size[0] / 2., b.size[1] / 2., b.size[2] / 2.)
                     .translation(map.point(b.center))
                     .rotation(Vector::new(0., b.yaw.to_radians(), 0.))
+                    .collision_groups(if library_frame { InteractionGroups::all() } else { door_groups(false) })
                     .friction(0.7)
                     .build(),
             );
@@ -977,6 +983,7 @@ impl Room {
                     mesh.triangles.clone(),
                 )
                 .map_err(|e| format!("collision_mesh: {e}"))?
+                .collision_groups(door_groups(false))
                 .friction(0.7)
                 .build(),
             );
@@ -1075,6 +1082,7 @@ impl Room {
             tick: 0,
             revision: 1,
             epoch,
+            library_door: install_library(&mut physics, &map),
             map,
             physics,
             snow_surfaces,
@@ -1256,7 +1264,7 @@ impl Room {
                 .lock_rotations()
                 .angular_damping(0.05)
                 .ccd_enabled(true),
-            ColliderBuilder::new(standing()).mass(BODY_MASS).friction(IDLE_FRICTION),
+            ColliderBuilder::new(standing()).mass(BODY_MASS).friction(IDLE_FRICTION).collision_groups(door_groups(false)),
         );
         self.players.insert(
             actor,
@@ -1320,6 +1328,7 @@ impl Room {
                 thrown: None,
                 wing: None,
                 warp: 0,
+                doorway_at_warp: None,
                 seat: None,
                 arrival: slot,
             },
@@ -1399,7 +1408,11 @@ impl Room {
             // The press rides the tick it was made in (taken at that step, below), not the packet.
             p.commands.receive(commands)?;
             if let Some(index) = p.commands.undo.take() {
+                let inside = p.in_doorway();
                 undo_guess(p, &mut self.physics, index);
+                if inside != p.in_doorway() {
+                    self.revision += 1;
+                }
             }
         }
         p.spill_cadence.observe(self.tick);
@@ -1746,6 +1759,14 @@ impl Room {
         // packet said.
         let dt = 1. / TICK_HZ as f32;
         for (actor, p) in self.players.iter_mut() {
+            // A warp or an undone command can change the feet between steps.
+            if p.tumble.is_none() {
+                let body = &mut self.physics.bodies[p.body];
+                let turn = p.walk_frame(self.library_door, body.translation()).rotation;
+                if *body.rotation() != turn {
+                    body.set_rotation(turn, true);
+                }
+            }
             // (Standing still on its feet with nothing asked: a step more or less of it changes nothing.)
             let at_rest = p.grounded && p.motor.idle() && !p.jump_pending && self.physics.bodies[p.body].linvel().length() < 0.05;
             // Walking on open level ground at the speed the legs ask for: a tick of it is the body carried on by its
@@ -1756,6 +1777,10 @@ impl Room {
                 if self.quest.party.blocked(*actor) { return None; }
                 let body = &self.physics.bodies[p.body];
                 let (v, at) = (body.linvel(), body.translation());
+                // The stair and threshold require a contact step on every tick.
+                if self.library_door.is_some_and(|door| near_library_wall(at - door, p.in_doorway())) {
+                    return None;
+                }
                 let flat = Vector::new(v.x, 0., v.z);
                 if !(p.grounded
                     && p.tumble.is_none()
@@ -1791,7 +1816,7 @@ impl Room {
                     return None;
                 }
                 let shape = self.physics.colliders[p.collider].shape();
-                let filter = QueryFilter::default().exclude_collider(p.collider).exclude_sensors();
+                let filter = player_query(&self.physics, p.collider);
                 let lift = Vector::Y * 0.1;
                 let clear = self.physics.intersect_shape(Pose::from_translation(at + lift), shape, filter).next().is_none()
                     && self.physics.intersect_shape(Pose::from_translation(at + lift + carry), shape, filter).next().is_none();
@@ -1801,7 +1826,7 @@ impl Room {
             let taken = p.commands.take(at_rest, stride.is_some());
             if p.commands.guesses != guesses {
                 let rb = &self.physics.bodies[p.body];
-                let undo = Undo { at: rb.translation(), v: rb.linvel(), motor: p.motor.clone(), grounded: p.grounded, launch: p.launch, ground_hold: p.ground_hold, ground_off: p.ground_off, coyote: p.coyote, jump_buffer: p.jump_buffer, jump_cooldown: p.jump_cooldown, jump_pending: p.jump_pending, gravity: p.gravity, crouched: p.crouched, crouch_hold: p.crouch_hold, crouch_rest: p.crouch_rest, tumble_lock: p.tumble_lock, footing: p.footing, warp: p.warp };
+                let undo = Undo { at: rb.translation(), v: rb.linvel(), motor: p.motor.clone(), grounded: p.grounded, launch: p.launch, ground_hold: p.ground_hold, ground_off: p.ground_off, coyote: p.coyote, jump_buffer: p.jump_buffer, jump_cooldown: p.jump_cooldown, jump_pending: p.jump_pending, gravity: p.gravity, crouched: p.crouched, crouch_hold: p.crouch_hold, crouch_rest: p.crouch_rest, tumble_lock: p.tumble_lock, footing: p.footing, warp: p.warp, doorway: p.in_doorway() };
                 p.guess_log.push_back((p.commands.executed, undo));
                 if p.guess_log.len() > 16 {
                     p.guess_log.pop_front();
@@ -1901,9 +1926,11 @@ impl Room {
                 p.low
             };
             let at = self.physics.bodies[body].translation();
+            let turn = *self.physics.bodies[body].rotation();
+            let up = turn * Vector::Y;
             // (2.25) The stock body: crouched with no room to stand is crawling, and stays down whatever the key says.
-            let feet = at - Vector::Y * if current { if low { LOW_HALF } else { 0.50 } } else { 0.85 };
-            let crawling = low && current && !seated && headroom_blocked(&self.physics, feet, collider);
+            let feet = at - up * if current { if low { LOW_HALF } else { 0.50 } } else { 0.85 };
+            let crawling = low && current && !seated && headroom_blocked(&self.physics, feet, collider, turn);
             {
                 let p = self.players.get_mut(&_actor).unwrap();
                 if p.crawling != crawling {
@@ -1916,8 +1943,7 @@ impl Room {
                 }
             }
             let down = 0.85 - if low { LOW_HALF } else { 0.50 };
-            let target = at + Vector::Y * if wanted { -down } else { down };
-            let shape = if wanted { if low { low_crouching() } else { crouching() } } else { standing() };
+            let target = at + up * if wanted { -down } else { down };
             // Only the newly occupied head/upper-body volume is tested (0.7 to 1.7 m over the feet).
             // The full standing capsule would report its existing floor contact.
             let head = crouching();
@@ -1926,16 +1952,16 @@ impl Room {
                     || !low
                         && self
                             .physics
-                            .intersect_shape(Pose::from_translation(at + Vector::Y * 0.70), head.as_ref(), QueryFilter::default().exclude_collider(collider))
+                            .intersect_shape(Pose::from_parts(feet + up * 1.20, turn), head.as_ref(), player_query(&self.physics, collider))
                             .next()
                             .is_some())
             {
                 continue;
             }
             let p = self.players.get_mut(&_actor).unwrap();
-            reshape(p, &mut self.physics, shape);
             self.physics.bodies[body].set_translation(target, true);
             p.crouched = wanted;
+            reshape(p, &mut self.physics, if !p.crouched { standing() } else if p.low { low_crouching() } else { crouching() });
             p.crawling = false;
             if wanted { p.crouch_hold = 0.5 } else { p.crouch_rest = 0.5 }
             self.revision += 1;
@@ -2012,6 +2038,8 @@ impl Room {
             let knocked = p.knocked.take().filter(|_| p.tumble.is_none());
             p.tumble_lock = (p.tumble_lock - dt).max(0.);
             p.stride = Some((self.physics.bodies[p.body].translation(), p.warp));
+            let frame = p.walk_frame(self.library_door, self.physics.bodies[p.body].translation());
+            let up = frame.up();
             // ---- lying where they fell
             if let Some(mut fallen) = p.tumble {
                 // Held by an impact: nothing else happens to the body until it is let go.
@@ -2037,16 +2065,16 @@ impl Room {
                 // Up again on the jump key or the tumble key, or on any walking key once the body has
                 // lain still for half a second; never within a second of going down.
                 if fresh && p.tumble_lock <= 0. && (jump || tumble_key || (keys && fallen.still > 0.5)) {
-                    let feet = at.y - 0.30;
+                    let feet = at - up * 0.30;
                     // (2.25) The stock body gets up crawling where there is no room to stand (the stock check).
                     let roof = if p.low {
-                        headroom_blocked(&self.physics, Vector::new(at.x, feet, at.z), p.collider)
+                        headroom_blocked(&self.physics, feet, p.collider, frame.rotation)
                     } else {
                         self.physics
                             .intersect_shape(
-                                Pose::from_translation(Vector::new(at.x, feet + 1.40, at.z)),
-                                crouching().as_ref(),
-                                QueryFilter::default().exclude_collider(p.collider),
+                                Pose::from_parts(feet + up * 1.40, frame.rotation),
+                                &crouching(),
+                                player_query(&self.physics, p.collider),
                             )
                             .next()
                             .is_some()
@@ -2055,10 +2083,9 @@ impl Room {
                     p.crouched = roof;
                     p.crawling = roof && p.low;
                     if roof { p.crouch_hold = 0.5 }
-                    let crouch_half = if p.low { LOW_HALF } else { 0.50 };
-                    reshape(p, &mut self.physics, if !roof { standing() } else if p.low { low_crouching() } else { crouching() });
+                    reshape(p, &mut self.physics, if !p.crouched { standing() } else if p.low { low_crouching() } else { crouching() });
                     let rb = &mut self.physics.bodies[p.body];
-                    rb.set_translation(Vector::new(at.x, feet + if roof { crouch_half } else { 0.85 }, at.z), true);
+                    rb.set_position(Pose::from_parts(feet + up * p.half(), frame.rotation), true);
                     rb.set_linvel(Vector::ZERO, true);
                     p.tumble_lock = 1.;
                     p.grounded = false;
@@ -2073,7 +2100,7 @@ impl Room {
                     if spin.length() > 20. {
                         rb.set_angvel(spin.normalize() * 20., true);
                     }
-                    if fallen.upright && (rb.rotation() * Vector::Y).y < 0.7 {
+                    if fallen.upright && (rb.rotation() * Vector::Y).dot(up) < 0.7 {
                         fallen.upright = false;
                         p.tumble = Some(fallen);
                         self.physics.colliders[p.collider].set_friction(TUMBLE_FRICTION);
@@ -2101,7 +2128,7 @@ impl Room {
                         }
                         fallen.look = (fallen.look + 0.5 * dt).min(1.);
                         let (yaw, pitch) = p.input.as_ref().map_or((0., 0.), |i| (i.yaw, i.pitch));
-                        let target = Rotation::from_rotation_y(yaw.to_radians()) * Rotation::from_rotation_x(pitch.to_radians());
+                        let target = frame.rotation * Rotation::from_rotation_y(yaw.to_radians()) * Rotation::from_rotation_x(pitch.to_radians());
                         let turn = *rb.rotation();
                         let mut delta = target * turn.inverse();
                         if delta.w < 0. {
@@ -2114,9 +2141,10 @@ impl Room {
                             // aside (half a metre over the turn, and it toppled back); it is lifted by what the turn
                             // lowers its lowest point instead, as a body rocking up onto its foot rises.
                             let next = (Rotation::from_scaled_axis(w * dt) * turn).normalize();
-                            let lift = (tumble_lowest(turn) - tumble_lowest(next)).max(0.);
+                            let local = frame.rotation.inverse();
+                            let lift = (tumble_lowest(local * turn) - tumble_lowest(local * next)).max(0.);
                             rb.set_rotation(next, true);
-                            rb.set_translation(at + Vector::Y * lift, true);
+                            rb.set_translation(at + up * lift, true);
                         }
                         rb.set_angvel(Vector::ZERO, true);
                     } else {
@@ -2127,15 +2155,19 @@ impl Room {
                     }
                     p.tumble = Some(fallen);
                 }
+                if frame.rotation != Rotation::IDENTITY {
+                    let gravity = if p.tumble.is_some() { TUMBLE_GRAVITY } else { GRAVITY };
+                    self.physics.bodies[p.body].apply_impulse(frame.gravity_impulse(gravity), true);
+                }
                 continue;
             }
             // ---- going down
             // (2.25) Crouched into the stock body under something lower than the body going down (0.6 m upright), it
             // would be wedged or shoved through the ceiling: it stays down crawling instead.
             let cramped = p.crouched && p.low && {
-                let feet = self.physics.bodies[p.body].translation() - Vector::Y * LOW_HALF;
+                let feet = self.physics.bodies[p.body].translation() - up * LOW_HALF;
                 self.physics
-                    .intersect_shape(Pose::from_translation(feet + Vector::Y * 0.31), &tumble_shape(), QueryFilter::default().exclude_collider(p.collider).exclude_sensors())
+                    .intersect_shape(Pose::from_parts(feet + up * 0.31, frame.rotation), &tumble_shape(), player_query(&self.physics, p.collider))
                     .next()
                     .is_some()
             };
@@ -2143,22 +2175,22 @@ impl Room {
                 p.grab = None;
                 let rb = &mut self.physics.bodies[p.body];
                 let at = rb.translation();
-                let feet = at.y - p.half();
+                let feet = at - up * p.half();
                 // It goes on at the pace it had, and turns over that way: twice the pace, about the
                 // axis across it. From a standstill it topples some way of its own. Knocked down by a tumbling
                 // body it is turned as that body's hurt collider turns it, on top of its own pace (tumble.rs).
                 let spin = std::mem::take(&mut p.knock_spin);
-                let own = Vector::new(p.motor.state[4], rb.linvel().y, p.motor.state[5]) * TUMBLE_CARRY;
+                let own = frame.rotation * Vector::new(p.motor.state[4], rb.linvel().dot(up), p.motor.state[5]) * TUMBLE_CARRY;
                 let pace = own + knocked.unwrap_or(Vector::ZERO);
-                let mut over = Vector::Y.cross(if spin == Vector::ZERO { pace } else { own });
+                let mut over = up.cross(if spin == Vector::ZERO { pace } else { own });
                 if over.length() < 0.001 && spin == Vector::ZERO {
                     let turn = (self.tick as f32 * 0.7 + actor.unsigned_abs() as f32 * 2.1) % std::f32::consts::TAU;
-                    over = Vector::new(turn.cos(), 0., turn.sin());
+                    over = frame.rotation * Vector::new(turn.cos(), 0., turn.sin());
                 }
                 let facing = p.input.as_ref().map_or(0., |i| i.yaw);
                 rb.lock_rotations(false, true);
-                rb.set_rotation(Rotation::from_rotation_y(facing.to_radians()), true);
-                rb.set_translation(Vector::new(at.x, feet + 0.30, at.z), true);
+                rb.set_rotation(frame.rotation * Rotation::from_rotation_y(facing.to_radians()), true);
+                rb.set_translation(feet + up * 0.30, true);
                 let turning = (over * 2. + spin).clamp_length_max(20.);
                 rb.set_linvel(pace, true);
                 rb.set_angvel(turning, true);
@@ -2188,6 +2220,9 @@ impl Room {
                 p.motor = Default::default();
                 p.jump_buffer = 0.;
                 p.grounded = false;
+                if frame.rotation != Rotation::IDENTITY {
+                    self.physics.bodies[p.body].apply_impulse(frame.gravity_impulse(TUMBLE_GRAVITY), true);
+                }
                 self.revision += 1;
                 continue;
             }
@@ -2208,7 +2243,7 @@ impl Room {
             let (sin, cos) = yaw.to_radians().sin_cos();
             let keys = [direction[0] * cos - direction[1] * sin, direction[0] * sin + direction[1] * cos];
             let keys = if self.quest.party.boost(*actor) { keys.map(|v| v * 1.08) } else { keys };
-            let velocity = self.physics.bodies[p.body].linvel();
+            let velocity = frame.local(self.physics.bodies[p.body].linvel());
             let at = self.physics.bodies[p.body].translation();
             let ice = p.grounded && self.map.icy(at.x, at.y - p.half(), at.z);
             // On the express the legs go over its floor (the stock PlayerController's platformVelocity): what they
@@ -2254,9 +2289,11 @@ impl Room {
                 let takeoff = if p.crawling {
                     p.crawl_impulse = self.tick;
                     self.revision += 1;
-                    crawl_takeoff(&self.physics, origin, p.collider)
+                    crawl_takeoff(&self.physics, origin, p.collider, frame.rotation)
                 } else {
-                    rise + (JUMP_IMPULSE - rise) / BODY_MASS
+                    let speed = rise + (JUMP_IMPULSE - rise) / BODY_MASS;
+                    // A full hop would reach the axis of the smaller bend.
+                    if frame.study { speed.min(5.5) } else { speed }
                 };
                 p.jump_buffer = 0.;
                 p.jump_cooldown = if p.crawling { 0.3 } else { 0.1 };
@@ -2268,7 +2305,7 @@ impl Room {
                     p.ground_off = 0.1;
                     // Whatever a jump is taken from is footing (the top of a rail is under the
                     // feet for one step only, too briefly for the probe after the solver to see it).
-                    p.footing = Some((origin.y - p.half(), p.warp));
+                    p.footing = Some((frame.level - p.half(), p.warp));
                 } else if !p.grounded {
                     impulse.y = -CUSTOM_GRAVITY * crate::physics::STEP;
                 }
@@ -2278,6 +2315,9 @@ impl Room {
             let _ = jump;
             p.jump_buffer = (p.jump_buffer - dt).max(0.);
             p.gravity = if p.grounded { GRAVITY } else { AIR_GRAVITY };
+            if frame.rotation != Rotation::IDENTITY {
+                impulse = frame.rotation * impulse + frame.gravity_impulse(GRAVITY);
+            }
             // (Nothing given, nothing woken: a body at rest is let go to sleep.)
             if impulse != Vector::ZERO {
                 self.physics.bodies[p.body].apply_impulse(impulse, true);
@@ -2306,7 +2346,8 @@ impl Room {
             .players
             .iter()
             .map(|(actor, p)| {
-                let v = self.physics.bodies[p.body].linvel();
+                let rb = &self.physics.bodies[p.body];
+                let v = p.walk_frame(self.library_door, rb.translation()).local(rb.linvel());
                 let legs = Vector::new(p.motor.state[4], 0., p.motor.state[5]).length();
                 (*actor, Vector::new(v.x, 0., v.z).length().max(legs))
             })
@@ -2353,7 +2394,11 @@ impl Room {
                 }
                 Some((before, _)) => {
                     let after = self.physics.bodies[p.body].translation();
-                    let (mut kept, fast) = envelope_stride(before, after);
+                    let old = p.walk_frame(self.library_door, before);
+                    let tilted = old.rotation != Rotation::IDENTITY;
+                    // Apply the same speed and stride bounds in the walking plane.
+                    let flat_after = if tilted { before + old.local(after - before) } else { after };
+                    let (mut kept, fast) = envelope_stride(before, flat_after);
                     if fast {
                         tripped = Some("speed");
                     }
@@ -2366,12 +2411,12 @@ impl Room {
                         kept.z = before.z;
                     }
                     if !clamped && !fast && p.tumble.is_none() && p.deck.is_none() && p.deck_carry == Vector::ZERO {
-                        let v = self.physics.bodies[p.body].linvel();
+                        let v = old.local(self.physics.bodies[p.body].linvel());
                         let pace = paces.iter().find(|(a, _)| a == actor).map_or(0., |(_, pace)| *pace);
-                        let (foot, over) = foot_stride(before, after, Vector::new(v.x, 0., v.z).length().max(pace));
+                        let (foot, over) = foot_stride(before, flat_after, Vector::new(v.x, 0., v.z).length().max(pace));
                         if over {
                             let reach = SharedShape::ball(half + 0.4);
-                            let filter = QueryFilter::default().exclude_collider(p.collider).exclude_sensors();
+                            let filter = player_query(&self.physics, p.collider);
                             let bodies = &self.physics.bodies;
                             let moving = [before, after].into_iter().any(|at| {
                                 self.physics
@@ -2385,7 +2430,32 @@ impl Room {
                             }
                         }
                     }
-                    let feet = kept.y - half;
+                    if tilted {
+                        kept = if fast || clamped { before + old.rotation * (kept - before) } else { after };
+                    }
+                    let mut frame = p.walk_frame(self.library_door, kept);
+                    let up = frame.up();
+                    if p.tumble.is_none() && (old.rotation != frame.rotation || frame.bend_floor.is_some()) {
+                        // Rotate the solver's response into the next tangent plane.
+                        let rb = &mut self.physics.bodies[p.body];
+                        let mut v = old.local(rb.linvel());
+                        // Only the tiny normal component at seams of the chord
+                        // plates needs correction. A jump releases this constraint.
+                        if let Some(floor) = frame.bend_floor.or(old.bend_floor)
+                            && p.grounded && p.launch && v.y.abs() < 2.
+                        {
+                            let lift = floor + half + 0.003 - frame.level;
+                            if lift.abs() < 0.035 {
+                                kept += up * lift;
+                                frame.level += lift;
+                                v.y = 0.;
+                                clamped = true;
+                            }
+                        }
+                        rb.set_rotation(frame.rotation, true);
+                        rb.set_linvel(frame.rotation * v, true);
+                    }
+                    let feet = frame.level - half;
                     // The stock footing (PlayerCollisionGrounded): a ball of 0.15 round the feet.
                     let probe = SharedShape::ball(0.15);
                     // What is under the feet: anything at all (`stood`), and anything that holds a body
@@ -2393,9 +2463,9 @@ impl Room {
                     // operator).
                     let (mut stood, mut held_up, mut deck) = (false, false, None);
                     for (collider, _) in self.physics.intersect_shape(
-                        Pose::from_translation(Vector::new(kept.x, feet, kept.z)),
+                        Pose::from_translation(kept - up * half),
                         probe.as_ref(),
-                        QueryFilter::default().exclude_collider(p.collider).exclude_sensors(),
+                        player_query(&self.physics, p.collider),
                     ) {
                         stood = true;
                         held_up |= !airy.contains(&collider);
@@ -2413,7 +2483,7 @@ impl Room {
                     // 0.15 m ball reaches a fence's top corner went by millimetres (the stand: the world missed it by
                     // 4.5 mm, the client's foresight touched it, 50 cm of correction). Until the jump stops rising
                     // (its ceiling, its apex) the half step left keeps the footing off; old clients read it as before.
-                    let rising = self.physics.bodies[p.body].linvel().y > 0.;
+                    let rising = self.physics.bodies[p.body].linvel().dot(up) > 0.;
                     let off = p.ground_off - 1. / TICK_HZ as f32;
                     p.ground_off = if p.ground_off > 0. && rising { off.max(0.5 / TICK_HZ as f32) } else { off.max(0.) };
                     p.ground_hold -= 1. / TICK_HZ as f32;
@@ -2431,11 +2501,11 @@ impl Room {
                         Some((_, warp)) if warp == p.warp && !held_up => {
                             let floor = p.footing.unwrap().0;
                             if feet > floor + ENVELOPE_RISE {
-                                kept.y = floor + ENVELOPE_RISE + half;
+                                kept -= up * (feet - floor - ENVELOPE_RISE);
                                 let rb = &mut self.physics.bodies[p.body];
                                 let v = rb.linvel();
-                                if v.y > 0. {
-                                    rb.set_linvel(Vector::new(v.x, 0., v.z), true);
+                                if v.dot(up) > 0. {
+                                    rb.set_linvel(v - up * v.dot(up), true);
                                 }
                                 tripped = Some("rise");
                             }
@@ -2445,6 +2515,11 @@ impl Room {
                     }
                     if tripped.is_some() || clamped {
                         self.physics.bodies[p.body].set_translation(kept, true);
+                    }
+                    if let Some(door) = self.library_door
+                        && p.walk_doorway(&mut self.physics, door, before)
+                    {
+                        self.revision += 1;
                     }
                 }
                 // Seated, riding or flying: wherever they get off is where they stand.
@@ -2462,22 +2537,39 @@ impl Room {
                     eprintln!("movement_envelope: room {} actor {actor} {kind} at tick {tick} position {:.2} {:.2} {:.2} footing {:?} nearest {:?}", self.room, at.x, at.y, at.z, p.footing.map(|f| f.0), near);
                 }
             }
-            let rb = &mut self.physics.bodies[p.body];
-            let mut pos = rb.translation();
+            let mut pos = self.physics.bodies[p.body].translation();
             let origin = self.map.origin;
-            // A player is in the estate or in the wing, never between them.
             let wing = p.wing.and_then(|room| self.map.quest.as_ref().map(|q| (q, room)));
-            if !pos.is_finite() || pos.y < origin[1] - 15. {
+            let mut library = self.library_door.filter(|_| p.in_doorway());
+            let recovery_y = library.map_or(origin[1] - 15., |door| door.y + LIBRARY_RECOVERY_Y);
+            if !pos.is_finite() || pos.y < recovery_y {
+                if library.take().is_some() {
+                    p.set_doorway(&mut self.physics, false);
+                    if p.tumble.is_none() {
+                        self.physics.bodies[p.body].set_rotation(Rotation::IDENTITY, true);
+                    }
+                    self.revision += 1;
+                }
                 pos = match wing {
                     Some((quest, room)) => self.map.point(quest.rooms[room].spawns[0]),
                     None => self.map.point(self.map.arrivals[p.arrival]) + Vector::Y * 0.4,
                 };
-                rb.set_linvel(Vector::ZERO, true);
+                self.physics.bodies[p.body].set_linvel(Vector::ZERO, true);
                 p.footing = None;
             }
-            let bounds = wing.map_or(self.map.bounds, |(quest, _)| quest.bounds);
-            pos.x = pos.x.clamp(origin[0] + bounds[0] + 0.3, origin[0] + bounds[2] - 0.3);
-            pos.z = pos.z.clamp(origin[2] + bounds[1] + 0.3, origin[2] + bounds[3] - 0.3);
+            // The deep galleries extend beyond the estate fence.
+            if let Some(door) = library {
+                let centre = well_origin(door);
+                let local = pos - centre;
+                let south = if (-46. ..=-36.).contains(&local.y) && local.x.abs() < 1.45 { 19.5 } else { ABYSS_LIMIT };
+                pos.x = pos.x.clamp(centre.x - ABYSS_LIMIT, centre.x + ABYSS_LIMIT);
+                pos.z = pos.z.clamp(centre.z - south, centre.z + ABYSS_LIMIT);
+            } else {
+                let bounds = wing.map_or(self.map.bounds, |(quest, _)| quest.bounds);
+                pos.x = pos.x.clamp(origin[0] + bounds[0] + 0.3, origin[0] + bounds[2] - 0.3);
+                pos.z = pos.z.clamp(origin[2] + bounds[1] + 0.3, origin[2] + bounds[3] - 0.3);
+            }
+            let rb = &mut self.physics.bodies[p.body];
             if self.quest.party.pond() && self.quest.party.active(*actor) && wing.is_none() {
                 let [left, near, right, far] = POND_BOUNDS;
                 let x = pos.x.clamp(origin[0] + left, origin[0] + right);
@@ -2543,10 +2635,12 @@ impl Room {
     pub fn snapshot(&self) -> Value {
         let props = self.props_snapshot();
         let players = self.players.iter().map(|(actor,p)| {
-            let mut row = json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":(self.physics.bodies[p.body].translation() + Vector::Y * p.lift()).to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.riding(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat});
+            let mut row = json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":(self.physics.bodies[p.body].translation() + self.physics.bodies[p.body].rotation() * Vector::Y * p.lift()).to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.riding(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat});
             if let Some(clock) = self.floor_clock(*actor, p) {
                 row["role"]["floor_clock"] = clock;
             }
+            // A reliable player patch must clear the flag on the return walk too.
+            row["doorway"] = json!(p.in_doorway());
             // A local contact is constant throughout a hold. Send it once per change,
             // including an explicit null on release for incremental player patches.
             row["grip"] = json!(p.grab.as_ref().map(|g| rounded(g.surface.to_array(), 1e3)));
@@ -2782,6 +2876,7 @@ struct Undo {
     tumble_lock: f32,
     footing: Option<(f32, u32)>,
     warp: u32,
+    doorway: bool,
 }
 
 /// (2.24 int) A step was run on a guessed tick that came otherwise (a press, a turn, keys let go): the player is put
@@ -2795,6 +2890,9 @@ fn undo_guess(p: &mut Player, physics: &mut PhysicsWorld, index: u32) {
     // (4.6 m/s: ~9 cm a tick), so putting it back threw the rider along the carriage and, at its end boards, off it.
     if u.warp != p.warp || u.crouched != p.crouched || p.tumble.is_some() || p.seat.is_some() || p.deck.is_some() || p.role.flying {
         return;
+    }
+    if u.doorway != p.in_doorway() {
+        p.set_doorway(physics, u.doorway);
     }
     let rb = &mut physics.bodies[p.body];
     rb.set_translation(u.at, true);
@@ -3576,6 +3674,8 @@ mod envelope_regression {
 }
 
 include!("stage_roles.rs");
+include!("doorway.rs");
+include!("library_gravity.rs");
 include!("hall_lights.rs");
 include!("host_hall.rs");
 include!("players_kick.rs");

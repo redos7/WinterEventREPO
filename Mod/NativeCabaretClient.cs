@@ -32,6 +32,8 @@ namespace StarlightCabaret
         internal static bool Viewing => Instance && Instance.viewing;
         internal static bool StockMovement => Instance && Instance.prediction.Stock2;
         internal static bool Grounded => !StockMovement || Instance.prediction.Grounded;
+        internal static bool InLibrary => Active && (Instance.predictionSupported && Instance.prediction.Ready
+            ? Instance.prediction.InLibrary : (bool?)Instance.PlayerFor(Client.LocalPlayer.ActorNumber)?["doorway"] == true);
         internal static bool Enabled => Instance&&Instance.enabledSetting.Value;
         internal static bool ProtectSaves => Instance && Instance.protectSaves;
         // The fixed PhysX profile's rate; validated against the room before prediction starts.
@@ -115,6 +117,11 @@ namespace StarlightCabaret
         }
         void LateUpdate()
         {
+            // PlayerCollision.Update applies the stock quarter-height crouch.
+            // The native motor already put that pose into the shape below.
+            var pc=PlayerController.instance;
+            if(Viewing&&pc&&pc.rb==controlled&&pc.PlayerCollision&&pc.col&&pc.col.transform==pc.PlayerCollision.transform)
+                pc.col.transform.localScale=Vector3.one;
             // By now the stock grabber and all Update handlers have sampled this frame.
             if(client!=null){
                 if(Active)FlushFrame();
@@ -132,12 +139,20 @@ namespace StarlightCabaret
         static readonly AccessTools.FieldRef<PlayerAvatar,Vector3> AvatarRawVelocity=AccessTools.FieldRefAccess<PlayerAvatar,Vector3>("rbVelocityRaw");
         static readonly AccessTools.FieldRef<PlayerAvatar,bool> AvatarGrounded=AccessTools.FieldRefAccess<PlayerAvatar,bool>("isGrounded");
         Vector2 inputMove;bool inputCrouch,inputSprint;
-        float standColliderHeight;Vector3 standColliderCenter,standColliderSize;
+        MoonDoorBody body;
+        void ReleaseBody()
+        {
+            body?.Restore();
+            body=null;
+            controlled=null;
+        }
+        void OnDisable() => ReleaseBody();
         internal static string NameFor(int actor)=>Active?(string)Instance.PlayerFor(actor)?["name"]:null;
         internal static int CostumeFor(int actor)=>Active?(int?)Instance.PlayerFor(actor)?["costume"]??0:0;
         Vector3 bodyOffset;
         Rigidbody controlled;
         readonly Dictionary<int,NativeGuestView> guests = new Dictionary<int,NativeGuestView>();
+        internal static Dictionary<int,NativeGuestView> DoorGuests => Active ? Instance.guests : null;
         readonly NativeAttention attention = new NativeAttention();
 
         internal static void Install(CabaretPlugin plugin)
@@ -221,7 +236,15 @@ namespace StarlightCabaret
             else if(quietSince>=0){Debug.Log("[Native Cabaret] the world is back after "+(received-quietSince).ToString("F1")+" s quiet (spell "+quietSpells+")");quietSince=-1;}
             if(!viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated||!PlayerController.instance||!PlayerController.instance.rb)return;
             var pc=PlayerController.instance;
-            if(controlled!=pc.rb){controlled=pc.rb;bodyOffset=pc.col?pc.col.bounds.center-pc.rb.position:Vector3.up*.4f;controlled.isKinematic=true;controlled.interpolation=RigidbodyInterpolation.None;if(pc.col is CapsuleCollider capsule){standColliderHeight=capsule.height;standColliderCenter=capsule.center;}else if(pc.col is BoxCollider box){standColliderSize=box.size;standColliderCenter=box.center;}}
+            if(controlled!=pc.rb||body?.Collider!=pc.col)
+            {
+                ReleaseBody();
+                controlled=pc.rb;
+                bodyOffset=pc.col?pc.col.bounds.center-pc.rb.position:Vector3.up*.4f;
+                controlled.isKinematic=true;
+                controlled.interpolation=RigidbodyInterpolation.None;
+                body=new MoonDoorBody(pc.col);
+            }
             bool accepting=(Application.isFocused&&Cursor.lockState==CursorLockMode.Locked&&!Cursor.visible)||UnattendedInput;
             StageRoles.Keys(accepting);Karaoke.Keys(accepting);
             if(PartyGame.Blocked){accepting=false;jumpPackets=0;tumblePackets=0;}
@@ -349,15 +372,17 @@ namespace StarlightCabaret
                 if(actor==client.LocalPlayer.ActorNumber)
                 {
                     var pc=PlayerController.instance;bool seated=player["seat"].Type!=JTokenType.Null||riding;bool crouched=seated||(predictionSupported?prediction.Crouched:(bool?)player["crouched"]==true);
-                    if(predictionSupported&&prediction.Ready&&!ownTumbling){pos=prediction.VisualPosition+Vector3.up*prediction.WireLift;velocity=prediction.Velocity;}
+                    if(predictionSupported&&prediction.Ready&&!ownTumbling){pos=prediction.VisualPosition;velocity=prediction.Velocity;}
+                    var axes=!ownTumbling&&!seated&&InLibrary&&!StageRoles.Flying?LibraryGravity.Frame(pos):Quaternion.identity;
+                    if(predictionSupported&&prediction.Ready&&!ownTumbling)pos+=axes*(Vector3.up*prediction.WireLift);
                     if(ownTumbling)tumbleAt=pos;
                     if(anchored){pos=riderCenter;velocity=Vector3.zero;}
-                    Vector3 target=ownTumbling?pos+Vector3.down*.30f:pos-bodyOffset+Vector3.up*(crouched&&!seated?.35f:0);
+                    Vector3 target=ownTumbling?pos+Vector3.down*.30f:pos-axes*(bodyOffset-Vector3.up*(crouched&&!seated?.35f:0));
                     // (2.30) In a chair, on a bench or a log the eye comes down with the body the others see (NativeGuestView.Seat).
                     if(seated&&!riding&&!ownTumbling&&player["seat"].Type==JTokenType.Integer)target+=Vector3.down*NativeGuestView.OwnSeatedDrop;
                     var current=pc.rb.position;var final=predictionSupported?target:Vector3.Lerp(current,target,1-Mathf.Exp(-22*Time.unscaledDeltaTime));
-                    var facing=Quaternion.Euler(0,inputYaw,0);pc.rb.rotation=facing;pc.transform.rotation=facing;
-                    pc.rb.position=final;pc.transform.position=final;pc.Velocity=pc.transform.InverseTransformDirection(velocity);pc.VelocityRelative=pc.Velocity;pc.moving=velocity.x*velocity.x+velocity.z*velocity.z>.02f;
+                    var facing=axes*Quaternion.Euler(0,inputYaw,0);pc.rb.rotation=facing;pc.transform.rotation=facing;
+                    pc.rb.position=final;pc.transform.position=final;pc.Velocity=pc.transform.InverseTransformDirection(velocity);pc.VelocityRelative=pc.Velocity;pc.moving=pc.Velocity.x*pc.Velocity.x+pc.Velocity.z*pc.Velocity.z>.02f;
                     // Fallen, the stock controller counts as crouched and crawling: that is what brings the camera down to
                     // the floor with the body (its crouch camera and its crawl camera read these two).
                     bool crawling=predictionSupported&&prediction.Crawling&&crouched&&!seated;pc.Crouching=crouched||tumbleShown;pc.Crawling=tumbleShown||crawling;pc.sprinting=prediction.Stock2?prediction.Sprinting&&!predictionFrozen:inputSprint&&!crouched&&!predictionFrozen;pc.Sliding=prediction.Sliding&&!predictionFrozen;
@@ -367,7 +392,8 @@ namespace StarlightCabaret
                     pc.SprintSpeedLerp=pc.sprinting?(prediction.StockMotor?prediction.SprintProgress:Mathf.Min(1,pc.SprintSpeedLerp+10*Time.unscaledDeltaTime)):0;
                     if(pc.sprinting&&pc.moving)sprintPresentationUntil=Time.unscaledTime+.5f;
                     CanSlideView(pc)=!crouched&&!predictionFrozen&&Time.unscaledTime<sprintPresentationUntil;
-                    bool low=crouched&&!seated&&prediction.Low;if(pc.col is CapsuleCollider capsule){capsule.height=low?Mathf.Max(capsule.radius*2,standColliderHeight*.25f):crouched?Mathf.Max(capsule.radius*2,standColliderHeight-.7f):standColliderHeight;capsule.center=standColliderCenter-Vector3.up*(low?standColliderHeight*.375f:crouched?.35f:0);}else if(pc.col is BoxCollider box){var size=standColliderSize;size.y=crouched?Mathf.Max(.3f,size.y-.7f):size.y;box.size=size;box.center=standColliderCenter-Vector3.up*(crouched?.35f:0);}
+                    float scale=ownTumbling||seated||StageRoles.Flying?1:MoonDoor.ScaleAt(final);
+                    body?.Fit(scale,crouched,crouched&&!seated&&prediction.Low);
                     PlayerAvatar.instance?.UpdateState(crouched,pc.sprinting,crawling,pc.Sliding,pc.moving);
                     if(PlayerAvatar.instance)
                     {
@@ -376,7 +402,7 @@ namespace StarlightCabaret
                         // world vertical speed for falling, and the avatar's own facing for yaw.
                         // The native kinematic rigidbody cannot supply these via FixedUpdate.
                         AvatarVelocity(avatar)=pc.VelocityRelative;
-                        AvatarRawVelocity(avatar)=velocity;
+                        AvatarRawVelocity(avatar)=Quaternion.Inverse(axes)*velocity;
                         AvatarGrounded(avatar)=seated||!predictionSupported||prediction.Grounded;
                         avatar.transform.SetPositionAndRotation(final,facing);
                         var rb=avatar.GetComponent<Rigidbody>();
@@ -399,23 +425,24 @@ namespace StarlightCabaret
                     // 0.35 m higher (they were drawn sunk into the ground), and crawling where they have no room to stand.
                     bool seated=player["seat"].Type!=JTokenType.Null||riding;
                     bool guestCrouched=(bool?)player["crouched"]==true&&!seated&&!fallen;var guestLift=Vector3.up*(guestCrouched?.35f:0);
+                    Vector3 Sole(Vector3 centre) => centre-LibraryGravity.Frame(centre)*(bodyOffset-guestLift);
                     if(player["crawling"] is JValue crawling)guest.Crawl(guestCrouched&&(bool)crawling);
-                    else guest.Crawl(guestCrouched,V(player["position"])+Vector3.down*.50f);
+                    else guest.Crawl(guestCrouched,Sole(V(player["position"])));
                     if(anchored){pos=riderCenter;velocity=Vector3.zero;}
                     guest.Look(actor,player,attention,serverTick);
-                    guest.Set(fallen?pos:pos-bodyOffset+guestLift,(float)player["yaw"],velocity,(string)player["name"],guestCrouched||seated,fallen,seated,anchored);
+                    guest.Set(fallen?pos:Sole(pos),(float)player["yaw"],velocity,(string)player["name"],guestCrouched||seated,fallen,seated,anchored);
                     {var plugin=CabaretPlugin.Active;int seatIndex=player["seat"].Type==JTokenType.Integer?(int)player["seat"]:-1;
                      if(!riding&&!fallen&&seatIndex>=0&&plugin&&plugin.SeatPose(seatIndex,out var sitAt,out var sitFacing,out float sitSurface))guest.Seat(true,sitAt,sitFacing,sitSurface);else guest.Seat(false);}
                     // On foot (not seated, riding, flying or fallen): drawn where the world has them by now (NativeGuestView.Afoot).
-                    guest.Afoot(!fallen&&!seated&&(bool?)player["role"]?["flying"]!=true,V(player["position"])-bodyOffset+guestLift,velocity,motionTick);
+                    guest.Afoot(!fallen&&!seated&&(bool?)player["role"]?["flying"]!=true,Sole(V(player["position"])),velocity,motionTick);
                     // (2.25 c) Somebody else's body as the own foresight meets it (NativeMotionPrediction.RiderContact).
                     if(NativeMotionPrediction.ForeseeRiders&&predictionSupported&&prediction.Decks&&!fallen&&(bool?)player["role"]?["flying"]!=true&&(bool?)player["role"]?["hidden"]!=true)
                     {
                         bool held=player["seat"].Type!=JTokenType.Null||(bool?)player["riding"]==true||PartyGame.Held(actor);
                         bool low=guestCrouched&&(bool?)player["low"]==true;
-                        var middle=V(player["position"])-Vector3.up*(low?NativeMotionPrediction.LowLift:0);
+                        var middle=V(player["position"])-LibraryGravity.Frame(V(player["position"]))*Vector3.up*(low?NativeMotionPrediction.LowLift:0);
                         int deck=ExcursionTrain.ToDeck(middle,V(player["velocity"]),out var inDeck,out var overDeck);
-                        if(deck>=0||prediction.RidersOnGround)prediction.Riders.Add(new NativeMotionPrediction.Rider{Id=actor,Deck=deck,At=inDeck,Pace=held?Vector3.zero:overDeck,Tick=motionTick,Fixed=held,Crouched=(bool?)player["crouched"]==true,Low=low});
+                        if(deck>=0||prediction.RidersOnGround)prediction.Riders.Add(new NativeMotionPrediction.Rider{Id=actor,Deck=deck,At=inDeck,Pace=held?Vector3.zero:overDeck,Tick=motionTick,Fixed=held,Crouched=(bool?)player["crouched"]==true,Low=low,InLibrary=(bool?)player["doorway"]==true});
                     }
                     guest.Costume((int?)player["costume"]??0);guest.Colours((string)player["colors"]);
                     guest.Expression(player["expressions"] as JArray);
@@ -469,7 +496,17 @@ namespace StarlightCabaret
         internal static float InputYaw {
             get {var pc=PlayerController.instance;return pc?(pc.cameraGameObject?pc.cameraGameObject.transform.localRotation.eulerAngles.y:pc.transform.eulerAngles.y):Instance?Instance.inputYaw:0;}
         }
-        internal static float InputPitch=>Camera.main?Mathf.Clamp(Mathf.DeltaAngle(0,Camera.main.transform.eulerAngles.x),-90,90):0;
+        internal static float InputPitch
+        {
+            get
+            {
+                var cam=Camera.main;
+                if(!cam)return 0;
+                var pc=PlayerController.instance;
+                var axes=InLibrary&&pc&&pc.rb?LibraryGravity.Frame(pc.rb.position):Quaternion.identity;
+                return Mathf.Clamp(Mathf.DeltaAngle(0,(Quaternion.Inverse(axes)*cam.transform.rotation).eulerAngles.x),-90,90);
+            }
+        }
         internal static Vector3 OwnVelocity=>Instance&&Instance.predictionSupported?Instance.prediction.Velocity:Vector3.zero;
         internal static JObject World=>Active?Instance.state:null;
         internal static void RoleAction(string action){if(StageRoles.Supported)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action",action}}}});}
@@ -691,7 +728,7 @@ namespace StarlightCabaret
             // its callback targets; servicing the client from there (the Disconnect below dispatches) applied the queued
             // removal of this target to the list being walked: InvalidOperationException in MatchMakingCallbacksContainer.
             var closing=client;client=null;
-            foreach(var guest in guests.Values)if(guest)Object.Destroy(guest.gameObject);guests.Clear();controlled=null;state=null;ResetFrame();
+            foreach(var guest in guests.Values)if(guest)Object.Destroy(guest.gameObject);guests.Clear();ReleaseBody();state=null;ResetFrame();
             playersByActor.Clear();direct=false;Array.Clear(recentActions,0,recentActions.Length);
             ScoreLedger.Pull();
             if(StatsManager.instance&&oldSave!=null)AccessTools.Field(typeof(StatsManager),"saveFileCurrent").SetValue(StatsManager.instance,oldSave);
@@ -904,7 +941,7 @@ namespace StarlightCabaret
                     float[] deck=null;if(motor.Length==NativeMotionPrediction.Wire+10){deck=motor.Skip(NativeMotionPrediction.Wire+2).ToArray();motor=motor.Take(NativeMotionPrediction.Wire+2).ToArray();}
                     else if(own["deck"] is JArray d&&d.Count==8){deck=d.ToObject<float[]>();if(deck.Any(x=>float.IsNaN(x)||float.IsInfinity(x)))deck=null;}
                     predictionFrozen|=PartyGame.Blocked;
-                    prediction.Authoritative(client.LocalPlayer.ActorNumber,pos,vel,(bool)own["crouched"],(ushort)((uint)own["ack"]&0xffff),predictionFrozen,tick,motor,deck,(bool?)own["launch"]??true);
+                    prediction.Authoritative(client.LocalPlayer.ActorNumber,pos,vel,(bool)own["crouched"],(ushort)((uint)own["ack"]&0xffff),predictionFrozen,tick,motor,deck,(bool?)own["launch"]??true,(bool?)own["doorway"]);
                 }catch(Exception e){Debug.LogWarning("[Native Cabaret] Invalid motor frame: "+e.GetType().Name);}return;
             }
             if(data.Code==187){
@@ -1187,7 +1224,11 @@ namespace StarlightCabaret
         internal static NativeGuestView Create(GameObject template)
         {
             var root=new GameObject("Native guest view");root.SetActive(false);
-            var visual=Object.Instantiate(template,root.transform,false);
+            // Keep the network transform in metres and the animated prefab at its
+            // authored scale. Its eyes, wardrobe sockets and grabber all move together.
+            var pivot=new GameObject("Guest feet").transform;
+            pivot.SetParent(root.transform,false);
+            var visual=Object.Instantiate(template,pivot,false);
             // The copy stands on the guest's own spot. Whatever place the original had under its parent came along with it:
             // the stock avatar's picture is put in the world by its own script every frame (just after a level loads it is
             // still at the world's middle, metres from the player it belongs to), and the game's own prefab keeps the place
@@ -1210,7 +1251,7 @@ namespace StarlightCabaret
             if(tintsReported++==0)Debug.Log("[Native Cabaret] a guest takes its colours on "+tints.Length+" parts");
             PrepareVisual(visual);
             var view=root.AddComponent<NativeGuestView>();view.tints=tints;view.expression=face;view.talkHead=mouth;view.talkAngle=angle;view.rig=visual.transform;view.animators=visual.GetComponentsInChildren<Animator>(true);foreach(var a in view.animators){a.enabled=true;a.fireEvents=false;}
-            view.pose=pose;view.grabber=grabber;
+            view.pose=pose;view.grabber=grabber;view.pivot=pivot;
             view.ArmsAtRest=leftArm&&rightArm;
             // (2.30) For the seated pose: the part that rests on a seat (the stock rig's own name).
             view.sitParts=visual.GetComponentsInChildren<Renderer>(true).Where(r=>r.name=="mesh_body_bot").ToArray();
@@ -1231,13 +1272,34 @@ namespace StarlightCabaret
         static int reported;bool placed;
         internal DjBeat MusicBeat;
         Transform rig;int preset=-1;float outfitRetry;GameObject[] outfit=Array.Empty<GameObject>();
+        Transform pivot;
+        internal Transform DoorVisual => pivot;
+        bool shownInside;
+
+        // The displayed feet can lead or trail a snapshot. Resolve the short
+        // stride at the sill in both directions, including extrapolated entry.
+        internal bool ShownInside(bool inside, Vector3 sill)
+        {
+            var p=transform.position-sill;
+            if(Mathf.Abs(p.x)<=MoonDoor.Width&&Mathf.Abs(p.z)<.6f&&Mathf.Abs(p.y)<1)
+            {
+                // Set's target can already include extrapolation. Afoot
+                // retains the original sample that carried the room flag.
+                var sample=afoot&&sentDeck<0?sent:target;
+                if(p.z<0)inside=false;
+                else if(sample.z<sill.z && (shownInside || pace.z>0 && MoonDoor.Enters(sample,transform.position,sill)))
+                    inside=true;
+            }
+            return shownInside=inside;
+        }
+        internal float VisualScale => pivot.localScale.y;
         NativeGuestPose pose;
         NativeGuestGrabber grabber;
         NativeAttention attention;
         int actor,prop=-1;
         float viewYaw,viewPitch;
         Vector3 pace;
-        bool lowPose;
+        bool lowPose,flying;
         // (2.30) Seated on a chair, a bench or a log: the stock crouch the seated were drawn in hung 0.36 m over the seat (the
         // body's bottom 0.28 m up, the legs down behind it). Now the body is set down until its bottom (mesh_body_bot) is
         // on the seat's surface, measured from the furniture's meshes (VenueModel.SeatSurface); the short legs go under it.
@@ -1256,6 +1318,7 @@ namespace StarlightCabaret
         {
             actor=id;
             attention=nearby;
+            flying=(bool?)row["role"]?["flying"]==true;
             viewPitch=Mathf.Clamp((float?)row["pitch"]??0,-90,90);
             prop=(int?)row["grab"]??-1;
             pose.Hop((ulong?)row["crawl_impulse"]??0,tick);
@@ -1302,13 +1365,15 @@ namespace StarlightCabaret
         internal void Freeze(float time){stillUntil=Time.unscaledTime+time;}
         internal void Set(Vector3 pos,float yaw,Vector3 velocity,string name,bool seated,bool down=false,bool carried=false,bool anchored=false)
         {
-            gameObject.name="Native guest • "+name;fallen=down;target=pos;rotation=Quaternion.Euler(0,yaw,0);
+            var axes=down||flying||carried?Quaternion.identity:LibraryGravity.Frame(pos);
+            gameObject.name="Native guest • "+name;fallen=down;target=pos;rotation=axes*Quaternion.Euler(0,yaw,0);
             viewYaw=yaw;lowPose=seated;this.pace=carried?Vector3.zero:velocity;
             if(anchored)transform.position=target;
             // A guest just come in, or put somewhere else by the server (a quest room, the hall, the train), is there at
             // once. Eased there (LateUpdate) it flew in from the world's middle, where its picture is made, or streaked
             // across the estate from where it was: a fifth of a second, seen by everybody at every arrival.
             if(!placed||(transform.position-pos).sqrMagnitude>9f){transform.position=pos;transform.rotation=rotation;placed=true;middleShown=pos;}
+            velocity=Quaternion.Inverse(axes)*velocity;
             float pace=carried?0:new Vector2(velocity.x,velocity.z).magnitude;bool air=!carried&&!seated&&!fallen&&Mathf.Abs(velocity.y)>1.2f,sliding=seated&&!carried&&pace>2.6f;
             if(fallen)
             {
@@ -1341,7 +1406,7 @@ namespace StarlightCabaret
             {
                 if(!a)continue;
                 a.SetBool("Grabbing",prop>=0&&!fallen);
-                a.SetBool("Turning",!fallen&&!carried&&!air&&pace<=.15f&&Mathf.Abs(Mathf.DeltaAngle(transform.eulerAngles.y,yaw))>2f);
+                a.SetBool("Turning",!fallen&&!carried&&!air&&pace<=.15f&&Mathf.Abs(Mathf.DeltaAngle((Quaternion.Inverse(axes)*transform.rotation).eulerAngles.y,yaw))>2f);
                 if(sprinting&&!animSprinting&&!wasSliding)a.SetTrigger("SprintingImpulse");
                 a.SetBool("Moving",pace>.15f&&!fallen&&!air);a.SetBool("Crouching",seated||fallen);a.SetBool("Crawling",fallen||crawl);a.SetBool("Sprinting",sprinting);
                 a.SetBool("Sliding",sliding);if(sliding&&!wasSliding)a.SetTrigger("SlidingImpulse");
@@ -1351,6 +1416,7 @@ namespace StarlightCabaret
             }
             wasAir=air;wasSliding=sliding;animSprinting=sprinting;wasFallen=fallen;if(!fallen)serverTurn=predicted=false;
             if(Vector3.Distance(transform.position,target)>2){transform.SetPositionAndRotation(target,rotation);middleShown=middle;body=turn;}
+            // Spawns, direct placements and server warps can be seen before LateUpdate.
         }
         void LateUpdate()
         {
@@ -1360,7 +1426,7 @@ namespace StarlightCabaret
             if(actor<=0)return; // Static portraits have no player or attention targets.
             bool held=TryGrip(out var grip);
             pose.Apply(actor,viewYaw,viewPitch,pace,lowPose,crawl,fallen,held,grip,attention,Time.unscaledTime<stillUntil?0:dt);
-            grabber.Draw(held?prop:-1,grip,Head,Quaternion.Euler(viewPitch,viewYaw,0)*Vector3.forward,Time.frameCount-festiveGripFrame<=1,dt);
+            grabber.Draw(held?prop:-1,grip,Head,LibraryGravity.Frame(transform.position)*Quaternion.Euler(viewPitch,viewYaw,0)*Vector3.forward,Time.frameCount-festiveGripFrame<=1,dt,VisualScale);
         }
         void MoveRoot(float dt)
         {
@@ -1384,7 +1450,17 @@ namespace StarlightCabaret
                 transform.position=shown=at+offset;carried=true;
             }
             else{carried=false;transform.position=Vector3.Lerp(transform.position,target,1-Mathf.Exp(-18*dt));}
-            transform.rotation=Quaternion.Slerp(transform.rotation,sitting?sitFacing:rotation,1-Mathf.Exp(-18*dt));
+            var axes=flying||sitting?Quaternion.identity:LibraryGravity.Frame(transform.position);
+            if(axes.x!=0)
+            {
+                // The view and the soles agree about down even midway
+                // through the turn. Only heading is smoothed.
+                var local=Quaternion.Inverse(axes)*transform.rotation;
+                float yaw=Mathf.LerpAngle(local.eulerAngles.y,viewYaw,1-Mathf.Exp(-18*dt));
+                transform.rotation=axes*Quaternion.Euler(0,yaw,0);
+            }
+            else transform.rotation=Quaternion.Slerp(transform.rotation,sitting?sitFacing:rotation,1-Mathf.Exp(-18*dt));
+            // Use the interpolated pose, before measuring the seat or aiming the eyes.
             sitBlend=Mathf.MoveTowards(sitBlend,sitting?1:0,dt*4f);
             if(sitBlend>0)
             {
@@ -1428,7 +1504,8 @@ namespace StarlightCabaret
             if(!crouched){crawl=false;return;}
             if(Time.unscaledTime-crawlLooked<.2f)return;
             crawlLooked=Time.unscaledTime;crawl=false;
-            int n=Physics.OverlapCapsuleNonAlloc(feet+Vector3.up*.29f,feet+Vector3.up*1.61f,.19f,headroom,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            var up=LibraryGravity.Frame(feet)*Vector3.up;
+            int n=Physics.OverlapCapsuleNonAlloc(feet+up*.29f,feet+up*1.61f,.19f,headroom,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             var own=PlayerController.instance?PlayerController.instance.transform:null;
             for(int i=0;i<n;i++){var c=headroom[i];if(!c||c.GetComponentInParent<NativeGuestView>()||own&&c.transform.IsChildOf(own)||PlayerAvatar.instance&&c.transform.IsChildOf(PlayerAvatar.instance.transform))continue;crawl=true;break;}
         }
@@ -1457,6 +1534,14 @@ namespace StarlightCabaret
         Vector3 Ahead(Vector3 at,Vector3 speed,ulong tick,float brake)
         {
             float t=Mathf.Min(NativeProps.Age(tick)-Behind,MostAhead),up=Mathf.Max(t,0),y=at.y+speed.y*up-(Mathf.Abs(speed.y)>1.2f?AirGravity*up*up/2:0);
+            var frame=sentDeck>=0?Quaternion.identity:LibraryGravity.Frame(at);
+            if(frame.x!=0)
+            {
+                var normal=frame*Vector3.up;
+                float rise=Vector3.Dot(speed,normal);
+                float height=Mathf.Abs(rise)>1.2f?rise*up-AirGravity*up*up*.5f:0;
+                return at+Vector3.ProjectOnPlane(speed,normal)*t+normal*height;
+            }
             var flat=new Vector2(speed.x,speed.z);float pace=flat.magnitude,run=pace*t;
             if(brake<0&&pace>.05f&&t>0)run=t<pace/-brake?pace*t+brake*t*t/2:pace*pace/(-2*brake);
             var way=pace>.05f?flat/pace:Vector2.zero;

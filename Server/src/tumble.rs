@@ -102,11 +102,14 @@ impl Room {
         }
         // Who can be knocked down: on their feet, not seated, riding or flying (the capsule's middle and half its
         // straight part), and the bodies that can knock them.
-        let standing: Vec<(i32, Vector, f32)> = self
+        let standing: Vec<_> = self
             .players
             .iter()
             .filter(|(actor, p)| p.tumble.is_none() && p.seat.is_none() && !p.role.flying && !self.activities.riding(actor))
-            .map(|(actor, p)| (*actor, self.physics.bodies[p.body].translation(), p.eye_lift() + if p.crouched { 0.20 } else { 0.55 }))
+            .map(|(actor, p)| {
+                let body = &self.physics.bodies[p.body];
+                (*actor, body.translation(), p.eye_lift() + if p.crouched { 0.20 } else { 0.55 }, body.rotation() * Vector::Y)
+            })
             .collect();
         let fast: Vec<(i32, Vector, Vector)> = self
             .players
@@ -118,9 +121,11 @@ impl Room {
         for (by, at, velocity) in fast {
             let ahead = velocity.normalize();
             let reach = at + ahead * (TUMBLE_HURT_AHEAD + velocity.length() * dt);
-            let hit: Vec<(i32, Vector, f32)> = standing
+            let hit: Vec<_> = standing
                 .iter()
-                .filter(|(actor, middle, half)| *actor != by && segments_apart(at, reach, *middle - Vector::Y * *half, *middle + Vector::Y * *half) < TUMBLE_HURT_HALF + 0.30)
+                .filter(|(actor, middle, half, up)| *actor != by
+                    && self.players[actor].in_doorway() == self.players[&by].in_doorway()
+                    && segments_apart(at, reach, *middle - *up * *half, *middle + *up * *half) < TUMBLE_HURT_HALF + 0.30)
                 .copied()
                 .collect();
             if hit.is_empty() {
@@ -128,9 +133,10 @@ impl Room {
             }
             // Away from the body that hit them, along the ground (TumbleImpactRPC pushes them apart along the line
             // between the two).
+            let up = self.players[&by].walk_frame(self.library_door, at).up();
             let away = |to: Vector| {
-                let flat = Vector::new(to.x - at.x, 0., to.z - at.z);
-                flat.try_normalize().unwrap_or_else(|| Vector::new(velocity.x, 0., velocity.z).normalize_or_zero())
+                let flatten = |v: Vector| v - up * v.dot(up);
+                flatten(to - at).try_normalize().unwrap_or_else(|| flatten(velocity).normalize_or_zero())
             };
             // The body that hit is held, then thrown back from the nearest of them.
             let nearest = hit.iter().map(|h| h.1).min_by(|a, b| a.distance(at).total_cmp(&b.distance(at))).unwrap();
@@ -141,11 +147,11 @@ impl Room {
             let p = self.players.get_mut(&by).unwrap();
             p.freeze = Some(freeze);
             p.hurt_pause = TUMBLE_HURT_PAUSE;
-            for (actor, middle, half) in hit {
+            for (actor, middle, half, up) in hit {
                 // The stock hurt collider's push and turn, measured from the middle of its box to their eyes.
-                let (box_middle, eyes) = (at + ahead * (TUMBLE_HURT_AHEAD * 0.5), middle + Vector::Y * TUMBLE_EYES * if half < 0.5 { 0.5 } else { 1. });
+                let (box_middle, eyes) = (at + ahead * (TUMBLE_HURT_AHEAD * 0.5), middle + up * TUMBLE_EYES * if half < 0.5 { 0.5 } else { 1. });
                 let toward = clamp_direction(ahead, eyes - box_middle, TUMBLE_KNOCK_SPREAD);
-                let turn = ((eyes - box_middle).normalize_or_zero().cross(-Vector::Y) * TUMBLE_KNOCK_TURN).clamp_length_max(20.);
+                let turn = ((eyes - box_middle).normalize_or_zero().cross(-up) * TUMBLE_KNOCK_TURN).clamp_length_max(20.);
                 let q = self.players.get_mut(&actor).unwrap();
                 q.knocked = Some(toward * TUMBLE_KNOCK_SPEED + away(middle) * TUMBLE_IMPACT_PUSH);
                 q.knock_spin = turn;
@@ -153,7 +159,7 @@ impl Room {
                 q.knock_hold = TUMBLE_IMPACT_HOLD;
                 q.grab = None;
                 // Where the stock impact is played: half a metre from the body toward their feet.
-                let feet = middle - Vector::Y * (half + 0.30);
+                let feet = middle - up * (half + 0.30);
                 let point = at + (feet - at).normalize_or_zero() * 0.5;
                 let serial = self.tumble_hits.last().map_or(1, |h| h.serial.wrapping_add(1));
                 self.tumble_hits.push(TumbleHit { serial, at: point.to_array(), by, hit: actor });

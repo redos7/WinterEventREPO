@@ -16,21 +16,28 @@ namespace StarlightCabaret
         readonly RaycastHit[] hits=new RaycastHit[24];
         internal Vector3 Position,Velocity;
         internal bool Crouched,Ready;
+        internal bool InLibrary;
+        // All network poses and collision queries stay in the same world.
+        // Only the motor's scalar speeds and input use the walking axes.
+        Quaternion Axes => InLibrary ? LibraryGravity.Frame(Position) : Quaternion.identity;
+        Vector3 Up => Axes*Vector3.up;
+        bool hasDoor;
         // (2.25) The world says "crawl": crouched is the stock body, 0.425 m tall (Server/src/world.rs LOW_HALF, the prefab's
         // "Collision Crouch" quarter-height scale), and crouched with no room to stand (the stock check, 0.10-1.80 m over the
         // feet) is crawling: the key is let go in vain and the camera goes lower still. The world's rows keep the 2.24
         // crouched middle, 0.50 over the feet; ours is WireLift under it.
         internal bool Low,Crawling,CrawlHop;
         float CrouchHalf=>Low?.2125f:.50f;float CrouchSeg=>Low?.0125f:.30f;
+        internal float BodyScale => 1;
         internal const float LowLift=.2875f;
         internal float WireLift=>Low&&Crouched?LowLift:0f;
         internal bool HeadroomBlocked(Vector3 feet)
         {
             // Match headroom_blocked in world.rs, including props we could otherwise push
             // sideways and ceilings already overlapping the bottom of the test capsule.
-            var bottom=feet+Vector3.up*.29f;
-            if(query!=null)return Cast(bottom,0f,Vector3.up*1.32f,out _);
-            int count=Physics.OverlapCapsuleNonAlloc(bottom,feet+Vector3.up*1.61f,.19f,touching,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            var bottom=feet+Up* .29f;
+            if(query!=null)return query(bottom,0f,Up*(1.32f),out _);
+            int count=Physics.OverlapCapsuleNonAlloc(bottom,feet+Up*(1.61f),.19f,touching,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             for(int i=0;i<count;i++)if(!Own(touching[i]))return true;
             return false;
         }
@@ -38,9 +45,10 @@ namespace StarlightCabaret
         // This includes pushable props, which the usual walking cast may ignore.
         bool HopClear(float lift)
         {
-            if(query!=null)return !query(Position,CrouchSeg,Vector3.up*lift,out _);
-            var center=Position+Vector3.up*lift;
-            var cap=Vector3.up*CrouchSeg;
+            var center=Position;
+            if(query!=null)return !query(center,CrouchSeg,Up*lift,out _);
+            center+=Up*lift;
+            var cap=Up*(CrouchSeg);
             int count=Physics.OverlapCapsuleNonAlloc(center-cap,center+cap,.2f,touching,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             for(int i=0;i<count;i++)if(!Own(touching[i]))return false;
             return true;
@@ -145,7 +153,8 @@ namespace StarlightCabaret
         {
             if(query!=null)return query(center,half,movement,out closest);
             closest=default;float distance=movement.magnitude;if(distance<.00001f)return false;var direction=movement/distance;
-            int count=Physics.CapsuleCastNonAlloc(center+Vector3.up*half,center-Vector3.up*half,Stock2?.19f:.29f,direction,hits,distance+.015f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            float radius=Stock2?.19f:.29f;
+            int count=Physics.CapsuleCastNonAlloc(center+Up*half,center-Up*half,radius,direction,hits,distance+.015f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             float best=float.PositiveInfinity;
             for(int i=0;i<count;i++)if(!Own(hits[i].collider)&&!NativeProps.Yields(hits[i].collider,hits[i].normal)&&Vector3.Dot(hits[i].normal,direction)<-.0001f&&hits[i].distance<best){best=hits[i].distance;closest=hits[i];}
             return best<float.PositiveInfinity;
@@ -177,14 +186,14 @@ namespace StarlightCabaret
         void Posture(bool crouch)
         {
             bool wanted=crouch&&grounded;
-            Crawling=Low&&Crouched&&HeadroomBlocked(Position+Vector3.down*CrouchHalf);
+            Crawling=Low&&Crouched&&HeadroomBlocked(Position-Up*CrouchHalf);
             if(wanted!=Crouched&&!(wanted?crouchRest>0:crouchHold>0))
             {
                 // (Standing up wants the room the standing capsule would take above the crouched one: up to 1.2 m over its middle;
                 // the stock body, the stock check.)
-                bool blocked=!wanted&&(Low?Crawling:Cast(Position+Vector3.up*.21f,0f,Vector3.up*.8f,out _));
+                bool blocked=!wanted&&(Low?Crawling:Cast(Position+Up*.21f,0f,Up* .8f,out _));
                 float down=.85f-CrouchHalf;
-                if(!blocked){Position+=Vector3.up*(wanted?-down:down);Crouched=wanted;Crawling=false;if(wanted)crouchHold=.5f;else crouchRest=.5f;}
+                if(!blocked){Position+=Up*(wanted?-down:down);Crouched=wanted;Crawling=false;if(wanted)crouchHold=.5f;else crouchRest=.5f;}
             }
         }
         // As a tick begins: the legs, a jump or the controller's own pull in the air, then the engine's gravity.
@@ -193,7 +202,9 @@ namespace StarlightCabaret
             const float Step=NativeStockMotor.Step;
             float feet=Crouched?CrouchHalf:.85f;
             // Ice is where the map says it is, for the server and for this alike.
-            bool ice=grounded&&Ice!=null&&Ice(Position+Vector3.down*feet);bool wasSliding=walk.Sliding;
+            var turn=Axes;
+            Velocity=Quaternion.Inverse(turn)*Velocity;
+            bool ice=grounded&&Ice!=null&&Ice(Position-Up*feet);bool wasSliding=walk.Sliding;
             walk.S[4]=Velocity.x;walk.S[5]=Velocity.z;
             // Keep the wire input normalized. Only the active chaser gets the server's extra pace.
             walk.Tick(PartyGame.Boost?keys*1.08f:keys,yaw,Crouched,sprint,grounded,ice);
@@ -212,6 +223,8 @@ namespace StarlightCabaret
                 jumpBuffer=0;jumpCooldown=Crawling?.3f:.1f;
                 if(!Crawling||speed>0)
                 {
+                    // A full jump at the inner bend could cross its axis.
+                    if(InLibrary&&LibraryGravity.InStudy(Position))speed=Mathf.Min(speed,5.5f);
                     Velocity.y=speed;coyote=0;grounded=false;groundHold=0;groundOff=.1f;
                 }
                 else if(!grounded)Velocity.y-=CustomGravity*Step/BodyMass;
@@ -220,8 +233,9 @@ namespace StarlightCabaret
             else if(!grounded)Velocity.y-=CustomGravity*Step/BodyMass;
             jumpBuffer=Mathf.Max(0,jumpBuffer-Step);
             Velocity.y-=Gravity*Step;
-            RiderContact(walk.S[8]>0&&!ice&&grounded);
+            if(turn.x==0)RiderContact(walk.S[8]>0&&!ice&&grounded);
             FloorContact();
+            Velocity=turn*Velocity;
         }
         // ---- Other riders (2.25 c). In the world a player is a dynamic 2 kg capsule of radius 0.2 and so is everybody
         // else on foot: two that meet are a contact of PhysX's (Server/src/motion.rs, measure_two_riders_bumping_in_the_
@@ -239,7 +253,7 @@ namespace StarlightCabaret
         // they stand still while it goes), and on the ground too if RidersOnGround.
         internal struct Rider
         {
-            internal int Id,Deck;internal Vector3 At,Pace;internal ulong Tick;internal bool Fixed,Crouched,Low;
+            internal int Id,Deck;internal Vector3 At,Pace;internal ulong Tick;internal bool Fixed,Crouched,Low,InLibrary;
             internal float Segment=>Crouched?(Low?.0125f:.30f):.65f;
         }
         internal readonly List<Rider> Riders=new List<Rider>(8);
@@ -255,7 +269,7 @@ namespace StarlightCabaret
         // How each went along the line as the last step that met him ended (his legs start from that the next, closing
         // half the way to his own pace: the stock impulse, as the world's trace shows it: 0.73, then 1.37 asked).
         readonly Dictionary<int,(ulong tick,float along)> metAt=new Dictionary<int,(ulong,float)>();
-        const float Reach=.4f,PairGrip=.27f,RiderAhead=.3f;
+        const float PairGrip=.27f,RiderAhead=.3f;
         bool RiderFrame(out Vector3 at,out Quaternion turn)
         {
             if(Deck>=0)return DeckFrame(out at,out turn);
@@ -281,18 +295,17 @@ namespace StarlightCabaret
             if(riderTick==0||Riders.Count==0||!RiderFrame(out var at,out var turn))return;
             const float Step=NativeStockMotor.Step;Classify();
             bool floorMoves=Deck>=0&&DeckPace!=null&&DeckPace(Deck,Position).sqrMagnitude>.0025f;
-            float ha=Crouched?CrouchSeg:.65f;
             var back=new Quaternion(-turn.x,-turn.y,-turn.z,turn.w);
             foreach(var r in Riders)
             {
+                if(r.InLibrary!=InLibrary)continue;
                 // Pressed against this body when the world last told (Classify): his own pace is what he did before
                 // they met (standing: nothing, and he is pushed); his speed sent is the pair's.
                 bool still=!r.Fixed&&new Vector2(r.Pace.x,r.Pace.z).sqrMagnitude<.09f&&Mathf.Abs(r.Pace.y)<1f;
                 bool touching=!r.Fixed&&!still&&leaning.TryGetValue(r.Id,out bool lean)&&lean;
                 var ownPace=touching&&freePace.TryGetValue(r.Id,out var free)?free:r.Pace;
                 if(!RiderAt(r,at,turn,touching,ownPace,out var o,out var pace))continue;
-                float hb=r.Segment;
-                var d=Gap(o,ha,hb,out float gap);
+                var d=Gap(o,Crouched?CrouchSeg:.65f,r.Segment,out float gap);
                 bool idle=still||touching&&new Vector2(ownPace.x,ownPace.z).sqrMagnitude<.09f;
                 float uA=Vector3.Dot(Velocity,d),own=idle?0:Vector3.Dot(pace,d);
                 // What he goes at as the step begins (what the last step that met him left, else what was sent), and
@@ -338,11 +351,14 @@ namespace StarlightCabaret
                 if(answers[k].deck!=r.Deck){leaning[r.Id]=false;continue;}
                 Vector3 ownLocal=answers[k].at,ownPace=answers[k].pace;
                 var d=new Vector3(r.At.x-ownLocal.x,0,r.At.z-ownLocal.z);float dist=d.magnitude;
-                float ha=Crouched?CrouchSeg:.65f,hb=r.Segment;bool level=Mathf.Abs(r.At.y-ownLocal.y)<ha+hb;
+                float ha=Crouched?CrouchSeg:.65f,hb=r.Segment;
+                var other=r.At;
+                const float reach=.4f;
+                bool level=Mathf.Abs(other.y-ownLocal.y)<ha+hb;
                 float pace=new Vector2(r.Pace.x,r.Pace.z).magnitude;
-                if(level&&dist>1e-4f&&dist-Reach<.03f&&Mathf.Abs(Vector3.Dot(r.Pace-ownPace,d/dist))<.25f&&Mathf.Abs(Vector3.Dot(r.Pace,d/dist))>.1f)
+                if(level&&dist>1e-4f&&dist-reach<.03f&&Mathf.Abs(Vector3.Dot(r.Pace-ownPace,d/dist))<.25f&&Mathf.Abs(Vector3.Dot(r.Pace,d/dist))>.1f)
                 {leaning[r.Id]=true;if(!freePace.ContainsKey(r.Id))freePace[r.Id]=pace<2.5f?Vector3.zero:r.Pace;}
-                else{leaning[r.Id]=false;if(dist-Reach>.05f)freePace[r.Id]=r.Pace;}
+                else{leaning[r.Id]=false;if(dist-reach>.05f)freePace[r.Id]=r.Pace;}
             }
         }
         void Push(int id,Vector3 by){pushedBy.TryGetValue(id,out var off);pushedBy[id]=off+by;}
@@ -353,9 +369,11 @@ namespace StarlightCabaret
             // (Along the ground only: one wholly above the other's head meets nothing. The world never lets a jump from
             // the floor land on a head, feet rising 1.47 m to a head at 1.70: the jumper is pushed back and falls in front;
             // a foresight that stood him on a moving head put him a metre off.)
-            if(Mathf.Abs(o.y-Position.y)>=ha+hb+Reach){gap=float.PositiveInfinity;return Vector3.forward;}
+            var own=Position;
+            const float reach=.4f;
+            if(Mathf.Abs(o.y-own.y)>=ha+hb+reach){gap=float.PositiveInfinity;return Vector3.forward;}
             var d=new Vector3(o.x-Position.x,0,o.z-Position.z);float dist=d.magnitude;
-            gap=dist-Reach;
+            gap=dist-reach;
             if(dist<1e-4f){var f=new Vector3(Velocity.x,0,Velocity.z);return f.sqrMagnitude>1e-6f?f.normalized:Vector3.forward;}
             return d/dist;
         }
@@ -370,10 +388,13 @@ namespace StarlightCabaret
             var foot=center+Vector3.down*feet;
             foreach(var r in Riders)
             {
+                if(r.InLibrary!=InLibrary)continue;
                 if(!r.Fixed&&new Vector2(r.Pace.x,r.Pace.z).sqrMagnitude>.01f)continue;
                 if(!RiderAt(r,at,turn,false,r.Pace,out var o,out _))continue;
-                float hb=r.Segment;var p=new Vector3(o.x,Mathf.Clamp(foot.y,o.y-hb,o.y+hb),o.z);
-                if((foot-p).sqrMagnitude<(.15f+.2f)*(.15f+.2f)&&foot.y>o.y+hb)return true;
+                float hb=r.Segment;
+                const float reach=.35f;
+                var p=new Vector3(o.x,Mathf.Clamp(foot.y,o.y-hb,o.y+hb),o.z);
+                if((foot-p).sqrMagnitude<reach*reach&&foot.y>o.y+hb)return true;
             }
             return false;
         }
@@ -391,8 +412,8 @@ namespace StarlightCabaret
             // A downward sweep starting inside a ceiling reports that ceiling as a floor.
             // Check just the top cap so slight penetration at the feet cannot hide the roof.
             float above=Above;
-            if(Cast(Position+Vector3.up*half,0,Vector3.up*Above,out var roof))above=Mathf.Max(0,roof.distance-.01f);
-            if(!Cast(Position+Vector3.up*above,half,Vector3.down*(above+ContactDistance+.01f),out var floor)||floor.normal.y<=.5f)return;
+            if(Cast(Position+Up*half,0,Up*Above,out var roof))above=Mathf.Max(0,roof.distance-.01f);
+            if(!Cast(Position+Up*above,half,-Up*(above+ContactDistance+.01f),out var floor)||Vector3.Dot(floor.normal,Up)<=.5f)return;
             float gap=floor.distance-above-Skin;if(gap>=ContactDistance)return;
             floorContact=true;floorDepth=Mathf.Max(0,-gap);
             // In it: four fifths of the way out this step; above it, no nearer than the floor.
@@ -403,7 +424,24 @@ namespace StarlightCabaret
         // Through the step the body goes at that velocity and is stopped by what it meets.
         void TickMove(float h)
         {
+            Vector3 start=Position;
+            var turn=Axes;
+            Velocity=Quaternion.Inverse(turn)*Velocity;
+            MoveCapsule(h,turn);
+            // Transport the resolved velocity to the next tangent. This
+            // also runs for partial ticks and replay after a server ACK.
+            Velocity=Axes*Velocity;
+            if(hasDoor) MoonDoor.Step(start,Crouched?CrouchHalf:.85f,ref Position,ref Velocity,ref InLibrary);
+        }
+        void MoveCapsule(float h,Quaternion turn)
+        {
             float half=Crouched?CrouchSeg:.65f;
+            bool Sweep(Vector3 movement,out RaycastHit hit)
+            {
+                if(!Cast(Position,half,turn*movement,out hit))return false;
+                hit.normal=Quaternion.Inverse(turn)*hit.normal;
+                return true;
+            }
             falling=Velocity.y;var remaining=Velocity*h;
             if(floorContact)remaining.y=floorMove*h;
             // In the floor: up and out (or down no further) without meeting it, and along the ground as from its top
@@ -411,30 +449,30 @@ namespace StarlightCabaret
             if(floorContact&&floorDepth>0)
             {
                 float rise=remaining.y;remaining.y=0;
-                var lift=Vector3.up*(floorDepth+.001f);Position+=lift;
+                var lift=Vector3.up*(floorDepth+.001f);Position+=turn*lift;
                 for(int attempt=0;attempt<3&&remaining.sqrMagnitude>.0000001f;attempt++)
                 {
-                    if(!Cast(Position,half,remaining,out var hit)||hit.normal.y>.5f){Position+=remaining;break;}
+                    if(!Sweep(remaining,out var hit)||hit.normal.y>.5f){Position+=turn*remaining;break;}
                     float distance=remaining.magnitude;float allowed=Mathf.Max(0,hit.distance-.015f);
-                    Position+=remaining/distance*Mathf.Min(distance,allowed);
+                    Position+=turn*remaining/distance*Mathf.Min(distance,allowed);
                     remaining=Vector3.ProjectOnPlane(remaining*(1-Mathf.Min(1,allowed/distance)),hit.normal);remaining.y=0;
                     if(Vector3.Dot(Velocity,hit.normal)<0){var v=Vector3.ProjectOnPlane(Velocity,hit.normal);Velocity.x=v.x;Velocity.z=v.z;}
                 }
-                if(rise>lift.y&&Cast(Position,half,Vector3.up*(rise-lift.y),out var ceiling))
+                if(rise>lift.y&&Sweep(Vector3.up*(rise-lift.y),out var ceiling))
                 {
                     rise=Mathf.Min(rise,lift.y+Mathf.Max(0,ceiling.distance-Skin));
                     Velocity.y=floorMove=floorLeft=0;
                 }
-                Position-=lift;Position.y+=rise;floorDepth=Mathf.Max(0,floorDepth-rise);
+                Position+=turn*(Vector3.up*rise-lift);floorDepth=Mathf.Max(0,floorDepth-rise);
                 return;
             }
             for(int attempt=0;attempt<3&&remaining.sqrMagnitude>.0000001f;attempt++)
             {
-                if(!Cast(Position,half,remaining,out var hit)){Position+=remaining;break;}
+                if(!Sweep(remaining,out var hit)){Position+=turn*remaining;break;}
                 // (No contact with a floor this step: the body goes on into it.)
-                if(!floorContact&&hit.normal.y>.5f&&remaining.y<0){Position+=remaining;break;}
+                if(!floorContact&&hit.normal.y>.5f&&remaining.y<0){Position+=turn*remaining;break;}
                 float distance=remaining.magnitude;float allowed=Mathf.Max(0,hit.distance-.015f);
-                Position+=remaining/distance*Mathf.Min(distance,allowed);
+                Position+=turn*remaining/distance*Mathf.Min(distance,allowed);
                 remaining=Vector3.ProjectOnPlane(remaining*(1-Mathf.Min(1,allowed/distance)),hit.normal);
                 // What it meets stops it the way it meets it, as a contact does (the legs start from that next tick).
                 if(Vector3.Dot(Velocity,hit.normal)<0)Velocity=Vector3.ProjectOnPlane(Velocity,hit.normal);
@@ -447,16 +485,21 @@ namespace StarlightCabaret
         void TickEnd()
         {
             // What the step leaves the body going at, against the floor (see FloorContact).
-            if(floorContact){Velocity.y=floorLeft;floorContact=false;}
+            if(floorContact)
+            {
+                var normal=Up;
+                Velocity+=normal*(floorLeft-Vector3.Dot(Velocity,normal));
+                floorContact=false;
+            }
             const float Step=NativeStockMotor.Step;
             float half=Crouched?CrouchSeg:.65f,feet=Crouched?CrouchHalf:.85f;
             bool stood=Footing(Position,half,feet,out int under,out bool supported);
-            if(!stood&&OnStillRider(Position,feet)){stood=supported=true;under=Deck;}
+            if(!stood&&Axes.x==0&&OnStillRider(Position,feet)){stood=supported=true;under=Deck;}
             DeckFooting(stood,under);
             // (2.25 motion) No footing on the way up from a jump either, as the world (world.rs): brushing a fence's top
             // while rising stood the body at the ground's gravity, 0.3 m higher, and whether the ball reached the
             // corner went by millimetres between this sweep and the world's solver (stand: 47.6 cm of correction).
-            float off=groundOff-Step;groundOff=groundOff>0&&Velocity.y>0?Mathf.Max(off,Step*.5f):Mathf.Max(0,off);
+            float off=groundOff-Step;groundOff=groundOff>0&&Vector3.Dot(Velocity,Up)>0?Mathf.Max(off,Step*.5f):Mathf.Max(0,off);
             groundHold-=Step;bool was=grounded;
             if(groundOff<=0&&stood){groundHold=.1f;grounded=true;launch=supported;}
             if(groundHold<0)grounded=false;
@@ -514,6 +557,7 @@ namespace StarlightCabaret
         void Begin(Command c)
         {
             const float Step=NativeStockMotor.Step;
+            if(hasDoor) Places.PredictLibraryFloor(InLibrary);
             flyingTick=c.Fly;
             riderTick=hasAck&&Ticked&&(Deck>=0||RidersOnGround)?lastTick+(ulong)Math.Max(1,(int)(c.Index-AckedCommand)):0;
             crouchHold=Mathf.Max(0,crouchHold-Step);crouchRest=Mathf.Max(0,crouchRest-Step);TumbleLock=Mathf.Max(0,TumbleLock-Step);
@@ -573,9 +617,10 @@ namespace StarlightCabaret
         bool Footing(Vector3 center,float half,float feet,out int under,out bool supported)
         {
             under=-1;supported=true;
-            if(query!=null&&Ball!=null){bool b=Ball(center+Vector3.down*feet,.15f);if(b&&DeckUnder!=null)under=DeckUnder(center+Vector3.down*feet);return b;}
-            if(query!=null){bool on=Cast(center,half,Vector3.down*.08f,out var floor)&&floor.normal.y>.5f;if(on&&DeckUnder!=null)under=DeckUnder(center+Vector3.down*feet);return on;}
-            int count=Physics.OverlapSphereNonAlloc(center+Vector3.down*feet,.15f,touching,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            float radius=.15f;
+            if(query!=null&&Ball!=null){bool b=Ball(center-Up*feet,radius);if(b&&DeckUnder!=null)under=DeckUnder(center-Up*feet);return b;}
+            if(query!=null){bool on=Cast(center,half,-Up*.08f,out var floor)&&Vector3.Dot(floor.normal,Up)>.5f;if(on&&DeckUnder!=null)under=DeckUnder(center-Up*feet);return on;}
+            int count=Physics.OverlapSphereNonAlloc(center-Up*feet,radius,touching,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             bool stood=false;supported=false;
             for(int i=0;i<count;i++)if(!Own(touching[i]))
             {
@@ -587,12 +632,13 @@ namespace StarlightCabaret
         }
         void Step(Sample s)
         {
+            if(hasDoor) Places.PredictLibraryFloor(InLibrary);
             if(Stock2&&!s.Fly){StockStep(s);GroundFence();return;}
             if(s.Fly){Crouched=false;Velocity=Vector3.ClampMagnitude(new Vector3(s.Move.x,s.Vertical,s.Move.y),1)*6;Position+=Velocity*s.Dt;Position=new Vector3(Mathf.Clamp(Position.x,FlightMin.x,FlightMax.x),Mathf.Clamp(Position.y,FlightMin.y,FlightMax.y),Mathf.Clamp(Position.z,FlightMin.z,FlightMax.z));HostHall.Fence(ref Position,ref Velocity,true);return;}
             if(s.Crouch!=Crouched)
             {
                 // Check only the newly occupied head space when expanding, not the floor.
-                bool blocked=!s.Crouch&&Cast(Position+Vector3.up*.20f,0f,Vector3.up*.7f,out _);
+                bool blocked=!s.Crouch&&Cast(Position+Vector3.up*.20f,0f,Vector3.up*(.7f),out _);
                 if(!blocked){Position+=Vector3.up*(s.Crouch?-.35f:.35f);Crouched=s.Crouch;}
             }
             float half=Crouched?.20f:.55f;
@@ -651,9 +697,9 @@ namespace StarlightCabaret
             sample.Dt/=steps;
             for(int i=0;i<steps;i++){Step(sample);sample.Jump=false;}
         }
-        internal void Authoritative(int player,Vector3 position,Vector3 velocity,bool crouch,ushort ack,bool seated,ulong tick=0,float[] motorState=null,float[] deck=null,bool supported=true)
+        internal void Authoritative(int player,Vector3 position,Vector3 velocity,bool crouch,ushort ack,bool seated,ulong tick=0,float[] motorState=null,float[] deck=null,bool supported=true,bool? doorway=null)
         {
-            bool reset=!Ready||player!=actor;bool wasGrounded=grounded;float wasFalling=Velocity.y;var visible=VisualPosition;var spring=correctionVelocity;var visibleVelocity=Velocity+spring;
+            bool reset=!Ready||player!=actor;bool wasGrounded=grounded;float wasFalling=Vector3.Dot(Velocity,Up);var visible=VisualPosition;var spring=correctionVelocity;var visibleVelocity=Velocity+spring;
             if(reset){history.Clear();actor=player;Ready=true;}
             bool ticked=Stock2&&motorState!=null&&motorState.Length==Wire+2;
             // By the tick, only the own frame with the world's whole step answers (event 185 carries the place alone).
@@ -661,6 +707,8 @@ namespace StarlightCabaret
             // (2.24 int) A step the world ran on a guess of a late tick, or with none at all, is not this client's tick:
             // the prediction goes on as it is until a step that ran its own (the flag after the number).
             if(ticked&&!reset&&motorState[Wire+1]==0)return;
+            // Restore the space along with the authoritative pose, before replaying inputs.
+            if(reset||doorway.HasValue){hasDoor=doorway.HasValue;InLibrary=doorway==true;}
             if(ticked)
             {
                 const float Step=NativeStockMotor.Step;
@@ -669,7 +717,7 @@ namespace StarlightCabaret
                 if(After(done,tickIndex))tickIndex=done;
                 float present=phase;bool partial=present>0;
                 Commands.RemoveAll(c=>!After(c.Index,done));pushedBy.Clear();metAt.Clear();
-                Position=position;Velocity=velocity;Crouched=crouch;Position.y-=WireLift;
+                Position=position;Velocity=velocity;Crouched=crouch;Position-=Up*WireLift;
                 // On the express: where in it, and how fast over its floor (the world's row; none: on the ground).
                 Deck=-1;
                 if(Decks&&!seated&&deck!=null&&deck.Length==8&&deck[0]>=0)
@@ -712,7 +760,7 @@ namespace StarlightCabaret
                 if(hasAck&&expanded==lastAck&&tick>lastTick)through=Mathf.Max(through,consumedTime+Mathf.Min(.3f,(tick-lastTick)/NativeCabaretClient.TickHz));
                 consumedTime=Mathf.Min(elapsed,through);lastAck=expanded;lastTick=tick;hasAck=true;
                 history.RemoveAll(s=>s.End<=consumedTime);
-                Position=position;Velocity=velocity;Crouched=crouch;Position.y-=WireLift;
+                Position=position;Velocity=velocity;Crouched=crouch;Position-=Up*WireLift;
                 if(StockMotor&&motorState!=null)motor.Load(motorState);
                 if(Stock2&&motorState!=null&&motorState.Length==Wire)
                 {
@@ -735,7 +783,7 @@ namespace StarlightCabaret
             // of it. A landing or a wall is a sudden stop that the picture and the answer take a frame apart: the whole
             // speed of the fall handed to the spring threw the picture a quarter of a metre back up off the floor.
             // (The spring's own motion is kept whole: an answer every frame would otherwise hold it still.)
-            var carried=visibleVelocity-spring-Velocity;carried.y=0;
+            var carried=visibleVelocity-spring-Velocity;carried=Vector3.ProjectOnPlane(carried,Up);
             correctionVelocity=snap?Vector3.zero:spring+Vector3.ClampMagnitude(carried,2f);
         }
     }

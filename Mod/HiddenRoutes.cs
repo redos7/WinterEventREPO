@@ -13,6 +13,7 @@ namespace StarlightCabaret
             internal AudioSource Loop, Cue;
             internal bool Underground, Inside;
             internal BoilerLock Lock;
+            internal Undertide Crossing;
             internal Vector3 Eyepiece, Aim;
             internal float Last = -20;
         }
@@ -60,6 +61,7 @@ namespace StarlightCabaret
             {
                 boiler = route;
                 route.Lock = BuildLock(root, data);
+                route.Crossing = BuildCrossing(root, data);
             }
             else
             {
@@ -84,7 +86,11 @@ namespace StarlightCabaret
                 if (lamp.enabled != on) lamp.enabled = on;
             }
             if (route.Loop) route.Loop.SetAudible(sameLevel);
-            if (route.Underground) UpdateLock(route, sameLevel, at, t);
+            if (route.Underground)
+            {
+                UpdateLock(route, sameLevel, at, t);
+                VisitCrossing(route.Crossing, sameLevel, at, t);
+            }
             if (!sameLevel && route.Cue.isPlaying) route.Cue.Stop();
             bool inside = sameLevel && to.sqrMagnitude < (route.Inside ? 16 : 9);
             if (!route.Underground && inside && !route.Inside && t - route.Last > 12 && route.Cue.clip)

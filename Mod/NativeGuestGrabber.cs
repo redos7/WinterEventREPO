@@ -11,10 +11,10 @@ namespace StarlightCabaret
         readonly Transform[] fingers;
         readonly Quaternion rest, reach;
         readonly AnimationCurve open, flex, pose;
-        readonly float poseSpeed, intensity;
+        readonly float poseSpeed, intensity, lightRange;
         readonly Light light;
         readonly SpringQuaternion steer, swing;
-        float blend, extension, spin;
+        float blend, extension, spin, beamWidth;
         LineRenderer line;
         Material material;
         Vector3[] points;
@@ -49,6 +49,7 @@ namespace StarlightCabaret
             {
                 light = rig.grabberLight;
                 intensity = light.intensity;
+                lightRange = light.range;
                 light.enabled = false;
             }
             if (arm) arm.localRotation = rest;
@@ -58,7 +59,7 @@ namespace StarlightCabaret
 
         internal Vector3 Grip => claw ? claw.position : root.TransformPoint(.27f, .45f, .27f);
 
-        internal void Draw(int prop, Vector3 grip, Vector3 head, Vector3 forward, bool festive, float dt)
+        internal void Draw(int prop, Vector3 grip, Vector3 head, Vector3 forward, bool festive, float dt, float scale)
         {
             bool held = prop >= 0;
             blend = Mathf.MoveTowards(blend, held || festive ? 1 : 0, dt * poseSpeed);
@@ -80,8 +81,8 @@ namespace StarlightCabaret
                 if (held)
                 {
                     Vector3 offset = shoulder.parent.InverseTransformDirection(puller - shoulder.position);
-                    offset.x = Mathf.Max(-.2f, offset.x);
-                    offset.z = Mathf.Max(.12f, offset.z);
+                    offset.x = Mathf.Max(-.2f * scale, offset.x);
+                    offset.z = Mathf.Max(.12f * scale, offset.z);
                     aim = Quaternion.LookRotation(offset);
                 }
                 shoulder.localRotation = SemiFunc.SpringQuaternionGet(steer, aim, dt);
@@ -108,7 +109,11 @@ namespace StarlightCabaret
                     foreach (var part in fingers)
                         if (part && part.IsChildOf(claw)) part.localRotation = Quaternion.Euler(60 + 20 * pulse, 0, 0);
                 if (orb) orb.localScale = Vector3.one * (1 + .2f * pulse);
-                if (light) light.intensity = intensity * size;
+                if (light)
+                {
+                    light.intensity = intensity * size;
+                    light.range = lightRange * scale;
+                }
             }
             if (!held)
             {
@@ -117,6 +122,8 @@ namespace StarlightCabaret
             }
             if (!line) MakeBeam();
             if (!line) return;
+            // World-space line widths don't inherit the rig's uniform scale.
+            line.widthMultiplier = beamWidth * scale;
             Vector3 start = origin ? origin.position : orb ? orb.position : Grip;
             // Quadratic curve, pinned to the moving claw and the actual contact.
             for (int i = 0; i < points.Length; ++i)
@@ -152,6 +159,7 @@ namespace StarlightCabaret
                 line.alignment = template.alignment;
             }
             else line.startWidth = line.endWidth = .035f;
+            beamWidth = line.widthMultiplier;
             material = new Material(source);
             line.sharedMaterial = material;
             scroll = beam ? beam.scrollSpeed : new Vector2(5, 0);

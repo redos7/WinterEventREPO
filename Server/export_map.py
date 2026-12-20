@@ -51,7 +51,11 @@ def furniture():
  yield block('DJ desk',-2.2,4.85,1.94,.91,1.06,.47)
  # winterglass.py gives the cabinet a solid but the oak top extends 10 cm above it.
  yield block('ticket counter',-10.15,-34.48,4.6,1.32,.12,1.12)
+ # Only the freestanding frame is solid in the grove. The library shares
+ # the snowfield's floor, with walls that only exist for visitors inside.
+ yield block('moon door lintel',-42.25,24.35,2.68,.42,.64,2.29)
  for side in (-1,1):
+  yield block('moon door post',-42.25+side*1.145,24.35,.39,.42,2.6,-.31)
   yield block('PA stack',side*4.26,4.23,.52,.47,1.97)
   yield block('carillon upright',7.67+side*1.56,-8.38,.21,.21,2.30)
   yield block('lantern court',side*2.85,-40.94,.19,.19,1.85)
