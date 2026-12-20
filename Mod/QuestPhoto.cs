@@ -41,7 +41,7 @@ namespace StarlightCabaret
             frame=new GameObject("Quest photo frame").transform;frame.SetParent(holder,true);frame.position=at;frame.rotation=Quaternion.LookRotation(-normal,Vector3.up);
             var lit=WardrobeModels.LitShader();
             photo=new Material(lit){name="Quest photograph"};Gloss(photo,.3f,0);
-            if(photo.HasProperty("_EmissionColor")){photo.EnableKeyword("_EMISSION");photo.SetColor("_EmissionColor",new Color(.2f,.2f,.2f));photo.globalIlluminationFlags=MaterialGlobalIlluminationFlags.None;}
+            if(photo.HasProperty("_EmissionColor")){photo.EnableKeyword("_EMISSION");photo.SetColor("_EmissionColor",new Color(.55f,.55f,.55f));photo.globalIlluminationFlags=MaterialGlobalIlluminationFlags.None;}
             paper=new Material(lit){name="Quest photograph paper",color=new Color(.86f,.8f,.66f)};Gloss(paper,.1f,0);
             var gilt=new Material(lit){name="Quest frame gilt",color=new Color(.74f,.56f,.26f)};Gloss(gilt,.55f,.75f);
             var velvet=new Material(lit){name="Quest frame backing",color=new Color(.09f,.06f,.05f)};Gloss(velvet,.05f,0);

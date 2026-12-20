@@ -100,6 +100,7 @@ namespace StarlightCabaret
                 case "wardrobe":
                     if(s["photo"] is JObject photo)
                     {
+                        if(v.Tailor!=null)return Ratio(Tailor.Steps(photo)+Ratio(I("held"),I("hold")),2*(int)photo["need"]+3);
                         if(!(bool)photo["found"])return 0;
                         if(!(bool)photo["placed"])return 1f/3;
                     }
@@ -152,6 +153,7 @@ namespace StarlightCabaret
         void MarkTarget(View view,int i,Transform eye)
         {
             Vector3 target=view.Type=="memory"?view.Marks[i].Text.transform.position:view.Points[i];
+            if(view.Tailor!=null)target=view.Tailor.Aim(i);
             if(view.Type=="relay"||view.Type=="cellar")target=view.Signs[i].transform.position;
             if(view.Type=="simon")target-=Facing(target,view.Centre)*.39f+Vector3.up*.31f;
             Vector3 sight=target-eye.position;

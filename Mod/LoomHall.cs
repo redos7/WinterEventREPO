@@ -24,6 +24,7 @@ namespace StarlightCabaret
             var c = room["center"];
             var hall = new LoomHall(holder, new Vector3((float)c[0], (float)c[1], (float)c[2]), owned);
             hall.Floor();
+            hall.ContactShadows((JArray)room["puzzle"]["buttons"]);
             hall.Joinery();
             hall.Glazing();
             hall.Lighting();
@@ -112,6 +113,11 @@ namespace StarlightCabaret
                 if (pane && m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
                 if (pane && m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
             }
+            Place(shape, name, m);
+        }
+
+        void Place(Faces shape, string name, Material m)
+        {
             var mesh = shape.Mesh(name);
             owned.Add(mesh);
             var go = new GameObject(name);
@@ -120,6 +126,26 @@ namespace StarlightCabaret
             var renderer = go.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = m;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        // The attic's lamps don't cast realtime shadows. Stretch the centre of
+        // the shared soft dot across each plinth, leaving rounded falloff at its feet.
+        void ContactShadows(JArray buttons)
+        {
+            var shade = new Faces();
+            float[] x = { -1.52f, -1.04f, 1.04f, 1.52f };
+            float[] z = { -.69f, -.21f, .21f, .69f };
+            float[] uv = { 0, .5f, .5f, 1 };
+            foreach (var button in buttons)
+            {
+                float cx = (float)button[0]-root.position.x, cz = (float)button[2]-root.position.z+.35f;
+                Vector3 P(int u, int v) => new Vector3(cx+x[u],.003f,cz+z[v]);
+                Vector2 T(int u, int v) => new Vector2(uv[u],uv[v]);
+                for (int i=0; i<3; ++i) for (int j=0; j<3; ++j)
+                    shade.Add(new[] { P(i,j),P(i,j+1),P(i+1,j+1),P(i+1,j) },
+                              new[] { T(i,j),T(i,j+1),T(i+1,j+1),T(i+1,j) });
+            }
+            Place(shade, "Loom • Plinth shadows", QuestKit.Particles(new Color32(17,16,29,118),owned));
         }
 
         void Floor()
