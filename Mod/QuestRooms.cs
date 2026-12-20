@@ -550,7 +550,15 @@ namespace StarlightCabaret
             string lastBoard=view.Board.Last;
             var state=(JObject)run["state"];
             // Resolve the floor once for the boards, the signs and the player's mission line.
-            view.Floor?.Present(run,view.Index,inside,staff,gallery);
+            if(view.Floor!=null)
+            {
+                // The wing can change before the local body leaves the hall.
+                // Being off the gallery alone does not mean a walker has arrived.
+                var offset=body-view.Centre;
+                var size=view.Def["size"];
+                bool arrived=inside && Mathf.Abs(offset.x)<=(float)size[0]*.5f && Mathf.Abs(offset.z)<=(float)size[2]*.5f;
+                view.Floor.Present(run,view.Index,inside,staff,gallery,arrived);
+            }
             bool swapping=view.Floor?.AwaitingRole==true;
             string hint=swapping?"":Hint(view,run);
             string status=swapping?L.T("Смена ролей · новый путь"):Status(view,state,run);

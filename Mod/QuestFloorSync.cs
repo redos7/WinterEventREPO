@@ -21,12 +21,40 @@ namespace StarlightCabaret
 
         // A reliable command is enough, even if several copies of the pending
         // snapshot arrive before the server removes us from the waiting list.
-        ulong acknowledged;
-        internal bool AcknowledgeOpening(ulong swap, bool awaitingRole)
+        ulong presented, acknowledged;
+        int firstFrame;
+        internal bool AcknowledgeOpening(ulong deadline, bool arrived, bool awaitingRole, int frame)
         {
-            if (awaitingRole || swap == acknowledged) return false;
-            acknowledged = swap;
+            if (!arrived || awaitingRole || deadline == acknowledged) return false;
+            // Building the room can block the first frame for seconds. Let
+            // Unity finish that frame before telling the team we are ready.
+            if (presented != deadline)
+            {
+                presented = deadline;
+                firstFrame = frame;
+            }
+            if (frame == firstFrame) return false;
+            acknowledged = deadline;
             return true;
+        }
+
+        // A reliable release can arrive several lamp steps late. For a given
+        // route the only clock change is from the deadline to an earlier start.
+        // Remember that start even if motion moves on to the next route first.
+        (ulong begun, int half, int falls)? route;
+        ulong started;
+        internal ulong ResolveStart((ulong begun, int half, int falls) current, ulong reliable,
+            (ulong begun, int half, int falls, ulong start)? motion)
+        {
+            if (route != current)
+            {
+                route = current;
+                started = reliable;
+            }
+            if (motion is { } m && (m.begun, m.half, m.falls) == current && m.start >= current.begun)
+                started = Math.Min(started, m.start);
+            started = Math.Min(started, reliable);
+            return started;
         }
 
         // Mirror FloorLamp::advance in Server/src/quest.rs. A future start
