@@ -19,7 +19,18 @@ namespace StarlightCabaret
         internal static bool AwaitingRole(int slot, int half, bool onGallery) =>
             slot < 0 || onGallery != (slot % 2 != half);
 
-        // Mirror FloorLamp::at in Server/src/quest.rs, including the partial first second.
+        // A reliable command is enough, even if several copies of the pending
+        // snapshot arrive before the server removes us from the waiting list.
+        ulong acknowledged;
+        internal bool AcknowledgeOpening(ulong swap, bool awaitingRole)
+        {
+            if (awaitingRole || swap == acknowledged) return false;
+            acknowledged = swap;
+            return true;
+        }
+
+        // Mirror FloorLamp::advance in Server/src/quest.rs. A future start
+        // holds the opening pair while the new roles are being confirmed.
         internal static (int first, int count) Window(int rows, int half, ulong started, double clock, int hz)
         {
             const int width = 2, step = 3, blackout = 8; // quarter seconds
