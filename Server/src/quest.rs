@@ -429,7 +429,8 @@ pub enum QuestCommand {
     PartyJoin { join: bool },
     PartyStart { actors: Vec<i32> },
     PartyCatch { target: i32 },
-    /// The sender has reconciled the second crossing with their avatar's new position.
+    /// The sender can see the opening of this crossing. The wire field
+    /// `swap` carries its provisional start tick, including on initial entry.
     FloorReady { begun: u64, swap: u64 },
     PartyStop,
     /// Put a player in a team (1..=8) or take them out (0).
@@ -729,6 +730,20 @@ impl FloorLamp {
         }
     }
 
+    // At entry and after the swap, the route and the players' positions can
+    // arrive at different times. Keep the entrance lit until the team is
+    // ready. Older clients cannot confirm, so the room clock bounds the wait.
+    fn opening(level: Difficulty, tick: u64, half: u8, players: impl Iterator<Item = i32>) -> Self {
+        let mut lamp = Self::start(level, tick);
+        if level == Difficulty::Hard {
+            // Only the first crossing needs to load the room and its assets.
+            let timeout = if half == 0 { 15 } else { 6 };
+            lamp.started += timeout * TICK_HZ as u64;
+            lamp.waiting = players.collect();
+        }
+        lamp
+    }
+
     fn advance(mut self, tick: u64, rows: usize, half: u8, here: &[(i32, Vector)]) -> Self {
         if tick < self.started {
             self.waiting.retain(|a| here.iter().any(|(who, _)| who == a));
@@ -913,6 +928,19 @@ impl Quest {
     }
 }
 impl Room {
+    // The owner motion channel carries role data even when a reliable room
+    // patch is waiting for retransmission. Repeat the released clock, never
+    // the path. A fall changes the route without changing the crossing.
+    fn floor_clock(&self, actor: i32, player: &Player) -> Option<Value> {
+        let run = self.quest.runs.get(player.wing?)?.as_ref()?;
+        let PuzzleState::Floor { half, fell, lamp, .. } = &run.state else { return None };
+        if run.level != Difficulty::Hard || run.ended.is_some() || self.tick < lamp.started
+            || player.role.visit.is_some() || !run.slots.contains(&actor) {
+            return None;
+        }
+        Some(json!([run.started, half, fell[1], lamp.started]))
+    }
+
     /// A team is riding for its room: the train's direction is not anybody's to change.
     pub(crate) fn quest_voyage(&self) -> bool {
         self.map.quest.as_ref().is_some_and(|q| q.rooms.iter().zip(&self.quest.runs).any(|(def, run)| run.is_some() && matches!(def.puzzle, PuzzleDef::Voyage { .. })))
@@ -1154,15 +1182,15 @@ impl Room {
         match command {
             QuestCommand::PartyJoin { join } => return self.party_join(actor, join),
             QuestCommand::PartyCatch { target } => return self.party_catch(actor, target),
-            QuestCommand::FloorReady { begun, swap } => {
-                // The sender can only acknowledge their own place in this swap.
+            QuestCommand::FloorReady { begun, swap: deadline } => {
+                // Only the sender can confirm their own place in this opening.
                 // Ignore late arrivals after a redraw, timeout or return to the hall.
                 let player = self.players.get(&actor).ok_or("not_joined")?;
                 let Some(index) = player.wing else { return Ok(()) };
                 let Some(run) = self.quest.runs[index].as_mut() else { return Ok(()) };
                 if player.role.visit.is_none() && run.started == begun && run.ended.is_none() {
-                    if let PuzzleState::Floor { lamp, half: 1, .. } = &mut run.state {
-                        if lamp.started == swap && lamp.waiting.contains(&actor) {
+                    if let PuzzleState::Floor { lamp, .. } = &mut run.state {
+                        if lamp.started == deadline && lamp.waiting.contains(&actor) {
                             lamp.waiting.retain(|who| *who != actor);
                             self.revision += 1;
                         }
@@ -1579,7 +1607,8 @@ impl Room {
             PuzzleDef::Reach { .. } => PuzzleState::Reach { pressed: false },
             PuzzleDef::Floor { cols, rows, .. } => {
                 let safe = self.quest.floor_path(*cols, *rows, level, 0);
-                PuzzleState::Floor { safe, arrived: 0, fell: [-1, 0, 0], half: 0, lamp: FloorLamp::start(level, self.tick) }
+                let lamp = FloorLamp::opening(level, self.tick, 0, members.iter().copied());
+                PuzzleState::Floor { safe, arrived: 0, fell: [-1, 0, 0], half: 0, lamp }
             }
             PuzzleDef::Boiler { valves } => {
                 // Draw once. 60 is a multiple of every rate table length, so
@@ -2603,15 +2632,12 @@ impl Room {
                         // A new route resets all walkers together, without charging innocent players.
                         floor_reset = Some((*cols, *rows, if swap { run.slots.clone() } else { walkers }));
                         solved = false;
-                        let mut opening = FloorLamp::start(run.level, self.tick);
-                        if swap && run.level == Difficulty::Hard {
-                            // Motion and room updates travel separately. Hold the first
-                            // pair until both roles have arrived. Bound the wait for
-                            // legacy clients without pausing the room or the walkers.
-                            opening.started += 6 * TICK_HZ as u64;
-                            opening.waiting = here.iter().map(|(who, _)| *who).collect();
+                        if swap {
+                            FloorLamp::opening(run.level, self.tick, next_half, here.iter().map(|(who, _)| *who))
+                        } else {
+                            // A mistake redraws the path without changing roles.
+                            FloorLamp::start(run.level, self.tick)
                         }
-                        opening
                     } else {
                         lamp.clone().advance(self.tick, *rows, *half, &here)
                     };

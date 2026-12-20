@@ -107,14 +107,16 @@ namespace StarlightCabaret
         internal void Idle(){sync=default;AwaitingRole=false;lampRow=-1;HideRug();Mark(null,false);Lamp(-1,0);people.Clear();falls=-1;Animate();}
         QuestFloorSync sync;
         double lampTick;
+        ulong lampStart;
         internal bool AwaitingRole;
         internal bool Blackout => !AwaitingRole && lampRow>=0 && litRows==0;
 
-        internal void Present(JObject run,int room,bool inside,bool staff,bool onGallery)
+        internal void Present(JObject run,int room,bool inside,bool staff,bool onGallery,bool arrived)
         {
             HideRug();
             var state=(JObject)run["state"];
             var fell=state["fell"] as JArray;
+            int count=fell!=null&&fell.Count==3?(int)fell[1]:-1;
             int me=CabaretNetwork.Actor;
             bool guide=staff || (inside && (onGallery || (bool?)state["solo"]==true));
             // Older worlds publish only the current lamp window. Keep that
@@ -125,8 +127,13 @@ namespace StarlightCabaret
             if((string)run["level"]=="hard" && state["lamp_started"] is JValue start && !(run["finale"] is JObject))
             {
                 int hz=(int)NativeCabaretClient.TickHz;
-                lampTick=sync.Read(NativeCabaretClient.LatestQuestTick,Time.unscaledTimeAsDouble,hz);
-                (lampRow,litRows)=QuestFloorSync.Window(rows,half,(ulong)start,lampTick,hz);
+                // The frame may have started before a slow room build or a
+                // network backlog. Timestamp the sample when we read it.
+                lampTick=sync.Read(NativeCabaretClient.LatestQuestTick,Time.realtimeSinceStartupAsDouble,hz);
+                var motion=inside?StageRoles.Mine?["role"]?["floor_clock"] as JArray:null;
+                lampStart=sync.ResolveStart(((ulong)run["begun"],half,count),(ulong)start,
+                    motion?.Count==4?((ulong)motion[0],(int)motion[1],(int)motion[2],(ulong)motion[3]):null);
+                (lampRow,litRows)=QuestFloorSync.Window(rows,half,lampStart,lampTick,hz);
             }
 
             // Movement can precede the new path even on a fully lit floor.
@@ -140,13 +147,14 @@ namespace StarlightCabaret
             }
             Mark((JArray)state["safe"],guide && !AwaitingRole);
             Lamp(lampRow,litRows);
-            // Only a participating client with the new role and position can confirm.
-            if(inside && !staff && half==1 && (string)run["level"]=="hard" && !(run["finale"] is JObject) &&
+            // Confirm the entrance on the first crossing as well as after a swap.
+            // The waiting list includes assigned staff and excludes visitors.
+            if(inside && (string)run["level"]=="hard" && !(run["finale"] is JObject) &&
                state["lamp_waiting"] is JArray waiting && waiting.Any(id=>(int)id==me) &&
-               state["lamp_started"] is JValue swap && sync.AcknowledgeOpening((ulong)swap,AwaitingRole))
+               state["lamp_started"] is JValue deadline && sync.AcknowledgeOpening((ulong)deadline,arrived,AwaitingRole,Time.frameCount))
             {
                 NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",new JObject{
-                    {"do","floor_ready"},{"begun",(ulong)run["begun"]},{"swap",(ulong)swap}}}});
+                    {"do","floor_ready"},{"begun",(ulong)run["begun"]},{"swap",(ulong)deadline}}}});
             }
             var seen=new HashSet<int>();
             var players=NativeCabaretClient.World?["players"] as JArray;
@@ -165,7 +173,6 @@ namespace StarlightCabaret
             }
             foreach(var gone in people.Keys.Where(a=>!seen.Contains(a)).ToList())people.Remove(gone);
             // A wrong step: the server names the panel (-1 beside the grid) and who went through it.
-            int count=fell!=null&&fell.Count==3?(int)fell[1]:-1;
             if(falls>=0&&count>falls){int panel=(int)fell[0];if(panel>=0&&panel<tiles.Length)GiveWay(panel,(int)fell[2]==me);}
             falls=count;
             Animate();

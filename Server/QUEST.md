@@ -197,18 +197,31 @@ If the player's gallery position and the role for `state.half` disagree, hide
 the lamp and chalk and show the role change until both updates have arrived.
 When no guide remains, show the lit part of the path to the remaining walkers.
 
-On a Hard role swap, hold the opening two rows while the players in
-`state.lamp_waiting` confirm their new positions. The server initially sets
-`state.lamp_started` to a deadline six seconds after the swap. Once a listed
-player's position agrees with their new role, send one reliable `floor_ready`
-quest command with `begun` from the room and `swap` from this provisional
-`lamp_started`. Only the sender's own confirmation counts.
+On Hard, hold the opening two rows at room entry and again at the role swap.
+A player still loading the room may receive the first route after the rest
+of the team. For each crossing, `state.lamp_waiting` lists the players who
+have yet to confirm readiness. The provisional `state.lamp_started` is a
+deadline 15 seconds after entry to allow for loading the room. The room
+is already loaded at the role swap, so its deadline stays at six seconds.
+
+Wait for the local avatar to enter the room bounds, since the wing assignment
+can arrive first. Once a listed client finishes rendering one frame of the
+opening in its assigned role, send one reliable `floor_ready` command. Use the room's `begun` and send the
+provisional `lamp_started` in the existing `swap` field on both crossings.
+Each confirmation applies only to its sender and the matching opening.
 
 When everyone still in the room is ready, the server sets `lamp_started` to
 the current tick. The full 0.75-second opening interval starts then. The
 deadline releases the lamp if a client never responds. Movement and the
 room clock continue throughout. A wrong step starts a fresh sweep immediately
 and cancels any pending confirmations.
+
+For each active Hard participant, the player's role in owner motion frames
+also carries `floor_clock: [begun, half, fall count, released start]` once the
+lamp is released. Only use it for the matching room run, crossing and
+`state.fell[1]`. The earlier of the matching start ticks is authoritative
+because the provisional deadline can only move earlier. Keep that tick until
+the route changes. The role, path and readiness still come from the room.
 
 Run `dotnet run --project ci/floor-tests` from the repository root to check
 the client timing, delayed packets and both orders of role updates.
