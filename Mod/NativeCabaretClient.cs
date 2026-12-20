@@ -71,6 +71,7 @@ namespace StarlightCabaret
         ulong epoch,serverTick,lastFullTick;
         // The tick the players' places in the state are of (a patch moves the room's tick on and carries no places).
         ulong motionTick;
+        bool motionHasPitch;
         float received,nextInput,deadline;
         // A path that goes quiet for a few seconds (a home uplink, Wi-Fi, the relay) is not the end of the evening: the
         // player is told and waits, and everything held back arrives when it comes back. Only a long silence ends it.
@@ -133,7 +134,7 @@ namespace StarlightCabaret
             // After the game's own tumble has had its frame: its body is not left to this machine's physics.
             if(!tumbleShown||!PlayerAvatar.instance)return;var tumble=Tumble(PlayerAvatar.instance);var body=tumble?tumble.GetComponent<Rigidbody>():null;if(!body)return;
             body.isKinematic=true;float follow=1-Mathf.Exp(-20*Time.unscaledDeltaTime);
-            var at=Vector3.Lerp(body.position,tumbleAt,(body.position-tumbleAt).sqrMagnitude>4?1:follow);var turn=Quaternion.Slerp(body.rotation,tumbleTurn,follow);
+            var at=Vector3.Lerp(body.position,tumbleAt,(body.position-tumbleAt).sqrMagnitude>4?1:follow);var turn=Quaternion.Slerp(body.rotation,tumbleTurn,follow).normalized;
             body.position=at;body.rotation=turn;tumble.transform.SetPositionAndRotation(at,turn);
         }
         static readonly AccessTools.FieldRef<PlayerController,bool> CanSlideView=AccessTools.FieldRefAccess<PlayerController,bool>("CanSlide");
@@ -155,7 +156,7 @@ namespace StarlightCabaret
         Vector3 bodyOffset;
         Rigidbody controlled;
         readonly Dictionary<int,NativeGuestView> guests = new Dictionary<int,NativeGuestView>();
-        internal static Dictionary<int,NativeGuestView> DoorGuests => Active ? Instance.guests : null;
+        internal static Dictionary<int,NativeGuestView> Guests => Active ? Instance.guests : null;
         readonly NativeAttention attention = new NativeAttention();
 
         internal static void Install(CabaretPlugin plugin)
@@ -896,7 +897,7 @@ namespace StarlightCabaret
             prediction.DeckBody=ExcursionTrain.DeckBody;prediction.DeckIndex=ExcursionTrain.DeckIndex;prediction.DeckPace=ExcursionTrain.DeckPace;lastMotorTick=0;
             cameraPoseSupported=p["native_camera_pose"] is bool pose&&pose;
             // Profile 3 explicitly negotiates the fixed-step PhysX predictor; profile 2 did not distinguish the old 30 Hz authority from PhysX.
-            NativeProps.ClockReset();motionTick=0;sweepClock=default;
+            NativeProps.ClockReset();motionTick=0;motionHasPitch=false;sweepClock=default;
             var hello=new JObject{{"op","hello"},{"protocol",1},{"map_sha256",mapHash},{"motion_ack",predictionSupported},{"motor",MotorProfile}};
             if(cameraPoseSupported)hello["camera_pose"]=true;
             propsSupported=p["native_props"] is bool props&&props;
@@ -941,7 +942,7 @@ namespace StarlightCabaret
                     ownWarp=warp;ownWarpKnown=true;
                     FlightBounds(own,state?["map"]);
                     ownTumbling=(bool?)own["tumbling"]==true;
-                    if(ownTumbling&&own["spin"] is JArray q&&q.Count==4)tumbleTurn=new Quaternion((float)q[0],(float)q[1],(float)q[2],(float)q[3]);
+                    if(ownTumbling&&TrySpin(own["spin"] as JArray,out var spin))tumbleTurn=spin;
                     NativeProps.OwnerFrame(tick,(uint)own["ack"],own["hand_prop"]);lastMotorTick=tick;ObserveSweep(tick);predictionFrozen=own["seat"].Type!=JTokenType.Null||(bool?)own["riding"]==true||ownTumbling;
                     float[] deck=null;if(motor.Length==NativeMotionPrediction.Wire+10){deck=motor.Skip(NativeMotionPrediction.Wire+2).ToArray();motor=motor.Take(NativeMotionPrediction.Wire+2).ToArray();}
                     else if(own["deck"] is JArray d&&d.Count==8){deck=d.ToObject<float[]>();if(deck.Any(x=>float.IsNaN(x)||float.IsInfinity(x)))deck=null;}
@@ -975,12 +976,25 @@ namespace StarlightCabaret
             if(own?["wing"]!=null&&own["wing"].Type==JTokenType.Integer&&QuestDefs?["bounds"] is JArray wing){prediction.FlightMin=new Vector3((float)wing[0]+.3f,.9f,(float)wing[1]+.3f);prediction.FlightMax=new Vector3((float)wing[2]-.3f,65,(float)wing[3]-.3f);}
             else if(map?["bounds"] is JArray estate&&map["origin"] is JArray mo){var o=V(mo);prediction.FlightMin=o+new Vector3((float)estate[0]+.3f,.9f,(float)estate[1]+.3f);prediction.FlightMax=o+new Vector3((float)estate[2]-.3f,65,(float)estate[3]-.3f);}
         }
+        // The world rounds spin components independently. Restore unit length
+        // before interpolation and reject invalid samples for both kinds of avatar.
+        internal static bool TrySpin(JArray spin, out Quaternion rotation)
+        {
+            rotation = Quaternion.identity;
+            if (spin == null || spin.Count != 4) return false;
+            var q = new Quaternion((float)spin[0], (float)spin[1], (float)spin[2], (float)spin[3]);
+            float norm = Quaternion.Dot(q, q);
+            if (!(norm > .25f && norm < 4)) return false;
+            rotation = q.normalized;
+            return true;
+        }
+
         // A reliable update can arrive after a newer motion frame. Preserve the
         // rider flags with the pose they describe, including on a seat change.
         // Older protocols carry fewer fields in motion and need the reliable copy.
         bool FromMotion(string key) => key=="position"||key=="velocity"||key=="yaw"||key=="seat"||
             ((compactMotion||predictionSupported)&&(key=="crouched"||key=="riding"))||
-            (compactMotion&&(key=="tumbling"||key=="pitch"));
+            (compactMotion&&key=="tumbling")||(motionHasPitch&&key=="pitch");
 
         // The whole state of the room: event 182 as text from a server of the first protocol, event 190 as bytes
         // from one that also sends patches (a Photon string ends at 32767 bytes; a full room is longer).
@@ -1111,7 +1125,11 @@ namespace StarlightCabaret
                 player["yaw"]=BitConverter.ToUInt16(frame,offset+11)*(360f/65536f);
                 int seat=frame[offset+13],flags=frame[offset+14];
                 // NC03 kept its length. Older senders leave these five bits zero.
-                if((flags>>3)!=0)player["pitch"]=((flags>>3)-16)*6;
+                if((flags>>3)!=0)
+                {
+                    motionHasPitch=true;
+                    player["pitch"]=((flags>>3)-16)*6;
+                }
                 player["seat"]=seat==255?JValue.CreateNull():new JValue(seat);
                 player["crouched"]=(flags&1)!=0;player["riding"]=(flags&2)!=0;player["tumbling"]=(flags&4)!=0;
             }
@@ -1345,13 +1363,30 @@ namespace StarlightCabaret
         internal bool TryGrip(out Vector3 grip)=>NativeProps.TryGrip(actor,prop,out grip);
         internal bool Speaking=>Time.unscaledTime<talkUntil&&talkLevel>.005f;
         internal Vector3 Head=>pose.Head;
+        internal Vector3 HeadPivot=>pose.HeadPivot;
         int festiveGripFrame=-10;
         internal Vector3 FestiveGrip()
         {
             festiveGripFrame=Time.frameCount;
             return grabber.Grip;
         }
-        internal void Costume(int selected){selected=ChristmasWardrobe.GuestPreset(selected);if(selected==preset&&(selected==0||outfit.Length>0||Time.unscaledTime<outfitRetry))return;outfitRetry=Time.unscaledTime+1;foreach(var part in outfit)if(part){part.SetActive(false);Object.Destroy(part);}outfit=Array.Empty<GameObject>();preset=selected;if(selected>0)outfit=CabaretPlugin.Active?.Wardrobe?.AttachGuest(selected,rig)??Array.Empty<GameObject>();}
+        internal readonly List<MeshRenderer> Headwear = new();
+        internal void Costume(int selected)
+        {
+            selected = ChristmasWardrobe.GuestPreset(selected);
+            if (selected == preset && (selected == 0 || outfit.Length > 0 || Time.unscaledTime < outfitRetry)) return;
+            outfitRetry = Time.unscaledTime + 1;
+            foreach (var part in outfit) if (part) { part.SetActive(false); Object.Destroy(part); }
+            outfit = Array.Empty<GameObject>();
+            Headwear.Clear();
+            preset = selected;
+            if (selected == 0) return;
+            outfit = CabaretPlugin.Active?.Wardrobe?.AttachGuest(selected, rig) ?? Array.Empty<GameObject>();
+            // Cache the hat and its moving details once per costume change.
+            foreach (var part in outfit)
+                if (part.transform.parent.name == "Cosmetic Parent - Head Top")
+                    part.GetComponentsInChildren(true, Headwear);
+        }
         bool wasFallen,wasAir,wasSliding,animSprinting,animTumbling,fallen,serverTurn,predicted,turnsSent;float roll,turnedAt=-1,fallenAt,followLerp,stillUntil;Vector3 rollAxis=Vector3.right,whirl,middle,middleShown;
         Quaternion turned=Quaternion.identity,turn=Quaternion.identity,body=Quaternion.identity;
         // A player who is down is drawn as the stock game draws one (PlayerAvatarVisuals while PlayerTumble is down): the
@@ -1372,10 +1407,9 @@ namespace StarlightCabaret
         {
             // (From a server that sends them they come with the state, up to a fifth of a second after the fall itself.)
             turnsSent=sent;
-            if(spin==null||spin.Count!=4||turning==null||turning.Count!=3){if(!sent)serverTurn=false;return;}
-            var q=new Quaternion((float)spin[0],(float)spin[1],(float)spin[2],(float)spin[3]);var w=new Vector3((float)turning[0],(float)turning[1],(float)turning[2]);
-            float n=Mathf.Sqrt(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w);if(!(n>.5f&&n<2f)||float.IsNaN(w.x+w.y+w.z)||float.IsInfinity(w.x+w.y+w.z)){serverTurn=false;return;}
-            q=new Quaternion(q.x/n,q.y/n,q.z/n,q.w/n);
+            if(spin==null||turning==null||turning.Count!=3){if(!sent)serverTurn=false;return;}
+            var w=new Vector3((float)turning[0],(float)turning[1],(float)turning[2]);
+            if(!NativeCabaretClient.TrySpin(spin,out var q)||float.IsNaN(w.x+w.y+w.z)||float.IsInfinity(w.x+w.y+w.z)){serverTurn=false;return;}
             // A new word from the server (the same one stays in the state until the next).
             if(!serverTurn||predicted||turnedAt<0||Quaternion.Dot(q,turned)<.999999f||w!=whirl){turned=q;whirl=w;turnedAt=Time.unscaledTime;}
             serverTurn=true;predicted=false;

@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.34.9
+
+- A small crown, pair of notes or camera appears beside the native-style nickname for hosts, DJs and operators respectively. Guest names stay centered without icons.
+- Рядом с ником ведущего видна корона, у диджея — ноты, у оператора — камера. У гостей ники по-прежнему без значков и по центру.
+
+## 2.34.8
+
+- Overhead nicknames use R.E.P.O.’s player-name lettering and shadow. Role colors remain visible without icons or backgrounds.
+- Ники над головами используют шрифт и тень из R.E.P.O. Цвета ролей сохранились, а значки и подложки убраны.
+
+## 2.34.7
+
+- Larger overhead nicknames sit on rounded dark backgrounds. A crown marks hosts, musical notes mark DJs, a camera marks operators and stars mark guests.
+- Ники над головами стали крупнее. На тёмной табличке рядом с именем ведущего видна корона, у диджея — ноты, у оператора — камера, у гостя — звёзды.
+
+## 2.34.6
+
+- Other players’ nicknames stay visible overhead and match their role colors in the player list. Invisible operators and Hide and Seek participants remain unmarked.
+- Avatars now follow vertical aim while watching a speaker or a held object. Older adapters that omit pitch from motion packets still use the angle in room snapshots.
+- Fixed a Unity rotation error caused by repeated prop corrections. The client also normalizes tumble rotations.
+- Над головами игроков постоянно видны ники в цвете их роли, как в списке игроков. У невидимых операторов и участников пряток ники скрыты.
+- При взгляде вверх и вниз голова и корпус наклоняются, даже если рядом кто-то говорит или игрок держит предмет. Если старый адаптер не передаёт наклон камеры вместе с движением, клиент берёт его из данных комнаты.
+- Исправлена ошибка поворота предметов в Unity при многократных сетевых корректировках. Клиент также нормализует повороты при падении игрока.
+
 ## 2.34.5
 
 - Fixed a multiplayer issue where walking through the moon door could leave the snowfield on screen even after the server had moved the player into the library. The client now uses the room update when the network adapter leaves the doorway state out of movement updates.

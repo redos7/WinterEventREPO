@@ -278,7 +278,7 @@ namespace StarlightCabaret
     }
 
     // One player in the list on the Event Server (2.30 look, owner 17 Dec): a stripe in the team's colour (gold/teal/blue for
-    // staff), the costume portrait with a speaking dot, the name (the own row in gold) over a line with the role and where
+    // staff), the costume portrait with a speaking dot, the name in the role colour over a line with the role and where
     // they are, the evening's points, the ping, then the stock slider row («тише для себя», its loudness bar shows who
     // speaks) and, for the host, voice −/+, «В зал», «Выгнать». Built once; texts are set four times a second, only
     // when they change (DeskKit.Say), the speaking dot and the loudness bar every frame.
@@ -295,7 +295,6 @@ namespace StarlightCabaret
         { actor=who;slider=volume;template=button;nameText=name;roleText=role;scoreText=score;pingText=ping;lossText=loss;placeText=place;this.stripe=stripe;this.band=band;this.talk=talk;roster=owner; }
         static void Host(JObject command)=>NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",command}});
         internal static string RoleName(string kind)=>kind=="host"?L.T("Ведущий"):kind=="dj"?"DJ":kind=="operator"?L.T("Оператор"):L.T("Гость");
-        internal static Color RoleColour(string kind)=>kind=="host"?DeskKit.Gold:kind=="dj"?new Color(.4f,.88f,.82f):kind=="operator"?new Color(.57f,.76f,1):DeskKit.Dim;
         void Update()
         {
             if(!slider)return;
@@ -310,13 +309,14 @@ namespace StarlightCabaret
             string name=NativeCabaretClient.NameFor(actor);if(string.IsNullOrWhiteSpace(name))name=L.T("Игрок ")+actor;
             name=name.Replace('\n',' ').Replace('\r',' ').Replace('\t',' ');
             slider.elementName=name; // Keep native accessibility/focus naming, without its cramped visual label.
-            DeskKit.Say(nameText,name);DeskKit.Tint(nameText,me?DeskKit.Gold:DeskKit.Ink);
+            var colour=PlayerList.RoleColour(kind);
+            DeskKit.Say(nameText,name);DeskKit.Tint(nameText,colour);
             string where=PlayerList.Where(p);
             bool host=Hosting(me);
             DeskKit.Say(placeText,host||me&&kind=="host"?"":where);
             string line=(kind=="guest"?(team==0?L.T("Гость"):PlayerList.Short(PlayerList.TeamLabel(teams,team),14)):RoleName(kind))+(me?L.T(" · вы"):"")+((host||me&&kind=="host")&&where.Length>0?" · "+where:"")+(all<100?" · "+(all==0?L.T("Заглушён"):L.T("Всем ")+all+"%"):"");
-            DeskKit.Say(roleText,line);DeskKit.Tint(roleText,all<100?new Color(1,.65f,.4f):RoleColour(kind));
-            DeskKit.Tint(stripe,kind=="guest"?DeskKit.TeamColour(team):RoleColour(kind));
+            DeskKit.Say(roleText,line);DeskKit.Tint(roleText,all<100?new Color(1,.65f,.4f):colour);
+            DeskKit.Tint(stripe,kind=="guest"?DeskKit.TeamColour(team):colour);
             DeskKit.Tint(band,me?DeskKit.Faded(DeskKit.Gold,.13f):kind!="guest"?DeskKit.PanelHi:Index%2==0?DeskKit.Panel:DeskKit.Faded(DeskKit.Panel,.025f));
             int? points=PlayerList.Points(actor);
             DeskKit.Say(scoreText,points!=null?points.ToString():NativeCabaretClient.Quest!=null&&kind!="guest"?"":"—");DeskKit.Tint(scoreText,points>0?DeskKit.Gold:DeskKit.Dim);

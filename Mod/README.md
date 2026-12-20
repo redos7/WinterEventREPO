@@ -2,6 +2,18 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.9 · Имена игроков
+
+Ники видны над головами игроков, даже когда они молчат. Шрифт и тень такие же, как в R.E.P.O. У ведущего рядом с ником золотая корона, у диджея бирюзовые ноты, у оператора голубая камера. У гостей серебристые ники без значков. Ники невидимых операторов и участников пряток скрыты.
+
+Теперь по наклону головы и корпуса видно, когда игрок смотрит вверх или вниз, даже если рядом кто-то говорит. Для плавного движения нужен сетевой адаптер сервера с поддержкой наклона камеры из версии 2.34.1 или новее.
+
+### English
+
+Nicknames stay above other players even when they’re silent. They use R.E.P.O.’s player-name font and shadow, with the same role colors as the player list. Hosts have a gold crown, DJs have teal notes and operators have a light blue camera. Guests have silver names without icons. Invisible operators and Hide and Seek participants keep their names hidden.
+
+Avatars tilt their heads and upper bodies when looking up or down, even near a speaker. For continuous movement, use the server network adapter with camera pitch support from 2.34.1 or later.
+
 ## 2.34.5 · Лунная библиотека
 
 В усадьбе спрятана дверь, за которой с виду ничего нет. Зайдите с другой стороны и спуститесь по винтовой лестнице под стеклянный пол. Следуйте за светящимися стрелками. Дорожка плавно поворачивает на стену кабинета и на потолок перевёрнутой деревни. На любом участке можно остановиться и вернуться пешком.

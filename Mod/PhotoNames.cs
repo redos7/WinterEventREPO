@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Text;
 using Newtonsoft.Json.Linq;
 using TMPro;
 using UnityEngine;
@@ -70,15 +69,8 @@ namespace StarlightCabaret
             }
             costume.Clear();
             if(top<=0)return;
-            var text=new StringBuilder();
-            foreach(char c in name??""){
-                if(char.IsControl(c) || (c>='\u202a' && c<='\u202e') || (c>='\u2066' && c<='\u2069'))continue;
-                text.Append(c);
-                if(text.Length>=64 && !char.IsHighSurrogate(c))break;
-            }
-            string display=text.ToString().Trim();
             guests.Add(new Guest{
-                actor=actor,name=display.Length==0?"#"+actor:display,
+                actor=actor,name=PlayerList.DisplayName(actor,name),
                 x=Mathf.Clamp(Mathf.RoundToInt(Width*lens.WorldToViewportPoint(rig.position).x),0,Width-1),
                 top=Mathf.Clamp(Mathf.RoundToInt(Height*(1-top)),0,Height-1)
             });

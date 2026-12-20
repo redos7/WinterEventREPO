@@ -96,6 +96,7 @@ namespace StarlightCabaret
         }
 
         internal Vector3 Head => left && right ? (left.position + right.position) * .5f : root.TransformPoint(Vector3.up);
+        internal Vector3 HeadPivot => headUp ? headUp.position : Head;
 
         internal void Hop(ulong impulse, ulong tick)
         {
@@ -117,7 +118,6 @@ namespace StarlightCabaret
             // the head before the chest. Keep a seated player's hips on the seat.
             var axes=fallen?Quaternion.identity:LibraryGravity.Frame(root.position);
             float side = Mathf.Clamp(Mathf.DeltaAngle((Quaternion.Inverse(axes)*root.rotation).eulerAngles.y, yaw), -85f, 85f);
-            float rise = aimPitch;
             Vector3 eye = Head;
             Vector3 forward = axes*Quaternion.Euler(aimPitch, yaw, 0) * Vector3.forward;
             bool focused = held || attention.Focus(actor, eye, forward, out grip);
@@ -127,9 +127,10 @@ namespace StarlightCabaret
             {
                 var look = Quaternion.LookRotation(Quaternion.Inverse(axes)*SemiFunc.ClampDirection(ray, forward, 40f)).eulerAngles;
                 side = Mathf.Clamp(side + Mathf.DeltaAngle(yaw, look.y), -85f, 85f);
-                rise = Mathf.DeltaAngle(0, look.x);
             }
-            rise *= crawl ? .4f : crouched ? .75f : 1;
+            // A speaker or a held prop may draw the eyes and turn the head
+            // sideways. The vertical pose still follows the player's own aim.
+            float rise = aimPitch * (crawl ? .4f : crouched ? .75f : 1);
             rise = crouched ? Mathf.Clamp(rise, -40, 40) : Mathf.Clamp(rise, -75, 85);
             float hop = Mathf.Clamp01((Time.unscaledTime - hopAt) / .28f);
             float recoil = crawl ? -18f * Mathf.Sin(hop * Mathf.PI * 2) * (1 - hop) : 0;
