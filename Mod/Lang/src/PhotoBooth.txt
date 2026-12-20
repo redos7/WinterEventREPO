@@ -21,3 +21,13 @@
 > Photos and nicknames may appear on the site • {0}
 = Фотобудка • Проявляем снимок
 > Photo booth • Developing photo
+= Фотобудка • Встаньте, чтобы воспользоваться камерой
+> Photo booth • Stand up to use the camera
+= Снимок сохранён
+> Photo saved
+= Снимок готов
+> Photo ready
+= До снимка
+> Shutter in
+= Видоискатель
+> Live preview

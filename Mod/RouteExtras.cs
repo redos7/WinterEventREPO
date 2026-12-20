@@ -18,7 +18,7 @@ namespace StarlightCabaret
     internal sealed partial class RouteExtras : MonoBehaviour
     {
         const float CrossingS = 52, StreamS = 168, FoxFrom = 180, FoxTo = 214, FoxSide = 4.6f;
-        EstateLife craft; Action<float> stride;
+        EstateLife craft; Action<float,float> stride;
         RouteSights sights; ScenicTrack track; Transform root;
         GameObject crossing, stream, fox; readonly Transform[] arms = new Transform[2]; Light[] lamps; Transform horseHead, driverArm, driverNeck;
         sealed class Skater
@@ -195,7 +195,8 @@ namespace StarlightCabaret
                 }
             // The fox: alongside the first coach while the train runs between FoxFrom and FoxTo, then into a drift.
             float cs = sights.CoachS(0) + 1.5f; bool runs = v > .8f && track.Delta(FoxFrom, cs) > 0 && track.Delta(cs, FoxTo) > 0;
-            if (RouteSights.ProbeShowAll && !runs) { cs = FoxFrom + 12; runs = true; }
+            bool preview=RouteSights.ProbeShowAll && !runs;
+            if (preview) { cs = FoxFrom + 12; runs = true; }
             if (runs != fox.activeSelf)
             {
                 fox.SetActive(runs);
@@ -207,9 +208,14 @@ namespace StarlightCabaret
             if (!runs) foxYipped = false;
             if (runs)
             {
-                float phase=(t-foxSeen)*15;
-                stride(phase);
-                PlaceFox(cs, FoxSide + Mathf.Sin(t * .9f) * .6f);
+                // Keep each bound tied to metres covered, so both the paws and
+                // the glances at the coach survive bends and a mid-run join.
+                float distance=track.Delta(FoxFrom,cs);
+                float phase=preview ? (t-foxSeen)*15 : distance*(2*Mathf.PI/1.92f);
+                float Glance(float centre,float width)=>Mathf.SmoothStep(1,0,Mathf.Abs(distance-centre)/width);
+                float watch=Glance(5,3.1f)+Glance(16,4.2f)+Glance(29,2.6f);
+                stride(phase,watch);
+                PlaceFox(cs,FoxSide+.52f*Mathf.Sin(distance*.37f)-.08f*watch);
                 float hop = Mathf.Pow(Mathf.Sin(phase),2);
                 if (snow && hop < .15f && t>=nextSpray) { nextSpray=t+.13f; snow.Emit(new ParticleSystem.EmitParams { position = fox.transform.position, velocity = Vector3.up * .6f + UnityEngine.Random.insideUnitSphere * .4f, startSize = .1f, startLifetime = .6f, startColor = new Color(.93f, .96f, 1f, .8f) }, 3); }
             }

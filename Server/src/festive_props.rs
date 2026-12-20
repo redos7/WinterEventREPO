@@ -1,7 +1,7 @@
 // Paid, physical goods. Prop indices are stable across the motion stream, full snapshots,
 // and inventory transitions. Only state in this map represents a purchased unit.
-// The fifth (petards.rs) is laid after every other prop, so the first four keep their 2.24 sets and ids.
-const FESTIVE_KINDS: [&str; 5] = ["festive_popper", "festive_sparkler", "festive_confetti", "festive_marshmallow", "festive_firecracker"];
+// Firecrackers and booking-window tickets have their own pools at the end of the stream.
+const FESTIVE_KINDS: [&str; 6] = ["festive_popper", "festive_sparkler", "festive_confetti", "festive_marshmallow", "festive_firecracker", "festive_train_ticket"];
 const FESTIVE_STOCKED: usize = 4;
 const FESTIVE_SLOTS: usize = 3;
 const FESTIVE_PER_KIND: usize = 6;
@@ -89,6 +89,7 @@ impl Room {
         }
     }
     fn festive_order(&mut self, actor: i32, kind: usize) -> Result<()> {
+        if kind == TRAIN_TICKET { return self.train_ticket_order(actor); }
         let price = *FESTIVE_PRICES.get(kind).ok_or("invalid_festive")?;
         let stall = self.map.stall.as_ref().ok_or("no_stall")?;
         let p = self.players.get(&actor).ok_or("not_joined")?;
@@ -115,6 +116,8 @@ impl Room {
         if p.tumble.is_some() || p.role.flying || self.activities.riding(&actor) { return Err("cannot_use".into()); }
         let holding = p.grab.as_ref().is_some_and(|g| g.prop == prop);
         if !matches!(mode, FestiveMode::Take) && (!holding || item.owner != 0) { return Err("not_holding_item".into()); }
+        // Storing or consuming a shared unit would take it out of the other hands.
+        if holding && self.prop_holders(prop).any(|other| other != actor) { return Err("shared_item".into()); }
         if self.festive.events.iter().any(|e| e.kind == SPARKLER && e.prop == Some(prop) && self.tick < e.until) || self.petard_lit_prop(prop) {
             return Err("item_lit".into());
         }
@@ -135,6 +138,17 @@ impl Room {
                 let pose = self.take_pose(actor, prop)?;
                 let i = self.festive.items.get_mut(&prop).unwrap(); i.owner = 0; i.slot = -1; i.world_tick = self.tick;
                 self.festive_place(prop, pose, true);
+            }
+            FestiveMode::Activate if kind == TRAIN_TICKET => {
+                // No way out of a sealed quest via a ticket brought in from outside.
+                if p.wing.is_some() { return Err("ticket_in_quest".into()); }
+                // The same atomic seat allocation and warp as a host sending a guest to the train.
+                // A full train fails before either the held ticket or the player changes.
+                self.quest_to_train(actor)?;
+                self.activities.boarded_at = self.tick;
+                self.players.get_mut(&actor).unwrap().deck = None;
+                self.festive.items.remove(&prop);
+                self.festive_park(prop);
             }
             FestiveMode::Activate if kind == PETARD => return self.petard_activate(actor, prop),
             FestiveMode::Activate => {
@@ -278,7 +292,8 @@ mod festive_prop_tests {
             for _ in 0..crate::ticks(0.5) {r.step();}
             grab(&mut r,1,prop);
             assert_eq!(act(&mut r,2,kind,prop,"store",1).unwrap_err(),"not_holding_item");
-            assert_eq!(r.action(2,Action::PropGrab{prop,point:None}).unwrap_err(),"prop_busy");
+            // A helper needs a fresh aim and the same reach check as the first player.
+            assert_eq!(r.action(2,Action::PropGrab{prop,point:None}).unwrap_err(),"no_aim");
             assert_eq!(act(&mut r,1,kind,prop,"store",3).unwrap_err(),"invalid_slot");
             act(&mut r,1,kind,prop,"store",1).unwrap();
             assert!(r.players[&1].grab.is_none() && r.players[&1].hand_prop.is_none());
@@ -297,6 +312,28 @@ mod festive_prop_tests {
             assert_eq!(r.festive.items[&prop].owner,0);
             assert_eq!(act(&mut r,1,kind,prop,"activate",0).unwrap_err(),"not_holding_item");
         }
+    }
+    #[test]
+    fn purchased_items_can_be_carried_together_but_cannot_be_stolen_from_shared_hands() {
+        let mut r = room();
+        let prop = order(&mut r, 0).unwrap();
+        let body = r.props[prop].body;
+        let other = r.players[&2].body;
+        let here = r.physics.bodies[r.players[&1].body].translation();
+        r.physics.bodies[other].set_translation(here + Vector::Z * 0.75, true);
+        for _ in 0..crate::ticks(0.5) { r.step(); }
+        grab(&mut r, 1, prop);
+        grab(&mut r, 2, prop);
+        assert_eq!(r.prop_holders(prop).count(), 2);
+        assert_eq!(act(&mut r, 1, 0, prop, "store", 0).unwrap_err(), "shared_item");
+        assert_eq!(act(&mut r, 2, 0, prop, "activate", 0).unwrap_err(), "shared_item");
+        let v = r.physics.bodies[body].linvel();
+        r.action(1, Action::PropThrow { strength: 1., aim: None }).unwrap();
+        assert_eq!(r.physics.bodies[body].linvel(), v);
+        assert_eq!(r.prop_holders(prop).collect::<Vec<_>>(), vec![2]);
+        act(&mut r, 2, 0, prop, "store", 1).unwrap();
+        assert_eq!(r.festive.items[&prop].owner, 2);
+        assert_eq!(r.prop_holders(prop).count(), 0);
     }
     #[test]
     fn stores_are_atomic_and_departing_guest_leaves_a_single_recoverable_prop() {

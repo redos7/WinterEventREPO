@@ -230,7 +230,7 @@ namespace StarlightCabaret
             }
             DeskKit.Say(dPeople,inside.Length==0?L.T("внутри никого"):L.T("внутри: ")+string.Join(", ",inside.Select(a=>Short(Name(a),18))));
             var results=quest?["results"] as JArray;var last=results?.LastOrDefault(r=>(string)r["room"]==id);
-            DeskKit.Say(dLast,last!=null?L.T("последний раз: ")+Short(TeamLabel(teams,(int)last["team"]),14)+" — "+((string)last["outcome"]=="solved"?L.T("решили"):(string)last["outcome"]=="timeout"?L.T("время"):L.T("пропуск"))+" "+Clock((int)last["seconds"]):"");
+            DeskKit.Say(dLast,last!=null?L.T("последний раз: ")+Short(TeamLabel(teams,(int)last["team"]),14)+" — "+OutcomeLabel(last,L.T("решили"))+" "+Clock((int)last["seconds"]):"");
             bool live=previews?.Big(i)!=null;
             DeskKit.Say(bigBlank,live?"":RoomPreviews.HasView(d)?L.T("снимаю…"):L.T("нет вида"));
             DeskKit.Say(dView,(string)d["puzzle"]?["type"]=="voyage"?L.T("камера едет с командой · клик по картинке — все комнаты · ←/→ — соседние"):L.T("живая картинка · клик по ней — все комнаты · ←/→ — соседние"));
@@ -317,6 +317,12 @@ namespace StarlightCabaret
         internal static View Pose(JObject def,int index,JObject[] players)
         {
             var centre=V(def["center"]);var size=def["size"] is JArray s&&s.Count==3?V(s):new Vector3(8,4,8);
+            if((string)def["puzzle"]?["type"]=="loom")
+            {
+                // Keep all four operators and the finished cloth in the same shot.
+                var at=centre+new Vector3(0,3.05f,-4.55f);
+                return new View{At=at,Turn=Quaternion.LookRotation(centre+new Vector3(0,1.92f,1.8f)-at),Far=18,Fov=76,Roofed=true};
+            }
             if((string)def["puzzle"]?["type"]=="voyage")
             {
                 var p=players.FirstOrDefault(x=>x?["wing"]!=null&&x["wing"].Type==JTokenType.Integer&&(int)x["wing"]==index&&x["position"] is JArray);

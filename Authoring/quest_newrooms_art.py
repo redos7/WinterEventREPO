@@ -356,6 +356,27 @@ def art_safe(P_):
 
 
 # ------------------------------------------------------------------ Снеговик
+def fence_drift(parts, at, radius, height, inward):
+    """Keep the pile against the fence. The playable yard has a flat snow collider."""
+    drift = ball(parts, 'snow', at, radius, (1.0, height, 0.55), seg=10)
+    mesh = bmesh.new()
+    mesh.from_mesh(drift.data)
+    # Preserve the profile at the posts (13 cm from the wall). Taper to
+    # a dusting below the 8 mm prints inside the player's 20 cm clearance.
+    direction = P(inward)
+    start = P(at) + direction * (0.135 - 0.05)
+    taper = 0.06
+    for offset in (0, taper):
+        bmesh.ops.bisect_plane(mesh, geom=[*mesh.verts, *mesh.edges, *mesh.faces],
+                               plane_co=start + direction * offset, plane_no=direction, dist=1e-6)
+    for v in mesh.verts:
+        weight = min(1, max(0, (v.co - start).dot(direction) / taper))
+        v.co.z *= 1 - 0.986 * weight
+    mesh.normal_update()
+    mesh.to_mesh(drift.data)
+    mesh.free()
+
+
 def art_snowman():
     parts = rooms['snowman']['parts']
     c = [250, 0, 4]; W, H, D = 12, 5, 12
@@ -434,7 +455,8 @@ def art_snowman():
             at = [rnd.uniform(x0 + 0.3, x1 - 0.3), 0, z1 - 0.05]
             if abs(at[0] - c[0]) < 1.1:
                 continue
-        ball(parts, 'snow', at, rnd.uniform(0.45, 0.8), (1.0, rnd.uniform(0.35, 0.55), 0.55), seg=10)
+        inward = (1, 0, 0) if side == 0 else (-1, 0, 0) if side == 1 else (0, 0, -1)
+        fence_drift(parts, at, rnd.uniform(0.45, 0.8), rnd.uniform(0.35, 0.55), inward)
     # The street clock (what «к часам» means) where the grandfather clock stood: post, a lit double dial.
     kx, kz = x0 + 0.3, c[2] + 1.6
     cyl(parts, 'trim_iron', [kx, 0.12, kz], 0.16, 0.24, seg=10)

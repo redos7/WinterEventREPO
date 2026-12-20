@@ -1556,6 +1556,10 @@
    "ru": "остановить поиск предметов",
    "en": "stop the scavenger hunt"
   },
+  "deskscores.373e35e1": {
+   "ru": "Убрать всё",
+   "en": "Clear all"
+  },
   "deskscores.38eeb29c": {
    "ru": " · бросали ",
    "en": " · throwers "
@@ -1707,6 +1711,10 @@
   "deskscores.c63c530d": {
    "ru": " · на табло сцены — своей страницей",
    "en": " · on the stage board — its own page"
+  },
+  "deskscores.c7fe38b2": {
+   "ru": "убрать предметы и подсказки, оставить очки",
+   "en": "clear all items and clues but keep the scores"
   },
   "deskscores.cd54b115": {
    "ru": "МЕТКИЙ СТРЕЛОК",
@@ -2684,6 +2692,10 @@
    "ru": "  Зажечь от огня",
    "en": "  Light it at the fire"
   },
+  "festivephysicalprops.6657fcbe": {
+   "ru": "Все места заняты. Билет остался у вас",
+   "en": "The train is full. You still have your ticket"
+  },
   "festivephysicalprops.673cfbd5": {
    "ru": "Поднесите фитиль к огню",
    "en": "Hold the fuse to the fire"
@@ -2703,6 +2715,10 @@
   "festivephysicalprops.7f6537ce": {
    "ru": "золотистый",
    "en": "golden"
+  },
+  "festivephysicalprops.86c6c69a": {
+   "ru": "Сначала остальные должны отпустить предмет",
+   "en": "Everyone else needs to let go first"
   },
   "festivephysicalprops.8b3b363d": {
    "ru": "Дождитесь, пока бенгальский огонь догорит",
@@ -2732,6 +2748,10 @@
    "ru": "Здесь петарды зажигать нельзя",
    "en": "No firecrackers here"
   },
+  "festivephysicalprops.a6420fb0": {
+   "ru": "  Использовать билет и сесть в поезд",
+   "en": "  Use ticket to board the train"
+  },
   "festivephysicalprops.a79ad6db": {
    "ru": "Сначала освободите прилавок",
    "en": "Clear the counter first"
@@ -2747,6 +2767,14 @@
   "festivephysicalprops.b209252d": {
    "ru": "Горит! Встряхните, чтобы задуть",
    "en": "It's burning! Shake it to blow it out"
+  },
+  "festivephysicalprops.b5c8f2ff": {
+   "ru": "Посмотрите на кассира   •   Билет на поезд за 1 монету",
+   "en": "Look at the clerk   •   Train ticket for 1 coin"
+  },
+  "festivephysicalprops.b663778b": {
+   "ru": "Держите вместе · для использования нужен один игрок",
+   "en": "Holding together · Others must let go before use"
   },
   "festivephysicalprops.bf555e04": {
    "ru": "  Открыть пачку",
@@ -2780,6 +2808,10 @@
    "ru": "Этот слот уже занят",
    "en": "That slot is taken"
   },
+  "festivephysicalprops.dd8112a9": {
+   "ru": "Билет на поезд",
+   "en": "Train ticket"
+  },
   "festivephysicalprops.de71b6ac": {
    "ru": "  Съесть",
    "en": "  Eat"
@@ -2800,6 +2832,14 @@
    "ru": "Петарды на этот вечер отключены ведущим",
    "en": "The host has turned firecrackers off tonight"
   },
+  "festivephysicalprops.edc80fe4": {
+   "ru": "   •   Билеты на поезд у кассира",
+   "en": "   •   Look at the clerk for train tickets"
+  },
+  "festivephysicalprops.f0eb0a4d": {
+   "ru": "   Купить билет на поезд   •   1 монета",
+   "en": "   Buy a train ticket   •   1 coin"
+  },
   "festivephysicalprops.f211b17f": {
    "ru": "Содержимое слота изменилось",
    "en": "The slot's contents changed"
@@ -2807,6 +2847,10 @@
   "festivephysicalprops.f234138f": {
    "ru": "румяный",
    "en": "toasty"
+  },
+  "festivephysicalprops.fa08cddd": {
+   "ru": "Билет можно использовать после выхода из комнаты задания",
+   "en": "Use your ticket after leaving the quest room"
   },
   "halllightscenes.0a7c9dbb": {
    "ru": "шар и цветные лучи, весело",
@@ -3100,13 +3144,41 @@
    "ru": "Колокольный переезд",
    "en": "Bell Crossing"
   },
+  "karaoke.024aeafe": {
+   "ru": "убрать ноты песни",
+   "en": "remove this song’s notes"
+  },
   "karaoke.05da9e29": {
    "ru": " · ещё ",
    "en": " · left "
   },
+  "karaoke.05e2c3cc": {
+   "ru": "Поиск по названию или исполнителю",
+   "en": "Search by song or artist"
+  },
+  "karaoke.05faee3b": {
+   "ru": "В списке уже 16 песен. Уберите одну.",
+   "en": "The list has 16 songs. Remove one to add another."
+  },
   "karaoke.0653e714": {
    "ru": "на сцену",
    "en": "to the stage"
+  },
+  "karaoke.07c94d4e": {
+   "ru": "Можно сменить песню без потери места в очереди",
+   "en": "Change songs without losing your place in the queue"
+  },
+  "karaoke.0a9e28da": {
+   "ru": "У микрофона",
+   "en": "At the mic"
+  },
+  "karaoke.0abece58": {
+   "ru": "Ваша песня появится здесь",
+   "en": "Your song will appear here"
+  },
+  "karaoke.0ad56fce": {
+   "ru": "Далее · ",
+   "en": "Up next · "
   },
   "karaoke.0b20692a": {
    "ru": "итог · +",
@@ -3126,7 +3198,7 @@
   },
   "karaoke.1385d545": {
    "ru": "Хочу спеть",
-   "en": "I want to sing"
+   "en": "Request song"
   },
   "karaoke.155bab37": {
    "ru": " · отправка…",
@@ -3135,6 +3207,10 @@
   "karaoke.174ab634": {
    "ru": "ошибка видео",
    "en": "video error"
+  },
+  "karaoke.191d67fd": {
+   "ru": "По вашему запросу песен нет",
+   "en": "No matching songs"
   },
   "karaoke.1abb52c5": {
    "ru": "аплодисменты",
@@ -3148,13 +3224,25 @@
    "ru": "Неплохо",
    "en": "Not bad"
   },
+  "karaoke.1b7f8c60": {
+   "ru": "Выберите песню. Ведущий позовёт вас на сцену.",
+   "en": "Pick a song. The host will call you to the stage."
+  },
   "karaoke.20b679b9": {
    "ru": "Вставьте ссылку на видео (Ctrl+V в поле)",
    "en": "Paste a video link (Ctrl+V in the field)"
   },
+  "karaoke.21a0496f": {
+   "ru": "Примите заявку из очереди",
+   "en": "Approve a request in the queue"
+  },
   "karaoke.21e6788d": {
    "ru": "без голосов",
    "en": "no votes"
+  },
+  "karaoke.222d9176": {
+   "ru": "Заявки уже нет в очереди",
+   "en": "This request is no longer in the queue"
   },
   "karaoke.22bea0d0": {
    "ru": "ноты…",
@@ -3172,6 +3260,10 @@
    "ru": "» · ",
    "en": "» · "
   },
+  "karaoke.2a667656": {
+   "ru": "Песни",
+   "en": "Songs"
+  },
   "karaoke.2ad2ea29": {
    "ru": "НА СЦЕНЕ",
    "en": "ON STAGE"
@@ -3179,6 +3271,10 @@
   "karaoke.2af00685": {
    "ru": "голосов: ",
    "en": "votes: "
+  },
+  "karaoke.2b21717d": {
+   "ru": "Голосование окончено",
+   "en": "Voting has ended"
   },
   "karaoke.2bd1ce3a": {
    "ru": "Сначала выберите песню в списке",
@@ -3204,9 +3300,17 @@
    "ru": "голосование",
    "en": "voting"
   },
+  "karaoke.32a4f051": {
+   "ru": "Закройте меню, чтобы видеть слова песни",
+   "en": "Close the menu to see the lyrics"
+  },
   "karaoke.32ff9d15": {
    "ru": "Никто не записался (гости: Esc → «Караоке»)",
    "en": "Nobody signed up (guests: Esc → «Karaoke»)"
+  },
+  "karaoke.35fc5a3b": {
+   "ru": "Вы приняты",
+   "en": "Accepted"
   },
   "karaoke.37fa150e": {
    "ru": "Пока кто-то поёт: B — аплодисменты, V — «браво!». После песни: 1–5 — оценка. Поют в наушниках.",
@@ -3223,6 +3327,10 @@
   "karaoke.3a024920": {
    "ru": "убрать песню из списка",
    "en": "remove the song from the list"
+  },
+  "karaoke.3d55c042": {
+   "ru": "Сначала примите заявку",
+   "en": "Accept a request first"
   },
   "karaoke.3e6fb630": {
    "ru": " стр.",
@@ -3250,7 +3358,15 @@
   },
   "karaoke.4a9643be": {
    "ru": "ПЕСНИ ВЕЧЕРА · ",
-   "en": "SONGS OF THE EVENING · "
+   "en": "SONG LIST · "
+  },
+  "karaoke.4b51eeac": {
+   "ru": "Подойдите к микрофону",
+   "en": "Step up to the mic"
+  },
+  "karaoke.4c91abbb": {
+   "ru": "Этой песни больше нет в списке",
+   "en": "This song is no longer on the list"
   },
   "karaoke.4cbf68a8": {
    "ru": "пущен",
@@ -3304,6 +3420,14 @@
    "ru": " · по нотам",
    "en": " · scored by notes"
   },
+  "karaoke.56ede40c": {
+   "ru": "Очередь заполнена. Попробуйте позже.",
+   "en": "The queue is full. Try again later."
+  },
+  "karaoke.5b171304": {
+   "ru": "Завершить",
+   "en": "Finish"
+  },
   "karaoke.5b2fdecc": {
    "ru": " · готовится",
    "en": " · preparing"
@@ -3319,6 +3443,10 @@
   "karaoke.5f72d89e": {
    "ru": "зрители ",
    "en": "audience "
+  },
+  "karaoke.5f96e35b": {
+   "ru": "Ноты",
+   "en": "Notes"
   },
   "karaoke.5fd12e7e": {
    "ru": "Снять",
@@ -3352,6 +3480,14 @@
    "ru": "итог ",
    "en": "total "
   },
+  "karaoke.665ae84d": {
+   "ru": "Сменить песню",
+   "en": "Change song"
+  },
+  "karaoke.67106c6c": {
+   "ru": "Ждём певца",
+   "en": "Waiting for singer"
+  },
   "karaoke.673e2c78": {
    "ru": "поёт",
    "en": "sings"
@@ -3364,13 +3500,25 @@
    "ru": "Результатов пока нет",
    "en": "No results yet"
   },
+  "karaoke.6e1a1d08": {
+   "ru": "Очередь пуста",
+   "en": "The queue is empty"
+  },
   "karaoke.6eb4ff0a": {
    "ru": "Зал, пока поют",
    "en": "Hall while singing"
   },
+  "karaoke.6ecf0e9b": {
+   "ru": "Эта песня уже в списке",
+   "en": "This song is already on the list"
+  },
   "karaoke.736074e8": {
    "ru": "НОТЫ · сначала выберите песню",
    "en": "NOTES · pick a song first"
+  },
+  "karaoke.74c344b8": {
+   "ru": "На проверке",
+   "en": "Pending"
   },
   "karaoke.75680675": {
    "ru": "зрители",
@@ -3400,6 +3548,10 @@
    "ru": "Ваша очередь: ",
    "en": "Your turn: "
   },
+  "karaoke.7b67e89e": {
+   "ru": "B — аплодисменты   ·   V — браво   ·   1–5 — оценка",
+   "en": "B — Applaud   ·   V — Bravo   ·   1–5 — Rate"
+  },
   "karaoke.7b9754b5": {
    "ru": "КАРАОКЕ",
    "en": "KARAOKE"
@@ -3407,6 +3559,10 @@
   "karaoke.81405213": {
    "ru": "ноты · ",
    "en": "notes · "
+  },
+  "karaoke.8144f5f4": {
+   "ru": "Не удалось загрузить ноты",
+   "en": "Couldn’t load the notes"
   },
   "karaoke.84484eea": {
    "ru": "Список пуст: вставьте ссылку на караоке-видео YouTube или VK",
@@ -3427,6 +3583,14 @@
   "karaoke.882366fe": {
    "ru": "ноты: ",
    "en": "notes: "
+  },
+  "karaoke.8854de12": {
+   "ru": "− раньше   ·   + позже   ·   шаг 50 мс",
+   "en": "− earlier   ·   + later   ·   50 ms steps"
+  },
+  "karaoke.8b9ab481": {
+   "ru": "Принять",
+   "en": "Approve"
   },
   "karaoke.8db08205": {
    "ru": "Ваша очередь! Подойдите к микрофону на сцене — ведущий запустит песню.\nПойте в наушниках: так зал не услышит музыку дважды.",
@@ -3452,9 +3616,17 @@
    "ru": "Голосование: нет",
    "en": "Voting: off"
   },
+  "karaoke.95fd1bc9": {
+   "ru": "Звук и итоги",
+   "en": "Sound & results"
+  },
   "karaoke.97c2300b": {
    "ru": "ноты: ошибка",
    "en": "notes: error"
+  },
+  "karaoke.97d7e811": {
+   "ru": "Сначала позовите певца на сцену",
+   "en": "Call the singer to the stage first"
   },
   "karaoke.98287086": {
    "ru": "Браво!",
@@ -3463,6 +3635,10 @@
   "karaoke.9adbb166": {
    "ru": " · ошибка видео",
    "en": " · video error"
+  },
+  "karaoke.9b16ca53": {
+   "ru": "Отозвать",
+   "en": "Withdraw"
   },
   "karaoke.9b9cb0ad": {
    "ru": "НОТЫ ДЛЯ ВЫБРАННОЙ ПЕСНИ (файл UltraStar .txt из папки ведущего)",
@@ -3504,6 +3680,10 @@
    "ru": "Оцените выступление: ",
    "en": "Rate the performance: "
   },
+  "karaoke.adb4032a": {
+   "ru": "Вы",
+   "en": "You"
+  },
   "karaoke.ae66dae5": {
    "ru": "«браво!»",
    "en": "«bravo!»"
@@ -3511,6 +3691,10 @@
   "karaoke.af521357": {
    "ru": "Голосование: да",
    "en": "Voting: on"
+  },
+  "karaoke.af868e4a": {
+   "ru": "Файлы UltraStar (.txt) в папке",
+   "en": "UltraStar files (.txt) in the folder"
   },
   "karaoke.afb7470e": {
    "ru": "«Старт песни» включит видео",
@@ -3540,6 +3724,10 @@
    "ru": "по нотам · строк ",
    "en": "notes · lines "
   },
+  "karaoke.b96a1143": {
+   "ru": "Дождитесь окончания выступления",
+   "en": "Wait for the performance to end"
+  },
   "karaoke.ba857aa1": {
    "ru": "Экран для зала позже",
    "en": "Hall screen later by"
@@ -3558,7 +3746,7 @@
   },
   "karaoke.bd832257": {
    "ru": "Вы не записаны",
-   "en": "You are not signed up"
+   "en": "No request yet"
   },
   "karaoke.be40cd95": {
    "ru": "Пустить",
@@ -3567,6 +3755,10 @@
   "karaoke.be98be1b": {
    "ru": "Файл нот слишком длинный",
    "en": "The note file is too long"
+  },
+  "karaoke.bffaf06f": {
+   "ru": "Вы на сцене",
+   "en": "You’re on stage"
   },
   "karaoke.c00f08ae": {
    "ru": " · итог ",
@@ -3580,6 +3772,10 @@
    "ru": "ждёт",
    "en": "waiting"
   },
+  "karaoke.c92aa863": {
+   "ru": "убрать песню и её заявки",
+   "en": "remove this song and its requests"
+  },
   "karaoke.cc68eab2": {
    "ru": "Записан",
    "en": "Signed up"
@@ -3591,6 +3787,10 @@
   "karaoke.ce1222dc": {
    "ru": " · зрители ",
    "en": " · audience "
+  },
+  "karaoke.d0960f12": {
+   "ru": "Микрофон активен",
+   "en": "Mic live"
   },
   "karaoke.d3d1b9a6": {
    "ru": "Ноты отправляются: ",
@@ -3624,6 +3824,14 @@
    "ru": "идёт к микрофону",
    "en": "going to the microphone"
   },
+  "karaoke.df1bd210": {
+   "ru": "Вставьте ссылку на караоке-видео",
+   "en": "Paste a karaoke video link"
+  },
+  "karaoke.dfc70154": {
+   "ru": "принят",
+   "en": "approved"
+  },
   "karaoke.e7f8d0d8": {
    "ru": "«Старт песни» включит видео на экране",
    "en": "«Start song» puts the video on the screen"
@@ -3642,7 +3850,7 @@
   },
   "karaoke.ef006927": {
    "ru": "название (можно пусто)",
-   "en": "title (may be empty)"
+   "en": "Title (optional)"
   },
   "karaoke.f0fe6835": {
    "ru": "Выберите песню — ведущий решит, кто поёт",
@@ -3658,7 +3866,7 @@
   },
   "karaoke.f5aa0812": {
    "ru": "На сцену",
-   "en": "To the stage"
+   "en": "Call singer"
   },
   "karaoke.f6cb28ed": {
    "ru": "Караоке: зал тише, голоса {0}%",
@@ -3676,9 +3884,61 @@
    "ru": "без нот",
    "en": "no notes"
   },
+  "karaoke.fd799117": {
+   "ru": "завершить выступление",
+   "en": "end the performance"
+  },
   "karaoke.fffd9d99": {
    "ru": " из 16 · строка — выбрать",
    "en": " of 16 · click a row to pick"
+  },
+  "loomribbon.00a2f5f6": {
+   "ru": "Нить поймана",
+   "en": "Thread caught"
+  },
+  "loomribbon.0dc90fa8": {
+   "ru": "Серия",
+   "en": "Streak"
+  },
+  "loomribbon.100e0e54": {
+   "ru": "В золотой зоне",
+   "en": "In the gold band"
+  },
+  "loomribbon.11688c16": {
+   "ru": "Вместе",
+   "en": "Together"
+  },
+  "loomribbon.12bd3bba": {
+   "ru": "Ход",
+   "en": "Turn"
+  },
+  "loomribbon.1b48b19f": {
+   "ru": "Подойдите к станку",
+   "en": "Move to your loom"
+  },
+  "loomribbon.22457aaf": {
+   "ru": "Узор",
+   "en": "Pattern"
+  },
+  "loomribbon.2fe7c2b0": {
+   "ru": "Сейчас!",
+   "en": "Now!"
+  },
+  "loomribbon.46e191dd": {
+   "ru": "Станок",
+   "en": "Loom"
+  },
+  "loomribbon.894330b3": {
+   "ru": "Точно",
+   "en": "Perfect"
+  },
+  "loomribbon.ae4435a0": {
+   "ru": "ИДЕАЛЬНО",
+   "en": "PERFECT"
+  },
+  "loomribbon.d9b4ae88": {
+   "ru": "Поймать нить",
+   "en": "Catch thread"
   },
   "menus.00c7470b": {
    "ru": "Слишком много попыток. Подождите {0} с и попробуйте снова.",
@@ -4260,6 +4520,10 @@
    "ru": "{0}   Фотобудка • Сделать снимок",
    "en": "{0}   Photo booth • Take a photo"
   },
+  "photobooth.1e1fb75f": {
+   "ru": "Фотобудка • Встаньте, чтобы воспользоваться камерой",
+   "en": "Photo booth • Stand up to use the camera"
+  },
   "photobooth.31fdf67d": {
    "ru": "Не удалось сделать снимок",
    "en": "Could not take the photo"
@@ -4276,9 +4540,21 @@
    "ru": "{0}   Ошибка записи • Повторить",
    "en": "{0}   Save failed • Retry"
   },
+  "photobooth.74820f1a": {
+   "ru": "Видоискатель",
+   "en": "Live preview"
+  },
   "photobooth.77e20d9c": {
    "ru": "Смотрите на выход • {0}",
    "en": "Face the entrance • {0}"
+  },
+  "photobooth.808c3a89": {
+   "ru": "Снимок готов",
+   "en": "Photo ready"
+  },
+  "photobooth.838f2d73": {
+   "ru": "До снимка",
+   "en": "Shutter in"
   },
   "photobooth.852e1095": {
    "ru": "Фотобудка • Проявляем снимок",
@@ -4287,6 +4563,10 @@
   "photobooth.9cc331af": {
    "ru": "Фотобудка",
    "en": "Photo booth"
+  },
+  "photobooth.9e66f686": {
+   "ru": "Снимок сохранён",
+   "en": "Photo saved"
   },
   "photobooth.b5d9751d": {
    "ru": "{0}   Сохранить PNG и отправить фото с никами на сайт",
@@ -4667,6 +4947,10 @@
   "playerlist.ff14de6b": {
    "ru": "мешает другим",
    "en": "disturbing others"
+  },
+  "questconsole.0656d6b8": {
+   "ru": "Поиск уже изменился",
+   "en": "The scavenger hunt has changed"
   },
   "questconsole.0bb7f499": {
    "ru": "колесо, PgUp/PgDn — список · Esc — закрыть",
@@ -5367,6 +5651,166 @@
   "questguidance2.e514ceb0": {
    "ru": "При сбросе часть пара уходит в соседний котёл. Договоритесь об очереди.",
    "en": "Bleeding sends some steam into the next boiler. Agree on who goes when."
+  },
+  "questinstruments.04a1b72f": {
+   "ru": "ГОСТИ",
+   "en": "GUESTS"
+  },
+  "questinstruments.0648f4a0": {
+   "ru": "Займите плиты · ",
+   "en": "Stand on the plates · "
+  },
+  "questinstruments.1bc0670e": {
+   "ru": "Предыдущая",
+   "en": "Previous"
+  },
+  "questinstruments.1d860741": {
+   "ru": "Нажмите ",
+   "en": "Press "
+  },
+  "questinstruments.2d27f65f": {
+   "ru": "Две пары подряд · запомните синий ящик",
+   "en": "Two pairs in a row · remember the blue drawer"
+  },
+  "questinstruments.34d1c910": {
+   "ru": "Идите по подсвеченным доскам",
+   "en": "Follow the lit boards"
+  },
+  "questinstruments.36ab836b": {
+   "ru": " Часть пара уходит в соседний котёл.",
+   "en": " Some steam goes into the next boiler."
+  },
+  "questinstruments.3a6317cd": {
+   "ru": "Найдите две пары подряд, и синий ящик ненадолго покажет букву.",
+   "en": "Find two pairs in a row for a quick peek inside the blue drawer."
+  },
+  "questinstruments.3e44eb2d": {
+   "ru": "СЛУШАЙТЕ",
+   "en": "LISTEN"
+  },
+  "questinstruments.405f90d2": {
+   "ru": " — слепить снежок",
+   "en": " — pack a snowball"
+  },
+  "questinstruments.42f3a4c2": {
+   "ru": "У каждого два вентиля. Когда появятся стрелки, сбросьте пар один раз и идите к своему второму вентилю.",
+   "en": "Watch two valves each. Vent once at the arrows, then move to your other valve."
+  },
+  "questinstruments.4b433a2a": {
+   "ru": "Нажмите знак · ",
+   "en": "Press the sign · "
+  },
+  "questinstruments.665c6522": {
+   "ru": "ГДЕ ИГРОК",
+   "en": "LOCATION"
+  },
+  "questinstruments.69b52b4a": {
+   "ru": "Ваш колокол",
+   "en": "Your bell"
+  },
+  "questinstruments.6ba29bd5": {
+   "ru": "ВЕДУЩЕМУ",
+   "en": "HOST TOOLS"
+  },
+  "questinstruments.722d0962": {
+   "ru": "Потери",
+   "en": "Loss"
+  },
+  "questinstruments.78932832": {
+   "ru": "Полоска — команда · точка — говорит · потери входящих пакетов движения · — нет данных",
+   "en": "Team stripe · speaking dot · loss of incoming movement packets · — unavailable"
+  },
+  "questinstruments.78efa414": {
+   "ru": "Посмотрите на снег · ",
+   "en": "Look down at the snow · "
+  },
+  "questinstruments.81d78b29": {
+   "ru": "\nПо стрелкам сбросьте пар и смените вентиль",
+   "en": "\nVent once at the arrows, then switch valves"
+  },
+  "questinstruments.82f06a32": {
+   "ru": "Кнопки меняются через три сигнала",
+   "en": "Keys change after three signals"
+  },
+  "questinstruments.8456057d": {
+   "ru": "ЕЩЁ РАЗ",
+   "en": "TRY AGAIN"
+  },
+  "questinstruments.8b7d4668": {
+   "ru": "Передавайте тройки. Кнопки меняются после каждой тройки. Готовые тройки сохраняются.",
+   "en": "Relay groups of three. Keys change after each group. Completed groups are safe."
+  },
+  "questinstruments.b3f3ccae": {
+   "ru": "Передавайте тройки. После трёх сигналов кнопки меняются. Ошибка сбрасывает всё.",
+   "en": "Relay groups of three. Keys change after three signals. A mistake resets everything."
+  },
+  "questinstruments.b8c000b4": {
+   "ru": "Два вентиля на каждого · ",
+   "en": "Two valves each · "
+  },
+  "questinstruments.bdb95b4d": {
+   "ru": "ПОВТОРИТЕ",
+   "en": "REPEAT"
+  },
+  "questinstruments.d164d53a": {
+   "ru": "Совместите стрелки с метками · вращаются два соседних зеркала",
+   "en": "Align the hands with the notches · two mirrors turn together"
+  },
+  "questinstruments.d2834096": {
+   "ru": "ВЕРНО",
+   "en": "CORRECT"
+  },
+  "questinstruments.de0ffabd": {
+   "ru": "Подсказка напарника теперь видна вам.",
+   "en": "You can now see your partner’s clue."
+  },
+  "questinstruments.de6f097a": {
+   "ru": "ВАШИ КОЛОКОЛА",
+   "en": "YOUR BELLS"
+  },
+  "questinstruments.efa7492b": {
+   "ru": "Телеграмма ",
+   "en": "Telegram "
+  },
+  "questinstruments.f0d7d2b4": {
+   "ru": "ТОЛЬКО НА СЛУХ",
+   "en": "BY EAR"
+  },
+  "questinstruments.f4f1e6a7": {
+   "ru": "Диктуйте по три позывных",
+   "en": "Call out three codes at a time"
+  },
+  "questinstruments.fb952aeb": {
+   "ru": "Сверьте книги с подписями столиков",
+   "en": "Match books to the table labels"
+  },
+  "questloom.04fa1b6b": {
+   "ru": "Точно в центр",
+   "en": "Perfect"
+  },
+  "questloom.20d6ba53": {
+   "ru": "Мимо",
+   "en": "Missed"
+  },
+  "questloom.53c76090": {
+   "ru": "Приготовьтесь",
+   "en": "Get ready"
+  },
+  "questloom.5f735507": {
+   "ru": "Стежок готов",
+   "en": "Stitch set"
+  },
+  "questloom.88be20fd": {
+   "ru": "Сейчас",
+   "en": "Now"
+  },
+  "questloom.b26ffd15": {
+   "ru": "Ваш станок",
+   "en": "Your loom"
+  },
+  "questloom.bc005880": {
+   "ru": "Следите за иглой",
+   "en": "Watch the needle"
   },
   "questmailrush.05bef1fe": {
    "ru": "<color=#6b5a44>адрес размыт · на весы</color>",
@@ -6608,6 +7052,14 @@
    "ru": "Библиотека",
    "en": "Library"
   },
+  "room.loom.hint": {
+   "ru": "Следите за подсвеченным станком. Нажимайте, когда стрелка входит в золотую зону. В финале поймайте нить на всех подсвеченных станках за один проход.",
+   "en": "Watch the lit station. Press when the needle enters the gold band. On the last sweep, catch the thread at every lit station."
+  },
+  "room.loom.title": {
+   "ru": "Ткацкая северного сияния",
+   "en": "Aurora Loom"
+  },
   "room.mailrush.hint": {
    "ru": "Бирки видны только под лампой у ленты — читайте вслух. Ячейки районов на галерее, транзит и мешки — в вагон. Заказное сначала штампуют на столе (час — по вокзальным часам). Хрупкое не бросать.",
    "en": "Tags are readable only under the lamp by the belt — read them out loud. District bins are on the gallery; transit and sacks go into the wagon. Registered mail gets stamped at the desk first (the hour by the station clock). Don't throw fragile items."
@@ -7532,6 +7984,10 @@
    "ru": "<size=30%><cspace=.35em>СЕРВЕР</cspace></size>\n",
    "en": "<size=30%><cspace=.35em>SERVER</cspace></size>\n"
   },
+  "world.2dab15cd": {
+   "ru": "   Снежок для лисёнка",
+   "en": "   Toss a snowball to the fox cub"
+  },
   "world.2ddc3057": {
    "ru": "   Клубок",
    "en": "   Yarn ball"
@@ -7795,6 +8251,10 @@
   "world.ddb2353f": {
    "ru": "   Сесть на ",
    "en": "   Sit on "
+  },
+  "world.ddf8869a": {
+   "ru": "Лисёнок играет…",
+   "en": "The fox cub is playing…"
   },
   "world.df6cd444": {
    "ru": "Не выдано: у всех получателей заняты все 3 слота инвентаря",

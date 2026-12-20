@@ -49,6 +49,8 @@ def furniture():
   return dict(name='Fixture '+name,center=[round(x,4),round(base+height/2,4),round(z,4)],size=[w,height,d],yaw=0.)
  # The desk stands on the raised floor. Its trailing cables and the aisle to the mic stay clear.
  yield block('DJ desk',-2.2,4.85,1.94,.91,1.06,.47)
+ # winterglass.py gives the cabinet a solid but the oak top extends 10 cm above it.
+ yield block('ticket counter',-10.15,-34.48,4.6,1.32,.12,1.12)
  for side in (-1,1):
   yield block('PA stack',side*4.26,4.23,.52,.47,1.97)
   yield block('carillon upright',7.67+side*1.56,-8.38,.21,.21,2.30)
@@ -128,7 +130,7 @@ def dress(m):
  # Keep the supports and cross braces. The retired mountain skirts would
  # put a vertical wall across both ends of the walk beneath the railway.
  surfaces={'Trestle towers and windbreaks':{'Mountain'}, 'Glasswater creek and moraine':set()}
- m['meshes']=[v for v in m['meshes'] if v['name'] not in surfaces]
+ m['meshes']=[v for v in m['meshes'] if v['name'] not in surfaces and v['name']!='Glasswater rock and fittings']
  # The trail to the campfire crosses the inside rail. scenic_line.build emits
  # one bronze beam per handrail box, in the same order. Keep both end posts.
  rails=[c for c in doc['scenes'][0]['extras']['colliders'] if c['name']=='Trestle handrail']
@@ -144,7 +146,22 @@ def dress(m):
    count,remainder=divmod(doc['accessors'][primitives[slot]['indices']]['count'],len(rails)+1)
    assert not remainder and count==60
    railCut=cut=dict(mesh=node['mesh'],slot=slot,start=gap*count,count=count,center=crossing['center'])
-  m['meshes'].append(collision_mesh(doc,glb[28+size:],node,omit,cut))
+  if name=='Glasswater creek and moraine':
+   # Same material split as Grounds.Glasswater. A single hard collider
+   # swallowed every snow step on the ridge above the southern railway.
+   snow={'Fresh snow','Frost tips','Deep glacial ice','Vein of ice'}
+   hard={doc['materials'][p['material']]['name'] for p in doc['meshes'][node['mesh']]['primitives']}-snow
+   for exclude,label,soft in [(hard,name,True),(snow,'Glasswater rock and fittings',False)]:
+    part=collision_mesh(doc,glb[28+size:],node,exclude)
+    # GLB primitives may share a POSITION buffer. Keep only referenced
+    # points so the hard surfaces do not enlarge the drift height grid.
+    used=sorted({i for t in part['triangles'] for i in t})
+    remap={old:i for i,old in enumerate(used)}
+    assert used
+    m['meshes'].append(dict(name=label,snow=soft,vertices=[part['vertices'][i] for i in used],
+                            triangles=[[remap[i] for i in t] for t in part['triangles']]))
+  else:
+   m['meshes'].append(collision_mesh(doc,glb[28+size:],node,omit,cut))
  m['colliders']=[c for c in m['colliders'] if not c['name'].startswith('Fixture ')]
  for box in furniture():
   m['colliders'].append(box);added.append(box)
@@ -262,7 +279,8 @@ def dress(m):
  batches={}
  for mesh in offpath['meshes']:
   name=mesh['name']
-  if name.endswith(' roof'):name='Places roofs'
+  if name.endswith(' roof') or name=='Places owlpost walks':name='Places roofs and walks'
+  if name in ('Places lodge drift','Places rooftops snow'):name='Places drifts'
   batch=batches.setdefault(name,dict(name=name,vertices=[],triangles=[],snow=mesh['snow']))
   assert batch['snow']==mesh['snow']
   offset=len(batch['vertices'])

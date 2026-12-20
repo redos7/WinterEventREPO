@@ -133,6 +133,11 @@ namespace StarlightCabaret
             check=now+(kind==Intent.Follow || kind==Intent.Chase?.34:.12);
         }
 
+        internal void Stay(double now,bool playing)
+        {
+            if (Outside && Mode!=Intent.Home) home=System.Math.Max(home,now+(playing ? 9 : 5));
+        }
+
         void Choose(double now,Pose p,Vector3? visitor, Vector3 facing, Vector3 velocity,int visitorId)
         {
             check=now+.1;
@@ -140,6 +145,25 @@ namespace StarlightCabaret
             approachCentre=null;
             bool done=now>=start+pivot+duration;
             if (Mode==Intent.Pounce && !done) return;
+            if (Mode!=Intent.Home && now<home && visitor.HasValue)
+            {
+                var toward=p.At-Ground(visitor.Value);
+                var dir=Vector3.ProjectOnPlane(velocity,Vector3.up).normalized;
+                var side=Vector3.Cross(Vector3.up,dir);
+                float offset=Vector3.Dot(toward,side);
+                if (toward.sqrMagnitude<6.25f && Vector3.Dot(toward,velocity)>2.45f*toward.magnitude && Mathf.Abs(offset)<.74f)
+                {
+                    for (int i=0;i<2;i++)
+                    {
+                        var goal=p.At+dir*.33f+side*((i==0?.97f:-.97f)*Mathf.Sign(offset));
+                        if (!Clear(p.At,goal)) continue;
+                        Go(Intent.Explore,p,goal,now,1.62f);
+                        check=now+pivot+duration;
+                        nextRub=now+4;
+                        return;
+                    }
+                }
+            }
             if (Mode==Intent.Rub && !done && (!visitor.HasValue || velocity.sqrMagnitude>.12f ||
                 Vector3.Distance(p.At,Ground(visitor.Value))>.60f))
             {
@@ -227,7 +251,7 @@ namespace StarlightCabaret
                         if (Vector3.Distance(p.At,a)<.018f)
                         {
                             Go(Intent.Rub,p,b,now,.295f,flank:-dir*sign);
-                            nextRub=now+12;
+                            nextRub=now+9+9*random.NextDouble();
                         }
                         else
                         {
@@ -318,6 +342,17 @@ namespace StarlightCabaret
                     {
                         localHouse-=8.12-phase;
                         phase=8.12;
+                    }
+                }
+                // Skip the trip behind the till at the same seated pose
+                // as the server when a guest waits at the counter.
+                if (!paused && phase>=26.50 && phase<26.68 && visitor.HasValue && velocity.sqrMagnitude<.16f)
+                {
+                    var delta=Ground(visitor.Value)-Ground(route.Sample(phase).At);
+                    if (delta.z<0 && delta.sqrMagnitude<1.55f*1.55f)
+                    {
+                        localHouse-=39.22-phase;
+                        phase=39.22;
                     }
                 }
                 if (phase<11.54 || phase>=12.36) return Indoor(route,phase,dt);

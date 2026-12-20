@@ -23,7 +23,7 @@ namespace StarlightCabaret
                 Gem(frame,i%2==0?Lit:Red,p-Y*.12f,.042f,.068f,.042f);
             }
             Mount(root,"Cashier's grille",O,frame);
-            var clerk=Attendant(root,V(-.74f,0,-.32f),16,.57f,Pine,true);
+            var clerk=Attendant(root,V(-.74f,0,-.32f),16,.57f,Pine,true,true);
             var s=new Shape();
             s.Box(Cream,O,V(.46f,.201f,.012f));
             for(int side=-1;side<=1;side+=2){

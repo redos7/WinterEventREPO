@@ -527,19 +527,31 @@ namespace StarlightCabaret
         // ---------------------------------------------------------------- the ground
         internal enum Ground { None, Snow, Ice, Hard }
         static readonly RaycastHit[] hits = new RaycastHit[12];
-        // What is under a point (the first thing that is not a body or a prop), within a metre below it.
+        // Characters never support a print. Props such as a loose plank
+        // intercept the step, even when the ground is just below their tops.
+        static bool Footing(Collider c) => !c.attachedRigidbody || NativeProps.CoversGround(c);
         internal Ground Under(Vector3 at, out Vector3 point, out Vector3 normal)
         {
-            point = at; normal = Vector3.up;
+            var ground = SupportAt(at, out var hit);
+            point = ground == Ground.None ? at : hit.point;
+            normal = ground == Ground.None ? Vector3.up : Smooth(hit);
+            return ground;
+        }
+
+        // The clearance test only needs the actual hit, not interpolated mesh normals.
+        Ground SupportAt(Vector3 at, out RaycastHit contact)
+        {
             int count = Physics.RaycastNonAlloc(at + Vector3.up * .45f, Vector3.down, hits, 1.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            float nearest = float.MaxValue; Collider found = null;
+            contact = default;
+            float nearest = float.MaxValue;
             for (int i = 0; i < count; i++)
             {
                 var hit = hits[i];
-                if (hit.distance >= nearest || hit.collider.attachedRigidbody) continue;
-                nearest = hit.distance; found = hit.collider; point = hit.point; normal = Smooth(hit);
+                if (hit.distance >= nearest || !Footing(hit.collider)) continue;
+                nearest = hit.distance;
+                contact = hit;
             }
-            return Surface(found, point);
+            return nearest == float.MaxValue ? Ground.None : Surface(contact.collider, contact.point);
         }
 
         Ground Surface(Collider found, Vector3 point)
@@ -550,15 +562,154 @@ namespace StarlightCabaret
             var type = ground.At(point);
             if (type == Materials.Type.Ice) return Ground.Ice;
             if (type != Materials.Type.Snow) return Ground.Hard;
-            // The courtyard's paved walks lie in its snow slab: three north–south lanes and a cross walk.
-            if (found.name == "Courtyard floor collision" && venue)
-            {
-                var p = venue.InverseTransformPoint(point);
-                float lane = Mathf.Min(Mathf.Abs(p.x), Mathf.Abs(Mathf.Abs(p.x) - 9f));
-                if ((lane < .86f && p.z < -14.04f && p.z > -26.63f) || (Mathf.Abs(p.x) < 8.47f && p.z < -19.96f && p.z > -21.36f)) return Ground.Hard;
-            }
+            if (venue && ExposedWalk(venue.InverseTransformPoint(point))) return Ground.Hard;
+            if (Places.OnGrottoFloor(point) || Melted(point) || UnderTrim(point)) return Ground.Hard;
             if (Covered(point)) { CoveredRefused++; return Ground.Hard; }
             return Ground.Snow;
+        }
+
+        // Some hard paving and the bases of the arcade and outbuildings
+        // are drawn over a continuous snow collider. Index their actual
+        // triangles once. Only the part above the snow at this step counts.
+        readonly Dictionary<long, List<(Vector3 a, Vector3 b, Vector3 c, float inv)>> trim =
+            new Dictionary<long, List<(Vector3, Vector3, Vector3, float)>>();
+        bool trimReady;
+        void IndexTrim()
+        {
+            trimReady = true;
+            foreach (var filter in venue.GetComponentsInChildren<MeshFilter>(true))
+            {
+                string paint;
+                string secondPaint = null;
+                switch (filter.name)
+                {
+                    case "18 | Snow court and lantern walks": paint = "Apron stone"; secondPaint = "TileB"; break;
+                    case "Noel Express permanent way": paint = "TileB"; break;
+                    case "Blue ice arcade":
+                    case "Place wagon building":
+                    case "Place lodge building":
+                    case "Place greenhouse building":
+                    case "Place belfry building":
+                    case "Grounds FirewoodStack": paint = null; break;
+                    default: continue;
+                }
+                var mesh = filter.sharedMesh;
+                if (!mesh || !mesh.isReadable || !filter.TryGetComponent<MeshRenderer>(out var renderer)) continue;
+                var paints = renderer.sharedMaterials;
+                var vertices = mesh.vertices;
+                var matrix = filter.transform.localToWorldMatrix;
+                for (int s = 0; s < mesh.subMeshCount && s < paints.Length; ++s)
+                {
+                    // The octagonal star beacon base extends past its box.
+                    if (paint != null)
+                    {
+                        if (!paints[s]) continue;
+                        string name = paints[s].name;
+                        if (name != paint && name != secondPaint) continue;
+                    }
+                    var indices = mesh.GetTriangles(s);
+                    for (int j = 0; j < indices.Length; j += 3)
+                    {
+                        var a = matrix.MultiplyPoint3x4(vertices[indices[j]]);
+                        var b = matrix.MultiplyPoint3x4(vertices[indices[j + 1]]);
+                        var c = matrix.MultiplyPoint3x4(vertices[indices[j + 2]]);
+                        float det = (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
+                        if (Mathf.Abs(det) < .000001f) continue;
+                        var lo = Vector3.Min(a, Vector3.Min(b, c));
+                        var hi = Vector3.Max(a, Vector3.Max(b, c));
+                        for (int x = Mathf.FloorToInt(lo.x * 4); x <= Mathf.FloorToInt(hi.x * 4); ++x)
+                        for (int z = Mathf.FloorToInt(lo.z * 4); z <= Mathf.FloorToInt(hi.z * 4); ++z)
+                        {
+                            long key = CellKey(x, z);
+                            if (!trim.TryGetValue(key, out var faces)) trim[key] = faces = new List<(Vector3, Vector3, Vector3, float)>();
+                            faces.Add((a, b - a, c - a, 1f / det));
+                        }
+                    }
+                }
+            }
+        }
+
+        bool NearTrim(Vector3 p, float width, float length)
+        {
+            float radius = (width + length) * .5f;
+            for (int x = Mathf.FloorToInt((p.x - radius) * 4); x <= Mathf.FloorToInt((p.x + radius) * 4); ++x)
+            for (int z = Mathf.FloorToInt((p.z - radius) * 4); z <= Mathf.FloorToInt((p.z + radius) * 4); ++z)
+                if (trim.ContainsKey(CellKey(x, z))) return true;
+            return false;
+        }
+
+        bool UnderTrim(Vector3 point)
+        {
+            if (!trimReady && venue) IndexTrim();
+            if (!trim.TryGetValue(CellKey(Mathf.FloorToInt(point.x * 4), Mathf.FloorToInt(point.z * 4)), out var faces)) return false;
+            foreach (var face in faces)
+            {
+                var delta = point - face.a;
+                float u = (delta.x * face.c.z - delta.z * face.c.x) * face.inv;
+                if (u < 0 || u > 1) continue;
+                float v = (face.b.x * delta.z - face.b.z * delta.x) * face.inv;
+                if (v < 0 || u + v > 1) continue;
+                float above = u * face.b.y + v * face.c.y - delta.y;
+                if (above > .001f && above < .24f) return true;
+            }
+            return false;
+        }
+
+        // Intersect the edge's parameter interval with the three barycentric
+        // half-planes and the same height band as UnderTrim. This also catches
+        // a paving corner entirely between two rays on a flat slab.
+        bool CrossesTrim(Vector3 a, Vector3 b)
+        {
+            static bool Clip(float from, float to, ref float enter, ref float exit)
+            {
+                if (from < 0 && to < 0) return false;
+                if (from < 0) enter = Mathf.Max(enter, from / (from - to));
+                if (to < 0) exit = Mathf.Min(exit, from / (from - to));
+                return enter <= exit;
+            }
+
+            var lo = Vector3.Min(a, b);
+            var hi = Vector3.Max(a, b);
+            for (int x = Mathf.FloorToInt(lo.x * 4); x <= Mathf.FloorToInt(hi.x * 4); ++x)
+            for (int z = Mathf.FloorToInt(lo.z * 4); z <= Mathf.FloorToInt(hi.z * 4); ++z)
+            {
+                if (!trim.TryGetValue(CellKey(x, z), out var faces)) continue;
+                foreach (var face in faces)
+                {
+                    var p = a - face.a; var q = b - face.a;
+                    float enter = 0, exit = 1;
+                    float u = (p.x * face.c.z - p.z * face.c.x) * face.inv;
+                    float v = (q.x * face.c.z - q.z * face.c.x) * face.inv;
+                    if (!Clip(u, v, ref enter, ref exit)) continue;
+                    float s = (face.b.x * p.z - face.b.z * p.x) * face.inv;
+                    float t = (face.b.x * q.z - face.b.z * q.x) * face.inv;
+                    if (!Clip(s, t, ref enter, ref exit) || !Clip(1 - u - s, 1 - v - t, ref enter, ref exit)) continue;
+                    float ha = u * face.b.y + s * face.c.y - p.y;
+                    float hb = v * face.b.y + t * face.c.y - q.y;
+                    if (Clip(ha - .001f, hb - .001f, ref enter, ref exit) &&
+                        Clip(.24f - ha, .24f - hb, ref enter, ref exit)) return true;
+                }
+            }
+            return false;
+        }
+
+        // Match the top of each run of paving, including the joints
+        // between tiles. A bank which overtops the path is still snow.
+        static bool ExposedWalk(Vector3 p)
+        {
+            if (p.y < -.001f || p.y > .065f) return false;
+            if (p.y < .027f && OnPaving(p)) return true;
+            if (p.y < .0435f && Mathf.Abs(p.x) < 8.475f && p.z > -21.36f && p.z < -19.96f) return true;
+            return (p.x > 25.745f && p.x < 28.295f && p.z > -52.847f && p.z < -14.433f && p.y < .06f)
+                || (p.x > 13.615f && p.x < 26.295f && p.z > -21.065f && p.z < -19.615f);
+        }
+
+        // The courtyard's paved walks lie in its snow slab: three north–south lanes and a cross walk.
+        internal static bool OnPaving(Vector3 local)
+        {
+            float lane = Mathf.Min(Mathf.Abs(local.x), Mathf.Abs(Mathf.Abs(local.x) - 9f));
+            return (lane < .86f && local.z < -14.04f && local.z > -26.63f) ||
+                   (Mathf.Abs(local.x) < 8.47f && local.z < -19.96f && local.z > -21.36f);
         }
 
         // (2.41) Snow lies only where snow falls: under a roof, a canopy, a shed or a bridge (something solid overhead that is
@@ -719,8 +870,7 @@ namespace StarlightCabaret
         // How far a mark stands off the snow it lies on (it is drawn over it, the relief does the pressing in).
         const float Lift = .012f;
         static readonly Vector3[] cv = new Vector3[4], cn = new Vector3[4];
-        // Where the ground is under a point of a mark: looked for along the mark's normal, half a metre either way,
-        // the first thing that is not a body or a prop. False where there is nothing (over the edge of a bank) or where it
+        // Probe along the mark's normal. Reject a corner over the edge of a bank or where it
         // is more than 'most' off the mark's plane (a step, a wall foot): such a mark is not made.
         bool Settle(Vector3 at, Vector3 normal, float most, out Vector3 point, out Vector3 n, bool snowOnly = true)
         {
@@ -730,7 +880,7 @@ namespace StarlightCabaret
             for (int i = 0; i < count; i++)
             {
                 var hit = hits[i];
-                if (hit.distance >= nearest || hit.collider.attachedRigidbody) continue;
+                if (hit.distance >= nearest || !Footing(hit.collider)) continue;
                 nearest = hit.distance; found = hit.collider; point = hit.point; n = Smooth(hit);
             }
             return Mathf.Abs(nearest - .3f) <= most && n.y > .45f && (!snowOnly || Surface(found, point) == Ground.Snow);
@@ -763,6 +913,263 @@ namespace StarlightCabaret
             return hit.normal;
         }
 
+        // Return the refusal reason or -1 for a supported quad. Use the original tolerances on a
+        // full mark. Smaller patches must stay close to the foot's plane and cannot span a bulge.
+        int ProjectMark(Vector3 point, Vector3 normal, Vector3 hl, Vector3 hw, float size, bool snowOnly,
+                        bool clipped, out Vector3 plane, out float value, Vector3 offset = default)
+        {
+            plane = normal;
+            value = 0;
+            float most = clipped ? .025f : .03f + .25f * size;
+            // Form partial corners relative to the footfall before adding world
+            // coordinates. A quarter ending at the footfall must hit that same
+            // triangle even when the two yaw rotations round differently.
+            var c = clipped ? offset : point;
+            cv[0] = c - hl - hw; cv[1] = c + hl - hw;
+            cv[2] = c + hl + hw; cv[3] = c - hl + hw;
+            for (int j = 0; j < 4; j++)
+            {
+                var probe = clipped ? point + cv[j] : cv[j];
+                if (!Settle(probe, normal, most, out cv[j], out cn[j], snowOnly)) return 0;
+            }
+            // (over a drift's crest or a bank's edge the snow folds under the quad: its two triangles would stand off it. The
+            // dunes' smooth normals swing 20-40 degrees within a foot without any fold, so only a sharp turn refuses here;
+            // whether the quad really lies on the snow is told by its middle and the middles of its edges below)
+            for (int j = 0; j < 4; j++) if (Vector3.Dot(cn[j], normal) < .8f) { value = Vector3.Dot(cn[j], normal); return 1; }
+            // (the snow's smooth normals turn gently even over a sharp crest: the corners themselves must lie near one plane)
+            float flatness = .02f + .06f * size;
+            // (the corners must lie near one plane: the plane they themselves span, not the one of the triangle under the
+            // middle, which on faceted ground tilts away from the snow a hand's width off)
+            plane = Vector3.Cross(cv[2] - cv[0], cv[3] - cv[1]).normalized; if (Vector3.Dot(plane, normal) < 0) plane = -plane;
+            var centre = (cv[0] + cv[1] + cv[2] + cv[3]) * .25f;
+            for (int j = 0; j < 4; j++) if (Mathf.Abs(Vector3.Dot(cv[j] - centre, plane)) > flatness * .5f) { value = Vector3.Dot(cv[j] - centre, plane); return 2; }
+            if (Vector3.Dot(plane, normal) < .8f) { value = Vector3.Dot(plane, normal); return 2; }
+            // (the snow under the quad's middle and its edges' middles: a crest under it would bury the mark, a hollow
+            // leave it standing off the snow)
+            float room = !clipped ? .008f + .035f * size : .012f;
+            if (!Fits(plane, room, snowOnly || size > .5f, snowOnly) || (clipped && bulge > room)) { value = -1; return 1; }
+            return -1;
+        }
+
+        const float BootLift = Lift + .003f;
+        static readonly Collider[] contacts = new Collider[16];
+
+        // Test the actual two triangles after lift. A supported center and four
+        // corners can still bridge a dip or cut through a narrow crest. Check
+        // vertically, just as a step would, so a tilted ray cannot see past a lip.
+        bool SupportedPrint(Vector3 normal, Vector3 plane, float width, float length, float drawLift = BootLift, bool canInset = true)
+        {
+            var lift = plane * (bulge + drawLift);
+            var middle = (cv[0] + cv[2]) * .5f + lift;
+            var rotation = Quaternion.LookRotation(cv[1] - cv[0], plane);
+            var half = new Vector3(width * .5f, .009f, length * .5f);
+            int count = Physics.OverlapBoxNonAlloc(middle, half, contacts, rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (count == contacts.Length) return false;
+            // A thin wall may pass between samples. Two snowy meshes meeting
+            // at the edge of a drift are fine when the whole sole is supported.
+            for (int i = 0; i < count; ++i)
+            {
+                var c = contacts[i];
+                if (!Footing(c)) continue;
+                var ground = c.GetComponent<CabaretGround>();
+                if (!ground || ground.At(middle) != Materials.Type.Snow) return false;
+            }
+            // Only a level slab can take the short path. A flat creek mesh
+            // can still have a narrow raised lip between its four corners.
+            if (SupportAt(middle, out var centerHit) != Ground.Snow) return false;
+            bool flat = normal.y > .99999f && plane.y > .99999f && bulge < .0001f &&
+                centerHit.collider is BoxCollider;
+            for (int j = 0; flat && j < 4; ++j)
+                flat = cn[j].y > .99999f && Mathf.Abs(cv[j].y - cv[0].y) < .0001f;
+            // If neither face of a thin slab around the tread touches the
+            // terrain, only a sparse interior check is needed. Keep the dense
+            // grid where a lip rises into the mark or a hollow opens below it.
+            bool smooth = count == 0 && bulge < .005f &&
+                !Physics.CheckBox(middle - plane * .03f, half, rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            // A slot between coplanar boxes can be narrower than the sampling
+            // grid. Keep a level impression on a single convex support. Test
+            // the ground band too, so a flush strip of wood cannot hide just
+            // below the lifted quad.
+            // Remember the original support even if a neighbouring snow
+            // box is returned before a dry one in the overlap query.
+            bool slab = flat, boundary = false;
+            half.y = .014f;
+            int below = Physics.OverlapBoxNonAlloc(middle - lift, half, contacts, rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (below == contacts.Length) return false;
+            for (int i = 0; i < below; ++i)
+            {
+                var c = contacts[i];
+                if (c == centerHit.collider || !Footing(c)) continue;
+                if (c is MeshCollider)
+                {
+                    var surface = c.GetComponent<CabaretGround>();
+                    // The road and the snow partly overlap in height.
+                    // A vertical sample decides which one is exposed.
+                    if (!surface || surface.At(middle) != Materials.Type.Snow) boundary = true;
+                }
+                if (slab && c is BoxCollider && Mathf.Abs(c.bounds.max.y - centerHit.point.y) < .001f)
+                {
+                    var surface = c.GetComponent<CabaretGround>();
+                    if (!surface || surface.At(middle) != Materials.Type.Snow ||
+                        !centerHit.collider.bounds.Intersects(c.bounds)) return false;
+                }
+                smooth = flat = false;
+            }
+            if (CrossesCover(lift)) return false;
+            bool nearTrim = NearTrim(middle, width, length);
+            int steps = boundary ? 20 : nearTrim ? 10 : flat ? 2 : smooth ? 4 : 10;
+            var a = cv[0] + lift;
+            var diagonal = cv[2] - cv[0];
+            var toe = cv[1] - cv[0];
+            var heel = cv[3] - cv[0];
+            for (int i = 1; i < steps; i++)
+            for (int j = 1; j < steps; j++)
+            {
+                var p = a + (diagonal * Mathf.Min(i, j) + (j > i ? toe : heel) * Mathf.Abs(i - j)) / steps;
+                if (!SupportedPoint(p, normal, out _)) return false;
+            }
+
+            var previous = a;
+            if (!SupportedPoint(previous, normal, out var last)) return false;
+            for (int side = 0; side < 4; ++side)
+            {
+                var start = cv[side] + lift;
+                var end = cv[(side + 1) % 4] + lift;
+                for (int k = 1; k <= steps; ++k)
+                {
+                    var p = k == steps ? end : Vector3.LerpUnclamped(start, end, (float)k / steps);
+                    if (!SupportedPoint(p, normal, out var hit)) return false;
+                    if ((nearTrim || below > 1) && !SupportedRim(previous, last, p, hit, normal, nearTrim))
+                    {
+                        // Only the rim failed. Inset once around the same
+                        // diagonal midpoint before trying a half-sized patch.
+                        // Recheck both lifted triangles at the new size.
+                        float narrow = Mathf.Min(width, length);
+                        if (!canInset || drawLift != BootLift || narrow < .08f) return false;
+                        float scale = 1f - 2 * .004f / narrow;
+                        var centre = (cv[0] + cv[2]) * .5f;
+                        for (int n = 0; n < 4; ++n) cv[n] = centre + (cv[n] - centre) * scale;
+                        return SupportedPrint(normal, plane, width * scale, length * scale, drawLift, false);
+                    }
+                    previous = p;
+                    last = hit;
+                }
+            }
+            return true;
+        }
+
+        // The contact grid can straddle a sliver of dry floor between two
+        // triangles. Bisect only those rim intervals where the support changes.
+        // On a single planar face the ground is linear, but a decorative bevel
+        // can still cut across it. Test that segment against the trim directly.
+        bool SupportedRim(Vector3 a, in RaycastHit first, Vector3 b, in RaycastHit last, Vector3 normal, bool nearTrim)
+        {
+            if (first.collider == last.collider && first.triangleIndex == last.triangleIndex)
+                return !nearTrim || !CrossesTrim(first.point, last.point);
+            if ((b - a).sqrMagnitude <= .0005f * .0005f) return true;
+            var mid = (a + b) * .5f;
+            if (!SupportedPoint(mid, normal, out var hit)) return false;
+            return SupportedRim(a, first, mid, hit, normal, nearTrim) &&
+                   SupportedRim(mid, hit, b, last, normal, nearTrim);
+        }
+
+        bool SupportedPoint(Vector3 p, Vector3 normal, out RaycastHit hit)
+        {
+            if (SupportAt(p, out hit) != Ground.Snow) return false;
+            float gap = Vector3.Dot(p - hit.point, normal);
+            return gap >= .005f && gap <= .032f;
+        }
+
+        // A rotated toe can enter a roof cell between two samples. Check
+        // all half-metre cells in the tread bounds, at the step's storey.
+        bool CrossesCover(Vector3 lift)
+        {
+            if (!venue || roofData == null) return false;
+            var lo = venue.InverseTransformPoint(cv[0] + lift);
+            var hi = lo;
+            for (int j = 1; j < 4; ++j)
+            {
+                var p = venue.InverseTransformPoint(cv[j] + lift);
+                lo = Vector3.Min(lo, p); hi = Vector3.Max(hi, p);
+            }
+            for (int x = Mathf.FloorToInt(lo.x * 2); x <= Mathf.FloorToInt(hi.x * 2); ++x)
+            for (int z = Mathf.FloorToInt(lo.z * 2); z <= Mathf.FloorToInt(hi.z * 2); ++z)
+            {
+                if (!roofData.TryGetValue(CellKey(x, z), out var heights)) continue;
+                foreach (float y in heights)
+                    if (lo.y < y + RoofReach && hi.y > y - RoofReach) return true;
+            }
+            return false;
+        }
+
+        // At a crest only part of the foot presses into the bank. Fit a smaller impression
+        // with its whole rounded lip, first around the contact, then to either side, toe or heel,
+        // finally a quarter. Offsets are in half widths and half lengths, sizes in whole ones.
+        static readonly (float x, float z, float width, float length)[] PartialSoles =
+        {
+            (0, 0, .75f, .75f),
+            (-.375f, 0, .375f, .75f), (.375f, 0, .375f, .75f), (0, -.375f, .75f, .375f), (0, .375f, .75f, .375f),
+            (-.375f, -.375f, .375f, .375f), (.375f, -.375f, .375f, .375f),
+            (-.375f, .375f, .375f, .375f), (.375f, .375f, .375f, .375f),
+            (0, 0, .24f, .24f)
+        };
+        bool PartialSole(Vector3 point, Vector3 normal, Vector3 f, Vector3 r, float width, float length, out Vector3 plane)
+        {
+            plane = normal;
+            var contact = Under(point, out var anchor, out _);
+            float delta = Mathf.Abs(point.y - anchor.y);
+            // A second ray from the planted position can catch a raised
+            // edge beside it. Each patch still needs its own snow support.
+            if (delta > .04f || (contact != Ground.Snow && delta < .0001f)) return false;
+            foreach (var a in PartialSoles)
+            {
+                var offset = f * (a.z * length * .5f) + r * (a.x * width * .5f);
+                float w = width * a.width, l = length * a.length;
+                if (ProjectMark(point, normal, f * (l * .5f), r * (w * .5f), Mathf.Max(w, l), true, true, out plane, out _, offset) < 0 &&
+                    SupportedPrint(normal, plane, w, l)) return true;
+            }
+            // At a seam, a ray along an averaged normal can meet the
+            // neighbouring face first. Drop a small patch vertically onto
+            // each side of the fold, still within the outline of this boot.
+            foreach (var fit in EdgeFits)
+            foreach (var side in SoleEdges)
+            {
+                float w = width * fit.span, l = length * fit.span;
+                var at = anchor + f * (side.y * length * fit.shift) + r * (side.x * width * fit.shift);
+                var hl = f * (l * .5f); var hw = r * (w * .5f);
+                bool valid = true;
+                for (int j = 0; j < 4; j++)
+                {
+                    var p = at + (j == 1 || j == 2 ? hl : -hl) + (j >= 2 ? hw : -hw);
+                    if (Under(p, out cv[j], out cn[j]) != Ground.Snow || cn[j].y < .45f ||
+                        Mathf.Abs(p.y - cv[j].y) * normal.y > .085f) { valid = false; break; }
+                }
+                if (!valid) continue;
+                plane = Vector3.Cross(cv[2] - cv[0], cv[3] - cv[1]).normalized;
+                if (plane.y < 0) plane = -plane;
+                if (plane.y < .45f || Vector3.Dot(plane, normal) < .60f) continue;
+                bulge = 0;
+                if (SupportedPrint(normal, plane, w, l)) return true;
+            }
+            return false;
+        }
+
+        static readonly (float span, float shift)[] EdgeFits =
+        {
+            (.28f, .25f), (.20f, .32f), (.18f, .16f), (.15f, .34f), (.12f, .39f), (.10f, .13f),
+            // The 5 cm strip between the grotto ice panels can take a
+            // small patch only a centimetre or two from the planted foot.
+            (.10f, .03f), (.08f, .06f)
+        };
+        static readonly Vector2[] SoleEdges =
+        {
+            Vector2.zero, Vector2.left, Vector2.right, Vector2.up, Vector2.down,
+            new Vector2(-1, -1), new Vector2(1, -1), new Vector2(-1, 1), new Vector2(1, 1),
+            // A corner can fall between the foot's forward and diagonal rays.
+            new Vector2(-1, -.5f), new Vector2(1, -.5f), new Vector2(-1, .5f), new Vector2(1, .5f),
+            new Vector2(-.5f, -1), new Vector2(.5f, -1), new Vector2(-.5f, 1), new Vector2(.5f, 1)
+        };
+
         // One mark: a quad whose four corners are each put down on the ground under them (the snow of a drift's crest or
         // a slope bends under a quad: no corner stands off it or sinks into it), each with that ground's own normal.
         internal void Stamp(Kind kind, Vector3 point, Vector3 normal, Vector3 forward, float width, float length, bool mirror = false)
@@ -776,31 +1183,54 @@ namespace StarlightCabaret
             if (f.sqrMagnitude < 1e-6f) f = Vector3.Cross(normal, Vector3.right);
             f.Normalize();
             var r = Vector3.Cross(normal, f);
+            if ((Soft(kind) || (small && kind != Kind.Wet && kind != Kind.Blade)) &&
+                !QuestWing.FitYardPrint(ref point, f, r, ref width, ref length, Soft(kind))) return;
             var hl = f * (length * .5f); var hw = r * (width * .5f);
-            float most = .03f + .25f * Mathf.Max(width, length);
+            float size = Mathf.Max(width, length);
             bool snowOnly = kind != Kind.Blade && kind != Kind.Wet;
-            if (!Settle(point - hl - hw, normal, most, out cv[0], out cn[0], snowOnly) || !Settle(point + hl - hw, normal, most, out cv[1], out cn[1], snowOnly) ||
-                !Settle(point + hl + hw, normal, most, out cv[2], out cn[2], snowOnly) || !Settle(point - hl + hw, normal, most, out cv[3], out cn[3], snowOnly)) { Refuse(0, kind, point, 0); return; }
-            // (over a drift's crest or a bank's edge the snow folds under the quad: its two triangles would stand off it. The
-            // dunes' smooth normals swing 20-40 degrees within a foot without any fold, so only a sharp turn refuses here;
-            // whether the quad really lies on the snow is told by its middle and the middles of its edges below)
-            for (int j = 0; j < 4; j++) if (Vector3.Dot(cn[j], normal) < .8f) { Refuse(1, kind, point, Vector3.Dot(cn[j], normal)); return; }
-            // (the snow's smooth normals turn gently even over a sharp crest: the corners themselves must lie near one plane)
-            float flatness = .02f + .06f * Mathf.Max(width, length);
-            // (the corners must lie near one plane: the plane they themselves span, not the one of the triangle under the
-            // middle, which on faceted ground tilts away from the snow a hand's width off)
-            var plane = Vector3.Cross(cv[2] - cv[0], cv[3] - cv[1]).normalized; if (Vector3.Dot(plane, normal) < 0) plane = -plane;
-            var centre = (cv[0] + cv[1] + cv[2] + cv[3]) * .25f;
-            for (int j = 0; j < 4; j++) if (Mathf.Abs(Vector3.Dot(cv[j] - centre, plane)) > flatness * .5f) { Refuse(2, kind, point, Vector3.Dot(cv[j] - centre, plane)); return; }
-            if (Vector3.Dot(plane, normal) < .8f) { Refuse(2, kind, point, Vector3.Dot(plane, normal)); return; }
-            // (the snow under the quad's middle and its edges' middles: a crest under it would bury the mark, a hollow
-            // leave it standing off the snow)
-            if (!Fits(plane, .008f + .035f * Mathf.Max(width, length), snowOnly || Mathf.Max(width, length) > .5f, snowOnly)) { Refuse(1, kind, point, -1); return; }
+            int why = ProjectMark(point, normal, hl, hw, size, snowOnly, false, out var plane, out var value);
+            // Powder around a step and the packed trail are much wider than
+            // the tread. Leave them out where they would bridge a dip or wall.
+            if (why < 0 && Soft(kind) && !SupportedPrint(normal, plane, width, length, .008f)) return;
+            // A rejected full boot may still have good support under a heel or toe.
+            bool turnSole = false;
+            if (small && snowOnly && (why >= 0 || bulge > .025f || !SupportedPrint(normal, plane, width, length)))
+            {
+                // Try the same physical patches in the same order from either
+                // direction. Near east/west, use X to ignore yaw roundoff in Z.
+                bool reverse = (Mathf.Abs(f.z) > .00001f ? f.z : f.x) < 0;
+                if (PartialSole(point, normal, reverse ? -f : f, reverse ? -r : r, width, length, out plane))
+                {
+                    why = -1;
+                    turnSole = reverse;
+                }
+                else if (why < 0) why = 1;
+            }
+            // A blade stroke ends at the edge of the ice, including the
+            // raised wooden deck at the entrance to the curling sheet.
+            if (kind == Kind.Blade && why < 0)
+                for (int j = 0; j < 4; ++j)
+                    if (Under(cv[j], out _, out _) != Ground.Ice) return;
+            if (why >= 0)
+            {
+                Refuse(why, kind, point, value);
+                return;
+            }
             // Track ribbons sit at Lift. Blend loose powder beneath them. Never
             // cycle a tiny per-serial offset back onto a still visible footprint.
-            float lift = bulge + (Soft(kind) ? .008f : Lift + .003f);
+            float lift = bulge + (Soft(kind) ? .008f : BootLift);
             for (int j = 0; j < 4; j++) cv[j] += plane * lift;
             if (snowOnly && !Soft(kind) && !SeparatePrints(kind, plane)) return;
+            // Put the toe and heel back in walking order after fitting and
+            // depth separation. Opposite corners keep the same mesh diagonal.
+            if (turnSole)
+            {
+                for (int j = 0; j < 2; j++)
+                {
+                    (cv[j], cv[j+2]) = (cv[j+2], cv[j]);
+                    (cn[j], cn[j+2]) = (cn[j+2], cn[j]);
+                }
+            }
             var t = mirror ? new Vector4(-r.x, -r.y, -r.z, 1) : new Vector4(r.x, r.y, r.z, -1);
             lastChunk = Put(kind, cv, cn, t, mirror, 0, out lastIndex);
         }
@@ -1669,7 +2099,7 @@ namespace StarlightCabaret
         {
             int count = Physics.RaycastNonAlloc(at + Vector3.up * .2f, Vector3.down, below, 3.2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             float nearest = float.MaxValue; var p = at;
-            for (int i = 0; i < count; i++) if (below[i].distance < nearest && !below[i].collider.attachedRigidbody) { nearest = below[i].distance; p = below[i].point; }
+            for (int i = 0; i < count; i++) if (below[i].distance < nearest && Footing(below[i].collider)) { nearest = below[i].distance; p = below[i].point; }
             return nearest < float.MaxValue ? p + Vector3.up * .1f : at;
         }
 
@@ -1708,7 +2138,16 @@ namespace StarlightCabaret
             if (AsSnow && !packed) Stamp(Kind.Trod, point + forward * (.03f - (halo - .78f * stretch) * .5f), normal, forward, .62f * 1.26f, halo * 1.1f, left);
             lastChunk = null;
             // (2.41) a sprint's leg: the long, toe-deep, smeared hole with its spray; crouched: a little shorter and wider
-            Stamp(sprint ? Kind.Run : Kind.Foot, point + forward * (sprint ? .04f : 0), normal, forward, FootWidth * (crouch ? 1.06f : 1), FootLength * stretch * (crouch ? .92f : 1), left);
+            // Extend the toe along the slope. If it crosses an edge, keep the
+            // impression at the original planted foot instead of missing a step.
+            if (sprint)
+            {
+                var toe = point + Vector3.ProjectOnPlane(forward, normal).normalized * .04f;
+                if (Under(toe, out var p, out var n) == Ground.Snow && Mathf.Abs(p.y - toe.y) < .025f)
+                    Stamp(Kind.Run, p, n, forward, FootWidth, FootLength * stretch, left);
+            }
+            if (lastChunk == null)
+                Stamp(sprint ? Kind.Run : Kind.Foot, point, normal, forward, FootWidth * (crouch ? 1.06f : 1), FootLength * stretch * (crouch ? .92f : 1), left);
             // (steps-e: .4 left the patch freckled with ringed holes seen from above; .62 = a soft shallow dimple in the packed snow)
             if (packed && lastChunk != null) { lastChunk.Fill[lastIndex] = .62f; lastChunk.Stage[lastIndex] = (byte)(.62f * (Stages - 1)); Rows(lastChunk, lastIndex); lastChunk.UvDirty = true; }
         }

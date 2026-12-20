@@ -17,83 +17,152 @@ namespace StarlightCabaret
         // Note files never travel with the mod: the host keeps them in BepInEx/config/StarlightCabaret/Karaoke and the
         // desk sends the chosen one to the world for the song (the world gives every client the notes of the song on).
         internal static string KaraokeFolder=>Path.Combine(BepInEx.Paths.ConfigPath,"StarlightCabaret","Karaoke");
-        // (2.30.3) Laid out like the DJ desk: the left half is the song list with the add line and the note controls
-        // docked under it; the right half the queue, the «on stage» card, the evening's settings and the results. Every
-        // command stands on a plate of its class (KUi): «На сцену» the primary, the card's and sections' actions one
-        // size, row actions one smaller size; states are badges.
-        KRows kSongs,kAsks,kResults;DeskField kLink,kTitle;KPlate kAdd,kFilePrev,kFileNext,kFileSend,kFileClear,kOffDown,kOffUp,kStart,kFinish,kCancel,kAgain,kCall,kVote;
-        TextMeshProUGUI kSongsCaption,kAsksCaption,kNotesCaption,kFileLine,kOffset,kNowCaption,kNowLine,kNowMore,kNowScore,kNowScoreSays,kNowTime,kResultsCaption;KBadge kNowBadge;DeskFader kDelay,kWeight,kHush;
-        internal RectTransform KaraokeRoot;string kActsLaid,kHintSeen="";float kHintUntil;
-        string kLinkTyped="",kTitleTyped="";int kPicked,kFile;string[] kFiles=new string[0];float kFilesAt=-10;
-        readonly Queue<JObject> kUpload=new Queue<JObject>();float kUploadAt;
-        const float KLeft=12,KLeftW=372,KRight=KLeft+KLeftW+12,KRightW=W-12-KRight,KCardTop=Main+88,KCardH=80;
-        TextMeshProUGUI KCaption(RectTransform root,string name,float x,float y,float w){var t=kit.Text(name,root,x+2,y,w,12,KUi.MinType,DeskKit.Dim);t.fontStyle=FontStyles.Bold;return t;}
+        // Keep the stage and queue in sight while the host prepares another song.
+        internal RectTransform KaraokeRoot;
+        const float KLeft=12,KLeftW=330,KRight=KLeft+KLeftW+12,KRightW=W-12-KRight,KCardTop=Main,KCardH=96;
+        readonly RectTransform[] kPages=new RectTransform[3];
+        readonly List<KPlate> kPlates=new List<KPlate>();
+        int kTab,kPicked,kFile,kNext,kBeforeAdd=-1;
+        bool kSeek;
+        float kFilesAt=-10,kAdding=-100,kHintUntil;
+        string kSentLink,kSentTitle,kHintSeen="";
+        string[] kFiles=Array.Empty<string>();
+        KRows kSongs,kAsks,kResults;
+        DeskField kLink,kTitle;
+        KPlate kAdd,kFilePrev,kFileNext,kFileSend,kFileClear,kOffDown,kOffUp,kStart,kFinish,kCancel,kAgain,kCall,kVote;
+        TextMeshProUGUI kSongsCaption,kAsksCaption,kNotesCaption,kFileLine,kOffset,kNowCaption,kNowLine,kNowMore,kNowScore,kNowScoreSays,kNowTime,kResultsCaption,kSongInfo,kFileInfo;
+        KBadge kNowBadge;
+        DeskFader kDelay,kWeight,kHush;
+        TextMeshProUGUI KCaption(RectTransform root,string name,float x,float y,float w)
+        {
+            var t=kit.Text(name,root,x+2,y,w,12,KUi.MinType,DeskKit.Dim);
+            t.fontStyle=FontStyles.Bold;
+            return t;
+        }
+        KPlate Control(RectTransform parent,string text,UnityEngine.Events.UnityAction click,float x,float y,float w,DeskPlate.Kind look=DeskPlate.Kind.Plain)
+        {
+            var plate=new KPlate(kit,parent,text,click,w,KUi.SectionScale,19,look);
+            plate.At(x,y);
+            kPlates.Add(plate);
+            return plate;
+        }
+        void KaraokeTab(int tab)
+        {
+            kLink.Focus(false);kTitle.Focus(false);
+            kTab=tab;confirming=null;
+            for(int i=0;i<kPages.Length;i++)DeskKit.Show(kPages[i],i==tab);
+            Refresh(true);
+            Wire();
+        }
         void BuildKaraoke(RectTransform root)
         {
             KaraokeRoot=root;
-            // ---- the left: the songs
-            kSongsCaption=KCaption(root,"Karaoke songs caption",KLeft,Main+8,KLeftW);
-            kSongs=new KRows(kit,root,"Karaoke songs",KLeft,Main+16,KLeftW,7,20,18){Empty=L.T("Список пуст: вставьте ссылку на караоке-видео YouTube или VK")};
-            float y=Main+168;
-            kLink=new DeskField(kit,root,"Karaoke link",L.T("ссылка YouTube / VK (Ctrl+V)"),KLeft,y-8.5f,196,17,300,v=>kLinkTyped=v);
-            kTitle=new DeskField(kit,root,"Karaoke title",L.T("название (можно пусто)"),KLeft+200,y-8.5f,KLeftW-200-KUi.SectionW-4,17,80,v=>kTitleTyped=v);
-            kAdd=new KPlate(kit,root,L.T("Добавить"),KaraokeAdd,KUi.SectionW,KUi.SectionScale,KUi.SectionH);kAdd.At(KLeft+KLeftW-KUi.SectionW,y);
-            DeskKit.Box("Split",root,KLeft,Main+182,KLeftW,1,DeskKit.Line);
-            // The notes of the picked song: the file from the host's folder, its offset.
-            kNotesCaption=KCaption(root,"Karaoke notes caption",KLeft,Main+193,KLeftW);
-            y=Main+212;
-            kFilePrev=new KPlate(kit,root,"←",()=>{kFile--;Refresh(true);},KUi.GlyphW,KUi.SectionScale,KUi.SectionH);kFilePrev.At(KLeft,y);
-            KUi.Framed("Karaoke file box",root,KLeft+KUi.GlyphW+4,y-8.5f,170,17,new Color(.04f,.05f,.08f,.85f),DeskKit.Line);
-            kFileLine=kit.Text("Karaoke file",root,KLeft+KUi.GlyphW+10,y,158,14,12,DeskKit.Ink);
-            kFileNext=new KPlate(kit,root,"→",()=>{kFile++;Refresh(true);},KUi.GlyphW,KUi.SectionScale,KUi.SectionH);kFileNext.At(KLeft+KUi.GlyphW+178,y);
-            kFileSend=new KPlate(kit,root,L.T("Загрузить"),KaraokeSendNotes,KUi.SectionW,KUi.SectionScale,KUi.SectionH);kFileSend.At(KLeft+2*KUi.GlyphW+182,y);
-            kFileClear=new KPlate(kit,root,L.T("Убрать ноты"),()=>{if(kPicked>0)Karaoke.Send(new JObject{{"op","song_notes_clear"},{"song",kPicked}});},KUi.SectionW+20,KUi.SectionScale,KUi.SectionH,DeskPlate.Kind.Danger);kFileClear.At(KLeft+KLeftW-KUi.SectionW-20,y);
-            y=Main+234;
-            kit.Text("Karaoke offset caption",root,KLeft+2,y,96,14,12,DeskKit.Dim).text=L.T("Смещение нот");
-            kOffDown=new KPlate(kit,root,"−",()=>KaraokeOffset(-50),KUi.GlyphW,KUi.SectionScale,KUi.SectionH);kOffDown.At(KLeft+104,y);
-            kOffset=kit.Text("Karaoke offset",root,KLeft+104+KUi.GlyphW+2,y,60,14,12,DeskKit.Ink,TextAlignmentOptions.Center);kOffset.fontStyle=FontStyles.Bold;
-            kOffUp=new KPlate(kit,root,"+",()=>KaraokeOffset(50),KUi.GlyphW,KUi.SectionScale,KUi.SectionH);kOffUp.At(KLeft+104+KUi.GlyphW+64,y);
-            kit.Text("Karaoke offset says",root,KLeft+104+2*KUi.GlyphW+70,y,KLeftW-104-2*KUi.GlyphW-72,14,KUi.MinType,DeskKit.Dim).text=L.T("шаг 50 мс · позже/раньше слов");
-            kit.Text("Karaoke folder",root,KLeft+2,Main+254,KLeftW,13,KUi.MinType,DeskKit.Dim).text=L.T("Папка нот: BepInEx/config/StarlightCabaret/Karaoke");
-            // ---- the right: the queue
-            kAsksCaption=KCaption(root,"Karaoke asks caption",KRight,Main+8,KRightW);
-            kAsks=new KRows(kit,root,"Karaoke asks",KRight,Main+16,KRightW,3,20,16){Empty=L.T("Никто не записался (гости: Esc → «Караоке»)"),Slide=true};
+            var labels=new[]{L.T("Песни"),L.T("Ноты"),L.T("Звук и итоги")};
+            for(int i=0;i<labels.Length;i++)
+            {
+                int index=i;
+                var tab=Control(root,labels[i],()=>KaraokeTab(index),KLeft+112*i,Main+10,106);
+                tab.Plate.On=()=>kTab==index;
+                kPages[i]=DeskKit.Node("Karaoke "+labels[i],root,0,0,W,H);
+            }
+            DeskKit.Box("Karaoke divider",root,KRight-7,Main,1,270,DeskKit.Line);
+            var library=kPages[0];
+            kLink=new DeskField(kit,library,"Karaoke link",L.T("ссылка YouTube / VK (Ctrl+V)"),KLeft,Main+27,KLeftW,18,300,_=>{});
+            kTitle=new DeskField(kit,library,"Karaoke title",L.T("название (можно пусто)"),KLeft,Main+49,KLeftW-92,18,80,_=>{});
+            kAdd=Control(library,L.T("Добавить"),KaraokeAdd,KLeft+KLeftW-86,Main+58,86,DeskPlate.Kind.Primary);
+            kAdd.Plate.Enabled=()=>!string.IsNullOrWhiteSpace(kLink.Value)&&kSentLink==null;
+            kSongsCaption=KCaption(library,"Karaoke songs caption",KLeft,Main+81,208);
+            kSongs=new KRows(kit,library,"Karaoke songs",KLeft,Main+94,KLeftW,6,29,20,12.5f,false)
+                {Empty=L.T("Вставьте ссылку на караоке-видео"),PlateH=18};
+            kSongs.Pager(library,KLeft+KLeftW,Main+81);
+            BuildNotes(kPages[1]);
+            BuildMix(kPages[2]);
+            // A native MenuButton needs Awake before SetAction may resize its label.
+            for(int i=0;i<kPages.Length;i++)DeskKit.Show(kPages[i],i==kTab);
+
+            kAsksCaption=KCaption(root,"Karaoke asks caption",KRight,Main+109,204);
+            kAsks=new KRows(kit,root,"Karaoke asks",KRight,Main+121,KRightW,5,30,20,12.5f,false)
+                {Empty=L.T("Никто не записался (гости: Esc → «Караоке»)"),Slide=true,PlateH=18};
+            kAsks.Pager(root,KRight+KRightW,Main+109);
             // The song on: who, what, how long, the score, and its actions.
             float c=KCardTop;KUi.Framed("Now panel",root,KRight,c,KRightW,KCardH,new Color(.07f,.09f,.13f,.92f),DeskKit.Faded(DeskKit.Gold,.35f));
             kNowCaption=KCaption(root,"Karaoke now caption",KRight+7,c+10,80);kNowCaption.text=L.T("НА СЦЕНЕ");
             kNowBadge=new KBadge(kit,root,"Karaoke now badge");
             kNowTime=kit.Text("Karaoke now time",root,KRight+KRightW-118,c+10,110,13,12,DeskKit.Dim,TextAlignmentOptions.Right);
             kNowLine=kit.Text("Karaoke now",root,KRight+8,c+28,KRightW-126-KMeterW-6,16,15,DeskKit.Gold);kNowLine.fontStyle=FontStyles.Bold;
-            // (2.41) Live: the singer's microphone as I hear it (a small meter by the name) and the line being sung (a thin bar).
+            // (2.41) Live: the singer's microphone as I hear it (a small meter by the name) and the song (a thin bar).
             for(int i=0;i<KMeterBars;i++)kMeter[i]=DeskKit.Box("Karaoke mic level",root,KRight+KRightW-124-KMeterW+i*5,c+21,4,14,new Color(1,1,1,.08f));
-            kLineBack=DeskKit.Box("Karaoke line progress",root,KRight+8,c+54,KRightW-136,3,new Color(1,1,1,.07f));kLineFill=DeskKit.Box("Fill",kLineBack.transform,0,0,0,3,DeskKit.Gold);
+            kLineBack=DeskKit.Box("Karaoke line progress",root,KRight+8,c+59,KRightW-16,3,new Color(1,1,1,.07f));kLineFill=DeskKit.Box("Fill",kLineBack.transform,0,0,0,3,DeskKit.Gold);
             kNowMore=kit.Text("Karaoke now more",root,KRight+8,c+45,KRightW-126,14,12,DeskKit.Ink);
             kNowScore=kit.Text("Karaoke now score",root,KRight+KRightW-118,c+29,110,18,17,DeskKit.Gold,TextAlignmentOptions.Right);kNowScore.fontStyle=FontStyles.Bold;
             kNowScoreSays=kit.Text("Karaoke now score says",root,KRight+KRightW-118,c+46,110,13,KUi.MinType,DeskKit.Dim,TextAlignmentOptions.Right);
-            kCall=new KPlate(kit,root,L.T("На сцену"),()=>Karaoke.Send(new JObject{{"op","call"}}),KUi.PrimaryW,KUi.PrimaryScale,KUi.PrimaryH,DeskPlate.Kind.Primary);
-            kStart=new KPlate(kit,root,L.T("Старт песни"),()=>Karaoke.Send(new JObject{{"op","start"}}),KUi.SectionW,KUi.SectionScale,KUi.SectionH);
-            kFinish=new KPlate(kit,root,L.T("Конец"),()=>Karaoke.Send(new JObject{{"op","finish"}}),KUi.SectionW,KUi.SectionScale,KUi.SectionH);
-            kAgain=new KPlate(kit,root,L.T("Ещё раз"),()=>Karaoke.Send(new JObject{{"op","again"}}),KUi.SectionW,KUi.SectionScale,KUi.SectionH);
-            kCancel=new KPlate(kit,root,L.T("Снять"),()=>Confirmed("kcancel",L.T("снять певца без оценки"),()=>Karaoke.Send(new JObject{{"op","cancel"}})),KUi.SectionW,KUi.SectionScale,KUi.SectionH,DeskPlate.Kind.Danger);
-            // ---- the settings
-            y=KCardTop+KCardH+8;
-            kDelay=new DeskFader(kit,root,"Karaoke delay",L.T("Экран для зала позже"),KRight,y,KRightW,14,124,40,()=>KSetting("delay_ms",300)/1000f,f=>Karaoke.Send(new JObject{{"op","settings"},{"delay_ms",Mathf.RoundToInt(f*40)*25}}),f=>Mathf.RoundToInt(f*40)*25+L.T(" мс"),null,56);
-            y+=16;kWeight=new DeskFader(kit,root,"Karaoke weight",L.T("Доля нот в итоге"),KRight,y,KRightW,14,124,10,()=>KSetting("weight",50)/100f,f=>Karaoke.Send(new JObject{{"op","settings"},{"weight",Mathf.RoundToInt(f*10)*10}}),f=>Mathf.RoundToInt(f*10)*10+" %",null,56);
-            y+=16;kHush=new DeskFader(kit,root,"Karaoke hush",L.T("Зал, пока поют"),KRight,y,KRightW,14,124,4,()=>KSetting("hush",25)/100f,f=>Karaoke.Send(new JObject{{"op","settings"},{"hush",Mathf.RoundToInt(f*4)*25}}),f=>Mathf.RoundToInt(f*4)*25+" %",null,56);
-            // ---- the results, with the vote's switch on their line
-            y+=27;kResultsCaption=KCaption(root,"Karaoke results caption",KRight,y,KRightW-KUi.ToggleW-8);
-            kVote=new KPlate(kit,root,L.T("Голосование"),()=>Karaoke.Send(new JObject{{"op","settings"},{"vote",!((bool?)Karaoke.State?["vote"]??true)}}),KUi.ToggleW,KUi.SectionScale,KUi.SectionH,DeskPlate.Kind.Plain,true);
-            kVote.At(KRight+KRightW-KUi.ToggleW,y);
-            kResults=new KRows(kit,root,"Karaoke results",KRight,y+10,KRightW,2,16,44,12,false){Empty=L.T("Результатов пока нет")};
+            kCall=Control(root,L.T("На сцену"),()=>Call(kNext),KRight+8,c+78,92,DeskPlate.Kind.Primary);
+            kStart=Control(root,L.T("Старт песни"),()=>Karaoke.Send(new JObject{{"op","start"}}),KRight+8,c+78,102,DeskPlate.Kind.Primary);
+            kFinish=Control(root,L.T("Завершить"),()=>Confirmed("finish"+Karaoke.RunN,L.T("завершить выступление"),()=>Karaoke.Send(new JObject{{"op","finish"}})),KRight+8,c+78,102);
+            kAgain=Control(root,L.T("Ещё раз"),()=>Karaoke.Send(new JObject{{"op","again"}}),KRight+106,c+78,80);
+            kCancel=Control(root,L.T("Снять"),()=>Confirmed("cancel"+Karaoke.RunN,L.T("снять певца без оценки"),()=>Karaoke.Send(new JObject{{"op","cancel"}})),KRight+KRightW-84,c+78,76,DeskPlate.Kind.Danger);
+        }
+        void BuildNotes(RectTransform root)
+        {
+            Control(root,"←",()=>PickSong(-1),KLeft,Main+41,24);
+            Control(root,"→",()=>PickSong(1),KLeft+KLeftW-24,Main+41,24);
+            kNotesCaption=kit.Text("Song for notes",root,KLeft+30,Main+41,KLeftW-60,18,14,DeskKit.Gold,TextAlignmentOptions.Center);
+            kSongInfo=kit.Text("Song notes status",root,KLeft+2,Main+64,KLeftW-4,14,12,DeskKit.Ink);
+            DeskKit.Box("File rule",root,KLeft,Main+78,KLeftW,1,DeskKit.Line);
+            kFileInfo=KCaption(root,"UltraStar",KLeft,Main+93,KLeftW-4);
+            kFilePrev=Control(root,"←",()=>{kFile--;Refresh(true);},KLeft,Main+115,24);
+            kFileNext=Control(root,"→",()=>{kFile++;Refresh(true);},KLeft+KLeftW-24,Main+115,24);
+            kFileLine=kit.Text("Karaoke file",root,KLeft+30,Main+115,KLeftW-60,16,13,DeskKit.Ink,TextAlignmentOptions.Center);
+            kFileSend=Control(root,L.T("Загрузить"),KaraokeSendNotes,KLeft,Main+141,124,DeskPlate.Kind.Primary);
+            kFileClear=Control(root,L.T("Убрать ноты"),()=>Confirmed("notes"+kPicked,L.T("убрать ноты песни"),
+                ()=>Karaoke.Send(new JObject{{"op","song_notes_clear"},{"song",kPicked}})),KLeft+KLeftW-104,Main+141,104,DeskPlate.Kind.Danger);
+            DeskKit.Box("Offset rule",root,KLeft,Main+163,KLeftW,1,DeskKit.Line);
+            kit.Text("Karaoke offset caption",root,KLeft+2,Main+182,160,15,13,DeskKit.Ink).text=L.T("Смещение нот");
+            kOffDown=Control(root,"−",()=>KaraokeOffset(-50),KLeft+184,Main+182,26);
+            kOffset=kit.Text("Karaoke offset",root,KLeft+211,Main+182,92,14,12,DeskKit.Ink,TextAlignmentOptions.Center);
+            kOffUp=Control(root,"+",()=>KaraokeOffset(50),KLeft+304,Main+182,26);
+            kit.Text("Offset help",root,KLeft+2,Main+204,KLeftW-4,14,12,DeskKit.Dim).text=L.T("− раньше   ·   + позже   ·   шаг 50 мс");
+            kit.Text("Notes folder",root,KLeft+2,Main+234,KLeftW-4,14,12,DeskKit.Dim).text=L.T("Файлы UltraStar (.txt) в папке");
+            kit.Text("Notes path",root,KLeft+2,Main+251,KLeftW-4,14,12,DeskKit.Ink).text="BepInEx/config/StarlightCabaret/Karaoke";
+        }
+        void BuildMix(RectTransform root)
+        {
+            float y=Main+31;
+            kDelay=new DeskFader(kit,root,"Karaoke delay",L.T("Экран для зала позже"),KLeft,y,KLeftW,14,124,40,()=>KSetting("delay_ms",300)/1000f,f=>Karaoke.Send(new JObject{{"op","settings"},{"delay_ms",Mathf.RoundToInt(f*40)*25}}),f=>Mathf.RoundToInt(f*40)*25+L.T(" мс"),null,56);
+            y+=21;kWeight=new DeskFader(kit,root,"Karaoke weight",L.T("Доля нот в итоге"),KLeft,y,KLeftW,14,124,10,()=>KSetting("weight",50)/100f,f=>Karaoke.Send(new JObject{{"op","settings"},{"weight",Mathf.RoundToInt(f*10)*10}}),f=>Mathf.RoundToInt(f*10)*10+" %",null,56);
+            y+=21;kHush=new DeskFader(kit,root,"Karaoke hush",L.T("Зал, пока поют"),KLeft,y,KLeftW,14,124,4,()=>KSetting("hush",25)/100f,f=>Karaoke.Send(new JObject{{"op","settings"},{"hush",Mathf.RoundToInt(f*4)*25}}),f=>Mathf.RoundToInt(f*4)*25+" %",null,56);
+            kVote=new KPlate(kit,root,L.T("Голосование"),()=>Karaoke.Send(new JObject{{"op","settings"},{"vote",!((bool?)Karaoke.State?["vote"]??true)}}),142,KUi.SectionScale,19,DeskPlate.Kind.Plain,true);
+            kVote.At(KLeft,Main+105);
+            kPlates.Add(kVote);
+            kResultsCaption=KCaption(root,"Results",KLeft,Main+134,196);
+            kResults=new KRows(kit,root,"Karaoke results",KLeft,Main+147,KLeftW,4,30,48,12.5f,false){Empty=L.T("Результатов пока нет")};
+            kResults.Pager(root,KLeft+KLeftW,Main+134);
+        }
+        void PickSong(int direction)
+        {
+            var songs=Karaoke.State?["songs"] as JArray;
+            if(songs==null||songs.Count==0)return;
+            int at=songs.IndexOf(Karaoke.Song(kPicked));
+            int next=(at+direction+songs.Count)%songs.Count;
+            kPicked=(int)songs[next]["id"];
+            kSeek=true;
+            confirming=null;
+            Refresh(true);
+        }
+        static bool Locked(int id)=>id==(int?)Karaoke.Run?["song"]&&(Karaoke.Phase=="singing"||Karaoke.Phase=="voting");
+        static void Call(int actor)
+        {
+            if(actor>0&&(Karaoke.Run==null||Karaoke.Phase=="result"))
+                Karaoke.Send(new JObject{{"op","call"},{"actor",actor}});
         }
         void KaraokeOffset(int by)
         {
-            var s=Karaoke.Song(kPicked);if(s==null)return;int offset=(int?)s["offset_ms"]??0;
+            var s=Karaoke.Song(kPicked);if(s==null||Locked(kPicked))return;int offset=(int?)s["offset_ms"]??0;
             Karaoke.Send(new JObject{{"op","song_set"},{"song",kPicked},{"offset_ms",offset+by}});
         }
         int KSetting(string key,int fallback)=>(int?)Karaoke.State?[key]??fallback;
         const int KMeterBars=8;const float KMeterW=KMeterBars*5-1;readonly Image[] kMeter=new Image[KMeterBars];Image kLineBack,kLineFill;float kLevel;
-        /// Every frame while the desk is open: the singer's level (the voice as this desk hears it, eased) and the line's progress.
+        /// Every frame while the desk is open: the singer's level (the voice as this desk hears it, eased) and the song's progress.
         void KaraokeLive()
         {
             string phase=Karaoke.Phase;bool live=phase=="called"||phase=="singing";int singer=Karaoke.Singer;
@@ -102,24 +171,29 @@ namespace StarlightCabaret
             float lit=Mathf.Clamp01(Mathf.Sqrt(kLevel*4))*KMeterBars;
             for(int i=0;i<KMeterBars;i++){if(!kMeter[i])continue;DeskKit.Show(kMeter[i],live);if(!live)continue;bool on=i<lit;
                 DeskKit.Tint(kMeter[i],!on?new Color(1,1,1,.08f):i>=KMeterBars-1?new Color(1f,.42f,.36f,1):i>=KMeterBars-3?new Color(1f,.80f,.38f,1):new Color(.55f,.88f,.60f,1));}
-            var notes=Karaoke.Notes;double t=Karaoke.VideoTime;bool line=phase=="singing"&&notes!=null&&!double.IsNaN(t)&&kLineBack;if(kLineBack){DeskKit.Show(kLineBack,line);}
-            if(!line)return;
-            double beat=notes.BeatAt(t);int at=notes.LineAt(beat);float part=0;
-            if(at>=0){var l=notes.Lines[at];part=Mathf.Clamp01((float)((beat-l.Start)/Math.Max(1,l.End-l.Start)));}else part=1;
-            var r=kLineFill.rectTransform;float w=(KRightW-136)*part;if(Mathf.Abs(r.sizeDelta.x-w)>.3f)r.sizeDelta=new Vector2(w,r.sizeDelta.y);
+            double t=Karaoke.VideoTime,duration=(double?)Karaoke.RunSong?["duration"]??0;
+            bool progress=phase=="singing"&&duration>0&&!double.IsNaN(t);
+            DeskKit.Show(kLineBack,progress);
+            if(!progress)return;
+            var rect=kLineFill.rectTransform;
+            float width=(KRightW-16)*Mathf.Clamp01((float)(t/duration));
+            if(Mathf.Abs(rect.sizeDelta.x-width)>.3f)rect.sizeDelta=new Vector2(width,3);
         }
         void FrameKaraoke()
         {
-            KaraokeLive();
-            kSongs.Frame();kAsks.Frame();kResults.Frame();kLink.Frame();kTitle.Frame();kDelay.Frame();kWeight.Frame();kHush.Frame();
-            foreach(var p in new[]{kAdd,kFilePrev,kFileNext,kFileSend,kFileClear,kOffDown,kOffUp,kStart,kFinish,kCancel,kAgain,kCall,kVote})p.Frame();
-            // A note file goes in parts, a few a second (each part is one action of at most 4 kB).
-            if(kUpload.Count>0&&Time.unscaledTime>=kUploadAt){kUploadAt=Time.unscaledTime+.12f;Karaoke.Send(kUpload.Dequeue());}
+            KaraokeLive();kAsks.Frame();
+            if(kTab==0){kSongs.Frame();kLink.Frame();kTitle.Frame();}
+            if(kTab==2){kResults.Frame();kDelay.Frame();kWeight.Frame();kHush.Frame();}
+            foreach(var p in kPlates)p.Frame();
+            if(kit.NavigationChanged){kit.NavigationChanged=false;Wire();}
         }
         void KaraokeAdd()
         {
-            string link=(kLinkTyped??"").Trim();if(link.Length==0){Hint=L.T("Вставьте ссылку на видео (Ctrl+V в поле)");return;}
-            Karaoke.Send(new JObject{{"op","song_add"},{"link",link},{"title",(kTitleTyped??"").Trim()}});kLinkTyped="";kTitleTyped="";kLink.Set("");kTitle.Set("");
+            if(kSentLink!=null)return;
+            if(string.IsNullOrWhiteSpace(kLink.Value)){Hint=L.T("Вставьте ссылку на видео (Ctrl+V в поле)");return;}
+            kBeforeAdd=Karaoke.State?["songs"]?.Select(s=>(int)s["id"]).DefaultIfEmpty(0).Max()??0;
+            kSentLink=kLink.Value;kSentTitle=kTitle.Value;kAdding=Time.unscaledTime;
+            Karaoke.Send(new JObject{{"op","song_add"},{"link",kSentLink.Trim()},{"title",kSentTitle.Trim()}});
         }
         void KaraokeFiles()
         {
@@ -130,6 +204,7 @@ namespace StarlightCabaret
         /// (older UltraStar files), and sent in parts.
         void KaraokeSendNotes()
         {
+            if(kUpload.Count>0||Locked(kPicked))return;
             if(kPicked<=0){Hint=L.T("Сначала выберите песню в списке");return;}
             if(kFiles.Length==0){Hint=L.T("В папке нет файлов .txt");return;}
             string path=Path.Combine(KaraokeFolder,kFiles[((kFile%kFiles.Length)+kFiles.Length)%kFiles.Length]);string text;
@@ -141,80 +216,92 @@ namespace StarlightCabaret
             }
             catch(Exception e){Hint=L.T("Файл не читается: ")+e.GetType().Name;return;}
             // Only what the world reads: the headers it uses and the notes (a cover, a video name, comments stay home).
-            var keep=text.Replace("\r","").Split('\n').Where(l=>{var t=l.TrimStart();if(t.Length==0)return false;if(t[0]!='#')return true;var key=t.Split(':')[0].ToUpperInvariant();return key=="#TITLE"||key=="#ARTIST"||key=="#BPM"||key=="#GAP"||key=="#RELATIVE";});
-            string body=string.Join("\n",keep);if(body.Length>40000){Hint=L.T("Файл нот слишком длинный");return;}
-            const int part=1400;int parts=Mathf.Max(1,(body.Length+part-1)/part);if(parts>40){Hint=L.T("Файл нот слишком длинный");return;}
-            kUpload.Clear();for(int i=0;i<parts;i++)kUpload.Enqueue(new JObject{{"op","song_notes"},{"song",kPicked},{"part",i},{"parts",parts},{"text",body.Substring(i*part,Math.Min(part,body.Length-i*part))}});
-            Hint=L.T("Ноты отправляются: ")+parts+L.T(" ч.");
+            var keep=text.TrimStart('\uFEFF').Replace("\r","").Split('\n').Where(l=>{var t=l.TrimStart();if(t.Length==0)return false;if(t[0]!='#')return true;var key=t.Split(':')[0].ToUpperInvariant();return key=="#TITLE"||key=="#ARTIST"||key=="#BPM"||key=="#GAP"||key=="#RELATIVE";});
+            string body=string.Join("\n",keep);
+            if(string.IsNullOrWhiteSpace(body)){Hint=L.T("Не удалось загрузить ноты");return;}
+            if(System.Text.Encoding.UTF8.GetByteCount(body)>40000){Hint=L.T("Файл нот слишком длинный");return;}
+            // Leave room for the JSON envelope and escaping. Never split a UTF-16 surrogate pair.
+            var chunks=new List<string>();
+            for(int at=0;at<body.Length;)
+            {
+                int end=Math.Min(at+1200,body.Length);
+                if(end<body.Length&&char.IsHighSurrogate(body[end-1]))end--;
+                chunks.Add(body.Substring(at,end-at));at=end;
+            }
+            kUploadRoom=NativeCabaretClient.Client?.CurrentRoom;
+            kUploadSong=kPicked;kParts=chunks.Count;
+            for(int i=0;i<chunks.Count;i++)
+                kUpload.Enqueue(new JObject{{"op","song_notes"},{"song",kPicked},{"part",i},{"parts",kParts},{"text",chunks[i]}});
         }
-        static string Clock(double seconds)=>seconds<=0?"0:00":((int)seconds/60)+":"+((int)seconds%60).ToString("00");
-        static KRows.Act KAct(string label,UnityEngine.Events.UnityAction action,float width=KUi.RowW,DeskPlate.Kind look=DeskPlate.Kind.Plain)=>new KRows.Act{Label=label,Do=action,Width=width,Look=look};
-        void RefreshKaraoke(bool force)
+        // A short upload continues if the desk closes. Never carry a file to another connection.
+        static readonly Queue<JObject> kUpload=new Queue<JObject>();
+        static object kUploadRoom;
+        static float kUploadAt;
+        static int kUploadSong,kParts;
+        internal static void SendKaraokePart()
         {
-            var k=Karaoke.State;
-            if(k==null){DeskKit.Say(kSongsCaption,L.T("Этот сервер ещё не умеет караоке"));kSongs.Set(new List<KRows.Item>());kAsks.Set(new List<KRows.Item>());return;}
+            if(kUpload.Count==0)return;
+            if(kUploadRoom==null||!ReferenceEquals(kUploadRoom,NativeCabaretClient.Client?.CurrentRoom)||
+                Karaoke.Song(kUploadSong)==null||Locked(kUploadSong))
+                kUpload.Clear();
+            else if(Time.unscaledTime>=kUploadAt)
+            {
+                kUploadAt=Time.unscaledTime+.12f;
+                Karaoke.Send(kUpload.Dequeue());
+            }
+            if(kUpload.Count==0)kUploadRoom=null;
+        }
+        void RefreshNotes(JObject picked)
+        {
             KaraokeFiles();
-            var songs=(k["songs"] as JArray)?.OfType<JObject>().ToList()??new List<JObject>();
-            if(kPicked>0&&songs.All(s=>(int?)s["id"]!=kPicked))kPicked=0;if(kPicked==0&&songs.Count>0)kPicked=(int)songs[0]["id"];
-            DeskKit.Say(kSongsCaption,L.T("ПЕСНИ ВЕЧЕРА · ")+songs.Count+L.T(" из 16 · строка — выбрать"));
-            var rows=new List<KRows.Item>();int number=0;
+            var notes=picked?["notes"] as JObject;
+            string error=(string)picked?["notes_error"];
+            bool sending=kUpload.Count>0,locked=Locked(kPicked);
+            DeskKit.Say(kNotesCaption,picked==null?L.T("Сначала выберите песню в списке"):Karaoke.Title(picked));
+            string info=notes==null?L.T("без нот"):L.T("ноты · ")+(int?)notes["lines"]+L.T(" стр.")+"  "+(string)notes["artist"];
+            if(!string.IsNullOrEmpty(error))info=L.T("ноты: ошибка")+" · "+error;
+            if(locked)info=L.T("Дождитесь окончания выступления");
+            DeskKit.Say(kSongInfo,picked==null?"":info);
+            DeskKit.Tint(kSongInfo,!string.IsNullOrEmpty(error)?KUi.Bad:locked?KUi.Wait:notes!=null?KUi.Ready:DeskKit.Dim);
+            int count=kFiles.Length;
+            kFile=count==0?0:((kFile%count)+count)%count;
+            DeskKit.Say(kFileInfo,"UltraStar  ·  "+(count==0?"0":(kFile+1)+" / "+count));
+            DeskKit.Say(kFileLine,count==0?L.T("файлов нет"):kFiles[kFile]);
+            kFilePrev.Show(count>1&&!sending);kFileNext.Show(count>1&&!sending);
+            kFileSend.Show(sending||picked!=null&&!locked&&count>0);
+            kFileSend.Say(sending?L.T("ноты…")+" "+(kParts-kUpload.Count)+"/"+kParts:L.T("Загрузить"));
+            kFileClear.Show(!sending&&!locked&&(notes!=null||!string.IsNullOrEmpty(error)));
+            kFileClear.Say(Sure("notes"+kPicked,L.T("Убрать ноты")));
+            int offset=(int?)picked?["offset_ms"]??0;
+            DeskKit.Say(kOffset,picked==null?"":(offset>0?"+":"")+offset+L.T(" мс"));
+            kOffDown.Show(picked!=null&&!locked&&offset>-60000);kOffUp.Show(picked!=null&&!locked&&offset<60000);
+        }
+        static KRows.Act KAct(string label,UnityEngine.Events.UnityAction action,float width=KUi.RowW,DeskPlate.Kind look=DeskPlate.Kind.Plain)=>new KRows.Act{Label=label,Do=action,Width=width,Look=look};
+        void RefreshSongs(List<JObject> songs)
+        {
+            DeskKit.Say(kSongsCaption,L.T("ПЕСНИ ВЕЧЕРА · ")+songs.Count+" / 16");
+            var rows=new List<KRows.Item>();
             foreach(var s in songs)
             {
-                int id=(int)s["id"];number++;var n=s["notes"] as JObject;string state=(string)s["state"];
-                var badges=new List<(string,Color)>{(string)s["source"]=="vk"?("VK",KUi.Vk):("YouTube",KUi.YouTube)};
-                badges.Add(state=="preparing"?(L.T("готовится"),KUi.Wait):state=="error"?(L.T("ошибка видео"),KUi.Bad):state=="gone"?(L.T("нет в очереди"),KUi.Bad):(Clock((double?)s["duration"]??0),KUi.Muted));
-                badges.Add(n!=null?(L.T("ноты · ")+(int?)n["lines"]+L.T(" стр."),KUi.Ready):s["uploading"]!=null&&s["uploading"].Type==JTokenType.Integer?(L.T("ноты…"),KUi.Wait):!string.IsNullOrEmpty((string)s["notes_error"])?(L.T("ноты: ошибка"),KUi.Bad):(L.T("без нот"),KUi.Muted));
-                rows.Add(new KRows.Item{Key="song"+id,Lead=number+".",Text=Karaoke.Title(s),Badges=badges.ToArray(),Selected=id==kPicked,Select=()=>{kPicked=id;Refresh(true);},
-                    Acts=new[]{KAct(Sure("ksong"+id,L.T("Убрать")),()=>Confirmed("ksong"+id,L.T("убрать песню из списка"),()=>Karaoke.Send(new JObject{{"op","song_remove"},{"song",id}})),KUi.RowW,DeskPlate.Kind.Danger)}});
+                int id=(int)s["id"];
+                var acts=new List<KRows.Act>{KAct(L.T("Ноты"),()=>{kPicked=id;KaraokeTab(1);},44)};
+                if((id!=(int?)Karaoke.Run?["song"]||Karaoke.Phase=="result")&&(kUpload.Count==0||kUploadSong!=id))
+                    acts.Add(KAct(Sure("ksong"+id,L.T("Убрать")),()=>Confirmed("ksong"+id,L.T("убрать песню и её заявки"),
+                        ()=>Karaoke.Send(new JObject{{"op","song_remove"},{"song",id}})),54,DeskPlate.Kind.Danger));
+                rows.Add(new KRows.Item{Key="song"+id,Lead=(rows.Count+1)+".",Text=Karaoke.Title(s),Selected=id==kPicked,
+                    Colour=Karaoke.Ready(s)?DeskKit.Ink:(string)s["state"]=="preparing"?KUi.Wait:KUi.Bad,
+                    Detail=ScreenConsole.SourceTag((string)s["source"])+"  ·  "+Karaoke.MediaLabel(s),
+                    Select=()=>{kPicked=id;Refresh(true);},Acts=acts.ToArray()});
             }
             kSongs.Set(rows);
-            var picked=songs.FirstOrDefault(s=>(int?)s["id"]==kPicked);
-            DeskKit.Say(kNotesCaption,picked==null?L.T("НОТЫ · сначала выберите песню"):L.T("НОТЫ ДЛЯ: ")+(songs.IndexOf(picked)+1)+". "+Karaoke.Title(picked));
-            string file=kFiles.Length==0?L.T("файлов нет"):kFiles[((kFile%kFiles.Length)+kFiles.Length)%kFiles.Length];
-            DeskKit.Say(kFileLine,file+(kUpload.Count>0?L.T(" · отправка…"):""));DeskKit.Tint(kFileLine,kFiles.Length==0?DeskKit.Dim:DeskKit.Ink);
-            kFileSend.Plate.Enabled=()=>kFiles.Length>0&&kPicked>0;kFilePrev.Plate.Enabled=kFileNext.Plate.Enabled=()=>kFiles.Length>1;
-            kFileClear.Show(picked?["notes"] is JObject);
-            int offset=(int?)picked?["offset_ms"]??0;DeskKit.Say(kOffset,(offset>0?"+":"")+offset+L.T(" мс"));kOffDown.Show(picked!=null);kOffUp.Show(picked!=null);
-            // The queue: let on (or not), up, to the stage.
-            var asks=(k["asks"] as JArray)?.OfType<JObject>().ToList()??new List<JObject>();
-            DeskKit.Say(kAsksCaption,L.T("ОЧЕРЕДЬ · ")+asks.Count);
-            var arows=new List<KRows.Item>();int place=0;
-            foreach(var a in asks)
+            if(kSeek)
             {
-                int actor=(int)a["actor"];bool ok=(bool?)a["ok"]==true;int at=place++;var song=Karaoke.Song((int?)a["song"]??0);
-                var acts=new List<KRows.Act>();
-                if(!ok){acts.Add(KAct(L.T("Пустить"),()=>Karaoke.Send(new JObject{{"op","admit"},{"actor",actor},{"yes",true}})));acts.Add(KAct(L.T("Нет"),()=>Karaoke.Send(new JObject{{"op","admit"},{"actor",actor},{"yes",false}}),KUi.RowW,DeskPlate.Kind.Danger));}
-                else acts.Add(KAct(L.T("На сцену"),()=>Karaoke.Send(new JObject{{"op","call"},{"actor",actor}}),KUi.RowW,DeskPlate.Kind.Primary));
-                if(at>0)acts.Add(KAct("↑",()=>Karaoke.Send(new JObject{{"op","move"},{"actor",actor},{"to",at-1}}),KUi.GlyphW));
-                arows.Add(new KRows.Item{Key="ask"+actor,Lead=(at+1)+".",Text=(string)a["name"]+" — "+Karaoke.Title(song),Badges=new[]{ok?(L.T("пущен"),KUi.Ready):(L.T("ждёт"),KUi.Wait)},Acts=acts.ToArray()});
+                kSongs.Reveal(songs.FindIndex(s=>(int)s["id"]==kPicked));
+                kSongs.FlashKey("song"+kPicked);kSeek=false;
             }
-            kAsks.Set(arows);
-            // The song on: who, what, how far, the score.
-            var run=Karaoke.Run;string phase=Karaoke.Phase;float c=KCardTop;
-            if(run==null)
-            {
-                kNowBadge.Hide();DeskKit.Say(kNowLine,L.T("На сцене никого"));DeskKit.Tint(kNowLine,DeskKit.Ink);
-                DeskKit.Say(kNowMore,asks.Any(a=>(bool?)a["ok"]==true)?L.T("«На сцену» — первого пущенного из очереди"):L.T("Пустите кого-нибудь из очереди"));DeskKit.Tint(kNowMore,DeskKit.Dim);
-                DeskKit.Say(kNowScore,"");DeskKit.Say(kNowScoreSays,"");DeskKit.Say(kNowTime,"");
-            }
-            else
-            {
-                var song=Karaoke.RunSong;
-                kNowBadge.Set(phase=="called"?L.T("идёт к микрофону"):phase=="singing"?L.T("поёт"):phase=="voting"?L.T("голосование"):L.T("итог"),phase=="called"?KUi.Wait:phase=="singing"?KUi.Ready:phase=="voting"?KUi.Vk:KUi.Gold,KRight+12+Mathf.Ceil(kNowCaption.GetPreferredValues(kNowCaption.text).x),c+10);
-                DeskKit.Say(kNowLine,(string)run["name"]);DeskKit.Tint(kNowLine,DeskKit.Gold);DeskKit.Say(kNowMore,"«"+Karaoke.Title(song)+"»");DeskKit.Tint(kNowMore,DeskKit.Ink);
-                double t=Karaoke.VideoTime,length=(double?)song?["duration"]??0;
-                DeskKit.Say(kNowTime,phase=="singing"&&!double.IsNaN(t)?Clock(t)+(length>0?" / "+Clock(length)+L.T(" · ещё ")+Clock(Math.Max(0,length-t)):""):length>0?Clock(length):"");
-                var r=run["result"] as JObject;
-                if(phase=="result"&&r!=null){DeskKit.Say(kNowScore,((int?)r["total"]??0).ToString());DeskKit.Say(kNowScoreSays,L.T("итог · +")+(int?)r["points"]+L.T(" очков"));}
-                else if(phase=="voting"){DeskKit.Say(kNowScore,((int?)run["votes"]??0).ToString());DeskKit.Say(kNowScoreSays,L.T("голосов"));}
-                else if(song?["notes"] is JObject&&phase=="singing"){var kn=Karaoke.Notes;double kt=Karaoke.VideoTime;int kl=kn!=null&&!double.IsNaN(kt)?kn.LineAt(kn.BeatAt(kt)):-1;DeskKit.Say(kNowScore,((int?)run["pitch"]??0).ToString());DeskKit.Say(kNowScoreSays,kn!=null&&kl>=0?L.T("строка ")+(kl+1)+L.T(" из ")+kn.Lines.Length:L.T("по нотам · строк ")+(int?)run["lines"]);}
-                else{DeskKit.Say(kNowScore,"");DeskKit.Say(kNowScoreSays,phase=="called"?L.T("«Старт песни» включит видео"):"");}
-            }
-            kCall.Show(phase!="singing"&&phase!="voting"&&asks.Any(a=>(bool?)a["ok"]==true));kStart.Show(phase=="called");kFinish.Show(phase=="singing");kAgain.Show(phase=="result"||phase=="called");kCancel.Show(run!=null&&phase!="result");
-            kCancel.Say(Sure("kcancel",L.T("Снять")));
-            // The card's actions, left to right: the primary first; laid again only when the set shown changed.
-            string shown=string.Join(",",new[]{kCall,kStart,kFinish,kAgain,kCancel}.Select(p=>p.Shown?"1":"0"));
-            if(shown!=kActsLaid){kActsLaid=shown;float x=KRight+8;foreach(var p in new[]{kCall,kStart,kFinish,kAgain,kCancel})if(p.Shown)x+=p.At(x,c+KCardH-13)+4;}
+        }
+        void RefreshMix(JObject k)
+        {
             bool vote=(bool?)k["vote"]??true;kVote.Chip(vote?L.T("да"):L.T("нет"),vote);
             var results=(k["results"] as JArray)?.OfType<JObject>().ToList()??new List<JObject>();
             DeskKit.Say(kResultsCaption,L.T("ИТОГИ")+(results.Count>0?" · "+results.Count:""));
@@ -225,9 +312,86 @@ namespace StarlightCabaret
                 if(votes>0)badges.Add((Karaoke.Stars((int?)r["stars"]??0)+"★ ×"+votes,KUi.Gold));
                 if(pitch!=null&&pitch.Type==JTokenType.Integer)badges.Add((L.T("ноты ")+(int)pitch,KUi.Vk));
                 badges.Add(("+"+(int?)r["points"],KUi.Ready));
-                res.Add(new KRows.Item{Key="res"+(int?)r["n"],Lead=((int?)r["total"]??0).ToString(),Text=(string)r["name"]+" — «"+(string)r["title"]+"»",Badges=badges.ToArray()});
+                res.Add(new KRows.Item{Key="res"+(int?)r["n"],Lead=((int?)r["total"]??0).ToString(),Text=(string)r["name"],Detail=(string)r["title"],Badges=badges.ToArray()});
             }
             kResults.Set(res);
+        }
+        void RefreshKaraoke(bool force)
+        {
+            var k=Karaoke.State;
+            if(k==null){DeskKit.Say(kSongsCaption,L.T("Этот сервер ещё не умеет караоке"));kSongs.Set(new List<KRows.Item>());kAsks.Set(new List<KRows.Item>());return;}
+            var songs=(k["songs"] as JArray)?.OfType<JObject>().ToList()??new List<JObject>();
+            if(kSentLink!=null)
+            {
+                int added=songs.FindIndex(s=>(int)s["id"]>kBeforeAdd);
+                if(added>=0)
+                {
+                    kPicked=(int)songs[added]["id"];kSeek=true;
+                    if(kLink.Value==kSentLink&&kTitle.Value==kSentTitle){kLink.Set("");kTitle.Set("");}
+                    kSentLink=null;
+                }
+                else if(NativeCabaretClient.LastErrorAt>=kAdding||Time.unscaledTime-kAdding>8){kSentLink=null;kBeforeAdd=-1;}
+            }
+            kAdd.Say(kSentLink==null?L.T("Добавить"):"…");
+            if(songs.All(s=>(int)s["id"]!=kPicked))kPicked=(int?)songs.FirstOrDefault()?["id"]??0;
+            if(kTab==0)RefreshSongs(songs);
+            if(kTab==1)RefreshNotes(Karaoke.Song(kPicked));
+
+            var run=Karaoke.Run;string phase=Karaoke.Phase;
+            var asks=(k["asks"] as JArray)?.OfType<JObject>().ToList()??new List<JObject>();
+            DeskKit.Say(kAsksCaption,L.T("ОЧЕРЕДЬ · ")+asks.Count);
+            var order=new List<KRows.Item>();
+            kNext=0;
+            foreach(var a in asks)
+            {
+                int actor=(int)a["actor"],at=order.Count;
+                var song=Karaoke.Song((int)a["song"]);
+                bool ok=(bool?)a["ok"]==true,ready=Karaoke.Ready(song);
+                if(ok&&ready&&kNext==0)kNext=actor;
+                var acts=new List<KRows.Act>();
+                if(!ok)acts.Add(KAct(L.T("Принять"),()=>Karaoke.Send(new JObject{{"op","admit"},{"actor",actor},{"yes",true}}),58));
+                else if(ready&&(run==null||phase=="result"))acts.Add(KAct(L.T("На сцену"),()=>Call(actor),58,DeskPlate.Kind.Primary));
+                if(at>0)acts.Add(KAct("↑",()=>Karaoke.Send(new JObject{{"op","move"},{"actor",actor},{"to",at-1}}),KUi.GlyphW));
+                if(at+1<asks.Count)acts.Add(KAct("↓",()=>Karaoke.Send(new JObject{{"op","move"},{"actor",actor},{"to",at+1}}),KUi.GlyphW));
+                acts.Add(KAct("×",()=>Karaoke.Send(new JObject{{"op","admit"},{"actor",actor},{"yes",false}}),KUi.GlyphW,DeskPlate.Kind.Danger));
+                order.Add(new KRows.Item{Key="ask"+actor,Lead=(at+1)+".",Text=(string)a["name"],Colour=ok?KUi.Ready:KUi.Wait,
+                    Detail=(ready?ok?L.T("принят"):L.T("ждёт"):Karaoke.MediaLabel(song))+" · "+Karaoke.Title(song),Acts=acts.ToArray()});
+            }
+            kAsks.Set(order);
+            float c=KCardTop;
+            if(run==null)
+            {
+                kNowBadge.Hide();
+                var next=asks.FirstOrDefault(a=>(int)a["actor"]==kNext);
+                DeskKit.Say(kNowLine,next==null?L.T("На сцене никого"):L.T("Далее · ")+(string)next["name"]);
+                DeskKit.Say(kNowMore,next==null?L.T("Примите заявку из очереди"):Karaoke.Title(Karaoke.Song((int)next["song"])));
+                DeskKit.Say(kNowScore,"");DeskKit.Say(kNowScoreSays,"");DeskKit.Say(kNowTime,"");
+            }
+            else
+            {
+                var song=Karaoke.RunSong;
+                kNowBadge.Set(Karaoke.PhaseLabel(phase),Karaoke.PhaseColour(phase),KRight+12+Mathf.Ceil(kNowCaption.GetPreferredValues(kNowCaption.text).x),c+10);
+                DeskKit.Say(kNowLine,(string)run["name"]);DeskKit.Say(kNowMore,Karaoke.Title(song));
+                double t=Karaoke.VideoTime,length=(double?)song?["duration"]??0;
+                DeskKit.Say(kNowTime,phase=="voting"?Karaoke.VoteSeconds()+L.T(" с"):
+                    (phase=="singing"&&!double.IsNaN(t)?Karaoke.Clock(t)+" / ":"")+Karaoke.Clock(length));
+                var r=run["result"] as JObject;
+                if(phase=="result"&&r!=null){DeskKit.Say(kNowScore,((int?)r["total"]??0).ToString());DeskKit.Say(kNowScoreSays,L.T("итог · +")+(int?)r["points"]+L.T(" очков"));}
+                else if(phase=="voting"){DeskKit.Say(kNowScore,((int?)run["votes"]??0).ToString());DeskKit.Say(kNowScoreSays,L.T("голосов"));}
+                else if(song?["notes"] is JObject&&phase=="singing"){var kn=Karaoke.Notes;double kt=Karaoke.VideoTime;int kl=kn!=null&&!double.IsNaN(kt)?kn.LineAt(kn.BeatAt(kt)):-1;DeskKit.Say(kNowScore,((int?)run["pitch"]??0).ToString());DeskKit.Say(kNowScoreSays,kn!=null&&kl>=0?L.T("строка ")+(kl+1)+L.T(" из ")+kn.Lines.Length:L.T("по нотам · строк ")+(int?)run["lines"]);}
+                else
+                {
+                    DeskKit.Say(kNowScore,"");
+                    DeskKit.Say(kNowScoreSays,phase=="called"?(Karaoke.Amplified(Karaoke.Singer)?L.T("У микрофона"):L.T("Ждём певца")):"");
+                }
+            }
+            kCall.Show((run==null||phase=="result")&&kNext>0);
+            kStart.Show(phase=="called"&&Karaoke.Ready(Karaoke.RunSong)&&!(kUpload.Count>0&&kUploadSong==(int?)run?["song"]));
+            kFinish.Show(phase=="singing");kAgain.Show(phase=="result"&&Karaoke.Ready(Karaoke.RunSong));
+            kCancel.Show(phase=="called"||phase=="singing");
+            kCancel.Say(Sure("cancel"+Karaoke.RunN,L.T("Снять")));
+            kFinish.Say(Sure("finish"+Karaoke.RunN,L.T("Завершить")));
+            if(kTab==2)RefreshMix(k);
             // A message on the desk's bottom line stays a few seconds, then the line goes back to the desk's own hint.
             if(Hint!=kHintSeen){kHintSeen=Hint;kHintUntil=Time.unscaledTime+6;}else if(Hint.Length>0&&kUpload.Count==0&&Time.unscaledTime>kHintUntil)Hint="";
         }

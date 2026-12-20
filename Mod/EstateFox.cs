@@ -6,12 +6,24 @@ namespace StarlightCabaret
 {
     internal sealed partial class EstateLife
     {
-        // The seated animal and its miniature share one skin. Positions are
-        // rest-space metres after the orientation in Authoring/estate/foxes.py.
+        // Both sizes use the same Bellwood mesh and bind pose in local metres.
+        // Separate bones allow the painted eyes to move inside the lid folds.
         Mesh seatedMesh, runningMesh;
         Material seatedFur, runningFur;
+        const int Chest=1, Neck=2, Ear=3, Iris=5, Nose=7, Charm=8, Foreleg=9, Paw=11, TailBone=13;
+        static readonly int[] SitParents={ 0,0,Chest,Neck,Neck,Neck,Neck,Neck,Chest,0,0,Foreleg,Foreleg+1,0,TailBone,TailBone+1 };
+        static readonly string[] SitNames={
+            "Fox","Chest","Neck","L ear","R ear","L eye","R eye","Nose","Bell",
+            "L foreleg","R foreleg","L foot","R foot","Brush","Brush middle","Brush tip"
+        };
         static readonly Vector3[] SitJoints = {
-            O, V(0,.646f,.066f), V(.166f,.12f,-.13f), V(.067f,.34f,.126f), V(0,.809f,.21f)
+            O,V(.018f,.32f,.024f),V(0,.646f,.066f),
+            V(-.127f,.881f,.096f),V(.127f,.881f,.096f),
+            V(-.067f,.808f,.213f),V(.064f,.808f,.213f),
+            V(-.002f,.718f,.267f),V(-.017f,.605f,.17f),
+            V(-.060f,.308f,.045f),V(.086f,.308f,.102f),
+            V(-.059f,.079f,.093f),V(.084f,.079f,.135f),
+            V(.246f,.141f,-.158f),V(.451f,.181f,-.173f),V(.48f,.347f,-.157f)
         };
 
         static float Feather(float start,float end,float value) =>
@@ -26,16 +38,57 @@ namespace StarlightCabaret
 
         static BoneWeight SittingWeight(Vector3 p)
         {
-            // Eyelids follow the muzzle, while the collar stays on the chest.
-            if(p.y>.7f && p.z>.135f){
-                float eye=Feather(.083f,.031f,Mathf.Abs(p.y-.809f))*
-                    Feather(.073f,.026f,Mathf.Abs(Mathf.Abs(p.x)-.07f))*Feather(.135f,.174f,p.z);
-                return Blend(1,4,eye);
+            int side=p.x<0?0:1;
+            float x=Mathf.Abs(p.x);
+            if(p.y>.715f){
+                float ear=Feather(.815f,.954f,p.y)*Feather(.055f,.125f,x)*Feather(.201f,.14f,p.z);
+                if(ear>0)return Blend(Neck,Ear+side,ear);
+                var eye=p-SitJoints[Iris+side];
+                float socket=Feather(.048f,.02f,Mathf.Abs(eye.x))*Feather(.041f,.017f,Mathf.Abs(eye.y))
+                    *Feather(.168f,.202f,p.z);
+                if(socket>0)return Blend(Neck,Iris+side,socket);
             }
-            if(p.y>.565f)return Blend(0,1,Feather(.565f,.708f,p.y));
-            if(p.x>.175f)return Blend(0,2,Feather(.218f,.389f,p.x));
-            return Blend(0,3,Feather(.004f,.023f,p.x)*Feather(.158f,.123f,p.x)*
-                Feather(.037f,.101f,p.z)*Feather(.39f,.20f,p.y));
+            if(p.z>.256f && p.y>.675f && p.y<.77f)return Blend(Neck,Nose,Feather(.256f,.316f,p.z));
+            if(p.y>.61f)return Blend(Chest,Neck,Feather(.61f,.715f,p.y+.37f*Mathf.Max(0,p.z-.14f)));
+            if(p.x>.295f && p.z<-.01f){
+                // The white tip comes back over the nearer haunch.
+                if(p.y>.33f)return Blend(TailBone+1,TailBone+2,Feather(.33f,.456f,p.y));
+                float baseWeight=Feather(.295f,.372f,p.x+.2f*Mathf.Max(0,p.y-.12f));
+                if(baseWeight<1)return Blend(0,TailBone,baseWeight);
+                return Blend(TailBone,TailBone+1,Feather(.11f,.33f,p.y));
+            }
+            if(p.y>.465f && p.z>.151f && x<.095f)
+                return Blend(Chest,Charm,Feather(.151f,.188f,p.z)*Feather(.465f,.52f,p.y));
+            // Behind the two forelegs are the belly and the hind feet.
+            // The wrists rake back at different angles. Taper the mask
+            // toward the outer toes to keep the hind feet planted.
+            float back=side==0 ? .024f-.192f*p.y+.82f*Mathf.Max(0,x-.089f)
+                : .060f-.13f*p.y+1.63f*Mathf.Max(0,x-.106f);
+            float leg=Feather(-.001f,.014f,p.z-back)*Feather(.156f,.142f,x);
+            if(leg>0 && p.y<.32f){
+                if(p.y<.115f)
+                    return Blend(Foreleg+side,Paw+side,Feather(.115f,.059f,p.y));
+                return Blend(0,Foreleg+side,leg*Feather(.32f,.186f,p.y));
+            }
+            return Blend(0,Chest,Feather(.285f,.48f,p.y));
+        }
+
+        static void FoxLids(Mesh mesh,Vector3[] vertices)
+        {
+            // Contract just the socket along a curved seam. Pull the dark
+            // iris back as the fur closes over it, keeping the bridge rigid.
+            var delta=new Vector3[vertices.Length];
+            for(int side=0;side<2;side++){
+                var eye=SitJoints[Iris+side];
+                for(int i=0;i<vertices.Length;i++){
+                    var d=vertices[i]-eye;
+                    float width=Mathf.Abs(d.x);
+                    float close=Feather(.069f,.029f,width)*Feather(.068f,.026f,Mathf.Abs(d.y))
+                        *Feather(.16f,.194f,vertices[i].z)*Feather(.012f,.035f,Mathf.Abs(vertices[i].x));
+                    delta[i]=V(0,-.94f*d.y-.002f+2*d.x*d.x,-.0055f)*close;
+                }
+                mesh.AddBlendShapeFrame(side==0?"Left lid":"Right lid",100,delta,null,null);
+            }
         }
 
         void LoadFox(string name,Vector3[] joints,Func<Vector3,BoneWeight> weight,out Mesh mesh,out Material fur)
@@ -61,7 +114,9 @@ namespace StarlightCabaret
             owned.Add(mesh);
             source.FillMesh(mesh,0,false);
             mesh.bindposes=Array.ConvertAll(joints,p=>Matrix4x4.Translate(-p));
-            mesh.boneWeights=Array.ConvertAll(mesh.vertices,p=>weight(p));
+            var vertices=mesh.vertices;
+            mesh.boneWeights=Array.ConvertAll(vertices,p=>weight(p));
+            if(joints==SitJoints)FoxLids(mesh,vertices);
             mesh.UploadMeshData(true);
         }
 
@@ -109,8 +164,8 @@ namespace StarlightCabaret
             var bones=new Transform[rest.Length];
             bones[0]=root;
             for(int i=1;i<rest.Length;i++){
-                int parent=seated?(i==4?1:0):(i>=7?i-4:0);
-                string name=i==1?"Neck":i==2?"Brush":seated?(i==3?"Paw":"Blink"):(i<7?"Hip ":"Paw ")+i;
+                int parent=seated?SitParents[i]:(i>=7?i-4:0);
+                string name=seated?SitNames[i]:i==1?"Neck":i==2?"Brush":(i<7?"Hip ":"Paw ")+i;
                 bones[i]=Child(bones[parent],name,rest[i]-rest[parent]);
             }
             var skin=root.gameObject.AddComponent<SkinnedMeshRenderer>();
@@ -146,16 +201,16 @@ namespace StarlightCabaret
             return Blend(0,leg,Feather(hip+.048f,hip-.056f,p.y)*Feather(.14f,.062f,Mathf.Abs(p.z-RunJoints[leg].z)));
         }
 
-        internal Action<float> Runner(Transform parent)
+        internal Action<float,float> Runner(Transform parent)
         {
             var runner=Child(parent,"Fox stride",O);
             ContactShadow(parent,V(0,.016f,0),.34f,.61f);
             runner.localScale=Vector3.one*1.54f;
             var bones=FoxSkin(runner,false);
-            return phase=>{
+            return (phase,watch)=>{
                 float swing=Mathf.Sin(phase);
                 runner.localPosition=V(-.024f,.047f*swing*swing,-.09f);
-                runner.localRotation=Quaternion.Euler(-6*swing,0,0);
+                runner.localRotation=Quaternion.Euler(-6*swing,-4*watch,3*watch);
                 for(int i=0;i<4;i++){
                     float a=phase+(i%2)*.46f+(i<2?0:Mathf.PI);
                     float reach=32*Mathf.Sin(a);
@@ -165,8 +220,8 @@ namespace StarlightCabaret
                     bones[i+3].localRotation=Quaternion.Euler(reach+(i<2?-19:16)*flex,0,0);
                     bones[i+7].localRotation=Quaternion.Euler((i<2?47:-43)*flex,0,0);
                 }
-                bones[2].localRotation=Quaternion.Euler(22+8*Mathf.Cos(phase),12*Mathf.Sin(phase*.5f),0);
-                bones[1].localRotation=Quaternion.Euler(5*Mathf.Sin(phase),-8,0);
+                bones[2].localRotation=Quaternion.Euler(22+8*Mathf.Cos(phase),12*Mathf.Sin(phase*.5f)+7*watch,0);
+                bones[1].localRotation=Quaternion.Euler(5*swing-10*watch,-5-27*watch,-9*watch);
             };
         }
     }

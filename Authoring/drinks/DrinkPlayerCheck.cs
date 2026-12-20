@@ -1,6 +1,6 @@
 // Offline player check. Compile as a separate netstandard2.1 BepInEx plugin against the game's
 // UnityEngine, BepInEx, Harmony and Newtonsoft.Json assemblies and install in a disposable profile.
-// Run with -batchmode -force-d3d11, then add -drinkCheckCpu for the fallback mesh.
+// Use the supervised commands in ../UnityAudit/README.md for shader and fallback mesh checks.
 // The check exits the player and writes DrinkPlayerCheck.json in the game folder.
 using System;
 using System.Collections;
@@ -28,13 +28,19 @@ public sealed class DrinkPlayerCheck : BaseUnityPlugin
     Assembly mod;
     GameObject root;
     object drinks;
-    bool running = true;
+    bool running;
 
     Type T(string name) => mod.GetType("StarlightCabaret." + name, true);
     static object Field(object obj, string name) => obj.GetType().GetField(name, Flags).GetValue(obj);
     static object Call(object obj, string name, params object[] args) => obj.GetType().GetMethod(name, Flags).Invoke(obj, args);
     static bool Snapshot(ref JArray __result) { __result = snapshot; return false; }
-    void Awake() { Application.wantsToQuit += () => !running; }
+    void Awake()
+    {
+        if(!Application.isBatchMode)return;
+        running=true;
+        Application.wantsToQuit+=AllowQuit;
+    }
+    bool AllowQuit()=>!running;
     void Check(bool ok, string description) => (ok ? successes : failures).Add(description);
 
     // Integrate horizontal cross sections using the measured wall profile and a plane taken
@@ -396,22 +402,36 @@ public sealed class DrinkPlayerCheck : BaseUnityPlugin
     }
     IEnumerator Start()
     {
+        if(!running)yield break;
         var run=Audit();
+        using(run as IDisposable)
         while(true)
         {
             bool next;
             try {next=run.MoveNext();} catch(Exception e) {failures.Add(e.ToString());break;}
             if(!next)break;yield return run.Current;
         }
+        try { Cleanup(); }
+        catch(Exception e){failures.Add(e.ToString());}
+        running=false;
+        Application.wantsToQuit-=AllowQuit;
+        try
+        {
+            report["readings"]=readings;report["passed"]=successes;report["failed"]=failures;
+            File.WriteAllText("DrinkPlayerCheck.json",report.ToString());
+            Logger.LogInfo("Drink player check "+successes.Count+" passed, "+failures.Count+" failed");
+        }
+        catch(Exception e){failures.Add(e.ToString());Logger.LogError(e);}
+        Application.Quit(failures.Count==0?0:1);
+    }
+
+    void Cleanup()
+    {
         Time.captureDeltaTime=0;
         if(mod!=null) T("DrinkLiquid").GetField("Unculled",Flags).SetValue(null,false);
         new Harmony(PatchId).UnpatchSelf();
         if(drinks!=null)((IDisposable)drinks).Dispose();
         if(photo) Destroy(photo.gameObject);if(target){target.Release();Destroy(target);}if(strip)Destroy(strip);
         if(root) Destroy(root);
-        report["readings"]=readings;report["passed"]=successes;report["failed"]=failures;
-        File.WriteAllText("DrinkPlayerCheck.json",report.ToString());
-        Logger.LogInfo("Drink player check "+successes.Count+" passed, "+failures.Count+" failed");
-        running=false;Application.Quit(failures.Count==0?0:1);
     }
 }

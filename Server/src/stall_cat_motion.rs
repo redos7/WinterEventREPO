@@ -275,6 +275,7 @@ struct CatMemory {
     next: u64,
     home: u64,
     rub_after: u64,
+    startled_until: u64,
     chase_after: u64,
     friend: i32,
     approach: Option<CatVisitor>,
@@ -445,8 +446,35 @@ impl StallCat {
         let approach = memory.approach.take();
         let finished = time >= old.end();
         let same_goal = |kind, to: Vector| !finished && old.mode == kind && cat_flat(old.to).distance(to) < 0.23;
-        if matches!(old.mode, Pounce) && !finished {
+        if old.mode == Pounce && !finished || time < memory.startled_until && !finished {
             return None;
+        }
+        // Step out of a runner's path instead of greeting their boots.
+        // Only commit to a clear sidestep. Give the paws time to settle
+        // before a ball or another guest can call the cat back.
+        if let Some(g) = guest.filter(|_| old.mode != Home && time < memory.home) {
+            let toward = at - g.at;
+            let dir = g.velocity.normalize_or_zero();
+            let side = cat_point(dir.z, -dir.x);
+            if toward.length() < 2.5 && toward.dot(g.velocity) > 2.45 * toward.length()
+                && toward.dot(side).abs() < 0.74
+            {
+                let sign = if toward.dot(side) < 0. { -1. } else { 1. };
+                for flank in [sign, -sign] {
+                    let goal = at + dir * 0.33 + side * flank * 0.97;
+                    if !cat_clear(at, goal) || cat_around(at, goal, obstacles) != goal {
+                        continue;
+                    }
+                    let mut path = travel(Explore, goal, 1.62);
+                    path.bend = 0.;
+                    path.turn = crate::ticks((path.heading - yaw).abs() as f64 / 435.);
+                    path.rolling = false;
+                    memory.destination = Some(path.to);
+                    memory.startled_until = path.end();
+                    memory.rub_after = time + crate::ticks(4.);
+                    return Some(path);
+                }
+            }
         }
         if old.mode != Home && time >= memory.chase_after {
             if let Some(b) = ball {
@@ -543,8 +571,8 @@ impl StallCat {
                         let mut p = travel(Rub, end, 0.295);
                         p.side = -side * forward;
                         p.actor = g.id;
-                        memory.rub_after = time + crate::ticks(12.);
-                        memory.bored = time + crate::ticks(4.6);
+                        memory.rub_after = time + crate::ticks(9. + 9. * memory.pick() as f64);
+                        memory.bored = time + crate::ticks(3.3 + 2.2 * memory.pick() as f64);
                         return Some(p);
                     }
                     memory.approach = Some(g);
@@ -581,7 +609,7 @@ impl StallCat {
             if near < 0.93 && (finished || !matches!(old.mode, Rest | Sniff)) {
                 let mut p = travel(Rest, at, 0.);
                 p.actor = g.id;
-                p.span = crate::ticks(3.5);
+                p.span = crate::ticks(2.4 + 2.7 * memory.pick() as f64);
                 return Some(p);
             }
         }
@@ -704,6 +732,18 @@ impl Room {
                 }) || self.cat_ball(&frame, bed, -1).is_some();
                 if awake {
                     self.festive.cat.house -= (crate::ticks(8.12) - phase) as i64;
+                    self.revision += 1;
+                }
+            }
+            // Wash and Greet share the same seated counter pose. Once dry,
+            // keep a quiet guest company instead of always ducking behind
+            // the till. The new origin also drives reach and late joins.
+            if (crate::ticks(26.50)..crate::ticks(26.68)).contains(&phase) {
+                let counter = cat_point(0., -1.105);
+                if self.cat_visitor(&frame, counter, 0, false).is_some_and(|g|
+                    g.at.z < counter.z && g.at.distance(counter) < 1.55 && g.velocity.length() < 0.4)
+                {
+                    self.festive.cat.house -= (crate::ticks(39.22) - phase) as i64;
                     self.revision += 1;
                 }
             }

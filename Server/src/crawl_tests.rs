@@ -192,8 +192,34 @@ fn jumps_beside_and_under_the_gap() {
         assert!(c.at().y < c.floor + 0.8, "never through the slab");
     }
     eprintln!("JUMP under 0.8 m: top of the body at most {highest:.3}");
-    // No room to stand, no jump: the body stays on the ground, crawling.
-    assert!(highest < LOW_HALF * 2. + 0.01 && c.p().crouched && c.p().crawling && (c.feet() - c.floor).abs() < 0.03, "{highest}");
+    assert!((0.55..0.62).contains(&highest) && c.p().crouched && c.p().crawling && (c.feet() - c.floor).abs() < 0.03, "{highest}");
+}
+
+#[test]
+fn crawl_jump_uses_available_headroom_and_consumes_the_press_once() {
+    for (gap, min, max) in [(0.45, 0., 0.01), (0.54, 0.02, 0.05), (0.8, 0.13, 0.19)] {
+        let mut c = Crawler::new(true, Some(gap));
+        let start = c.at();
+        for _ in 0..crate::ticks(6.) {
+            c.tick(Input { direction: FORWARD, crouch: true, ..Default::default() });
+            if c.along(start) >= SLAB_FROM + 1.5 { break; }
+        }
+        for _ in 0..crate::ticks(0.5) {
+            c.tick(Input::default());
+        }
+        assert!(c.p().crawling && c.p().grounded);
+        let base = c.feet();
+        let mut apex = 0f32;
+        let press = c.r.tick + 1;
+        for _ in 0..crate::ticks(1.) {
+            c.tick(Input { jump: true, ..Default::default() });
+            assert!(c.p().crawling && c.top() < c.floor + gap);
+            apex = apex.max(c.feet() - base);
+        }
+        assert_eq!(c.row()["crawl_impulse"], press);
+        assert!((min..max).contains(&apex), "gap {gap}, rise {apex}");
+        assert!(c.p().grounded && (c.feet() - base).abs() < 0.01);
+    }
 }
 
 #[test]
@@ -507,7 +533,7 @@ fn the_crawlway_lets_through_only_one_who_crawls() {
     let mut w = Way::new(false, WEST_SIDE);
     let old = w.go(true, 8.);
     assert!(old < INSIDE_WEST - 0.05, "a 2.24 crouch got in to z {old:.2}");
-    // Crawling (the stock crouched body) one goes through and out of the south mouth, on the ground all the way.
+    // A crawler can still get through the arch while trying to jump on every other tick.
     let mut w = Way::new(true, WEST_SIDE);
     let ground = w.feet();
     let (mut crawled, mut lowest, mut highest) = (0, f32::MAX, f32::MIN);
@@ -519,10 +545,8 @@ fn the_crawlway_lets_through_only_one_who_crawls() {
             crawled += usize::from(w.p().crawling);
             lowest = lowest.min(w.feet());
             highest = highest.max(w.feet());
-            // No jumping inside.
-            let y = w.at().y;
             w.tick(Input { direction: EAST, yaw: 90., crouch: true, jump: true, ..Default::default() });
-            assert!(w.at().y < y + 0.05, "jumped inside at z {z:.2}");
+            assert!(w.p().crawling && w.at().y + LOW_HALF < ground + 0.74, "hit the arch at x {z:.2}");
         }
         if z > OUT_EAST {
             out = Some(t);
@@ -532,7 +556,7 @@ fn the_crawlway_lets_through_only_one_who_crawls() {
     let out = out.expect("came out of the east mouth");
     eprintln!("CRAWLWAY through in {:.1} s, crawling {} ticks inside, feet {:.3}..{:.3} (ground {:.3})", out as f32 / TICK_HZ as f32, crawled, lowest, highest, ground);
     assert!(crawled > 50, "crawling inside");
-    assert!((lowest - ground).abs() < 0.08 && (highest - ground).abs() < 0.08, "on the ground: {lowest:.3}..{highest:.3} vs {ground:.3}");
+    assert!((lowest - ground).abs() < 0.08 && (0.1..0.20).contains(&(highest - ground)), "bounded hops: {lowest:.3}..{highest:.3} vs {ground:.3}");
     // Out, the key let go, one stands up.
     for _ in 0..crate::ticks(2.) {
         w.tick(Input { direction: EAST, yaw: 90., ..Default::default() });

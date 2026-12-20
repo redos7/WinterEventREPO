@@ -28,7 +28,7 @@ namespace StarlightCabaret
                 owned.Add(clip);clips.Add(key,clip);
             }
             CabaretGround.Install(hall);
-            chimes=hall.Root.AddComponent<AudioSource>();
+            chimes=hall.Root.AddMapSound();
             chimes.playOnAwake=false;chimes.spatialBlend=0;
             var visuals=hall.Root.GetComponent<TrainVisuals>();
             if(visuals && clips.TryGetValue("crossing",out var crossing))visuals.CrossingBell=crossing;
@@ -38,58 +38,88 @@ namespace StarlightCabaret
             if(train && clips.TryGetValue("crossing",out var stationBell))train.Bell=stationBell;
             if(clips.TryGetValue("bells",out var bells))
             {
-                music=hall.Root.AddComponent<AudioSource>();
-                var native=ConstantMusic.instance?ConstantMusic.instance.GetComponent<AudioSource>():null;
-                if(native)music.outputAudioMixerGroup=native.outputAudioMixerGroup;
+                music=hall.Root.AddMapSound(MapBus.Music);
                 music.playOnAwake=false;music.clip=bells;music.loop=true;music.volume=.095f;music.Play();   // heard, not listened to: about -45 dB on the game's music slider
             }
-            if(clips.TryGetValue("quest_nocturne",out var score))
-            {
-                questMusic=hall.Root.AddComponent<AudioSource>();
-                questMusic.playOnAwake=false;questMusic.loop=true;questMusic.clip=score;
-                questMusic.volume=0;
-                if(music)questMusic.outputAudioMixerGroup=music.outputAudioMixerGroup;
-            }
-            questEffects=hall.Root.AddComponent<AudioSource>();
+            questMusic=hall.Root.AddMapSound(MapBus.Music);
+            questMusic.loop=true;
+            questMusic.volume=0;
+            questEffects=hall.Root.AddMapSound();
             questEffects.playOnAwake=false;
             if(clips.TryGetValue("fire",out var fire))
             {
                 foreach(var name in new[]{"Hearth fire","Courtyard fire"})
                 {
-                    var emitter=hall.Root.transform.Find(name).gameObject.AddComponent<AudioSource>();
+                    var emitter=hall.Root.transform.Find(name).gameObject.AddMapSound();
                     emitter.playOnAwake=false;emitter.loop=true;emitter.spatialBlend=1;emitter.minDistance=1.5f;
-                    emitter.maxDistance=14;emitter.rolloffMode=AudioRolloffMode.Linear;emitter.volume=.34f;
+                    emitter.maxDistance=14;emitter.rolloffMode=AudioRolloffMode.Linear;emitter.volume=.46f;
                     emitter.clip=fire;emitter.time=name=="Hearth fire"?0:fire.length*.43f;emitter.Play();
                 }
             }
         }
-        // Only the local team changes the mix. The belfry needs silence
-        // between its notes, even when the team is still learning the tune.
-        internal void QuestMix(bool playing, bool listening)
+        // The voyage has its own score. In the belfry even the gaps between notes
+        // are part of the puzzle. The remaining rooms share four original loops.
+        static string QuestScore(string room) => room switch
         {
-            float step = Time.unscaledDeltaTime * (listening ? 3f : 1.25f);
+            "wardrobe" or "memory" or "order" or "sort" => "quest_cabinet",
+            "sequence" or "reach" or "pipes" or "boiler" or "scales" or "safe" or "mailrush" => "quest_clockwork",
+            "loom" or "mirrors" or "cellar" or "relay" or "floor" or "gather" => "quest_aurora",
+            "snowman" or "curling" or "toss" or "deliver" => "quest_skates",
+            _ => null
+        };
+
+        float nextCue,duckUntil;
+        string scoredRoom;
+        internal void QuestMix(bool playing, bool listening, string room=null, float elapsed=0)
+        {
+            float dt=Time.unscaledDeltaTime;
             if(music)
-                music.volume=Mathf.MoveTowards(music.volume,playing && (questMusic || listening) ? 0 : .095f,step*.095f);
+                music.volume=Mathf.MoveTowards(music.volume,playing ? 0 : .095f,dt*(listening?.32f:.11f));
             if(!questMusic)return;
-            bool audible=playing && !listening;
-            if(audible && !questMusic.isPlaying && questMusic.isActiveAndEnabled)questMusic.Play();
-            questMusic.volume=Mathf.MoveTowards(questMusic.volume,audible ? .105f : 0,step*.105f);
-            if(!audible && questMusic.volume<=0 && questMusic.isPlaying)questMusic.Stop();
+            AudioClip score=null;
+            if(playing && !listening && QuestScore(room) is string key)
+                clips.TryGetValue(key,out score);
+
+            // Seek only on entry. A late join uses the team's unpenalised run clock,
+            // then the audio thread can loop the PCM without frame or network jitter.
+            if(score && !questMusic.isPlaying && questMusic.isActiveAndEnabled)
+            {
+                scoredRoom=room;
+                questMusic.volume=0;
+                questMusic.clip=score;
+                questMusic.time=elapsed%score.length;
+                questMusic.Play();
+            }
+            float gain=score && room==scoredRoom ? .125f : 0;
+            if(room=="safe" || Time.unscaledTime<duckUntil)gain*=.55f;
+            questMusic.volume=Mathf.MoveTowards(questMusic.volume,gain,dt*(listening?.6f:gain<questMusic.volume?.32f:.16f));
+            if(questMusic.volume<=0 && questMusic.isPlaying)questMusic.Stop();
+        }
+        internal void QuestExit()
+        {
+            if(music)music.volume=.095f;
+            if(questMusic){questMusic.Stop();questMusic.volume=0;}
+            if(questEffects)questEffects.Stop();
+            scoredRoom=null;
+            nextCue=duckUntil=0;
         }
         internal bool QuestCue(bool good)
         {
             if(!questEffects || !questEffects.isActiveAndEnabled ||
                !clips.TryGetValue(good ? "quest_step" : "quest_slip",out var clip))return false;
-            if(!questEffects.outputAudioMixerGroup && AudioManager.instance)
-                questEffects.outputAudioMixerGroup=AudioManager.instance.SoundMasterGroup;
-            questEffects.PlayOneShot(clip,.56f);
+            // Bursts of duplicate button presses shouldn't stack identical attacks.
+            float now=Time.unscaledTime;
+            if(now<nextCue)return true;
+            nextCue=now+.15f;
+            duckUntil=now+.58f;
+            questEffects.PlayOneShot(clip,good ? 1f : .66f);
             return true;
         }
         internal AudioClip Firework(string cue) => clips.TryGetValue("fireworks_"+cue, out var clip) ? clip : null;
         internal AudioClip WinterCue(string name) => clips.TryGetValue(name, out var clip) ? clip : null;
         internal void PlayNote(int index,float volume)
         {
-            if(clips.TryGetValue("note-"+index,out var note))chimes.PlayOneShot(note,volume);
+            if(clips.TryGetValue("note-"+index,out var note))chimes.PlayOneShot(note,Mathf.Clamp01(volume*1.4f));
         }
         // A train or quest can initialise before the venue bank. Load its
         // recordings on demand and give the calling owner their lifetime.
@@ -123,7 +153,8 @@ namespace StarlightCabaret
                 {
                     var samples=new float[size/2];
                     if(samples.Length==0 || size%2!=0)throw new InvalidDataException(label);
-                    for(int i=0;i<samples.Length;i++)samples[i]=r.ReadInt16()/32768f;
+                    float gain=EffectLevels.ClipGain(label);
+                    for(int i=0;i<samples.Length;i++)samples[i]=r.ReadInt16()*(gain/32768f);
                     var clip=AudioClip.Create(label,samples.Length,1,rate,false);
                     clip.SetData(samples,0);return clip;
                 }

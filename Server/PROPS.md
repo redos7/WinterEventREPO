@@ -62,7 +62,11 @@ point) and `turn` (world quaternion) from the stock grabber.
 - Round shapes get extra damping (linear 0.2, angular 1.5): the solver has no
   rolling resistance, and a nudged ball otherwise crossed the hall and never
   slept.
-- Release hands over the remaining pull as a small throw, as the stock game does.
+- Up to four guests can also carry a physical shop item. Storing or activating it while
+  another guest is holding it returns `shared_item`. If a partner moves a held prop out
+  of the initial ray, the server retries toward the centre with the same reach and visibility checks.
+- A release or throw removes only that hand while others hold on. The last hand can
+  give the prop a small release impulse or throw it.
 - The server checks the host's 5 m/s continuous collision threshold before
   each step, including the first step after a throw.
 - The hold ends on leave, sitting, boarding, flight, at 10 m, or if the prop
@@ -82,7 +86,9 @@ The optional `mat` pair gives friction and restitution, with defaults of
 The JSON snapshot gains
 `props: [[x,y,z, qx,qy,qz,qw, holder, flags], ...]` in map order (flags bit0 =
 asleep, the rest = number of holders) and each player gains `grab` (prop index
-or null). A grounded player with no jump support carries `launch=false` so
+or null) and `grip` (local surface contact [x, y, z] in metres or null). The
+client attaches each beam to that point on the displayed prop. The physics spring
+can still act at the centre for light objects and snow. A grounded player with no jump support carries `launch=false` so
 the owner's next predicted tick respects the same restriction. Players
 using the short crouch capsule carry `low=true` while retaining the original
 position convention for older clients. 64 props add about 3.2 kB to a full snapshot.

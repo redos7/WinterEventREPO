@@ -28,6 +28,29 @@ namespace StarlightCabaret
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         readonly Dictionary<string, Material> palette = new Dictionary<string, Material>();
         readonly List<Site> sites = new List<Site>();
+        // The baked buildings release their render geometry after upload.
+        // Their small static collision meshes still describe the roofs.
+        internal readonly List<MeshCollider> WeatherCover = new List<MeshCollider>();
+        // The old ice is a painted floor 2 cm above the shared snowfield collider.
+        // Keep the mouth's exact outline, including the snowy crawl exit at the back.
+        Transform grottoFrame;
+        Bounds grottoBounds;
+        readonly List<(Vector3 a, Vector3 b, Vector3 c)> grottoFloor = new List<(Vector3, Vector3, Vector3)>();
+        internal static bool OnGrottoFloor(Vector3 world)
+        {
+            var site = instance;
+            if (!site || !site.grottoFrame) return false;
+            var p = site.grottoFrame.InverseTransformPoint(world);
+            if (!site.grottoBounds.Contains(p)) return false;
+            static float Side(Vector3 a, Vector3 b, Vector3 q) =>
+                (b.x - a.x) * (q.z - a.z) - (b.z - a.z) * (q.x - a.x);
+            foreach (var t in site.grottoFloor)
+            {
+                float a = Side(t.a, t.b, p), b = Side(t.b, t.c, p), c = Side(t.c, t.a, p);
+                if ((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0)) return true;
+            }
+            return false;
+        }
         VenueModel estate; Texture2D soft; Material glowPaint, paperPaint, photoPaint, wirePaint; TMPro.TMP_FontAsset font;
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         // Reading: what is shown at the bottom of the screen while one looks at a letter up close.
@@ -57,8 +80,8 @@ namespace StarlightCabaret
             internal string Id, Title; internal Vector3 Centre; internal float Radius; internal GameObject Root;
             internal readonly List<Glow> Glows = new List<Glow>(); internal readonly List<Note> Notes = new List<Note>();
             internal readonly List<GameObject> Detail = new List<GameObject>(); internal ParticleSystem Smoke;
-            internal Vector3 DoorAnchor, DoorAt, LanternAnchor, LanternAt; internal Transform Door, Lantern; internal LineRenderer Wire; internal Collider DoorBody; internal PlayerController Kept;
-            internal Quaternion DoorHome, LanternHome; internal float DoorAngle, LanternAngle, LastDoorSpeed, LanternSpin, CreakAt = -9, SqueakAt = -9;
+            internal Vector3? DoorAnchor, LanternAnchor; internal Vector3 DoorAt, LanternAt; internal Transform Door, Lantern; internal LineRenderer Wire; internal Collider DoorBody; internal PlayerController Kept;
+            internal Quaternion DoorHome; internal float DoorAngle, LanternAngle, LastDoorSpeed, LanternSpin, CreakAt = -9, SqueakAt = -9;
             internal AudioSource Voice; internal Light Lamp; internal bool Near;
             // 2.25 pass 2: the hung lamp's own strength (the greenhouse), the grotto's icicles and echo, the belfry's bell, pots
             internal float LampIntensity = -1, LampRange = -1;
@@ -119,6 +142,15 @@ namespace StarlightCabaret
                 var paint = Paint((string)part["material"]); if (!paint) continue;
                 int b = v.Count; foreach (var q in part["vertices"]) v.Add(V(q)); foreach (var q in part["normals"]) n.Add(V(q)); foreach (var q in part["uv"]) uv.Add(new Vector2((float)q[0], (float)q[1]));
                 var t = new List<int>(); foreach (var q in part["triangles"]) { t.Add(b + (int)q[0]); t.Add(b + (int)q[1]); t.Add(b + (int)q[2]); }
+                if ((string)part["material"] == "Grotto floor" && t.Count > 0)
+                {
+                    grottoFrame = parent;
+                    grottoBounds = new Bounds(v[t[0]], Vector3.zero);
+                    foreach (int i in t) grottoBounds.Encapsulate(v[i]);
+                    grottoBounds.Encapsulate(grottoBounds.max + Vector3.up * .001f);
+                    grottoBounds.Encapsulate(grottoBounds.min - Vector3.up * .025f);
+                    for (int i = 0; i < t.Count; i += 3) grottoFloor.Add((v[t[i]], v[t[i + 1]], v[t[i + 2]]));
+                }
                 subs.Add(t); paints.Add(paint); Triangles += t.Count / 3;
             }
             var mesh = new Mesh { name = label, indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; owned.Add(mesh);
@@ -146,8 +178,9 @@ namespace StarlightCabaret
                 solid.SetTriangles(t, 0); solid.RecalculateBounds();
                 var c = new GameObject(name + " collision"); c.transform.SetParent(site.Root.transform, false); c.layer = gameObject.layer;
                 var collider = c.AddComponent<MeshCollider>(); collider.sharedMesh = solid;
-                if (site.Id == "owlpost" || site.Id == "boiler" || site.Id == "rooftops") CabaretGround.Mark(collider, transform, global::Materials.Type.Wood);
+                if (place["parts"].Type == JTokenType.String) WeatherCover.Add(collider);
                 if ((bool?)m["snow"] == true) Grounds.RegisterSnow(collider, transform);
+                else if (site.Id == "owlpost" || site.Id == "boiler" || site.Id == "rooftops") CabaretGround.Mark(collider, transform, global::Materials.Type.Wood);
             }
             // The floor boards, the loft and the bench sound of wood underfoot (VenueModel stood their boxes).
             foreach (var label in new[] { "floor", "loft", "bench", "watch", "south turn", "east turn" })
@@ -215,7 +248,7 @@ namespace StarlightCabaret
             }
             if (place["fire"] is JArray && clips.TryGetValue("fire", out var crackle))
             {
-                var a = Emitter(site.Root.transform, V(place["fire"]) + Vector3.up * .4f, 1.5f, 13); a.clip = crackle; a.loop = true; a.volume = .38f; a.time = crackle.length * .71f; a.Play();
+                var a = Emitter(site.Root.transform, V(place["fire"]) + Vector3.up * .4f, 1.5f, 13); a.clip = crackle; a.loop = true; a.volume = .46f; a.time = crackle.length * .71f; a.Play();
             }
             if (place["owl"] is JObject owl) site.Post = BuildOwlPost(site, owl);
             else if (place["route"] is JObject route) site.Route = BuildRoute(site, route);
@@ -226,7 +259,7 @@ namespace StarlightCabaret
         AudioSource Emitter(Transform parent, Vector3 at, float near, float far)
         {
             var go = new GameObject("Place sound"); go.transform.SetParent(parent, false); go.transform.localPosition = at;
-            var a = go.AddComponent<AudioSource>(); a.playOnAwake = false; a.spatialBlend = 1; a.minDistance = near; a.maxDistance = far; a.rolloffMode = AudioRolloffMode.Linear; a.dopplerLevel = 0;
+            var a = go.AddMapSound(); a.playOnAwake = false; a.spatialBlend = 1; a.minDistance = near; a.maxDistance = far; a.rolloffMode = AudioRolloffMode.Linear; a.dopplerLevel = 0;
             return a;
         }
 
@@ -354,15 +387,24 @@ namespace StarlightCabaret
             if (Time.time - site.LookedFor < .5f) return; site.LookedFor = Time.time;
             site.Pots.RemoveAll(p => !p);
             bool wantsBell = site.BellAt != Vector3.zero && !site.Bell, wantsPots = site.Id == "greenhouse" && site.Pots.Count < 3;
-            if (site.Door && site.Lantern && !wantsBell && !wantsPots) return;
+            bool wantsDoor = site.DoorAnchor.HasValue && !site.Door;
+            bool wantsLantern = site.LanternAnchor.HasValue && !site.Lantern;
+            if (!wantsDoor && !wantsLantern && !wantsBell && !wantsPots) return;
             var props = GetComponent<NativeProps>(); if (!props) return;
+            // A missing mount used to be the zero vector. During a join that
+            // matched every unplaced lamp, leaving a wire to the map centre.
+            if (wantsDoor && props.MountedAt("lodge_door", transform.TransformPoint(site.DoorAnchor.Value)) is Transform door)
+                DressDoor(site, door);
+            if (wantsLantern && props.MountedAt("lantern", transform.TransformPoint(site.LanternAnchor.Value)) is Transform lantern)
+                HangLantern(site, lantern);
+            if (wantsBell && props.MountedAt("bell", transform.TransformPoint(site.BellAnchor)) is Transform bell)
+                DressBell(site, bell);
+            if (!wantsPots) return;
             foreach (Transform child in props.transform)
             {
-                if (!child.name.StartsWith("Native prop ", StringComparison.Ordinal)) continue;
-                if (wantsBell && child.name.EndsWith("• bell", StringComparison.Ordinal) && (child.position - transform.TransformPoint(site.BellAt)).sqrMagnitude < 2.5f) { DressBell(site, child); wantsBell = false; continue; }
-                if (wantsPots && (child.name.EndsWith("• pot_plant", StringComparison.Ordinal) || child.name.EndsWith("• flower_pot", StringComparison.Ordinal)) && !site.Pots.Contains(child)) { if (DressPot(child)) site.Pots.Add(child); continue; }
-                if (!site.Door && child.name.EndsWith("• lodge_door", StringComparison.Ordinal) && (child.position - transform.TransformPoint(site.DoorAt)).sqrMagnitude < 4) DressDoor(site, child);
-                else if (!site.Lantern && child.name.EndsWith("• lantern", StringComparison.Ordinal) && (child.position - transform.TransformPoint(site.LanternAt)).sqrMagnitude < 2.5f) HangLantern(site, child);
+                if (!child.gameObject.activeInHierarchy || !child.name.StartsWith("Native prop ", StringComparison.Ordinal)) continue;
+                if ((child.name.EndsWith("• pot_plant", StringComparison.Ordinal) || child.name.EndsWith("• flower_pot", StringComparison.Ordinal)) && !site.Pots.Contains(child) && DressPot(child))
+                    site.Pots.Add(child);
             }
         }
         void DressDoor(Site site, Transform door)
@@ -396,8 +438,12 @@ namespace StarlightCabaret
         }
         void HangLantern(Site site, Transform lantern)
         {
-            site.Lantern = lantern; site.LanternHome = lantern.rotation;
-            var wire = new GameObject("Lantern wire").AddComponent<LineRenderer>(); wire.transform.SetParent(site.Root.transform, false);
+            site.Lantern = lantern;
+            site.LanternSpin = site.LanternAngle = 0;
+            // Retire the line with the prop on a room change or reconnect.
+            var wire = new GameObject("Lantern wire").AddComponent<LineRenderer>();
+            wire.enabled = false;
+            wire.transform.SetParent(lantern, false);
             wire.useWorldSpace = true; wire.positionCount = 2; wire.startWidth = wire.endWidth = .012f; wire.numCapVertices = 0; wire.shadowCastingMode = ShadowCastingMode.Off;
             if (!wirePaint) { wirePaint = new Material(Shader.Find("Sprites/Default")) { name = "Lantern wire", color = new Color(.08f, .08f, .09f) }; owned.Add(wirePaint); }
             wire.sharedMaterial = wirePaint; site.Wire = wire;
@@ -405,6 +451,30 @@ namespace StarlightCabaret
             // In the lodge the fire already lights the room: the lantern is a warm point in it, not a second fire. By the wagon it
             // is the only light there is: it lights the buffer stop, the parcels and the wagon's broken door.
             if (site.Lamp) { site.Lamp.intensity = site.LampIntensity > 0 ? site.LampIntensity : site.Fire ? 1.1f : 1.9f; site.Lamp.range = site.LampRange > 0 ? site.LampRange : site.Fire ? 4.5f : 7.5f; }
+        }
+
+        bool LanternWire(Site site, out Vector3 top, out float angle)
+        {
+            top = default; angle = 0;
+            if (!site.Wire) return false;
+            if (site.Lantern && site.Lantern.gameObject.activeInHierarchy && site.LanternAnchor is Vector3 hook)
+            {
+                var anchor = transform.TransformPoint(hook);
+                top = site.Lantern.TransformPoint(Vector3.up * .18f);
+                // A pendulum rotates about its hook. Never bridge a stale pose
+                // back to the house during a correction or room reset.
+                float reach = Vector3.Distance(hook, site.LanternAt);
+                if ((top - anchor).sqrMagnitude <= reach * reach)
+                {
+                    site.Wire.SetPosition(0, anchor);
+                    site.Wire.SetPosition(1, top);
+                    site.Wire.enabled = true;
+                    angle = Vector3.SignedAngle(Vector3.down, top - anchor, site.Lantern.right);
+                    return true;
+                }
+            }
+            site.Wire.enabled = false;
+            return false;
         }
 
         // ---- 2.25 pass 2: the paints the estate has none of (ice that holds light, glass, leaves, pots), generated models
@@ -519,7 +589,7 @@ namespace StarlightCabaret
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Places: bell model: " + e.Message); }
             site.Bell = bell;
             // The bell is heard over the whole estate, fainter with distance (the stock 3D falloff, 4 m to 140 m).
-            site.BellVoice = bell.gameObject.AddComponent<AudioSource>(); site.BellVoice.playOnAwake = false; site.BellVoice.spatialBlend = 1; site.BellVoice.dopplerLevel = 0;
+            site.BellVoice = bell.gameObject.AddMapSound(); site.BellVoice.playOnAwake = false; site.BellVoice.spatialBlend = 1; site.BellVoice.dopplerLevel = 0;
             site.BellVoice.rolloffMode = AudioRolloffMode.Logarithmic; site.BellVoice.minDistance = 4; site.BellVoice.maxDistance = 140; site.BellVoice.priority = 40;
             Debug.Log("[Starlight Cabaret] Places: the bell hangs on its pin");
         }
@@ -617,7 +687,7 @@ namespace StarlightCabaret
             float length = i.Length * i.Grow; i.Grow = 0; i.BrokenAt = Time.time; site.IciclesDirty = true; IciclesBroken++;
             var mid = transform.TransformPoint(i.Top + Vector3.down * length * .6f);
             if (site.Shards) { var e = new ParticleSystem.EmitParams { position = mid, applyShapeToPosition = true }; for (int k = 0; k < 10; k++) { e.velocity = velocity * .12f + UnityEngine.Random.insideUnitSphere * 1.4f; site.Shards.Emit(e, 1); } }
-            var name = "ice-0" + UnityEngine.Random.Range(1, 7); if (clips.TryGetValue(name, out var clip)) AudioSource.PlayClipAtPoint(clip, mid, .55f + length * .5f);
+            var name = "ice-0" + UnityEngine.Random.Range(1, 7); if (clips.TryGetValue(name, out var clip)) MapAudio.PlayAt(clip, mid, .55f + length * .5f);
         }
         void Icicles(Site site, float t)
         {
@@ -702,16 +772,13 @@ namespace StarlightCabaret
                     if (Mathf.Abs(angle) < 2 && Mathf.Abs(site.DoorAngle) >= 2 && site.LastDoorSpeed > 40 && site.Voice && clips.TryGetValue("wood-06", out var knock)) site.Voice.PlayOneShot(knock, .8f);
                     site.LastDoorSpeed = speed; site.DoorAngle = angle;
                 }
-                if (site.Lantern)
+                if (LanternWire(site, out var top, out var swing))
                 {
-                    var top = site.Lantern.position + site.Lantern.rotation * (Vector3.up * .18f);
-                    site.Wire.SetPosition(0, transform.TransformPoint(site.LanternAnchor)); site.Wire.SetPosition(1, top); site.Wire.enabled = site.Lantern.gameObject.activeInHierarchy;
-                    float angle = Vector3.SignedAngle(Vector3.down, (top - transform.TransformPoint(site.LanternAnchor)).normalized, site.Lantern.right);
-                    float spin = (angle - site.LanternAngle) / Mathf.Max(Time.deltaTime, .001f);
+                    float spin = (swing - site.LanternAngle) / Mathf.Max(Time.deltaTime, .001f);
                     // At the end of a swing (the turn reverses) with some swing to it: the hook squeaks.
-                    if (Mathf.Sign(spin) != Mathf.Sign(site.LanternSpin) && Mathf.Abs(angle) > 9 && t - site.SqueakAt > .5f && near && clips.TryGetValue("places-lantern-squeak", out var squeak))
-                    { AudioSource.PlayClipAtPoint(squeak, top, Mathf.Clamp01(Mathf.Abs(angle) / 50f) * .6f); site.SqueakAt = t; Squeaks++; }
-                    if (Mathf.Abs(spin) > .5f) site.LanternSpin = spin; site.LanternAngle = angle;
+                    if (Mathf.Sign(spin) != Mathf.Sign(site.LanternSpin) && Mathf.Abs(swing) > 9 && t - site.SqueakAt > .5f && near && clips.TryGetValue("places-lantern-squeak", out var squeak))
+                    { MapAudio.PlayAt(squeak, top, Mathf.Clamp01(Mathf.Abs(swing) / 50f) * .6f); site.SqueakAt = t; Squeaks++; }
+                    if (Mathf.Abs(spin) > .5f) site.LanternSpin = spin; site.LanternAngle = swing;
                 }
                 // A letter looked at up close is read.
                 if (eye && near) foreach (var note in site.Notes)

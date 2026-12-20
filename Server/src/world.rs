@@ -217,12 +217,13 @@ impl Map {
         m.lay_festive();
         m.lay_gift_pool();
         m.lay_route();
-        // (2.25 int: the firewood just before the firecrackers, which stay the very last props — petards.rs.)
+        // The booking window uses the remaining ids after the firewood and firecrackers.
         if m.fire_sources.is_empty() { m.fire_sources = m.fire_defs(); }
         m.lay_firewood();
         m.lay_drifts();
         m.lay_roofs();
         m.lay_petards();
+        m.lay_train_tickets();
         if m.schema != 1
             || m.arrivals.len() != MAP_SEATS
             || m.seats.len() < MAP_SEATS
@@ -468,8 +469,14 @@ pub enum Action {
     PropDistance { distance: f32 },
     /// Host only: run the quest evening.
     Quest { command: QuestCommand },
-    /// Press a button in the room the player's team is running.
-    QuestPress { button: usize },
+    /// Only the Loom identifies the displayed run and sweep with a press.
+    QuestPress {
+        button: usize,
+        #[serde(default)]
+        begun: Option<u64>,
+        #[serde(default)]
+        attempt: Option<u32>,
+    },
     /// Operator only: fly to a player, or keep station behind one (0 stops).
     RoleGoto { actor: i32 },
     RoleFollow { actor: i32 },
@@ -549,6 +556,8 @@ pub(crate) struct Player {
     // Crawling: the key is let go in vain and the camera goes lower still).
     low: bool,
     crawling: bool,
+    // Last accepted jump under cover. Even a gap too low for lift gets a reaction.
+    crawl_impulse: u64,
     motor: crate::motor::Motor,
     input: Option<Input>,
     input_tick: u64,
@@ -627,12 +636,16 @@ pub(crate) struct Player {
     /// (2.30, players_kick.rs) The host's reason, said to the one removed; the smoothed ping they report and when.
     removed_reason: String,
     ping: Option<f32>,
+    loss_permille: Option<u16>,
     ping_at: u64,
 }
 /// A player who has thrown themselves down (the stock game's tumble): a loose body that rolls where
 /// it was going until they get up.
 #[derive(Clone, Copy, Debug)]
 struct Tumble {
+    // The motor is reset as the body goes down. Remember a voluntary sprint dive
+    // through the initial tumble even if the collision brings the body to a stop.
+    sprint_dive: bool,
     // How long the body has lain within half a metre of `rest`.
     still: f32,
     rest: Vector,
@@ -752,6 +765,22 @@ pub(crate) const LOW_HALF: f32 = 0.2125;
 pub(crate) const LOW_LIFT: f32 = 0.50 - LOW_HALF;
 pub(crate) fn low_crouching() -> SharedShape {
     SharedShape::capsule_y(LOW_HALF - PLAYER_RADIUS, PLAYER_RADIUS)
+}
+// A normal 8.3 m/s takeoff could cross a thin tabletop in one step. At 50 Hz
+// the two low takeoffs peak at 16.4 and 3.7 cm. Check the full space above
+// the current capsule first, leaving margin for the contact solver.
+fn crawl_takeoff(physics: &PhysicsWorld, at: Vector, own: ColliderHandle) -> f32 {
+    let shape = low_crouching();
+    for (lift, speed) in [(0.18, 2.8), (0.055, 1.3)] {
+        if physics.intersect_shape(
+            Pose::from_translation(at + Vector::Y * lift),
+            &shape,
+            QueryFilter::default().exclude_collider(own).exclude_sensors(),
+        ).next().is_none() {
+            return speed;
+        }
+    }
+    0.
 }
 /// The stock stand-up check (PlayerCollisionStand.CheckBlocked): a capsule of radius 0.19 from 0.10 to 1.80 m over the
 /// feet (Offset 0.1, height 1.7); anything solid in it keeps the player down. Sensors are not solid.
@@ -1238,6 +1267,7 @@ impl Room {
                 crouched: false,
                 low: false,
                 crawling: false,
+                crawl_impulse: 0,
                 motor: Default::default(),
                 input: None,
                 input_tick: self.tick,
@@ -1276,6 +1306,7 @@ impl Room {
                 removed: false,
                 removed_reason: String::new(),
                 ping: None,
+                loss_permille: None,
                 ping_at: 0,
                 grab: None,
                 hand_prop: None,
@@ -1429,7 +1460,7 @@ impl Room {
             Action::SnowFight { level } => return self.snow_fight(actor, level),
             Action::Quest { command } => return self.quest_command(actor, command),
             Action::Screen { command } => return self.screen_command(actor, command),
-            Action::QuestPress { button } => self.quest_press(actor, button)?,
+            Action::QuestPress { button, begun, attempt } => self.quest_press(actor, button, begun, attempt)?,
             Action::DrinkSip { drink } => self.drink_sip(actor, drink)?,
             Action::DrinkSplash { drink } => self.drink_splash(actor, drink)?,
             Action::DrinkBuy { kind } => self.drink_buy(actor, kind)?,
@@ -1960,6 +1991,11 @@ impl Room {
                 let at = self.physics.bodies[p.body].translation();
                 if at.distance(fallen.rest) <= 0.5 {
                     fallen.still += dt;
+                    // A dive can slide for several seconds on the ice. Once the
+                    // player settles, lying against another ball is not a hit.
+                    if fallen.still > 0.5 && self.physics.bodies[p.body].linvel().length() < 0.5 {
+                        fallen.sprint_dive = false;
+                    }
                 } else {
                     fallen.still = 0.;
                     fallen.rest = at;
@@ -2101,7 +2137,10 @@ impl Room {
                 c.set_friction(TUMBLE_GRIP);
                 c.set_friction_combine_rule(CoefficientCombineRule::Min);
                 c.set_restitution(0.30);
-                p.tumble = Some(Tumble { still: 0., rest: at, upright: true, look: 0. });
+                p.tumble = Some(Tumble {
+                    sprint_dive: knocked.is_none() && p.motor.sprinting(),
+                    still: 0., rest: at, upright: true, look: 0.,
+                });
                 // Knocked down by a tumbling body: down for the stock time at least, and held still first with the
                 // body that hit them (the speed and the turn it goes down with are given when the hold is over).
                 p.tumble_lock = std::mem::take(&mut p.knock_down).max(1.);
@@ -2170,9 +2209,7 @@ impl Room {
             p.deck_carry = carry;
             p.jump_cooldown = (p.jump_cooldown - dt).max(0.);
             p.coyote = if p.grounded && p.launch { 0.25 } else if p.grounded { 0. } else { (p.coyote - dt).max(0.) };
-            // (2.25) Not while crawling: the 8.3 m/s of a jump went 9 cm into a slab 0.8 m up in one step (a table's top is 9 cm
-            // thick); with no room to stand there is no room to jump.
-            if fresh && p.jump_buffer > 0. && p.coyote > 0. && p.jump_cooldown <= 0. && !p.crawling {
+            if fresh && p.jump_buffer > 0. && p.coyote > 0. && p.jump_cooldown <= 0. {
                 let origin = self.physics.bodies[p.body].translation();
                 // The impulse builds on whatever the body is already rising at: running up a ramp
                 // into a jump goes higher, as in the stock game. Brushing the lip of a ledge half-way
@@ -2181,16 +2218,27 @@ impl Room {
                 // down is taken once the footing ball (0.15 m round the feet) meets the ground, and the
                 // fall eats into it: the stock controller's own hop.
                 let rise = velocity.y.min(2.5);
-                impulse.y = (rise + (JUMP_IMPULSE - rise) / BODY_MASS - velocity.y) * BODY_MASS;
+                let takeoff = if p.crawling {
+                    p.crawl_impulse = self.tick;
+                    self.revision += 1;
+                    crawl_takeoff(&self.physics, origin, p.collider)
+                } else {
+                    rise + (JUMP_IMPULSE - rise) / BODY_MASS
+                };
                 p.jump_buffer = 0.;
-                p.jump_cooldown = 0.1;
-                p.coyote = 0.;
-                p.grounded = false;
-                p.ground_hold = 0.;
-                p.ground_off = 0.1;
-                // Whatever a jump is taken from is footing (the top of a rail is under the
-                // feet for one step only, too briefly for the probe after the solver to see it).
-                p.footing = Some((origin.y - p.half(), p.warp));
+                p.jump_cooldown = if p.crawling { 0.3 } else { 0.1 };
+                if !p.crawling || takeoff > 0. {
+                    impulse.y = (takeoff - velocity.y) * BODY_MASS;
+                    p.coyote = 0.;
+                    p.grounded = false;
+                    p.ground_hold = 0.;
+                    p.ground_off = 0.1;
+                    // Whatever a jump is taken from is footing (the top of a rail is under the
+                    // feet for one step only, too briefly for the probe after the solver to see it).
+                    p.footing = Some((origin.y - p.half(), p.warp));
+                } else if !p.grounded {
+                    impulse.y = -CUSTOM_GRAVITY * crate::physics::STEP;
+                }
             } else if !p.grounded {
                 impulse.y = -CUSTOM_GRAVITY * crate::physics::STEP;
             }
@@ -2445,6 +2493,9 @@ impl Room {
         let props = self.props_snapshot();
         let players = self.players.iter().map(|(actor,p)| {
             let mut row = json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":(self.physics.bodies[p.body].translation() + Vector::Y * p.lift()).to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.riding(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat});
+            // A local contact is constant throughout a hold. Send it once per change,
+            // including an explicit null on release for incremental player patches.
+            row["grip"] = json!(p.grab.as_ref().map(|g| rounded(g.surface.to_array(), 1e3)));
             // The adapter includes this player's row with its tick and applied input in event 186.
             // Absent on idle rows and on older worlds. The shared NP01 prop layout does not change.
             if let Some(hand) = self.hand_prop_sample(p, &props) {
@@ -2452,6 +2503,11 @@ impl Room {
             }
             // (2.30, players_kick.rs) The ping each player reports (null until the first report), and the host's reason.
             row["ping"] = p.ping.map_or(Value::Null, |ms| json!(ms.round() as u32));
+            // A stale or absent measurement is unknown. Send null explicitly so a
+            // state patch clears the previous reading even when other fields stay put.
+            if p.ping.is_some() {
+                row["loss"] = json!(p.loss_permille.filter(|_| self.tick.saturating_sub(p.ping_at) < crate::ticks(10.)));
+            }
             if p.removed {
                 row["removed_reason"] = json!(p.removed_reason);
             }
@@ -2461,6 +2517,8 @@ impl Room {
             }
             // Remote players keep the legacy visual centre. Their collision capsule can be
             // shorter, even mid-crouch before the next full snapshot.
+            row["crawl_impulse"] = json!(p.crawl_impulse);
+            row["crawling"] = json!(p.crawling);
             if p.low {
                 row["low"] = json!(true);
             }
@@ -2483,7 +2541,7 @@ impl Room {
             }
             row
         }).collect();
-        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"hall_music":self.hall_music_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","third_chairs","stall","festive","festive_props","festive_petards","stall_gifts","gift_slots","snow","snow_shatter","throw","throw_aim","colors","screen","tick_input","deck","crawl","ping","kick","hall_lights_dj","hall_scenes_more","ledger"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
+        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"hall_music":self.hall_music_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","train_ticket","ice","outdoor_seats","third_chairs","stall","festive","festive_props","festive_petards","stall_gifts","gift_slots","snow","snow_shatter","snow_impact","throw","throw_aim","colors","screen","tick_input","deck","crawl","ping","packet_loss","kick","hall_lights_dj","hall_scenes_more","ledger"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         state["players"] = Value::Array(players);
         if let Some(archive) = self.photos.snapshot() {
             state["photo_archive"] = archive;
@@ -2700,14 +2758,11 @@ mod stock_feel {
     //! The walker against the game's own controller (v0.5.4, measured step by step in the venue):
     //! what a jump is, when it may be taken, and the tumble.
     use super::*;
-    fn room() -> Room {
+    fn room(x: f32) -> Room {
         let mut map: Value = serde_json::from_slice(include_bytes!("../data/cabaret.json")).unwrap();
-        // A long bare run north: the west side of the express yard's apron (top 0.0, between its fence at x 13.66 and
-        // the track at 29.65) is flat and empty for 36 m from here (to the observatory floor at z -14), more than the
-        // longest run here (5.2 s of sprint). Until 2.28.2 this was the plain west of the trestle (-40, -48); the 2.28.3
-        // map puts the trestle towers' collision mesh 9.5 m north of that spot, and no stretch of the snowfield is bare
-        // for 28 m northward any more (scanned with ground rays over the whole map, 2.28.3 test fix).
-        map["arrivals"][0] = json!([16.0, 0.55, -51.0]);
+        // The platform at x=27.2 has a level, unobstructed northbound lane for
+        // stride comparisons. Drifts now cover the old lane west of the shop.
+        map["arrivals"][0] = json!([x, 0.55, -51.0]);
         let mut r = Room::new("feel".into(), Arc::new(Map::read(&serde_json::to_vec(&map).unwrap()).unwrap()), 1).unwrap();
         r.open = true;
         r.join(1, "walker".into()).unwrap();
@@ -2718,7 +2773,8 @@ mod stock_feel {
     }
     struct Walker { r: Room, seq: u32 }
     impl Walker {
-        fn new() -> Self { Self { r: room(), seq: 0 } }
+        fn new() -> Self { Self { r: room(16.), seq: 0 } }
+        fn platform() -> Self { Self { r: room(27.2), seq: 0 } }
         fn tick(&mut self, input: Input) {
             self.seq += 1;
             self.r.input(1, Input { seq: self.seq, ..input }).unwrap();
@@ -2729,6 +2785,27 @@ mod stock_feel {
         fn p(&self) -> &Player { &self.r.players[&1] }
     }
     const FORWARD: [f32; 2] = [0., 1.];
+    #[test]
+    fn the_snowy_shop_approach_can_be_crossed_on_foot_without_jumping() {
+        let mut w = Walker { r: room(14.45), seq: 0 };
+        let start = w.at();
+        assert!(w.p().grounded && w.r.map.snowy(start.x, w.feet(), start.z));
+        // Walk the gap between the yard fence and the photo booth, then
+        // turn towards the shop. Keep both feet on the ground throughout.
+        for goal in [[14.45, 0., -28.5], [17.35, 0., -25.]] {
+            let target = w.r.map.point(goal);
+            for _ in 0..crate::ticks(15.) {
+                let delta = target - w.at();
+                let d = delta.x.hypot(delta.z);
+                if d < 0.15 { break; }
+                w.tick(Input { direction: [delta.x/d, delta.z/d], ..Default::default() });
+            }
+            let at = w.at();
+            assert!((target.x-at.x).hypot(target.z-at.z) < 0.15 && w.p().grounded && w.r.map.snowy(at.x, w.feet(), at.z), "{goal:?} reached {at:?}");
+        }
+        w.r.action(1, Action::SnowMake).expect("pack snow outside the shop");
+        assert_eq!(w.r.envelope_trips, [0; 2]);
+    }
     #[test]
     fn the_stock_jump() {
         let mut w = Walker::new();
@@ -2782,7 +2859,7 @@ mod stock_feel {
     fn a_deep_queue_drains_while_walking_without_moving_the_walker() {
         // Sprinting straight with five ticks waiting (a client that once came late): the world runs two equal ticks
         // in one step now and then until one is to spare, and the body is where the same ticks run one a step put it.
-        let (mut a, mut b) = (Walker::new(), Walker::new());
+        let (mut a, mut b) = (Walker::platform(), Walker::platform());
         let mut path = vec![a.at()];
         for _ in 0..260 {
             a.tick(Input { direction: FORWARD, sprint: true, ..Default::default() });
@@ -2828,7 +2905,7 @@ mod stock_feel {
     }
     #[test]
     fn draining_a_queue_through_sprint_acceleration_preserves_the_stride() {
-        let (mut single, mut queued) = (Walker::new(), Walker::new());
+        let (mut single, mut queued) = (Walker::platform(), Walker::platform());
         let mut path = vec![single.at()];
         for i in 0..90 {
             single.tick(Input { direction: FORWARD, sprint: i >= 44, ..Default::default() });
@@ -3456,10 +3533,13 @@ include!("drinks.rs");
 include!("festive.rs");
 include!("stall_cat.rs");
 include!("festive_props.rs");
+include!("train_ticket.rs");
+include!("train_ticket_tests.rs");
 include!("festive_gifts.rs");
 include!("petards.rs");
 include!("fire.rs");
 include!("snow.rs");
+include!("snow_dive_tests.rs");
 include!("route_tests.rs");
 include!("route_world.rs");
 include!("tumble.rs");

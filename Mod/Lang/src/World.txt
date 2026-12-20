@@ -182,3 +182,7 @@
 >  kg
 = В эфире
 > On air
+= Лисёнок играет…
+> The fox cub is playing…
+=    Снежок для лисёнка
+>    Toss a snowball to the fox cub

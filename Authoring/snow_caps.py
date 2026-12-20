@@ -1,9 +1,10 @@
 """Snow lying on things and ice hanging off them (2.25 drifts-b), for Authoring/snow_grounds.py: parts for terrain.json.
-  - caps: soft rounded snow on the tops of the courtyard's garden rails, the express yard's fences, the archive's stair
-    rails, the benches, the sleds, the sleigh, the signpost, the woodpile and the freight. Each thing's own triangles
+  - caps: soft rounded snow on the tops of the courtyard's garden rails, the express yard's fences,
+    the benches, the sleds, the sleigh, the signpost, the woodpile and the freight. Each thing's own triangles
     (the estate model's, or the prop's GLB where Grounds.Place stands it) are rasterised from above; the cap follows
     their top, thickest in the middle of a surface, rounded at its edges and curling a little over them; it is not
-    laid across a step (a rail's top and a post's are capped apart). Visual only: nothing collides with it.
+    laid across a step (a rail's top and a post's are capped apart). Snow on the hall arches, the observatory
+    and the archive's annex roof follows their profiles (snow_frames). Visual only: nothing collides with it.
   - icicles: thin cones under the eaves of the estate's buildings (roof edges with a drop of more than a metre and a
     half under them), at uneven spacing and length; where an eave has a lip of snow (below) they hang from the lip.
   - eaves (2.25 drifts-c): the snow on the estate's roofs and the platform canopy grows thicker towards each eave and
@@ -13,6 +14,7 @@
 """
 import math,random
 import snow_world as W
+import snow_frames
 
 def _raster(tris,x0,z0,rx,rz,nx,nz,ymin,mats=None):
     top={};what={}
@@ -301,7 +303,9 @@ def eaves(estate,verts,faces,ice_v,ice_f,cap_v,cap_f,seed=11,roofs=None,ledges=N
         tris,tags,x0,x1,z0,z1=_select(estate,[n],.4)
         X0=math.floor(x0/fine)*fine;Z0=math.floor(z0/fine)*fine;nx=int((x1-X0)/fine)+2;nz=int((z1-Z0)/fine)+2
         top,what=_raster(tris,X0,Z0,fine,fine,nx,nz,-1e9,tags)
-        cand={k:y for k,y in top.items() if what[k][0]==n and what[k][1] not in SNOW_PAINTS and 1.0<=y<=12}
+        # The open observing dome has fitted rib caps, not rasterised ledges.
+        ceiling=3.1 if n.startswith('22 | ') else 12
+        cand={k:y for k,y in top.items() if what[k][0]==n and what[k][1] not in SNOW_PAINTS and 1.0<=y<=ceiling}
         seen=set();tri0=len(cap_f);count=0
         for k0 in cand:
             if k0 in seen:continue
@@ -378,25 +382,24 @@ def build(layout,cab,estate=None):
     boxes={}
     for c in cab['colliders']:
         nm=c.get('name')
-        if nm in('Garden rail','Express yard fence','Archive rail post'):boxes.setdefault(nm,[]).append(c)
+        if nm in('Garden rail','Express yard fence'):boxes.setdefault(nm,[]).append(c)
     def inbox(t,c,g=.12):
         x,y,z=c['center'];w,h,d=c['size']
         return all(abs(p[0]-x)<=w/2+g and abs(p[2]-z)<=d/2+g and y-h/2-.05<=p[1]<=y+h/2+.25 for p in t)
     seed=1
     for nm,cs in boxes.items():
-        if nm=='Archive rail post':
-            xs=[c['center'][0] for c in cs];zs=[c['center'][2] for c in cs]
-            groups=[[c for c in cs if abs(c['center'][2]-z)<.2] for z in sorted(set(round(z,1) for z in zs))]
-            for g in groups:
-                x0=min(c['center'][0] for c in g)-.2;x1=max(c['center'][0] for c in g)+.2;z=g[0]['center'][2]
-                t=[t for t in allt if all(x0<=p[0]<=x1 and abs(p[2]-z)<.15 and p[1]>.2 for p in t)]
-                summary[nm]=summary.get(nm,0)+cap(t,.05,seed,.03,verts=cv,faces=cf);seed+=1
-            continue
         for c in cs:
             t=[t for t in allt if inbox(t,c)]
             summary[nm]=summary.get(nm,0)+cap(t,.065,seed,.045,ymin=c['center'][1]-c['size'][1]/2+.3,verts=cv,faces=cf);seed+=1
+    # The annex stair rails are indoors. Its broad walnut roof is neither a
+    # narrow ledge nor a snow-painted gable, so give that slab its own cap.
+    annex=[t for m,t in estate.get('21 | Postal archive shell',[]) if m=='Walnut' and min(p[1] for p in t)>3.55]
+    summary['Archive annex']=snow_frames.annex(annex,cv,cf)
+    seed+=2  # Keep the existing variation on the props after the two old rail runs.
     THICK={'Bench':.055,'Sled':.07,'Sleigh':.09,'Signpost':.06,'FirewoodStack':.085,'FreightPile':.08,'LuggageCart':.06}
     for p in layout['props']:
+        if p['model']=='MailSacks':
+            summary['Mail sacks']=cap(W.placed_prop(p,layout),.023,seed,.02,ymin=layout['ground']+.58,verts=cv,faces=cf)
         if p['model'] not in THICK:continue
         t=W.placed_prop(p,layout)
         summary[p['model']]=summary.get(p['model'],0)+cap(t,THICK[p['model']]*p.get('scale',1),seed,.065 if p['model'] in ('FreightPile','LuggageCart','Sleigh','FirewoodStack') else .055,ymin=layout['ground']+.12,verts=cv,faces=cf);seed+=1
@@ -404,9 +407,28 @@ def build(layout,cab,estate=None):
     covered=cover_map(estate)
     eave_summary,lipsq=eaves(estate,ev,ef,iv,ifc,cv,cf,covered=covered)
     summary.update(eave_summary)
+    before=len(cf)
+    snow_frames.frames(estate,cv,cf)
+    summary['Roof ribs']=len(cf)-before
+    summary['Garden lamps']=snow_frames.lanterns(cab,cv,cf)
     roofs=[n for n in estate if n.split(' | ')[0] in BUILDINGS]
     for n in roofs:
         t=[t for _,t in estate[n]]
+        # The dome's panes are removed by VenueModel. Hang ice only from
+        # the solid oak perimeter, never in the opening over the telescope.
+        if n.startswith('22 | '):
+            rnd=random.Random(22)
+            start=len(iv)
+            for (x,z),(u,v) in zip(snow_frames.DOME,snow_frames.DOME[1:]):
+                length=math.hypot(u-x,v-z)
+                d=rnd.uniform(.22,.5)
+                while d<length-.18:
+                    a,b=x+(u-x)*d/length,z+(v-z)*d/length
+                    if not covered(a,b,3.2,n):
+                        _icicle(iv,ifc,a,3.2,b,rnd.uniform(.16,.47),rnd.uniform(.033,.056),rnd)
+                    d+=rnd.uniform(.24,.78)
+            summary['icicles 22']=(len(iv)-start)//6
+            continue
         summary['icicles '+n.split(' | ')[0]]=icicles(t,iv,ifc,sum(map(ord,n))+7,limit=90,avoid=lipsq,covered=lambda x,z,y,n=n:covered(x,z,y,n))
     cv,cf=supported_snow(layout,'Grounds snow caps',cv,cf)
     iv,ifc=supported_snow(layout,'Grounds icicles',iv,ifc)

@@ -12,11 +12,9 @@ namespace StarlightCabaret
     // snow lying on it, a lantern hung from its ridge that swings as the train pulls, brakes and takes the curves, a
     // brass luggage rack with parcels, curtains tied back at the posts, a lit board on each side with the train's name,
     // a samovar on the front coach's end wall and a coupling to the next coach. Built once on the first carriage before
-    // the others are copied from it (ExcursionTrain.Couple), so every coach has it. Nothing here collides: it is all above
-    // the heads of those standing on the deck (the canopy's eaves are 1.9 m over the boards) or on top of the end walls.
-    // Cost: one mesh of ~2.3k triangles in 8 materials and two lettered boards per coach (5 coaches: 40 draw calls, ~12k
-    // triangles); the lantern's swing is a few multiplications a frame per coach.
-    internal sealed class TrainDress : MonoBehaviour
+    // the others are copied from it (ExcursionTrain.Couple). All share the same meshes. The trim follows
+    // existing surfaces and leaves the open doorway, aisle and all four boarding positions clear.
+    internal sealed partial class TrainDress : MonoBehaviour
     {
         // Keep the corners just beyond the posts so adjacent eaves can pass on the Frost Halt bend.
         internal const float Eave = 3.55f, Crown = 3.85f, HalfWidth = 1.02f, HalfLength = 2.17f;
@@ -105,6 +103,7 @@ namespace StarlightCabaret
                 s.Box("Brass", new Vector3(.10f, Y + .12f, Z), new Vector3(.09f, .02f, .02f));
                 foreach (float x in new[] { -.36f, .36f }) { s.Block("AmberGlass", new Vector3(x, 0, Z), new Vector2(.05f, .05f), new Vector2(.06f, .06f), Y, Y + .09f); s.Block("Brass", new Vector3(x, 0, Z), new Vector2(.065f, .065f), new Vector2(.065f, .065f), Y, Y + .02f); }
             }
+            CoachTrim(s);
             var order = s.T.Keys.ToList();
             var mesh = s.Bake("Coach canopy", order);
             var go = new GameObject("Coach canopy"); go.transform.SetParent(coach, false);
@@ -132,6 +131,8 @@ namespace StarlightCabaret
             var light = coach.Find("Express carriage lantern");
             // (The light stays a child of the coach, where the quest's check and the copies look for it, and follows the swinging lamp.)
             if (light) { dress.lamp = light; light.localPosition = new Vector3(0, Crown - .57f, 0); var l = light.GetComponent<Light>(); if (l) { l.range = Mathf.Max(l.range, 3.6f); l.intensity *= .8f; } }
+            var glints = dress.FitWelcome(Paint("Filament honey","AmberGlass"),light?light.GetComponent<Light>():null);
+            dress.ownedMeshes = new[]{mesh,lmesh,lampMesh,glints};
             Debug.Log("[Starlight Cabaret] Train dress: canopy of " + Triangles + " triangles in " + order.Count + " materials (" + string.Join(",", order.Where(n => !palette.ContainsKey(n))) + " not in the palette), lantern " + (light ? "hung" : "made without the old light"));
         }
 
@@ -159,9 +160,12 @@ namespace StarlightCabaret
         void LateUpdate()
         {
             if (!pivot) return;
+            BoardPassengers();
             float dt = Time.deltaTime; if (dt <= 0) return;
             var pos = transform.position; var vel = (pos - lastPos) / dt; lastPos = pos;
-            if (!primed || vel.sqrMagnitude > 400) { primed = true; lastVel = vel; return; }
+            if (!primed || vel.sqrMagnitude > 400) { primed = true; lastVel = Vector3.zero; return; }
+            // A slow frame should not add energy to the lantern.
+            dt = Mathf.Min(dt,.05f);
             var acc = (vel - lastVel) / dt; lastVel = vel; acc = Vector3.ClampMagnitude(acc, 12);
             var local = transform.InverseTransformDirection(acc);
             const float G = 9.81f, L = .6f, Damping = 1.6f;

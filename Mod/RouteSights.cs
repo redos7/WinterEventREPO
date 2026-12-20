@@ -413,7 +413,7 @@ namespace StarlightCabaret
         internal AudioSource Voice(Transform parent, Vector3 at, float near, float far, float volume)
         {
             var go = new GameObject("Route voice"); go.transform.SetParent(parent, false); go.transform.localPosition = at;
-            var a = go.AddComponent<AudioSource>(); a.playOnAwake = false; a.spatialBlend = 1; a.rolloffMode = AudioRolloffMode.Linear; a.minDistance = near; a.maxDistance = far; a.volume = volume; return a;
+            var a = go.AddMapSound(); a.playOnAwake = false; a.spatialBlend = 1; a.rolloffMode = AudioRolloffMode.Linear; a.minDistance = near; a.maxDistance = far; a.volume = volume; return a;
         }
 
 

@@ -2,6 +2,8 @@ from pathlib import Path
 from argparse import ArgumentParser
 import time,json,socket,subprocess,itertools,tempfile,math,heapq
 qa=Path.cwd()
+if not __debug__:
+    raise SystemExit("Run without Python optimization so that all checks execute.")
 parser=ArgumentParser()
 parser.add_argument('world',type=Path)
 parser.add_argument('--jitter',action='store_true')
@@ -130,4 +132,8 @@ with tempfile.TemporaryDirectory(dir='/private/tmp') as tmp:
             assert old[i]['spilt']==1 and old[i]['sips']==0 and old[i]['thrown']==bool(i%2)
         run(.65)
     finally:
-        proc.terminate();proc.wait(5)
+        proc.terminate()
+        try:proc.wait(5)
+        except subprocess.TimeoutExpired:
+            proc.kill();proc.wait(5)
+            raise

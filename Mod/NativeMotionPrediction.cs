@@ -20,7 +20,7 @@ namespace StarlightCabaret
         // "Collision Crouch" quarter-height scale), and crouched with no room to stand (the stock check, 0.10-1.80 m over the
         // feet) is crawling: the key is let go in vain and the camera goes lower still. The world's rows keep the 2.24
         // crouched middle, 0.50 over the feet; ours is WireLift under it.
-        internal bool Low,Crawling;
+        internal bool Low,Crawling,CrawlHop;
         float CrouchHalf=>Low?.2125f:.50f;float CrouchSeg=>Low?.0125f:.30f;
         internal const float LowLift=.2875f;
         internal float WireLift=>Low&&Crouched?LowLift:0f;
@@ -33,6 +33,17 @@ namespace StarlightCabaret
             int count=Physics.OverlapCapsuleNonAlloc(bottom,feet+Vector3.up*1.61f,.19f,touching,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             for(int i=0;i<count;i++)if(!Own(touching[i]))return true;
             return false;
+        }
+        // Same two clearance probes and launch speeds as world.rs::crawl_takeoff.
+        // This includes pushable props, which the usual walking cast may ignore.
+        bool HopClear(float lift)
+        {
+            if(query!=null)return !query(Position,CrouchSeg,Vector3.up*lift,out _);
+            var center=Position+Vector3.up*lift;
+            var cap=Vector3.up*CrouchSeg;
+            int count=Physics.OverlapCapsuleNonAlloc(center-cap,center+cap,.2f,touching,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            for(int i=0;i<count;i++)if(!Own(touching[i]))return false;
+            return true;
         }
         internal float SprintProgress => Stock2?walk.SprintRamp:motor.Sprint;
         internal Vector3 FlightMin=new Vector3(-100,.9f,-200),FlightMax=new Vector3(100,65,100);
@@ -192,12 +203,17 @@ namespace StarlightCabaret
             else if(grounded){Velocity.x=0;Velocity.z=0;}
             jumpCooldown=Mathf.Max(0,jumpCooldown-Step);
             coyote=grounded&&launch?.25f:grounded?0:Mathf.Max(0,coyote-Step);
-            if(jumpBuffer>0&&coyote>0&&jumpCooldown<=0&&!Crawling)
+            if(jumpBuffer>0&&coyote>0&&jumpCooldown<=0&&(!Crawling||CrawlHop))
             {
                 // The impulse builds on whatever the body is rising (or falling) at, no more than a steep ramp gives.
                 float rise=Mathf.Min(Velocity.y,2.5f);
-                Velocity.y=rise+(JumpImpulse-rise)/BodyMass;
-                jumpBuffer=0;jumpCooldown=.1f;coyote=0;grounded=false;groundHold=0;groundOff=.1f;
+                float speed=Crawling?(HopClear(.18f)?2.8f:HopClear(.055f)?1.3f:0):rise+(JumpImpulse-rise)/BodyMass;
+                jumpBuffer=0;jumpCooldown=Crawling?.3f:.1f;
+                if(!Crawling||speed>0)
+                {
+                    Velocity.y=speed;coyote=0;grounded=false;groundHold=0;groundOff=.1f;
+                }
+                else if(!grounded)Velocity.y-=CustomGravity*Step/BodyMass;
                 if(live)Jumped=true;
             }
             else if(!grounded)Velocity.y-=CustomGravity*Step/BodyMass;

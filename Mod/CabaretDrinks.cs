@@ -384,11 +384,10 @@ namespace StarlightCabaret
         {
             try
             {
-                var voice=new GameObject("Drink splash").AddComponent<AudioSource>();voice.playOnAwake=false;
+                var voice=new GameObject("Drink splash").AddMapSound();voice.playOnAwake=false;
                 voice.transform.SetParent(parent,true);voice.transform.position=at;
                 voice.clip=flung?splashSound:pourSound;voice.spatialBlend=1;voice.minDistance=1.2f;voice.maxDistance=16;voice.rolloffMode=AudioRolloffMode.Linear;
                 voice.volume=(flung?.75f:.5f)*Mathf.Sqrt(amount);voice.pitch=UnityEngine.Random.Range(.92f,1.1f)+.1f*(1-amount);
-                var like=PlayerAvatar.instance?PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true):null;if(like)voice.outputAudioMixerGroup=like.outputAudioMixerGroup;
                 return voice;
             }
             catch(Exception e){Debug.LogWarning("[Starlight Cabaret] Drink sound: "+e.Message);return null;}

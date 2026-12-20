@@ -10,10 +10,15 @@ namespace StarlightCabaret
         internal readonly EstateCue[] Bells={new EstateCue("bell0"),new EstateCue("bell1"),new EstateCue("bell2")};
         internal readonly EstateCue WorkshopCue=new EstateCue("workshop");
         readonly EstateAction guide=new EstateAction("dial",3);
-        readonly EstateAction foxPet=new EstateAction("fox",1);
+        readonly EstateAction foxPet=new EstateAction("fox",2);
+        const string FoxActorKey="StarlightCabaret.parlour.fox.actor";
+        const float FoxGame=3.2f;
+        bool FoxPlaySupported=>!NativeCabaretClient.Active || CabaretNetwork.Room.CustomProperties[FoxActorKey] is int;
+        int foxActor,foxStart;
+        bool foxPlaying;
         readonly int[] heardBells=new int[3];
-        int route=-1,heardGuide,heardFox;
-        float guideAge=60,foxAge=3;
+        int route=-1,heardGuide;
+        float guideAge=60,foxAge=FoxGame;
 
         void TickGallery()
         {
@@ -25,14 +30,11 @@ namespace StarlightCabaret
                 if(route>=0 && guideAge<.5f && (visitor-dial).sqrMagnitude<49)
                     CabaretPlugin.Active?.Foley?.PlayNote(route,.22f);
             }
-            int pet=foxPet.State[1];
-            // The idle clock returns infinity. Keep the tail's angle finite.
-            foxAge=Mathf.Min(3,PostRules.Age(roomTick,pet));
-            if(heardFox!=pet){
-                heardFox=pet;
-                if(foxAge<.5f && (visitor-foxAt).sqrMagnitude<49)
-                    CabaretPlugin.Active?.Foley?.PlayNote(3,.18f);
-            }
+            var action=foxPet.State;
+            foxStart=action[1];
+            foxAge=Mathf.Min(FoxGame,PostRules.Age(roomTick,foxStart));
+            foxPlaying=action[0]==2 && foxAge<FoxGame;
+            foxActor=CabaretNetwork.Online ? CabaretNetwork.Room.CustomProperties[FoxActorKey] as int? ?? 0 : 1;
             for(int i=0;i<3;i++){
                 int start=Bells[i].Start;
                 if(heardBells[i]==start)continue;
@@ -42,7 +44,7 @@ namespace StarlightCabaret
             }
         }
 
-        internal bool Use(Vector3 pos,bool pressed,KeyCode key,out string hint)
+        internal bool Use(Vector3 pos,bool pressed,KeyCode key,out string hint,bool freeHands,KeyCode playKey,bool playPressed)
         {
             if(UseParlour(pos,pressed,key,out hint))return true;
             if((pos-dial).sqrMagnitude<2.89f && pos.z< -7.5f && guide.Available){
@@ -51,7 +53,8 @@ namespace StarlightCabaret
                 if(route>=0 && guideAge<45)hint=L.T("По огонькам → ")+routes[route]+"     "+hint;
                 return true;
             }
-            if((pos-foxAt-Y*.63f).sqrMagnitude<1.7f && foxPet.Available){
+            if(freeHands && (pos-foxAt-Y*.63f).sqrMagnitude<1.7f && foxPet.Available &&
+                !StageRoles.Flying && NativeProps.InHand<0 && !(PhysGrabber.instance && PhysGrabber.instance.grabbed)){
                 // The sleigh tag and fox overlap. Let the player choose by
                 // looking at the tag even when the fox is closer behind them.
                 var tag=hall.PostClues[1];
@@ -64,8 +67,13 @@ namespace StarlightCabaret
                         if(Vector3.Dot(eye.forward,toTag.normalized-toFox.normalized)>0)return false;
                     }
                 }
-                hint=key+L.T("   Погладить лисёнка");
-                if(pressed && foxAge>=.48f)foxPet.Press(1);
+                bool offer=FoxPlaySupported && playKey!=KeyCode.None && playKey!=key;
+                hint=foxPlaying ? L.T("Лисёнок играет…") : key+L.T("   Погладить лисёнка")+
+                    (offer ? "    •    "+playKey+L.T("   Снежок для лисёнка") : "");
+                if(!foxPlaying && foxAge>=.48f && (pressed || offer && playPressed)){
+                    int mode=pressed ? 1 : 2;
+                    foxPet.Press(mode,(_,__)=>mode,FoxActorKey);
+                }
                 return true;
             }
             hint="";return false;

@@ -414,7 +414,7 @@ namespace StarlightCabaret
             else sitWeight=Settle(sitWeight,sitGoal,14,dt);
             sitLag=outdoorSit ? sitWeight-p.Rest : sitWeight;
             float sit=sitWeight;
-            float bellTime = p.Elapsed-1.46f;
+            float bellTime = p.Elapsed-p.BellBeat;
             float investigate = p.Act == Activity.Bell && bell ? p.Rest*(1-affection) : 0;
             float wantTap = investigate*Ease((bellTime+.58f)/.26f)*Ease((.54f-bellTime)/.37f);
             reachBell = Mathf.Lerp(reachBell,wantTap,1-Mathf.Exp(-23*dt));

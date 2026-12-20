@@ -2,6 +2,200 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.1 · Ткацкая при задержках сети
+
+Стрелка учитывает задержку соединения и больше не отскакивает назад при запоздавшем обновлении. Если нажатие пришло после смены прохода, оно не испортит новую попытку и не подберёт предмет в зале. Обновите клиент и сервер до 2.34.1 одновременно. Карта осталась прежней.
+
+## 2.34.0 · Ткацкая северного сияния
+
+Новая комната для одного–четырёх игроков. Встаньте у своего станка и нажмите клавишу взаимодействия, когда стрелка окажется в золотой зоне. За точное попадание в светлую середину вы получите идеальный стежок. Партнёры завершают узор вдвоём за один проход. Если играете в одиночку, достаточно одного попадания. При промахе уже готовая часть узора сохраняется.
+
+Для новой комнаты обновите мод, сервер и карту до 2.34.0.
+
+## 2.33.8 · Весы и кёрлинг
+
+Чаши весов больше не дёргаются при смене нагрузки. Коромысло и цепи следуют за движением чаш у обоих игроков.
+
+Ведущий видит заработанные очки каждой команды в обзоре вечера, карточке комнаты и истории результатов. Если итог матча приходит с задержкой, проигравшая команда больше не видит сообщение об истечении времени.
+
+## 2.33.7 · Границы следов
+
+Исправлены два места, где края следов заходили на сухую поверхность. У плитки во дворе и на подходе к станции следы теперь целиком остаются на снегу. Версия сервера остаётся 2.33.3.
+
+### English
+
+Footprints stay entirely on snow beside the courtyard paving and on the station approach, including their transparent edges. The 2.33.3 server remains compatible.
+
+## 2.33.6 · Следы у края снега
+
+На границе с настилом и плиткой отпечатывается только та часть подошвы, которая стоит на снегу. Следы на крыше больше не прячутся под карнизом и сводом ледника. В комнате «Снеговик» следы видны у самого забора и рядом с бочкой. Подо льдом в гроте отпечатков нет. Версия сервера остаётся 2.33.3.
+
+### English
+
+A boot that straddles snow and paving leaves a partial print on the snow. Footprints stay visible along the roof eaves, above the icehouse and beside the Snowman yard fence and barrel. The ice inside the grotto stays clear. The 2.33.3 server remains compatible.
+
+## 2.33.5 · Следы по всей усадьбе
+
+Следы лучше прилегают к снегу на берегах ручья, у станции и на крутых склонах. На узких гребнях отпечатывается часть подошвы. Доски закрывают снег под собой. Сугробы у забора в комнате «Снеговик» больше не прячут следы. На льду для кёрлинга теперь видны следы коньков.
+
+### English
+
+Boot prints follow the banks, station approaches and narrow crests. Loose boards block tracks on the snow underneath. The Snowman yard has lower drifts along the fence, and skates leave cuts on the curling ice. The 2.33.3 server remains compatible.
+
+## 2.33.4 · Следы на крутом склоне
+
+Теперь при развороте на крутом склоне у Глассуотера след остаётся на том же участке снега и на той же высоте. Носок и пятка поворачиваются вместе с игроком. Достаточно обновить мод. Сервер версии 2.33.3 подходит.
+
+### English
+
+Turn around on the steep bank at Glasswater and the imprint stays on the same patch of snow at the same height. The tread still turns with you. Only the mod needs updating if your server runs 2.33.3.
+
+## 2.33.3 · Следы на гребнях и снежки на досках
+
+На острых снежных гребнях остаётся след той части подошвы, которая касается снега. На деревянном настиле, отдельных досках и расчищенных дорожках снежок больше не растёт и не разбрасывает снег. Когда он снова катится по снегу, рост возобновляется. Обновите мод и сервер вместе.
+
+### English
+
+Boots leave a partial tread on narrow snow crests. A snowball stops growing and spraying powder when it rolls over wooden boards or swept paving. Once it reaches snow again, it can grow as usual. Update the mod and server together.
+
+## 2.33.2 · Снег по всей усадьбе
+
+Снаружи у всех четырёх углов обсерватории теперь лежит снег. Сугробы тянутся вдоль железной дороги, по берегам ручья и по краям дорожек во дворе. Снегом припорошило фонари, рамы купола, крышу лестницы у архива и верхние почтовые мешки.
+
+На заснеженных скатах вокзала, на обочине железной дороги и на снежном гребне у ручья можно лепить снежки. Деревянные настилы и рельсы остались чистыми. Обновите мод и сервер вместе.
+
+### English
+
+Snow now meets all four outside corners of the observatory. Follow the drifts along the railway, creek banks and courtyard paths. Look up for snow on the lamps, dome frame and archive stair roof.
+
+Pack snowballs on the snowy station roof, open rail shoulders and Glasswater ridge. Wooden walks and rails stay clear. Update the mod and server together.
+
+## 2.33.1 · Колокольня, котельная и снег
+
+В колокольне следите за ритмом и номерами своих колоколов. Дождитесь сигнала «Повторите» и сыграйте мелодию вместе. На сложном уровне ноты нужно узнавать на слух.
+
+Котельную можно пройти вдвоём на любом уровне. У каждого два вентиля с одной стороны. Как только появятся стрелки, сбросьте пар один раз и идите ко второму вентилю. На весах следите за стрелкой и временем удержания равновесия.
+
+Во дворе снеговика освободите руки, посмотрите на снег под ногами и нажмите **E**. У вокзальной лавки тоже лежит снег. К прилавку и платформе ведут утоптанные дорожки.
+
+В двадцати комнатах играет новая музыка. В колокольне между нотами тихо, а у ночного экспресса осталась своя мелодия.
+
+### English
+
+In the belfry, watch the beat, check your bell numbers and wait for **Repeat**. On Hard, identify the notes by ear.
+Two players can clear the boiler at every level. Take one side each, vent once at the arrows and switch valves.
+On the scales, watch the pointer and hold meter as the pans settle.
+
+In the Snowman yard, empty your hands, look down at the snow and press **E**. At the station, follow the packed snow paths to the shop and platform.
+Four new scores play in twenty rooms. The belfry leaves space for the melody, and the Night Express keeps its own score.
+
+## 2.33.0 · Игроки и квесты
+
+В меню **Игроки** ведущий, диджей и оператор стоят над разделителем «Гости». Гости отсортированы по очкам.
+«Потери» показывает долю пропущенных входящих пакетов движения. Прочерк означает, что данных пока нет.
+
+На телеграфе передавайте позывные тройками. На обычном уровне ошибка сохраняет готовые тройки, на сложном придётся начать заново.
+В картотеке две пары подряд ненадолго открывают подсказку в синем ящике. На зеркалах совмещайте стрелки с метками,
+затем займите подсвеченные плиты. В котельной смотрите на зелёную зону шкалы и стрелки над вентилем.
+
+### English
+
+Open **Players** for the host, DJ and operator above a Guests divider. Guests are sorted by points.
+The list shows ping and incoming movement packet loss. A dash means the client has no recent measurement.
+
+- On the telegraph, call out three signs at a time. The labels change after each group. Normal keeps completed groups after a mistake. Hard resets the code. Easy keeps the number keys.
+- Match two pairs in a row to glimpse a letter in a blue drawer. In the mirror room, line up the hands with the blue notches, then stand on the lit plates together.
+- Read the boiler's safe range on each gauge. Watch the vent cue, turning handwheels, steam and flowing greenhouse pipes. The scales and bell labels are easier to read.
+- Teams can recover when a clue reader leaves. Empty runs close, and a new deal clears departed players' team reservations while keeping their scores.
+- The bell puzzle leaves room to hear the notes. Quest sounds follow the master volume and no longer replay old actions on entry.
+- Look through the rooftop telescope for three rebuilt planets, a two-tailed comet and a fireball that breaks into glowing fragments.
+
+Hosts should update the mod, native adapter and Rust world together.
+
+## 2.32.2 · Билет на экспресс
+
+На вокзале посмотрите на кассира в зелёном мундире и нажмите **E**, чтобы купить билет за **1 монету**.
+Возьмите его с прилавка. Нажмите **1**, **2** или **3**, чтобы убрать билет в инвентарь. Та же клавиша вернёт его в руку.
+Короткое нажатие **E** с билетом в руке перенесёт вас на свободное место в экспрессе, даже на ходу.
+Если все места заняты, билет останется у вас. Компостер для загадки по-прежнему бесплатный.
+
+Кассир ставит печать в книге, у паровоза движутся поршни, качается колокол и из клапанов вырывается пар.
+При посадке вокруг вашего места на секунду загораются звёзды. Часы и механизм на крыше вокзала теперь в одном корпусе.
+
+### English
+
+At Winterglass, look at the green-uniformed clerk and press **E** to buy a ticket for **1 coin**.
+Grab it from the counter. Press **1**, **2** or **3** to store it, then press the same key to take it back out.
+Tap **E** while holding it to teleport into a free seat on the Noël Express, even while the train is moving.
+If the train is full, you keep the ticket. The puzzle press beside the clerk is still free.
+
+The clerk now stamps his ledger when you buy a ticket. The engine has working pistons, a swinging bell and steam jets.
+Inside the coaches, stars light up around your seat as you arrive. The station clock and its gears share one compact housing.
+
+## 2.32.1 · Снежки, фотобудка и крыша вокзала
+
+Возьмите снежок любого размера и нажмите или зажмите **E**. При первом ударе он рассыплется.
+Можно и самому врезаться в снежок на бегу с **Sprint + Q**. В обоих случаях останется только снежная пыль.
+Чтобы катать ком или собрать снеговика, отпустите его без броска. Обновите сервер и клиент вместе.
+
+Предпросмотр в фотобудке включается при входе и остаётся на экране, даже если присесть на **Ctrl** или кувыркнуться на **Q**.
+За спиной гостей идёт снег, мерцают звёзды и переливается северное сияние. Огоньки на шторах отсчитывают секунды до снимка.
+Часы на крыше вокзала больше не перекрывают настил.
+При входе в комнату от центра карты к фонарю в домике больше не тянется провод.
+Витражи у входа в главный зал больше не мерцают на стыке с деревянными планками.
+
+### English
+
+Tap or charge **E** while holding a snowball of any size and it bursts on first contact.
+Diving into a snowball with **Sprint + Q** also breaks it. Both leave only snow particles.
+Release the grab normally to roll snow or build a snowman. Update the server and client together.
+
+The photo booth now shows a live preview throughout the booth, including when you crouch with **Ctrl** or tumble with **Q**.
+The countdown lights follow the curtain up to the shutter. Falling snow, moving aurora and twinkling stars frame the group.
+The station clock now fits its rooftop housing and leaves the ridge walkway clear.
+Fixed the long wire that could appear between the hall and the lodge lantern after joining a room.
+The painted glass at the back of the hall now sits clear of the wooden rails so it no longer flickers.
+
+## 2.32.0 · Совместная переноска, караоке и животные
+
+Для всех изменений обновите DLL, мир на Rust и сетевой адаптер. Адрес сервера в конфиге и заработанные очки сохраняются.
+
+- **Переноска.** Один предмет, в том числе покупку из лавки, могут держать до четырёх игроков. У каждого свой луч.
+  Если другой игрок ещё держит предмет, при броске вы просто отпустите свою сторону. Перед использованием или
+  отправкой покупки в инвентарь остальные должны отпустить её.
+- **Движение.** Голова и корпус следуют за взглядом, глаза реагируют на собеседников и предметы в руках.
+  Под мебелью пробел даёт короткий прыжок, а если места совсем мало, персонаж отзывается движением головы.
+- **Поиск по усадьбе.** Ведущий может открыть «Очки» и подтвердить «Убрать всё». Предметы поиска и подсказки
+  исчезнут. Очки, число находок, рекорды и задания в комнатах сохранятся.
+- **Караоке.** Поиск по песне и исполнителю, очередь с вашим местом, замена песни без потери места,
+  отзыв заявки и оценка звёздами. Ведущий видит сцену и очередь, пока выбирает песни, загружает ноты или настраивает звук.
+- **Лисёнок и кот.** Лисёнок замечает гостей, реагирует на ласку и играет со снежком. Подойдите со свободными руками.
+  Кот меняет темп, отходит с пути бегущих гостей и задерживается рядом со спокойными посетителями.
+- **Звук.** Общая громкость игры управляет звуками карты. Салют и тихие эффекты стали громче.
+  За пределами зала у каждого источника видео и диджея теперь единое воспроизведение для прямого звука и отражений.
+- **Снежки.** При повторном использовании снежок ждёт новых координат. Старые модели убираются при смене состояния комнаты.
+
+### English
+
+Update the client DLL, Rust world and native adapter together to enable the complete set of changes.
+Your existing server address and scores are preserved.
+
+- **Shared carrying.** Up to four players can hold a prop together, including shop items. Each hand has its own
+  beam and grip point. Releasing or trying to throw while someone else holds on releases your hand. Wait until
+  you are the only holder before storing or using a shop item.
+- **Player movement.** Heads and torsos follow the view. Eyes track held objects and nearby speakers. Space
+  while crawling gives a small hop if there is clearance and a visible reaction even under a low ceiling.
+- **Estate hunt.** On the host desk, open Points and confirm Clear all to remove the current or finished
+  hunt and its hints. Points, finds, records and puzzle rooms are preserved.
+- **Karaoke.** Guests can search by song or artist, see their place, change songs without losing it,
+  withdraw and vote with the star buttons. Hosts can manage songs, UltraStar notes, sound and results while
+  the stage and queue stay visible. Uploads continue after the desk closes in the same room.
+- **Animals.** The fox notices nearby visitors and reacts to petting. Approach with free hands to play
+  with a snowball. The cat varies its visits, sticks around for quiet company and dodges approaching runners.
+- **Audio.** Map effects, music and voices follow the game mixer. Fireworks carry farther, quiet cues are
+  louder, and the outdoor DJ and video feeds now use a single playback clock per source.
+- **Snow.** Reused snowballs wait for their new position. The client removes old meshes when room state changes.
+
 ## 2.31.0: вход без списка комнат, история очков, эффекты караоке, следы по походке — обновиться рекомендуется
 
 **Обновиться рекомендуется** (не обязательно). Клиенты 2.30.x на сервере 2.31.0 работают, но нового не увидят: у них
@@ -460,17 +654,17 @@ On the native Event Server, Rust controls the rail-guided train; in ordinary hos
 
 ## Фотобудка / Photo booth
 
-Ищите «Фотобудку» рядом с «Зимней лавкой» у станции. Освободите руки, встаньте на красный ковёр лицом к выходу и нажмите **E**. Через три секунды будка сделает общий снимок. Пока идёт шестисекундный просмотр, нажмите **E** ещё раз, чтобы сохранить PNG в `BepInEx/config/StarlightCabaret/Photos`. Чтобы отказаться от сохранения, сойдите с ковра.
+Ищите «Фотобудку» рядом с «Зимней лавкой» у станции. Освободите руки, встаньте на красный ковёр лицом к выходу и нажмите **E**. Через три секунды будка сделает общий снимок. Пока идёт шестисекундный просмотр, нажмите **E** ещё раз, чтобы сохранить PNG в `BepInEx/config/StarlightCabaret/Photos`. Чтобы отказаться от сохранения, выйдите из будки или дождитесь конца просмотра.
 
 Когда игра предлагает отправить фото на сайт, второе нажатие **E** также сохраняет JPEG на сервере. На снимке над головой каждого гостя виден его ник. Игра учитывает высоту корон, шляп и рогов. На сайте ники появляются в тех же местах. Владелец сервера может скрыть ники или весь альбом. Любой участник может поделиться общим снимком. После сохранения можно сойти с ковра, но оставайтесь на сервере до подтверждения отправки. В одиночной игре и комнатах без серверного архива доступна только локальная копия.
 
-Look for the brass camera next to the winter market stall by the station. With empty hands, stand on the red rug facing the entrance and press **E**. The shutter fires after three seconds. Press **E** again during the six-second preview to save a 1600 × 1200 PNG in `BepInEx/config/StarlightCabaret/Photos`. Walk off the rug to discard the preview.
+Look for the brass camera next to the winter market stall by the station. With empty hands, stand on the red rug facing the entrance and press **E**. The shutter fires after three seconds. Press **E** again during the six-second preview to save a 1600 × 1200 PNG in `BepInEx/config/StarlightCabaret/Photos`. Leave the booth or wait for the live preview to return to discard an unsaved photo.
 
 When the prompt offers to share the photo, the second press also sends a full-resolution JPEG to the dedicated server. Both the local PNG and the guest album show nicknames directly over each guest’s head or hat. The server keeps the clean JPEG and the nickname positions separately so the site can respect the host’s privacy settings. The server owner can hide names or the entire album. Anyone in the group can share the portrait. After saving, you can leave the rug. Stay connected until the server confirms receipt. Offline visits and rooms without an archive save locally only. Update the native world, clients and website together.
 
 ## The Winterglass Line
 
-Follow the courtyard lanterns to the snow-covered clock tower. The ticket parlour and glassy blue icehouse have separate garden entrances. Both routes lead to Platform 03 and its working miniature steam railway.
+Follow the courtyard lanterns to the station clock. The ticket parlour and glassy blue icehouse have separate garden entrances. Both routes lead to Platform 03 and its working miniature steam railway.
 
 Use **E** at the ticket press to power the icehouse projector. Follow the beam to its first dark turn and rotate the brass mirrors until the light reaches the receiver. Another player can ring the platform bell as soon as the signal is ready. Watch the model locomotive and keep an eye on the lost luggage. The keeper left a wind-up keepsake inside. The train can make another trip once it returns.
 
@@ -767,11 +961,8 @@ and rooms, − and + to correct by hand, «Обнулить», and a switch that
 table on the stage screen for the hall (the curtain opens for it as it does
 for the operator's picture).
 
-**The station clock.** The clock tower is rebuilt: boarded shaft with corner
-posts, dentilled cornice, flared snow roof, a lit lantern stage, a spire and
-two brass lanterns on the front. It has three dials, front and both sides,
-with Roman numerals, and they show the time of your own computer; the second
-hand ticks.
+**The station clock** has three dials with Roman numerals. The hands show
+your computer’s local time, with a tick for each passing second.
 
 **The DJ.** For a player with the DJ role the microphone is sent as it is: the
 speech gate that cuts quiet passages is off and the stream is 128 kbit/s
@@ -1153,8 +1344,8 @@ doors it is heard over the whole estate as music from a building is heard: muffl
 more echo the further one goes, the slap of it off the buildings and a long dark tail. Not in the
 quest rooms. Nothing of it runs while nobody is amplified.
 
-**The station clock** is a turret sitting astride the station's ridge now, with its saddle, flashing
-and snow on the roof, instead of a block standing on the canopy that showed through it from below.
+**The station clock** sits on the courtyard slope, with its mechanism at the back.
+The snow follows the pitch of the roof and the ridge walkway stays open.
 
 **Quest levels.** The host sets the evening's level on the console between rooms: easy, normal or
 hard. Normal is the evening as it was; easy gives more time, shorter codes and tunes and forgives a

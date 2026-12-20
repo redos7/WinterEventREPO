@@ -18,7 +18,7 @@ namespace StarlightCabaret
     // The wing stands far east of the estate. Its shells only have inward faces,
     // so from outside there is nothing to see, and players only ever get there
     // by server teleport.
-    internal sealed class QuestWing : MonoBehaviour
+    internal sealed partial class QuestWing : MonoBehaviour
     {
         internal static QuestWing Instance;
         readonly List<Object> owned=new List<Object>();
@@ -47,14 +47,33 @@ namespace StarlightCabaret
             var snow=new List<(Rect area,float top)>();
             if(data["snow"] is JArray fields)foreach(var field in fields)
                 snow.Add((Rect.MinMaxRect((float)field["min"][0],(float)field["min"][1],(float)field["max"][0],(float)field["max"][1]),(float)field["top"]));
+            if(snow.Count>0)SnowYard(snow[0].area,snow[0].top);
+            // The sheet's floor continues beneath the wooden launch deck. Both boxes
+            // span the near edge of the ice and load independently of CabaretGround.Install.
+            var rinks=new List<(Rect area,float low,float high)>();
+            if(data["ice"] is JArray sheets)foreach(var sheet in sheets)
+            {
+                var outline=sheet["outline"];
+                var area=Rect.MinMaxRect(outline.Min(v=>(float)v[0]),outline.Min(v=>(float)v[1]),
+                                        outline.Max(v=>(float)v[0]),outline.Max(v=>(float)v[1]));
+                rinks.Add((area,(float)sheet["level"][0],(float)sheet["level"][1]));
+            }
             foreach(var c in data["colliders"])
             {
                 var o=new GameObject("Wing box");o.transform.SetParent(solid.transform,false);o.transform.localPosition=V(c["center"]);o.transform.localRotation=Quaternion.Euler(0,(float)c["yaw"],0);
                 var box=o.AddComponent<BoxCollider>();box.size=V(c["size"]);
                 var centre=o.transform.localPosition;
+                var middle=new Vector2(centre.x,centre.z);
+                float top=centre.y+box.size.y*.5f;
                 foreach(var field in snow)
-                    if(Mathf.Abs(centre.y+box.size.y*.5f-field.top)<.01f && field.area.Contains(new Vector2(centre.x,centre.z)))
+                    if(Mathf.Abs(top-field.top)<.01f && field.area.Contains(middle))
                         CabaretGround.Mark(box,transform,Materials.Type.Snow,snowArea:field.area);
+                foreach(var rink in rinks)
+                {
+                    if(top<rink.low || top>rink.high || box.size.x<rink.area.width-.01f || Mathf.Abs(centre.x-rink.area.center.x)>.01f)continue;
+                    if(rink.area.Contains(middle))CabaretGround.Mark(box,transform,Materials.Type.Ice);
+                    else if(Mathf.Abs(centre.z+box.size.z*.5f-rink.area.yMin)<.01f)CabaretGround.Mark(box,transform,Materials.Type.Wood);
+                }
             }
             var lamps=new GameObject("Quest wing lamps");lamps.transform.SetParent(transform,false);
             foreach(var l in data["lights"])
@@ -95,7 +114,8 @@ namespace StarlightCabaret
             {
                 var node=(JObject)nodes[(int)index];if(node["mesh"]==null)continue;
                 int mi=(int)node["mesh"];string name=(string)node["name"]??"";
-                if(file=="QuestWing.glb"&&retired.Contains(name))continue;
+                // QuestBoiler fits live gauges and handwheels to the server's four press points.
+                if(file=="QuestWing.glb"&&(retired.Contains(name)||name=="valve_stand"||name.StartsWith("valve_stand.",StringComparison.Ordinal)))continue;
                 if(!meshes.TryGetValue(mi,out var mesh)){
                     mesh=new Mesh();owned.Add(mesh);source.FillMesh(mesh,mi,false);
                     if(name=="Room.scales_fit")detail.FitRack(mesh);
@@ -122,6 +142,7 @@ namespace StarlightCabaret
                 detail.Fit(go.transform);
                 go.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=go.AddComponent<MeshRenderer>();renderer.sharedMaterial=finish;
                 bool baked=finish.name.StartsWith("Baked.",StringComparison.Ordinal);
+                if(!baked&&finish.name!="Glass")YardDressing(renderer.bounds);
                 if(!baked&&finish.name!="Glass")foreach(var zone in dim)
                 {
                     var at=go.transform.localPosition;if(at.x<zone.min.x||at.x>zone.max.x||at.z<zone.min.y||at.z>zone.max.y)continue;
@@ -131,6 +152,8 @@ namespace StarlightCabaret
                 // Inward-facing shells would let the moon through from behind: make them block it both ways.
                 renderer.shadowCastingMode=baked?ShadowCastingMode.TwoSided:finish.name=="Glass"?ShadowCastingMode.Off:ShadowCastingMode.On;
                 renderer.receiveShadows=!baked;renderer.lightProbeUsage=LightProbeUsage.Off;renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
+                if(file=="QuestWing.glb" && (name=="bell_frame" || name.StartsWith("bell_frame.",StringComparison.Ordinal)))
+                    HangBell(go.transform,renderer);
                 if(++built%6==0){longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);yield return null;mark=Time.realtimeSinceStartup;}
             }
             }

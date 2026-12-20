@@ -6,12 +6,12 @@ using Object=UnityEngine.Object;
 
 namespace StarlightCabaret
 {
-    // The counter, cards, guests' hands and lit sparkler all borrow the same four meshes.
+    // The counter, cards and guests' hands all borrow the same cached meshes.
     internal sealed class FestiveItemArt : IDisposable
     {
         // 4 is the firecracker packet (what the stall sells, kind 4 unopened), 5 a single cracker (kind 4 once opened).
-        static readonly string[] Files={"Popper","Sparkler","Confetti","Marshmallow","CrackerPack","Firecracker"};
-        internal const int CrackerPack=4,Firecracker=5;
+        static readonly string[] Files={"Popper","Sparkler","Confetti","Marshmallow","CrackerPack","Firecracker","TrainTicket"};
+        internal const int CrackerPack=4,Firecracker=5,TrainTicket=6;
         static readonly int ColorId=Shader.PropertyToID("_Color"), BaseId=Shader.PropertyToID("_BaseColor");
         readonly FestiveSurfaces surfaces;
         static readonly int BurnFront=Shader.PropertyToID("_BurnFront"), BurnLit=Shader.PropertyToID("_BurnLit");
@@ -32,6 +32,17 @@ namespace StarlightCabaret
 
         void Load(int kind)
         {
+            if(kind==TrainTicket)
+            {
+                var card=TrainTicketArt.Card();
+                assets.Add(card);
+                var print=surfaces.Map("train_ticket",false);
+                print.wrapMode=TextureWrapMode.Clamp;
+                var stock=surfaces.Paint("ticket",Color.white,0,.18f);
+                surfaces.Print(stock,print);
+                finishes[kind]=new[]{stock};meshes[kind]=card;
+                return;
+            }
             var source=new StaticGltf("StageProps.Festive"+Files[kind]+".glb");
             var mesh=new Mesh();assets.Add(mesh);
             source.FillMesh(mesh,0,false);
@@ -127,7 +138,7 @@ namespace StarlightCabaret
             var source=voices[voice];
             if(!source)
             {
-                source=new GameObject("Marshmallow foley").AddComponent<AudioSource>();
+                source=new GameObject("Marshmallow foley").AddMapSound();
                 source.transform.SetParent(owner,false);source.playOnAwake=false;ConfigureSound(source);
                 voices[voice]=source;
             }
@@ -144,7 +155,6 @@ namespace StarlightCabaret
         {
             source.spatialBlend=1;source.minDistance=1;source.maxDistance=12;
             source.rolloffMode=AudioRolloffMode.Linear;source.dopplerLevel=0;source.priority=180;
-            if(AudioManager.instance)source.outputAudioMixerGroup=AudioManager.instance.SoundMasterGroup;
         }
 
         public void Dispose(){foreach(var o in assets)if(o)Object.Destroy(o);assets.Clear();}

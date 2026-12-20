@@ -180,9 +180,8 @@ namespace StarlightCabaret
             if (chink != null) chink.Play(mine && PlayerController.instance ? PlayerController.instance.transform.position + Vector3.up : middle);
             else if (ding)
             {
-                var voice = new GameObject("Map coin chime").AddComponent<AudioSource>(); voice.transform.SetParent(transform, true); voice.transform.position = middle;
+                var voice = new GameObject("Map coin chime").AddMapSound(); voice.transform.SetParent(transform, true); voice.transform.position = middle;
                 voice.clip = ding; voice.spatialBlend = mine ? .3f : 1; voice.minDistance = 2; voice.maxDistance = 25; voice.rolloffMode = AudioRolloffMode.Linear; voice.volume = .7f;
-                var mixed = PlayerAvatar.instance ? PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true) : null; if (mixed) voice.outputAudioMixerGroup = mixed.outputAudioMixerGroup;
                 voice.Play(); Destroy(voice.gameObject, ding.length + .2f);
             }
             if (mine) SemiFunc.UIFocusText(L.T("Монета! +1 в кошелёк"), Color.white, new Color(1f, .85f, .3f), 3f);

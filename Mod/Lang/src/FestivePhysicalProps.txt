@@ -84,3 +84,21 @@
 > The slot's contents changed
 = румяный
 > toasty
+= Сначала остальные должны отпустить предмет
+> Everyone else needs to let go first
+= Держите вместе · для использования нужен один игрок
+> Holding together · Others must let go before use
+= Билет на поезд
+> Train ticket
+=   Использовать билет и сесть в поезд
+>   Use ticket to board the train
+= Билет можно использовать после выхода из комнаты задания
+> Use your ticket after leaving the quest room
+= Все места заняты. Билет остался у вас
+> The train is full. You still have your ticket
+=    Купить билет на поезд   •   1 монета
+>    Buy a train ticket   •   1 coin
+= Посмотрите на кассира   •   Билет на поезд за 1 монету
+> Look at the clerk   •   Train ticket for 1 coin
+=    •   Билеты на поезд у кассира
+>    •   Look at the clerk for train tickets

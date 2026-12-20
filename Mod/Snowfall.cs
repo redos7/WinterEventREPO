@@ -90,22 +90,33 @@ namespace StarlightCabaret
             flakeRenderer.lightProbeUsage = LightProbeUsage.Off; flakeRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off; flakeRenderer.enabled = false;
         }
 
+        IEnumerable<(Transform part, Mesh mesh)> TopMeshes()
+        {
+            foreach (var filter in GetComponentsInChildren<MeshFilter>(true))
+                if (filter) yield return (filter.transform, filter.sharedMesh);
+            // In particular the Owl Post gable and the covered boiler stairs.
+            // The packed visuals have no CPU copy, and these are not box roofs.
+            var places = GetComponent<Places>();
+            if (places)
+                foreach (var cover in places.WeatherCover)
+                    if (cover) yield return (cover.transform, cover.sharedMesh);
+        }
+
         // The tops of everything, drawn from the venue's own meshes eight milliseconds a frame.
         IEnumerator Plan()
         {
             yield return null;
             var plan = new float[Wide * Deep]; for (int i = 0; i < plan.Length; i++) plan[i] = Open;
             var toVenue = transform.worldToLocalMatrix; int done = 0, triangles = 0; float slice = Time.realtimeSinceStartup, began = slice;
-            foreach (var filter in GetComponentsInChildren<MeshFilter>(true))
+            foreach (var (part, source) in TopMeshes())
             {
-                if (!filter) continue;
-                var source = filter.sharedMesh; if (!source || !source.isReadable) continue;
-                string name = filter.name; if (name == "Snowfall" || name == "Festive glow" || name == "Moon shafts") continue;
+                if (!source || !source.isReadable) continue;
+                string name = part.name; if (name == "Snowfall" || name == "Festive glow" || name == "Moon shafts") continue;
                 // The sky is not a roof.
-                bool sky = false; for (var up = filter.transform; up && up != transform; up = up.parent) if (Array.IndexOf(SkyLayers, up.name) >= 0) { sky = true; break; }
+                bool sky = false; for (var up = part; up && up != transform; up = up.parent) if (Array.IndexOf(SkyLayers, up.name) >= 0) { sky = true; break; }
                 if (sky) continue;
                 // The quest wing is another place altogether (and has no sky).
-                var matrix = toVenue * filter.transform.localToWorldMatrix; var probe = matrix.MultiplyPoint3x4(source.bounds.center);
+                var matrix = toVenue * part.localToWorldMatrix; var probe = matrix.MultiplyPoint3x4(source.bounds.center);
                 if (probe.x < MinX - 30 || probe.x > MinX + Wide * Cell + 30 || probe.z < MinZ - 30 || probe.z > MinZ + Deep * Cell + 30) continue;
                 var points = source.vertices; var local = new Vector3[points.Length]; for (int i = 0; i < points.Length; i++) local[i] = matrix.MultiplyPoint3x4(points[i]);
                 for (int sub = 0; sub < source.subMeshCount; sub++)

@@ -62,7 +62,7 @@ namespace StarlightCabaret
                 int a = indices[i], b = indices[i + 1], c = indices[i + 2];
                 var center = (points[a] + points[b] + points[c]) / 3;
                 if (center.y > 4.05f) continue;
-                bool foyer = center.z < -7.4f;
+                bool foyer = center.z < -7.35f;
                 bool lateral = Mathf.Abs(center.x) > 7.4f;
                 var faces = foyer ? back : sides;
                 Vector3 normal = Vector3.Cross(points[b] - points[a], points[c] - points[a]);
@@ -77,6 +77,12 @@ namespace StarlightCabaret
                         : new Vector2(lateral ? 6 + p.z / 1.23f : 5.5f + p.x / 1.35f, (p.y - .90f) / 3.15f);
                 }
             }
+            // In the shipped GLB the two landscape panes share z = -7.405
+            // with the chestnut rails of the south wing. Seat them halfway
+            // between those rails and the inner oak stiles at -7.35. Do this
+            // after splitting the triangles, since the panes share vertices.
+            foreach (int index in back) points[index].z = -7.3775f;
+            mesh.vertices = points;
             mesh.uv = uv;
             mesh.subMeshCount = 2;
             mesh.SetTriangles(back, 0);

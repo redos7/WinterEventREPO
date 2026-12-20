@@ -1,7 +1,5 @@
 """Launch disposable Windows Unity players against a private Photon room on macOS."""
 import json
-import os
-from pathlib import Path
 import subprocess
 import sys
 import time
@@ -9,23 +7,18 @@ import time
 from fixture import ROOT, digest, host, stop, wait
 from links import links
 
-wine = Path.home() / "Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin/wine"
+if not (ROOT / "paired.py").is_file():
+    sys.path.insert(0, str(ROOT.parent / "multiplayer"))
+from paired import check_running, compare, events, finish, launch, stop_all
 
 
 def player(pair, role, mode, stall):
-    directory = pair / role
-    args = [
-        wine, "--bottle", "Steam", "--wait", directory / "REPO.exe", "-batchmode",
-        "-force-d3d11", "-nologin", "-noaudio", "-logFile", "check.log",
-        "-spillActor", role, "-spillPort", "38930",
-    ]
+    args = ["-spillActor", role, "-spillPort", "38930"]
     if mode != "direct":
         args += ["-spillGamePort", "38942" if role == "A" else "38952"]
     if role == "B":
         args += ["-spillStallMs", str(stall)]
-    with (pair / (role + ".out")).open("w") as output:
-        return subprocess.Popen(args, cwd=directory, env=dict(os.environ, WINEDLLOVERRIDES="winhttp=n,b"),
-                                stdout=output, stderr=subprocess.STDOUT)
+    return launch(pair, role, args)
 
 
 def pairing(name, mode, stall, variant, extra=0, warmup=17):
@@ -56,14 +49,8 @@ def pairing(name, mode, stall, variant, extra=0, warmup=17):
     guests = None
     print("START", name, mode, stall, extra, flush=True)
 
-    def event(role):
-        path = pair / role / "events.txt"
-        return path.read_text(errors="replace") if path.exists() else ""
-
     def check():
-        for role in "AB":
-            if " ERROR " in event(role):
-                raise RuntimeError(role + " " + event(role)[-1100:])
+        check_running(pair, processes)
         if guests and guests.poll() is not None:
             raise RuntimeError((pair / "crowd.log").read_text()[-600:])
 
@@ -71,13 +58,13 @@ def pairing(name, mode, stall, variant, extra=0, warmup=17):
         try:
             for role in "AB":
                 processes.append(player(pair, role, mode, stall))
-                wait(lambda: check() or " READY " in event(role), [*processes, *servers], 66, role + " room join")
-                print("READY", role, event(role).splitlines()[-1], flush=True)
+                wait(lambda: check() or " READY " in events(pair, role), servers, 66, role + " room join")
+                print("READY", role, events(pair, role).splitlines()[-1], flush=True)
             if extra:
                 with (pair / "crowd.log").open("w") as output:
                     guests = subprocess.Popen(["dotnet", crowd, str(extra)], cwd=pair, stdout=output,
                                               stderr=subprocess.STDOUT)
-                wait(lambda: check() or (pair / "crowd-ready").exists(), [*processes, *servers], 32, "guest joins")
+                wait(lambda: check() or (pair / "crowd-ready").exists(), servers, 32, "guest joins")
                 print("READY", extra, "guests", flush=True)
             until = time.monotonic() + warmup
             while time.monotonic() < until:
@@ -87,29 +74,27 @@ def pairing(name, mode, stall, variant, extra=0, warmup=17):
                 (pair / role / "go").touch()
             print("GO", name, flush=True)
             wait(lambda: check() or all((pair / role / "complete").exists() for role in "AB"),
-                 [*processes, *servers], 30, "six confirmed spills")
+                 servers, 30, "six confirmed spills")
             time.sleep(.3)
-        finally:
+            check()
             if guests:
                 (pair / "crowd-stop").touch()
-                try:
-                    guests.wait(5)
-                except subprocess.TimeoutExpired:
+                if guests.wait(5):
+                    raise RuntimeError((pair / "crowd.log").read_text()[-600:])
+            finish(pair, processes)
+        finally:
+            try:
+                if guests:
                     stop(guests)
-            for role in "AB":
-                (pair / role / "stop").touch()
-            for p in processes:
-                try:
-                    p.wait(25)
-                except subprocess.TimeoutExpired:
-                    stop(p)
+            finally:
+                stop_all(processes)
 
-    comparison = subprocess.run([sys.executable, ROOT / "compare.py", "--expect-stall-ms", str(stall)],
-                                cwd=pair, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    (pair / "results.txt").write_text(comparison.stdout)
-    print(name, comparison.stdout, flush=True)
+    comparison = compare(pair, stall)
     verified = subprocess.run([sys.executable, ROOT / "verify.py", pair])
-    return comparison.returncode or verified.returncode or (guests.returncode if guests else 0)
+    status = comparison or verified.returncode
+    if not status:
+        (pair / "DONE").write_text("PASS\n")
+    return status
 
 
 if __name__ == "__main__":

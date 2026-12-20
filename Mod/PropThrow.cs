@@ -147,6 +147,13 @@ namespace StarlightCabaret
         // ---- the throw
         void Throw(float strength)
         {
+            // A throw while sharing just lets go of my end. Do not predict a flight or
+            // play a launch cue while another player's beam is still attached.
+            if (NativeProps.Shared(NativeProps.InHand))
+            {
+                if (PhysGrabber.instance && PhysGrabber.instance.grabbed) PhysGrabber.instance.ReleaseObject(-1, .3f);
+                return;
+            }
             LastStrength = strength; Throws++;
             float yaw=NativeCabaretClient.InputYaw,pitch=NativeCabaretClient.InputPitch;
             NativeCabaretClient.ThrowProp(strength,NativeProps.InHand,yaw,pitch);
@@ -163,6 +170,7 @@ namespace StarlightCabaret
                 // (props.rs throw_velocity: the run on top no faster than the arm could send that thing at full strength.)
                 NativeProps.Thrown(way * pace + Vector3.ClampMagnitude(NativeCabaretClient.OwnVelocity, Mathf.Min(5f, arm)));
             }
+            else NativeProps.Thrown(Vector3.zero); // The hand may still be resuming after a shared carry.
             var grabber = PhysGrabber.instance; Vector3 from = grabber ? grabber.physGrabPointPullerPosition : Vector3.zero;
             if (grabber && grabber.grabbed)
             {
@@ -181,10 +189,9 @@ namespace StarlightCabaret
             try
             {
                 if (!whoosh) whoosh = EventFoley.Effect("swish");
-                var voice = new GameObject("Throw swish").AddComponent<AudioSource>(); voice.transform.SetParent(transform, true); voice.transform.position = at;
+                var voice = new GameObject("Throw swish").AddMapSound(); voice.transform.SetParent(transform, true); voice.transform.position = at;
                 voice.clip = whoosh; voice.spatialBlend = .6f; voice.minDistance = 1.5f; voice.maxDistance = 14; voice.rolloffMode = AudioRolloffMode.Linear;
                 voice.volume = .18f + .4f * strength; voice.pitch = .85f + .45f * strength;
-                var mixed = PlayerAvatar.instance ? PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true) : null; if (mixed) voice.outputAudioMixerGroup = mixed.outputAudioMixerGroup;
                 voice.Play(); Destroy(voice.gameObject, whoosh.length + .2f);
             }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Throw swish: " + e.GetType().Name + " " + e.Message); }
