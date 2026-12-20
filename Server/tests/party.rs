@@ -238,6 +238,86 @@ fn a_reused_actor_number_cannot_inherit_the_star_or_signup() {
 }
 
 #[test]
+fn signup_needs_a_host_but_can_survive_a_handoff() {
+    let mut r = room(4);
+    ask(&mut r, HOST, json!({"do":"party_open","mode":"tag","seconds":30})).unwrap();
+    ask(&mut r, 1, json!({"do":"party_join","join":true})).unwrap();
+    r.set_role(4, StageRole::Host).unwrap();
+    r.set_role(HOST, StageRole::Guest).unwrap();
+    r.step();
+    assert_eq!(game(&r)["players"], json!([1]));
+    r.set_role(4, StageRole::Guest).unwrap();
+    r.step();
+    assert!(game(&r).is_null());
+}
+
+#[test]
+fn departed_players_do_not_leave_result_badges_on_reused_connections() {
+    let mut r = room(4);
+    ask(&mut r, HOST, json!({"do":"party_open","mode":"tag","seconds":30})).unwrap();
+    ask(&mut r, HOST, json!({"do":"party_start","actors":[1,2,3,4]})).unwrap();
+    next_phase(&mut r);
+    next_phase(&mut r);
+    let intermission = game(&r);
+    assert_eq!(intermission["phase"], "break");
+    let loser = intermission["loser"].as_i64().unwrap() as i32;
+    let winner = intermission["winners"][0].as_i64().unwrap() as i32;
+    for actor in [loser, winner] {
+        r.leave(actor).unwrap();
+        r.join(actor, format!("new{actor}")).unwrap();
+    }
+    let state = game(&r);
+    assert_eq!(state["loser"], 0);
+    assert_eq!(state["winners"], state["players"]);
+    assert_eq!(state["players"].as_array().unwrap().len(), 2);
+    for _ in 0..4 {
+        next_phase(&mut r);
+    }
+    let result = game(&r);
+    assert_eq!(result["phase"], "over");
+    let champion = result["winners"][0].as_i64().unwrap() as i32;
+    r.leave(champion).unwrap();
+    r.join(champion, "new_champion".into()).unwrap();
+    let updated = game(&r);
+    assert_eq!(updated["phase"], "over");
+    for field in ["players", "chasers", "winners"] {
+        assert!(!updated[field].as_array().unwrap().contains(&json!(champion)));
+    }
+    assert_ne!(updated["loser"], champion);
+}
+
+#[test]
+fn a_reused_connection_does_not_take_a_departed_teammates_party_points() {
+    let mut r = room(3);
+    let (_, winner, _) = trio(&mut r, "tag");
+    ask(&mut r, HOST, json!({"do":"assign","actor":winner,"team":2})).unwrap();
+    next_phase(&mut r);
+    next_phase(&mut r);
+    ask(&mut r, HOST, json!({"do":"party_stop"})).unwrap();
+    r.leave(winner).unwrap();
+    r.join(winner, "newcomer".into()).unwrap();
+
+    let points = |r: &Room, name: &str| {
+        let state = r.snapshot();
+        let scores = state["quest"]["scores"].as_array().unwrap();
+        let score = scores.iter().find(|s| s["name"] == name).unwrap();
+        (score["points"].as_i64().unwrap(), score["here"].as_bool().unwrap())
+    };
+    let guest = format!("guest{winner}");
+    assert_eq!(points(&r, "newcomer"), (0, true));
+    assert_eq!(points(&r, &guest), (2, false));
+    let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+    let mut restored = Room::restore(r.saved(), map, 72).unwrap();
+    for world in [&mut r, &mut restored] {
+        world.join(11, guest.clone()).unwrap();
+        assert_eq!(points(world, &guest), (2, true));
+        assert_eq!(world.snapshot()["quest"]["teams"][0]["members"], json!([11]));
+        assert!(game(world).is_null());
+    }
+    assert_eq!(r.snapshot()["ledger"]["tail"].as_array().unwrap().len(), 2);
+}
+
+#[test]
 fn thirty_players_can_start_without_an_automatic_freeze_or_a_boundary_escape() {
     let mut r = room(30);
     let actors: Vec<_> = (1..=30).collect();
@@ -255,4 +335,23 @@ fn thirty_players_can_start_without_an_automatic_freeze_or_a_boundary_escape() {
     assert!(pos(&r, 1)[0] <= 13.);
     assert!((pos(&r, HOST)[0] - spectator[0]).abs() < 0.01);
     assert!(pos(&r, HOST)[2] > -100.);
+}
+
+#[test]
+fn quick_turn_catches_use_the_camera_even_while_the_motor_replays_older_steps() {
+    let mut r = room(3);
+    let (seeker, a, b) = trio(&mut r, "hide");
+    next_phase(&mut r);
+    r.set_down(seeker, [0., 1.2, -71.]);
+    r.set_down(a, [2., 1.2, -71.]);
+    r.set_down(b, [-2., 1.2, -71.]);
+    // The movement queue is still facing left. The latest camera sample faces right.
+    let input = serde_json::from_value(json!({
+        "seq": 1, "direction": [0,0], "yaw": 90,
+        "cmds": {"first": 1, "runs": [[0,0,-90,0,0,3], [0,0,90,0,0,1]]}
+    })).unwrap();
+    r.input(seeker, input).unwrap();
+    r.step();
+    assert_eq!(ask(&mut r, seeker, json!({"do":"party_catch","target":b})).unwrap_err(), "party_miss");
+    ask(&mut r, seeker, json!({"do":"party_catch","target":a})).unwrap();
 }

@@ -259,7 +259,7 @@ impl Party {
     // are viable. If the last chaser left, draw a new one among free runners.
     pub(crate) fn leave(&mut self, actor: i32) {
         // A new connection can reuse an actor number before the next movement tick.
-        if self.running() {
+        if self.phase != Phase::Idle {
             self.prune(|a| a != actor);
         }
     }
@@ -276,11 +276,23 @@ impl Party {
         let here = |a: &i32| self.players.contains(a);
         self.chasers.retain(here);
         self.starters.retain(here);
+        self.winners.retain(here);
+        // Intermission and final cards resolve names from the current connections.
+        // Keep the last round in its slot, even when the loser has disconnected.
+        if let Some(loser) = self.losses.last_mut().filter(|id| !here(id)) {
+            *loser = 0;
+        }
         self.frozen.retain(|a, _| here(a));
         self.immune.retain(|a, _| here(a));
         if !here(&self.target) {
             self.target = 0;
             self.event = 0;
+        }
+        if self.phase == Phase::Over {
+            if self.players.is_empty() {
+                self.stop();
+            }
+            return true;
         }
         let free: Vec<_> = self
             .players
