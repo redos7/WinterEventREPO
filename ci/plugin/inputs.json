@@ -570,8 +570,8 @@
   "Mod/QuestBoiler.cs": "210885e1eacfffca2e5886528cbaff533d8aace23232aa8baf5caefa3ac8db05",
   "Mod/QuestConsole.cs": "aabf686ce57555162ff49a1bde4d8f07d1413ddaf1a11e6876153c774ae59aa3",
   "Mod/QuestCurling.cs": "09b3630eaa6daa8c5fa38a17ad1012a4f5f3776b20ef61c811ef58fda8abcdc7",
-  "Mod/QuestFloor.cs": "7b19d4c8d2ea8911d9639d3d7be310670210e946da599f0bcc52bd4e2a2aaa0d",
-  "Mod/QuestFloorSync.cs": "21ba79d35a27eb101ab0e6bbddb223ac192c258f0fc552d63b7919d7e730727a",
+  "Mod/QuestFloor.cs": "8d0a35628725f19cc1d1754a0f09e1e12ede45fe4657673f5977757a97493f2e",
+  "Mod/QuestFloorSync.cs": "37e9ce3d7ef075202fa31c4673c15f309a966c90785fe8ad76e2720fa7227321",
   "Mod/QuestGreenhouse.cs": "ccdb9938ed65c5e055ae33117f7f5ae408523cfd036b66341397b2684d5f3154",
   "Mod/QuestGuidance.cs": "034f71b6811f8612ce7f04e048568f856de1d2ddd0d16b8e575c66f207b703f3",
   "Mod/QuestInlays.cs": "9291345295760f270e12ccf03b0885978fa63cf501cb335d1449cda7e3c8932d",
@@ -737,5 +737,5 @@
   "Players/Christmas/VinylDJ.glb": "7fb54bdffe3e7934a6bfca82d4728316427afbfc24cd581efd2f64fcc81b2fca",
   "Players/Christmas/Yelena.glb": "54494302892fdf4da6ea80f987a2fc27ba0433e137bdf890171a2ef28062c9fc",
   "Server/data/snow_roofs.json": "abb7b395bbb281e1266f5c89b0415d5088e8c028d1040ddf8cc3b2555ef7c81f",
-  "ci/plugin/StarlightCabaret.dll": "10462d52abe7086491a3bf9aa900815cc3f193f3395bb370c57be721cd661d90"
+  "ci/plugin/StarlightCabaret.dll": "81a8b45761414233427522509fd222a4a26e50bedd051b4bdd2c4fa7ffbd80d2"
 }
