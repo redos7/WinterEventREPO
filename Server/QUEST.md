@@ -74,7 +74,7 @@ back when a run starts) and `puzzle`:
 | `deliver` | the named prop rests in the zone; with `all_hands` it weighs 2.6 kg per member in the room, too much for fewer hands (a member sent home or dropped takes their share along) |
 | `sort` | every prop of each kind rests, released, in the bin drawn for that kind |
 | `reach` | the button is pressed (it is placed where only a built stair of crates reaches) |
-| `floor` | every walker in the room (every second member; the others start on the gallery and guide) stands in the goal zone; a tile off the drawn path sends that player back, jumping over it included, and so does going round the grid beside it; with no walker left the run ends as skipped; clients light the path for someone on the gallery |
+| `floor` | All walkers reach the goal, then swap roles with the gallery guides and cross a new route. A wrong step, jumping over an unsafe tile or going around the grid resets all walkers on a new path. Only players who stepped off the route incur a mistake. If no walkers remain, the room is skipped. |
 | `boiler` | every valve's pressure stays inside 35–65 for fifteen seconds; pressure rises by itself, a press vents, a gauge that reaches 100 blows back to 50 and counts a mistake |
 | `memory` | all pairs are found; two open drawers that differ close again and count a mistake |
 | `mirrors` | the beam reaches the receiver while the floor plates are stood on (one a person in the room, up to all); each press turns that mirror and the next one a quarter |
@@ -88,6 +88,14 @@ back when a run starts) and `puzzle`:
 | `cellar` | the marks whose signs are on the board are pressed in order; clients only draw a mark near the room's one `lantern` prop |
 | `simon` | the tune the bells play is rung back; it grows by a note for `rounds` rounds, a wrong bell replays the same tune, nobody rings while the bells play |
 | `voyage` | the team, seated on the express for one lap, presses the signs hanging over the line in the order it passes them, before the train is home again |
+
+### Creaky Floor
+
+On Hard, a new route starts the lamp at the entrance, including after a mistake.
+The clock and penalties carry over. During a blackout, `state.lamp` stays at the
+end of its sweep and `state.lamp_rows` drops from 2 to 0. Hide the lamp and all
+chalk until it lights again. The safe tiles stay the same and walkers can keep
+moving. On Easy and Normal, `state.lamp` stays at −1 for the full path.
 
 ## Levels
 
@@ -103,7 +111,7 @@ authored, draw for draw. Easy and hard change each puzzle through its own parame
 | `scale` | a weight fewer in the target | a weight more |
 | `deliver` `all_hands` | 2.3 kg a member (still too heavy for one fewer, up to four) | 2.75 kg a member: barely off the floor |
 | `sort` | | a prop set down where another kind belongs is a mistake and goes back; the bins carry numbers only and the board the catalogue |
-| `floor` | at most one tile aside a row | aside in every row, as far as the floor goes |
+| `floor` | at most one tile sideways per row, full path visible to guides | On the 7 × 12 floor, even the shortest route requires at least 6 sideways steps on crossing one and 8 after swapping. The lamp reveals two rows and moves one row every 0.75 s. On crossing two it goes dark for 2 s at each end before reversing. |
 | `boiler` | band 30–70, held 10 s, gauges climb 2–5/s | band 40–60, held 20 s, 3–8/s |
 | `memory` | two pairs fewer (the last drawers are out of play, `-2`); a mismatch shows 3 s | a mismatch shows 0.75 s (1.5 at normal) |
 | `mirrors` | putting them right one after another always works | the last mirror always needs the parity trick (two quarters off) |

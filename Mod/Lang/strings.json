@@ -5352,6 +5352,10 @@
    "ru": " · несите фонарь к меткам",
    "en": " · carry the lantern to the marks"
   },
+  "questguidance2.afb5a25f": {
+   "ru": "Лампа погасла · путь не изменился",
+   "en": "Lamp out · the route is unchanged"
+  },
   "questguidance2.bb083c86": {
    "ru": "Нажимайте по диктовке",
    "en": "Press as they call it"
@@ -5979,6 +5983,10 @@
   "questrooms2.54600517": {
    "ru": "\nПопадает каждый раз другой",
    "en": "\nA different person hits every time"
+  },
+  "questrooms2.5c680f36": {
+   "ru": "\nНа каждом развороте лампа гаснет на 2 с",
+   "en": "\nThe lamp goes out for 2 s at each end"
   },
   "questrooms2.65b88fd3": {
    "ru": "Несите вместе · держат ",

@@ -475,7 +475,7 @@
   "Mod/KaraokeUi.cs": "3c5338f390b5749a0c83d7ea00d114490e7fc78849f8b30ed07ee52b47fe3744",
   "Mod/KaraokeVoice.cs": "c055ba26edddc8eeda2915867043a42775bdb338133f16fc42a9aed2451879b4",
   "Mod/KitNodes.cs": "d94e161d883502ae61de94891734566f892cae331d47063639a6e4baaa4aaa21",
-  "Mod/Lang/strings.json": "7443ca8b32c78ac8cf3e1c59b489148dce7a5bb7ce46d4db572ac3a3e7186795",
+  "Mod/Lang/strings.json": "d143454bb1940b8b8307738b23c46d03653adffe74741f4ce563a56babd09e19",
   "Mod/LetteringFx.cs": "965c754d4f3f4c4f3088621c241d92f60adb5b6499abbd6df4e9cb8fddd86590",
   "Mod/LetteringShaders/build.json": "0b447159ace8ddbdd464463c8b7c0d15d9ec76d3323024b85945ba10b1f2973c",
   "Mod/LetteringShaders/starlight-lettering-d3d11": "486d591e917ecc5e88fed586b098dfb409ea56b122efd70d744fa48299c74639",
@@ -542,8 +542,8 @@
   "Mod/Quest/wing.json": "8af01b160388af2a4b8d0f52aad5cec9d2b77d180651c8b421007fde0e720ad7",
   "Mod/QuestConsole.cs": "4787511c25d48cf2b929070098cf7fcf7cab965f83d069cb6488e982e9489704",
   "Mod/QuestCurling.cs": "713cf3071bcca66e9b1db9f0ed55ad1cf45e00058c4b6832bb859825c91d3a7c",
-  "Mod/QuestFloor.cs": "d261d76d3017571c01bfb38c29e33aca695263fa614b9d4c2c3578305b0b37e8",
-  "Mod/QuestGuidance.cs": "210cfd47420cb2f24aeff44d490a89a3e487abe9c4d3882e470e48d06de757f0",
+  "Mod/QuestFloor.cs": "a528b36faae0b98b9a4fd74ba11481d87231b1621c5580495ff6c37c0e58d112",
+  "Mod/QuestGuidance.cs": "33897b67147019f643dd82194b86b781e8a6648744fc1f6aa7968b82af205e39",
   "Mod/QuestInlays.cs": "9291345295760f270e12ccf03b0885978fa63cf501cb335d1449cda7e3c8932d",
   "Mod/QuestKeeper.cs": "fb779e0124f50365e8d6eb8518d3756b657c32083fc5718521d577d04261d9aa",
   "Mod/QuestKit.cs": "b7479d494f37fbfefb072637a932a66b4a72f18961688886771e0b0961c837cf",
@@ -552,7 +552,7 @@
   "Mod/QuestPhoto.cs": "7b90ced08dc3858e49029b4008770fbacbb9cc804cfc688a207b4e9e53f2c947",
   "Mod/QuestRail.cs": "09a3db59b6fc6f84447cb0034c88576d346efa06a5fd232226eced21c8207deb",
   "Mod/QuestReplaceKit.cs": "d1e0e1553e430b7740df6c407eeb507903d1c4e24bd4a020aa30935a5504619a",
-  "Mod/QuestRooms.cs": "8045d47126facc93ac12b25c7fa7aa00e6f7cb65ef6d4971407168761d1ebd79",
+  "Mod/QuestRooms.cs": "376ae20f52049a4203a4af4171f3602d6111f10f5b2b3fd967f546a0c3eced2e",
   "Mod/QuestSafe.cs": "ef04104a3fa3a398673659c135329555295c771ea40f81fcf98d5b0c184161e7",
   "Mod/QuestScales.cs": "4357cdf8e5ed7e31ec2c1b049e25850e17a05204c53bd06a597bd815548f8748",
   "Mod/QuestSnowman.cs": "47fae374edcc7b9186c827ddf17f33d4208b536a0e0a0c4755659cf8474c5d02",
@@ -694,5 +694,5 @@
   "Players/Christmas/VinylDJ.glb": "7fb54bdffe3e7934a6bfca82d4728316427afbfc24cd581efd2f64fcc81b2fca",
   "Players/Christmas/Yelena.glb": "54494302892fdf4da6ea80f987a2fc27ba0433e137bdf890171a2ef28062c9fc",
   "Server/data/snow_roofs.json": "abb7b395bbb281e1266f5c89b0415d5088e8c028d1040ddf8cc3b2555ef7c81f",
-  "ci/plugin/StarlightCabaret.dll": "25b81432448879953131fe9d8ee6b4591cf1150d5f2f54b583066f8b8cf2d08e"
+  "ci/plugin/StarlightCabaret.dll": "dea18269f66a6d0e360a7832f4a162c6af0df4c2b8245698ff2fc5949df76f15"
 }
