@@ -204,6 +204,19 @@ directly when its four corner rays fit within the opening. Every position
 uses ordinary world metres. Crossing changes the visitor’s collision group
 and visible geometry while preserving their position and velocity.
 
+When checking multiplayer, walk from 1.7 m south of the sill to 1.7 m
+north, pause and walk back. Repeat with an adapter that omits `doorway`
+from the compact event 186 and delay reliable event 189 by 200 ms.
+The world still sends `doorway` in full snapshots and reliable updates.
+Check the local camera as well as the host. Both should see one entry
+and one exit, with no snow visible while standing in the library.
+Walking through from the back must leave the visitor outdoors.
+
+An absent `doorway` on the full player row means the world lacks the
+library. A value of `false` means the visitor is outside and can enter.
+The base venue hash alone cannot distinguish these cases. Install the
+matching world, `Server/data/cabaret.json` and adapter on the host.
+
 Keep `MoonDoor.Local` in `Mod/PocketLibrary.cs`, the fixtures in
 `Server/export_map.py` and the packed snow in `snow_grounds.py` aligned.
 The two spruces on the approach are in `Mod/Grounds/layout.json`. Keep

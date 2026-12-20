@@ -44,6 +44,8 @@ namespace StarlightCabaret
             return Mathf.Abs((float)x - sill.x) <= EntryLimit;
         }
 
+        internal static bool Fits(float y, float half) => y - half >= -.25f && y + half <= Height;
+
         // Mirror Server/src/doorway.rs. At a crossing neither position nor
         // velocity changes. Only contact with a closed wall stops the walker.
         internal static void Step(Vector3 before, float half, ref Vector3 position, ref Vector3 velocity, ref bool inside)
@@ -51,7 +53,7 @@ namespace StarlightCabaret
             var door = CabaretPlugin.Origin + Local;
             if (!inside && !Enters(before, position, door)) return;
             var p = position - door;
-            bool open = (!inside || Mathf.Abs(p.x) <= EntryLimit) && p.y - half >= -.25f && p.y + half <= Height;
+            bool open = (!inside || Mathf.Abs(p.x) <= EntryLimit) && Fits(p.y, half);
             if (open && (!inside || p.z < 0)) { inside = !inside; return; }
             if (!inside || p.y - half < -.25f) return;
             const float side = HalfRoom - Shelf - Radius;
@@ -66,6 +68,40 @@ namespace StarlightCabaret
                     z = Slide(before.z, z, door.z + r.yMin, door.z + r.yMax);
             if (x != position.x) { position.x = x; velocity.x = 0; }
             if (z != position.z) { position.z = z; velocity.z = 0; }
+        }
+    }
+
+    // Older adapters send the doorway flag only on the reliable room channel.
+    // If motion gets there first, retain a crossing between two consecutive
+    // server poses until a room update covers that tick. Never change a pose.
+    internal struct MoonDoorHistory
+    {
+        Vector3? previous;
+        ulong crossedAt;
+        bool entered;
+
+        internal bool? Resolve(bool? motor, bool? room, ulong tick, ulong roomTick,
+            Vector3 position, bool crouched, bool walking)
+        {
+            if (motor.HasValue || !room.HasValue || !walking)
+            {
+                this = default;
+                return motor ?? room;
+            }
+            if (roomTick >= crossedAt) crossedAt = 0;
+            bool inside = crossedAt > 0 ? entered : room.Value;
+            var door = CabaretPlugin.Origin + MoonDoor.Local;
+            var p = position - door;
+            if (tick > roomTick && previous is Vector3 from && (position - from).sqrMagnitude < 4 &&
+                MoonDoor.Fits(p.y, crouched ? .5f : .85f) &&
+                (inside ? from.z >= door.z && p.z < 0 && Mathf.Abs(p.x) <= MoonDoor.EntryLimit
+                        : MoonDoor.Enters(from, position, door)))
+            {
+                crossedAt = tick;
+                entered = inside = !inside;
+            }
+            previous = position;
+            return inside;
         }
     }
 
@@ -236,6 +272,13 @@ namespace StarlightCabaret
             var eye = doorFrame.InverseTransformPoint(cam.transform.position);
             TrackVisitor(eye);
             if (!inLibrary && revealStarted >= 0) CloseVault();
+            // An old world can share the base map hash but have no library floor.
+            // Leave the view in the grove until the host has the doorway.
+            if (!NativeCabaretClient.LibraryAvailable)
+            {
+                opening.forceRenderingOff = true;
+                return;
+            }
             bool insideView = (inLibrary && (eye.z >= 0 || eye.y < -.25f)) || eyeEntered;
             doorViewer = cam;
             // When the lens itself is in the opening the display surface

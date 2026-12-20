@@ -4452,6 +4452,10 @@
    "ru": "Несовместимая физика сервера: нужен профиль PhysX 50 Гц версии 2.20 или новее. Обновите мод и сервер вместе.",
    "en": "Incompatible server physics: needs the PhysX 50 Hz profile, version 2.20 or newer. Update the mod and the server together."
   },
+  "nativecabaretclient.0e1a2a17": {
+   "ru": "Библиотека закрыта. Обновите сервер и карту.",
+   "en": "Library unavailable. The server and map need an update."
+  },
   "nativecabaretclient.143ae5c3": {
    "ru": " с)",
    "en": " s)"

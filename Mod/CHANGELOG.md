@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.5
+
+- Fixed a multiplayer issue where walking through the moon door could leave the snowfield on screen even after the server had moved the player into the library. The client now uses the room update when the network adapter leaves the doorway state out of movement updates.
+- If the host lacks the library, the door shows a server update notice. The library needs the world and map from 2.34.4 or later.
+- Исправлена ошибка в сетевой игре. При входе в Лунную библиотеку через дверь игрок мог по-прежнему видеть снежное поле. Теперь клиент учитывает данные комнаты, даже если сетевой адаптер не передаёт состояние перехода вместе с движением.
+- Если на сервере нет библиотеки, у двери появится подсказка. Для входа нужны сервер мира и карта версии 2.34.4 или новее.
+
 ## 2.34.4
 
 - Discover hidden routes around the estate and a freestanding door to the moon library. Walk down through the archive and into the 45 m abyss. Gravity turns with the path in the sideways study and the upside-down village.

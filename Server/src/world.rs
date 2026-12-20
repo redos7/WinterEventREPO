@@ -2639,8 +2639,11 @@ impl Room {
             if let Some(clock) = self.floor_clock(*actor, p) {
                 row["role"]["floor_clock"] = clock;
             }
-            // A reliable player patch must clear the flag on the return walk too.
-            row["doorway"] = json!(p.in_doorway());
+            // Only maps with an installed library can accept a crossing. For those
+            // maps send an explicit false as well so reliable patches clear on exit.
+            if self.library_door.is_some() {
+                row["doorway"] = json!(p.in_doorway());
+            }
             // A local contact is constant throughout a hold. Send it once per change,
             // including an explicit null on release for incremental player patches.
             row["grip"] = json!(p.grab.as_ref().map(|g| rounded(g.surface.to_array(), 1e3)));
