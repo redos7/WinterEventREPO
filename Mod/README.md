@@ -2,6 +2,14 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.10 · Караоке и главный зал
+
+Список песен и очередь в меню караоке теперь обновляются без ошибок, даже если у песни нет нот. Когда чашки и предметы в главном зале автоматически возвращаются на место, снег больше не разлетается и звук удара не слышен. Достаточно обновить мод.
+
+### English
+
+The karaoke song list and queue now refresh correctly even when a song has no note chart. Cups and props in the main hall now return to their places without a snowball burst or thump. Only the client needs updating.
+
 ## 2.34.9 · Имена игроков
 
 Ники видны над головами игроков, даже когда они молчат. Шрифт и тень такие же, как в R.E.P.O. У ведущего рядом с ником золотая корона, у диджея бирюзовые ноты, у оператора голубая камера. У гостей серебристые ники без значков. Ники невидимых операторов и участников пряток скрыты.

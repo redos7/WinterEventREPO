@@ -339,9 +339,14 @@ namespace StarlightCabaret
                     int n = (int?)p["n"] ?? 0; if (n <= serial || n > told || !(p["at"] is JArray w) || w.Count < 3) continue;
                     var at = new Vector3((float)w[0], (float)w[1], (float)w[2]); float size = Mathf.Clamp((float?)p["size"] ?? .2f, .08f, .7f); int kind = (int?)p["kind"] ?? 0;
                     var v = p["v"] is JArray u && u.Count >= 3 ? new Vector3((float)u[0], (float)u[1], (float)u[2]) : Vector3.zero;
-                    bool me = Caught(p["hit"] as JArray, n);
+                    // tidy.rs uses stationary, hitless puffs up to 0.4 m for cups and props returning home.
+                    // Keep hall cleanup quiet. A snowman coming apart sends a larger 0.5 m puff.
+                    var hits = p["hit"] as JArray;
+                    if (kind == 0 && size <= .4f && v == Vector3.zero && hits?.Count == 0 &&
+                        HallLightScenes.InHall(transform.InverseTransformPoint(at))) continue;
+                    bool me = Caught(hits, n);
                     // Whom it caught, as each sees it (2.25): snow on one's own screen, the others struck, the thrower's hit.
-                    if (p["hit"] is JArray caught && (caught.Count > 0 || SnowHitsPending)) SnowHits.Told(n, at, size, v, caught, (int?)p["by"] ?? 0, p["down"] as JArray);
+                    if (hits != null && (hits.Count > 0 || SnowHitsPending)) SnowHits.Told(n, at, size, v, hits, (int?)p["by"] ?? 0, p["down"] as JArray);
                     // Already shown when it was seen to break: only the snow in one's face, if it caught this player.
                     if (kind > 0 && Shown_(at, size)) { if (me) Puff(at, size, true, 0, 0); continue; }
                     if (kind > 0) BreakInto(n, at, size, Mathf.Clamp(kind, 1, 3), v, me, (int?)p["pieces"] ?? 0);

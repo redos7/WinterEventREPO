@@ -153,7 +153,8 @@ namespace StarlightCabaret
             foreach(var song in list)
             {
                 int id=(int)song["id"];
-                string title=Karaoke.Title(song),artist=(string)song["notes"]?["artist"]??"";
+                var notes=song["notes"] as JObject;
+                string title=Karaoke.Title(song),artist=(string)notes?["artist"]??"";
                 if((title+" "+artist).IndexOf(filter,StringComparison.OrdinalIgnoreCase)<0)continue;
                 bool chosen=picked==id,ready=Karaoke.Ready(song);
                 string info=ScreenConsole.SourceTag((string)song["source"])+"  ·  "+Karaoke.MediaLabel(song);
