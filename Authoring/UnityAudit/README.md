@@ -6,6 +6,7 @@ These helpers are only for disposable R.E.P.O. players. Build one probe into a f
 
 | Check | Entry point |
 | --- | --- |
+| All 23 quest rooms with four Unity players and simulated UDP delay and loss | [Quest audit](../quest/multiplayer/README.md) |
 | Grid and terrain faces | [Footprint survey](../FootprintAudit/README.md) |
 | Local relay with two players | [Spill relay](../drinks/multiplayer/README.md) |
 | Two players with a private Photon adapter | [Photon trial](../drinks/photon/README.md) |
