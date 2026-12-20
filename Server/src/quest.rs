@@ -3060,13 +3060,12 @@ impl Room {
                         // On Hard, lamp_rows is zero during the second crossing's blackouts.
                         PuzzleState::Floor { safe, arrived, fell, half, lamp } => {
                             let walkers = run.slots.iter().skip(*half as usize).step_by(2).filter(present).count();
+                            // Send the original order with the route on every difficulty. Movement can
+                            // arrive before the path, and a departure must not renumber the other slots.
                             let mut floor = json!({"safe":safe.iter().map(|s| *s as u8).collect::<Vec<_>>(),"arrived":arrived,"walkers":walkers,
-                                "fell":fell,"half":half,"lamp":lamp.first,"lamp_rows":lamp.count});
+                                "slots":run.slots,"fell":fell,"half":half,"lamp":lamp.first,"lamp_rows":lamp.count});
                             if run.level == Difficulty::Hard {
-                                // Keep the sweep clock and roles with the route, even if motion arrives first.
-                                // Slots retain absent players so a departure never changes anyone else's side.
                                 floor["lamp_started"] = Value::from(lamp.started);
-                                floor["slots"] = json!(run.slots);
                             }
                             floor
                         },

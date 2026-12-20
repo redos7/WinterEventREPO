@@ -121,23 +121,22 @@ namespace StarlightCabaret
             // fallback and the server's frozen window during the payoff.
             lampRow=(int?)state["lamp"]??-1;
             litRows=(int?)state["lamp_rows"]??3;
-            AwaitingRole=false;
-            if((string)run["level"]=="hard" && state["lamp_started"] is JValue start)
+            int half=(int?)state["half"]??0;
+            if((string)run["level"]=="hard" && state["lamp_started"] is JValue start && !(run["finale"] is JObject))
             {
-                int half=(int)state["half"];
-                if(!(run["finale"] is JObject))
-                {
-                    int hz=(int)NativeCabaretClient.TickHz;
-                    lampTick=sync.Read(NativeCabaretClient.LatestQuestTick,Time.unscaledTimeAsDouble,hz);
-                    (lampRow,litRows)=QuestFloorSync.Window(rows,half,(ulong)start,lampTick,hz);
-                }
-                if(inside && !staff && state["slots"] is JArray slots)
-                {
-                    int slot=0;
-                    while(slot<slots.Count && (int)slots[slot]!=me)slot++;
-                    AwaitingRole=QuestFloorSync.AwaitingRole(slot<slots.Count?slot:-1,half,onGallery);
-                    if(AwaitingRole)litRows=0;
-                }
+                int hz=(int)NativeCabaretClient.TickHz;
+                lampTick=sync.Read(NativeCabaretClient.LatestQuestTick,Time.unscaledTimeAsDouble,hz);
+                (lampRow,litRows)=QuestFloorSync.Window(rows,half,(ulong)start,lampTick,hz);
+            }
+
+            // Movement can precede the new path even on a fully lit floor.
+            AwaitingRole=false;
+            if(inside && !staff && state["slots"] is JArray slots)
+            {
+                int slot=0;
+                while(slot<slots.Count && (int)slots[slot]!=me)slot++;
+                AwaitingRole=QuestFloorSync.AwaitingRole(slot<slots.Count?slot:-1,half,onGallery);
+                if(AwaitingRole)litRows=0;
             }
             Mark((JArray)state["safe"],guide && !AwaitingRole);
             Lamp(lampRow,litRows);
