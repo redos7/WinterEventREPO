@@ -83,6 +83,7 @@ impl Room {
         let p=self.players.get_mut(&actor).unwrap();
         p.role=StageRoleState{kind:role,..Default::default()};
         if !costume_allowed(p.costume,role) { p.costume=1; }
+        self.party_check_host();
         self.revision+=1;Ok(())
     }
     fn role_primary(&mut self,actor:i32)->Result<()> {
