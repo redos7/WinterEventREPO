@@ -3944,22 +3944,24 @@ fn an_evening_saved_before_2_25_loads_with_its_clock() {
 }
 
 #[test]
-fn hard_floor_slots_keep_spawn_order_when_a_guest_reconnects() {
-    let mut g = at_level(4, Difficulty::Hard, "floor");
-    let initial = state_of(&g, "floor");
-    assert_eq!(initial["slots"], json!([1, 2, 3, 4]));
-    gone(&mut g, 1, "came back");
-    assert_eq!(g.snap()["quest"]["teams"][0]["members"], json!([2, 3, 4, 11]));
-    let remaining = state_of(&g, "floor");
-    assert_eq!(remaining["slots"], initial["slots"]);
-    assert_eq!(remaining["walkers"], 1);
-    assert_eq!(remaining["lamp_started"], initial["lamp_started"]);
-    play_floor_actor(&mut g, 3);
-    let swapped = state_of(&g, "floor");
-    assert_eq!(swapped["slots"], initial["slots"]);
-    assert_eq!(swapped["half"], 1);
-    assert_eq!(swapped["walkers"], 2);
-    assert!(g.at(3)[1] > 2.5 && g.at(2)[1] < 1.5 && g.at(4)[1] < 1.5);
+fn floor_slots_keep_spawn_order_when_a_guest_reconnects() {
+    for level in [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard] {
+        let mut g = at_level(4, level, "floor");
+        let initial = state_of(&g, "floor");
+        assert_eq!(initial["slots"], json!([1, 2, 3, 4]));
+        gone(&mut g, 1, "came back");
+        assert_eq!(g.snap()["quest"]["teams"][0]["members"], json!([2, 3, 4, 11]));
+        let remaining = state_of(&g, "floor");
+        assert_eq!(remaining["slots"], initial["slots"]);
+        assert_eq!(remaining["walkers"], 1);
+        assert_eq!(remaining["lamp_started"], initial["lamp_started"]);
+        play_floor_actor(&mut g, 3);
+        let swapped = state_of(&g, "floor");
+        assert_eq!(swapped["slots"], initial["slots"]);
+        assert_eq!(swapped["half"], 1);
+        assert_eq!(swapped["walkers"], 2);
+        assert!(g.at(3)[1] > 2.5 && g.at(2)[1] < 1.5 && g.at(4)[1] < 1.5);
+    }
 }
 
 #[test]
@@ -3972,7 +3974,8 @@ fn the_hard_floor_shows_the_gallery_only_the_rows_under_its_lamp() {
             assert_eq!(state["half"], half);
             assert_eq!(state["lamp"], -1, "the entire path is chalked");
             assert_eq!(state["lamp_rows"], 3);
-            assert!(state.get("lamp_started").is_none() && state.get("slots").is_none());
+            assert!(state.get("lamp_started").is_none());
+            assert_eq!(state["slots"], json!([1, 2]));
         }
     }
 

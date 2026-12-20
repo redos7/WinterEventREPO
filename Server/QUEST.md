@@ -191,14 +191,16 @@ the second crossing, add two seconds of darkness after the lit interval at
 each end. Freeze on the server's last window during the finale. Older servers
 send only the current window.
 
-`state.slots` preserves the original actor order on Hard, including absent
-players. Slots are zero-based. Even slots walk first and odd slots walk second.
+`state.slots` preserves the original actor order on every difficulty, including
+absent players. Slots are zero-based. Even slots walk first and odd slots walk second.
 If the player's gallery position and the role for `state.half` disagree, hide
 the lamp and chalk and show the role change until both updates have arrived.
 When no guide remains, show the lit part of the path to the remaining walkers.
 
 Run `dotnet run --project ci/floor-tests` from the repository root to check
 the client timing, delayed packets and both orders of role updates.
+To check saved four-client runs, pass the audit directories to
+`dotnet run --project ci/floor-sync-tests -- <directory> ...`.
 
 ## Levels
 

@@ -413,7 +413,9 @@ namespace StarlightCabaret
             bool solved=(string)fin["outcome"]=="solved";float seconds=((float?)fin["length"]??0f)/Mathf.Max(1f,NativeCabaretClient.TickHz);
             Vector3 centre=view.Type=="voyage"?body:view.Centre;var eye=Camera.main?Camera.main.transform.position:body;
             if(view.Type=="voyage"&&!inside)return;
-            if((eye-centre).sqrMagnitude>45f*45f)return;
+            // A participant can still have the menu or a remote camera active when
+            // the one-shot result arrives. Distance only culls spectators.
+            if(!inside && (eye-centre).sqrMagnitude>45f*45f)return;
             var puzzle=view.Def["puzzle"];
             Vector3 Zone(JToken z){var lo=V(z["min"]);var hi=V(z["max"]);return new Vector3((lo.x+hi.x)/2,lo.y+.6f,(lo.z+hi.z)/2);}
             Vector3[] focus;
