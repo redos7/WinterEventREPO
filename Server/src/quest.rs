@@ -2985,7 +2985,17 @@ impl Room {
                         PuzzleState::Sort { wants, placed, total, strict } => json!({"wants":wants,"placed":placed,"total":total,"strict":strict}),
                         PuzzleState::Reach { pressed } => json!({"pressed":pressed}),
                         // On Hard, lamp_rows is zero during the second crossing's blackouts.
-                        PuzzleState::Floor { safe, arrived, fell, half, lamp } => json!({"safe":safe.iter().map(|s| *s as u8).collect::<Vec<_>>(),"arrived":arrived,"walkers":run.slots.iter().skip(*half as usize).step_by(2).filter(present).count(),"fell":fell,"half":half,"lamp":lamp.first,"lamp_rows":lamp.count}),
+                        PuzzleState::Floor { safe, arrived, fell, half, lamp } => {
+                            let walkers = run.slots.iter().skip(*half as usize).step_by(2).filter(present).count();
+                            // Send the original order with the route on every difficulty. Movement can
+                            // arrive before the path, and a departure must not renumber the other slots.
+                            let mut floor = json!({"safe":safe.iter().map(|s| *s as u8).collect::<Vec<_>>(),"arrived":arrived,"walkers":walkers,
+                                "slots":run.slots,"fell":fell,"half":half,"lamp":lamp.first,"lamp_rows":lamp.count});
+                            if run.level == Difficulty::Hard {
+                                floor["lamp_started"] = Value::from(lamp.started);
+                            }
+                            floor
+                        },
                         // `owners`: whose each valve is (2.25); `coupled`: hard sends part of a let-off into the next one.
                         PuzzleState::Boiler { pressure, steady, draws } => {
                             let rules = BoilerRules::new(run.level, participants(), pressure.len());
