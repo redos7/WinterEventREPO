@@ -70,6 +70,20 @@ Open **Players** from the pause menu. Find the host, DJ and operator above the G
 
 On Normal, read telegraph signs in groups of three. The keys change between groups. Match two pairs in a row in the drawer puzzle to see a bonus letter. In the mirror room, turn the hands to the blue notches, then stand on the lit plates.
 
+## Hide & Seek and Tag
+
+Hosts can open **Esc → Host → Points → Hide & Seek and Tag** to choose a game, set the timer
+and open signups. Press **P** to join or withdraw before the host starts the match.
+
+- **Hide & Seek** gives you 30 seconds to hide. Seekers aim at a player within four metres
+  and press **E** by default. Anyone caught joins the search. Listen for bells in the last 30 seconds.
+- **Classic Tag** lasts three rounds. Touch another player to pass the red star before the bell.
+- **Freeze Tag** ends when all runners are frozen or time runs out. Touch a frozen teammate to free them.
+  One runner still free at the bell wins for the whole team.
+
+Both Tag games take place around the frozen pond. Stay within the lights. The server and all
+participating players need the game update.
+
 ## Joining a server
 
 1. Install with r2modman / Gale / Thunderstore Mod Manager (BepInExPack is installed with it).

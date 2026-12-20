@@ -126,6 +126,7 @@ namespace StarlightCabaret
                     root.AddComponent<Snowmen>().Bind(hall);
                     root.AddComponent<QuestWing>();
                     root.AddComponent<QuestRooms>();
+                    root.AddComponent<PartyGame>();
                     root.AddComponent<MapCoins>();
                     estate=root.AddComponent<EstateLife>();estate.Bind(hall,line,post);
                     giftHomes=hall.Gifts.Select(g=>g.localPosition).ToArray();
@@ -395,6 +396,7 @@ namespace StarlightCabaret
             encore.Tick();
             post.Tick(input && Input.GetKeyDown(journal.Value),PlayMusicNote);
             estate.Tick(pos,festival);
+            if(PartyGame.Use(pressed))return;
             // The server checks the capsule centre. The stock controller pivot is down at the feet.
             var roomPos=pc.col && pc.col.enabled?pc.col.bounds.center-Origin:pos;
             if(input && Input.GetKeyDown(visit.Value) && CabaretLevel.Host){CabaretLevel.Switch(false);return;}

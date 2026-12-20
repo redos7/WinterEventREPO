@@ -118,7 +118,11 @@ namespace StarlightCabaret
         void Night(int clock)
         {
             int last = used; used = 0;
-            PondDance(new WinterNight(clock,2));
+            if (PartyGame.PondPulse(out float power))
+            {
+                foreach (var lamp in shore) lamp.Set(power,.5f);
+            }
+            else PondDance(new WinterNight(clock,2));
             PathLights(new WinterNight(clock,3,WinterNight.Short));
             GardenFlight(new WinterNight(clock,4));
             IceWells(new WinterNight(clock,5));

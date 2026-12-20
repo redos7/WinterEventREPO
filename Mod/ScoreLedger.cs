@@ -70,8 +70,8 @@ namespace StarlightCabaret
             NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",new JObject{{"do","ledger"},{"before",before},{"name",name}}}});
         }
         /// The source's mark: a colour for each kind (the rows' swatch).
-        internal static Color KindColour(string kind)=>kind=="quest"?new Color(.45f,.78f,1f):kind=="hunt"?new Color(.55f,.9f,.55f):kind=="karaoke"?new Color(.95f,.55f,.9f):kind=="host"?DeskKit.Gold:kind=="reset"?new Color(1f,.42f,.36f):new Color(.62f,.64f,.68f);
-        internal static readonly string[] Kinds={"quest","hunt","karaoke","host","reset"};
+        internal static Color KindColour(string kind)=>kind=="quest"?new Color(.45f,.78f,1f):kind=="hunt"?new Color(.55f,.9f,.55f):kind=="party"?new Color(.42f,.92f,.88f):kind=="karaoke"?new Color(.95f,.55f,.9f):kind=="host"?DeskKit.Gold:kind=="reset"?new Color(1f,.42f,.36f):new Color(.62f,.64f,.68f);
+        internal static readonly string[] Kinds={"quest","hunt","party","karaoke","host","reset"};
         internal static string When(long at){if(at<=0)return "--:--";try{return DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("HH:mm:ss");}catch{return "--:--";}}
         internal static string Delta(int d)=>(d>0?"+":d<0?"−":"±")+Math.Abs(d);
         internal static Color DeltaColour(int d)=>d>0?DeskKit.Go:d<0?new Color(1f,.48f,.42f):DeskKit.Ink;
@@ -82,6 +82,7 @@ namespace StarlightCabaret
             {
                 case "quest":return L.T("Комната «")+l.Detail+L.Close+(l.By.Length>0?" · "+l.By:"");
                 case "hunt":return L.T("Находка на усадьбе");
+                case "party":return PartyGame.Title(l.Detail);
                 case "karaoke":return L.T("Караоке «")+l.Detail+L.Close+(l.By.Length>0&&l.By!="0"?L.T(" · голосов ")+l.By:"");
                 case "host":return L.T("Ведущий ")+l.By+": "+(l.Detail.StartsWith("=")?L.T("задал ")+l.Detail.Substring(1):l.Detail.Replace("-","−"));
                 case "reset":return (l.Detail=="room_reset"?L.T("Сброс мира"):l.Detail=="scores_records"?L.T("Сброс очков и рекордов"):L.T("Сброс очков"))+(l.By.Length>0&&l.Detail!="room_reset"?" · "+l.By:"");
