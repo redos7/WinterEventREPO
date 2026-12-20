@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.11
+
+- The hall's music, DJ, microphone and stage-screen sound (YouTube, VK, films) are muffled and reverberant outside the hall again, as in 2.32. Since 2.34.1 the outdoor sound had lost its reverb tail after about half a second and came through too bright. Inside the hall nothing changes. Client only: update the mod.
+- Музыка, DJ, микрофон и звук экрана в зале (YouTube, VK, фильмы) снаружи снова звучат приглушённо и с эхом, как в 2.32. С 2.34.1 реверберация на улице обрывалась примерно через полсекунды, а звук был слишком звонким. Внутри зала всё по-прежнему. Нужно только обновить мод.
+
 ## 2.34.10
 
 - Fixed a recurring error in the karaoke menu when a song had no note chart. You can still find it by title and request it.

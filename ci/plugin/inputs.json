@@ -252,7 +252,7 @@
   "Mod/CabaretMenuPointer.cs": "e96d9de51ad2498b1c060e06ba5133fac86437fa646bffff2304a4894201296b",
   "Mod/CabaretNetwork.cs": "10ed88e88287908b658d00f5f35e33ca152bbad3455935a578847ece048d0fa6",
   "Mod/CabaretPauseMenu.cs": "c40509f99f746b04ebf33d3840996dcedddbd3eb0c4e0e6854c7b3815de510fa",
-  "Mod/CabaretPlugin.cs": "786207ee05113a9d61c99933e097cc49f306aa166755890662aabafd56889e89",
+  "Mod/CabaretPlugin.cs": "48d5a7c3e0fbfa3bb394fa2617ec4fac9f232e256c3136da887a590309d799fc",
   "Mod/CabaretSeats.cs": "e4777bca31953f398613ee33949a29df1ab615734c21aa929ed64eb33327993b",
   "Mod/CabaretServerConfig.cs": "9ae7904efdd56da246a64c3a1bc8ca7de9e1235437d0baaec96c03d79d494436",
   "Mod/CabaretServerJoin.cs": "a6f230499e08d53c5c634a384d46fefa74f20f308daea13c663e65d94ef737a9",
@@ -313,7 +313,7 @@
   "Mod/EstateGarlands.cs": "0339682e5ad40b6633c87ac06b2f3bd31d83beea05c5a1111ebee79778064247",
   "Mod/EstateIceLight.cs": "298e193a0b3c10112f7151dab80ca33fb947dd29436f4769fd533c0755a6f2dd",
   "Mod/EstateLife.cs": "585dd4974cd73c878a59cdaece8795cc2719d92a262dbc964c0792af42f5836a",
-  "Mod/EstateMix.cs": "14ef1a688606ce1a1e92524c6d8b79dcdf4b2d735a807ace12b4065b35dbb389",
+  "Mod/EstateMix.cs": "3c5368368f9adc7c3716ca154e7ef7e7853501b7747ab9cf98251e40621f41ea",
   "Mod/EstateNight.cs": "49863f17ac426031e2c5deccd4be18f985a4a67c0a858f39b1cf84828a6c0292",
   "Mod/EstateParlours.cs": "621c2094b78a82040a2a9f1cd3c7a8dea5a6a6381025655ea2ead65b13479a84",
   "Mod/EstatePhotoBackdrop.cs": "ffd792e8a68452b65206d25a2628d9f6dbe2f55a3057247bb394f68caa591e01",
@@ -324,7 +324,7 @@
   "Mod/EstateReflections.cs": "aa736f5c84a0805e3521d39e6499fc52f26e155fdceb57c9efb21b54e422f920",
   "Mod/EstateRoute.cs": "34e1642b35bc0fca50e541fb55007d6df281024be4ed097e7aa6ddb214a219c1",
   "Mod/EstateSnowGlobe.cs": "8c7ac21807964f2e4b8387163c231acb0a6535b1104582dfaedc6c1e788d86ac",
-  "Mod/EstateSpeaker.cs": "992dc7ca515c3852f4582a0580efb45f79de95fd7cc0006e09ecbb9224f145b3",
+  "Mod/EstateSpeaker.cs": "c549190ee271a0c6abc2199b48c8e30413c39941076ae3edddbcc6ce30569ba7",
   "Mod/EstateStarlight.cs": "33dab893ea23864e660adcd809b32b5fce77026582d0cbd96d491eb2aecbce40",
   "Mod/EstateStationLight.cs": "0596917ef5ecadf8e673cb5ec8d33b0c54ecf707f791d0ae5a91f9037d480c60",
   "Mod/EstateTextiles.cs": "46bef0c824ead2ecf4409454fae92dcf85eb16d58ff79f70bfa7b1581cbb1745",
@@ -671,7 +671,7 @@
   "Mod/StarTide.cs": "ae790d97c0ece3c2d936be78da26a3ee82f355f21a952a0c9b3e5fb7375e67b5",
   "Mod/Starfall.cs": "3ce6c7fb92eeaa53e9eb0445e20b098f25f358fdbbcac4b2e22f02f0f766164f",
   "Mod/StarfallSleigh.cs": "6e69b82c1bc280f24627d9c56f26be6e3d9e7ddeb4291bcac5ca06b51266d76b",
-  "Mod/StarlightCabaret.csproj": "f4838c9063097b258d51f397596f956baab1074999514d4ffe703c3fd744da3f",
+  "Mod/StarlightCabaret.csproj": "419640689387dfb10a91ec5a2a8c7dd492b496eeacb7e7a4d7a8b9f4c969411a",
   "Mod/StaticGltf.cs": "2779509dee62e899d666c935ca933f8e731e532268b33bc1a27947e21f204357",
   "Mod/StockLibraryGravity.cs": "cac07684d417503bcc8424fc346dfa49ee2b2593999e57a5688672d82bbc3a1b",
   "Mod/StockRoomMute.cs": "14d035a0fd4c78469f2665aeffcfc3ab466a211db6db8086c5d7d2d782cb3f37",
@@ -751,5 +751,5 @@
   "Server/data/library.json": "d1c70be32db2063fbb6c037ec8ed7de3331eaf75a64e887c9d9590a1a3a98c50",
   "Server/data/library_stairs.json": "596eb387c35c216452aeb210cf69e387c590f52730a7e6d671635e5780e0318b",
   "Server/data/snow_roofs.json": "abb7b395bbb281e1266f5c89b0415d5088e8c028d1040ddf8cc3b2555ef7c81f",
-  "ci/plugin/StarlightCabaret.dll": "6fd89237435078292c2e63d25d7f6a425743f517f6a86a68a13a8a37f5697c52"
+  "ci/plugin/StarlightCabaret.dll": "5c298f9d26498606c6ce62241b5e52e5c76d5e8af60d6582e3c7f83ba7163c60"
 }
