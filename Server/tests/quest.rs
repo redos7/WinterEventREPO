@@ -3803,21 +3803,47 @@ fn an_evening_saved_before_2_25_loads_with_its_clock() {
 }
 
 #[test]
+fn floor_slots_keep_spawn_order_when_a_guest_reconnects() {
+    for level in [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard] {
+        let mut g = at_level(4, level, "floor");
+        let initial = state_of(&g, "floor");
+        assert_eq!(initial["slots"], json!([1, 2, 3, 4]));
+        gone(&mut g, 1, "came back");
+        assert_eq!(g.snap()["quest"]["teams"][0]["members"], json!([2, 3, 4, 11]));
+        let remaining = state_of(&g, "floor");
+        assert_eq!(remaining["slots"], initial["slots"]);
+        assert_eq!(remaining["walkers"], 1);
+        assert_eq!(remaining["lamp_started"], initial["lamp_started"]);
+        play_floor_actor(&mut g, 3);
+        let swapped = state_of(&g, "floor");
+        assert_eq!(swapped["slots"], initial["slots"]);
+        assert_eq!(swapped["half"], 1);
+        assert_eq!(swapped["walkers"], 2);
+        assert!(g.at(3)[1] > 2.5 && g.at(2)[1] < 1.5 && g.at(4)[1] < 1.5);
+    }
+}
+
+#[test]
 fn the_hard_floor_shows_the_gallery_only_the_rows_under_its_lamp() {
     for level in [Difficulty::Easy, Difficulty::Normal] {
         let mut g = at_level(2, level, "floor");
-        assert_eq!(state_of(&g, "floor")["lamp"], -1, "the entire path is chalked");
-        play_floor_actor(&mut g, 1);
-        let state = state_of(&g, "floor");
-        assert_eq!(state["half"], 1);
-        assert_eq!(state["lamp"], -1, "the entire path stays chalked after swapping");
+        for half in 0..=1 {
+            if half == 1 { play_floor_actor(&mut g, 1); }
+            let state = state_of(&g, "floor");
+            assert_eq!(state["half"], half);
+            assert_eq!(state["lamp"], -1, "the entire path is chalked");
+            assert_eq!(state["lamp_rows"], 3);
+            assert!(state.get("lamp_started").is_none());
+            assert_eq!(state["slots"], json!([1, 2]));
+        }
     }
 
     // Consume one complete window. At 50 Hz a 0.75 s step lasts 37 or 38 ticks.
-    fn window(g: &mut Game, row: usize, width: usize) {
+    fn window(g: &mut Game, started: u64, row: usize, width: usize) {
         let (min, max) = if width == 0 { (2 * HZ, 2 * HZ) } else { (3 * HZ / 4, (3 * HZ + 3) / 4) };
         for tick in 0..=max {
             let s = state_of(g, "floor");
+            assert_eq!(s["lamp_started"], started, "one sweep clock across steps and blackouts");
             if s["lamp"] != row || s["lamp_rows"] != width {
                 assert!(tick >= min, "expected lamp at {row} lighting {width} rows, changed at tick {tick}: {s}");
                 return;
@@ -3833,10 +3859,14 @@ fn the_hard_floor_shows_the_gallery_only_the_rows_under_its_lamp() {
     let cols = puzzle["cols"].as_u64().unwrap() as usize;
     let last = puzzle["rows"].as_u64().unwrap() as usize - 2;
     assert_eq!(g.room("floor")["limit"], 315);
+    let begun = g.room("floor")["begun"].as_u64().unwrap();
     for (half, minimum) in [6, 8].into_iter().enumerate() {
         let actor = half as i32 + 1;
         let state = state_of(&g, "floor");
         assert_eq!(state["half"], half);
+        assert_eq!(state["slots"], json!([1, 2]));
+        let started = if half == 0 { begun } else { g.r.tick };
+        assert_eq!(state["lamp_started"], started);
         if half == 1 { assert_eq!(state["lamp"], 0, "the role swap restarts the lamp"); }
         assert_eq!(state["lamp_rows"], 2);
         let safe = state["safe"].as_array().unwrap();
@@ -3848,6 +3878,11 @@ fn the_hard_floor_shows_the_gallery_only_the_rows_under_its_lamp() {
         assert!(g.walk(actor, g.at(actor)[0], origin[2] - 0.7) && g.walk(actor, x, origin[2] - 0.7));
         assert!(g.walk_into_trouble(actor, x, origin[2] + tile * 0.5, "floor"));
         let retry = g.room("floor");
+        let reset = g.r.tick;
+        assert!(reset > started);
+        assert_eq!(retry["begun"], begun, "the room clock continues");
+        assert_eq!(retry["state"]["lamp_started"], reset, "the sweep restarts on the wrong step");
+        assert_eq!(retry["state"]["slots"], state["slots"]);
         assert_eq!(retry["penalty"], (half + 1) * 10);
         assert_eq!(retry["state"]["half"], half);
         let next = retry["state"]["safe"].as_array().unwrap();
@@ -3855,11 +3890,11 @@ fn the_hard_floor_shows_the_gallery_only_the_rows_under_its_lamp() {
         assert!(floor_sidestep_count(next, cols) >= minimum);
 
         // Both endpoints get their full lit interval before the second crossing goes dark.
-        for row in 0..=last { window(&mut g, row, 2); }
-        if half == 1 { window(&mut g, last, 0); }
-        for row in (0..last).rev() { window(&mut g, row, 2); }
-        if half == 1 { window(&mut g, 0, 0); }
-        window(&mut g, 1, 2);
+        for row in 0..=last { window(&mut g, reset, row, 2); }
+        if half == 1 { window(&mut g, reset, last, 0); }
+        for row in (0..last).rev() { window(&mut g, reset, row, 2); }
+        if half == 1 { window(&mut g, reset, 0, 0); }
+        window(&mut g, reset, 1, 2);
         play_floor_actor(&mut g, actor);
     }
     assert_eq!(solved(&mut g, "floor", Difficulty::Hard)["mistakes"], 2);

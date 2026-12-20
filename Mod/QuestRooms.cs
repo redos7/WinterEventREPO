@@ -399,7 +399,9 @@ namespace StarlightCabaret
             bool solved=(string)fin["outcome"]=="solved";float seconds=((float?)fin["length"]??0f)/Mathf.Max(1f,NativeCabaretClient.TickHz);
             Vector3 centre=view.Type=="voyage"?body:view.Centre;var eye=Camera.main?Camera.main.transform.position:body;
             if(view.Type=="voyage"&&!inside)return;
-            if((eye-centre).sqrMagnitude>45f*45f)return;
+            // A participant can still have the menu or a remote camera active when
+            // the one-shot result arrives. Distance only culls spectators.
+            if(!inside && (eye-centre).sqrMagnitude>45f*45f)return;
             var puzzle=view.Def["puzzle"];
             Vector3 Zone(JToken z){var lo=V(z["min"]);var hi=V(z["max"]);return new Vector3((lo.x+hi.x)/2,lo.y+.6f,(lo.z+hi.z)/2);}
             Vector3[] focus;
@@ -504,7 +506,8 @@ namespace StarlightCabaret
             // On the gallery (the floor's, the library's): high up and over its deck, which runs 2.2 m deep along the
             // room's low-z wall. Height alone let someone standing on furniture, or jumping off it, read what is the gallery's.
             bool solo=inside&&(bool?)run["state"]?["solo"]==true;
-            bool privileged=solo||staff||(inside&&OnGallery(view,body));
+            bool gallery=inside&&OnGallery(view,body);
+            bool privileged=solo||staff||gallery;
             if(view.Inlay)
             {
                 bool show=team!=0&&(inside||staff)&&(view.Type!="mirrors"||(int?)run["state"]?["lit"]==view.Points.Length);
@@ -529,7 +532,12 @@ namespace StarlightCabaret
                 return;
             }
             string lastBoard=view.Board.Last;
-            var state=(JObject)run["state"];string hint=Hint(view,run);string status=Status(view,state,run);
+            var state=(JObject)run["state"];
+            // Resolve the floor once for the boards, the signs and the player's mission line.
+            view.Floor?.Present(run,view.Index,inside,staff,gallery);
+            bool swapping=view.Floor?.AwaitingRole==true;
+            string hint=swapping?"":Hint(view,run);
+            string status=swapping?L.T("Смена ролей · новый путь"):Status(view,state,run);
             // The telegraph's code is for the board's side of the glass only, as the photolab's called sign: the one at the
             // buttons has to be told it (through clear glass it read from the buttons too, and one player did it alone).
             if(view.Type=="sequence"&&!solo&&!staff&&!(inside&&ReadsGlass(view,body)))
@@ -672,12 +680,6 @@ namespace StarlightCabaret
                 case "boiler":view.Boiler.Show(view,state);break;
                 case "mailrush":view.Mail?.Present(run,staff,inside,body);break;
                 case "scales":view.Scales?.Present(run,staff,inside,body,view.Owners);break;
-                case "floor":
-                    // The safe path is only shown to someone standing on the gallery (or running the evening).
-                    var safe=(JArray)state["safe"];
-                    // Hard (2.25): the gallery's lamp lights `lamp_rows` rows from `lamp` (a 2.24 world sends none: all chalked).
-                    view.Floor?.Present(safe,privileged,state["fell"] as JArray,view.Index,(int?)state["lamp"]??-1,(int?)state["lamp_rows"]??3);
-                    break;
                 case "safe":view.Safe?.Present(state,staff,inside,body,view.Off,Elapsed(run),view.Finale!=null);break;
                 case "snowman":view.Snowman?.Present(state,staff,inside,body);break;
                 case "loom":

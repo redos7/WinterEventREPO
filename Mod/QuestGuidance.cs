@@ -49,7 +49,8 @@ namespace StarlightCabaret
                         return L.T("Два вентиля на каждого · ")+ready+"/"+N("pressure")+" · "+I("steady")+"/"+I("hold")+L.T(" с");
                     return L.T("В норме ")+ready+"/"+N("pressure")+" · "+(int)band[0]+"–"+(int)band[1]+" · "+I("steady")+"/"+I("hold")+L.T(" с");
                 case "floor":
-                    if(Hard(run)&&(int?)s["lamp_rows"]==0)return L.T("Лампа погасла · путь не изменился");
+                    if(v.Floor?.AwaitingRole==true)return L.T("Смена ролей · новый путь");
+                    if(v.Floor?.Blackout==true)return L.T("Лампа погасла · путь не изменился");
                     if(solo)return L.T("Идите по подсвеченным доскам");
                     return L.T("Переход ")+(I("half")+1)+" · "+(OnGallery(v,body)?L.T("ведите по карте"):L.T("слушайте галерею"))+L.T(" · дошли ")+CountOf(I("arrived"),s["walkers"]);
                 case "memory":

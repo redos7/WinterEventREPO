@@ -104,16 +104,38 @@ namespace StarlightCabaret
 
         // ---- presentation
         /// Nobody in the room: plain boards at rest.
-        internal void Idle(){HideRug();Mark(null,false);Lamp(-1,0);people.Clear();falls=-1;Animate();}
-        /// A run: the safe path for the gallery (`guide`), steps and slips of everybody on the floor.
-        internal void Present(JArray safe,bool guide,JArray fell,int room,int lamp=-1,int lampRows=3)
+        internal void Idle(){AwaitingRole=false;lampRow=-1;HideRug();Mark(null,false);Lamp(-1,0);people.Clear();falls=-1;Animate();}
+        internal bool AwaitingRole;
+        internal bool Blackout => !AwaitingRole && lampRow>=0 && litRows==0;
+
+        internal void Present(JObject run,int room,bool inside,bool staff,bool onGallery)
         {
             HideRug();
-            lampRow=lamp;litRows=lampRows;
-            Mark(safe,guide);
-            Lamp(lamp,lampRows);
+            var state=(JObject)run["state"];
+            var fell=state["fell"] as JArray;
+            int me=CabaretNetwork.Actor;
+            bool guide=staff || (inside && (onGallery || (bool?)state["solo"]==true));
+            // Older worlds publish only the current lamp window. Keep that
+            // fallback and the server's frozen window during the payoff.
+            lampRow=(int?)state["lamp"]??-1;
+            litRows=(int?)state["lamp_rows"]??3;
+            int half=(int?)state["half"]??0;
+            if((string)run["level"]=="hard" && state["lamp_started"] is JValue start && !(run["finale"] is JObject))
+                (lampRow,litRows)=QuestFloorSync.Window(rows,half,(ulong)start,NativeCabaretClient.QuestClock,(int)NativeCabaretClient.TickHz);
+
+            // Movement can precede the new path even on a fully lit floor.
+            AwaitingRole=false;
+            if(inside && !staff && state["slots"] is JArray slots)
+            {
+                int slot=0;
+                while(slot<slots.Count && (int)slots[slot]!=me)slot++;
+                AwaitingRole=QuestFloorSync.AwaitingRole(slot<slots.Count?slot:-1,half,onGallery);
+                if(AwaitingRole)litRows=0;
+            }
+            Mark((JArray)state["safe"],guide && !AwaitingRole);
+            Lamp(lampRow,litRows);
             var seen=new HashSet<int>();
-            var players=NativeCabaretClient.World?["players"] as JArray;int me=CabaretNetwork.Actor;
+            var players=NativeCabaretClient.World?["players"] as JArray;
             if(players!=null)foreach(var p in players)
             {
                 if(p["wing"]==null||p["wing"].Type!=JTokenType.Integer||(int)p["wing"]!=room)continue;int actor=(int)p["actor"];
