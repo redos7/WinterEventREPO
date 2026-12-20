@@ -26,7 +26,20 @@ namespace StarlightCabaret
         internal static bool AtPond => Playing && (string)State["mode"]!="hide";
         internal static bool Concealed(int actor) => HideLocations && Has(State,"players",actor);
         internal static bool Blind => (string)State?["phase"]=="hiding" && Has(State,"chasers",Me);
-        internal static bool Blocked => Playing && (Blind || (string)State["phase"]=="break" || Has(State,"frozen",Me));
+        // Remote bodies that the server holds in place cannot be pushed
+        // aside by prediction, just like riders anchored to a seat.
+        internal static bool Held(int actor)
+        {
+            var p=State;
+            return (string)p?["phase"] switch
+            {
+                "hiding"=>Has(p,"chasers",actor),
+                "break"=>Has(p,"players",actor),
+                "play"=>Has(p,"frozen",actor),
+                _=>false
+            };
+        }
+        internal static bool Blocked => State!=null && Held(Me);
         internal static bool Boost => (string)State?["phase"]=="play" && (string)State["mode"]!="hide" && Has(State,"chasers",Me);
         internal static bool HideLocations => Live(State) && (string)State["mode"]=="hide";
 
@@ -51,31 +64,59 @@ namespace StarlightCabaret
         static void Send(JObject command) => NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",command}});
         // No highlight or changing prompt before a catch. Even when the camera is
         // beside a wall, it must not act as a detector for the person behind it.
-        static int AimedAt(JObject p,Camera camera)
+        // The legacy wire position of a crouched guest is 0.5 m above the
+        // floor, including while crawling in a much shorter capsule.
+        static (Vector3 centre,float half) Body(JObject row)
         {
-            if (!camera || !(p["players"] is JArray players)) return 0;
-            var eye=camera.transform.position;
-            var aim=camera.transform.forward;
+            var centre=StageRoles.V(row["position"]);
+            if ((bool?)row["tumbling"]==true) return (centre,.30f);
+            if ((bool?)row["crouched"]!=true) return (centre,.85f);
+            float lift=(bool?)row["low"]==true ? NativeMotionPrediction.LowLift : 0;
+            return (centre-Vector3.up*lift,.5f-lift);
+        }
+
+        static bool Clear(Vector3 eye,Vector3 at)
+        {
+            var ray=at-eye;
+            var pc=PlayerController.instance;
+            var avatar=PlayerAvatar.instance;
+            foreach (var hit in Physics.RaycastAll(eye,ray.normalized,ray.magnitude,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+            {
+                var c=hit.collider;
+                if (!c || pc && (c==pc.col || c.transform.IsChildOf(pc.transform)) ||
+                    avatar && c.transform.IsChildOf(avatar.transform)) continue;
+                return false;
+            }
+            return true;
+        }
+
+        static int AimedAt(JObject p,Vector3 aim)
+        {
+            var own=NativeCabaretClient.PlayerRow(Me);
+            if (!(own?["position"] is JArray) || !(p["players"] is JArray players)) return 0;
+            var self=Body(own);
+            var eye=self.centre+Vector3.up*(self.half*.55f);
             float best=float.NegativeInfinity;
             int picked=0;
             foreach (int id in players)
             {
                 if (id==Me || Has(p,"chasers",id)) continue;
                 var row=NativeCabaretClient.PlayerRow(id);
-                if (!(row?["position"] is JArray position)) continue;
-                Vector3 at=StageRoles.V(position);
-                var delta=at-eye;
-                float range=delta.magnitude;
+                if (!(row?["position"] is JArray)) continue;
+                var other=Body(row);
+                var delta=other.centre-eye;
+                float range=(other.centre-self.centre).magnitude;
                 if (range>4.7f) continue;
                 // The target is a body, so looking at its head counts too.
-                float height=(bool?)row["crouched"]==true ? .34f : .68f;
+                float height=other.half*.8f;
                 float along=Mathf.Max(0,Vector3.Dot(aim,delta));
                 delta.y+=Mathf.Clamp(aim.y*along-delta.y,-height,height);
                 float dot=Vector3.Dot(aim,delta.normalized);
-                if (dot<.819f && range>1f) continue;
-                float score=dot-.008f*range;
-                if (Physics.Linecast(eye,eye+delta,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)) continue;
-                if (score>best) { picked=id; best=score; }
+                if (dot<.81915f) continue;
+                // Keep a small allowance for a moving player on an older
+                // motion sample, but never let them mask an in-range catch.
+                float score=dot-.008f*range-(range>4?1:0);
+                if (score>best && Clear(eye,other.centre+Vector3.up*(other.half*.55f))) { picked=id; best=score; }
             }
             return picked;
         }
@@ -86,11 +127,13 @@ namespace StarlightCabaret
         {
             if (!Playing) return false;
             var p=State;
-            if (pressed && Application.isFocused && (string)p["mode"]=="hide" &&
+            if (pressed && Application.isFocused && SemiFunc.NoTextInputsActive() && (string)p["mode"]=="hide" &&
                 (string)p["phase"]=="play" && Has(p,"chasers",Me))
             {
-                int target=AimedAt(p,Camera.main);
-                if (target>0) Send(new JObject{{"do","party_catch"},{"target",target}});
+                var camera=Camera.main;
+                var aim=camera ? camera.transform.forward : Vector3.zero;
+                int target=camera ? AimedAt(p,aim) : 0;
+                if (target>0) NativeCabaretClient.CatchGuest(target,aim);
                 else Miss();
             }
             return true;
@@ -197,7 +240,7 @@ namespace StarlightCabaret
             DeskKit.Show(card,focused);
             int seconds=Remaining(p);
             if (!focused) return;
-            if (signup && Time.unscaledTime>nextJoin &&
+            if (signup && Time.unscaledTime>nextJoin && SemiFunc.NoTextInputsActive() &&
                 (Input.GetKeyDown(KeyCode.P) || UnityEngine.InputSystem.Keyboard.current?.pKey.wasPressedThisFrame==true))
             {
                 nextJoin=Time.unscaledTime+.45f;
@@ -262,7 +305,7 @@ namespace StarlightCabaret
                 tint=won ? DeskKit.Go : DeskKit.Gold;
                 task=won ? L.T("Победа!") : L.T("Игра окончена");
                 clock=tag ? loser!=Me ? "+2" : "" : won ? "+5" : "";
-                if (tag) tip=L.F("Звезда в конце матча у {0}",Name(loser));
+                if (tag) tip=loser>0 ? L.F("Звезда в конце матча у {0}",Name(loser)) : L.T("Водящий покинул игру");
                 else if (hide) tip=count==hunters ? L.T("Искатели нашли всех") : L.F("Остались незамеченными · {0}",count-hunters);
                 else tip=count==hunters+ice ? L.T("Все игроки заморожены") : L.T("Побеждают убегающие");
             }
@@ -284,8 +327,10 @@ namespace StarlightCabaret
                     if (!tag) game+=L.F(" · Заморожено {0}/{1}",ice,count-hunters);
                     task=chaser ? L.T("Вы водите") : frozen ? L.T("Вы заморожены") :
                         Has(p,"immune",Me) ? L.T("У вас защита") : L.T("Убегайте!");
-                    tip=ready ? loser>0 ? loser==Me ? L.T("Вы проиграли раунд. Приготовьтесь!") :
-                            L.F("+2 очка · Звезда осталась у {0}",Name(loser)) :
+                    tip=ready ? tag && (int?)p["round"]>1 ?
+                            loser==Me ? L.T("Вы проиграли раунд. Приготовьтесь!") :
+                            loser>0 ? L.F("+2 очка · Звезда осталась у {0}",Name(loser)) :
+                            L.T("+2 очка · Водящий покинул игру") :
                             L.T("Оставайтесь внутри огней у пруда") :
                         tag ? chaser ? L.T("Коснитесь игрока, чтобы передать звезду") : L.T("Не дайте водящему передать вам звезду") :
                         chaser ? L.T("Коснитесь всех, чтобы заморозить их") :

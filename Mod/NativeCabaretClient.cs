@@ -75,9 +75,9 @@ namespace StarlightCabaret
         int inputFrame=-1;
         float inputVertical;
         readonly List<JObject> frameActions=new List<JObject>();
-        bool handEdge,throwAim;
+        bool handEdge,actionAim;
         double inputCredit=2,creditAt;
-        float throwYaw,throwPitch;
+        float actionYaw,actionPitch;
         bool predictionSupported,cameraPoseSupported,propsSupported,compactMotion,patched,crouchToggle,predictionFrozen;
         // Input is unreliable: a press rides three consecutive packets and the
         // server acts on the flag's rising edge only.
@@ -305,7 +305,7 @@ namespace StarlightCabaret
                 if(inputCredit<1-1e-6){inputFrame=-1;return;}
                 inputCredit=Math.Max(0,inputCredit-1);
                 nextInput=due?Mathf.Max(nextInput+1f/TickHz,Time.unscaledTime):Time.unscaledTime+1f/TickHz;
-                var command=new JObject{{"seq",inputSequence},{"direction",new JArray(inputMove.x,inputMove.y)},{"yaw",throwAim?throwYaw:handEdge?InputYaw:inputYaw},{"jump",jumpPackets>0}};
+                var command=new JObject{{"seq",inputSequence},{"direction",new JArray(inputMove.x,inputMove.y)},{"yaw",actionAim?actionYaw:handEdge?InputYaw:inputYaw},{"jump",jumpPackets>0}};
                 if(predictionSupported){command["crouch"]=inputCrouch;command["sprint"]=inputSprint;}
                 if(prediction.Ticked&&prediction.Unacknowledged(out uint firstTick,tickRuns,SendWindow()))
                 {
@@ -315,7 +315,7 @@ namespace StarlightCabaret
                 if(prediction.Decks)command["deck"]=true;if(prediction.Low)command["crawl"]=true;
                 if(prediction.Stock2){command["tumble"]=tumblePackets>0;if(tumblePackets>0)tumblePackets--;}
                 if(StageRoles.Supported){command["vertical"]=inputVertical;command["fov"]=Camera.main?Mathf.Clamp(Camera.main.fieldOfView,30,140):75;}
-                command["pitch"]=throwAim?throwPitch:InputPitch;
+                command["pitch"]=actionAim?actionPitch:InputPitch;
                 if(propsSupported&&NativeProps.Aim(inputSequence,out var pull,out var turn)){command["pull"]=new JArray(pull.x,pull.y,pull.z);command["turn"]=new JArray(turn.x,turn.y,turn.z,turn.w);}
                 // On a grab, drop or throw, order this input before the action even on a legacy server.
                 Transmit(new JObject{{"op","input"},{"input",command}},handEdge);
@@ -329,7 +329,7 @@ namespace StarlightCabaret
         // next three), however many ticks a slow frame makes; ten at least, the world's 48 at most.
         readonly uint[] sentRing=new uint[4];int sentAt;
         int SendWindow(){var ticks=prediction.Commands;if(ticks.Count==0)return NativeMotionPrediction.MostSent;uint oldest=sentRing[sentAt%sentRing.Length];long span=(long)ticks[ticks.Count-1].Index-oldest;return (int)Math.Max(NativeMotionPrediction.MostSent,Math.Min(48,span));}
-        void ResetFrame(){inputFrame=-1;handEdge=throwAim=false;frameActions.Clear();}
+        void ResetFrame(){inputFrame=-1;handEdge=actionAim=false;frameActions.Clear();}
         void ApplyViews()
         {
             if(!(state?["players"] is JArray players))return;
@@ -411,7 +411,7 @@ namespace StarlightCabaret
                     // (2.25 c) Somebody else's body as the own foresight meets it (NativeMotionPrediction.RiderContact).
                     if(NativeMotionPrediction.ForeseeRiders&&predictionSupported&&prediction.Decks&&!fallen&&(bool?)player["role"]?["flying"]!=true&&(bool?)player["role"]?["hidden"]!=true)
                     {
-                        bool held=player["seat"].Type!=JTokenType.Null||(bool?)player["riding"]==true;
+                        bool held=player["seat"].Type!=JTokenType.Null||(bool?)player["riding"]==true||PartyGame.Held(actor);
                         bool low=guestCrouched&&(bool?)player["low"]==true;
                         var middle=V(player["position"])-Vector3.up*(low?NativeMotionPrediction.LowLift:0);
                         int deck=ExcursionTrain.ToDeck(middle,V(player["velocity"]),out var inDeck,out var overDeck);
@@ -502,8 +502,18 @@ namespace StarlightCabaret
         internal static void ThrowProp(float strength,int prop,float yaw,float pitch)
         {
             if(!Active||!Instance.propsSupported)return;
-            Instance.throwAim=true;Instance.throwYaw=yaw;Instance.throwPitch=pitch;
+            Instance.actionAim=true;Instance.actionYaw=yaw;Instance.actionPitch=pitch;
             PropAction(ThrowCommand(strength,prop,yaw,pitch,Math.Max(Instance.serverTick,Instance.lastMotorTick),Implements("throw_aim")));
+        }
+        // The reliable input may wait for a send credit. Keep the view used
+        // to pick the hider, even if the seeker turns away before that send.
+        internal static void CatchGuest(int target,Vector3 aim)
+        {
+            if(!Active||QuestDefs==null)return;
+            Instance.handEdge=Instance.actionAim=true;
+            Instance.actionYaw=Mathf.Atan2(aim.x,aim.z)*Mathf.Rad2Deg;
+            Instance.actionPitch=-Mathf.Asin(Mathf.Clamp(aim.y,-1,1))*Mathf.Rad2Deg;
+            QuestAction(new JObject{{"action","quest"},{"command",new JObject{{"do","party_catch"},{"target",target}}}});
         }
         // The room can run longer than the signed millisecond timestamp; retain the server's tick width.
         // The station and HUD use the same fractional tick, including when
@@ -555,9 +565,7 @@ namespace StarlightCabaret
             {
                 // Legacy cup splashes use the most recent input to aim. Other actions
                 // keep their original order with any grab or release already queued.
-                // Send the current frame's view before the server checks a seeker's aim.
-                if((string)payload["value"]?["action"]=="drink_splash" ||
-                    (string)payload["value"]?["command"]?["do"]=="party_catch")handEdge=true;
+                if((string)payload["value"]?["action"]=="drink_splash")handEdge=true;
                 if(handEdge||frameActions.Count!=0){frameActions.Add(payload);return;}
             }
             Transmit(payload,true);

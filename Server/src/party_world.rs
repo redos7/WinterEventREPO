@@ -6,6 +6,16 @@ mod party;
 const POND_BOUNDS: [f32; 4] = [-9., -57., 13., -42.6];
 
 impl Room {
+    // A role reassignment can remove the last host just like a disconnect.
+    // Once play starts the server can finish the match without a host.
+    fn party_check_host(&mut self) {
+        if self.quest.party.phase() == "signup"
+            && !self.players.values().any(|p| p.role.kind == StageRole::Host)
+        {
+            self.quest.party.stop();
+        }
+    }
+
     fn party_eligible(&self, actor: i32) -> bool {
         self.players.get(&actor).is_some_and(|p| {
             p.role.kind == StageRole::Guest
@@ -93,7 +103,7 @@ impl Room {
         let b = &self.players[&target];
         let delta = self.physics.bodies[b.body].translation() - self.physics.bodies[a.body].translation();
         let view = a.input.as_ref().ok_or("party_miss")?;
-        let forward = aim(view.yaw, view.pitch);
+        let forward = aim(a.camera_yaw, view.pitch);
         // Aim anywhere along the target's body, with a little tolerance for motion in flight.
         let mut toward = delta - Vector::Y * (a.half() * 0.55);
         let height = b.half() * 0.8;
