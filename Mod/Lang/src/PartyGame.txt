@@ -14,6 +14,10 @@
 > Game over
 = Звезда в конце матча у {0}
 > {0} finished with the star
+= Водящий покинул игру
+> The last chaser left the game
+= +2 очка · Водящий покинул игру
+> +2 points · The last chaser left the game
 = Искатели нашли всех
 > The seekers found everyone
 = Остались незамеченными · {0}

@@ -982,7 +982,7 @@ impl Room {
     /// What of the evening is worth keeping across a restart, if anything.
     pub(crate) fn evening_saved(&self) -> Option<SavedEvening> {
         let quest = self.map.quest.as_ref()?;
-        let mut people = self.quest.returning.clone();
+        let mut people = Vec::new();
         for (actor, p) in &self.players {
             let team = self.quest.teams.get(actor).copied().unwrap_or(0);
             let score = self.quest.scores.get(actor);
@@ -990,9 +990,17 @@ impl Room {
                 people.push(SavedPerson { name: p.name.clone(), team, points: score.map_or(0, |s| s.points), finds: score.map_or(0, |s| s.finds), rooms: score.map_or(0, |s| s.rooms), spent: score.map_or(0, |s| s.spent), coins: score.map_or(0, |s| s.coins) });
             }
         }
-        // Scores of people who have left stay on the board, and in the checkpoint.
+        // A team reservation records only the team at disconnect. Merge its
+        // owner's current scoreboard line into the same checkpoint entry.
+        let present = people.len();
+        people.extend_from_slice(&self.quest.returning);
         for (actor, s) in &self.quest.scores {
-            if !self.players.contains_key(actor) && !people.iter().any(|p| p.name == s.name) {
+            if self.players.contains_key(actor) {
+                continue;
+            }
+            if let Some(p) = people[present..].iter_mut().find(|p| p.name == s.name) {
+                (p.points, p.finds, p.rooms, p.spent, p.coins) = (s.points, s.finds, s.rooms, s.spent, s.coins);
+            } else {
                 people.push(SavedPerson { name: s.name.clone(), team: 0, points: s.points, finds: s.finds, rooms: s.rooms, spent: s.spent, coins: s.coins });
             }
         }
@@ -1069,11 +1077,27 @@ impl Room {
     /// Somebody has come in: if the evening knows the name, they have their team and their points back.
     pub(crate) fn evening_rejoin(&mut self, actor: i32) {
         let Some(name) = self.players.get(&actor).map(|p| p.name.clone()) else { return };
+        // Connections can reuse a positive actor number. Keep a displaced
+        // guest on the board under a free negative key until they return.
+        let move_score = |quest: &mut Quest, from: i32, to: i32| {
+            if let Some(score) = quest.scores.remove(&from) {
+                quest.scores.insert(to, score);
+                if let Some(hunt) = &mut quest.hunt {
+                    for item in &mut hunt.items {
+                        if item.found == from {
+                            item.found = to;
+                        }
+                    }
+                }
+            }
+        };
+        if self.quest.scores.get(&actor).is_some_and(|s| s.name != name) {
+            let away = self.quest.scores.keys().next().copied().unwrap_or(0).min(0) - 1;
+            move_score(&mut self.quest, actor, away);
+        }
         // A score left on the board by this name, from before they dropped out.
         if let Some(old) = self.quest.scores.iter().find(|(a, s)| !self.players.contains_key(a) && s.name == name).map(|(a, _)| *a) {
-            if let Some(score) = self.quest.scores.remove(&old) {
-                self.quest.scores.insert(actor, score);
-            }
+            move_score(&mut self.quest, old, actor);
         }
         let Some(at) = self.quest.returning.iter().position(|p| p.name == name) else { return };
         let person = self.quest.returning.swap_remove(at);

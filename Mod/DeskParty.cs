@@ -22,7 +22,7 @@ namespace StarlightCabaret
         TextMeshProUGUI partyStatus,partyClock,partyRound,partyDuration,partyTime,partyInfo,partyRule,partyTip,partyAward,partyNote,partyCount,partyFooter;
         string partyMode="hide",partyPhase;
         int partySeconds=240;
-        readonly Dictionary<int,bool> partyEdits=new Dictionary<int,bool>();
+        readonly Dictionary<int,(string Name,bool Selected)> partyEdits=new Dictionary<int,(string,bool)>();
         readonly List<int> partyChosen=new List<int>();
         int[] partyGuests=Array.Empty<int>();
 
@@ -69,7 +69,7 @@ namespace StarlightCabaret
             partyCount=kit.Text("Party count",root,328,Main+37,240,15,13,DeskKit.Ink);
             partyRows=new KRows(kit,root,"Party players",326,Main+51,362,10,19,0,12,false){Empty=L.T("Нет свободных гостей")};
             partyRows.Pager(root,688,Main+37);
-            partyAll=Button(L.T("Выбрать всех"),()=>{foreach(int actor in partyGuests)partyEdits[actor]=true;RefreshParty();},326,256,138);
+            partyAll=Button(L.T("Выбрать всех"),()=>{foreach(int actor in partyGuests)partyEdits[actor]=(Name(actor),true);RefreshParty();},326,256,138);
             partyVolunteers=Button(L.T("Только записавшиеся"),()=>{partyEdits.Clear();RefreshParty();},470,256,218);
             partyFooter=kit.Text("Party roster note",root,328,Main+256,360,14,12,DeskKit.Dim);
         }
@@ -91,7 +91,12 @@ namespace StarlightCabaret
         }
         void StartParty()
         {
-            if((string)PartyState?["phase"]!="signup"||partyChosen.Count<3||partyChosen.Count>(partyMode=="tag"?16:30))return;
+            // The desk repaints at 4 Hz and pauses while a button is pressed.
+            // Include the latest signups, withdrawals and departures at release.
+            var state=PartyState;
+            if((string)state?["phase"]!="signup"||(string)state["mode"]!=partyMode||(int)state["seconds"]!=partySeconds)return;
+            RefreshParty();
+            if(partyChosen.Count<3||partyChosen.Count>(partyMode=="tag"?16:30))return;
             Do(new JObject{{"do","party_start"},{"actors",new JArray(partyChosen)}});
         }
         void FrameParty()
@@ -157,17 +162,24 @@ namespace StarlightCabaret
             bool results=over||busy&&!signup;
             partyGuests=results?players.OrderBy(id=>id).ToArray():Players.Where(PartyGame.CanJoin)
                 .Select(p=>(int)p["actor"]).OrderBy(id=>id).ToArray();
+            // Edits only override a differing signup. Once a guest catches up
+            // with that choice, a later change made with P must take effect.
+            // Forget the edit on departure, including a recycled actor number.
+            foreach(var actor in partyEdits.Keys.ToArray())
+                if(!partyGuests.Contains(actor)||partyEdits[actor].Name!=Name(actor)||partyEdits[actor].Selected==players.Contains(actor))
+                    partyEdits.Remove(actor);
             partyChosen.Clear();
             var items=new List<KRows.Item>();
             foreach(int actor in partyGuests)
             {
                 bool volunteer=players.Contains(actor);
-                bool selected=signup&&(partyEdits.TryGetValue(actor,out var forced)?forced:volunteer);
+                bool selected=signup&&(partyEdits.TryGetValue(actor,out var edit)?edit.Selected:volunteer);
                 if(selected)partyChosen.Add(actor);
-                var item=new KRows.Item{Key=actor.ToString(),Text=Name(actor),Selected=selected};
+                string name=Name(actor);
+                var item=new KRows.Item{Key=actor.ToString(),Text=name,Selected=selected};
                 if(signup)
                 {
-                    void Toggle(){partyEdits[actor]=!selected;RefreshParty();}
+                    void Toggle(){partyEdits[actor]=(name,!selected);RefreshParty();}
                     item.Select=Toggle;
                     item.Acts=new[]{new KRows.Act{Label=selected?"−":"+",Do=Toggle,Width=22}};
                     item.Badges=new[]{(volunteer?L.T("Записан"):L.T("Гость"),volunteer?DeskKit.Cold:DeskKit.Dim),

@@ -560,6 +560,9 @@ pub(crate) struct Player {
     crawl_impulse: u64,
     motor: crate::motor::Motor,
     input: Option<Input>,
+    // Numbered movement can replay older yaw values between the reliable camera sample
+    // and a catch. Keep the newest accepted heading paired with the pitch in input.
+    camera_yaw: f32,
     input_tick: u64,
     spill_cadence: SpillCadence,
     // A press is latched until the next step: inputs are unreliable and more
@@ -1273,6 +1276,7 @@ impl Room {
                 crawl_impulse: 0,
                 motor: Default::default(),
                 input: None,
+                camera_yaw: 0.,
                 input_tick: self.tick,
                 spill_cadence: SpillCadence::default(),
                 jump_pending: false,
@@ -1338,10 +1342,7 @@ impl Room {
         self.festive_leave(actor);
         let p = self.players.remove(&actor).ok_or("not_joined")?;
         self.quest.party.leave(actor);
-        if p.role.kind == StageRole::Host && self.quest.party.phase() == "signup"
-            && !self.players.values().any(|guest| guest.role.kind == StageRole::Host) {
-            self.quest.party.stop();
-        }
+        self.party_check_host();
         if self.broadcast == actor { self.broadcast = 0; }
         if self.microphone_owner == actor { self.microphone_owner = 0; }
         if self.dj_track.as_ref().is_some_and(|t| t.actor == actor) { self.dj_track = None; }
@@ -1422,6 +1423,7 @@ impl Room {
         if !p.crouched {
             p.low = input.crawl;
         }
+        p.camera_yaw = input.yaw;
         p.input = Some(input);
         p.input_tick = self.tick;
         // Camera pitch/FOV ride the periodic snapshot and the transport's small

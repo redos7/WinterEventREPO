@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.3
+
+- Hide & Seek checks the direction you were looking when you pressed interact, even after a quick turn. A distant player no longer takes priority over a nearby target.
+- The host sees last-minute signup changes. Leaving and rejoining keeps scores and match results with the right guests. Frozen runners stay in place on other screens, and simultaneous tags and rescues each get an effect.
+- Update the native server and all clients together.
+- В прятках учитывается направление взгляда в момент нажатия, даже при резком повороте. Ведущий видит изменения состава перед стартом. При переподключении очки и итоги игры остаются у своих игроков. В заморозках исправлены рывки и эффекты одновременных касаний.
+
 ## 2.34.2
 
 - Hosts can run Hide & Seek on the estate or choose Classic Tag or Freeze Tag at the pond. Guests press **P** to join. The stage scoreboard and score history include game points.
