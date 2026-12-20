@@ -183,6 +183,23 @@ end of its sweep and `state.lamp_rows` drops from 2 to 0. Hide the lamp and all
 chalk until it lights again. The safe tiles stay the same and walkers can keep
 moving. On Easy and Normal, `state.lamp` stays at −1 for the full path.
 
+Hard also sends `state.lamp_started`, the server tick when the current route
+was drawn. Use the latest movement or world tick to advance one row every
+0.75 seconds. If both streams stall, the lamp can keep moving for up to six
+seconds. This presentation clock has no effect on gameplay or scoring. On
+the second crossing, add two seconds of darkness after the lit interval at
+each end. Freeze on the server's last window during the finale. Older servers
+send only the current window.
+
+`state.slots` preserves the original actor order on Hard, including absent
+players. Slots are zero-based. Even slots walk first and odd slots walk second.
+If the player's gallery position and the role for `state.half` disagree, hide
+the lamp and chalk and show the role change until both updates have arrived.
+When no guide remains, show the lit part of the path to the remaining walkers.
+
+Run `dotnet run --project ci/floor-tests` from the repository root to check
+the client timing, delayed packets and both orders of role updates.
+
 ## Levels
 
 The host sets the evening's level on the console (Teams view, «Уровень сложности»). A room takes the level

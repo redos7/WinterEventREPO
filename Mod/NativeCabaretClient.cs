@@ -521,6 +521,7 @@ namespace StarlightCabaret
         QuestSweepClock sweepClock;
         void ObserveSweep(ulong tick)=>sweepClock.Observe(tick,Time.unscaledTimeAsDouble,TickHz,ClockLimit,
             client?.LoadBalancingPeer?.RoundTripTime??0);
+        internal static ulong LatestQuestTick=>Active?Math.Max(Instance.serverTick,Instance.lastMotorTick):0;
         internal static double QuestClock=>Active?Instance.sweepClock.Read(Time.unscaledTimeAsDouble,TickHz,ClockLimit):0d;
         internal static ulong FestiveTick=>Active?Instance.serverTick+(ulong)(Mathf.Clamp(Time.unscaledTime-Instance.received,0,.25f)*TickHz):0;
         internal static JObject Festive=>Active?Instance.state?["festive"] as JObject:null;
