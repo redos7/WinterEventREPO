@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.4
+
+- Discover hidden routes around the estate and a freestanding door to the moon library. Walk down through the archive and into the 45 m abyss. Gravity turns with the path in the sideways study and the upside-down village.
+- Seven spaces have their own acoustics. Listen for turning pages, ticking clocks and distant bells. Update the native server and all clients together.
+- В усадьбе появились тайные тропы и дверь в Лунную библиотеку. Под стеклянным полом вас ждут архив и спуск в бездну глубиной 45 м. В кабинете можно ходить по стене, а в перевёрнутой деревне — по потолку.
+- У семи залов своя акустика. Прислушайтесь к шелесту страниц, тиканью часов и далёкому звону. Обновите сервер и мод у всех игроков одновременно.
+
 ## 2.34.3
 
 - Hide & Seek checks the direction you were looking when you pressed interact, even after a quick turn. A distant player no longer takes priority over a nearby target.
