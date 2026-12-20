@@ -64,7 +64,7 @@ namespace StarlightCabaret
                 new[]{new GradientAlphaKey(0,0),new GradientAlphaKey(1,.15f),new GradientAlphaKey(.8f,.7f),new GradientAlphaKey(0,1)});
             fade.color=opacity;
             var gr=gust.GetComponent<ParticleSystemRenderer>();gr.sharedMaterial=QuestKit.Particles(Color.white,owned);gr.renderMode=ParticleSystemRenderMode.Stretch;gr.velocityScale=.05f;gr.lengthScale=2f;
-            voice=new GameObject("Snowman voice").AddComponent<AudioSource>();voice.transform.SetParent(root,false);voice.transform.position=ring+Vector3.up;voice.spatialBlend=1;voice.rolloffMode=AudioRolloffMode.Linear;voice.minDistance=2;voice.maxDistance=16;voice.playOnAwake=false;
+            voice=new GameObject("Snowman voice").AddMapSound();voice.transform.SetParent(root,false);voice.transform.position=ring+Vector3.up;voice.spatialBlend=1;voice.rolloffMode=AudioRolloffMode.Linear;voice.minDistance=2;voice.maxDistance=16;voice.playOnAwake=false;
             whoosh=EventFoley.Effect("gust",owned);
             cheer=EventFoley.Effect("snowman",owned);
             // Snow falling through the glass roof over the yard: slow, drifting, a few hundred flakes at most.
@@ -106,7 +106,7 @@ namespace StarlightCabaret
                 stoveLight.intensity=on?1.2f+.35f*Mathf.PerlinNoise(Time.time*5f,.3f)+.15f*Mathf.Sin(Time.time*23f):0;}
             stoveLight.enabled=on;
         }
-        void Play(AudioClip c,float v=1f){if(!voice||!c)return;if(!voice.outputAudioMixerGroup&&PlayerAvatar.instance){var m=PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true);if(m)voice.outputAudioMixerGroup=m.outputAudioMixerGroup;}voice.PlayOneShot(c,v);}
+        void Play(AudioClip c,float v=1f){if(!voice||!c)return;voice.PlayOneShot(c,v);}
         internal void Idle(){Weather(false);sheet.text=L.T("<b>ЧЕРТЁЖ СНЕГОВИКА</b>\n<size=60%>Появится, когда команда войдёт.</size>");foreach(var l in balls)l.enabled=false;arrow.enabled=false;gusts=-1;lastWorn=-1;glow.intensity=Time.time-doneAt<4?glow.intensity:0;wasDone=false;}
         /// What the room wants and how far it is, for the board and the mission line.
         internal static string Status(JObject s,bool sees)
@@ -154,13 +154,13 @@ namespace StarlightCabaret
             {
                 var dir=GustDirections[nextGust];
                 gust.transform.SetPositionAndRotation(ring-dir*4f+Vector3.up,Quaternion.LookRotation(dir,Vector3.up));
-                gust.Play();Play(whoosh,.9f);
+                gust.Play();Play(whoosh,.47f);
             }
             gusts=g;nextGust=(int?)s["gust"]??-1;
             // Done: the snowman stands in gold light (held: the last seconds before the room counts it).
-            bool done=(int?)s["held"]>0;if(done&&!wasDone){doneAt=Time.time;Play(cheer);}wasDone=done;
+            bool done=(int?)s["held"]>0;if(done&&!wasDone){doneAt=Time.time;if(lastWorn>=0&&(inside||staff))Play(cheer,.71f);}wasDone=done;
             glow.intensity=done?2.2f+.6f*Mathf.Sin(Time.time*7):Mathf.Max(0,glow.intensity-Time.deltaTime*2);
-            if(lastWorn>=0&&worn.Count!=lastWorn)Play(cheer,.25f);lastWorn=worn.Count;
+            if(!done&&lastWorn>=0&&worn.Count!=lastWorn&&(inside||staff))Play(QuestReplaceKit.Take("snow"),.36f);lastWorn=worn.Count;
         }
         // The dressing drawn on the room's props (NativeProps): a hat with a brim, a carrot, a striped scarf, coal, a broom.
         internal static Color PropColor(string kind)=>kind=="snowman_hat"?new Color(.06f,.06f,.07f):kind=="snowman_carrot"?new Color(.95f,.45f,.08f):kind=="snowman_scarf"?new Color(.75f,.1f,.1f):kind=="snowman_coal"?new Color(.05f,.05f,.05f):kind=="snowman_broom"?new Color(.5f,.34f,.17f):new Color(.55f,.53f,.5f);

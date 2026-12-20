@@ -81,7 +81,7 @@ impl Game {
         false
     }
     fn press(&mut self, actor: i32, button: usize) -> Result<(), String> {
-        self.r.action(actor, Action::QuestPress { button })
+        self.r.action(actor, Action::QuestPress { button, begun: None, attempt: None })
     }
     fn team(&mut self, team: u8, actors: &[i32]) {
         for a in actors {
@@ -391,7 +391,8 @@ struct Worker {
     // The dresser: which piece now.
     piece: usize,
     mine: Vec<usize>,
-    // Not getting anywhere: where the lump was a while ago, since when, and the side tried now.
+    // Rollers track stalls and which side to try. Dressers track the last accessory
+    // position and consecutive ticks holding it at its slot.
     seen: [f32; 3],
     since: u32,
     side: f32,
@@ -470,7 +471,7 @@ fn snowman_play_as(g: &mut Game, level: Difficulty, careless: bool, roles: &[(i3
     let centres = [[ring[0] - 3.0, ring[2] - 2.6], [ring[0] + 3.0, ring[2] - 2.6], [ring[0] - 3.0, ring[2] + 2.0]];
     // People are not bots: the blueprint is read and the jobs shared out first (on hard the yard waits to be told the
     // sizes from the gallery), a roller checks a finished lump against the blueprint before bringing it, and the
-    // dresser looks for each piece. Rolling is done at a walk, not flat out.
+    // dresser looks for each piece. Walk while rolling snow or carrying a piece to the stack.
     let (read, told) = match level { Difficulty::Easy => (6., 4.), Difficulty::Normal => (8., 6.), Difficulty::Hard => (12., 12.) };
     let pace = 0.75;
     let mut workers: Vec<Worker> = roles
@@ -702,6 +703,11 @@ fn snowman_play_as(g: &mut Game, level: Difficulty, careless: bool, roles: &[(i3
                         input
                     }
                 }
+                (Some(_), Stage::Done) => {
+                    // Clear the ring after stacking so a dresser can carry the long broom past us.
+                    let scale = 3.13 / flat3(me, ring).max(0.01);
+                    toward(me, [ring[0] + (me[0] - ring[0]) * scale, 0., ring[2] + (me[2] - ring[2]) * scale])
+                }
                 (None, _) if me[1] > gallery - 0.3 && w.piece == 0 && w.stage == Stage::Go => {
                     // Down from the gallery at its open east end.
                     let edge = [ring[0] + 5.2, 0., me[2] + 1.4];
@@ -737,6 +743,7 @@ fn snowman_play_as(g: &mut Game, level: Difficulty, careless: bool, roles: &[(i3
                                 Stage::Grab => {
                                     actions.push((w.actor, Action::PropGrab { prop, point: Some([at[0], at[1] + 0.08, at[2]]) }));
                                     w.stage = Stage::Bring;
+                                    w.since = 0;
                                     w.wait = 2;
                                     Input { yaw: (at[0] - me[0]).atan2(at[2] - me[2]).to_degrees(), pitch: if at[1] > 1.8 { -25. } else { 30. }, ..Default::default() }
                                 }
@@ -747,11 +754,13 @@ fn snowman_play_as(g: &mut Game, level: Difficulty, careless: bool, roles: &[(i3
                                 }
                                 _ => {
                                     let whole = man.len() >= 3;
-                                    let (base, rb) = (ring, man.first().copied().unwrap_or(0.4));
+                                    // A stack may settle off-centre. Aim from the actual balls, as the
+                                    // player does, especially when the carrot must point at a marker.
+                                    let base = parts[0].unwrap_or(ring);
+                                    let mid = parts[1].unwrap_or(base);
+                                    let head = parts[2].unwrap_or(mid);
                                     let rm = man.get(1).copied().unwrap_or(0.3);
                                     let rh = man.get(2).copied().unwrap_or(0.2);
-                                    let ym = 2. * rb + rm - 0.1;
-                                    let yh = ym + rm + rh - 0.1;
                                     let dir = match face {
                                         Some(f) => {
                                             let (dx, dz) = (f[0] - base[0], f[2] - base[2]);
@@ -761,15 +770,20 @@ fn snowman_play_as(g: &mut Game, level: Difficulty, careless: bool, roles: &[(i3
                                         None => [1., 0.],
                                     };
                                     let slot = match kind {
-                                        0 => [base[0], yh + rh + 0.18, base[2]],
-                                        1 => [base[0] + dir[0] * (rh + 0.15), yh, base[2] + dir[1] * (rh + 0.15)],
-                                        2 => [base[0] + dir[0] * (rh + 0.12), yh - rh * 0.8, base[2] + dir[1] * (rh + 0.12)],
-                                        3 => [base[0] + dir[0] * (rm + 0.12), ym + 0.05, base[2] + dir[1] * (rm + 0.12)],
-                                        _ => [base[0] - dir[1] * (rm + 0.3), ym, base[2] + dir[0] * (rm + 0.3)],
+                                        0 => [head[0], head[1] + rh + 0.18, head[2]],
+                                        1 => [head[0] + dir[0] * (rh + 0.16), head[1], head[2] + dir[1] * (rh + 0.16)],
+                                        2 => [head[0] + dir[0] * (rh + 0.12), head[1] - rh * 0.8, head[2] + dir[1] * (rh + 0.12)],
+                                        3 => [mid[0] + dir[0] * (rm + 0.17), mid[1] + 0.06, mid[2] + dir[1] * (rm + 0.17)],
+                                        _ => {
+                                            // Either side can take the broom. Approach the actual middle ball
+                                            // from the near side so the long handle never has to cross the stack.
+                                            let reach = (rm + 0.22) / flat3(me, mid).max(0.01);
+                                            [mid[0] + (me[0] - mid[0]) * reach, mid[1], mid[2] + (me[2] - mid[2]) * reach]
+                                        }
                                     };
                                     // Stand off to the side the piece goes on, by the ring.
                                     let mut side = [slot[0] - base[0], slot[2] - base[2]];
-                                    if side[0].abs() < 0.05 && side[1].abs() < 0.05 {
+                                    if kind == 0 || (side[0].abs() < 0.05 && side[1].abs() < 0.05) {
                                         // (The hat goes on top: from whichever side one is on.)
                                         side = [me[0] - base[0], me[2] - base[2]];
                                     }
@@ -777,22 +791,33 @@ fn snowman_play_as(g: &mut Game, level: Difficulty, careless: bool, roles: &[(i3
                                     let stand = [base[0] + side[0] / n * 1.6, 0., base[2] + side[1] / n * 1.6];
                                     let stand = if whole { stand } else { [ring[0] + 2.6, 0., ring[2] + 0.5] };
                                     let mut input = around(me, stand, ring, 1.3);
+                                    input.direction = input.direction.map(|d| d * pace);
                                     input.yaw = (base[0] - me[0]).atan2(base[2] - me[2]).to_degrees();
                                     let y = input.yaw.to_radians();
                                     // Held close and high while walking round the snowman; out to its place once there.
-                                    input.pull = Some(if whole && flat3(me, stand) < 0.4 { slot } else { [me[0] + y.sin() * 0.6, me[1] + 0.7, me[2] + y.cos() * 0.6] });
+                                    let placing = whole && flat3(me, stand) < 0.4;
+                                    input.pull = Some(if placing { slot } else { [me[0] + y.sin() * 0.6, me[1] + 0.7, me[2] + y.cos() * 0.6] });
+                                    // Match the four-client pilot's hold at the slot, starting over
+                                    // if a collision pushes the dresser away during placement.
+                                    w.since = if placing { w.since + 1 } else { 0 };
                                     // Let go once it is where it goes on (the room takes it from there), the carrot pointing the right way.
                                     let d3 = |a: [f32; 3], b: [f32; 3]| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt();
-                                    let (head, mid) = (parts[2].unwrap_or(slot), parts[1].unwrap_or(slot));
                                     let off = [at[0] - head[0], at[2] - head[2]];
                                     let on_face = (off[0] * dir[0] + off[1] * dir[1]) > 0.9 * (off[0] * off[0] + off[1] * off[1]).sqrt();
                                     let there = match kind {
                                         0 => d3(at, [head[0], head[1] + rh + 0.1, head[2]]) < 0.3,
                                         1 => d3(at, head) < rh + 0.3 && on_face,
                                         2 => d3(at, head) < rh + 0.3,
+                                        // The long handle can rest against a teammate inside the actual
+                                        // attachment radius. Use the broom reach from snowman_step.
+                                        4 => d3(at, mid) <= rm + 0.5,
                                         _ => d3(at, mid) < rm + 0.4,
                                     };
-                                    if whole && there {
+                                    // The room only pins slow pieces. Keep holding through the approach
+                                    // so a fast first pass doesn't fling the accessory past the snowman.
+                                    let settled = d3(at, w.seen) < 1.5 * tick_s;
+                                    w.seen = at;
+                                    if w.since >= red_native_world::ticks(0.84) as u32 && there && settled {
                                         actions.push((w.actor, Action::PropRelease));
                                         w.stage = Stage::Go;
                                         w.wait = red_native_world::ticks(0.4) as u32;
@@ -803,7 +828,6 @@ fn snowman_play_as(g: &mut Game, level: Difficulty, careless: bool, roles: &[(i3
                         }
                     }
                 }
-                _ => Input::default(),
             };
             inputs.push((w.actor, input));
         }
@@ -836,6 +860,18 @@ fn snowman_play_as(g: &mut Game, level: Difficulty, careless: bool, roles: &[(i3
     let result = g.result("snowman").expect("the snowman room ended");
     eprintln!("snowman {level:?} careless {careless}: {result}");
     (result["outcome"] == "solved").then(|| 1. - result["seconds"].as_f64().unwrap() / limit)
+}
+
+#[test]
+fn snowballs_can_be_packed_in_the_snowman_yard_but_not_on_the_readers_gallery() {
+    let mut g = Game::new(4, 17);
+    g.team(1, &[1, 2, 3, 4]);
+    g.host(QuestCommand::Start { team: 1, room: "snowman".into() }).unwrap();
+    g.secs(1.);
+    assert!(g.at(2)[1] > 2. && g.at(1)[1] < 1.1);
+    assert_eq!(g.r.action(2, Action::SnowMake).unwrap_err(), "no_snow_here");
+    g.r.action(1, Action::SnowMake).unwrap();
+    assert_eq!(g.r.action(1, Action::SnowMake).unwrap_err(), "snow_cooldown");
 }
 
 #[test]

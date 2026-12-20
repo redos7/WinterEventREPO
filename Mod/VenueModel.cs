@@ -69,13 +69,31 @@ namespace StarlightCabaret
         // Snow one can pack a snowball on, as the server has it: rectangles seen from above, each with the height of its top,
         // and over them the snow meshes registered by Grounds and Places.
         readonly List<(Vector2 min,Vector2 max,float top)> snow = new List<(Vector2,Vector2,float)>();
-        public bool Snowy(Vector3 feet) => SnowAt(feet, false);
+        public bool Snowy(Vector3 feet) => SnowContact(feet + .2f * Vector3.up, .2f, null);
+
+        // Match snow_step. The tolerance belongs to the distance between
+        // the ball and its support, never between a board and buried snow.
+        internal bool SnowContact(Vector3 centre, float radius, Transform ball)
+        {
+            if (!Root || snow.Count == 0 || !NativeProps.BallSupport(ball, centre, radius, out var hit)) return false;
+            bool drift = Grounds.IsSnowSurface(hit.collider);
+            if (hit.normal.y <= 0 || Mathf.Abs(centre.y - hit.point.y - radius) >= (drift ? .2f : .14f)) return false;
+            var p = Root.transform.InverseTransformPoint(hit.point);
+            foreach (var field in snow)
+            {
+                if (p.x < field.min.x || p.x > field.max.x || p.z < field.min.y || p.z > field.max.y) continue;
+                if (!drift && (hit.collider.attachedRigidbody || Mathf.Abs(p.y - field.top) >= .001f || SnowPrints.OnPaving(p))) continue;
+                return !Icy(hit.point) && !(SnowPrints.Instance && SnowPrints.Instance.Covered(hit.point));
+            }
+            return false;
+        }
         internal bool SnowAt(Vector3 feet, bool packing)
         {
+            if(!packing)return Snowy(feet);
             if(snow.Count==0||!Root)return false;var p=Root.transform.InverseTransformPoint(feet);
             foreach(var field in snow)
                 if(p.x>=field.min.x&&p.x<=field.max.x&&p.z>=field.min.y&&p.z<=field.max.y
-                   &&(Mathf.Abs(p.y-field.top)<.14f||Grounds.OnDrift(feet,packing)))return !Icy(feet);
+                   &&(Mathf.Abs(p.y-field.top)<.14f||Grounds.OnDrift(feet)))return !Icy(feet);
             return false;
         }
         // The estate's snowmen as one solid block each: what a server from before 2.17 has them as. A server that builds
@@ -315,21 +333,25 @@ namespace StarlightCabaret
             }
             Material iceBlue=Named("Ice blue"),glazed=Copy(iceBlue,"Ice blue glaze",.93f),creekIce=Named("Deep glacial ice"),frosted=Copy(creekIce,"Frosted creek ice",.12f);
             // The packed snow was made lighter (NightLevels.PackedSnow); where this paint is not snow out on the grounds
-            // (the glazed ice, the station's walls, the courtyard's plinth, the creek's frost) it keeps the map's colour.
+            // (the glazed ice, the station's walls, the courtyard's plinth) it keeps the map's colour.
             Material stone=Copy(iceBlue,"Ice blue stone",.07f);var mapIce=iceBlue?iceBlue.color:Color.white;
             var mapIceFactor=doc["materials"].FirstOrDefault(m=>(string)m["name"]=="Ice blue")?["pbrMetallicRoughness"]?["baseColorFactor"];
             if(mapIceFactor!=null)mapIce=Rgb(mapIceFactor).gamma;
             foreach(var keep in new[]{glazed,stone})if(keep){if(keep.HasProperty("_Color"))keep.SetColor("_Color",mapIce);if(keep.HasProperty("_BaseColor"))keep.SetColor("_BaseColor",mapIce);}
             if(frosted)
             {
-                var dull=Color.Lerp(creekIce.color,iceBlue?mapIce:creekIce.color,.55f);
+                var dull=Color.Lerp(creekIce.color,iceBlue?iceBlue.color:mapIce,.68f);
                 if(frosted.HasProperty("_Color"))frosted.SetColor("_Color",dull);if(frosted.HasProperty("_BaseColor"))frosted.SetColor("_BaseColor",dull);
             }
             Material[] Paints(string node,Material[] palette)
             {
                 if(glazed&&(node=="35 | Moonlight icehouse"||node.StartsWith("Prism mirror ",StringComparison.Ordinal)))return palette.Select(x=>x==iceBlue?glazed:x).ToArray();
                 if(frosted&&node=="Glasswater creek and moraine")return palette.Select(x=>x==creekIce?frosted:x).ToArray();
-                if(stone&&(node=="31 | Winterglass station walls"||node=="18 | Snow court and lantern walks"))return palette.Select(x=>x==iceBlue?stone:x).ToArray();
+                if(stone&&node=="31 | Winterglass station walls")return palette.Select(x=>x==iceBlue?stone:x).ToArray();
+                // Match the packed snow that sweeps over the paving. Keep
+                // the plinth stone where the export used the same blue.
+                if(stone&&iceBlue&&node=="18 | Snow court and lantern walks")
+                    return palette.Select(x=>x==iceBlue?stone:x.name=="Fresh snow"?iceBlue:x).ToArray();
                 return palette;
             }
             JObject beyond;
@@ -364,6 +386,14 @@ namespace StarlightCabaret
                         meshes[i].vertices=points;
                         meshes[i].RecalculateNormals();
                     }
+                    if(name=="35 | Moonlight icehouse")
+                    {
+                        var points=meshes[i].vertices;
+                        ClockTower.FitCanopyTrim(points);
+                        meshes[i].vertices=points;
+                        meshes[i].RecalculateNormals();
+                        meshes[i].RecalculateBounds();
+                    }
                     go.AddComponent<MeshFilter>().sharedMesh=meshes[i];
                     if(name.StartsWith("Walk ramp ",StringComparison.Ordinal))
                     {
@@ -374,7 +404,7 @@ namespace StarlightCabaret
                     renderer.reflectionProbeUsage=ReflectionProbeUsage.BlendProbes;
                     renderer.SetPropertyBlock(nightBounce);
                     if(name=="Lunar mare" || name=="Moon and aurora sky" || palettes[i].Any(m=>m.renderQueue>=2800))renderer.shadowCastingMode=ShadowCastingMode.Off;
-                    if(name==(string)extra["stageMesh"] || name=="Frostline road deck" || name=="Glasswater creek and moraine")go.AddComponent<MeshCollider>().sharedMesh=meshes[i];
+                    if(name==(string)extra["stageMesh"] || name=="Frostline road deck")go.AddComponent<MeshCollider>().sharedMesh=meshes[i];
                     if(name.StartsWith("Audience star ",StringComparison.Ordinal))AudienceStars.Add(renderer);
                     if(name.StartsWith("Festival light ",StringComparison.Ordinal))
                         FestivalStars[int.Parse(name.Substring("Festival light ".Length))]=renderer;

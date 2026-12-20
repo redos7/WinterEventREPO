@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
 using TMPro;
 using UnityEngine;
 
@@ -39,27 +40,59 @@ namespace StarlightCabaret
             var r = go.GetComponent<Renderer>(); r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return go;
         }
-        internal static AudioSource Voice(Transform parent, Vector3 at, float range, List<UnityEngine.Object> owned)
+        // Keep overlapping sounds on their own emitters. A ticking clock must
+        // never pull a parcel's impact tail across the room. Limit simultaneous
+        // sounds when a network update catches up on several events at once.
+        internal sealed class Emitter
         {
-            var go = new GameObject("Quest replace voice"); go.transform.SetParent(parent, true); go.transform.position = at;
-            var a = go.AddComponent<AudioSource>(); a.spatialBlend = 1; a.minDistance = 2; a.maxDistance = range; a.rolloffMode = AudioRolloffMode.Linear; a.playOnAwake = false; a.dopplerLevel = 0;
-            owned.Add(go);
-            return a;
+            readonly Transform parent;
+            readonly Vector3 home;
+            readonly float range;
+            readonly AudioSource[] voices=new AudioSource[3];
+            int lastFrame=-1;
+            AudioClip lastClip;
+            internal Emitter(Transform parent, Vector3 at, float range)
+            {
+                this.parent=parent; home=at; this.range=range;
+            }
+            internal void Play(AudioClip clip, float volume, Vector3? at)
+            {
+                if(!clip || !parent || !parent.gameObject.activeInHierarchy)return;
+                if(lastFrame==Time.frameCount && lastClip==clip)return;
+                for(int i=0;i<voices.Length;i++)
+                {
+                    var a=voices[i];
+                    if(!a)
+                    {
+                        var go=new GameObject("Quest voice");go.transform.SetParent(parent,false);
+                        a=voices[i]=go.AddMapSound();
+                        a.spatialBlend=1;a.minDistance=2;a.maxDistance=range;
+                        a.rolloffMode=AudioRolloffMode.Linear;a.dopplerLevel=0;
+                    }
+                    if(a.isPlaying)continue;
+                    a.transform.position=at??home;
+                    a.clip=clip;a.volume=Mathf.Clamp01(volume);a.Play();
+                    lastFrame=Time.frameCount;lastClip=clip;
+                    break;
+                }
+            }
         }
-        internal static void Play(AudioSource a, AudioClip clip, float volume = 1f, Vector3? at = null)
+        internal static void Play(Emitter emitter, AudioClip clip, float volume = 1f, Vector3? at = null)
+            => emitter.Play(clip,volume,at);
+
+        // Silence the first snapshot of a run, including late joins. An empty
+        // first snapshot is still a baseline: live event serials start at one.
+        internal static IEnumerable<JToken> NewEvents(JArray events, ref int lastSerial)
         {
-            if (!a || !clip || !a.isActiveAndEnabled) return;
-            if (at.HasValue) a.transform.position = at.Value;
-            a.PlayOneShot(clip, volume);
+            int prior=lastSerial;
+            if(events==null)return Array.Empty<JToken>();
+            if(events.Count>0)lastSerial=Math.Max(prior,(int)events[events.Count-1][0]);
+            else if(prior<0)lastSerial=0;
+            if(prior<0||prior==lastSerial)return Array.Empty<JToken>();
+            return System.Linq.Enumerable.Where(events,e=>(int)e[0]>prior);
         }
 
-        static readonly Dictionary<string,AudioClip> clips=new Dictionary<string,AudioClip>();
-        static AudioClip Take(string name)
-        {
-            if(!clips.TryGetValue(name,out var clip) || !clip)
-                clips[name]=clip=EventFoley.Effect(name);
-            return clip;
-        }
+        internal static AudioClip Take(string name)=>QuestRooms.Instance?.Sound(name);
         internal static AudioClip Thud => Take("thud");
         internal static AudioClip Ding => Take("ding");
         internal static AudioClip Buzz => Take("buzz");

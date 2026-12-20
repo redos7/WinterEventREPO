@@ -43,7 +43,8 @@ namespace StarlightCabaret
         internal KPlate(DeskKit kit,Transform parent,string label,UnityAction action,float width,float scale,float height,DeskPlate.Kind look=DeskPlate.Kind.Plain,bool toggle=false)
         {
             this.kit=kit;Width=width;this.scale=scale;Button=kit.Button(parent,label,action,scale);KUi.Bare(Button);
-            Plate=new DeskPlate(Button,kit.Font,toggle?" ":null,look){Height=height};
+            Button.resizeButton=false;Button.customHoverArea=true;
+            Plate=new DeskPlate(Button,kit.Font,null,look){Height=height,Pad=0};
             if(toggle)
             {
                 chip=DeskKit.Box("Chip",parent,0,0,ChipW,height-6,new Color(.07f,.08f,.10f,1));
@@ -62,9 +63,11 @@ namespace StarlightCabaret
                 if(w>room){t.overflowMode=TextOverflowModes.Ellipsis;w=room;}
                 r.sizeDelta=new Vector2(w/scale,r.sizeDelta.y);
             }
-            float left;
-            if(chip){Plate.Pad=Rim;Plate.KeyWidth=Width-2*Rim-w;left=x+Rim;}else{Plate.Pad=(Width-w)/2;left=x+Plate.Pad;}
-            CabaretPauseMenu.Pin(r,new Vector3(left+r.pivot.x*w,-y+(r.pivot.y-.5f)*r.sizeDelta.y*scale,0));
+            // The target spans the entire painted control, including the edges and toggle chip.
+            // The template otherwise sizes its hit box to the word, making arrows hard to click.
+            r.sizeDelta=new Vector2(Width/scale,Plate.Height/scale);
+            if(chip)t.margin=new Vector4(Rim/scale,0,(ChipW+Rim+4)/scale,0);
+            CabaretPauseMenu.Pin(r,new Vector3(x+r.pivot.x*Width,-y+(r.pivot.y-.5f)*Plate.Height,0));
             Plate.Fit(10f,-y);
             if(chip)
             {
@@ -73,7 +76,7 @@ namespace StarlightCabaret
             }
         }
         internal void Say(string label){DeskKit.Relabel(Button,label);Lay();}
-        internal void Show(bool on){DeskKit.Enable(Button,on);if(chip){DeskKit.Show(chip,on);DeskKit.Show(chipText,on);}if(on)Lay();}
+        internal void Show(bool on){if(Shown!=on)kit.NavigationChanged=true;DeskKit.Enable(Button,on);if(chip){DeskKit.Show(chip,on);DeskKit.Show(chipText,on);}if(on)Lay();}
         internal bool Shown=>Button&&Button.gameObject.activeSelf;
         internal void Chip(string text,bool lit){if(!chip)return;DeskKit.Say(chipText,text);DeskKit.Tint(chip,lit?new Color(.20f,.55f,.28f,1):new Color(.16f,.17f,.20f,1));DeskKit.Tint(chipText,lit?new Color(.88f,1f,.90f,1):DeskKit.Dim);}
         internal void Frame()=>Plate.Frame();
@@ -121,8 +124,8 @@ namespace StarlightCabaret
     internal sealed class KRows
     {
         internal struct Act{internal string Label;internal UnityAction Do;internal DeskPlate.Kind Look;internal float Width;internal bool Lit;}
-        internal struct Item{internal string Key,Lead,Text;internal Color? Colour;internal (string text,Color tone)[] Badges;internal Act[] Acts;internal Action Select;internal bool Selected;}
-        sealed class Row{internal RectTransform Rect;internal Image Shade,Bar;internal TextMeshProUGUI Lead,Text;internal List<KBadge> Badges=new List<KBadge>();internal List<KPlate> Plates=new List<KPlate>();internal string Shape;internal Item Item;internal Color Base;internal float Offset,Flash=-10;}
+        internal struct Item{internal string Key,Lead,Text,Detail;internal Color? Colour;internal (string text,Color tone)[] Badges;internal Act[] Acts;internal Action Select;internal bool Selected;}
+        sealed class Row{internal RectTransform Rect;internal Image Shade,Bar;internal TextMeshProUGUI Lead,Text,Detail;internal List<KBadge> Badges=new List<KBadge>();internal List<KPlate> Plates=new List<KPlate>();internal string Shape;internal Item Item;internal Color Base;internal float Offset,Flash=-10;}
         /// (2.41) Rows that move (the queue reordered) slide from their old place; a row under the pointer is lit a little.
         internal bool Slide;readonly Dictionary<string,int> slot=new Dictionary<string,int>();
         readonly DeskKit kit;internal readonly RectTransform Area;readonly float w,rowH,leadW,textSize;readonly int visible;
@@ -140,30 +143,58 @@ namespace StarlightCabaret
         }
         /// (2.41) A row lights up gold for a moment (the guest's chosen song as the ask lands).
         internal void FlashKey(string key){foreach(var r in rows)if(r.Rect&&r.Item.Key==key)r.Flash=Time.unscaledTime;}
+        KPlate previous,next;
+        TextMeshProUGUI range;
+        internal void Pager(Transform parent,float right,float y)
+        {
+            previous=new KPlate(kit,parent,"←",()=>Page(-1),24,KUi.SectionScale,17);
+            next=new KPlate(kit,parent,"→",()=>Page(1),24,KUi.SectionScale,17);
+            previous.At(right-112,y);next.At(right-24,y);
+            range=kit.Text("Page range",parent,right-87,y,62,14,KUi.MinType,DeskKit.Dim,TextAlignmentOptions.Center);
+        }
+        internal void Page(int direction)
+        {
+            From=Mathf.Clamp(From+direction*visible,0,Mathf.Max(0,Count-visible));
+            Fill();
+        }
+        internal void Reveal(int index)
+        {
+            if(index<0||index>=Count||index>=From&&index<From+visible)return;
+            From=Mathf.Clamp(index-visible/2,0,Mathf.Max(0,Count-visible));Fill();
+        }
         internal void Set(List<Item> list){items=list;Count=list.Count;From=Mathf.Clamp(From,0,Mathf.Max(0,Count-visible));Fill();}
         void Fill()
         {
             DeskKit.Say(empty,Count==0?Empty:"");
+            if(range)
+            {
+                previous.Show(From>0);next.Show(From+visible<Count);
+                DeskKit.Say(range,Count>visible?(From+1)+"–"+Mathf.Min(Count,From+visible)+" / "+Count:"");
+            }
             if(more)DeskKit.Say(more,Count>visible?(From+1)+"–"+Mathf.Min(Count,From+visible)+L.T(" из ")+Count:"");
             for(int i=0;i<visible;i++)
             {
-                int at=From+i;if(at>=Count){if(i<rows.Count&&rows[i].Rect)DeskKit.Show(rows[i].Rect,false);continue;}
+                int at=From+i;if(at>=Count){if(i<rows.Count&&rows[i].Rect&&rows[i].Rect.gameObject.activeSelf){DeskKit.Show(rows[i].Rect,false);kit.NavigationChanged=true;}continue;}
                 var item=items[at];string shape=string.Join("|",(item.Acts??new Act[0]).Select(a=>a.Width+":"+(int)a.Look));
+                if(item.Detail!=null)shape+=":detail";
                 while(rows.Count<=i)rows.Add(new Row());var row=rows[i];
-                if(!row.Rect||row.Shape!=shape)Build(row,i,item,shape);
+                if(!row.Rect||row.Shape!=shape){Build(row,i,item,shape);kit.NavigationChanged=true;}
+                else if(!row.Rect.gameObject.activeSelf)kit.NavigationChanged=true;
                 // A row whose item stood elsewhere before slides from there (within a few rows; a new one flashes in).
-                if(Slide&&KaraokeFx.Full&&item.Key!=null){if(slot.TryGetValue(item.Key,out int was)){if(was!=at)row.Offset=Mathf.Clamp(was-at,-4,4)*rowH;}else if(slot.Count>0)row.Flash=Time.unscaledTime;}
+                if(Slide&&KaraokeFx.Full&&item.Key!=null){if(slot.TryGetValue(item.Key,out int was)){if(was!=at)row.Offset=(Mathf.Clamp(was,From,From+visible-1)-at)*rowH;}else if(slot.Count>0)row.Flash=Time.unscaledTime;}
                 DeskKit.Show(row.Rect,true);row.Item=item;Lay(row,i);
             }
             if(Slide){slot.Clear();for(int k=0;k<items.Count;k++)if(items[k].Key!=null)slot[items[k].Key]=k;if(items.Count==0)slot[""]=-1;}
         }
         void Build(Row row,int i,Item item,string shape)
         {
-            if(row.Rect)UnityEngine.Object.Destroy(row.Rect.gameObject);row.Plates.Clear();row.Badges.Clear();row.Shape=shape;
+            if(row.Rect){DeskKit.Show(row.Rect,false);UnityEngine.Object.Destroy(row.Rect.gameObject);}
+            row.Detail=null;row.Plates.Clear();row.Badges.Clear();row.Shape=shape;
             // «Quest row»: the name the release probes look rows up by; its first text is its words.
             row.Rect=DeskKit.Node("Quest row",Area,0,i*rowH,w,rowH);
             row.Shade=DeskKit.Box("Row shade",row.Rect,0,1,w,rowH-2,DeskKit.Panel);
             row.Text=kit.Text("Text",row.Rect,8+leadW,rowH/2,10,rowH-2,textSize,DeskKit.Ink);
+            if(item.Detail!=null)row.Detail=kit.Text("Detail",row.Rect,8+leadW,rowH-8,10,12,KUi.MinType,DeskKit.Dim);
             row.Bar=DeskKit.Box("Selected",row.Rect,0,1,3,rowH-2,KUi.Gold);
             if(leadW>0){row.Lead=kit.Text("Lead",row.Rect,7,rowH/2,leadW-2,rowH-2,textSize,KUi.Gold);row.Lead.fontStyle=FontStyles.Bold;}
             float right=w-3;
@@ -187,11 +218,19 @@ namespace StarlightCabaret
             while(row.Badges.Count<badges.Length)row.Badges.Add(new KBadge(kit,row.Rect,"Badge"));
             float total=badges.Sum(b=>row.Badges[0].Measure(b.text)+4);float bx=right-total+4;
             for(int k=0;k<row.Badges.Count;k++){if(k>=badges.Length){row.Badges[k].Hide();continue;}bx+=row.Badges[k].Set(badges[k].text,badges[k].tone,bx,rowH/2)+4;}
-            float left=8+leadW;DeskKit.Put(row.Text.rectTransform,left,rowH/2-(rowH-2)/2-6,Mathf.Max(10,right-total-6-left),rowH-2+12);
+            float left=8+leadW,space=Mathf.Max(10,right-total-6-left);
+            DeskKit.Put(row.Text.rectTransform,left,-5,space,row.Detail?26:rowH+10);
+            if(row.Detail)
+            {
+                DeskKit.Put(row.Detail.rectTransform,left,rowH-20,space,24);
+                DeskKit.Say(row.Detail,item.Detail);
+            }
             DeskKit.Say(row.Text,item.Text);DeskKit.Tint(row.Text,item.Colour??DeskKit.Ink);row.Text.fontStyle=item.Selected?FontStyles.Bold:FontStyles.Normal;
         }
         internal void Frame()
         {
+            if(!Area||!Area.gameObject.activeInHierarchy)return;
+            previous?.Frame();next?.Frame();
             foreach(var r in rows)if(r.Rect&&r.Rect.gameObject.activeSelf)foreach(var p in r.Plates)p.Frame();
             // The slide and the hover light (cheap: only rows that move or change are written).
             float now=Time.unscaledTime,dt=Mathf.Min(Time.unscaledDeltaTime,.1f);

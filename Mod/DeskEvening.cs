@@ -248,7 +248,7 @@ namespace StarlightCabaret
                     DeskKit.Say(c.State,L.T("СВОБОДНА"));DeskKit.Tint(c.State,can?FreeWord:DeskKit.Dim);DeskKit.Tint(c.Bar,can?DeskKit.Go:DeskKit.Free);
                     DeskKit.Say(c.Line,why.Length>0?why:Seats(least,most));DeskKit.Tint(c.Line,why.Length>0&&!pickedPlaying?Misfit:DeskKit.Dim);
                     var last=results.LastOrDefault(r=>(string)r["room"]==id);
-                    DeskKit.Say(c.Sub,last!=null?Short(TeamLabel(teams,(int)last["team"]),10)+": "+((string)last["outcome"]=="solved"?L.T("решили"):(string)last["outcome"]=="timeout"?L.T("время"):L.T("пропуск"))+" "+Clock((int)last["seconds"]):"");
+                    DeskKit.Say(c.Sub,last!=null?Short(TeamLabel(teams,(int)last["team"]),10)+": "+OutcomeLabel(last,L.T("решили"))+" "+Clock((int)last["seconds"]):"");
                     DeskKit.Tint(c.Sub,DeskKit.Dim);
                     c.Tone=teams.Length==0?CardFree:can?CardFits:CardShut;Progress(c,-1,DeskKit.Free);
                     DeskKit.Enable(c.Start,can);DeskKit.Enable(c.Hint,false);DeskKit.Enable(c.Skip,false);DeskKit.Enable(c.Rival,false);

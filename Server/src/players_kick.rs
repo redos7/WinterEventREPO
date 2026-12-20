@@ -58,7 +58,7 @@ impl Room {
             _ => Ok(()),
         }
     }
-    pub(crate) fn ping_report(&mut self, actor: i32, ms: u32) -> Result<()> {
+    pub(crate) fn ping_report(&mut self, actor: i32, ms: u32, loss: Option<u16>) -> Result<()> {
         let tick = self.tick;
         let p = self.players.get_mut(&actor).ok_or("not_joined")?;
         if p.ping_at != 0 && tick < p.ping_at + crate::ticks(PING_EVERY_SECONDS) {
@@ -70,6 +70,8 @@ impl Room {
             // A third of the way to each report: one bad second does not paint the row red.
             Some(was) => was + (ms - was) / 3.,
         });
+        // Missing downstream owner frames per thousand, already windowed by the client.
+        p.loss_permille = loss.filter(|n| *n <= 1000);
         p.ping_at = tick.max(1);
         Ok(())
     }

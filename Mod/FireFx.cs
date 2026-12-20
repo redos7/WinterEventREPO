@@ -82,7 +82,6 @@ namespace StarlightCabaret
         {
             s.playOnAwake = false; s.spatialBlend = 1; s.minDistance = near; s.maxDistance = far; s.rolloffMode = AudioRolloffMode.Linear;
             s.dopplerLevel = 0; s.priority = 170;
-            if (AudioManager.instance) s.outputAudioMixerGroup = AudioManager.instance.SoundMasterGroup;
         }
         /// A mesh of camera-turned cards: each four corners at its centre, uv the corner, uv2 (seed, width, height, phase).
         internal static Mesh Cards(IList<(Vector3 at, float width, float height, float seed)> cards, float reach, out Vector4[] card)
@@ -191,7 +190,7 @@ namespace StarlightCabaret
             var clip = key == null ? null : FireKit.Clip(key);
             if (clip)
             {
-                loop = gameObject.AddComponent<AudioSource>(); FireKit.Configure(loop, 1.5f, look == FireLook.Hearth ? 13 : 16);
+                loop = gameObject.AddMapSound(); FireKit.Configure(loop, 1.5f, look == FireLook.Hearth ? 13 : 16);
                 loop.clip = clip; loop.loop = true; loop.volume = .32f; loop.time = (s * .37f % 1f) * clip.length; loop.Play();
             }
         }
@@ -404,7 +403,7 @@ namespace StarlightCabaret
         {
             var clip = FireKit.Clip(key); if (!clip) return;
             var s = voices[voice];
-            if (!s) { s = voices[voice] = new GameObject("Fire voice").AddComponent<AudioSource>(); s.transform.SetParent(transform, false); FireKit.Configure(s, 1, 14); }
+            if (!s) { s = voices[voice] = new GameObject("Fire voice").AddMapSound(); s.transform.SetParent(transform, false); FireKit.Configure(s, 1, 14); }
             voice = (voice + 1) % voices.Length;
             s.transform.position = at; s.clip = clip; s.volume = volume; s.pitch = Random.Range(.94f, 1.06f); s.Play();
         }
@@ -579,7 +578,7 @@ namespace StarlightCabaret
             if (clip)
             {
                 var ear = new GameObject("Stove hum"); ear.transform.SetParent(go.transform, false); ear.transform.position = On(-.3f, .6f);
-                g.hum = ear.AddComponent<AudioSource>(); FireKit.Configure(g.hum, 1f, 7f);
+                g.hum = ear.AddMapSound(); FireKit.Configure(g.hum, 1f, 7f);
                 g.hum.clip = clip; g.hum.loop = true; g.hum.volume = .16f; g.hum.time = Mathf.Repeat(g.seed,1f) * clip.length; g.hum.Play();
             }
             return g;

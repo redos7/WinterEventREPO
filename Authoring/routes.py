@@ -247,6 +247,7 @@ def boardwalk(p,a,b,width,rails=False,steps=False):
 
 def rooftops():
     p=route('rooftops','Крыши Винтергласса')
+    snow=[]
     # As in winterglass.py. Close the gables and the underside too. A box at
     # ridge height used to leave players suspended a metre above the eaves.
     for x,w,z,d,h in [(-9,8,-31.5,4.12,4.54),(9,8,-31.5,4.12,4.54),
@@ -255,13 +256,15 @@ def rooftops():
             a,b=(x-w/2,h,z),(x+w/2,h,z)
             c,e=(x+w/2,3.61,z+k*d),(x-w/2,3.61,z+k*d)
             if k>0:a,b,c,e=b,a,e,c
-            p.faces.extend([(a,b,c),(a,c,e)])
+            snow.extend([(a,b,c),(a,c,e)])
             u=x+k*w/2
             v=[(u,3.47,z-k*d),(u,h,z),(u,3.47,z+k*d)]
             p.faces.append(v)
         q=[(x-w/2,3.47,z-d),(x+w/2,3.47,z-d),(x+w/2,3.47,z+d),(x-w/2,3.47,z+d)]
         p.faces.extend([(q[0],q[1],q[2]),(q[0],q[2],q[3])])
-    p.solid('clock',(0,5.55,-28.4),(2.7,2.74,2.1))
+    # A single clock block at the height of the rear escapement. The underside
+    # stays clear of the platform, and the top meets the cornice at 7.365 m.
+    p.solid('clock',(0,5.7725,-28.4),(3.0,3.185,2.1))
     boardwalk(p,(9.6,-.31,-44.99),(9.6,3.625,-35.62),1.74,True,True)
     for k in (-1,1):
         boardwalk(p,(k*7.6,4.55,-31.5),(k*4.96,5.52,-31.5),1.72,True)
@@ -293,7 +296,10 @@ def rooftops():
             bottom=(4.54-abs(zs+31.5)*.93/4.12) if x<-5 else (4.29-abs(zs+38.5)*.68/3.04)
             if deck-bottom>.18:
                 p.shape.box(DARK,p.F,(x,(bottom+deck-.113)/2,zs),(w,deck-bottom-.081,.138))
+    # Only the upper slopes wear the station's snow. The boardwalk and the
+    # stairs cross right over the ridge and must still support wooden footsteps.
     p.mesh('roof',p.faces)
+    p.mesh('snow',snow,snow=True)
     sky_watch(p)
     from winter_details import rooftop_fittings
     rooftop_fittings(p.shape,p.F)

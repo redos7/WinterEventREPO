@@ -205,7 +205,7 @@ namespace StarlightCabaret
                 if(!src)
                 {
                     if(voices.Count>=12)return null;
-                    src=new GameObject("Firecracker voice").AddComponent<AudioSource>();src.transform.SetParent(owner,false);
+                    src=new GameObject("Firecracker voice").AddMapSound();src.transform.SetParent(owner,false);
                     src.playOnAwake=false;FestiveItemArt.ConfigureSound(src);voices.Add(src);
                 }
                 src.loop=loop;return src;
@@ -225,7 +225,7 @@ namespace StarlightCabaret
                 if(e.src==null)
                 {
                     if(echoes.Count>=4)return;
-                    var src=new GameObject("Firecracker echo").AddComponent<AudioSource>();src.transform.SetParent(owner,false);
+                    var src=new GameObject("Firecracker echo").AddMapSound();src.transform.SetParent(owner,false);
                     src.playOnAwake=false;FestiveItemArt.ConfigureSound(src);
                     e=(src,src.gameObject.AddComponent<AudioLowPassFilter>());echoes.Add(e);
                 }

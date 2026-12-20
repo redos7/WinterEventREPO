@@ -215,7 +215,7 @@ mod visit_tests {
             assert!((b.x - me.x).hypot(b.z - me.z) >= VISIT_BODY_GAP - 0.05, "not on top of guest {a}");
         }
         // The visitor's hands do nothing there.
-        assert_eq!(seen.action(9, Action::QuestPress { button: 0 }).unwrap_err().to_string(), "visiting");
+        assert_eq!(seen.action(9, Action::QuestPress { button: 0, begun: None, attempt: None }).unwrap_err().to_string(), "visiting");
         let prop = seen.map.quest.as_ref().unwrap().rooms[index].props.first().copied().unwrap_or(0);
         assert_eq!(seen.action(9, Action::PropGrab { prop, point: None }).unwrap_err().to_string(), "visiting");
         for _ in 0..crate::ticks(5.) {

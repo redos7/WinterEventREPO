@@ -1,10 +1,44 @@
 # Native Cabaret backend
 
+For 2.34.1, update all clients and the native world together. The Aurora Loom server now checks both the run and the sweep on each press. Older clients lack these fields. The map and the Luxon adapter are unchanged from 2.34.0.
+
+For 2.34.0, deploy the rebuilt native world and matching `data/cabaret.json` together. All players need the 2.34.0 client for the Aurora Loom workshop and controls. Its four stations use the existing quest interaction protocol.
+
+For 2.33.3, rebuild and restart the event server with the matching `data/cabaret.json` and 2.33.3 mod. The server checks the surface supporting each rolling snowball. The mod uses the same rule for motion and powder spray. See [quest rules](QUEST.md).
+
 The mod client and native server source live in this same repository. Rust with PhysX
 owns the Cabaret world; the C++ Luxon adapter only routes authenticated human
 inputs, manages rooms/admissions and transports server snapshots. No Unity,
 Mono, Wine or game DLLs run in the backend. The server is not a Photon actor.
 There are 60 human slots; MasterClientId=-1 is an authority marker, not a player.
+
+## Players and quest rooms in 2.33.0
+
+Ship the updated mod, Rust world and native adapter together. The adapter sequences unreliable movement frames
+for each recipient. The client measures gaps in the last 10 seconds, up to 200 frames, after at least 20 sequence
+positions. Late frames fill gaps. Three seconds of silence restarts sampling.
+
+Worlds advertising `packet_loss` accept optional `loss` on the existing ping report, in thousandths from 0 to 1000.
+The client reports every three seconds. Missing or expired readings display as a dash, including when the adapter
+does not send sequence numbers. Readings expire in the world after ten seconds. The number describes client-reported
+downstream movement delivery. Voice, reliable commands and upstream traffic are outside this measurement.
+
+See [Quest evening](QUEST.md) for the telegraph, drawer streaks, mirror plates and how a run handles a departure.
+
+## Train tickets in 2.32.2
+
+Install the updated client, Rust world and `Server/data/cabaret.json` together. The map adds the oak counter surface
+and a shorter clock housing. The existing adapter forwards both ticket actions. Rooms advertise `train_ticket`.
+
+The booking window accepts `festive_buy` with `physical: true` and `kind: 5` for one coin. It checks reach,
+stock and all three delivery spots before charging. The six physical tickets follow the existing rules for loose
+goods, including automatic cleanup, storage, and dropping on disconnect. The clerk's stamp follows `festive.ticket_at`.
+The free Winterglass puzzle runs independently.
+
+Use `festive_use` with the ticket's prop id and kind for `store`, `take` or `activate`. An inventory ticket must come
+out of its slot before use. Only a sole holder outside the quest wing can redeem it. The server assigns a free
+berth on the excursion train and consumes the ticket in the same action. `train_full` leaves it in the holder's hand.
+A gift with kind 5 still means a drink and uses the separate gift-slot path.
 
 ## Latency and delivery
 
@@ -399,6 +433,9 @@ What limited a room to thirty was never the simulation (a step for sixty walking
   `motion:3` in hello get event 185 as "NC03": the same 37-byte header, then 15 bytes a player
   (actor u16; position as i16 centimetres from the map origin; velocity as i8 quarter metres a second;
   yaw as u16, 65536 to the turn, fine enough for the operator's picture to pan smoothly; seat; flags).
+  Bits 0–2 mark crouching, riding and tumbling. Bits 3–7 encode pitch in six-degree
+  steps with 16 meaning level and zero reserved for older adapters. The world also
+  sends `crawling` and the tick of the last `crawl_impulse` for low jumps.
   Sixty players are 937 bytes; seventy-six fit a datagram. A player's own exact state still comes to
   them alone (event 186).
 - **Whole snapshots.** A Photon string ends at 32767 bytes; the room's JSON passes that at about
@@ -521,11 +558,13 @@ to carry an honest random walker 2.5 m.
 `MAX_PROPS` is 160). A prop's shape is static on the wire, so a lump is described once as a sphere of
 `SNOW_BASE` (0.25 m) and its real size travels in the room's state:
 
-    "snow": {"first": 94, "lumps": [[r_cm, state, man], ...], "men": [null | {"lumps": [..], "yaw": deg, "authored": n}],
+    "snow": {"first": 94, "lumps": [[r_cm, state, man, placed?], ...], "men": [null | {"lumps": [..], "yaw": deg, "authored": n}],
              "serial": n, "puff": [x, y, z, size], "hit": [actor]}
 
 `state` is 0 in stock (fixed, out of sight under the edge of the map), 1 loose, 2 packed into the
-snowman `man`. The server replaces a lump's collider and mass whenever its radius has changed by a
+snowman `man`. A fourth value `placed` is the first valid pose tick for a newly
+placed lump. It is omitted for stock and initial placements. Clients hide a lump
+until the corresponding prop reaches that tick. The server replaces a lump's collider and mass whenever its radius has changed by a
 centimetre (`snow_mass(r) = max(0.3, 42 r^3)` kg). A lump is held by its middle whatever it weighs, and the
 point a client claims to hold it by is pulled inside its real size (`snow_extent`).
 
@@ -539,6 +578,11 @@ point a client claims to hold it by is pulled inside its real size (`snow_extent
   the ground at once would grow heavier under the hand). Let go on snow it keeps nine tenths of its pace a tick
   (`SNOW_DRAG`), and under half a metre a second half of it (`SNOW_STICK`): it sits, and what is set on it or
   leans on it does not roll it away.
+- With `snow_impact` (2.32.1), a successful `prop_throw` on a loose snowball of any size arms it to burst
+  on first contact with a solid surface or another player, even at zero charge. Touching a loose snowball
+  during a sprint dive (Sprint + Q) also bursts it. Both return the lump to stock with a single burst
+  and zero playable pieces. Letting go normally, rolling and stacking retain their usual rules.
+  Attempting a throw while a partner holds on only releases your own grip.
 - A lump smaller than `SNOW_SOFT` (0.17 m) that was moving faster than 5.5 m/s and has just lost half
   of that is gone: `serial` counts up, `puff` says where, `hit` names the one person within reach of
   it, if any. Such a snowball never knocks anybody down.

@@ -58,7 +58,7 @@ namespace StarlightCabaret
         Vector3 Door(Vector3 world)=>door.InverseTransformPoint(world);
         AudioSource Voice(Vector3 at,float range)
         {
-            var a=new GameObject("Quest safe voice").AddComponent<AudioSource>();a.transform.SetParent(root,true);a.transform.position=at;a.playOnAwake=false;a.spatialBlend=1;a.rolloffMode=AudioRolloffMode.Linear;a.minDistance=1.2f;a.maxDistance=range;a.dopplerLevel=0;return a;
+            var a=new GameObject("Quest safe voice").AddMapSound();a.transform.SetParent(root,true);a.transform.position=at;a.playOnAwake=false;a.spatialBlend=1;a.rolloffMode=AudioRolloffMode.Linear;a.minDistance=1.2f;a.maxDistance=range;a.dopplerLevel=0;return a;
         }
 
         internal QuestSafe(Transform holder,JObject puzzle,List<UnityEngine.Object> owned,TMP_FontAsset font,Sprite[] signs,Material signMaterial)
@@ -225,21 +225,21 @@ namespace StarlightCabaret
              m.startColor=new Color(1f,.92f,.75f,.35f);var e=dust.emission;e.rateOverTime=9;var sh=dust.shape;sh.shapeType=ParticleSystemShapeType.Box;sh.scale=new Vector3(vaultMax.x-vaultMin.x,2.4f,vaultMax.z-vaultMin.z);
              var nz=dust.noise;nz.enabled=true;nz.strength=.05f;nz.frequency=.3f;var r=dust.GetComponent<ParticleSystemRenderer>();r.sharedMaterial=QuestKit.Particles(new Color(1f,.9f,.75f,.5f),owned);dust.Stop();}
             // The vault's clockwork: a dry tick-tock while a run is on (the room's pulse), quiet enough to talk over.
-            ticker=Voice(new Vector3(faceX,1.2f,midZ)+normal*.2f,7);ticker.loop=true;ticker.volume=.22f;
+            ticker=Voice(new Vector3(faceX,1.2f,midZ)+normal*.2f,7);ticker.loop=true;ticker.volume=.3f;
             ticker.clip=EventFoley.Effect("tick",owned);
             Idle();
         }
         void Spark(Vector3 at,int count){sparks.transform.position=at;sparks.Emit(count);}
         void Ticking(bool on)
         {
-            if(on&&!ticker.isPlaying){if(!ticker.outputAudioMixerGroup&&PlayerAvatar.instance){var m=PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true);if(m)ticker.outputAudioMixerGroup=m.outputAudioMixerGroup;}ticker.Play();}
+            if(on&&!ticker.isPlaying){ticker.Play();}
             else if(!on&&ticker.isPlaying)ticker.Stop();
         }
         float Ave(int from,int to){float s=0;for(int i=from;i<to;i++)s+=points[i].z;return s/(to-from);}
         static Vector3 V(JToken a)=>new Vector3((float)a[0],(float)a[1],(float)a[2]);
         static float Angle(int notch)=>-150f+notch*300f/19f;
         internal bool InVault(Vector3 p)=>p.x>=vaultMin.x&&p.x<=vaultMax.x&&p.z>=vaultMin.z&&p.z<=vaultMax.z&&p.y>=vaultMin.y-1f&&p.y<=vaultMax.y+1f;
-        void Play(AudioSource a,AudioClip c,float volume=1f){if(!a||!c)return;if(!a.outputAudioMixerGroup&&PlayerAvatar.instance){var mixed=PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true);if(mixed)a.outputAudioMixerGroup=mixed.outputAudioMixerGroup;}a.PlayOneShot(c,volume);}
+        void Play(AudioSource a,AudioClip c,float volume=1f){if(!a||!c)return;a.PlayOneShot(c,volume);}
         internal void Idle()
         {
             // The door closes again a few seconds after the last one was opened (the team has been taken out by then).
@@ -266,14 +266,14 @@ namespace StarlightCabaret
         }
         /// What pressing a part of the safe is called in the prompt.
         internal string What(int b)=>b<5?L.T("Перерезать провод ")+(b+1):b<9?L.T("Нажать лампу"):b<13?L.T("Нажать клавишу"):b<16?L.T("Перекинуть рычаг ")+(b-12):b==16?L.T("Потянуть ручку"):b==17?L.T("Повернуть диск вправо"):b==18?L.T("Повернуть диск влево"):L.T("Задвинуть засов");
-        internal void Present(JObject state,bool staff,bool inRoom,Vector3 body,bool[] off)
+        internal void Present(JObject state,bool staff,bool inRoom,Vector3 body,bool[] off,float elapsed,bool finale)
         {
             // A new run: a new manual object (a snapshot that changed nothing of it keeps its own, so compare by text only then).
             var manualRef=state["manual"];if(!ReferenceEquals(manualRef,lastManual)){lastManual=manualRef;manualText=manualRef?.ToString(Newtonsoft.Json.Formatting.None)??"";}
             string id=(string)state["serial"]+manualText.GetHashCode();
-            bool fresh=run!=id;if(fresh){run=id;lastPos=-999;lastBang=(int?)state["bang"]??0;lastUp="";lastCut="";lastFlash=-1;lastOpened=-1;}
+            bool fresh=run!=id;if(fresh){run=id;lastPos=-999;lastBang=(int?)state["bang"]??0;lastUp="";lastCut="";lastFlash=lastPressed=lastOpened=-1;}
             bool atSafe=inRoom&&InVault(body),archive=staff||(inRoom&&!atSafe),seeSafe=staff||atSafe;
-            running=true;Ticking(inRoom&&atSafe||staff);if(!dust.isPlaying)dust.Play();
+            running=true;Ticking(seeSafe&&!finale);if(!dust.isPlaying)dust.Play();
             var modules=(JArray)state["modules"];int opened=(int?)state["opened"]??0,total=(int?)state["total"]??modules.Count;
             bool allOpen=total>0&&opened>=total;if(allOpen)closeAfter=Time.time+4.5f;
             if(lastOpened>=0&&opened>lastOpened)Play(voice,clunk,.7f);lastOpened=opened;
@@ -306,10 +306,10 @@ namespace StarlightCabaret
                     {
                         var colors=(JArray)mod["lamps"];var seq=(JArray)mod["seq"];int entered=(int)mod["entered"];
                         // The sequence flashes over and over: each flash 0.55 s in a 0.85 s beat, then a 1.6 s pause.
-                        float cycle=seq.Count*.85f+1.6f,t=Time.time%cycle;int beat=(int)(t/.85f);bool lit=!done&&beat<seq.Count&&t-beat*.85f<.55f;int showing=lit?(int)seq[beat]:-1;
+                        float cycle=seq.Count*.85f+1.6f,t=elapsed%cycle;int beat=(int)(t/.85f);bool lit=!done&&beat<seq.Count&&t-beat*.85f<.55f;int showing=lit?(int)seq[beat]:-1;
                         for(int i=0;i<4;i++){int c=(int)colors[i]%4;lamps[i].sharedMaterial=c==showing||done?lampOn[c]:lampOff[c];}
                         flash.color=showing>=0?LampColors[showing]:Color.white;flash.intensity=showing>=0&&seeSafe?1.6f:0;
-                        int flashKey=lit?beat:-1;if(flashKey!=lastFlash&&lit&&seeSafe)Play(voice,beeps[showing],.5f);lastFlash=flashKey;
+                        int flashKey=lit?beat:-1;if(flashKey!=lastFlash&&lit&&seeSafe&&!finale&&(!fresh||t<.15f))Play(voice,beeps[showing],.5f);lastFlash=flashKey;
                         for(int i=0;i<pips.Length;i++){bool shown=i<seq.Count;if(pips[i].gameObject.activeSelf!=shown)pips[i].gameObject.SetActive(shown);pips[i].sharedMaterial=i<entered||done?green:dark;}
                         break;
                     }
@@ -351,7 +351,7 @@ namespace StarlightCabaret
             }
             if(!modules.Any(x=>(string)x["kind"]=="tumbler")&&gaugeText.text!="")gaugeText.text="";
             bool gaugeOn=archive&&modules.Any(x=>(string)x["kind"]=="tumbler");if(gaugeRoot.gameObject.activeSelf!=gaugeOn)gaugeRoot.gameObject.SetActive(gaugeOn);
-            int bangTick=(int?)state["bang"]??0;if(bangTick!=lastBang){lastBang=bangTick;bangAt=Time.time;Play(voice,bang,1f);Spark(points[2]+normal*.15f,60);}
+            int bangTick=(int?)state["bang"]??0;if(bangTick!=lastBang){lastBang=bangTick;bangAt=Time.time;Play(voice,bang,.65f);Spark(points[2]+normal*.15f,60);}
             Pages(state,archive);
             // The safe's face only for the vault and the staff (the wall hides it anyway); the door itself always.
             for(int i=0;i<keySigns.Length;i++)if(!seeSafe)keySigns[i].enabled=false;

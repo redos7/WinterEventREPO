@@ -253,7 +253,7 @@ namespace StarlightCabaret
                         if (clips.TryGetValue("places-punch",out var punch)) n.Press.PlayOneShot(punch,.59f);
                     }
                     else if (clips.TryGetValue(step==5 ? "places-twelve" : "places-dial",out var bell))
-                        n.Bell.PlayOneShot(bell,step==5 ? .53f : .4f);
+                        n.Bell.PlayOneShot(bell,step==5 ? .53f : .65f);
                 }
                 n.LastStep=step;
             }

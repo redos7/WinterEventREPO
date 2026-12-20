@@ -39,6 +39,7 @@ struct FestiveShop {
     cooldown: BTreeMap<i32, u64>,
     events: Vec<FestiveEvent>,
     serial: u64,
+    ticket_at: i32, // Last accepted booking in room milliseconds, independent of the Winterglass puzzle.
     items: BTreeMap<usize, FestiveItem>,
     gift: GiftDesk,
     petards: Petards,
@@ -176,7 +177,7 @@ impl Room {
             "roast_start":b.roast_start, "toasted":b.toasted, "cooked":b.cooked
         })).collect();
         let fires: Vec<_> = self.map.fires.iter().map(|f| self.map.point(*f).to_array()).collect();
-        json!({"cat":&self.festive.cat,"items":self.festive.items.values().collect::<Vec<_>>(),"bags":bags,"events":self.festive.events,"prices":FESTIVE_PRICES,"fires":fires,"gifts":self.festive_gift_notes(),"gift_slots":self.gift_slots_snapshot(),"handed":self.gift_handed(),"petards":self.petard_snapshot(),"heat":self.fire_snapshot()})
+        json!({"cat":&self.festive.cat,"ticket_at":self.festive.ticket_at,"items":self.festive.items.values().collect::<Vec<_>>(),"bags":bags,"events":self.festive.events,"prices":FESTIVE_PRICES,"fires":fires,"gifts":self.festive_gift_notes(),"gift_slots":self.gift_slots_snapshot(),"handed":self.gift_handed(),"petards":self.petard_snapshot(),"heat":self.fire_snapshot()})
     }
 }
 

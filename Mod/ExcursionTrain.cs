@@ -36,6 +36,8 @@ namespace StarlightCabaret
             for(int i=0;i<trailing.Length;i++)
             {
                 var copy=UnityEngine.Object.Instantiate(firstCar,venue,false);copy.name="Guided passenger carriage "+(i+2);
+                var dress=copy.GetComponent<TrainDress>();
+                if(dress)dress.CoachIndex=i+1;
                 var pose=CarPose(CarPosition(i+1));
                 copy.transform.SetLocalPositionAndRotation(pose.position,pose.rotation);
                 trailing[i]=copy.GetComponent<Rigidbody>();copy.SetActive(false);made[i]=copy.transform;
@@ -127,6 +129,8 @@ namespace StarlightCabaret
         // Native rooms use every carriage. Hosted rooms use the first four keys.
         static readonly string[] BerthKeys = Enumerable.Range(0, Cars * 4).Select(i => Prefix + "seat" + i).ToArray();
         static string Slot(int index)=>BerthKeys[index];
+        internal static int Passenger(int car,int place)=>Current?.CustomProperties[Slot(car*4+place)] as int? ?? 0;
+        internal static Vector3 SeatOffset(int place)=>Berths[place];
         public static bool NeedsHost=>!NativeCabaretClient.Active && Current!=null && PhotonNetwork.IsMasterClient &&
             (Current.CustomProperties.ContainsKey(Snapshot) || (Current.CustomProperties[Command] as int? ?? 0)!=0);
         int NextStop=>track.Ahead(progress,track.South) < track.Ahead(progress,0) ? -1:1;

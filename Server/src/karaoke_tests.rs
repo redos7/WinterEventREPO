@@ -293,6 +293,22 @@ fn karaoke_singer_on_a_locked_stage_and_the_hall_hushed() {
 }
 
 #[test]
+fn karaoke_keeps_the_live_score_sheet_stable_while_the_host_prepares_another_song() {
+    let mut k = K::new();
+    k.singing();
+    for phase in [KaraokePhase::Singing, KaraokePhase::Voting] {
+        assert_eq!(k.r.karaoke.run.as_ref().unwrap().phase, phase);
+        assert_eq!(k.err(1, json!({"op":"song_notes","song":1,"part":0,"parts":1,"text":TEST_SONG})), "song_on");
+        assert_eq!(k.err(1, json!({"op":"song_notes_clear","song":1})), "song_on");
+        assert_eq!(k.err(1, json!({"op":"song_set","song":1,"offset_ms":0})), "song_on");
+        assert_eq!(k.r.karaoke.songs[0].offset_ms, 120);
+        k.notes(2, TEST_SONG);
+        assert!(k.r.karaoke.songs[1].notes.is_some());
+        if phase == KaraokePhase::Singing { k.k(1, json!({"op":"finish"})).unwrap(); }
+    }
+}
+
+#[test]
 fn karaoke_notes_upload_and_leaving() {
     let mut k = K::new();
     k.k(1, json!({"op": "song_add", "link": YT})).unwrap();

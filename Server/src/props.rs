@@ -10,10 +10,9 @@
 // speed and a fifth of its spin a step. Acceleration is bounded by 32/mass, so one player cannot lift anything much
 // heavier than about 3 kg, several holders add up, and a player cannot raise the prop they are standing on.
 
-/// 2.25 int: one limit for every 2.25 branch (gift 200, route 168, petards 176 each assumed only their own props). The
-/// client's prop stream and the adapter name a prop with one byte (both refuse more than 255), so never past 255; the
-/// count laid is in tests/props.rs. 250 since red/225-places (+19 props: 177 before the festive stock, 247 laid in all).
-pub const MAX_PROPS: usize = 250;
+/// The adapter and client encode the prop count in a byte. The estate uses 253
+/// entries, including six ticket cards appended after the 247 existing props.
+pub const MAX_PROPS: usize = u8::MAX as usize;
 /// The festive goods fill the room left once the props laid AFTER them are set aside: the host's gift pool (24),
 /// the firecrackers (12), the firewood (4) and the route's props (6). So the 2.24 stock stays six of each kind.
 pub const FESTIVE_PROPS_CAP: usize = MAX_PROPS - 24 - 12 - 4 - 6;
@@ -181,6 +180,8 @@ struct Grab {
     prop: usize,
     // Grab point in the prop's own frame, so it follows the body as it turns.
     local_point: Vector,
+    // Keep the actual surface contact even when a light prop is pulled by its centre.
+    surface: Vector,
     distance: f32,
     // Prop orientation is held relative to the holder's heading at grab time.
     yaw: f32,
@@ -354,7 +355,6 @@ impl Room {
         let festive = self.festive.items.get(&prop);
         if self.map.festive_kind(prop).is_some() {
             if !festive.is_some_and(|i| i.owner == 0) { return Err("no_item".into()); }
-            if self.prop_holders(prop).next().is_some() { return Err("prop_busy".into()); }
         }
         // (Seated in the train one may take a ball of snow, the whistle cord or the mail bag: route_world.rs.)
         if (p.seat.is_some() && festive.is_none()) || (self.activities.riding(&actor) && !self.route_holdable(prop)) {
@@ -363,7 +363,8 @@ impl Room {
         if p.grab.is_some() || self.festive.hand_busy(actor, self.tick) {
             return Err("already_holding".into());
         }
-        if self.prop_holders(prop).count() >= PROP_MAX_HOLDERS {
+        let holders = self.prop_holders(prop).count();
+        if holders >= PROP_MAX_HOLDERS {
             return Err("prop_busy".into());
         }
         let Some(input) = p.input.as_ref().filter(|_| self.tick.saturating_sub(p.input_tick) <= INPUT_FRESH) else {
@@ -384,28 +385,30 @@ impl Room {
             let local = body.rotation().inverse() * (Vector::from_array(p) - body.translation());
             body.translation() + *body.rotation() * local.clamp(-extent, extent)
         });
-        let toward = aimed - eye;
-        let direction = toward.try_normalize().unwrap_or(Vector::Z);
         // As with the stock grabber, other players' bodies do not block the
         // line; walls, furniture and other props do.
         let bodies: Vec<ColliderHandle> = self.players.values().map(|other| other.collider).collect();
         let not_a_player = |handle: ColliderHandle, _: &Collider| !bodies.contains(&handle);
-        let hit = self.physics.cast_ray(
-            &Ray::new(eye, direction),
-            toward.length() + 0.05,
-            true,
-            QueryFilter::default().predicate(&not_a_player),
-        );
-        let Some((collider, distance)) = hit else {
-            return Err("out_of_reach".into());
+        let contact = |at: Vector| -> Result<(Vector, f32)> {
+            let toward = at - eye;
+            let direction = toward.try_normalize().unwrap_or(Vector::Z);
+            let (collider, distance) = self.physics.cast_ray(
+                &Ray::new(eye, direction),
+                toward.length() + 0.05,
+                true,
+                QueryFilter::default().predicate(&not_a_player),
+            ).ok_or("out_of_reach")?;
+            if collider != target.collider { return Err("prop_obstructed".into()); }
+            if distance > GRAB_RANGE { return Err("out_of_reach".into()); }
+            Ok((eye + direction * distance, distance))
         };
-        if collider != target.collider {
-            return Err("prop_obstructed".into());
-        }
-        if distance > GRAB_RANGE {
-            return Err("out_of_reach".into());
-        }
-        let point = eye + direction * distance;
+        // A partner can move a narrow prop past the original hit point during a round trip.
+        // Retry against its current centre, with the same visibility and reach checks.
+        let (point, distance) = match contact(aimed) {
+            Err(_) if holders > 0 && point.is_some() => contact(body.center_of_mass())?,
+            result => result?,
+        };
+        let surface = body.rotation().inverse() * (point - body.translation());
         let is_snow = self.snow_extent(prop).is_some();
         let grab = Grab {
             prop,
@@ -415,7 +418,8 @@ impl Room {
             // plank lifted by its end lifts that end).
             // (So is a lump of snow, whatever it weighs: a ball held by its skin rolls under the hand, and one
             // could not set it on another.)
-            local_point: if body.mass() < LIGHT_PROP || is_snow { Vector::ZERO } else { body.rotation().inverse() * (point - body.translation()) },
+            local_point: if body.mass() < LIGHT_PROP || is_snow { Vector::ZERO } else { surface },
+            surface,
             distance: distance.clamp(HOLD_MIN, HOLD_MAX),
             yaw: input.yaw,
             rotation: *body.rotation(),
@@ -437,6 +441,10 @@ impl Room {
     fn prop_release(&mut self, actor: i32) -> Result<()> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let grab = p.grab.as_ref().ok_or("not_holding")?;
+        if self.prop_holders(grab.prop).any(|other| other != actor) {
+            self.players.get_mut(&actor).unwrap().grab = None;
+            return Ok(());
+        }
         let prop = &self.props[grab.prop];
         let eye = self.eye(p);
         let throw = p.input.as_ref().map(|input| {
@@ -454,7 +462,8 @@ impl Room {
         if let Some(impulse) = throw {
             self.physics.bodies[body].apply_impulse(impulse, true);
         }
-        self.snow_thrown(held);
+        self.snow_thrown(held, None);
+        self.quest_ball_released(actor, held);
         Ok(())
     }
     /// The use key let go after holding it: what is in the hand is thrown the way its holder looks.
@@ -479,6 +488,11 @@ impl Room {
             }
             aim(sample.yaw, sample.pitch)
         } else { aim(input.yaw, input.pitch) };
+        // A late throw request must not launch an object out of a partner's hand.
+        if self.prop_holders(prop).any(|other| other != actor) {
+            self.players.get_mut(&actor).unwrap().grab = None;
+            return Ok(());
+        }
         let runner = self.route_runner(actor, self.physics.bodies[p.body].linvel());
         let p = self.players.get_mut(&actor).unwrap();
         p.grab = None;
@@ -497,8 +511,9 @@ impl Room {
         }
         // Keep throw attribution if a drink spills in flight.
         self.drink_thrown(prop, actor, velocity);
-        self.snow_thrown(prop);
+        self.snow_thrown(prop, Some(actor));
         self.route_thrown(actor, prop);
+        self.quest_ball_released(actor, prop);
         Ok(())
     }
     fn prop_distance(&mut self, actor: i32, distance: f32) -> Result<()> {
@@ -818,6 +833,13 @@ impl Room {
     /// `[x,y,z, qx,qy,qz,qw, holder, flags]` per prop, in map order.
     /// flags: bit0 asleep, bits1.. number of holders.
     fn props_snapshot(&self) -> Vec<Value> {
+        // Keep room opening (all poses plus static definitions) within 64 KiB on
+        // older bridges. Most props start upright. [0,0,0,1] has the same precision
+        // as [0.0,0.0,0.0,1.0] and saves eight bytes per identity rotation.
+        fn component(value: f32, scale: f64) -> Value {
+            let v = round(value, scale);
+            if v == v as i32 as f64 { Value::from(v as i32) } else { Value::from(v) }
+        }
         self.props
             .iter()
             .enumerate()
@@ -829,8 +851,8 @@ impl Room {
                 let first = holders.next().unwrap_or(0);
                 let count = if first == 0 { 0 } else { 1 + holders.count() as u32 };
                 json!([
-                    round(pos.x, 1e3), round(pos.y, 1e3), round(pos.z, 1e3),
-                    round(rot.x, 1e4), round(rot.y, 1e4), round(rot.z, 1e4), round(rot.w, 1e4),
+                    component(pos.x, 1e3), component(pos.y, 1e3), component(pos.z, 1e3),
+                    component(rot.x, 1e4), component(rot.y, 1e4), component(rot.z, 1e4), component(rot.w, 1e4),
                     first,
                     // (The stall's stock is fixed where it is kept: at rest, as far as anybody is concerned.)
                     (body.is_sleeping() || body.is_fixed()) as u32 | count << 1

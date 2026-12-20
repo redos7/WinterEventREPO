@@ -115,7 +115,7 @@ namespace StarlightCabaret
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: no drifts or embankment: " + e.GetType().Name + " " + e.Message); }
             SeatTrees();
             // (2.25 drifts-b: the snow's own shader on the paints of the lying snow, and the map's snow mask under it)
-            SnowSurface.Apply(transform, new[] { "Ice blue", "Fresh snow", "Snow", "Frost tips" }.Select(n => palette.TryGetValue(n, out var m) ? m : null).ToArray(), snowMask, ground, EstateWind.Prevailing, crests, owned);
+            SnowSurface.Apply(transform, new[] { "Ice blue", "Fresh snow", "Snow", "Frost tips", "Frosted creek ice" }.Select(n => palette.TryGetValue(n, out var m) ? m : null).ToArray(), snowMask, ground, EstateWind.Prevailing, crests, owned);
             Debug.Log("[Starlight Cabaret] Grounds: a range of " + RangeTriangles + " triangles, " + Props + " props, " + Lamps + " lamp posts, " + Trees + " more spruces, " + MovedTrees + " trees of the estate off the bank, " + TerrainTriangles + " triangles of drifts, embankment and gallery");
         }
 
@@ -154,8 +154,42 @@ namespace StarlightCabaret
         // copies them into its map), so that one walks, slides and throws on what one sees. The retaining walls the
         // estate model has under the line go (the embankment's slopes stand in their place); the model itself, whose
         // hash is the map's identity, is not touched.
+        // Glasswater is one painted GLB node. Split its collision by material
+        // just as export_map.py does, keeping the original render mesh intact.
+        void Glasswater()
+        {
+            var part = transform.Find("Glasswater creek and moraine");
+            var mesh = part.GetComponent<MeshFilter>().sharedMesh;
+            var materials = part.GetComponent<MeshRenderer>().sharedMaterials;
+            var vertices = mesh.vertices;
+            var rock = new List<int>();
+            var snow = new List<int>();
+            for (int sub = 0; sub < mesh.subMeshCount; ++sub)
+            {
+                string paint = materials[sub].name;
+                // The creek retains its thin packable frost and normal traction.
+                bool soft = paint == "Fresh snow" || paint == "Frost tips"
+                         || paint == "Frosted creek ice" || paint == "Vein of ice";
+                (soft ? snow : rock).AddRange(mesh.GetTriangles(sub));
+            }
+            void Cook(string name, List<int> faces, bool soft)
+            {
+                var shape = new Mesh { name = name, indexFormat = mesh.indexFormat, vertices = vertices };
+                owned.Add(shape);
+                shape.SetTriangles(faces, 0);
+                var solid = new GameObject(name) { layer = part.gameObject.layer };
+                solid.transform.SetParent(part, false);
+                var collider = solid.AddComponent<MeshCollider>();
+                collider.sharedMesh = shape;
+                if (soft) RegisterSnow(collider, transform);
+            }
+            Cook("Glasswater rock and fittings", rock, false);
+            Cook("Glasswater snow", snow, true);
+        }
+
         void Terrain()
         {
+            Glasswater();
             JObject terrain;
             using (var stream = typeof(Grounds).Assembly.GetManifestResourceStream("GroundsTerrain.json")) using (var reader = new StreamReader(stream ?? throw new InvalidDataException("no terrain"))) terrain = JObject.Parse(reader.ReadToEnd());
             if (terrain["crests"] is JArray tops) crests = tops.Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray();
@@ -188,10 +222,12 @@ namespace StarlightCabaret
                 var v = ((JArray)part["vertices"]).Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray();
                 var t = new List<int>(); foreach (var q in part["triangles"]) { t.Add((int)q[0]); t.Add((int)q[1]); t.Add((int)q[2]); }
                 if (v.Length == 0 || t.Count == 0) continue;
+                bool eaves = name == "Grounds eave snow" && (bool?)part["collide"] != true;
+                if (eaves) ClockTower.FitCanopyTrim(v);
                 var mesh = new Mesh { name = name, indexFormat = v.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; owned.Add(mesh);
                 mesh.vertices = v; mesh.SetTriangles(t, 0);
                 // (2.25: the drifts bring their own normals, smooth across the seams of their quadtree and straight up where they meet the plain)
-                if (part["normals"] is JArray normals && normals.Count == v.Length) mesh.normals = normals.Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray(); else mesh.RecalculateNormals();
+                if (!eaves && part["normals"] is JArray normals && normals.Count == v.Length) mesh.normals = normals.Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray(); else mesh.RecalculateNormals();
                 mesh.RecalculateBounds();
                 var go = new GameObject(name); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var renderer = go.AddComponent<MeshRenderer>(); renderer.sharedMaterial = Paint((string)part["material"]);
@@ -223,15 +259,11 @@ namespace StarlightCabaret
             CabaretGround.Mark(collider, root, Materials.Type.Snow);
             snowSurfaces.Add(collider);
         }
-        // Whether feet stand on a snow mesh (the flat fields are VenueModel's).
-        internal static bool OnDrift(Vector3 feet, bool packing)
+        internal static bool IsSnowSurface(Collider support) => snowSurfaces.Contains(support);
+
+        // Whether a player stands on a snow mesh (the flat fields are VenueModel's).
+        internal static bool OnDrift(Vector3 feet)
         {
-            if (!packing)
-            {
-                var down = new Ray(feet + Vector3.up * .4f, Vector3.down);
-                foreach (var c in snowSurfaces) if (c && c.enabled && c.Raycast(down, out var hit, .8f) && Mathf.Abs(hit.point.y - feet.y) < .2f) return true;
-                return false;
-            }
             // A player's rounded foot can touch a steep bank well uphill of its centre.
             // Use the first surface so a drift under the apron cannot count as snow.
             const float radius = .2f;

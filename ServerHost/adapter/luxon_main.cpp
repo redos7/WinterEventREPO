@@ -76,6 +76,7 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
     // contain values that change back before the next room-wide diff.
     std::shared_ptr<const J> joined;
     Clock::time_point since = Clock::now(), window = Clock::now(), outgrown_at{}, last_input = Clock::now();
+    uint32_t owner_seq = 0;
     uint64_t received_bytes = 0;
     Clock::time_point last_contact = Clock::now();
     // Rate limits as buckets: a PhysX client sends 50 inputs a second, but a path that stalls for a few seconds
@@ -279,7 +280,7 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
       auto session = sessions.find(owner);
       if (session == sessions.end() || !session->second.ready || !session->second.motion_ack)
         continue;
-      auto bytes = replication::owner_frame(data, p, session->second.compact);
+      auto bytes = replication::owner_frame(data, p, session->second.compact, ++session->second.owner_seq);
       sent_own += bytes.size();
       server::Event e{.code = 186, .sender_actor_id = 0,
                       .delivery_mode = luxon::enet::EnetDeliveryMode::Unreliable,
@@ -292,7 +293,7 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
   // bytes a player: actor u16; position x, y, z as i16 centimetres from the map origin; velocity
   // x, y, z as i8 quarter metres a second; yaw u16 (65536 to the turn: the operator's picture on
   // the stage screen pans by it, and a 256th of a turn showed as steps); seat u8 (255 none); flags
-  // u8 (1 crouched, 2 riding, 4 tumbling). Seventy-six players to a datagram (1177 bytes): sixty travel in
+  // u8 (1 crouched, 2 riding, 4 tumbling, high five bits pitch). Seventy-six players to a datagram (1177 bytes): sixty travel in
   // one (937), and a fuller room would go out in several, which the client merges by actor.
   void compact(const J &data) {
     std::unordered_set<int32_t> receivers;
@@ -330,7 +331,8 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
           turn += 360.0;
         number(uint16_t(std::lround(turn * 65536.0 / 360.0) & 65535), 2);
         number(p.at("seat").is_null() ? 255 : p.at("seat").get<uint32_t>(), 1);
-        number((p.value("crouched", false) ? 1 : 0) | (p.value("riding", false) ? 2 : 0) | (p.value("tumbling", false) ? 4 : 0), 1);
+        number(replication::pose_flags(p.value("crouched", false), p.value("riding", false),
+                                      p.value("tumbling", false), p.value("pitch", 0.)), 1);
       }
       sent_motion += bytes.size() * receivers.size();
       server::Event e{.code = 185,

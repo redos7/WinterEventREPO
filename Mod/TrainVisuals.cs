@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace StarlightCabaret
 {
-    internal sealed class TrainVisuals : MonoBehaviour
+    internal sealed partial class TrainVisuals : MonoBehaviour
     {
         const float WheelRadius=.441f, CrankRadius=.201f;
         // Keep the clappers above the snow on the canopies, even where the line falls away.
@@ -36,7 +36,7 @@ namespace StarlightCabaret
         ParticleSystem steam;
         Material steamMaterial;
         Texture2D steamTexture;
-        float previous,angle,exhaustDistance;
+        float previous,angle;
         Transform Gear(Transform parent,float height)
         {
             var gear=new GameObject("Running gear").transform;
@@ -111,11 +111,12 @@ namespace StarlightCabaret
                 var bell=transform.Find("Crossing bell "+marker);
                 bell.localScale=Vector3.one*BellScale;
                 bells[index]=bell;
-                var voice=bell.gameObject.AddComponent<AudioSource>();
+                var voice=bell.gameObject.AddMapSound();
                 voice.playOnAwake=false;voice.spatialBlend=1;voice.minDistance=3;voice.maxDistance=25;
                 voice.volume=.26f;voice.pitch=new[]{1f,1.25f,1.5f}[index];
                 voices[index++]=voice;
             }
+            FitEngine();
             CreateExhaust();
             previous=train.TravelDistance;
             SetGear(previous);
@@ -131,7 +132,7 @@ namespace StarlightCabaret
             steam=stack.AddComponent<ParticleSystem>();
             steam.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
             var main=steam.main;main.playOnAwake=false;main.simulationSpace=ParticleSystemSimulationSpace.World;
-            main.startLifetime=new ParticleSystem.MinMaxCurve(2.0f,2.8f);main.maxParticles=56;main.gravityModifier=-.05f;main.startSpeed=0;
+            main.maxParticles=104;main.gravityModifier=-.05f;main.startSpeed=0;
             var emission=steam.emission;emission.enabled=false;
             var shape=steam.shape;shape.enabled=false;
             var size=steam.sizeOverLifetime;size.enabled=true;
@@ -151,18 +152,85 @@ namespace StarlightCabaret
             steamTexture.Apply(false,true);
             steamMaterial=new Material(shader){mainTexture=steamTexture};
             var renderer=stack.GetComponent<ParticleSystemRenderer>();renderer.sharedMaterial=steamMaterial;
+            renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.renderMode=ParticleSystemRenderMode.Billboard;
+            steam.Play();
         }
         static Vector3 Wind => Grounds.Wind.World + Vector3.up * .08f;
-        float simmer;int jet;
-        void Beat(float size,float lift)
+        float idleDue,ventDue,whistleTime,whistleDue,speed,braking;
+        int plume;
+        void Puff(Vector3 source,Vector3 velocity,float size,float life,Color tint)
         {
-            var p=new ParticleSystem.EmitParams{velocity=Vector3.up*lift+Wind+engine.right*(.12f*Mathf.Sin(angle)),
-                startSize=size,rotation=Mathf.Repeat(angle*73,360),startColor=new Color(.75f,.81f,.89f,.52f)};
+            // One shared world-space system for stack, whistle and cylinder cocks.
+            var p=new ParticleSystem.EmitParams{position=engine.TransformPoint(source),velocity=velocity,
+                startSize=size,startLifetime=life,rotation=137*(++plume%360),startColor=tint};
             steam.Emit(p,1);
         }
-        /// The whistle's own steam: a white jet from the whistle on the cab roof for a second (2.25, the cord).
-        internal void WhistleSteam()=>jet=14;
+        internal void WhistleSteam(){whistleTime=.84f;whistleDue=0;}
+
+        void Exhaust(float distance,float dt)
+        {
+            if(!steam||dt<=0)return;
+            if(Mathf.Abs(distance)>=1.4f)
+            {
+                steam.Clear();speed=braking=idleDue=ventDue=whistleTime=0;
+                return;
+            }
+            float before=speed;
+            speed=Mathf.Lerp(speed,Mathf.Abs(distance)/dt,1-Mathf.Exp(-8*dt));
+            braking=Mathf.Lerp(braking,(before-speed)/dt,1-Mathf.Exp(-5*dt));
+            float throttle=Mathf.Clamp01(speed/TrainMotion.Cruise);
+            var wind=Wind;var up=Vector3.up;
+            var white=new Color(.94f,.97f,1f,.81f);
+            var smoke=new Color(.79f,.84f,.91f,.64f);
+            dt=Mathf.Min(dt,.3f);
+            if(speed<.1f)
+            {
+                idleDue-=dt;
+                if(idleDue<=0)
+                {
+                    idleDue+=.49f;
+                    Puff(Chimney,wind+up*.57f,.5f,2.25f,smoke);
+                }
+            }
+            // The two double-acting cylinders are quartered. Count every dead
+            // centre crossed in the frame and leave each beat at its own point.
+            const float quarter=Mathf.PI*.5f;
+            float turn=distance/WheelRadius,sign=Mathf.Sign(turn);
+            for(float back=Mathf.Repeat(angle*sign,quarter);back<Mathf.Abs(turn);back+=quarter)
+            {
+                int beat=Mathf.RoundToInt((angle-sign*back)/quarter);
+                int side=(beat&1)==0?-1:1;
+                var offset=Vector3.forward*(sign*back*WheelRadius);
+                var lift=up*(1.05f+.39f*throttle);
+                Puff(Chimney+offset,wind+lift,.79f+.17f*throttle,2.65f,smoke);
+                Puff(Chimney+offset,wind+lift*.76f+engine.right*(.22f*side),.48f,1.46f,white);
+                var valve=new Vector3(side*SlideX,SlideY+.18f,-2.12f);
+                Puff(valve+offset,wind*.35f+up*.36f+engine.right*(side*.66f),.26f,.47f,white);
+            }
+            // Vent low across the rails under braking and on the first strokes
+            // leaving the station. Pressure tails off as the train settles.
+            float pressure=Mathf.Clamp01(Mathf.Max((braking-.39f)*1.1f,(-braking-.25f)*(1-throttle)));
+            ventDue+=dt*pressure*16;
+            while(ventDue>=1)
+            {
+                ventDue--;
+                for(int side=-1;side<=1;side+=2)
+                {
+                    var drain=new Vector3(side*(SlideX+.064f),SlideY-.232f,-2.12f);
+                    var jet=engine.right*(side*(.98f+.21f*Mathf.Cos(plume)))-up*.4f+wind*.32f;
+                    Puff(drain,jet,.35f+.24f*pressure,.72f,white);
+                }
+            }
+            if(whistleTime<=0)return;
+            whistleDue-=Mathf.Min(dt,whistleTime);whistleTime-=dt;
+            while(whistleDue<=0)
+            {
+                float sway=Mathf.Sin(plume*2.4f);
+                Puff(WhistleTip,wind+up*(2.45f+sway*.18f)+engine.right*(sway*.19f),.4f,1.02f,white);
+                whistleDue+=1f/36;
+            }
+        }
         void OnEnable()
         {
             if(steam && !steam.isPlaying)steam.Play();
@@ -203,6 +271,7 @@ namespace StarlightCabaret
                     else Span(rods[s,i-1],a,b);
                     a=b;
                 }
+                DriveCylinder(s);
             }
             var turn=Quaternion.AngleAxis(coachAngle*Mathf.Rad2Deg,Vector3.right);
             var buffer=engine.TransformPoint(0,.77f,2.55f);
@@ -226,22 +295,17 @@ namespace StarlightCabaret
             coachAngle=Mathf.Repeat(coachAngle-distance/.34f,Mathf.PI*2);
             angle=Mathf.Repeat(angle+distance/WheelRadius,Mathf.PI*2);
             SetGear(progress);
-            if(Mathf.Abs(distance)<1.4f)
+            Exhaust(distance,Time.deltaTime);
+            if(bellTime<3)
             {
-                // A beat of steam each 0.61 m of the drivers' travel; at rest the engine simmers (a slow wisp). The puffs
-                // are left in the air where they came out (world space) and the night's wind takes them east and up,
-                // so at a run the plume streams back over the coaches.
-                exhaustDistance+=Mathf.Abs(distance);
-                float dt=Mathf.Max(Time.deltaTime,.0001f),running=Mathf.Abs(distance)/dt;
-                if(steam && running<.05f){simmer+=Time.deltaTime;if(simmer>.55f){simmer=0;Beat(.45f,.6f);}}
-                if(steam && exhaustDistance>=.61f){exhaustDistance%=.61f;Beat(.61f+.12f*Mathf.Clamp01(running/4.6f),1.12f+.25f*Mathf.Clamp01(running/4.6f));}
+                bellTime+=Time.deltaTime;
+                engineBell.localRotation=Quaternion.Euler(23*Mathf.Sin(bellTime*9)*Mathf.Clamp01(1-bellTime/3),0,0);
             }
-            if(steam&&jet>0){jet--;var w=new ParticleSystem.EmitParams{position=engine.TransformPoint(new Vector3(.18f,3.02f,.92f)),velocity=Vector3.up*2.6f+Random.insideUnitSphere*.35f+Wind,startSize=.28f,startColor=new Color(.92f,.95f,1f,.6f)};steam.Emit(w,1);}
             for(int i=0;i<bells.Length;i++)
             {
                 bool near=(engine.position-bells[i].position).sqrMagnitude<75;
                 if(near && !approaching[i] && distance>0 && distance<1.4f)
-                {ringStart[i]=Time.time;if(CrossingBell)voices[i].PlayOneShot(CrossingBell);}
+                {ringStart[i]=Time.time;RingEngineBell();if(CrossingBell)voices[i].PlayOneShot(CrossingBell);}
                 approaching[i]=near;
                 float age=Time.time-ringStart[i];
                 if(age<3)bells[i].localRotation=Quaternion.Euler(0,0,19*Mathf.Sin(age*8)*Mathf.Exp(-age*2));
@@ -251,6 +315,8 @@ namespace StarlightCabaret
         {
             if(rodMesh)Destroy(rodMesh);
             if(middleMesh)Destroy(middleMesh);
+            foreach(var mesh in engineMeshes)if(mesh)Destroy(mesh);
+            if(polished)Destroy(polished);
             if(steamMaterial)Destroy(steamMaterial);
             if(steamTexture)Destroy(steamTexture);
         }

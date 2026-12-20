@@ -7,6 +7,9 @@ namespace StarlightCabaret
 {
     internal sealed partial class FestiveShop
     {
+        // A physical item, separate from the stall's five-item catalogue and the host's drink gifts.
+        internal const int TrainTicket=5;
+        internal static string TicketName=>L.T("Билет на поезд");
         static FestiveShop shop;
         static JArray indexedItems;
         static readonly Dictionary<int,JToken> byProp=new Dictionary<int,JToken>();
@@ -46,7 +49,13 @@ namespace StarlightCabaret
         void Awake(){shop=this;}
         internal static void Order(int kind)
         {
-            if(!shop||!PhysicalStock||(uint)kind>=Names.Length)return;
+            if(!shop||!PhysicalStock)return;
+            if(kind==TrainTicket)
+            {
+                if(!NativeCabaretClient.Implements("train_ticket"))return;
+                if(NativeCabaretClient.Tokens<1){shop.Notice(L.T("Не хватает монет"));return;}
+            }
+            else if((uint)kind>=Names.Length)return;
             shop.orderedKind=kind;shop.beforeOrder=NativeCabaretClient.Tokens;shop.requestAt=Time.unscaledTime;
             shop.orderUntil=Time.unscaledTime+4;
             NativeCabaretClient.PropAction(new JObject{{"action","festive_buy"},{"kind",kind},{"physical",true}});
@@ -59,6 +68,7 @@ namespace StarlightCabaret
             if(store)
             {
                 if(NativeProps.InHand!=prop||StoredItem(slot)!=null)return;
+                if(NativeProps.Shared(prop)){shop.Notice(L.T("Сначала остальные должны отпустить предмет"));return;}
                 if(Burning(NativeCabaretClient.Festive,prop)){shop.Notice(L.T("Дождитесь, пока бенгальский огонь догорит"));return;}
             }
             else
@@ -75,6 +85,7 @@ namespace StarlightCabaret
             hint="";int prop=NativeProps.InHand;
             var item=prop<0?null:WorldItem(prop);
             if(item==null||!input||StageRoles.Flying||QuestRooms.PromptFrame>=Time.frameCount-1)return false;
+            if(NativeProps.Shared(prop)){hint=L.T("Держите вместе · для использования нужен один игрок");return true;}
             int kind=(int)item["kind"];
             var state=NativeCabaretClient.Festive;
             bool lit=kind==1&&Burning(state,prop);
@@ -82,7 +93,12 @@ namespace StarlightCabaret
             bool canUse=!lit&&!roast.HasValue;
             string action;
             bool fireWorld=state?["heat"]!=null;
-            if(fireWorld&&kind==Marshmallow&&FireRoast.TryGetValue(prop,out float roastLevel)&&(roastLevel>.04f||!Toasted(item)))
+            if(kind==TrainTicket)
+            {
+                canUse=!QuestRooms.InWing(PlayerController.instance.rb.position);
+                action=canUse?key+L.T("  Использовать билет и сесть в поезд"):L.T("Билет можно использовать после выхода из комнаты задания");
+            }
+            else if(fireWorld&&kind==Marshmallow&&FireRoast.TryGetValue(prop,out float roastLevel)&&(roastLevel>.04f||!Toasted(item)))
             {
                 // Roasting is held over the fire, nothing to press: say how it is doing; a golden one is the one to eat.
                 bool burning=state["heat"]["roast"] is JArray rs&&rs.Any(r=>(int)r["prop"]==prop&&((bool?)r["burning"]??false));
@@ -156,9 +172,9 @@ namespace StarlightCabaret
             foreach(var item in items)
             {
                 int prop=(int)item["prop"],kind=(int)item["kind"];
-                if((int)item["owner"]!=0||(uint)kind>=Names.Length)continue;
+                if((int)item["owner"]!=0||((uint)kind>=Names.Length&&kind!=TrainTicket))continue;
                 var root=NativeProps.Claim(prop,out _);if(!root)continue;
-                int look=kind==Petard?PetardLook(state,prop):kind;
+                int look=kind==TrainTicket?FestiveItemArt.TrainTicket:kind==Petard?PetardLook(state,prop):kind;
                 if(!physicalViews.TryGetValue(prop,out var view)||!view.Model||view.Model.transform.parent!=root||view.Kind!=look)
                 {
                     if(view!=null&&view.Model)Destroy(view.Model);
@@ -193,7 +209,7 @@ namespace StarlightCabaret
             if(orderedKind>=0)
             {
                 if(Time.unscaledTime>orderUntil)orderedKind=-1;
-                else if(NativeCabaretClient.Tokens<beforeOrder){Notice(Names[orderedKind]+L.T(" — возьмите с прилавка"));orderedKind=-1;}
+                else if(NativeCabaretClient.Tokens<beforeOrder){Notice((orderedKind==TrainTicket?TicketName:Names[orderedKind])+L.T(" — возьмите с прилавка"));orderedKind=-1;}
             }
             float errorAt=NativeCabaretClient.LastErrorAt;
             if(errorAt>=requestAt&&errorAt-requestAt<3&&errorAt>reportedAt&&Time.unscaledTime-errorAt<2)
@@ -201,12 +217,15 @@ namespace StarlightCabaret
                 reportedAt=errorAt;
                 string msg=NativeCabaretClient.LastError switch{
                     "festive_sold_out"=>L.T("Товар пока закончился"), "counter_full"=>L.T("Сначала освободите прилавок"),
+                    "train_full"=>L.T("Все места заняты. Билет остался у вас"),
+                    "ticket_in_quest"=>L.T("Билет можно использовать после выхода из комнаты задания"),
                     "slot_full"=>L.T("Этот слот уже занят"), "slot_changed"=>L.T("Содержимое слота изменилось"),
                     "item_lit"=>L.T("Дождитесь, пока огонь догорит"), "drop_blocked"=>L.T("Освободите место перед собой"),
                     "no_aim"=>L.T("Посмотрите на свободное место перед собой"), "already_holding"=>L.T("Сначала освободите руку"),
                     "out_of_reach"=>L.T("Подойдите ближе"),
                     "needs_flame"=>L.T("Поднесите фитиль к огню или к бенгальскому огню"),
                     "petards_off"=>L.T("Петарды на этот вечер отключены ведущим"), "petards_here"=>L.T("Здесь петарды зажигать нельзя"),
+                    "shared_item"=>L.T("Сначала остальные должны отпустить предмет"),
                     "prop_busy"=>L.T("Предмет держит другой игрок"), "festive_cooldown"=>L.T("Дождитесь окончания эффекта"),
                     "festive_busy"=>L.T("Слишком много эффектов. Попробуйте ещё раз"), "no_tokens"=>L.T("Не хватает монет"),
                     "gift_pool_busy"=>L.T("Таких подарков сейчас слишком много в руках у гостей — попробуйте чуть позже"),

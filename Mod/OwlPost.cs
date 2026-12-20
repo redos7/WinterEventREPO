@@ -44,7 +44,7 @@ namespace StarlightCabaret
             var to = at - mail.Perch;
             bool close = visible && to.sqrMagnitude < 30 * 30;
             foreach (var lamp in post.Lamps) if (lamp.enabled != close) lamp.enabled = close;
-            if (post.Stove && post.Stove.mute != !close) post.Stove.mute = !close;
+            if (post.Stove) post.Stove.SetAudible(close);
             if (!close)
             {
                 if (post.Call.isPlaying) post.Call.Stop();

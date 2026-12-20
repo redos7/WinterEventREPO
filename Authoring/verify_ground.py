@@ -114,8 +114,18 @@ def check_floors(world, extras, plain):
     return dict(name=node['name'],vertices=vertices,triangles=faces)
 
 
-def surface(mesh, plain, rail_samples):
+def surface(mesh, plain, rail_samples, deck):
     name, v, t = mesh['name'], mesh['vertices'], mesh['triangles']
+    def on_apron(p):
+        return name=='Grounds drifts' and 13.5<=p[0]<=33.5 and -53<=p[2]<=-14 and p[1]>=-.012
+    if name=='Grounds drifts':
+        station = [p for p in v if on_apron(p) and p[1]>0]
+        assert len(v)<65535 and len(v)==len(mesh['normals'])
+        assert station and max(y for x,y,z in station)<.35, 'missing or excessive apron snow'
+        assert not any(26.6<x<30.75 or (x<26.6 and abs(z+20.34)<.55)
+            or (25.72<x<28 and min(abs(z+17.1),abs(z+42.7))<2.52)
+            or (14.875<x<19.525 and -33.23<z<-29.97)
+            or (18.68<x<22.22 and -26.78<z<-23.22) for x,y,z in station), 'covered apron or track'
     assert all(isfinite(n) for p in v for n in p)
     edges = Counter()
     max_slope = 0.
@@ -134,17 +144,40 @@ def surface(mesh, plain, rail_samples):
         edges.update(((a,b),(b,c),(c,a)))
     assert max(edges.values())==1, ('overlapping or reversed faces',name)
     border = [(p,q) for p,q in edges if (q,p) not in edges]
+    if name=='Grounds drifts':
+        from snow_margins import verify_margins
+        buried = verify_margins(mesh, deck, border)
+        border = [edge for edge in border if edge not in buried]
     if name=='Frostline road deck':
         assert len(border)==2*rail_samples, 'unexpected gap in walkway or rail bed'
     elif name=='Grounds gallery deck':
         # Each side of the arcade has one strip, open ends and two long edges.
         assert len(border)==len(t)+4
     else:
-        raised = [(p,q) for p,q in border if max(p[1],q[1])>plain]
+        # Both the station and court layers run into their own slabs.
+        def on_slab(p):
+            return on_apron(p) or (name=='Grounds drifts' and -13.5<=p[0]<=13.5 and -27.5<=p[2]<=-14)
+        raised = [(p,q) for p,q in border if max(p[1],q[1])>(0 if on_slab(p) and on_slab(q) else plain)]
         assert not raised, (name,'open edge above plain',raised[:4])
     if name=='Grounds drifts':
         assert max_slope<50, ('abrupt drift',max_slope)
     print(f'{name}: {len(t):,} faces, seams OK' + (f', max slope {max_slope:.1f}°' if max_slope else ''))
+
+
+def check_glasswater(meshes):
+    # Reconstruct the original GLB surfaces with the same handedness as
+    # Unity. Every triangle must occur once, on its correct contact surface.
+    node = 'Glasswater creek and moraine'
+    soft = {'Frost tips', 'Fresh snow', 'Deep glacial ice', 'Vein of ice'}
+    expected = Counter((paint in soft,a,c,b) for paint,(a,b,c) in estate(lambda n:n==node)[node])
+    exported = Counter()
+    for name in (node,'Glasswater rock and fittings'):
+        part = meshes[name]
+        assert part['snow'] == (name==node)
+        for face in part['triangles']:
+            exported[(part['snow'],*(tuple(part['vertices'][i]) for i in face))] += 1
+    assert exported==expected, 'missing, duplicated, inverted or misclassified Glasswater faces'
+    print(f'Glasswater matches {sum(expected.values()):,} painted faces, with hard rock separate from snow and frost.')
 
 
 def check_clearances(world, meshes, layout):
@@ -167,7 +200,7 @@ def check_clearances(world, meshes, layout):
     trunks = [b['center'][::2] for b in world['colliders'] if b['name'] in ('Garden spruce','Grounds spruce','Tree trunk')]
     closest = min(hypot(x-a,z-b) for i,(x,z) in enumerate(trunks) for a,b in trunks[:i])
     assert closest >= .38, ('overlapping trunks',closest)
-    for name in ('Grounds drifts','Grounds embankment','Grounds gallery deck','Glasswater creek and moraine','Places belfry knoll'):
+    for name in ('Grounds drifts','Grounds embankment','Grounds gallery deck','Glasswater creek and moraine','Glasswater rock and fittings','Places belfry knoll'):
         tests = probes
         if name in ('Grounds embankment','Grounds gallery deck'):
             # The tree placement tool allows 5 cm of railway bank at a trunk.
@@ -258,11 +291,13 @@ if __name__=='__main__':
     layout = read('Mod/Grounds/layout.json')
     deck = check_floors(world,read('Mod/Venue/extras.json'),layout['ground'])
     meshes = {p['name']:p for p in world['meshes']}
+    assert meshes['Grounds drifts']['snow'], 'missing packable field and apron snow'
     parts = read('Mod/Grounds/terrain.json')['parts'] + read('Mod/Grounds/crawlway.json')['parts']
     for part in [deck] + [p for p in parts if p['collide']]:
         name = part['name']
         assert all(meshes[name][k]==part[k] for k in ('vertices','triangles')), ('stale collision mesh',name)
         if part.get('snow') or part is deck:
-            surface(part,layout['ground'],len(world['express_path']))
+            surface(part,layout['ground'],len(world['express_path']),deck)
+    check_glasswater(meshes)
     check_clearances(world,meshes,layout)
     check_boiler(world)

@@ -1,6 +1,6 @@
 # Quest evening
 
-Status: 2.13.0 (backend, client, twenty rooms, the night run, the hunt and scores); 2.18: difficulty levels.
+Version 2.34.1 covers 23 rooms, including the night run, plus the estate hunt and scores.
 
 An evening the host runs by hand: guests are dealt into teams, teams are sent
 one at a time into sealed puzzle rooms, every solved room moves the estate
@@ -11,7 +11,7 @@ sends button presses and ordinary movement.
 ## The wing
 
 The rooms stand in a separate block far east of the estate (`quest.bounds`,
-map-local `[150,-85,245,25]`: three rows of rooms). There is no door: a player gets in and out only
+map-local `[150,-85,290,25]`). There is no door: a player gets in and out only
 by server teleport, and each player carries `wing: Option<room>` which selects
 the bounds they are clamped to and where a fall respawns them. `warp` in the
 snapshot counts teleports so that a client can drop its movement prediction
@@ -27,6 +27,19 @@ hall or the train at any time between rooms. A member who leaves a running
 room (sent to the hall with `home`, dropped, or back after a drop: in the
 team again by their name, but in the hall) is not waited for: the rooms count
 the members in the room.
+
+A new deal clears old team reservations for disconnected guests and keeps
+their scores. A room with nobody left inside closes as skipped. The night
+run checks the team's occupied berths instead.
+
+The telegraph, photolab and library move a remaining teammate to an empty
+side. One player left alone takes the controls and sees the missing reader's
+clue (`state.solo`). The floor shares its path if the current guides leave,
+including after the swap. A floor with no walkers or a safe with no partner
+to read the manual closes as skipped. A lone survivor can lift the mail sack,
+read the balance from the floor and see the snowman plan from the yard.
+These adjustments do not lower the minimum team size for starting a room.
+When two players hold a range ball, the final hand to release it gets the hit.
 
 ## Commands
 
@@ -69,15 +82,15 @@ back when a run starts) and `puzzle`:
 | type | solved when |
 | --- | --- |
 | `wardrobe` | everyone in the room wears a different one of the drawn costumes (one a member: the whole set while all are there) and all show the drawn face at once, for a second |
-| `sequence` | the drawn code is pressed in order; a wrong button clears the entry and counts a mistake; clients write the code on the board for the board's side of the glass only (the buttons' side is told it) |
+| `sequence` | Enter the code in order. The reader calls groups of three through the glass. Normal rotates key labels between groups and preserves complete groups on a mistake. A wrong press can start the retry if it matches its first sign. |
 | `scale` | released weights resting on the plate add up to the drawn target |
 | `deliver` | the named prop rests in the zone; with `all_hands` it weighs 2.6 kg per member in the room, too much for fewer hands (a member sent home or dropped takes their share along) |
 | `sort` | every prop of each kind rests, released, in the bin drawn for that kind |
 | `reach` | the button is pressed (it is placed where only a built stair of crates reaches) |
 | `floor` | All walkers reach the goal, then swap roles with the gallery guides and cross a new route. A wrong step, jumping over an unsafe tile or going around the grid resets all walkers on a new path. Only players who stepped off the route incur a mistake. If no walkers remain, the room is skipped. |
 | `boiler` | every valve's pressure stays inside 35–65 for fifteen seconds; pressure rises by itself, a press vents, a gauge that reaches 100 blows back to 50 and counts a mistake |
-| `memory` | all pairs are found; two open drawers that differ close again and count a mistake |
-| `mirrors` | the beam reaches the receiver while the floor plates are stood on (one a person in the room, up to all); each press turns that mirror and the next one a quarter |
+| `memory` | Match every pair. Each two consecutive matches gives a timed blue preview in another drawer. This does not open it or earn a match. A mismatch closes both drawers and clears the streak. |
+| `mirrors` | Align each hand with its notch. Each press turns two adjacent mirrors by a quarter turn. Once the beam reaches the receiver, team members occupy one plate each, up to all plates, for one second. |
 | `gather` | everyone in the room stands in the goal zone; a player or plank that falls below `fall_below` is put back |
 | `pipes` | water entering the wall on the left reaches the outlet on the right and holds for a second; a press turns one section a quarter (straight, elbow and tee sections; the drawn layout always has a way through) |
 | `order` | the drawn recipe is laid on the counter one ingredient at a time, in order; a wrong ingredient counts a mistake and puts every prop of the room back |
@@ -88,6 +101,52 @@ back when a run starts) and `puzzle`:
 | `cellar` | the marks whose signs are on the board are pressed in order; clients only draw a mark near the room's one `lantern` prop |
 | `simon` | the tune the bells play is rung back; it grows by a note for `rounds` rounds, a wrong bell replays the same tune, nobody rings while the bells play |
 | `voyage` | the team, seated on the express for one lap, presses the signs hanging over the line in the order it passes them, before the train is home again |
+| `loom` | Catch the moving needle in the gold band at the assigned station. Finish the last sweep on every lit station together. |
+
+### Aurora Loom
+
+Since 2.34.1 the client includes the room's `begun` tick and the current state's `attempt` in every Loom
+`quest_press`. A stale or incomplete pair returns `stale_sweep` before any interaction. Other rooms
+and the estate hunt keep their ordinary button messages. The needle estimates when a press would
+reach the server using the peer's smoothed round-trip time, capped at 160 ms. The clock never moves
+backward during a session. Extrapolation stops 250 ms beyond the last observed server tick.
+
+One to four guests stand at numbered looms. The active station rotates after each successful stitch.
+The needle changes direction and the target moves. The server checks the owner, reach and arrival tick
+of each press. The client draws the same sweep on the cabinet and the HUD using the shared clock.
+
+| Difficulty | Stitches | Sweep | Gold band either side of centre | Room limit |
+| --- | ---: | ---: | ---: | ---: |
+| Easy | 6 | 3.6 s | 500 ms | 270 s |
+| Normal | 8 | 3.2 s | 400 ms | 180 s |
+| Hard | 12 | 2.8 s | 300 ms | 135 s |
+
+Within 140 ms of centre, a catch is perfect. The server allows 120 ms extra at the trailing edge
+for message delivery. A miss or an unattended sweep clears the streak and restarts that stitch after
+1.1 seconds. Completed cloth stays in place. The final stitch lights two stations if there are partners,
+or one for a solo player. Both catches must land on the same sweep in either order. A departure
+vacates the station and restarts an affected sweep without a penalty.
+
+### Two-player boiler
+
+Two players cover all four wheels. Player A has 1 and 3, player B has 2 and 4.
+The pair alternates between wheels on the same side, 5.2 m apart. A press vents 14.
+The arrows light at 50 on Easy and Normal, 51 on Hard. Hard still passes 5 to the next valve.
+When a larger team falls to two, the world keeps the pressure and hold progress and
+switches the existing rate draws to the paired table. The minimum entry remains two.
+
+| Players | Easy | Normal | Hard |
+| --- | --- | --- | --- |
+| Two | 30–70 for 10 s, +2.1–2.3/s | 35–65 for 15 s, +2.2–2.4/s | 36–64 for 20 s, +1.2–1.4/s |
+| Three or four | 30–70 for 10 s, +2–5/s | 35–65 for 15 s, +3–7/s | 40–60 for 20 s, +3–8/s |
+
+### Belfry and Snowman yard
+
+During playback, `position` is the one-based beat in the current phrase. It returns to zero during pauses and the team response.
+`beat` counts the starts of notes across retries. Only the current cue is sent. On Hard the player sees the rhythm and hears the pitches, with no per-bell visual cue during playback.
+
+In the Snowman yard, look down with empty hands and use the interaction key to pack snow. The raised gallery has no snow underfoot.
+Throwing a held snowball takes priority over packing another.
 
 ### Creaky Floor
 
@@ -107,12 +166,12 @@ authored, draw for draw. Easy and hard change each puzzle through its own parame
 | --- | --- | --- |
 | every room | time ×1.5, the hint at half its authored time; a slip is forgiven where a puzzle has one: the mistake is counted, what was done stays done (codes, recipe, tubs, the relay's run, the night run) | time ×0.75, no hint unless the host gives it; every mistake takes 10 s off the clock (memory's mismatches excepted: they are how the pairs are learnt) |
 | `wardrobe` | | the face is held 3 s together, not 1 |
-| `sequence` | code 2 shorter | code 3 longer (12 at most) |
+| `sequence` | Two fewer keys, fixed numbers, no progress lost on mistakes | Three more keys, up to 12. Labels rotate every three. A mistake restarts the full code. |
 | `scale` | a weight fewer in the target | a weight more |
 | `deliver` `all_hands` | 2.3 kg a member (still too heavy for one fewer, up to four) | 2.75 kg a member: barely off the floor |
 | `sort` | | a prop set down where another kind belongs is a mistake and goes back; the bins carry numbers only and the board the catalogue |
 | `floor` | at most one tile sideways per row, full path visible to guides | On the 7 × 12 floor, even the shortest route requires at least 6 sideways steps on crossing one and 8 after swapping. The lamp reveals two rows and moves one row every 0.75 s. On crossing two it goes dark for 2 s at each end before reversing. |
-| `boiler` | band 30–70, held 10 s, gauges climb 2–5/s | band 40–60, held 20 s, 3–8/s |
+| `boiler` | Hold for 10 s using the team table above | Hold for 20 s with backflow using the team table above |
 | `memory` | two pairs fewer (the last drawers are out of play, `-2`); a mismatch shows 3 s | a mismatch shows 0.75 s (1.5 at normal) |
 | `mirrors` | putting them right one after another always works | the last mirror always needs the parity trick (two quarters off) |
 | `pipes` | the way through runs along one row | it changes row in every column |
@@ -158,6 +217,11 @@ means this; staff do not play). `hunt_hint` publishes the areas that still
 hide something, `hunt_stop` ends the round, and it ends by itself with the
 last find or after five minutes.
 
+When `defs.hunt.clear` is true, the host can send `{"do":"hunt_clear","round":n}`
+with the current hunt's round number. This clears the active or finished hunt,
+including its hints, and leaves the scoreboard, find counts and puzzle rooms intact.
+A missing or replaced hunt returns `hunt_changed`.
+
 A client is told where a thing lies only after some player on foot has come
 within seven metres of it: the snapshot's `hunt.items` lists those and no
 others, so reading the packets does not find them.
@@ -187,6 +251,9 @@ once as the room property `native_quest`. Teams, runs and the clock live in
 memory only: a backend restart ends the evening and returns nobody to a room.
 
 ## Checks
+
+`tests/quest_loom.rs` drives the public room clock and actions for all twelve team size and difficulty
+combinations, including wrong owners, reach, misses, the paired finish and a departure mid-sweep.
 
 `tests/quest.rs`: tests that play every room on foot (walking, carrying,
 pressing) through the public action interface, including a failed attempt for

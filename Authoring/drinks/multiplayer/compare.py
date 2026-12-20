@@ -10,8 +10,12 @@ errors = []
 
 
 def read(client):
-    rows = [line.split() for line in (Path(client) / "events.txt").read_text().splitlines()]
-    if not rows or rows[-1][1:] != ["DONE", "6"]:
+    text = (Path(client) / "events.txt").read_text()
+    rows = [line.split() for line in text.splitlines()]
+    keys = [row[1] for row in rows if len(row) >= 2]
+    if keys.count("READY") != 1 or "ERROR" in keys:
+        errors.append(f"{client} missing READY or reported an error")
+    if not text.endswith("\n") or keys.count("DONE") != 1 or rows[-1][1:] != ["DONE", "6"]:
         errors.append(f"{client} did not finish with DONE 6")
 
     def events(key):
@@ -31,6 +35,8 @@ def read(client):
         if [int(e[2]) for e in stalls] != [int(e[2]) for e in captures if int(e[3]) > 0]:
             errors.append(f"{client} stall ticks differ from requested ticks")
         measured = [int(e[3]) for e in stalls]
+        if any(ms < request - 1 for ms, request in zip(measured, (x for x in requested if x > 0))):
+            errors.append(f"{client} measured stall shorter than requested")
         dispatch = [int(r[0]) - int(c[0]) for c, r in zip(captures, events("received"))]
         print(client, "requested", requested, "slept", measured, "capture to dispatch", dispatch, "ms")
         gaps = [int(e[2]) for e in events("frame_gap")]

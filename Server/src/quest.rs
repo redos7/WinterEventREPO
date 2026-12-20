@@ -185,6 +185,8 @@ pub enum PuzzleDef {
     /// the needle (`gauge`, `[x, y, z, yaw]`) faces the `gallery`. Props: the two pans first, then the weights, each
     /// weighing what `weights` says (kg).
     Scales { pans: Vec<[f32; 3]>, size: f32, gallery: Zone, gauge: [f32; 4], pivot: [f32; 3], weights: Vec<u32> },
+    /// Aurora Loom. Each shuttle belongs to the guest who started opposite it.
+    Loom { buttons: [[f32; 3]; 4] },
     // ROOMS: new puzzle types add their variant above this line (the registry, above the enum).
 }
 /// A bell of the tune every nine tenths of a second.
@@ -265,6 +267,17 @@ pub struct QuestRoomDef {
     #[serde(default)]
     pub props: Vec<usize>,
     pub puzzle: PuzzleDef,
+}
+impl QuestRoomDef {
+    // These rooms alternate sides in spawn order. The glass rooms put
+    // controls on the right, the library puts books downstairs.
+    fn control_slot(&self) -> Option<usize> {
+        match self.puzzle {
+            PuzzleDef::Sequence { .. } | PuzzleDef::Relay { .. } => Some(1),
+            PuzzleDef::Sort { secret: true, .. } => Some(0),
+            _ => None,
+        }
+    }
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -381,6 +394,10 @@ impl QuestDef {
                                 && r.props.len() == 2 + weights.len() && (1..=12).contains(&weights.len()) && weights.iter().all(|w| (1..=200).contains(w))
                                 && r.props.iter().enumerate().all(|(k, i)| map.props[*i].kind == if k < 2 { SCALE_PAN } else { SCALE_WEIGHT })
                         }
+                        PuzzleDef::Loom { buttons } => {
+                            r.min == 1 && r.spawns.len() == buttons.len() && r.props.is_empty()
+                                && buttons.iter().zip(&r.spawns).all(|(b, s)| inside(b) && map.point(*b).distance(map.point(*s)) <= BUTTON_REACH)
+                        }
                         // ROOMS: new puzzle types add their arm above this line.
                     }
             })
@@ -439,6 +456,8 @@ pub enum QuestCommand {
     /// Hide `count` things around the estate for everybody to look for.
     Hunt { count: u8 },
     HuntStop,
+    /// Discard the hunt and its hints without touching earned points, finds or the evening.
+    HuntClear { round: u32 },
     /// Tell everybody which parts of the estate still hide something.
     HuntHint,
     /// Give or take points by hand (never below 0).
@@ -472,7 +491,7 @@ pub enum QuestCommand {
         reason: String,
     },
     /// (2.30, players_kick.rs) Any player's own round trip in ms; not a host command (checked before the host test).
-    Ping { ms: u32 },
+    Ping { ms: u32, #[serde(default)] loss: Option<u16> },
     /// (2.31, score_ledger.rs) Ask for older lines of the score ledger, newest first, before seq `before` (0: from the
     /// newest), of the player named `name` (empty: everybody; a guest gets only their own). Not a host command. A world
     /// without it refuses the unknown command; clients send it only when the snapshot has `ledger`.
@@ -649,9 +668,10 @@ enum PuzzleState {
     // `half` (2.25): 0 while the even slots walk and the odd ones guide, 1 once they have crossed and swapped.
     Floor { safe: Vec<bool>, arrived: usize, fell: [i32; 3], half: u8, lamp: FloorLamp },
     // `band`, `hold` (seconds): what the gauges must stay in, and for how long.
-    Boiler { pressure: Vec<f32>, rate: Vec<f32>, steady: u32, band: [f32; 2], hold: u32 },
+    Boiler { pressure: Vec<f32>, draws: Vec<usize>, steady: u32 },
     // `peek`: ticks a mismatched pair stays open. A drawer out of play is `LOCKED` and counts as matched.
-    Memory { symbols: Vec<u8>, matched: Vec<bool>, open: Vec<usize>, close_at: u64, peek: u64 },
+    Memory { symbols: Vec<u8>, matched: Vec<bool>, open: Vec<usize>, close_at: u64, peek: u64,
+             streak: u8, glimpse: Option<(usize, u64)> },
     Mirrors { angle: Vec<u8>, target: Vec<u8>, lit: usize, held: u32 },
     Gather { inside: usize },
     Pipes { shape: Vec<u8>, turn: Vec<u8>, wet: Vec<bool>, enter: usize, leave: usize, held: u32 },
@@ -676,6 +696,7 @@ enum PuzzleState {
     // 2.25: the mail rush and the living scales keep their runs in their own files.
     Mailrush(Box<MailRun>),
     Scales(Box<ScalesRun>),
+    Loom(LoomRun),
     // ROOMS: new puzzle types add their state above this line.
 }
 const BOILER_BAND: std::ops::RangeInclusive<f32> = 35. ..=65.;
@@ -736,6 +757,38 @@ const SIGN_REVEAL: f32 = 25.;
 const BOILER_HOLD: u32 = 15;
 /// Hard: of the 14 a press lets off, this much goes into the next boiler along.
 const BOILER_COUPLED: f32 = 5.;
+const BOILER_VENT: f32 = 14.;
+struct BoilerRules {
+    paired: bool,
+    band: [f32; 2],
+    hold: u32,
+    rates: &'static [f32],
+}
+impl BoilerRules {
+    // Two stokers each patrol a side, 5.2 m between their wheels. Allow a
+    // walking round trip plus time to read and aim. Hard also has to absorb
+    // five from the previous valve. Even on easy, waiting runs out of green
+    // before the hold completes (20 points of headroom, at least 21 gained).
+    fn new(level: Difficulty, people: usize, valves: usize) -> Self {
+        let paired = people <= 2 && valves == 4;
+        let (band, hold, rates): (_, _, &[f32]) = match (level, paired) {
+            (Difficulty::Easy, true) => ([30., 70.], 10, &[2.1, 2.2, 2.3]),
+            (Difficulty::Normal, true) => ([35., 65.], BOILER_HOLD, &[2.2, 2.3, 2.4]),
+            (Difficulty::Hard, true) => ([36., 64.], 20, &[1.2, 1.3, 1.4]),
+            (Difficulty::Easy, false) => ([30., 70.], 10, &[2., 3., 4., 5.]),
+            (Difficulty::Normal, false) => ([*BOILER_BAND.start(), *BOILER_BAND.end()], BOILER_HOLD, &[3., 4., 5., 6., 7.]),
+            (Difficulty::Hard, false) => ([40., 60.], 20, &[3., 4., 5., 6., 7., 8.]),
+        };
+        Self { paired, band, hold, rates }
+    }
+    fn rate(&self, draw: usize) -> f32 {
+        self.rates[draw % self.rates.len()]
+    }
+}
+// A reading just outside the target band must never indicate that a hold is counting.
+fn gauge_reading(p: f32, band: [f32; 2]) -> i32 {
+    if p < band[0] { p.floor() as i32 } else if p > band[1] { p.ceil() as i32 } else { p.round() as i32 }
+}
 struct Run {
     team: u8,
     // Members in spawn-slot order, as they were when the room began.
@@ -784,6 +837,7 @@ pub(crate) struct Quest {
     alltime: BTreeMap<String, RoomRecord>,
     seed: u64,
     scores: BTreeMap<i32, Score>,
+    // Matches are live only. The points they earn survive a restart with the evening.
     hunt: Option<Hunt>,
     hunt_round: u32,
     board: bool,
@@ -828,6 +882,12 @@ impl Quest {
     fn members(&self, team: u8) -> Vec<i32> {
         self.teams.iter().filter(|(_, t)| **t == team).map(|(a, _)| *a).collect()
     }
+    // Team numbers are reused on every deal. An absent guest keeps their wallet
+    // and score, but never inherits a place in the newly dealt team.
+    fn forget_absent_teams(&mut self) {
+        self.returning.iter_mut().for_each(|p| p.team = 0);
+        self.returning.retain(|p| (p.points, p.finds, p.rooms, p.spent, p.coins) != (0, 0, 0, 0, 0));
+    }
     fn running(&self, team: u8) -> Option<usize> {
         self.runs.iter().position(|r| r.as_ref().is_some_and(|r| r.team == team || matches!(&r.state, PuzzleState::Curling(c) if c.rival == team)))
     }
@@ -847,7 +907,7 @@ impl Room {
     /// "A job for everyone" (2.25): station `station` of a room (a valve, a bell) belongs to one member, dealt
     /// round the members in the room in spawn-slot order (alone, all are yours; one leaves, theirs are dealt again).
     fn quest_owner(&self, index: usize, run: &Run, station: usize) -> i32 {
-        let present: Vec<i32> = run.slots.iter().copied().filter(|a| self.players.get(a).is_some_and(|p| p.wing == Some(index))).collect();
+        let present: Vec<i32> = run.slots.iter().copied().filter(|a| self.players.get(a).is_some_and(|p| p.wing == Some(index) && p.role.visit.is_none())).collect();
         if present.is_empty() { 0 } else { present[station % present.len()] }
     }
     fn quest_owners(&self, index: usize, run: &Run, stations: usize) -> Vec<i32> {
@@ -1047,8 +1107,8 @@ impl Room {
         }
     }
     pub fn quest_command(&mut self, actor: i32, command: QuestCommand) -> Result<()> {
-        if let QuestCommand::Ping { ms } = command {
-            return self.ping_report(actor, ms);
+        if let QuestCommand::Ping { ms, loss } = command {
+            return self.ping_report(actor, ms, loss);
         }
         // (2.31) The score ledger's older lines: the host anybody's, a guest only their own (score_ledger.rs).
         if let QuestCommand::Ledger { before, name } = command {
@@ -1094,6 +1154,7 @@ impl Room {
                     return Err("too_many_teams".into());
                 }
                 self.quest.teams.clear();
+                self.quest.forget_absent_teams();
                 for (i, who) in guests.into_iter().enumerate() {
                     self.quest.teams.insert(who, (i / size as usize) as u8 + 1);
                 }
@@ -1203,12 +1264,13 @@ impl Room {
                 let stray: Vec<i32> = self.players.iter().filter(|(_, p)| p.wing.is_some() && !p.role.flying).map(|(a, _)| *a).collect();
                 stray.into_iter().for_each(|who| self.quest_to_hall(who));
                 let (seed, difficulty, goal) = (self.quest.seed, self.quest.difficulty, self.quest.goal);
+                let hunt_round = self.quest.hunt_round;
                 let (alltime, records, scores) = (std::mem::take(&mut self.quest.alltime), std::mem::take(&mut self.quest.records), std::mem::take(&mut self.quest.scores));
                 // People away keep their points, not their team.
-                let mut returning = std::mem::take(&mut self.quest.returning);
-                returning.iter_mut().for_each(|p| p.team = 0);
-                returning.retain(|p| (p.points, p.finds, p.rooms, p.spent, p.coins) != (0, 0, 0, 0, 0));
+                self.quest.forget_absent_teams();
+                let returning = std::mem::take(&mut self.quest.returning);
                 self.quest = Quest::new(self.quest.runs.len(), seed);
+                self.quest.hunt_round = hunt_round;
                 // A reset starts the rooms, teams, results and clock again. The settings of the evening, the points and
                 // the records outlive it (2.25, owner: only «Сбросить очки» clears those).
                 (self.quest.difficulty, self.quest.goal, self.quest.alltime, self.quest.records, self.quest.scores, self.quest.returning) = (difficulty, goal, alltime, records, scores, returning);
@@ -1269,6 +1331,13 @@ impl Room {
                 let hunt = self.quest.hunt.as_mut().filter(|h| h.over == 0).ok_or("hunt_idle")?;
                 hunt.over = tick;
             }
+            QuestCommand::HuntClear { round } => {
+                // A delayed confirmation from another host must never clear the next round.
+                if self.quest.hunt_round != round || self.quest.hunt.is_none() {
+                    return Err("hunt_changed".into());
+                }
+                self.quest.hunt = None;
+            }
             QuestCommand::HuntHint => {
                 self.quest.hunt.as_mut().filter(|h| h.over == 0).ok_or("hunt_idle")?.hint = true;
             }
@@ -1327,7 +1396,7 @@ impl Room {
                 }
             }
             QuestCommand::Remove { actor: who, reason } => self.kick(actor, who, &reason)?,
-            QuestCommand::Ping { ms } => return self.ping_report(actor, ms),
+            QuestCommand::Ping { ms, loss } => return self.ping_report(actor, ms, loss),
             QuestCommand::Ledger { before, name } => return self.ledger_request(actor, before, name),
             QuestCommand::Difficulty { level } => {
                 self.quest_def()?;
@@ -1427,13 +1496,10 @@ impl Room {
                 PuzzleState::Floor { safe, arrived: 0, fell: [-1, 0, 0], half: 0, lamp: FloorLamp::start(level, self.tick) }
             }
             PuzzleDef::Boiler { valves } => {
-                // The band to keep every gauge in, how long, and how fast they climb.
-                let (band, hold, slowest, spread) = match level {
-                    Difficulty::Easy => ([30., 70.], 10, 2., 4),
-                    Difficulty::Normal => ([*BOILER_BAND.start(), *BOILER_BAND.end()], BOILER_HOLD, 3., 5),
-                    Difficulty::Hard => ([40., 60.], 20, 3., 6),
-                };
-                PuzzleState::Boiler { pressure: vec![50.; valves.len()], rate: (0..valves.len()).map(|_| slowest + self.quest.random(spread) as f32).collect(), steady: 0, band, hold }
+                // Draw once. 60 is a multiple of every rate table length, so
+                // changing crew size never needs a reroll or a pressure reset.
+                let draws = (0..valves.len()).map(|_| self.quest.random(60)).collect();
+                PuzzleState::Boiler { pressure: vec![50.; valves.len()], draws, steady: 0 }
             }
             PuzzleDef::Memory { drawers } => {
                 // Easy: two pairs fewer, the last drawers stay shut. A mismatched pair shows for
@@ -1451,7 +1517,7 @@ impl Room {
                     Difficulty::Normal => TICK_HZ as u64 * 3 / 2,
                     Difficulty::Hard => TICK_HZ as u64 * 3 / 4,
                 };
-                PuzzleState::Memory { matched: symbols.iter().map(|s| *s == LOCKED).collect(), symbols, open: Vec::new(), close_at: 0, peek }
+                PuzzleState::Memory { matched: symbols.iter().map(|s| *s == LOCKED).collect(), symbols, open: Vec::new(), close_at: 0, peek, streak: 0, glimpse: None }
             }
             PuzzleDef::Mirrors { mirrors, .. } => {
                 // Start from the answer and turn mirrors as a player would, so
@@ -1586,6 +1652,7 @@ impl Room {
             }
             PuzzleDef::Mailrush { .. } => self.mail_start(index, level, members.len()),
             PuzzleDef::Scales { .. } => self.scales_start(index, level),
+            PuzzleDef::Loom { .. } => PuzzleState::Loom(LoomRun::new(level, members, self.tick, self.quest.random(16))),
             // ROOMS: new puzzle types add their arm above this line.
         };
         if matches!(def.puzzle, PuzzleDef::Voyage { .. }) {
@@ -1873,8 +1940,19 @@ impl Room {
         self.revision += 1;
     }
     /// A player presses button `button` of the room their team is running.
-    fn quest_press(&mut self, actor: i32, button: usize) -> Result<()> {
+    fn quest_press(&mut self, actor: i32, button: usize, begun: Option<u64>, attempt: Option<u32>) -> Result<()> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
+        // Reliable presses can arrive after a retry, a restart or a return to the hall.
+        // Validate before even the hunt fallback. The receive tick still scores the hit.
+        let sweep = p.wing.and_then(|i| self.quest.runs[i].as_ref()).and_then(|run| match &run.state {
+            PuzzleState::Loom(loom) => Some((run.started, loom.attempt)),
+            _ => None,
+        });
+        match (sweep, begun, attempt) {
+            (None, None, None) => {}
+            (Some(expected), Some(start), Some(number)) if expected == (start, number) => {}
+            _ => return Err("stale_sweep".into()),
+        }
         let team = self.quest.teams.get(&actor).copied();
         let map = self.map.clone();
         // In a room of the wing, or riding with a team whose room is the train; anywhere else in the
@@ -1929,9 +2007,11 @@ impl Room {
                 if code[*entered] == button {
                     *entered += 1;
                 } else {
-                    // Starting over: a wrong press that happens to be the first symbol counts as one.
+                    // A normal dispatch is acknowledged in groups of three. A bad
+                    // transmission spoils only the current group. Hard starts over.
                     if !forgiving {
-                        *entered = usize::from(code[0] == button);
+                        let base = if hard { 0 } else { *entered / 3 * 3 };
+                        *entered = base + usize::from(code[base] == button);
                     }
                     missed += 1;
                 }
@@ -1953,7 +2033,7 @@ impl Room {
                 if owner != actor {
                     return Err("not_yours".into());
                 }
-                pressure[button] = (pressure[button] - 14.).max(0.);
+                pressure[button] = (pressure[button] - BOILER_VENT).max(0.);
                 // Hard (2.25): the steam let off goes partly into the next boiler along, so the stokers have to
                 // agree on an order, not just press when theirs is high.
                 if hard {
@@ -1961,7 +2041,7 @@ impl Room {
                     pressure[next] = (pressure[next] + BOILER_COUPLED).min(99.);
                 }
             }
-            (PuzzleDef::Memory { drawers }, PuzzleState::Memory { symbols, matched, open, close_at, peek }) => {
+            (PuzzleDef::Memory { drawers }, PuzzleState::Memory { symbols, matched, open, close_at, peek, streak, glimpse }) => {
                 if !near(*drawers.get(button).ok_or("invalid_button")?) {
                     return Err("out_of_reach".into());
                 }
@@ -1972,14 +2052,24 @@ impl Room {
                     // A third drawer shuts the mismatched pair at once.
                     open.clear();
                 }
+                // The bonus is a look only. A real press always starts the next pair.
+                *glimpse = None;
                 open.push(button);
                 if open.len() == 2 {
                     if symbols[open[0]] == symbols[open[1]] {
                         matched[open[0]] = true;
                         matched[open[1]] = true;
                         open.clear();
+                        *streak += 1;
+                        if *streak % 2 == 0 {
+                            // Each two consecutive pairs briefly illuminate another drawer.
+                            // Skip locked and matched faces. Keep each room's draw independent.
+                            *glimpse = (1..=matched.len()).map(|n| (button + n) % matched.len())
+                                .find(|i| !matched[*i]).map(|i| (i, self.tick + *peek));
+                        }
                     } else {
                         // Counted, never fined: opening drawers that differ is how the pairs are learnt.
+                        *streak = 0;
                         *close_at = self.tick + *peek;
                         run.mistakes += 1;
                     }
@@ -2121,6 +2211,12 @@ impl Room {
                     run.penalty += wrong * MAIL_FINE;
                 }
             }
+            (PuzzleDef::Loom { buttons }, PuzzleState::Loom(loom)) => {
+                if !near(*buttons.get(button).ok_or("invalid_button")?) {
+                    return Err("out_of_reach".into());
+                }
+                missed += loom.press(actor, button, tick)?;
+            }
             // ROOMS: new puzzle types add their arm above this line.
             _ => return Err("no_buttons_here".into()),
         }
@@ -2137,6 +2233,37 @@ impl Room {
             let _ = self.photo_reveal(&at);
         }
         Ok(())
+    }
+    // Both hands can let go between physics steps. Attribute the throw to
+    // the hand that actually released the ball, even on the grab tick.
+    fn quest_ball_released(&mut self, actor: i32, prop: usize) {
+        let Some(index) = self.players.get(&actor).and_then(|p| p.wing) else { return };
+        let Some(run) = self.quest.runs[index].as_mut() else { return };
+        let PuzzleState::Toss { held, .. } = &mut run.state else { return };
+        let def = &self.map.quest.as_ref().unwrap().rooms[index];
+        if let Some(k) = def.props.iter().position(|i| *i == prop) {
+            held[k] = actor;
+        }
+    }
+    fn quest_fill_side(&mut self, index: usize, def: &QuestRoomDef, here: &[(i32, Vector)]) {
+        let Some(control) = def.control_slot() else { return };
+        let run = self.quest.runs[index].as_mut().unwrap();
+        if here.len() == run.slots.len() { return; }
+        let present = |actor: &i32| here.iter().any(|(a, _)| a == actor);
+        let covered = |slot| run.slots.iter().skip(slot).step_by(2).any(present);
+        let to = if !covered(control) {
+            control
+        } else if here.len() > 1 && !covered(1 - control) {
+            1 - control
+        } else {
+            return;
+        };
+        // Keep both roles filled if possible. A lone survivor takes the
+        // controls and can read the missing partner's clue on their side.
+        let Some(from) = run.slots.iter().rposition(present) else { return };
+        let actor = run.slots[from];
+        run.slots.swap(from, to);
+        self.warp(actor, self.map.point(def.spawns[to]), Some(index));
     }
     /// Judge every running room. Runs after the physics step.
     fn quest_step(&mut self) {
@@ -2167,26 +2294,28 @@ impl Room {
         }
         for index in 0..quest.rooms.len() {
             let Some(run) = self.quest.runs[index].as_ref() else { continue };
+            let def = &quest.rooms[index];
+            let elapsed = (self.tick.saturating_sub(run.started) / TICK_HZ as u64) as u32;
+            // Home and reconnect keep team membership, but neither leaves a player
+            // in the room. The original slots already include both curling teams.
+            let here: Vec<(i32, Vector)> = run.slots.iter().filter_map(|a| {
+                let p = self.players.get(a)?;
+                (p.wing == Some(index) && p.role.visit.is_none()).then(|| (*a, self.physics.bodies[p.body].translation()))
+            }).collect();
+            let empty = if matches!(def.puzzle, PuzzleDef::Voyage { .. }) {
+                !self.activities.berths.iter().any(|a| self.quest.teams.get(a) == Some(&run.team))
+            } else {
+                here.is_empty()
+            };
             // Over: nothing is judged while the team sees the payoff, then they go back.
             if let Some(ended) = &run.ended {
-                let empty = self.quest.members(run.team).is_empty()
-                    && !matches!(&run.state, PuzzleState::Curling(c) if c.rival != 0 && !self.quest.members(c.rival).is_empty());
                 if self.tick >= ended.until || empty {
                     self.quest_release(index);
                 }
                 continue;
             }
-            let def = &quest.rooms[index];
-            let elapsed = (self.tick.saturating_sub(run.started) / TICK_HZ as u64) as u32;
-            let mut members = self.quest.members(run.team);
-            // (Both sides of a curling match.)
-            if let PuzzleState::Curling(c) = &run.state {
-                if c.rival != 0 {
-                    members.extend(self.quest.members(c.rival));
-                }
-            }
             // Everybody left: nothing to wait for.
-            if members.is_empty() {
+            if empty {
                 self.quest_finish(index, Outcome::Skipped);
                 continue;
             }
@@ -2220,7 +2349,6 @@ impl Room {
             let mut new_load: Option<(usize, Vec<u8>, bool)> = None;
             let mut new_marks: Option<usize> = None;
             let forgiving = run.forgiving();
-            let here: Vec<(i32, Vector)> = members.iter().filter_map(|a| self.players.get(a).filter(|p| p.wing == Some(index)).map(|p| (*a, self.physics.bodies[p.body].translation()))).collect();
             // The safe: who is at it, and (hard) the wheel creeping back. The snowman: judged after the match (it moves things).
             let mut safe_opened = None;
             let mut snowman = None;
@@ -2232,6 +2360,8 @@ impl Room {
             let mut fine = 0;
             match (&def.puzzle, &run.state) {
                 (PuzzleDef::Safe { .. }, PuzzleState::Safe(safe)) => {
+                    // The manual and the combination dial are in sealed rooms.
+                    stranded = here.len() < 2;
                     let mut moved = (**safe).clone();
                     if moved.creep(self.tick) {
                         changed = true;
@@ -2240,10 +2370,37 @@ impl Room {
                     solved = safe.solved();
                     safe_opened = Some(safe.opened());
                 }
-                (PuzzleDef::Snowman { .. }, PuzzleState::Snowman(s)) => snowman = Some((**s).clone()),
+                (PuzzleDef::Snowman { .. }, PuzzleState::Snowman(s)) => {
+                    let mut plan = (**s).clone();
+                    if here.len() == 1 && plan.secret {
+                        plan.secret = false;
+                        changed = true;
+                    }
+                    snowman = Some(plan);
+                }
                 (PuzzleDef::Curling { .. }, PuzzleState::Curling(c)) => curling = Some(((**c).clone(), run.team)),
-                (PuzzleDef::Mailrush { .. }, PuzzleState::Mailrush(m)) => mail = Some((**m).clone()),
+                (PuzzleDef::Mailrush { .. }, PuzzleState::Mailrush(m)) => {
+                    if here.len() == 1 {
+                        let mass = run.level.each_carries();
+                        for sack in m.parcels.iter().filter(|p| p.kind == KIND_SACK) {
+                            if (self.physics.colliders[self.props[sack.prop].collider].mass() - mass).abs() > 0.01 {
+                                reweigh.push((sack.prop, mass));
+                            }
+                        }
+                    }
+                    mail = Some((**m).clone());
+                }
                 (PuzzleDef::Scales { .. }, PuzzleState::Scales(b)) => scales = Some(((**b).clone(), self.quest_owner(index, run, b.stage))),
+                (PuzzleDef::Loom { .. }, PuzzleState::Loom(loom)) => {
+                    solved = loom.solved();
+                    if let Some((updated, missed)) = loom.step(self.tick, &here) {
+                        next = Some(PuzzleState::Loom(updated));
+                        changed = true;
+                        if missed {
+                            back.push(0);
+                        }
+                    }
+                }
                 (PuzzleDef::Wardrobe { photo: framed }, PuzzleState::Wardrobe { costumes, face, held, hold, photo }) => {
                     // Everyone in the room wears a different one of the drawn costumes (as many were drawn as
                     // there were members: the whole set while all are there) and shows the face. One sent home
@@ -2359,30 +2516,32 @@ impl Room {
                         next = Some(PuzzleState::Floor { safe: safe.clone(), arrived: if redraw { 0 } else { now }, fell: dropped.unwrap_or(*fell), half: next_half, lamp: lit });
                     }
                 }
-                (PuzzleDef::Boiler { .. }, PuzzleState::Boiler { pressure, rate, steady, band, hold }) => {
+                (PuzzleDef::Boiler { .. }, PuzzleState::Boiler { pressure, draws, steady }) => {
+                    let rules = BoilerRules::new(run.level, here.len(), pressure.len());
                     let mut pressure = pressure.clone();
                     let mut blown = false;
-                    for (p, r) in pressure.iter_mut().zip(rate) {
-                        *p += r / TICK_HZ as f32;
+                    for (p, &draw) in pressure.iter_mut().zip(draws) {
+                        *p += rules.rate(draw) / TICK_HZ as f32;
                         if *p >= 100. {
                             *p = 50.;
                             blown = true;
                         }
                     }
-                    let now = if !blown && pressure.iter().all(|p| (band[0]..=band[1]).contains(p)) { steady + 1 } else { 0 };
-                    solved = now >= hold * TICK_HZ;
+                    let now = if !blown && pressure.iter().all(|p| (rules.band[0]..=rules.band[1]).contains(p)) { steady + 1 } else { 0 };
+                    solved = now >= rules.hold * TICK_HZ;
                     // Gauges move every tick; publish them three times a second.
                     changed = blown || self.tick % crate::ticks(1. / 3.) == 0;
                     if blown {
                         back.push(0);
                     }
-                    next = Some(PuzzleState::Boiler { pressure, rate: rate.clone(), steady: now, band: *band, hold: *hold });
+                    next = Some(PuzzleState::Boiler { pressure, draws: draws.clone(), steady: now });
                 }
-                (PuzzleDef::Memory { .. }, PuzzleState::Memory { symbols, matched, open, close_at, peek }) => {
+                (PuzzleDef::Memory { .. }, PuzzleState::Memory { symbols, matched, open, close_at, peek, streak, glimpse }) => {
                     solved = matched.iter().all(|m| *m);
-                    if open.len() == 2 && self.tick >= *close_at {
+                    if (open.len() == 2 && self.tick >= *close_at) || glimpse.is_some_and(|(_, until)| self.tick >= until) {
                         changed = true;
-                        next = Some(PuzzleState::Memory { symbols: symbols.clone(), matched: matched.clone(), open: Vec::new(), close_at: 0, peek: *peek });
+                        next = Some(PuzzleState::Memory { symbols: symbols.clone(), matched: matched.clone(), open: Vec::new(),
+                                                         close_at: 0, peek: *peek, streak: *streak, glimpse: None });
                     }
                 }
                 (PuzzleDef::Mirrors { plates, .. }, PuzzleState::Mirrors { angle, target, lit, held }) => {
@@ -2392,7 +2551,7 @@ impl Room {
                     let now = if shining == angle.len() && stood >= plates.len().min(here.len().max(1)) { held + 1 } else { 0 };
                     solved = now >= TICK_HZ;
                     if shining != *lit || now != *held {
-                        changed = shining != *lit;
+                        changed = shining != *lit || now == 0 || now == 1 || now % (TICK_HZ / 5) == 0;
                         next = Some(PuzzleState::Mirrors { angle: angle.clone(), target: target.clone(), lit: shining, held: now });
                     }
                 }
@@ -2506,6 +2665,7 @@ impl Room {
                             restore.push(i);
                         } else if field.contains(&map, at) {
                             // A miss that stopped on the field comes back to be thrown again.
+                            held_now[k] = 0;
                             restore.push(i);
                         }
                     }
@@ -2704,6 +2864,8 @@ impl Room {
                 self.quest_finish(index, Outcome::Skipped);
             } else if over || out_of_time {
                 self.quest_finish(index, Outcome::Timeout);
+            } else {
+                self.quest_fill_side(index, def, &here);
             }
         }
         self.photo_keep();
@@ -2713,10 +2875,13 @@ impl Room {
         let Some(quest) = &self.map.quest else { return Value::Null };
         let origin = Vector::from_array(self.map.origin);
         let point = |p: &[f32; 3]| (Vector::from_array(*p) + origin).to_array().map(|x| round(x, 1e3));
+        // The complete wing travels in one room property. Omit redundant
+        // decimal places on whole metres, retaining fractional coordinates.
+        let metres = |m: f64| if m.fract() == 0. && m.abs() <= i32::MAX as f64 { json!(m as i32) } else { json!(m) };
         let zone = |z: &Zone| json!({"min":point(&z.min),"max":point(&z.max)});
         json!({
             "goal": QUEST_GOAL,
-            "hunt": {"spots": quest.hunt.len(), "kinds": HUNT_KINDS, "points": HUNT_POINTS, "room_points": ROOM_BASE, "reach": HUNT_REACH},
+            "hunt": {"clear": true, "spots": quest.hunt.len(), "kinds": HUNT_KINDS, "points": HUNT_POINTS, "room_points": ROOM_BASE, "reach": HUNT_REACH},
             // What a solved room pays each member at each level, and what a mistake costs on hard.
             // `room_points`: the least a solved room pays at each level (quest_score.rs has the bonuses).
             "levels": {"room_points": LEVELS.map(|l| room_points(l, 1, 1, 1).0), "fine": FINE},
@@ -2724,7 +2889,7 @@ impl Room {
             "bounds": [quest.bounds[0] + origin.x, quest.bounds[1] + origin.z, quest.bounds[2] + origin.x, quest.bounds[3] + origin.z],
             "rooms": quest.rooms.iter().map(|r| json!({
                 "id": r.id, "title": r.title, "limit": r.limit, "props": r.props, "min": r.min, "max": r.spawns.len(),
-                "center": point(&r.center), "size": r.size, "board": [round(r.board[0] + origin.x, 1e3), round(r.board[1] + origin.y, 1e3), round(r.board[2] + origin.z, 1e3), round(r.board[3], 1e2)],
+                "center": point(&r.center).map(metres), "size": r.size.map(|m| metres(m.into())), "board": [round(r.board[0] + origin.x, 1e3), round(r.board[1] + origin.y, 1e3), round(r.board[2] + origin.z, 1e3), round(r.board[3], 1e2)],
                 "puzzle": match &r.puzzle {
                     PuzzleDef::Wardrobe { photo } => json!({"type":"wardrobe","photo":photo.as_ref().map(|p| p.public(&point))}),
                     PuzzleDef::Sequence { buttons, length } => json!({"type":"sequence","buttons":buttons.iter().map(point).collect::<Vec<_>>(),"length":length}),
@@ -2763,6 +2928,7 @@ impl Room {
                     PuzzleDef::Scales { pans, size, gallery, gauge, pivot, weights } => json!({"type":"scales","pans":pans.iter().map(point).collect::<Vec<_>>(),"size":size,"gallery":zone(gallery),
                         "gauge":[round(gauge[0] + origin.x, 1e3), round(gauge[1] + origin.y, 1e3), round(gauge[2] + origin.z, 1e3), gauge[3] as f64],"pivot":point(pivot),"weights":weights,
                         "robot":ROBOT_KG,"stroke":SCALE_STROKE,"full":SCALE_FULL,"limits":LEVELS.map(scales_limit)}),
+                    PuzzleDef::Loom { buttons } => json!({"type":"loom","buttons":buttons.iter().map(point).collect::<Vec<_>>()}),
                     // ROOMS: new puzzle types add their arm above this line.
                 },
             })).collect::<Vec<_>>(),
@@ -2798,11 +2964,19 @@ impl Room {
                     // the level drew is added here (`hold`, `band`, `pairs`, `length`, `rounds`, ...).
                     // Match the judge's roster. Disconnected guests and team members
                     // sent home no longer count towards the live targets.
-                    let present = |a: &&i32| self.players.get(*a).is_some_and(|p| p.wing == Some(index));
+                    let present = |a: &&i32| self.players.get(*a).is_some_and(|p| p.wing == Some(index) && p.role.visit.is_none());
                     let participants = || run.slots.iter().filter(present).count();
-                    let state = match &run.state {
+                    let mut state = match &run.state {
                         PuzzleState::Wardrobe { costumes, face, hold, photo, held } => json!({"costumes":costumes,"face":face,"hold":hold / TICK_HZ,"held":held / TICK_HZ,"photo":photo.as_ref().map(Photo::public)}),
-                        PuzzleState::Sequence { code, entered } => json!({"code":code,"entered":entered}),
+                        PuzzleState::Sequence { code, entered } => {
+                            // Change the call signs at each tape boundary, in sync on both sides.
+                            // The physical button indices stay stable for legacy clients.
+                            let width = match &def.puzzle { PuzzleDef::Sequence { buttons, .. } => buttons.len(), _ => 0 };
+                            let group = (*entered).min(code.len().saturating_sub(1)) / 3;
+                            let shift = (run.started as usize % 6 + 5 * group) % 6;
+                            let coded = width == 6 && run.level != Difficulty::Easy;
+                            json!({"code":code, "entered":entered, "shift":coded.then_some(shift)})
+                        },
                         PuzzleState::Scale { target, current, .. } => json!({"target":round(*target, 1e2),"current":round(*current, 1e2)}),
                         PuzzleState::Deliver { placed, total } => {
                             let hands = def.props.iter().map(|i| self.prop_holders(*i).count()).max().unwrap_or(0);
@@ -2813,20 +2987,31 @@ impl Room {
                         // On Hard, lamp_rows is zero during the second crossing's blackouts.
                         PuzzleState::Floor { safe, arrived, fell, half, lamp } => json!({"safe":safe.iter().map(|s| *s as u8).collect::<Vec<_>>(),"arrived":arrived,"walkers":run.slots.iter().skip(*half as usize).step_by(2).filter(present).count(),"fell":fell,"half":half,"lamp":lamp.first,"lamp_rows":lamp.count}),
                         // `owners`: whose each valve is (2.25); `coupled`: hard sends part of a let-off into the next one.
-                        PuzzleState::Boiler { pressure, steady, band, hold, .. } => json!({"pressure":pressure.iter().map(|p| p.round() as i32).collect::<Vec<_>>(),"steady":steady / TICK_HZ,"band":band,"hold":hold,
-                            "owners":self.quest_owners(index, run, pressure.len()),"coupled":if run.level == Difficulty::Hard { BOILER_COUPLED } else { 0. }}),
+                        PuzzleState::Boiler { pressure, steady, draws } => {
+                            let rules = BoilerRules::new(run.level, participants(), pressure.len());
+                            let rate: Vec<_> = draws.iter().map(|&draw| rules.rate(draw)).collect();
+                            json!({"pressure":pressure.iter().map(|p| gauge_reading(*p, rules.band)).collect::<Vec<_>>(),"rate":rate,"vent":BOILER_VENT,
+                                "steady":steady / TICK_HZ,"band":rules.band,"hold":rules.hold,"paired":rules.paired,
+                                "owners":self.quest_owners(index, run, pressure.len()),"coupled":if run.level == Difficulty::Hard { BOILER_COUPLED } else { 0. }})
+                        },
                         // A closed drawer does not say what is inside; one out of play (easy) is -2.
-                        PuzzleState::Memory { symbols, matched, open, .. } => json!({
+                        PuzzleState::Memory { symbols, matched, open, streak, glimpse, .. } => json!({
+                            "streak":streak, "glimpse":glimpse.map(|(i,_)| [i, symbols[i] as usize]),
                             "drawers":symbols.iter().enumerate().map(|(i, s)| if *s == LOCKED { -2 } else if matched[i] || open.contains(&i) { *s as i32 } else { -1 }).collect::<Vec<_>>(),
                             "matched":matched.iter().zip(symbols).filter(|(m, s)| **m && **s != LOCKED).count(),
                             "pairs":symbols.iter().filter(|s| **s != LOCKED).count() / 2,
                         }),
-                        PuzzleState::Mirrors { angle, lit, .. } => {
-                            let needed = match &def.puzzle {
-                                PuzzleDef::Mirrors { plates, .. } => plates.len().min(participants().max(1)),
-                                _ => 0,
+                        PuzzleState::Mirrors { angle, target, lit, held } => {
+                            let plates = match &def.puzzle {
+                                PuzzleDef::Mirrors { plates, .. } => plates.as_slice(),
+                                _ => &[],
                             };
-                            json!({"angle":angle,"lit":lit,"plates_needed":needed})
+                            let occupied: Vec<bool> = plates.iter().map(|plate| run.slots.iter().filter(present).any(|a| {
+                                plate.contains(&self.map, self.physics.bodies[self.players[a].body].translation())
+                            })).collect();
+                            // The sight marks show the optical axes, never a sequence of moves.
+                            json!({"angle":angle,"axis":target,"lit":lit,"plates_needed":plates.len().min(participants().max(1)),
+                                   "occupied":occupied,"hold_pct":held.saturating_mul(100)/TICK_HZ})
                         },
                         PuzzleState::Gather { inside } => json!({"inside":inside,"total":participants()}),
                         PuzzleState::Pipes { shape, turn, wet, enter, leave, held } => json!({"shape":shape,"turn":turn,"wet":wet.iter().map(|w| *w as u8).collect::<Vec<_>>(),"enter":enter,"leave":leave,"flowing":*held>0}),
@@ -2841,6 +3026,8 @@ impl Room {
                         // The tune itself is not told: only the bell that sounds now.
                         // `owners` (2.25): whose each bell is. `by_ear` (hard): a 2.25 client lets the tune be heard, not seen.
                         PuzzleState::Simon { round, entered, play_from, cue, beat, rung, last, rounds, first, .. } => json!({"round":round,"entered":entered,"listening":*play_from == 0,"cue":cue,"beat":beat,"rung":rung,"last":last,"rounds":rounds,"first":first,
+                            // One-based beat within this phrase, even for a late joiner. No future notes.
+                            "position":if *cue >= 0 { 1 + self.tick.saturating_sub(*play_from) / SIMON_NOTE } else { 0 },
                             "owners":self.quest_owners(index, run, match &def.puzzle { PuzzleDef::Simon { bells, .. } => bells.len(), _ => 0 }),"by_ear":run.level == Difficulty::Hard}),
                         // `code` stays whole for 2.24 clients (they draw every sign); a 2.25 client shows a sign's symbol
                         // only for the first `near`, which is the same moment for everybody.
@@ -2850,8 +3037,16 @@ impl Room {
                         PuzzleState::Curling(c) => c.public(&def.props.iter().map(|i| self.map.props[*i].kind.clone()).collect::<Vec<_>>()),
                         PuzzleState::Mailrush(m) => m.public(self.tick),
                         PuzzleState::Scales(b) => b.public(self.tick, self.quest_owner(index, run, b.stage)),
+                        PuzzleState::Loom(loom) => loom.public(),
                         // ROOMS: new puzzle types add their arm above this line.
                     };
+                    let needs_clue = match &run.state {
+                        PuzzleState::Floor { half, .. } => run.slots.iter().skip(1 - *half as usize).step_by(2).filter(present).next().is_none(),
+                        _ => def.control_slot().is_some() && participants() == 1,
+                    };
+                    if needs_clue {
+                        state["solo"] = Value::Bool(true);
+                    }
                     // `started` lets clients count down between snapshots: `limit - (tick - started) / TICK_HZ` with the
                     // room's authored limit is what is left. A level's other limit and the time mistakes cost (hard)
                     // move it, so that a client that knows nothing of levels counts down right as well (on easy it
@@ -2926,6 +3121,7 @@ fn new_room_limit(puzzle: &PuzzleDef, level: Difficulty, authored: u32) -> Optio
 include!("quest_score.rs");
 include!("quest_mailrush.rs");
 include!("quest_scales.rs");
+include!("quest_loom.rs");
 #[cfg(test)]
 include!("quest_replace_tests.rs");
 /// xorshift64*: unpredictable enough for puzzle answers, no dependency.
@@ -2970,6 +3166,137 @@ mod level_regression {
         (r, index)
     }
 
+    fn state(r: &Room, index: usize) -> Value {
+        r.quest_snapshot()["rooms"][index]["state"].clone()
+    }
+
+    #[test]
+    fn two_pairs_give_a_timed_glimpse_without_opening_a_drawer() {
+        for (level, duration) in [(Difficulty::Easy, 3 * TICK_HZ), (Difficulty::Normal, 3 * TICK_HZ / 2), (Difficulty::Hard, 3 * TICK_HZ / 4)] {
+            let (mut r, index) = room(level, 1, "memory");
+            r.quest_command(9, QuestCommand::Start { team: 1, room: "memory".into() }).unwrap();
+            let map = r.map.clone();
+            let PuzzleDef::Memory { drawers } = &map.quest.as_ref().unwrap().rooms[index].puzzle else { unreachable!() };
+            let PuzzleState::Memory { symbols, .. } = &r.quest.runs[index].as_ref().unwrap().state else { unreachable!() };
+            let symbols = symbols.clone();
+            let press = |r: &mut Room, d: usize| {
+                r.physics.bodies[r.players[&1].body].set_translation(map.point(drawers[d]) - Vector::Z, true);
+                r.quest_press(1, d, None, None).unwrap();
+            };
+            for face in 0..4 {
+                for d in (0..symbols.len()).filter(|&d| symbols[d] == face) {
+                    press(&mut r, d);
+                }
+                let shown = state(&r, index);
+                assert_eq!(shown["streak"], face + 1);
+                if face % 2 == 0 {
+                    assert!(shown["glimpse"].is_null());
+                    continue;
+                }
+                let d = shown["glimpse"][0].as_u64().unwrap() as usize;
+                assert_eq!(shown["glimpse"][1], symbols[d]);
+                assert_eq!(shown["drawers"][d], -1, "only an unmatched, unlocked face may be previewed");
+                assert_eq!(shown["matched"], (face + 1) * 2);
+                if face == 1 {
+                    for _ in 1..duration { r.step(); }
+                    assert_eq!(state(&r, index), shown, "{level:?}");
+                    r.step();
+                    let expired = state(&r, index);
+                    assert!(expired["glimpse"].is_null());
+                    assert_eq!(expired["drawers"], shown["drawers"]);
+                } else {
+                    // Pressing its twin during the preview must start a new pair, not finish one.
+                    let twin = (0..symbols.len()).find(|&i| i != d && symbols[i] == symbols[d]).unwrap();
+                    press(&mut r, twin);
+                    let first = state(&r, index);
+                    assert!(first["glimpse"].is_null());
+                    assert_eq!(first["drawers"][twin], symbols[d]);
+                    assert_eq!(first["drawers"][d], -1);
+                    assert_eq!(first["matched"], 8);
+                    press(&mut r, d);
+                    assert_eq!(state(&r, index)["matched"], 10);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn telegraph_rotates_call_signs_and_rolls_back_to_the_right_group() {
+        for (level, progress, kept) in [(Difficulty::Easy, 3, 3), (Difficulty::Normal, 4, 3), (Difficulty::Hard, 4, 0)] {
+            let (mut r, index) = room(level, 2, "telegraph");
+            for _ in 0..4 { r.step(); }
+            r.quest_command(9, QuestCommand::Start { team: 1, room: "telegraph".into() }).unwrap();
+            let map = r.map.clone();
+            let PuzzleDef::Sequence { buttons, .. } = &map.quest.as_ref().unwrap().rooms[index].puzzle else { unreachable!() };
+            let press = |r: &mut Room, b: usize| {
+                r.physics.bodies[r.players[&2].body].set_translation(map.point(buttons[b]) - Vector::X, true);
+                r.quest_press(2, b, None, None).unwrap();
+            };
+            let initial = state(&r, index);
+            let code: Vec<usize> = serde_json::from_value(initial["code"].clone()).unwrap();
+            let shift = |n: usize| json!((level != Difficulty::Easy).then_some(n));
+            assert_eq!(initial["shift"], shift(4));
+            for (i, &b) in code[..progress].iter().enumerate() {
+                press(&mut r, b);
+                assert_eq!(state(&r, index)["shift"], shift(if i < 2 { 4 } else { 3 }));
+            }
+            let wrong = (0..buttons.len()).find(|b| ![code[0], code[3], code[progress]].contains(b)).unwrap();
+            press(&mut r, wrong);
+            let retry = &r.quest_snapshot()["rooms"][index];
+            assert_eq!(retry["mistakes"], 1);
+            assert_eq!(retry["penalty"], if level == Difficulty::Hard { FINE } else { 0 });
+            assert_eq!(retry["state"]["entered"], kept, "{level:?}");
+            assert_eq!(retry["state"]["shift"], shift(if kept == 0 { 4 } else { 3 }));
+            assert_eq!(retry["state"]["code"], initial["code"], "the physical buttons stay put");
+            for &b in &code[kept..] { press(&mut r, b); }
+            let complete = state(&r, index);
+            assert_eq!(complete["entered"], code.len());
+            assert_eq!(complete["shift"], shift(if level == Difficulty::Hard { 2 } else { 3 }), "no phantom group after the last hit");
+        }
+    }
+
+    #[test]
+    fn boiler_needles_never_round_an_outside_pressure_into_the_safe_band() {
+        for level in [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard] {
+            let (mut r, index) = room(level, 2, "boiler");
+            r.quest_command(9, QuestCommand::Start { team: 1, room: "boiler".into() }).unwrap();
+            let [low, high]: [f32; 2] = serde_json::from_value(state(&r, index)["band"].clone()).unwrap();
+            let PuzzleState::Boiler { pressure, .. } = &mut r.quest.runs[index].as_mut().unwrap().state else { unreachable!() };
+            pressure.copy_from_slice(&[low - 0.01, low, high, high + 0.01]);
+            let (a, b) = (low as i32, high as i32);
+            assert_eq!(state(&r, index)["pressure"], json!([a - 1, a, b, b + 1]));
+        }
+    }
+
+    #[test]
+    fn mirror_plate_lamps_and_hold_use_the_same_roster_as_the_judge() {
+        let (mut r, index) = room(Difficulty::Normal, 2, "mirrors");
+        r.quest_command(9, QuestCommand::Start { team: 1, room: "mirrors".into() }).unwrap();
+        r.quest_command(9, QuestCommand::Visit { room: "mirrors".into() }).unwrap();
+        let map = r.map.clone();
+        let PuzzleDef::Mirrors { plates, .. } = &map.quest.as_ref().unwrap().rooms[index].puzzle else { unreachable!() };
+        let centre = |p: &Zone| (map.point(p.min) + map.point(p.max)) * 0.5;
+        let PuzzleState::Mirrors { angle, target, .. } = &mut r.quest.runs[index].as_mut().unwrap().state else { unreachable!() };
+        angle.clone_from(target);
+        r.physics.bodies[r.players[&1].body].set_translation(centre(&plates[0]), true);
+        r.physics.bodies[r.players[&9].body].set_translation(centre(&plates[1]), true);
+        r.step();
+        let waiting = state(&r, index);
+        assert_eq!(waiting["occupied"], json!([true, false]), "a visiting host cannot stand in");
+        assert_eq!(waiting["plates_needed"], 2);
+        assert_eq!(waiting["hold_pct"], 0);
+        r.quest_command(9, QuestCommand::Back).unwrap();
+        r.physics.bodies[r.players[&2].body].set_translation(centre(&plates[1]), true);
+        for _ in 0..TICK_HZ / 2 { r.step(); }
+        let holding = state(&r, index);
+        assert_eq!(holding["occupied"], json!([true, true]));
+        assert_eq!(holding["hold_pct"], 50);
+        r.leave(2).unwrap();
+        let alone = state(&r, index);
+        assert_eq!(alone["occupied"], json!([true, false]));
+        assert_eq!(alone["plates_needed"], 1);
+    }
+
     #[test]
     fn the_mirrors_ask_for_the_trick_never_on_easy_and_always_on_hard() {
         for level in [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard] {
@@ -3010,7 +3337,7 @@ mod level_regression {
                 // A step in front of the drawer.
                 let body = r.players[&1].body;
                 r.physics.bodies[body].set_translation(map.point(drawers[d]) - Vector::Z, true);
-                r.quest_press(1, d).unwrap();
+                r.quest_press(1, d, None, None).unwrap();
             }
             let opened = r.tick;
             let shut = (0..200).find_map(|_| {

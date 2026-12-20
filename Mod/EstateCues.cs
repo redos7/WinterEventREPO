@@ -85,7 +85,7 @@ namespace StarlightCabaret
             }
         }
         internal bool Available => !ReferenceEquals(State,idle);
-        internal void Press(int button,Func<int,float,int> select=null)
+        internal void Press(int button,Func<int,float,int> select=null,string actorKey=null)
         {
             var old=State;
             int now=EstateCue.Clock;
@@ -99,7 +99,11 @@ namespace StarlightCabaret
             int mode=select==null ? old[0]%count+1 : select(old[0],age);
             int[] next={mode,EstateCue.Stamp(now)};
             if(!CabaretNetwork.Online)Solo=next;
-            else CabaretNetwork.Room.SetCustomProperties(new Props{{key,next},{stamp,next[1]}},new Props{{stamp,old[1]}});
+            else {
+                var changes=new Props{{key,next},{stamp,next[1]}};
+                if(actorKey!=null)changes[actorKey]=CabaretNetwork.Actor;
+                CabaretNetwork.Room.SetCustomProperties(changes,new Props{{stamp,old[1]}});
+            }
         }
     }
 }

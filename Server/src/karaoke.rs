@@ -384,6 +384,7 @@ impl Room {
             }
             KaraokeCommand::SongSet { song, title, offset_ms } => {
                 let i = self.karaoke_song(song)?;
+                if self.karaoke.run.as_ref().is_some_and(|r| r.song == song && matches!(r.phase, KaraokePhase::Singing | KaraokePhase::Voting)) { return Err("song_on".into()); }
                 let s = &mut self.karaoke.songs[i];
                 if let Some(t) = title { s.title = t.trim().chars().take(KARAOKE_TITLE).collect(); }
                 if let Some(o) = offset_ms { s.offset_ms = o.clamp(-60000, 60000); }
@@ -396,6 +397,7 @@ impl Room {
             }
             KaraokeCommand::SongNotes { song, part, parts, text } => {
                 let i = self.karaoke_song(song)?;
+                if self.karaoke.run.as_ref().is_some_and(|r| r.song == song && matches!(r.phase, KaraokePhase::Singing | KaraokePhase::Voting)) { return Err("song_on".into()); }
                 if parts == 0 || parts > KARAOKE_NOTES_PARTS || part >= parts || text.len() > KARAOKE_NOTES_PART * 4 || text.chars().count() > KARAOKE_NOTES_PART { return Err("invalid_notes".into()); }
                 let s = &mut self.karaoke.songs[i];
                 if part == 0 || s.upload.as_ref().is_none_or(|u| u.0 != parts) { s.upload = Some((parts, vec![None; parts as usize])); }
@@ -417,7 +419,7 @@ impl Room {
             }
             KaraokeCommand::SongNotesClear { song } => {
                 let i = self.karaoke_song(song)?;
-                if self.karaoke.run.as_ref().is_some_and(|r| r.song == song && r.phase == KaraokePhase::Singing) { return Err("song_on".into()); }
+                if self.karaoke.run.as_ref().is_some_and(|r| r.song == song && matches!(r.phase, KaraokePhase::Singing | KaraokePhase::Voting)) { return Err("song_on".into()); }
                 let s = &mut self.karaoke.songs[i];
                 s.notes = None; s.upload = None; s.notes_error.clear();
             }

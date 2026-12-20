@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <NuGetAudit>false</NuGetAudit>
+    <GameManaged>$(GameRoot)/REPO_Data/Managed</GameManaged>
+    <BepInExCore>$(GameRoot)/BepInEx/core</BepInExCore>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(GameManaged)/UnityEngine*.dll;$(GameManaged)/Assembly-CSharp.dll;$(BepInExCore)/BepInEx.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

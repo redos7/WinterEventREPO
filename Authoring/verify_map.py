@@ -45,6 +45,17 @@ for box in beyond['colliders']:
         client.append(box)
 def signature(c):return (c['name'],*c['center'],*c['size'],c['yaw'])
 assert Counter(map(signature,client))==Counter(map(signature,server['colliders']))
+# Paid tickets rest on the oak slab, not the cabinet body 10 cm below it.
+counter,=[c for c in client if c['name']=='Ticket counter']
+slab,=[c for c in client if c['name']=='Fixture ticket counter']
+x,y,z=slab['center'];w,h,d=slab['size']
+assert slab['yaw']==0 and [x,z]==counter['center'][::2]
+assert y-h/2<=counter['center'][1]+counter['size'][1]/2<y+h/2
+assert abs(y+h/2-1.24)<.001
+px,py,pz=server['rail_stations'][0]
+for dx in (-.50,-.87,.82):
+    assert abs(px+dx-x)+.16<w/2 and abs(pz-.23-z)+.08<d/2
+assert .03<py-.172-(y+h/2)<.05
 surfaces={m['name'] for m in server['meshes']}
 assert {'Grounds gallery timber','Glasswater creek and moraine','Trestle towers and windbreaks'}<=surfaces
 assert len(server['meshes'])<=16
@@ -56,6 +67,52 @@ def faces(meshes):
                    for mesh in meshes for tri in mesh['triangles'])
 assert faces(places['meshes'])==faces(m for m in server['meshes'] if m['name'].startswith('Places '))
 assert not any(c['name']=='Canopy overhead' for c in client)
+# Places attaches moving fixtures by their physical pin. An unmounted
+# lantern (such as the cellar light) must never acquire a suspension wire.
+for mount,kind in [('lantern','lantern'),('door','lodge_door'),('bell','bell')]:
+    hooks=[p[mount] for p in places['places'] if p.get(mount)]
+    pins=[(h,server['props'][h['prop']]) for h in server['hinges']
+          if server['props'][h['prop']]['kind']==kind]
+    assert len(hooks)==len(pins)>0 and len({tuple(h['anchor']) for h in hooks})==len(hooks)
+    for hook in hooks:
+        prop,=[p for h,p in pins if h['anchor']==hook['anchor']]
+        assert prop['position']==hook['position']
+        if kind=='lantern':
+            assert .18 < hook['anchor'][1]-hook['position'][1] < 1.
+# ClockTower.Build uses the shared solid to position the dials and the base.
+# Check it against the inspection case and actual ridge deck, including the
+# half-metre overhang of the snow cap and the rear gear's turning clearance.
+clock,=[c for c in places['colliders'] if c['name']=='Places rooftops clock']
+case,=[c for c in places['colliders'] if c['name']=='Places rooftops clock case']
+assert clock in client and case in client and clock['yaw']==case['yaw']==0
+roof,=[m for m in places['meshes'] if m['name']=='Places rooftops roof']
+# Match the snow collider to the top of each painted slope. The GLB and
+# collision mesh can use opposite diagonals across the same rectangle.
+snow,=[m for m in places['meshes'] if m['name']=='Places rooftops snow']
+station,=[site for site in places['places'] if site['id']=='rooftops']
+assert {roof['name'],snow['name']}<=set(station['meshes']) and snow['snow'] and not roof['snow']
+canopy,=select('32 | Station canopy')
+paint,=[p for p in doc['meshes'][canopy['mesh']]['primitives'] if doc['materials'][p['material']]['name']=='Fresh snow']
+points=[(round(x,3),round(y,3),round(-z,3)) for x,y,z in accessor(doc,bin_data,paint['attributes']['POSITION'])]
+ids=[i for i, in accessor(doc,bin_data,paint['indices'])]
+def span(tri): return tuple((min(v),max(v)) for v in zip(*tri))
+painted=[span(points[i] for i in ids[k:k+3]) for k in range(0,len(ids),3)]
+slopes=[s for s in painted if s[1][0]==3.61<s[1][1] and s[0][0]<s[0][1]]
+tops=[tuple(snow['vertices'][i] for i in tri) for tri in snow['triangles']]
+assert len(slopes)==16 and Counter(slopes)==Counter(map(span,tops))
+assert all((b[2]-a[2])*(c[0]-a[0])>(b[0]-a[0])*(c[2]-a[2]) for a,b,c in tops)
+deck=max(z for x,y,z in roof['vertices'] if abs(x)==4.96 and y==5.52)
+gear=station['route']['pivot']
+x,y,z=clock['center'];w,h,d=clock['size']
+cx,cy,cz=case['center'];cw,ch,cd=case['size']
+assert x==cx==gear[0] and w>=cw and 0<=z-d/2-(cz+cd/2)<=.02
+assert deck < gear[2]-.08 < gear[2]+.08 < cz-cd/2 and deck < z-d/2-.49
+assert abs(gear[1]-cy)+.51 < ch/2 and cy+ch/2 < y+h/2-.12
+# The single row of dials is centred on the actual gear. The front bezel
+# clears the sill and cornice. Side plates stand outside the old mullions.
+axis=y+h/2-.12-1.16
+assert abs(axis-gear[1])<.001 and axis-1.035>4.925 and axis+1.035<y+h/2-.23 and w/2>1.492
+assert abs(y-h/2-4.18)<.001 and abs(y+h/2-7.365)<.001
 print('Place triangle winding, snow flags and fitted station roofs match on client and server.')
 blockers=[]
 for c in client:

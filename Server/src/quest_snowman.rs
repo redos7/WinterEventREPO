@@ -41,7 +41,13 @@ impl SnowmanRun {
         self.held >= SNOWMAN_HOLD
     }
     fn sizes_right(&self) -> usize {
-        self.sizes.iter().zip(&self.man).take_while(|(want, have)| (**want - **have).abs() <= self.tol).count()
+        // Judge the same whole centimetres as the blueprint. The physics radius can be
+        // several millimetres past the limit while the displayed ball is still green.
+        let cm = |r: f32| (f64::from(r) * 100.).round() as i32;
+        let tolerance = cm(self.tol);
+        self.sizes.iter().zip(&self.man)
+            .take_while(|(want, have)| (cm(**want) - cm(**have)).abs() <= tolerance)
+            .count()
     }
     pub(crate) fn public(&self) -> Value {
         json!({
@@ -276,5 +282,23 @@ impl Room {
         let changed = s.man != run.man || s.worn.iter().map(|w| w.0).ne(run.worn.iter().map(|w| w.0)) || s.facing.map(|f| f.round()) != run.facing.map(|f| f.round()) || s.gusts != run.gusts || s.held / TICK_HZ != run.held / TICK_HZ || (s.held > 0) != (run.held > 0);
         let solved = s.solved();
         (s, changed, solved, mistake)
+    }
+}
+
+#[test]
+fn snowman_judges_the_same_centimetres_as_the_blueprint() {
+    for level in [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard] {
+        let mut run = Quest::new(1, 42).snowman_draw(level, 5, 4, 0);
+        run.sizes = vec![0.40, 0.28, 0.18];
+        for sign in [-1., 1.] {
+            run.man = run.sizes.iter().map(|r| r + sign * (run.tol + 0.004)).collect();
+            let state = run.public();
+            assert_eq!(state["right"], 3, "{level:?} {state}");
+            // Another two millimetres changes the displayed middle ball by one centimetre.
+            run.man[1] += sign * 0.002;
+            assert_eq!(run.sizes_right(), 1);
+            run.man.truncate(1);
+            assert_eq!(run.sizes_right(), 1);
+        }
     }
 }

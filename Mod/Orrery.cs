@@ -55,12 +55,15 @@ namespace StarlightCabaret
             o.Chart = Instantiate(o.Model, root, false);
             o.Chart.name = "Celestial chart";
             o.Chart.gameObject.SetActive(false);
-            DrawParts(o.Chart, "Solar disc", data["beacon"]);
+            var sun = DrawParts(o.Chart, "Solar disc", data["beacon"]);
+            Instantiate(sun, o.Model, false);
+            FitTracks(o.Model, o.Chart);
+            var globe = GlobeMesh();
             for (int i=0; i<3; ++i)
             {
-                var planet = o.Planets[i] = DrawParts(o.Model, "Planet " + i, data["planets"][i]);
-                planet.localRotation = Heading(o.Start,i);
-                Instantiate(planet, o.Chart, false).localRotation = Heading(o.Target,i);
+                var planet = o.Planets[i] = MakePlanet(o.Model,i,globe);
+                TurnPlanet(planet,Heading(o.Start,i));
+                TurnPlanet(Instantiate(planet, o.Chart, false),Heading(o.Target,i));
                 o.Train[i] = i==0 ? DrawParts(root,"Midnight express",data["engine"]) :
                     i==1 ? DrawParts(root,"Snow coach",data["coach"]) : Instantiate(o.Train[1], root, false);
             }
@@ -124,13 +127,14 @@ namespace StarlightCabaret
             {
                 var part = o.Planets[i];
                 var dest = Heading(code==0 ? o.Start : code,i);
-                part.localRotation = !audible || o.Previous==0 ? dest :
-                    Quaternion.RotateTowards(part.localRotation,dest,196*Time.unscaledDeltaTime);
+                if (part.localRotation != dest)
+                    TurnPlanet(part,!audible || o.Previous==0 ? dest :
+                        Quaternion.RotateTowards(part.localRotation,dest,196*Time.unscaledDeltaTime));
                 if (audible && o.Previous!=0 && code!=0 && Stop(o.Previous,i)!=Stop(code,i)
                     && clips.TryGetValue("places-dial",out var click))
                 {
                     o.Tick.pitch = i==0 ? 1.25f : i==1 ? 1 : .75f;
-                    o.Tick.PlayOneShot(click,.42f);
+                    o.Tick.PlayOneShot(click,.65f);
                 }
             }
             if (o.Previous!=code && code!=0)

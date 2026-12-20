@@ -175,10 +175,10 @@ namespace StarlightCabaret
         {
             bellClip = Clip("stall-bell-ring"); coinClip = Clip("stall-coin-clink"); paperClip = Clip("stall-paper-rustle"); lidClip = Clip("stall-lid-clink");
             icicleClip = Clip("stall-icicle-break"); slideClip = Clip("stall-snow-slide"); chimeClip = Clip("stall-chime"); purrClip = Clip("stall-cat-purr");
-            foley = new GameObject("Stall foley").AddComponent<AudioSource>(); foley.transform.SetParent(transform, false); foley.playOnAwake = false;
+            foley = new GameObject("Stall foley").AddMapSound(); foley.transform.SetParent(transform, false); foley.playOnAwake = false;
             FestiveItemArt.ConfigureSound(foley); foley.minDistance = 1.5f; foley.maxDistance = 24;   // pass 3: was 16 (silent at 16 m); soft there now
             if (cat == null) return;
-            catSounds = cat.Root.gameObject.AddComponent<AudioSource>();
+            catSounds = cat.Root.gameObject.AddMapSound();
             catSounds.playOnAwake = false;
             FestiveItemArt.ConfigureSound(catSounds);
             catSounds.maxDistance = 6;
@@ -189,7 +189,7 @@ namespace StarlightCabaret
                 var clip = clips[(int)sound];
                 if (clip && catSounds && catSounds.isActiveAndEnabled) catSounds.PlayOneShot(clip, gain);
             };
-            purr = cat.Root.gameObject.AddComponent<AudioSource>();
+            purr = cat.Root.gameObject.AddMapSound();
             purr.playOnAwake = false; purr.clip = purrClip; purr.loop = true;
             FestiveItemArt.ConfigureSound(purr); purr.maxDistance = 4; purr.volume = 0;
         }
