@@ -145,7 +145,7 @@ animation controllers. Use the interaction key by the sleigh to greet the toy.
 
 ## Winter scenes in 2.29.2 and terrain in 2.29.0
 
-See the [ground audit](GROUND_AUDIT.md) for measured seams, the export order and regression checks.
+See the [ground audit](GROUND_AUDIT.md) for measured seams, the export order and regression checks. Use the [Unity audit runners](UnityAudit/README.md) for isolated train, drink, footprint and multiplayer checks.
 
 `Mod/WinterNight.cs` provides the room-clock schedule. Channels 1 and 3 run once per 65.536 s window. Channels 2, 4, 5, 6 and 8 run once per 131.072 s window. Channel 7 rotates the four outdoor events every 32.768 s, with a randomized start inside each slot.
 

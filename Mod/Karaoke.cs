@@ -28,6 +28,37 @@ namespace StarlightCabaret
         internal static JObject Song(int id)=>State?["songs"]?.FirstOrDefault(s=>(int?)s["id"]==id) as JObject;
         internal static JObject RunSong=>Song((int?)Run?["song"]??0);
         internal static string Title(JObject song){if(song==null)return "";string t=(string)song["title"];if(string.IsNullOrEmpty(t))t=(string)song["video"];return string.IsNullOrEmpty(t)?L.T("песня ")+(int?)song["id"]:t;}
+        internal static bool Ready(JObject song)=>(string)song?["state"]=="ready";
+        internal static string PhaseLabel(string phase)=>phase=="called"?L.T("идёт к микрофону"):phase=="singing"?L.T("поёт"):
+            phase=="voting"?L.T("голосование"):phase=="result"?L.T("итог"):L.T("сейчас никто не поёт");
+        internal static Color PhaseColour(string phase)=>phase=="called"?KUi.Wait:phase=="singing"?KUi.Ready:
+            phase=="voting"?KUi.Vk:phase=="result"?KUi.Gold:KUi.Muted;
+        internal static string Clock(double seconds)=>seconds<=0?"0:00":((int)seconds/60)+":"+((int)seconds%60).ToString("00");
+        internal static string MediaLabel(JObject song)
+        {
+            string state=(string)song?["state"];
+            if(!Ready(song))return state=="preparing"?L.T("готовится"):state=="error"?L.T("ошибка видео"):L.T("нет в очереди");
+            return Clock((double?)song["duration"]??0)+"  ·  "+(song["notes"] is JObject?L.T("по нотам"):L.T("без нот"));
+        }
+        internal static int VoteSeconds()=>Math.Max(0,(int)Math.Ceiling((((double?)Run?["vote_until"]??0)-NativeProps.TickNow())/NativeCabaretClient.TickHz));
+        internal static string Refusal(string code)
+        {
+            switch(code)
+            {
+                case "unknown_song":return L.T("Этой песни больше нет в списке");
+                case "queue_full":return L.T("Очередь заполнена. Попробуйте позже.");
+                case "not_asked":return L.T("Заявки уже нет в очереди");
+                case "vote_closed":return L.T("Голосование окончено");
+                case "already_listed":return L.T("Эта песня уже в списке");
+                case "list_full":return L.T("В списке уже 16 песен. Уберите одну.");
+                case "no_song":case "not_singing":return L.T("Сейчас никто не поёт");
+                case "song_on":return L.T("Дождитесь окончания выступления");
+                case "not_admitted":case "nobody_admitted":return L.T("Сначала примите заявку");
+                case "nobody_called":return L.T("Сначала позовите певца на сцену");
+                case "invalid_notes":return L.T("Не удалось загрузить ноты");
+                default:return null;
+            }
+        }
         internal static void Send(JObject k)=>NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",new JObject{{"do","karaoke"},{"k",k}}}});
         /// The microphone of the stage (where the host is amplified, StageRoles.Amplified).
         internal static Vector3 Microphone=>CabaretPlugin.Origin+new Vector3(0,1.98f,4.95f);
@@ -95,7 +126,7 @@ namespace StarlightCabaret
                 for(int i=1;i<=5;i++)
                     if(Down(KeyCode.Alpha0+i,UnityEngine.InputSystem.Key.Digit1+i-1)||Down(KeyCode.Keypad0+i,UnityEngine.InputSystem.Key.Numpad1+i-1)){Vote(i);break;}
         }
-        internal static void Vote(int stars){int run=RunN;if(run<=0||IAmSinger)return;MyVote=stars;myVoteRun=run;Send(new JObject{{"op","vote"},{"run",run},{"stars",stars}});}
+        internal static void Vote(int stars){int run=RunN;if(run<=0||IAmSinger||Phase!="voting"||stars<1||stars>5)return;MyVote=stars;myVoteRun=run;Send(new JObject{{"op","vote"},{"run",run},{"stars",stars}});}
         internal static string Stars(int x100)=>(x100/100f).ToString("0.0");
     }
 
@@ -139,6 +170,7 @@ namespace StarlightCabaret
         void Start(){font=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);if(!GetComponent<KaraokeParticles>())gameObject.AddComponent<KaraokeParticles>();if(!GetComponent<KaraokeSpot>())gameObject.AddComponent<KaraokeSpot>();}
         void LateUpdate()
         {
+            QuestConsole.SendKaraokePart();
             var state=Karaoke.State;
             if(state==null)
             {
@@ -690,7 +722,7 @@ namespace StarlightCabaret
             bell=EventFoley.Effect("belfry2",owned);
             var go=new GameObject("Karaoke applause bed");
             go.transform.SetParent(venue,false);
-            bed=go.AddComponent<AudioSource>();
+            bed=go.AddMapSound();
             bed.playOnAwake=false;bed.clip=applause;bed.loop=true;bed.spatialBlend=0;bed.volume=0;
             bed.pitch=.93f;
             clapRate=0;
@@ -720,7 +752,7 @@ namespace StarlightCabaret
             float end=0;
             void Out(AudioClip clip,float volume,float delay=0,float pitch=1)
             {
-                var src=go.AddComponent<AudioSource>();
+                var src=go.AddMapSound();
                 src.playOnAwake=false;src.clip=clip;src.volume=volume;src.pitch=pitch;
                 src.spatialBlend=.6f;src.minDistance=6;src.maxDistance=40;src.rolloffMode=AudioRolloffMode.Linear;
                 src.PlayDelayed(delay);
@@ -746,7 +778,7 @@ namespace StarlightCabaret
             var go=new GameObject("Karaoke reaction sound");
             go.transform.SetParent(bed.transform.parent,false);
             go.transform.position=at;
-            var src=go.AddComponent<AudioSource>();
+            var src=go.AddMapSound();
             src.clip=clip;src.volume=(mine?.35f:.55f)*(KaraokeFx.On&&bed.isPlaying?.8f:1);
             src.spatialBlend=mine?0:1;src.minDistance=2;src.maxDistance=30;src.rolloffMode=AudioRolloffMode.Linear;
             src.Play();UnityEngine.Object.Destroy(go,clip.length+.1f);

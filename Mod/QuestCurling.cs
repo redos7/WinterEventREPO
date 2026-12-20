@@ -39,8 +39,16 @@ namespace StarlightCabaret
             var go=new GameObject(name);go.transform.SetParent(root,true);go.transform.position=at+facing*.02f;go.transform.rotation=Quaternion.LookRotation(-facing,Vector3.up);
             var t=go.AddComponent<TextMeshPro>();if(font)t.font=font;t.rectTransform.sizeDelta=size;t.alignment=TextAlignmentOptions.Center;t.enableAutoSizing=true;t.fontSizeMin=.3f;t.fontSizeMax=max;t.color=color;t.richText=true;t.textWrappingMode=TextWrappingModes.Normal;t.text="";return t;
         }
-        AudioSource Voice(Vector3 at,float range,bool loop=false){var a=new GameObject("Curling voice").AddComponent<AudioSource>();a.transform.SetParent(root,false);a.transform.position=at;a.spatialBlend=1;a.rolloffMode=AudioRolloffMode.Linear;a.minDistance=2;a.maxDistance=range;a.playOnAwake=false;a.loop=loop;return a;}
-        void Play(AudioSource a,AudioClip c,float v=1f){if(!a||!c)return;if(!a.outputAudioMixerGroup&&PlayerAvatar.instance){var m=PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true);if(m)a.outputAudioMixerGroup=m.outputAudioMixerGroup;}a.PlayOneShot(c,v);}
+        AudioSource Voice(Vector3 at,float range,bool loop=false){var a=new GameObject("Curling voice").AddMapSound();a.transform.SetParent(root,false);a.transform.position=at;a.spatialBlend=1;a.rolloffMode=AudioRolloffMode.Linear;a.minDistance=2;a.maxDistance=range;a.playOnAwake=false;a.dopplerLevel=0;a.loop=loop;if(loop)a.volume=0;return a;}
+        void Play(AudioSource a,AudioClip c,float v=1f){if(!a||!c)return;a.PlayOneShot(c,v);}
+        internal void Win()=>Play(voice,fanfare,.57f);
+        static void Loop(AudioSource a,float gain)
+        {
+            // Carry tails across single-frame gaps in interpolated stone motion.
+            if(gain>0&&!a.isPlaying)a.Play();
+            a.volume=Mathf.MoveTowards(a.volume,gain,Time.unscaledDeltaTime*4f);
+            if(gain==0&&a.volume==0&&a.isPlaying)a.Stop();
+        }
         internal QuestCurling(Transform holder,JObject room,List<UnityEngine.Object> owned,TMP_FontAsset font)
         {
             this.owned=owned;this.font=font;var p=(JObject)room["puzzle"];x=(float)p["x"];floor=(float?)p["floor"]??0f;tee=(float)p["tee"];props=((JArray)room["props"]).Select(v=>(int)v).ToArray();
@@ -97,11 +105,12 @@ namespace StarlightCabaret
             {var m=spray.main;m.playOnAwake=false;m.loop=false;m.startLifetime=new ParticleSystem.MinMaxCurve(.3f,.7f);m.startSpeed=new ParticleSystem.MinMaxCurve(.6f,1.8f);m.startSize=new ParticleSystem.MinMaxCurve(.015f,.04f);m.maxParticles=60;m.gravityModifier=.9f;m.simulationSpace=ParticleSystemSimulationSpace.World;m.startColor=new Color(.95f,.98f,1f,.8f);
              var e=spray.emission;e.rateOverTime=0;var sh=spray.shape;sh.shapeType=ParticleSystemShapeType.Hemisphere;sh.radius=.1f;spray.transform.rotation=Quaternion.Euler(-90,0,0);spray.GetComponent<ParticleSystemRenderer>().sharedMaterial=QuestKit.Particles(Color.white,owned);spray.Stop();}
         }
+        int lastFlap=-1;bool hearBoard;float nextClack;
         void Flip(int i,string want)
         {
             var c=cards[i];if(c.Want!=want){c.Want=want;c.Since=Time.time;}
             float t=(Time.time-c.Since)/.32f;
-            if(c.Shown!=c.Want&&t>=.5f){c.Shown=c.Want;c.Text.text=c.Shown;Play(voice,flap,.5f);}
+            if(c.Shown!=c.Want&&t>=.5f){c.Shown=c.Want;c.Text.text=c.Shown;if(hearBoard&&lastFlap!=Time.frameCount){lastFlap=Time.frameCount;Play(voice,flap,.75f);}}
             float a=c.Shown==c.Want&&t>=1f?0:t<.5f?Mathf.Lerp(0,88,t*2):Mathf.Lerp(-88,0,(t-.5f)*2);
             c.Pivot.localRotation=Quaternion.LookRotation(Vector3.left,Vector3.up)*Quaternion.Euler(a,0,0);
         }
@@ -123,20 +132,30 @@ namespace StarlightCabaret
                 bool fresh=float.IsNaN(last[i].x);float v=fresh?0:Vector3.Distance(at,last[i])/Mathf.Max(Time.deltaTime,1e-3f);
                 bool onIce=at.y<floor+.35f&&at.z>sheetMin.z&&at.z<sheetMax.z&&at.x>sheetMin.x&&at.x<sheetMax.x;
                 // A stone at rest set going by another: the clack of granite and a puff of ice.
-                if(!fresh&&onIce&&speed[i]<.08f&&v>.5f&&i!=up&&hear){clackVoice.transform.position=at;Play(clackVoice,clack,Mathf.Clamp01(v/2.5f)+.2f);spray.transform.position=at+Vector3.up*.05f;spray.Emit(18);}
+                if(!fresh&&onIce&&speed[i]<.08f&&v>.5f&&i!=up&&hear)
+                {
+                    if(Time.unscaledTime>=nextClack)
+                    {
+                        nextClack=Time.unscaledTime+.1f;
+                        clackVoice.transform.position=at;
+                        Play(clackVoice,clack,Mathf.Clamp01(v/2.5f+.2f)*.83f);
+                    }
+                    spray.transform.position=at+Vector3.up*.05f;spray.Emit(18);
+                }
                 speed[i]=Mathf.Lerp(speed[i],v,.5f);last[i]=at;
                 if(onIce&&v>.15f){var ground=new Vector3(at.x,floor+.006f,at.z);var pth=paths[i];if(pth.Count==0||Vector3.Distance(pth[pth.Count-1],ground)>.18f){pth.Add(ground);if(pth.Count>160)pth.RemoveAt(0);trails[i].positionCount=pth.Count;trails[i].SetPositions(pth.ToArray());}}
-                if(onIce&&v>fastest){fastest=v;loud=at;}
+                if(onIce&&speed[i]>fastest){fastest=speed[i];loud=at;}
                 if(i==up&&sweeping&&onIce&&v>.2f){var ahead=new Vector3(at.x,floor+.008f,at.z+.55f);if(swept.Count==0||Vector3.Distance(swept[swept.Count-1],ahead)>.2f){swept.Add(ahead);if(swept.Count>120)swept.RemoveAt(0);sweep.positionCount=swept.Count;sweep.SetPositions(swept.ToArray());}}
             }
-            if(fastest>.15f&&hear){rumble.transform.position=loud;rumble.volume=Mathf.Clamp01(fastest/3f)*.7f;rumble.pitch=.7f+Mathf.Clamp01(fastest/3f)*.6f;if(!rumble.isPlaying){if(!rumble.outputAudioMixerGroup&&PlayerAvatar.instance){var m=PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true);if(m)rumble.outputAudioMixerGroup=m.outputAudioMixerGroup;}rumble.Play();}}
-            else if(rumble.isPlaying)rumble.Stop();
+            float level=hear&&fastest>.15f?Mathf.Clamp01(fastest/3f):0;
+            if(level>0){rumble.transform.position=loud;rumble.pitch=Mathf.MoveTowards(rumble.pitch,.7f+level*.6f,Time.unscaledDeltaTime*3);}
+            Loop(rumble,.59f*level);
         }
         static Vector3 V(JToken a)=>new Vector3((float)a[0],(float)a[1],(float)a[2]);
         internal void Idle(JObject quest)
         {
-            if(score.text!="")score.text="";if(lobby.text!="")lobby.text="";upRing.enabled=false;if(brush.isPlaying)brush.Stop();
-            if(ends>=0)ClearMarks();if(rumble.isPlaying)rumble.Stop();Board(0,0,false,-1,1,0);
+            if(score.text!="")score.text="";if(lobby.text!="")lobby.text="";upRing.enabled=false;hearBoard=false;Loop(brush,0);
+            if(ends>=0)ClearMarks();Loop(rumble,0);Board(0,0,false,-1,1,0);
             if(Time.time>shoutUntil&&shout.text!="")shout.text="";glow.intensity=Time.time<shoutUntil?glow.intensity:0;ends=stonesOut=next=-1;wasOver=false;
         }
         static string Side(int s)=>s==0?L.T("<color=#FF5A48>красные</color>"):L.T("<color=#6A90FF>синие</color>");
@@ -160,26 +179,29 @@ namespace StarlightCabaret
             upRing.enabled=false;
             if(up>=0&&up<props.Length&&NativeProps.Where(props[up],out var at))
             {
-                upRing.enabled=true;float r=.32f+.03f*Mathf.Sin(Time.time*6);
+                upRing.enabled=true;brush.transform.position=at;float r=.32f+.03f*Mathf.Sin(Time.time*6);
                 for(int k=0;k<32;k++){float a=k*Mathf.PI*2/32;upRing.SetPosition(k,at+new Vector3(Mathf.Cos(a)*r,-.05f,Mathf.Sin(a)*r));}
                 if(next!=(int?)s["next"]){next=(int?)s["next"]??0;}
             }
             // Sweeping is heard.
-            bool swept=(bool?)s["swept"]==true;if(swept&&!brush.isPlaying&&inside){if(!brush.outputAudioMixerGroup&&PlayerAvatar.instance){var m=PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true);if(m)brush.outputAudioMixerGroup=m.outputAudioMixerGroup;}brush.Play();}else if(!swept&&brush.isPlaying)brush.Stop();
-            if(swept&&up>=0&&up<props.Length&&NativeProps.Where(props[up],out var sweptAt))brush.transform.position=sweptAt;
+            bool swept=(bool?)s["swept"]==true;
+            bool hear=(inside||staff)&&!(run["finale"] is JObject);
+            bool brushing=hear&&swept&&upRing.enabled;
+            Loop(brush,brushing?.72f:0);
             // A stone out (missed, past the back line, burned): a falling whistle and a word over the house.
             var stones=(JArray)s["stones"];int outNow=stones.Count(v=>(int)v==3);
-            if(stonesOut>=0&&outNow>stonesOut&&inside){Play(voice,miss);Say(L.T("МИМО!"),new Color(1f,.5f,.35f),1.6f);}
+            if(stonesOut>=0&&outNow>stonesOut&&inside){if(hear)Play(voice,miss,.7f);Say(L.T("МИМО!"),new Color(1f,.5f,.35f),1.6f);}
             stonesOut=outNow;
             // An end counted.
             var counted=(JArray)s["ends_scored"];
-            if(ends>=0&&counted.Count>ends){var e=counted[counted.Count-1];int r0=(int)e[0],r1=(int)e[1];Play(voice,knock,.8f);
+            if(ends>=0&&counted.Count>ends){var e=counted[counted.Count-1];int r0=(int)e[0],r1=(int)e[1];if(hear)Play(voice,knock,.78f);
                 Say(rival!=0?(r0>r1?L.T("Энд: красные +")+r0:r1>r0?L.T("Энд: синие +")+r1:L.T("Энд: никому")):L.T("Энд: +")+r0+L.T(" очк."),Color.white,3.5f);}
             if(ends>=0&&counted.Count>ends)clearAt=Time.time+5f;if(clearAt>0&&Time.time>clearAt){ClearMarks();clearAt=0;}
             ends=counted.Count;
+            hearBoard=hear;
             Board((int)sc[0],(int)sc[1],rival!=0,(int?)s["end"]??0,(int?)s["ends"]??1,(int?)s["target"]??0);
-            Ice(up,swept,inside||staff);
-            bool over=(bool?)s["over"]==true;if(over&&!wasOver){Play(voice,fanfare);Say(rival!=0?((int)sc[0]>(int)sc[1]?L.T("ПОБЕДА КРАСНЫХ"):(int)sc[1]>(int)sc[0]?L.T("ПОБЕДА СИНИХ"):L.T("НИЧЬЯ")):((int)sc[0]>=(int)s["target"]?L.T("ЕСТЬ!"):L.T("НЕ ХВАТИЛО")),new Color(1f,.85f,.35f),4.5f);}
+            Ice(up,swept,hear);
+            bool over=(bool?)s["over"]==true;if(over&&!wasOver){Say(rival!=0?((int)sc[0]>(int)sc[1]?L.T("ПОБЕДА КРАСНЫХ"):(int)sc[1]>(int)sc[0]?L.T("ПОБЕДА СИНИХ"):L.T("НИЧЬЯ")):((int)sc[0]>=(int)s["target"]?L.T("ЕСТЬ!"):L.T("НЕ ХВАТИЛО")),new Color(1f,.85f,.35f),4.5f);}
             wasOver=over;glow.intensity=Time.time<shoutUntil&&over?2.4f+.5f*Mathf.Sin(Time.time*7):Mathf.Max(0,glow.intensity-Time.deltaTime*2);
             if(Time.time>shoutUntil&&shout.text!="")shout.text="";
         }

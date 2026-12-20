@@ -69,10 +69,11 @@ public sealed class LiveSpill : BaseUnityPlugin
     void Awake()
     {
         role=Arg("-spillActor");
-        if(!Application.isBatchMode||role==null)return;
+        if(!Application.isBatchMode||role==null||Environment.GetCommandLineArgs().Contains("-spillRelay"))return;
         folder=Paths.GameRootPath;
         trace=Path.Combine(folder,"events.txt");
         Application.wantsToQuit+=()=>finished;
+        Application.quitting+=()=>File.AppendAllText(Path.Combine(folder,"shutdown.log"),"QUITTING\n");
         Application.runInBackground=true;
         enabledProbe=true;
         started=Now;
@@ -415,10 +416,20 @@ public sealed class LiveSpill : BaseUnityPlugin
     {
         if(finished)return;
         finished=true;
-        if(failure!=null)Log("ERROR "+failure);
+        if(!complete&&failure==null)failure=new InvalidOperationException("Stopped before six confirmed spills");
         Log($"traffic inputs={sequence} actions={actions} events={eventsIn} bytes={bytesIn} motion={motions} props={poses} patches={patches} wholes={whole}");
-        try{if(conn!=null){conn.Disconnect();conn.Service();}}catch(Exception e){Log("ERROR disconnect "+e.Message);}
-        Log("DONE "+(failure==null&&complete?shown:-1));
-        Flush();Application.Quit();
+        try{if(conn!=null){conn.Disconnect();conn.Service();}}
+        catch(Exception e){failure=failure??e;}
+        failure=failure??eventFault;
+        bool saved=false;
+        try
+        {
+            if(failure!=null)Log("ERROR "+failure);
+            Log("DONE "+(failure==null?shown:-1));
+            Flush();
+            File.WriteAllText(Path.Combine(folder,"shutdown.log"),(failure==null?"SAVED":"FAILED")+"\nREQUEST_QUIT\n");
+            saved=failure==null;
+        }
+        finally{Application.Quit(saved?0:1);}
     }
 }

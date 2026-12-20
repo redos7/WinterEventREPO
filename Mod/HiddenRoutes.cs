@@ -83,7 +83,7 @@ namespace StarlightCabaret
                 bool on = (outside ? visible : sameLevel) && (pos-at).sqrMagnitude < 16*16;
                 if (lamp.enabled != on) lamp.enabled = on;
             }
-            if (route.Loop && route.Loop.mute == sameLevel) route.Loop.mute = !sameLevel;
+            if (route.Loop) route.Loop.SetAudible(sameLevel);
             if (route.Underground) UpdateLock(route, sameLevel, at, t);
             if (!sameLevel && route.Cue.isPlaying) route.Cue.Stop();
             bool inside = sameLevel && to.sqrMagnitude < (route.Inside ? 16 : 9);

@@ -13,7 +13,7 @@ Start in the repository root with a short scratch path. Set `game` to a copy wit
 ```sh
 work=$(mktemp -d /private/tmp/spill-run.XXXXXXXX)
 cp -R Authoring/drinks/photon/. "$work/"
-cp Authoring/drinks/multiplayer/compare.py "$work/"
+cp Authoring/drinks/multiplayer/compare.py Authoring/drinks/multiplayer/paired.py Authoring/UnityAudit/player.py "$work/"
 git archive HEAD ServerHost | tar -x -C "$work"
 cd "$work"
 unzip -q "$client_zip" -d latest
@@ -39,6 +39,8 @@ python3 verify.py control delayed loaded busy twenty full
 ```
 
 For a baseline comparison, extract the prior client into `client/` and its world into `world/`. Use `client` as the build name. The launcher waits for both Unity players and all optional guests to join before a 17-second warmup. Guests must join before the first throw and stay through the last. The `go`, `complete` and `stop` files coordinate test phases only. All game traffic travels through Photon.
+
+The launcher stops the guests after the final spill, then signals both Unity players together. Each player's `shutdown.log` must contain `SAVED`, `REQUEST_QUIT` and `QUITTING` in order. The launcher allows 30 seconds for both games and their wrappers to exit successfully. A timeout fails the run and targets only those disposable players. A final `DONE 6` in an event log confirms the six measurements. The launcher writes `DONE` in the pair directory only after clean shutdown, comparison and verification all succeed.
 
 | Route | A base delay | B base delay | Additional delay per packet |
 | --- | ---: | ---: | ---: |

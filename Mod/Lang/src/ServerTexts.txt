@@ -130,6 +130,12 @@
 @ room.curling.hint
 = Возьмите камень, разгонитесь по доскам и отпустите до первой красной линии. Бегите перед камнем — так он скользит дальше.
 > Take a stone, run up along the boards and let go before the first red line. Run ahead of the stone — that makes it slide further.
+@ room.loom.title
+= Ткацкая северного сияния
+> Aurora Loom
+@ room.loom.hint
+= Следите за подсвеченным станком. Нажимайте, когда стрелка входит в золотую зону. В финале поймайте нить на всех подсвеченных станках за один проход.
+> Watch the lit station. Press when the needle enters the gold band. On the last sweep, catch the thread at every lit station.
 @ spot.1
 = Выдвинуть ящик столика
 > Pull out the table drawer

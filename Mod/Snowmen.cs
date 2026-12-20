@@ -33,7 +33,7 @@ namespace StarlightCabaret
         static Snowmen instance;
         VenueModel hall; Lump[] lumps = Array.Empty<Lump>(); readonly Dictionary<int, Dressed> men = new Dictionary<int, Dressed>();
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
-        Mesh[] shapes; Material snow; Material[] trims, accents; MeshRenderer like; MaterialPropertyBlock bounce; bool ready, failed;
+        Mesh[] shapes; Material snow; Material[] trims, accents; LightProbeUsage probes; MaterialPropertyBlock bounce; bool ready, failed;
         ParticleSystem puffs; AudioClip thump; int serial = -1; float nextMake; int first = -1;
         // What a break is made of: a burst of snow of its own; the thud's few voices, taken in turn.
         SnowBurst burst; readonly AudioSource[] voices = new AudioSource[4]; int voiceAt;
@@ -93,10 +93,11 @@ namespace StarlightCabaret
                 if (m["lumps"] is JArray of && of.Count > 0 && of.Any(l => (int)l == i)) return (int)of[of.Count - 1] == i && of.Count < 4;
             return false;
         }
-        internal static bool Snowy(Vector3 feet) => instance && instance.hall != null && instance.hall.Snowy(feet);
+        internal static bool SnowContact(Vector3 centre, float radius, Transform ball)
+            => instance && instance.hall != null && instance.hall.SnowContact(centre, radius, ball);
         static float Rtt => (NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime ?? 0) / 1000f;
         /// A lump seen to break here (`predicted`: by the thrower's own simulation, else by the prop stream). `level` 0: from its pace.
-        internal static void EarlyBreak(int prop, Vector3 at, Vector3 velocity, float size, int level, bool predicted)
+        internal static void EarlyBreak(int prop, Vector3 at, Vector3 velocity, float size, int level, bool predicted, bool powderOnly = false)
         {
             var self = instance; if (!self || !self.ready || self.burst == null) return;
             float now = Time.unscaledTime;
@@ -109,7 +110,7 @@ namespace StarlightCabaret
                 level = 1 + (pace > needed * 4 / 3f ? 1 : 0) + (pace > needed * 5 / 3f ? 1 : 0); velocity *= .4f;
             }
             // (As many pieces as the server makes of one this size, about: the burst flings crumbs then, not clods.)
-            int pieces = size >= .17f ? Mathf.Clamp(Mathf.FloorToInt(2.5f + 10 * (size - .2f)), 2, 5) : 0;
+            int pieces = !powderOnly && size >= .17f ? Mathf.Clamp(Mathf.FloorToInt(2.5f + 10 * (size - .2f)), 2, 5) : 0;
             self.early.Add((at, size, now, prop)); Early++;
             // The thrower's own ball, broken on somebody by its own simulation: their being struck shows now (2.25).
             if (predicted && SnowHits.Guess(at, size, velocity)) self.guesses = now;
@@ -129,8 +130,18 @@ namespace StarlightCabaret
         void OnDestroy()
         {
             if (instance == this) instance = null;
-            foreach (var m in men.Values) { if (m.Go) Destroy(m.Go); if (m.Mesh) Destroy(m.Mesh); }
-            men.Clear(); foreach (var o in owned) if (o) Destroy(o); owned.Clear();
+            ClearLumps();
+            foreach (var o in owned) if (o) Destroy(o); owned.Clear();
+        }
+
+        // Models live under the prop roots, not under this component. Retire them before dropping the
+        // references, including on reconnects where the prop definitions can be reused.
+        void ClearLumps()
+        {
+            foreach (var lump in lumps)
+                if (lump.Model) { lump.Model.gameObject.SetActive(false); Destroy(lump.Model.gameObject); }
+            lumps = Array.Empty<Lump>(); first = serial = -1; Shown = 0;
+            hidden.Clear(); early.Clear(); Undress(null);
         }
 
         // ---- what it is made of
@@ -139,13 +150,14 @@ namespace StarlightCabaret
             if (ready || failed) return;
             try
             {
+                MeshRenderer like = null;
                 foreach (var renderer in GetComponentsInChildren<MeshRenderer>(true))
                 {
                     var found = renderer.sharedMaterials.FirstOrDefault(m => m && m.name == "Fresh snow");
                     if (found) { snow = found; like = renderer; break; }
                 }
                 if (!snow) throw new InvalidOperationException("the estate has no snow to make it of");
-                bounce = new MaterialPropertyBlock(); like.GetPropertyBlock(bounce);
+                bounce = new MaterialPropertyBlock(); like.GetPropertyBlock(bounce); probes = like.lightProbeUsage;
                 shapes = new[] { LumpMesh(3), LumpMesh(11), LumpMesh(29) };
                 var lit = WardrobeModels.LitShader();
                 Material Paint(string name, Color colour, float gloss)
@@ -187,7 +199,7 @@ namespace StarlightCabaret
                 thump = EventFoley.Effect("snow",owned);
                 for (int i = 0; i < voices.Length; i++)
                 {
-                    var voice = new GameObject("Snow thump").AddComponent<AudioSource>(); voice.transform.SetParent(transform, false); voice.playOnAwake = false;
+                    var voice = new GameObject("Snow thump").AddMapSound(); voice.transform.SetParent(transform, false); voice.playOnAwake = false;
                     voice.clip = thump; voice.minDistance = 1.5f; voice.maxDistance = 22; voice.rolloffMode = AudioRolloffMode.Linear; voices[i] = voice;
                 }
                 try { burst = new SnowBurst(); burst.Prepare(transform, snow, bounce, owned); }
@@ -244,31 +256,44 @@ namespace StarlightCabaret
         void Update()
         {
             var state = NativeCabaretClient.Active && NativeCabaretClient.Implements("snow") ? NativeCabaretClient.World?["snow"] as JObject : null;
-            if (state == null || !(state["lumps"] is JArray list))
+            int from = (int?)state?["first"] ?? -1;
+            if (from < 0 || !(state["lumps"] is JArray list))
             {
                 // A server without snow of this kind: its snowmen stand as they did, as models.
                 if (ready && !stoodShown) { foreach (var s in stood) if (s) s.SetActive(true); stoodShown = true; }
                 if (hall != null) hall.SnowmenStandBuilt(false);
-                if (men.Count > 0) Undress(null); serial = -1; Shown = 0; return;
+                if (first >= 0) ClearLumps();
+                return;
             }
             Prepare(); if (!ready) return;
             if (stoodShown) { foreach (var s in stood) if (s) s.SetActive(false); stoodShown = false; }
             hall.SnowmenStandBuilt(true);
-            int from = (int?)state["first"] ?? -1; if (from < 0) return;
-            if (lumps.Length != list.Count || first != from) { lumps = Enumerable.Range(0, list.Count).Select(_ => new Lump()).ToArray(); first = from; Undress(null); }
+            if (lumps.Length != list.Count || first != from) { ClearLumps(); lumps = Enumerable.Range(0, list.Count).Select(_ => new Lump()).ToArray(); first = from; }
             float dt = Mathf.Max(Time.deltaTime, .0001f); int shown = 0;
             for (int i = 0; i < lumps.Length; i++)
             {
-                var wire = list[i] as JArray; if (wire == null || wire.Count < 3) continue;
-                float radius = Mathf.Clamp((int)wire[0] * .01f, .02f /* the last of a snowball melting in a fire */, 1f); int now = (int)wire[1]; var lump = lumps[i];
-                if (!lump.Root)
+                var wire = list[i] as JArray;
+                var lump = lumps[i];
+                if (!NativeProps.SnowVisible(first + i, wire))
                 {
+                    if (lump.Model && lump.Model.gameObject.activeSelf) lump.Model.gameObject.SetActive(false);
+                    lump.State = 0; lump.Seen = false; lump.Spray = 0;
+                    hidden.Remove(first + i);
+                    continue;
+                }
+                float radius = Mathf.Clamp((int)wire[0] * .01f, .02f, 1f);
+                int now = (int)wire[1];
+                if (!lump.Model || lump.Root != NativeProps.RootOf(first + i))
+                {
+                    if (lump.Model) { lump.Model.gameObject.SetActive(false); Destroy(lump.Model.gameObject); }
                     lump.Root = NativeProps.Claim(first + i, out _); if (!lump.Root) continue;
                     lump.Body = lump.Root.Find("Body"); lump.State = -1; lump.Seen = false;
-                    var model = new GameObject("Snow"); model.transform.SetParent(lump.Root, false); model.transform.localRotation = Quaternion.Euler(i * 47f, i * 113f, i * 71f);
+                    var model = new GameObject("Snow"); model.SetActive(false);
+                    lump.Model = model.transform; lump.Model.SetParent(lump.Root, false);
+                    lump.Model.localScale = Vector3.one * radius;
+                    lump.Model.localRotation = Quaternion.Euler(i * 47f, i * 113f, i * 71f);
                     model.AddComponent<MeshFilter>().sharedMesh = shapes[i % shapes.Length]; var drawn = model.AddComponent<MeshRenderer>(); drawn.sharedMaterial = snow;
-                    drawn.shadowCastingMode = ShadowCastingMode.On; drawn.receiveShadows = true; drawn.lightProbeUsage = like.lightProbeUsage; drawn.reflectionProbeUsage = ReflectionProbeUsage.Off; if (!bounce.isEmpty) drawn.SetPropertyBlock(bounce);
-                    lump.Model = model.transform;
+                    drawn.shadowCastingMode = ShadowCastingMode.On; drawn.receiveShadows = true; drawn.lightProbeUsage = probes; drawn.reflectionProbeUsage = ReflectionProbeUsage.Off; if (!bounce.isEmpty) drawn.SetPropertyBlock(bounce);
                 }
                 // Taken out of stock it is at once the size it is; after that it grows as one watches. So too one that has
                 // gone from where it lay to somewhere else at once: taken for a piece of a broken lump or for a snowball when
@@ -280,17 +305,17 @@ namespace StarlightCabaret
                 // (Shown broken a moment ago, it is not drawn whole meanwhile.)
                 bool gone = hidden.TryGetValue(first + i, out float until) && Time.unscaledTime < until;
                 if (!gone && hidden.Count > 0) hidden.Remove(first + i);
-                bool out_ = now > 0 && lump.Root.gameObject.activeSelf; if (lump.Model.gameObject.activeSelf != (now > 0 && !gone)) lump.Model.gameObject.SetActive(now > 0 && !gone);
+                if (lump.Model.gameObject.activeSelf == gone) lump.Model.gameObject.SetActive(!gone);
                 // What stands in a snowman stands fast: one does not walk through it as through a thing one could shove.
                 NativeProps.Firm(first + i, now == 2);
-                if (!out_) { lump.Seen = false; continue; }
+                if (gone) { lump.Seen = false; continue; }
                 shown++;
                 var at = lump.Root.position;
                 // Rolled over the snow it throws a little of it up.
                 if (lump.Seen && now == 1 && puffs && lump.Shown > .13f)
                 {
                     var moved = at - lump.Last; moved.y = 0; float pace = moved.magnitude / dt;
-                    if (pace > .7f && pace < 12f && hall.Snowy(at - Vector3.up * lump.Shown))
+                    if (pace > .7f && pace < 12f && hall.SnowContact(at, lump.Shown, lump.Root))
                     {
                         lump.Spray += dt * Mathf.Min(pace, 4f) * 5f;
                         while (lump.Spray >= 1)
@@ -390,7 +415,6 @@ namespace StarlightCabaret
             {
                 voice.Stop(); voice.transform.position = at; voice.spatialBlend = inTheFace ? .2f : 1;
                 voice.volume = Mathf.Clamp(.35f + size * 1.1f, .35f, .9f) * loud; voice.pitch = UnityEngine.Random.Range(.9f, 1.12f) * Mathf.Lerp(1.25f, .8f, Mathf.InverseLerp(.1f, .6f, size));
-                if (!voice.outputAudioMixerGroup) { var mixed = PlayerAvatar.instance ? PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true) : null; if (mixed) voice.outputAudioMixerGroup = mixed.outputAudioMixerGroup; }
                 voice.Play();
             }
         }
@@ -411,7 +435,7 @@ namespace StarlightCabaret
             for (int index = 0; index < standing.Count; index++)
             {
                 if (!(standing[index] is JObject man) || !(man["lumps"] is JArray of) || of.Count < 2) { if (men.ContainsKey(index)) Undress(index); continue; }
-                var which = of.Select(l => (int)l).ToArray(); if (which.Any(l => l < 0 || l >= lumps.Length || !lumps[l].Root || !lumps[l].Root.gameObject.activeSelf)) continue;
+                var which = of.Select(l => (int)l).ToArray(); if (which.Any(l => l < 0 || l >= lumps.Length || !lumps[l].Seen || lumps[l].State != 2)) { if (men.ContainsKey(index)) Undress(index); continue; }
                 var centres = which.Select(l => lumps[l].Root.position).ToArray(); var radii = which.Select(l => lumps[l].Shown).ToArray();
                 float yaw = (float?)man["yaw"] ?? 0; int authored = (int?)man["authored"] ?? -1;
                 string key = string.Join(",", which) + "|" + yaw.ToString("F0") + "|" + authored + "|" + string.Join(",", radii.Select(r => Mathf.RoundToInt(r * 100)));
@@ -479,7 +503,7 @@ namespace StarlightCabaret
             var mesh = cut.Bake("Snowman " + index, out var paints); var go = new GameObject("Snowman's things " + index); go.transform.SetParent(transform, false); go.transform.SetPositionAndRotation(foot, turn);
             go.AddComponent<MeshFilter>().sharedMesh = mesh; var drawn = go.AddComponent<MeshRenderer>();
             drawn.sharedMaterials = paints.Select(p => p == 4 ? accents[((look % accents.Length) + accents.Length) % accents.Length] : trims[p]).ToArray();
-            drawn.shadowCastingMode = ShadowCastingMode.On; drawn.receiveShadows = true; drawn.lightProbeUsage = like.lightProbeUsage; drawn.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            drawn.shadowCastingMode = ShadowCastingMode.On; drawn.receiveShadows = true; drawn.lightProbeUsage = probes; drawn.reflectionProbeUsage = ReflectionProbeUsage.Off;
             return new Dressed { Go = go, Mesh = mesh, Key = key, Built = centres };
         }
 

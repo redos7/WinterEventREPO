@@ -1,0 +1,14 @@
+= Ваш станок
+> Your loom
+= Мимо
+> Missed
+= Приготовьтесь
+> Get ready
+= Следите за иглой
+> Watch the needle
+= Сейчас
+> Now
+= Стежок готов
+> Stitch set
+= Точно в центр
+> Perfect

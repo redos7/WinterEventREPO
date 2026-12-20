@@ -26,7 +26,7 @@ namespace StarlightCabaret
             var page=rect.GetComponentInParent<MenuPage>();
             return rect.InverseTransformPoint(page.transform.position+new Vector3(pointer.x,pointer.y,0));
         }
-        internal static bool Ours(RectTransform rect)=>rect&&(rect.GetComponentInParent<DjDesk>()||rect.GetComponentInParent<QuestConsole>());
+        internal static bool Ours(RectTransform rect)=>rect&&(rect.GetComponentInParent<DjDesk>()||rect.GetComponentInParent<QuestConsole>()||rect.GetComponentInParent<KaraokeCard>());
         [HarmonyPrefix]
         static bool Position(RectTransform rectTransform, ref Vector2 __result)
         {

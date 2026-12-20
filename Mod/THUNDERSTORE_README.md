@@ -1,7 +1,7 @@
 # Starlight Cabaret
 
 A Christmas social world for R.E.P.O.: a cabaret hall with a stage and twelve tables, a snowy estate around it,
-a passenger railway (the Frost Line) you can ride, 22 quest rooms run from a host desk, snowball fights, fires,
+a passenger railway (the Frost Line) you can ride, 23 quest rooms run from a host desk, snowball fights, fires,
 fireworks, drinks and 43 costumes. Everyone in a server room shares one world.
 
 **This mod needs a Starlight Cabaret event server.** The world (movement, physics, rooms, quests, progress) is run by
@@ -10,6 +10,65 @@ hosts the server you want to join, or you host your own.
 
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
+
+## Aurora Loom in 2.34.1
+
+One to four players can weave an aurora together. Face your numbered station and press the use key when the needle crosses the gold band. The bright centre earns a perfect stitch. On the final pass, two operators have to catch the same sweep. Solo players finish with one needle.
+
+The needle now accounts for network delay. A late press only belongs to the sweep you saw. Update the mod and the native server to 2.34.1 together. Keep the 2.34.0 map.
+
+## Balance and Curling in 2.33.8
+
+The balance pans now follow the same motion as the beam when players step on or move weights.
+
+The host can see each team’s points in the evening overview, room details and score history. A late match result no longer tells the losing team that time ran out.
+
+## Footprint edges in 2.33.7
+
+Boot prints fit the edge of the snow more closely at the courtyard paving and station approach. Only the client needs updating if your server runs 2.33.3.
+
+## Footprints along the snow line in 2.33.6
+
+Follow a trail over the station roof, past the icehouse or along the Snowman yard fence. At the edge of a boardwalk or paved path, only the part of the boot on snow leaves an impression. The grotto ice stays clear.
+
+Only the client needs updating if your server runs 2.33.3.
+
+## Footprints across the estate in 2.33.5
+
+Look for heel and toe impressions on steep banks and along the station paths. A loose board now blocks tracks in the snow underneath. Lower drifts keep tracks visible along the Snowman yard fence, and skaters leave cuts on the curling ice.
+
+Only the client needs updating if your server runs 2.33.3.
+
+## Footprints on steep banks in 2.33.4
+
+When you turn around at the same spot on a steep bank, the tread now turns with you without shifting sideways or changing height. This client update works with the 2.33.3 server.
+
+## Snow crests and boardwalks in 2.33.3
+
+Look for partial boot prints on the sharp crests at Glasswater. Snowballs roll across the wooden walks, loose planks and swept paths without picking up snow from underneath. Growth and powder spray resume on snow.
+
+Hosts should update both the server and the mod.
+
+## Snow around the estate in 2.33.2
+
+Pack snowballs along the Frostline shoulders, on the snowy slopes of Winterglass station and up on the Glasswater ridge. New drifts meet the observatory windows and follow the creek and courtyard paths. The walking lanes and track bed stay open.
+
+Hosts should update the server and mod together for matching terrain.
+
+## Quest rooms and station snow in 2.33.1
+
+Wait for **Repeat** in the belfry and play your team’s phrase on the numbered bells. Two players can run the boiler on every difficulty. Take one side each, vent once at the arrows, then switch valves. Watch the scales settle as the timer fills.
+
+To pack a snowball in the Snowman yard, look down at the snow with empty hands and press **E**. Look for packed paths around the station shop. Twenty rooms share four new scores.
+
+Hosts should update the client and server together for the new snow surface and quest rules.
+
+## Players and quests in 2.33.0
+
+Open **Players** from the pause menu. Find the host, DJ and operator above the Guests divider, then guests ranked by points.
+**Loss** shows the share of missing incoming movement packets. A dash means there is no recent measurement.
+
+On Normal, read telegraph signs in groups of three. The keys change between groups. Match two pairs in a row in the drawer puzzle to see a bonus letter. In the mirror room, turn the hands to the blue notches, then stand on the lit plates.
 
 ## Joining a server
 
@@ -51,9 +110,17 @@ Which one is used: a non-empty `Host` in the player's cfg wins (with that cfg's 
 `StarlightCabaret.server.json` preset; otherwise no server. `Room` and `Display name` from the cfg, when set,
 also override the preset's.
 
+## Train tickets
+
+At Winterglass, look at the green-uniformed clerk and press **E** to buy a ticket for **1 coin**.
+Grab it from the counter. Press **1**, **2** or **3** to store it, then press the same key to take it back out.
+Tap **E** while holding it to teleport into a free seat on the Noël Express, even while the train is moving.
+If the train is full, you keep the ticket. The puzzle press beside the clerk is still free.
+
 ## Market photo booth
 
-Find the brass camera next to the winter market stall by the station. With empty hands, stand on the red rug facing out.
+Find the brass camera next to the winter market stall by the station. Step inside to see the live preview.
+Try **Ctrl** to crouch or **Q** to tumble while lining up the shot. Stand on the red rug facing out with empty hands.
 Press **E** for a three-second countdown. Press **E** again during the six-second preview to save the group PNG
 in `BepInEx/config/StarlightCabaret/Photos`. Walking away discards an unsaved preview.
 

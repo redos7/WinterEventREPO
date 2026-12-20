@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.31.0")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.1")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -62,7 +62,7 @@ namespace StarlightCabaret
                 if(use.Value==KeyCode.G)use.Value=KeyCode.E;
                 interactMigrated.Value=true;
             }
-            catPlay=Config.Bind("Controls","Play with cat",KeyCode.H,"Offer a yarn ball while aiming at the stall cat with empty hands.");
+            catPlay=Config.Bind("Controls","Play with cat",KeyCode.H,"Offer yarn to the stall cat or toss a snowball to the sleigh fox with empty hands.");
             journal=Config.Bind("Controls","Dispatch journal",KeyCode.J,"Read the clues found by your group.");
             L.Bind(Config);
             Active=this;NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
@@ -330,6 +330,7 @@ namespace StarlightCabaret
         }
         void Update()
         {
+            MapAudio.RoutePending();
             hint="";var pc=PlayerController.instance;
             if(inside)
             {
@@ -345,7 +346,15 @@ namespace StarlightCabaret
                     EnvironmentDirector.Instance.FarClipPlaneOverride(VenueSky.ViewDistance);
                 }
             }
-            if(!pc || !pc.rb || !PlayerAvatar.instance || failed || !pc.isActiveAndEnabled || SemiFunc.IsSpectating())
+            bool local=pc && pc.rb && PlayerAvatar.instance && !failed && !SemiFunc.IsSpectating();
+            // Keep the viewfinder independent of interaction priority and of
+            // the stock controller handing over to its separate tumble body.
+            Vector3 boothPos=default;
+            if(local && inside && estate!=null && estate.Booth && LevelGenerator.Instance && LevelGenerator.Instance.Generated){
+                boothPos=PhotoBooth.GuestCentre(pc);
+                estate.Booth.Tick(boothPos);
+            }
+            if(!local || !pc.isActiveAndEnabled)
             {
                 train?.Release();chairs?.Release();return;
             }
@@ -370,8 +379,7 @@ namespace StarlightCabaret
                 // The quest wing stands far east of the estate, outside its walk bounds, and is reached only by the server's
                 // teleport: there the use key still throws what is in the hand (the range's snowballs could only be dropped).
                 if(QuestRooms.InWing(pc.rb.position)){
-                    if(festivities&&festivities.Use(input,pressed,use.Value,out var festiveHint))hint=festiveHint;
-                    else if(PropThrow.Use(input,use.Value,out var wingHint))hint=wingHint;
+                    UseInWing(pc,input,pressed);
                     return;
                 }
                 for(int i=0;i<4;i++)if(ReadGift(i)==-Actor)WriteGift(i,-Actor,0);
@@ -389,7 +397,6 @@ namespace StarlightCabaret
             estate.Tick(pos,festival);
             // The server checks the capsule centre. The stock controller pivot is down at the feet.
             var roomPos=pc.col && pc.col.enabled?pc.col.bounds.center-Origin:pos;
-            if(estate.Booth)estate.Booth.Tick(roomPos);
             if(input && Input.GetKeyDown(visit.Value) && CabaretLevel.Host){CabaretLevel.Switch(false);return;}
             hall.ShowThirdChairs(!NativeCabaretClient.Active||NativeCabaretClient.Implements("third_chairs"));
             if(Places.RideSpecial(pc,pressed,use.Value,Travel,out var specialHint)){hint=specialHint;return;}
@@ -417,9 +424,10 @@ namespace StarlightCabaret
             if(train.Use(pc,input,pressed,use.Value,out var trainHint)){hint=trainHint;return;}
             if(Vector3.Distance(pos,hall.Exit)<2.0f){hint=CabaretLevel.Host?use.Value+L.T("   Вернуть группу в лобби"):(NativeCabaretClient.Active?L.T("Миром управляют с панели сервера"):L.T("Вернуть группу в лобби может хозяин"));if(pressed && CabaretLevel.Host)CabaretLevel.Switch(false);return;}
             if(DjBooth(pc,pressed,out var boothHint)){hint=boothHint;return;}
-            if(input && carried<0 && estate.Booth && estate.Booth.Use(roomPos,pressed,use.Value,out var photoHint)){hint=photoHint;return;}
+            if(input && carried<0 && estate.Booth && estate.Booth.Use(boothPos,pressed,use.Value,out var photoHint)){hint=photoHint;return;}
             if(Vector3.Distance(pos,hall.Mic)<1.75f){hint=use.Value+(Show?L.T("   Погасить сцену"):L.T("   Осветить сцену"));if(pressed)Cue();return;}
-            if(estate.Use(roomPos,pressed,use.Value,out var localHint)){hint=localHint;return;}
+            if(estate.Use(roomPos,pressed,use.Value,out var localHint,input && carried<0,catPlay.Value,
+                input && Time.unscaledTime>=nextAction && Input.GetKeyDown(catPlay.Value))){hint=localHint;return;}
             if(UseFestival(roomPos,pressed,festival))return;
             if(line.Use(roomPos,pressed,use.Value,out var railHint)){hint=railHint;return;}
             if(post.Use(roomPos,pressed,use.Value,out var postHint)){hint=postHint;return;}
@@ -435,6 +443,14 @@ namespace StarlightCabaret
             if(encore.Use(pos,pressed,use.Value,out var tableHint)){hint=tableHint;return;}
             if(input&&Snowmen.Use(pc,pressed,use.Value,out var snowHint)){hint=snowHint;return;}
             if(hint.Length==0&&Time.unscaledTime<arrivalHintUntil)hint=L.T("Сцена впереди   •   Esc — костюмы   •   ")+journal.Value+L.T(" — журнал депеш");
+        }
+        void UseInWing(PlayerController pc,bool input,bool pressed)
+        {
+            // A held item keeps priority over packing. SnowAt includes the yard,
+            // excludes the raised gallery and ice, and uses the same map as the server.
+            if(festivities&&festivities.Use(input,pressed,use.Value,out var festiveHint))hint=festiveHint;
+            else if(PropThrow.Use(input,use.Value,out var wingHint))hint=wingHint;
+            else if(input&&Snowmen.Use(pc,pressed,use.Value,out var packHint))hint=packHint;
         }
         // The DJ's booth (2.19): E opens the desk and steps the DJ behind it (F's move); a guest at the booth is told
         // what is playing. The booth stands a metre in front of where the server puts the DJ (StageProps.Frame).

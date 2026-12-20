@@ -378,7 +378,7 @@ namespace StarlightCabaret
                 float hall=DjMixer.FaderGain(i,m.Fader)*DjMixer.MusicGain(m.MusicLevel)*m.Ducked,level=DjDeck.Monitor*side.Headphones*(side.Listen?1:hall);
                 bool on=d.Playing&&d.Clip&&level>.001f;
                 if(!on){if(monitor[i]&&monitor[i].isPlaying)monitor[i].Stop();continue;}
-                if(!monitor[i]){monitor[i]=gameObject.AddComponent<AudioSource>();monitor[i].spatialBlend=0;monitor[i].playOnAwake=false;monitor[i].loop=false;monitor[i].dopplerLevel=0;}
+                if(!monitor[i]){monitor[i]=gameObject.AddMapSound(MapBus.Music);monitor[i].spatialBlend=0;monitor[i].playOnAwake=false;monitor[i].loop=false;monitor[i].dopplerLevel=0;}
                 var a=monitor[i];if(a.clip!=d.Clip){a.Stop();a.clip=d.Clip;}
                 a.volume=level;
                 int want=(int)Math.Min(d.Clip.samples-1,d.Position);

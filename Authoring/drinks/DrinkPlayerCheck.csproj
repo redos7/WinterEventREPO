@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <NuGetAudit>false</NuGetAudit>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="DrinkPlayerCheck.cs" />
+    <Reference Include="$(GameRoot)/REPO_Data/Managed/UnityEngine*.dll;$(GameRoot)/REPO_Data/Managed/Assembly-CSharp.dll;$(GameRoot)/REPO_Data/Managed/Newtonsoft.Json.dll;$(GameRoot)/BepInEx/core/BepInEx.dll;$(GameRoot)/BepInEx/core/0Harmony.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

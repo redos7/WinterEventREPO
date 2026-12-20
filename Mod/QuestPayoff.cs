@@ -31,6 +31,7 @@ namespace StarlightCabaret
                 case "cellar": return (new Color(1f, .75f, .4f), Burst.Glitter, false);        // the lights come on
                 case "safe": return (new Color(1f, .8f, .35f), Burst.Glitter, false);         // gold behind the door
                 case "snowman": return (new Color(.9f, .95f, 1f), Burst.Confetti, true);      // a photograph with the snowman
+                case "loom": return (new Color(.38f, 1f, .81f), Burst.Glitter, false);
                 case "curling": return (new Color(1f, .85f, .5f), Burst.Sparks, false);       // the house lights up
                 default: return (new Color(1f, .82f, .5f), Burst.Confetti, false);
             }
@@ -42,7 +43,7 @@ namespace StarlightCabaret
         Color tint;
 
         /// Play the beat of a room at `centre` (size of the room), its flourish at each of `focus`, for `seconds`.
-        internal static void Play(string type, bool solved, Vector3 centre, Vector3 size, Vector3[] focus, float seconds)
+        internal static void Play(string type, bool solved, Vector3 centre, Vector3 size, Vector3[] focus, float seconds, bool sound=true)
         {
             var go = new GameObject("Quest payoff " + type);
             go.transform.position = centre + Vector3.up * Mathf.Clamp(size.y * .6f, 1.6f, 3.6f);
@@ -63,7 +64,7 @@ namespace StarlightCabaret
             if (solved)
             {
                 foreach (var at in (focus ?? Array.Empty<Vector3>()).Take(6)) Emit(go.transform, at, colour, burst, focus.Length > 1 ? 18 : 60);
-                Success(centre);
+                if (sound) Success(centre);
             }
             Debug.Log("[Native Cabaret] QUEST PAYOFF " + type + " " + (solved ? "solved" : "failed") + " " + seconds.ToString("0.0") + " s, " + (focus?.Length ?? 0) + " flourish(es)");
             Destroy(go, fx.length + 1.5f);

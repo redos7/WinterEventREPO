@@ -12,6 +12,7 @@ namespace StarlightCabaret
         /// The station bell before the train sets off by itself: rung twice, heard about the platform.
         internal void RingDeparture()
         {
+            GetComponentInParent<TrainVisuals>()?.RingEngineBell();
             if(!Bell)return;
             if(!bell){bell=Source(.62f);bell.maxDistance=45;bell.minDistance=4;}
             bell.PlayOneShot(Bell);secondRing=Time.time+Mathf.Min(Bell.length,2.2f)+.15f;
@@ -57,13 +58,13 @@ namespace StarlightCabaret
             for(int i=clacks.Count-1;i>=0;i--)if(Time.time>=clacks[i].at)
             {
                 var c=clacks[i];clacks.RemoveAt(i);
-                if(c.rear&&coach){AudioSource.PlayClipAtPoint(clack,coach.position+Vector3.down*.6f,.30f);}
+                if(c.rear&&coach){MapAudio.PlayAt(clack,coach.position+Vector3.down*.6f,.30f);}
                 else{joints.pitch=c.pitch;joints.PlayOneShot(clack,.9f);}
             }
         }
         AudioSource Source(float volume)
         {
-            var source=gameObject.AddComponent<AudioSource>();
+            var source=gameObject.AddMapSound();
             source.playOnAwake=false;source.spatialBlend=1;source.volume=volume;
             source.rolloffMode=AudioRolloffMode.Linear;source.minDistance=1.8f;source.maxDistance=22;
             return source;
@@ -90,7 +91,7 @@ namespace StarlightCabaret
                 return;
             }
             quietTime=0;
-            if(armed){whistle.PlayOneShot(Whistle?Whistle:departure);armed=false;}
+            if(armed){Blow();armed=false;}
             if(Rolling)return;
             wheelTravel+=travel;
             if(wheelTravel>.60f)

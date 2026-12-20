@@ -74,7 +74,7 @@ namespace StarlightCabaret
             crack=EventFoley.Effect("crack",owned);
             for(int i=0;i<voices.Length;i++)
             {
-                var a=new GameObject("Quest floor voice").AddComponent<AudioSource>();a.transform.SetParent(root,false);a.playOnAwake=false;a.spatialBlend=1;
+                var a=new GameObject("Quest floor voice").AddMapSound();a.transform.SetParent(root,false);a.playOnAwake=false;a.spatialBlend=1;
                 a.rolloffMode=AudioRolloffMode.Linear;a.minDistance=1.5f;a.maxDistance=20;a.dopplerLevel=0;voices[i]=a;
             }
             Idle();
@@ -167,13 +167,19 @@ namespace StarlightCabaret
         {
             var t=tiles[tile];t.Kick=1;t.Axis=Quaternion.Euler(0,UnityEngine.Random.Range(0,360f),0)*Vector3.right;
             Puff(t,mine?5:4,.25f);
-            // Not every board speaks; those that do, each in its own voice.
-            if(UnityEngine.Random.value<.55f){Creaked++;Play(creaks[UnityEngine.Random.Range(0,creaks.Length)],t.Panel.position,.22f+UnityEngine.Random.value*.18f,.85f+UnityEngine.Random.value*.3f);}
+            // Each board has a seeded phase unrelated to the hidden path.
+            // Everyone hears the same timbre at the same spot.
+            float tone=Mathf.Repeat(t.Phase,1);
+            if(tone<.55f)
+            {
+                Creaked++;
+                Play(creaks[(int)t.Phase%creaks.Length],t.Panel.position,.28f+.16f*Mathf.Abs(Mathf.Sin(t.Phase)),.9f+tone*.36f);
+            }
         }
         void GiveWay(int tile,bool mine)
         {
             var t=tiles[tile];t.Fall=0;t.Kick=0;t.Axis=Quaternion.Euler(0,UnityEngine.Random.Range(0,360f),0)*Vector3.right;Fallen++;
-            Puff(t,38,.9f);Play(crack,t.Panel.position,.9f,.95f+UnityEngine.Random.value*.1f);Play(creaks[0],t.Panel.position,.5f,.7f);
+            Puff(t,38,.9f);Play(crack,t.Panel.position,.63f,.95f+t.Phase*.01f);Play(creaks[0],t.Panel.position,.38f,.7f);
             Debug.Log("[Native Cabaret] Creaking floor: panel "+(tile%cols)+","+(tile/cols)+" gave way"+(mine?" under the local walker":""));
             if(mine)try{if(GameDirector.instance){GameDirector.instance.CameraShake?.Shake(2.5f,.35f);GameDirector.instance.CameraImpact?.Shake(3f,.1f);}}catch(Exception){}
         }
@@ -252,7 +258,6 @@ namespace StarlightCabaret
         void Play(AudioClip clip,Vector3 at,float volume,float pitch)
         {
             var a=voices[voice++%voices.Length];if(!a)return;
-            if(!a.outputAudioMixerGroup&&PlayerAvatar.instance){var mixed=PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true);if(mixed)foreach(var v in voices)if(v)v.outputAudioMixerGroup=mixed.outputAudioMixerGroup;}
             a.transform.position=at+Vector3.up*.05f;a.clip=clip;a.volume=volume;a.pitch=pitch;a.Play();
         }
         // ---- pictures

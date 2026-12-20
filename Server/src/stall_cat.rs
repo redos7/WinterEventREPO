@@ -101,6 +101,12 @@ impl Room {
         cat.familiar = cat.actor == actor && cat.until > 0 && self.tick < cat.until + crate::ticks(120.);
         cat.memory.friend = actor;
         cat.memory.bored = self.tick - cat.delay + crate::ticks(10.);
+        // A guest just invited us to play. Leave a few real steps after
+        // the interaction before turning back towards the counter.
+        if cat.roam.is_some_and(|p| p.mode != CatIntent::Home) {
+            let stay = crate::ticks(if play { 9. } else { 5. });
+            cat.memory.home = cat.memory.home.max(self.tick - cat.delay + stay);
+        }
         cat.actor = actor;
         cat.playing = play;
         cat.until = self.tick + duration;
@@ -225,6 +231,41 @@ mod stall_cat_tests_motion {
                 assert_eq!(r.tick as i64 - r.festive.cat.house, crate::ticks(8.12) as i64);
             }
         }
+    }
+
+    #[test]
+    fn a_runner_gets_room_but_a_passerby_does_not_interrupt() {
+        let at = cat_point(0., -3.2);
+        let mut cat = StallCat::default();
+        cat.roam = Some(CatPath::new(Rest, 0, at, 0., at, 0., false, &[]));
+        cat.memory.home = crate::ticks(60.);
+        let guest = CatVisitor { id: 1, at: at - Vector::Z * 1.8, velocity: Vector::Z * 3., right: Vector::X };
+        let block = CatObstacle { at: at + Vector::X * 0.86, radius: 0.46 };
+        let path = cat.decide(1, Some(guest), None, &[block]).unwrap();
+        assert_eq!(path.mode, Explore);
+        assert!(path.to[0] < -0.75 && cat_clear(at, cat_flat(path.to)));
+        cat.roam = Some(path);
+        assert!(cat.decide(2, Some(guest), None, &[]).is_none());
+        cat.memory.startled_until = 0;
+        let cross = CatVisitor { velocity: Vector::X * 3., ..guest };
+        assert!(!cat.decide(3, Some(cross), None, &[]).is_some_and(|p| p.mode == Explore));
+    }
+
+    #[test]
+    fn waiting_at_the_counter_keeps_the_cat_in_reach() {
+        let mut r = room();
+        let frame = CatFrame::for_room(&r).unwrap();
+        let actor = r.players[&1].body;
+        let front = frame.centre - frame.forward * 1.88 + Vector::Y * 0.8;
+        r.physics.bodies[actor].set_translation(front, true);
+        r.tick = crate::ticks(26.56);
+        let before = r.festive.cat.reachable(r.tick, false).unwrap();
+        r.step_stall_cat();
+        assert_eq!(r.festive.cat.reachable(r.tick, false), Some(before));
+        assert_eq!(r.tick as i64 - r.festive.cat.house, crate::ticks(39.22) as i64);
+        r.tick += crate::ticks(1.);
+        assert_eq!(r.festive.cat.reachable(r.tick, true), Some(before));
+        assert_eq!(r.festive_snapshot()["cat"]["house"], r.festive.cat.house);
     }
 
     #[test]

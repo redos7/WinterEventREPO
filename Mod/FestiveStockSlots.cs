@@ -1,4 +1,5 @@
 using HarmonyLib;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace StarlightCabaret
@@ -11,9 +12,12 @@ namespace StarlightCabaret
         const int SlotCount = 3;
         static FestiveStockSlots live;
         readonly Entry[] entries = { new Entry(), new Entry(), new Entry() };
-        // Icons by gift kind: 0-3 the goods (a stored purchase uses these too), 4-9 the drinks (gifts only).
-        readonly Sprite[] icons = new Sprite[FestiveShop.GiftKinds];
-        readonly Item[] definitions = new Item[FestiveShop.GiftKinds];
+        // Physical purchases and gifts use different IDs from 4 onward. A
+        // stored ticket and a gifted drink can both have kind 5 in one bag.
+        const int IconCount = FestiveShop.GiftKinds + FestiveShop.TrainTicket + 1;
+        readonly Sprite[] icons = new Sprite[IconCount];
+        readonly Item[] definitions = new Item[IconCount];
+        readonly List<Object> ticketArt = new List<Object>();
         static readonly AccessTools.FieldRef<ItemEquippable,ItemEquippable.ItemState> State =
             AccessTools.FieldRefAccess<ItemEquippable,ItemEquippable.ItemState>("currentState");
 
@@ -42,6 +46,27 @@ namespace StarlightCabaret
         {
             foreach (var icon in icons) if (icon) Destroy(icon);
             foreach (var item in definitions) if (item) Destroy(item);
+            foreach (var asset in ticketArt) if (asset) Destroy(asset);
+        }
+
+        bool PrepareIcon(int kind, bool gift, out int index)
+        {
+            index = gift ? kind : FestiveShop.GiftKinds + kind;
+            if (kind < 0 || (gift ? kind >= FestiveShop.GiftKinds : kind > FestiveShop.TrainTicket)) return false;
+            if (icons[index]) return true;
+            bool ticket = !gift && kind == FestiveShop.TrainTicket;
+            var picture = ticket ? new FestiveSurfaces(ticketArt).Map("train_ticket_icon", false)
+                                : gift ? FestiveShop.GiftPicture(kind) : FestiveShop.Picture(kind);
+            if (!picture) return false; // Icon studio may be a frame behind the first snapshot.
+            if (ticket) picture.wrapMode = TextureWrapMode.Clamp;
+            string title = ticket ? FestiveShop.TicketName : gift ? FestiveShop.GiftName(kind) : FestiveShop.Names[kind];
+            var icon = icons[index] = Sprite.Create(picture,new Rect(0,0,picture.width,picture.height),new Vector2(.5f,.5f),
+                                                    100,0,ticket ? SpriteMeshType.FullRect : SpriteMeshType.Tight);
+            icon.name = title;
+            var item = definitions[index] = ScriptableObject.CreateInstance<Item>();
+            item.name = "Cabaret " + title;
+            item.itemName = title;
+            return true;
         }
 
         void LateUpdate()
@@ -63,17 +88,7 @@ namespace StarlightCabaret
                 }
                 if (e.Prop >= 0 && (e.Spot != spot || prop != e.Prop || kind != e.Kind || gift != e.Gift || !spot || spot.CurrentItem != e.Handle))
                     e.Clear();
-                if (!spot || prop < 0 || kind < 0 || kind >= icons.Length || e.Prop >= 0 || spot.IsOccupied()) continue;
-                var picture = FestiveShop.GiftPicture(kind);
-                if (!picture) continue; // Icon studio or HUD may be a frame behind the first snapshot.
-                if (!icons[kind])
-                {
-                    icons[kind] = Sprite.Create(picture,new Rect(0,0,picture.width,picture.height),new Vector2(.5f,.5f));
-                    icons[kind].name = FestiveShop.GiftName(kind);
-                    definitions[kind] = ScriptableObject.CreateInstance<Item>();
-                    definitions[kind].name = "Cabaret " + FestiveShop.GiftName(kind);
-                    definitions[kind].itemName = FestiveShop.GiftName(kind);
-                }
+                if (!spot || prop < 0 || e.Prop >= 0 || spot.IsOccupied() || !PrepareIcon(kind,gift,out int index)) continue;
                 if (!e.Handle)
                 {
                     // Keep stock item scripts dormant. Only the authoritative world simulates and
@@ -85,8 +100,8 @@ namespace StarlightCabaret
                     e.Handle = obj.AddComponent<ItemEquippable>();
                 }
                 var attrs = e.Handle.GetComponent<ItemAttributes>();
-                attrs.icon = e.Handle.ItemIcon = icons[kind];
-                attrs.item = definitions[kind];
+                attrs.icon = e.Handle.ItemIcon = icons[index];
+                attrs.item = definitions[index];
                 State(e.Handle) = ItemEquippable.ItemState.Equipped;
                 e.Prop = prop; e.Kind = kind; e.Gift = gift; e.Spot = spot;
                 spot.EquipItem(e.Handle);

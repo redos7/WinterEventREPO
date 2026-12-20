@@ -8,7 +8,7 @@ namespace StarlightCabaret
         AudioSource source;
         void Awake()
         {
-            source=gameObject.AddComponent<AudioSource>();
+            source=gameObject.AddMapSound(MapBus.Music);
             source.playOnAwake=false;source.loop=true;source.spatialBlend=1;source.volume=.3f;
             source.rolloffMode=AudioRolloffMode.Linear;source.minDistance=4;source.maxDistance=30;source.dopplerLevel=0;
             source.clip=EventFoley.Effect("waltz");

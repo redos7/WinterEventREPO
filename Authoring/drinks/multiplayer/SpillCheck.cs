@@ -26,14 +26,19 @@ public class SpillCheck : BaseUnityPlugin
     static int rtt;
     static bool Latency(ref int __result){__result=rtt;return false;}
     static long Now()=>DateTime.UtcNow.Ticks/10000;
-    bool done;
+    bool enabledProbe,done;
     string dir;
     float expires;
+    Action restoreClient;
     void Awake()
     {
-        Application.wantsToQuit+=()=>done;
-        Application.runInBackground=true;
+        var args=Environment.GetCommandLineArgs();
+        if(!Application.isBatchMode||!args.Contains("-spillRelay")||args.Contains("-spillActor"))return;
+        enabledProbe=true;
         dir=Paths.GameRootPath+Path.DirectorySeparatorChar;
+        Application.wantsToQuit+=()=>done;
+        Application.quitting+=()=>File.AppendAllText(dir+"shutdown.log","QUITTING\n");
+        Application.runInBackground=true;
         expires=Time.realtimeSinceStartup+180;
     }
     // Keep filesystem operations out of the measured dispatch and render path.
@@ -50,15 +55,25 @@ public class SpillCheck : BaseUnityPlugin
     }
     IEnumerator Start()
     {
+        if(!enabledProbe)yield break;
         var it=Test();
+        bool complete=false;
         while(true)
         {
-            try{if(!it.MoveNext())break;}
+            try{if(!it.MoveNext()){complete=true;break;}}
             catch(Exception e){Log("ERROR "+e);break;}
             yield return null;
         }
-        File.AppendAllText(dir+"events.txt",events.ToString());
-        done=true;Application.Quit();
+        bool saved=false;
+        try
+        {
+            restoreClient?.Invoke();
+            Log("DONE "+(complete?6:-1));
+            File.AppendAllText(dir+"events.txt",events.ToString());
+            File.WriteAllText(dir+"shutdown.log",(complete?"SAVED":"FAILED")+"\nREQUEST_QUIT\n");
+            saved=complete;
+        }
+        finally{done=true;Application.Quit(saved?0:1);}
     }
     IEnumerator Test()
     {
@@ -101,7 +116,8 @@ public class SpillCheck : BaseUnityPlugin
         Set(client,"state",state);Set(client,"active",true);
         var instance=native.GetField("Instance",F);
         var original=instance.GetValue(null);
-        int seq=0,seen=0,empty=0,rendered=0;
+        restoreClient=()=>instance.SetValue(null,original);
+        int seq=0,received=0,seen=0,empty=0,rendered=0;
         // Record the first completed camera pass with live droplet geometry in the frustum.
         void AfterRender(Camera cam)
         {
@@ -122,6 +138,25 @@ public class SpillCheck : BaseUnityPlugin
         var shown=new System.Collections.Generic.HashSet<object>();
         int stallMs=StallMs();
         bool pulse=Environment.GetCommandLineArgs().Contains("-spillPulse"),primed=false;
+        // The first rendered frames can stall for seconds while the menu loads.
+        // Complete camera setup before the relay starts advancing its room clock.
+        camera.Render();
+        // The offline player returns to its menu asynchronously. Let that
+        // transition finish before starting the first timed throw.
+        double started=Time.realtimeSinceStartupAsDouble;
+        double settled=started;
+        for(int frame=0;frame<180 || Time.realtimeSinceStartupAsDouble-started<8 ||
+            Time.realtimeSinceStartupAsDouble-settled<2;frame++)
+        {
+            double now=Time.realtimeSinceStartupAsDouble;
+            if(now-started>30)throw new TimeoutException("Offline scene did not settle");
+            if(Time.unscaledDeltaTime>.1f)settled=now;
+            // No interactive Steam user exists in this private test scene.
+            // Menu input otherwise logs an exception on every physics tick.
+            foreach(var input in FindObjectsByType<InputManager>(FindObjectsSortMode.None))
+                input.enabled=false;
+            yield return null;
+        }
         File.WriteAllText(dir+"events.txt",Now()+" READY "+plugin.Metadata.Version+"\n");
         long previous=Now();
         while(Time.realtimeSinceStartup<expires&&!File.Exists(dir+"stop"))
@@ -155,7 +190,7 @@ public class SpillCheck : BaseUnityPlugin
                 if(packet["set"]!=null)
                 {
                     Call(client,"ApplyPatch",packet);
-                    if(spill)Log("received "+tick+" "+watch.Invoke(null,null));
+                    if(spill){received++;Log("received "+tick+" "+watch.Invoke(null,null));}
                 }
                 var pos=(JArray)packet["poses"];
                 for(int i=0;i<pos.Count;i++)
@@ -196,6 +231,8 @@ public class SpillCheck : BaseUnityPlugin
             yield return null;
         }
 
-        Log("DONE "+seen);
+        if(!File.Exists(dir+"stop"))throw new TimeoutException("Relay never requested stop");
+        if(received!=6||seen!=6||empty!=6||rendered!=6||shown.Count!=6)
+            throw new InvalidOperationException("Stopped without six confirmed, visible and rendered spills");
     }
 }

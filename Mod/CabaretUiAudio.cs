@@ -23,7 +23,6 @@ namespace StarlightCabaret
             volume = 0; // Preserve stock selection animation and rumble, without a second audible click.
             if (Time.unscaledTime < audio.next || gain == 0) return;
             audio.next = Time.unscaledTime + .08f;
-            audio.source.outputAudioMixerGroup = AudioManager.instance.SoundMasterGroup;
             audio.source.volume = .3f * gain;
             audio.source.Play(); // One voice: rapid presses restart, never stack.
         }
@@ -35,7 +34,7 @@ namespace StarlightCabaret
             if (stream == null) return false;
             using var reader = new BinaryReader(stream);
             clip = EventFoley.ReadPcm(reader, "Cabaret UI confirmation");
-            source = gameObject.AddComponent<AudioSource>();
+            source = gameObject.AddMapSound();
             source.playOnAwake = false; source.spatialBlend = 0; source.loop = false;
             source.clip = clip; source.ignoreListenerPause = true;
             return true;

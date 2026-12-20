@@ -1,0 +1,66 @@
+= Потери
+> Loss
+= ВЕДУЩЕМУ
+> HOST TOOLS
+= ГДЕ ИГРОК
+> LOCATION
+= Полоска — команда · точка — говорит · потери входящих пакетов движения · — нет данных
+> Team stripe · speaking dot · loss of incoming movement packets · — unavailable
+= ГОСТИ
+> GUESTS
+= Телеграмма
+> Telegram
+= Нажмите
+> Press
+= Диктуйте по три позывных
+> Call out three codes at a time
+= Кнопки меняются через три сигнала
+> Keys change after three signals
+= Идите по подсвеченным доскам
+> Follow the lit boards
+= Две пары подряд · запомните синий ящик
+> Two pairs in a row · remember the blue drawer
+= Совместите стрелки с метками · вращаются два соседних зеркала
+> Align the hands with the notches · two mirrors turn together
+= Займите плиты ·
+> Stand on the plates ·
+= Сверьте книги с подписями столиков
+> Match books to the table labels
+= Нажмите знак ·
+> Press the sign ·
+= Подсказка напарника теперь видна вам.
+> You can now see your partner’s clue.
+= Передавайте тройки. После трёх сигналов кнопки меняются. Ошибка сбрасывает всё.
+> Relay groups of three. Keys change after three signals. A mistake resets everything.
+= Передавайте тройки. Кнопки меняются после каждой тройки. Готовые тройки сохраняются.
+> Relay groups of three. Keys change after each group. Completed groups are safe.
+= Найдите две пары подряд, и синий ящик ненадолго покажет букву.
+> Find two pairs in a row for a quick peek inside the blue drawer.
+= Предыдущая
+> Previous
+= Два вентиля на каждого ·
+> Two valves each ·
+= У каждого два вентиля. Когда появятся стрелки, сбросьте пар один раз и идите к своему второму вентилю.
+> Watch two valves each. Vent once at the arrows, then move to your other valve.
+=  Часть пара уходит в соседний котёл.
+>  Some steam goes into the next boiler.
+= Ваш колокол
+> Your bell
+= ВАШИ КОЛОКОЛА
+> YOUR BELLS
+= ЕЩЁ РАЗ
+> TRY AGAIN
+= ВЕРНО
+> CORRECT
+= ПОВТОРИТЕ
+> REPEAT
+= ТОЛЬКО НА СЛУХ
+> BY EAR
+= СЛУШАЙТЕ
+> LISTEN
+= \nПо стрелкам сбросьте пар и смените вентиль
+> \nVent once at the arrows, then switch valves
+= Посмотрите на снег ·
+> Look down at the snow ·
+=  — слепить снежок
+>  — pack a snowball

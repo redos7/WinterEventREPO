@@ -32,12 +32,12 @@ namespace StarlightCabaret
         readonly TextMeshPro notice, dial, padText, deskClock, wagonSign;
         readonly Dictionary<int, TextMeshPro> tags = new Dictionary<int, TextMeshPro>();
         readonly Transform clockHour, clockMinute;
-        readonly AudioSource atBelt, atGallery, atDesk, atWagon;
+        readonly K.Emitter atBelt, atGallery, atDesk, atWagon;
         readonly Light flash;
         float flashAt = -9; Color flashColour;
         readonly Transform door;
         Vector3 doorOpen, doorShut;
-        int lastSerial = -1; string runKey; float endAt = -1; int lastMinute = -1;
+        int lastSerial = -1; string runKey; float endAt = -1; int lastMinute = -1; bool departure;
         readonly Vector3 noticeAt, noticeNormal;
 
         static Bounds Zone(JToken z) { var lo = V(z["min"]); var hi = V(z["max"]); var b = new Bounds(); b.SetMinMax(lo, hi); return b; }
@@ -94,7 +94,7 @@ namespace StarlightCabaret
             clockMinute = new GameObject("Clock minute").transform; clockMinute.SetParent(clock, false); clockMinute.localPosition = Vector3.forward * .05f;
             K.Block(clockMinute, PrimitiveType.Cube, new Vector3(0, .25f, 0), new Vector3(.04f, .54f, .012f), Quaternion.identity, iron, "Minute hand");
             // Voices and the flash.
-            atBelt = K.Voice(root, lamp.center, 22, owned); atGallery = K.Voice(root, gallery.center, 26, owned); atDesk = K.Voice(root, pad.center, 20, owned); atWagon = K.Voice(root, wagon.center, 30, owned);
+            atBelt = new K.Emitter(root, lamp.center, 22); atGallery = new K.Emitter(root, gallery.center, 26); atDesk = new K.Emitter(root, pad.center, 20); atWagon = new K.Emitter(root, wagon.center, 30);
             var f = new GameObject("Mail flash"); f.transform.SetParent(root, false); flash = f.AddComponent<Light>(); flash.type = LightType.Point; flash.range = 3.5f; flash.intensity = 0; flash.shadows = LightShadows.None; owned.Add(f);
             // The wagon's sliding door: drawn here (it moves), aside of the opening until the end.
             var green = K.Lit(new Color(.16f, .26f, .2f), .25f, .35f, Color.black, owned);
@@ -145,8 +145,8 @@ namespace StarlightCabaret
         internal void Present(JObject run, bool staff, bool inside, Vector3 body)
         {
             var state = (JObject)run["state"];
-            string key = (string)run["team"] + ":" + (string)run["started"];
-            bool fresh = key != runKey; if (fresh) { runKey = key; lastSerial = -1; endAt = -1; if (door) door.position = doorOpen; }
+            string key = (string)run["team"] + ":" + (string)(run["begun"] ?? run["started"]);
+            bool fresh = key != runKey; if (fresh) { runKey = key; lastSerial = lastMinute = -1; endAt = -1; if (door) door.position = doorOpen; }
             var eye = Camera.main ? Camera.main.transform.position : body + Vector3.up * 1.5f;
             bool open = (bool?)state["open"] == true;
             // The pigeonholes' numbers (hard changes them round with the orders).
@@ -195,29 +195,30 @@ namespace StarlightCabaret
             }
             else K.Set(padText, L.T("<size=70%>весы · штамп</size>"));
             // What happened since last time: heard and lit.
-            var events = state["events"] as JArray;
-            if (events != null)
+            foreach (var e in K.NewEvents(state["events"] as JArray, ref lastSerial))
             {
-                int newest = events.Count > 0 ? (int)events[events.Count - 1][0] : lastSerial;
-                if (!fresh && lastSerial >= 0)
-                    foreach (var e in events)
-                    {
-                        int serial = (int)e[0]; if (serial <= lastSerial) continue;
-                        int what = (int)e[1], which = (int)e[2];
-                        var p = which < parcels.Count ? (JObject)parcels[which] : null;
-                        Event(what, p, inside || staff);
-                    }
-                lastSerial = newest;
+                int what = (int)e[1], which = (int)e[2];
+                var p = which >= 0 && which < parcels.Count ? (JObject)parcels[which] : null;
+                Event(what, p, inside || staff);
             }
             if (flash) { float t = Time.time - flashAt; flash.intensity = t < .5f ? 3.5f * (1 - t / .5f) : 0; flash.color = flashColour; }
             // The end: the door slides shut, a slam, and the wagon rolls away.
             var fin = run["finale"] as JObject;
             if (fin != null && (string)fin["outcome"] == "solved")
             {
-                if (endAt < 0) { endAt = Time.time; K.Play(atWagon, K.Slam, 1f); K.Play(atGallery, K.Ding, 1f); }
+                if (endAt < 0)
+                {
+                    endAt = Time.time;
+                    departure = !fresh && (inside || staff);
+                    if (departure) K.Play(atWagon, K.Slam, .55f);
+                }
                 float t = Time.time - endAt;
                 if (door) door.position = Vector3.Lerp(doorOpen, doorShut, Mathf.SmoothStep(0, 1, t / .35f));
-                if (t > .5f && t - Time.deltaTime <= .5f) K.Play(atWagon, K.Rumble, .9f);
+                if (departure && t >= .5f)
+                {
+                    departure = false;
+                    if (inside || staff) K.Play(atWagon, K.Rumble, .43f);
+                }
                 if (t > .6f && door) door.position = doorShut + Vector3.right * Mathf.Pow(Mathf.Max(0, t - .6f), 2) * 1.6f;
             }
         }
@@ -228,13 +229,13 @@ namespace StarlightCabaret
             Vector3 at = p != null && NativeProps.RootOf((int)p["prop"]) is Transform t && t ? t.position : lamp.center;
             switch (what)
             {
-                case 1: K.Play(atBelt, K.Thud, .8f, lamp.center); break;
-                case 2: K.Play(atGallery, K.Ding, .9f, at); Flash(at, new Color(.4f, 1f, .5f)); break;
+                case 1: K.Play(atBelt, K.Thud, .58f, lamp.center); break;
+                case 2: K.Play(atGallery, K.Ding, .60f, at); Flash(at, new Color(.4f, 1f, .5f)); break;
                 case 3: K.Play(atGallery, K.Buzz, .8f, at); Flash(at, new Color(1f, .25f, .2f)); break;
                 case 4: K.Play(atGallery, K.Glass, 1f, at); Flash(at, new Color(1f, .3f, .2f)); break;
-                case 5: K.Play(atDesk, K.Stamp, 1f, pad.center); break;
+                case 5: K.Play(atDesk, K.Stamp, .78f, pad.center); break;
                 case 6: K.Play(atDesk, K.Buzz, .8f, pad.center); break;
-                case 7: K.Play(atDesk, K.Paper, 1f, noticeAt); K.Play(atGallery, K.Ding, .5f, noticeAt); break;
+                case 7: K.Play(atDesk, K.Paper, .86f, noticeAt); K.Play(atGallery, K.Ding, .5f, noticeAt); break;
                 case 8: K.Play(atBelt, K.Thud, .6f, at); break;
                 case 9: K.Play(atDesk, K.Tick, .8f, pad.center); break;
             }

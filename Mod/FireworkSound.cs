@@ -7,8 +7,6 @@ namespace StarlightCabaret
         // The speed of sound is in venue metres per second. Only the listener's local
         // arrival time changes; every player sees the flash on the same room tick.
         const float SoundSpeed = 335f;
-        const float Range = 95f;
-        const float ShowGain = 1.58f; // +4 dB before the effects mixer
         // The finale can overlap sixteen cues at maximum range. Leave two voices in reserve.
         readonly Voice[] voices = new Voice[18];
         AudioClip launch, boom, willow, crackle, glitter;
@@ -26,13 +24,13 @@ namespace StarlightCabaret
             {
                 var go = new GameObject("Firework sound");
                 go.transform.SetParent(root, false);
-                Source = go.AddComponent<AudioSource>();
+                Source = go.AddMapSound();
                 Source.playOnAwake = false;
                 Source.spatialBlend = 1;
                 Source.dopplerLevel = 0;
                 // Distance and glass loss are combined in Filter. Keep Unity's directional
                 // panning without applying a second rolloff on top.
-                Source.maxDistance = Range;
+                Source.maxDistance = EffectLevels.Range;
                 Source.rolloffMode = AudioRolloffMode.Custom;
                 Source.SetCustomCurve(AudioSourceCurveType.CustomRolloff, AnimationCurve.Constant(0, 1, 1));
                 tone = go.AddComponent<AudioLowPassFilter>();
@@ -46,9 +44,7 @@ namespace StarlightCabaret
                 float open = 17500f / (1 + distance * .019f);
                 float cutoff = Mathf.Lerp(open, 3550f, pane);
                 tone.cutoffFrequency = Mathf.Lerp(cutoff, 1200f, walls);
-                float gain = Mathf.Min(1, 23f / Mathf.Max(1, distance));
-                gain *= Mathf.SmoothStep(1, 0, (distance - 70) / (Range - 70));
-                Source.volume = Mathf.Min(1, ShowGain * Level * gain * (1 - .24f * pane) * (1 - .57f * walls));
+                Source.volume = EffectLevels.Firework(Level, distance, pane, walls);
             }
 
             internal void Stop()
@@ -101,9 +97,9 @@ namespace StarlightCabaret
             bool palm = b.Form == Shape.Palm, gold = b.Form == Shape.Willow;
             bool star = b.Form == Shape.Star, split = b.Form == Shape.Crackle || star;
             float after = b.At + (star ? StarSplit : split ? .78f : gold ? .38f : .22f);
-            if (Crossed(b.Launch)) Play(launch, b, now - b.Launch, .97f + .035f * (index % 4), palm ? .16f : .29f);
+            if (Crossed(b.Launch)) Play(launch, b, now - b.Launch, .97f + .035f * (index % 4), palm ? .20f : .34f);
             if (Crossed(b.At)) Play(gold ? willow : boom, b, now - b.At, 1.29f - .03f * b.Radius, gold ? .79f : palm ? .29f : split ? .46f : .61f);
-            if (!palm && Crossed(after)) Play(split ? crackle : glitter, b, now - after, split ? 1.08f : gold ? .92f : 1.22f, split ? .27f : gold ? .19f : .085f);
+            if (!palm && Crossed(after)) Play(split ? crackle : glitter, b, now - after, split ? 1.08f : gold ? .92f : 1.22f, split ? .32f : gold ? .23f : .12f);
         }
 
         void Play(AudioClip clip, Burst burst, float late, float pitch, float level)
@@ -111,19 +107,19 @@ namespace StarlightCabaret
             if (!clip) return;
             Vector3 at = clip == launch ? burst.Start : burst.Centre;
             float distance = Vector3.Distance(listener, at);
-            if (distance >= Range) return;
+            if (distance >= EffectLevels.Range) return;
             foreach (var voice in voices)
             {
                 var source = voice.Source;
                 if (source.isPlaying) continue;
-                // Route through the game's effects slider and HallAcoustics' existing
-                // room reflections. The recordings already contain the outdoor returns.
-                if (AudioManager.instance) source.outputAudioMixerGroup = AudioManager.instance.SoundMasterGroup;
                 voice.Flight = clip == launch ? burst : null;
                 voice.Level = village ? level * .87f : level;
                 source.transform.localPosition = at;
                 source.clip = clip;
                 source.pitch = pitch;
+                // Let reports cut through the ambient loops and loudspeaker array
+                // when the engine runs out of real voices. Keep tails subordinate.
+                source.priority = clip == boom || clip == willow ? 32 : clip == launch ? 64 : 96;
                 source.spread = clip == launch ? 0 : clip == glitter || clip == crackle ? 85 : 34;
                 voice.Filter(distance, glass, enclosed);
                 source.PlayDelayed(Mathf.Max(0, distance / SoundSpeed - late));

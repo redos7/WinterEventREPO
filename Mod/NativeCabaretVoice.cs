@@ -85,13 +85,7 @@ namespace StarlightCabaret
         {
             if(Client.CurrentRoom==null)return null;
             var go=new GameObject("Native voice • "+playerId);go.transform.SetParent(transform,false);
-            var source=go.AddComponent<AudioSource>();source.mute=true;source.spatialBlend=1;source.rolloffMode=AudioRolloffMode.Linear;source.minDistance=1.5f;source.maxDistance=28;source.dopplerLevel=0;source.playOnAwake=false;
-            // Through the game's voice group, as the stock voices: the master and voice volume settings apply, and so
-            // does the room's reverb (HallAcoustics). The stock voice prefab is never loaded in the cabaret, so up to
-            // 2.17 a voice found no group and went straight to the output, past both settings and every room.
-            var group=AudioManager.instance?AudioManager.instance.MicrophoneSoundGroup:null;
-            if(!group){var template=Resources.FindObjectsOfTypeAll<PlayerVoiceChat>().FirstOrDefault(v=>v&&v.mixerMicrophoneSound);if(template)group=template.mixerMicrophoneSound;}
-            source.outputAudioMixerGroup=group;
+            var source=go.AddMapSound(MapBus.Voice);source.SetAudible(false);source.spatialBlend=1;source.rolloffMode=AudioRolloffMode.Linear;source.minDistance=1.5f;source.maxDistance=28;source.dopplerLevel=0;source.playOnAwake=false;
             if(data is Props metadata&&metadata["volume"] is int gain)source.volume=Mathf.Clamp01(gain*.01f);
             var speaker=go.AddComponent<Speaker>();speakers[speaker]=playerId;
             speaker.OnRemoteVoiceRemoveAction+=s=>{speakers.Remove(s);if(s)Destroy(s.gameObject);};return speaker;
@@ -104,7 +98,7 @@ namespace StarlightCabaret
                 if(!entry.Key){speakers.Remove(entry.Key);continue;}
                 int actor=0;if(Client.CurrentRoom!=null&&Client.CurrentRoom.Players.TryGetValue(entry.Value,out var peer)&&peer.CustomProperties["native_game_actor"] is int bound&&NativeCabaretClient.Client.CurrentRoom.Players.ContainsKey(bound))actor=bound;
                 var view=NativeCabaretClient.FindGuest(actor);var source=entry.Key.GetComponent<AudioSource>();
-                source.mute=!view||!NativeCabaretClient.Viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated;
+                source.SetAudible(view&&NativeCabaretClient.Viewing&&LevelGenerator.Instance&&LevelGenerator.Instance.Generated);
                 var pa=entry.Key.GetComponent<StagePA>();if(!pa){pa=entry.Key.gameObject.AddComponent<StagePA>();pa.Bind(actor,source);}
                 if(view)entry.Key.transform.position=view.position+Vector3.up*1.2f;pa.Trim=LocalGain(actor)*HostGain(actor)*HostHall.VoiceGain(actor);pa.Frame(actor);
                 // The server sends a voice only to its zone. Somebody who becomes audible again after a silence (walked into

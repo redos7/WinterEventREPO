@@ -20,6 +20,7 @@ namespace StarlightCabaret
         static readonly Color[] Teams={new Color(.98f,.36f,.33f),new Color(.36f,.66f,1f),new Color(.45f,.88f,.42f),new Color(1f,.80f,.25f),new Color(.80f,.50f,1f),new Color(.27f,.88f,.86f),new Color(1f,.55f,.80f),new Color(1f,.60f,.22f)};
         internal static Color TeamColour(int id)=>id<=0?new Color(.55f,.58f,.62f):Teams[(id-1)%Teams.Length];
         internal static Color Faded(Color c,float a)=>new Color(c.r,c.g,c.b,a);
+        internal bool NavigationChanged;
         internal readonly MenuPage Page;readonly MenuButton template;internal readonly TMP_FontAsset Font;internal readonly float Type;
         internal DeskKit(MenuPage page,MenuButton template,TMP_FontAsset font)
         {

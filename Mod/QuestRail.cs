@@ -110,7 +110,7 @@ namespace StarlightCabaret
                 case "boiler":return Ratio(I("steady"),I("hold"));
                 case "floor":return (I("half")+Ratio(I("arrived"),I("walkers")))*.5f;
                 case "memory":return Ratio(I("matched"),I("pairs")*2);
-                case "mirrors":return Ratio(I("lit"),v.Points.Length+1);
+                case "mirrors":return Ratio(I("lit")+I("hold_pct")*.01f,v.Points.Length+1);
                 case "gather":return Ratio(I("inside"),I("total"));
                 case "pipes":
                     // Only the right-facing outlet completes a circuit. Measuring
@@ -124,6 +124,7 @@ namespace StarlightCabaret
                 case "sort":return Ratio(I("placed"),I("total"));
                 case "toss":return Ratio(I("hit"),Count("order"));
                 case "relay":return Ratio(I("streak"),I("length"));
+                case "loom":return Ratio(I("round")+Ratio(Count("caught"),Count("active")),I("rounds"));
                 case "simon":return Ratio(I("round")+Ratio(I("entered"),I("first")+I("round")),I("rounds"));
                 case "mailrush":return Ratio(I("delivered"),I("total"));
                 case "scales":return Ratio(I("stage")+Ratio((float?)s["held"]??0,I("hold")),I("stages"));
@@ -152,6 +153,7 @@ namespace StarlightCabaret
         {
             Vector3 target=view.Type=="memory"?view.Marks[i].Text.transform.position:view.Points[i];
             if(view.Type=="relay"||view.Type=="cellar")target=view.Signs[i].transform.position;
+            if(view.Type=="simon")target-=Facing(target,view.Centre)*.39f+Vector3.up*.31f;
             Vector3 sight=target-eye.position;
             if(sight.sqrMagnitude<.02f)return;
             // Draw in front of the actual control along the gaze ray, even

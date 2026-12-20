@@ -324,7 +324,7 @@ namespace StarlightCabaret
             if (brass.HasProperty("_Glossiness")) brass.SetFloat("_Glossiness", .68f); if (brass.HasProperty("_Smoothness")) brass.SetFloat("_Smoothness", .68f);
             b.sharedMaterial = brass; b.shadowCastingMode = ShadowCastingMode.On; bell = b.transform; bellRest = bell.localRotation;
             if (!bellClip) bellClip = EventFoley.Effect("handbell");
-            ding = b.gameObject.AddComponent<AudioSource>(); ding.playOnAwake = false; ding.clip = bellClip; FestiveItemArt.ConfigureSound(ding); ding.volume = .55f; ding.maxDistance = 16;
+            ding = b.gameObject.AddMapSound(); ding.playOnAwake = false; ding.clip = bellClip; FestiveItemArt.ConfigureSound(ding); ding.volume = .55f; ding.maxDistance = 16;
             var shader = new[] { "Sprites/Default", "Particles/Standard Unlit" }.Select(Shader.Find).FirstOrDefault(sh => sh && sh.isSupported);
             if (!shader) return;
             var go = Child("Stall bell sparks", KitNodes.At(source, "bell_ring") ?? bell.localPosition); go.transform.localRotation = Quaternion.Euler(-90, 0, 0);

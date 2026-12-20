@@ -88,7 +88,7 @@ struct PetardBang { n: u64, lit: u64, at: [f32; 3], tick: u64,
 struct PetardOpened { tick: u64, kept: usize, others: Vec<usize> }
 
 impl Map {
-    /// After every other prop (2.24 ids do not move). With fire.rs merged its firewood follows these.
+    /// After the firewood, before the ticket pool. Older prop ids do not move.
     fn lay_petards(&mut self) {
         let Some(stall) = &self.stall else { return };
         let room = MAX_PROPS.saturating_sub(self.props.len()).min(PETARD_PROPS);
@@ -481,8 +481,9 @@ mod petard_tests {
     fn the_kind_is_laid_after_every_2_24_prop_and_priced_like_a_sparkler() {
         let r = room();
         let first = (0..r.props.len()).find(|&i| r.map.festive_kind(i) == Some(PETARD)).unwrap();
-        assert!((first..r.props.len()).all(|i| r.map.festive_kind(i) == Some(PETARD)), "petards are the last props");
-        assert_eq!(r.props.len() - first, PETARD_PROPS);
+        let last = first + PETARD_PROPS;
+        assert!((first..last).all(|i| r.map.festive_kind(i) == Some(PETARD)));
+        assert!((last..r.props.len()).all(|i| r.map.festive_kind(i) == Some(TRAIN_TICKET)));
         assert!(r.props.len() <= MAX_PROPS);
         let old = (0..first).filter(|&i| r.map.festive_kind(i).is_some() && !r.map.gift_pool.goods.contains(&i)).count(); // (2.25 int: not the gift pool)
         assert_eq!(old, 4 * FESTIVE_PER_KIND, "the four 2.24 kinds keep their sets and ids");

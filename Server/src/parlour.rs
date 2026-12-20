@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 pub struct Parlours {
     toys: [(u8, Option<u64>); 9],
     dial: (u8, Option<u64>),
-    fox: Option<u64>,
+    fox: (u8, Option<u64>, i32),
     // Presentation clocks are transient. Only successful activity transitions
     // may change them, even where several buttons lead to the same result.
     pub(super) workshop: i32,
@@ -68,7 +68,9 @@ impl Parlours {
     pub(super) fn properties(&self, mut put: impl FnMut(&str, Value)) {
         let (route, start) = self.dial;
         put("parlour.dial", json!([route, start.map(Activities::clock).unwrap_or(0)]));
-        put("parlour.fox", json!([u8::from(self.fox.is_some()), self.fox.map(Activities::clock).unwrap_or(0)]));
+        let (mode, start, actor) = self.fox;
+        put("parlour.fox", json!([mode, start.map(Activities::clock).unwrap_or(0)]));
+        put("parlour.fox.actor", json!(actor));
         put("cue.workshop", json!(self.workshop));
         put("cue.letter", json!(self.letter));
         put("cue.scope", json!(self.scope));
@@ -91,19 +93,23 @@ impl Parlours {
     pub(super) fn press(
         &mut self,
         id: &str,
+        actor: i32,
         pos: Vector,
         tick: u64,
         button: Option<i32>,
     ) -> Result<()> {
         if id == "fox" {
-            if button != Some(1) {
+            let Some(mode @ 1..=2) = button else {
                 return Err("invalid_button".into());
-            }
+            };
             Activities::near(pos, [6.66, 0.63, -19.12], 1.7_f32.sqrt())?;
-            if self.fox.is_some_and(|s| tick.saturating_sub(s) < crate::ticks(0.48)) {
+            // A second stroke may overlap its predecessor. A toss needs
+            // both paws free until the return bounce has finished.
+            let busy = if self.fox.0 == 2 { 3.2 } else { 0.48 };
+            if self.fox.1.is_some_and(|s| tick.saturating_sub(s) < crate::ticks(busy)) {
                 return Err("toy_busy".into());
             }
-            self.fox = Some(tick);
+            self.fox = (mode as u8, Some(tick), actor);
             return Ok(());
         }
         if id == "dial" {
@@ -202,7 +208,7 @@ mod tests {
         room.join(1, "first".into()).unwrap();
         let idle = json!([0, 0]);
         assert!(room.action(1, pet(Value::Null, 1)).is_err());
-        assert!(room.action(1, pet(idle.clone(), 2)).is_err());
+        assert!(room.action(1, pet(idle.clone(), 3)).is_err());
         room.action(1, pet(idle.clone(), 1)).unwrap();
         let start = json!([1, Activities::clock(room.tick)]);
         room.tick += crate::ticks(0.48) - 1;
@@ -214,7 +220,24 @@ mod tests {
         room.tick += 1;
         assert_eq!(room.action(3, pet(start.clone(), 1)).unwrap_err(), "out_of_reach");
         room.action(2, pet(start, 1)).unwrap();
-        assert_eq!(room.snapshot()["properties"][FOX], json!([1, Activities::clock(room.tick)]));
+        let stroke = json!([1, Activities::clock(room.tick)]);
+        let who = "StarlightCabaret.parlour.fox.actor";
+        assert_eq!(room.snapshot()["properties"][FOX], stroke);
+        assert_eq!(room.snapshot()["properties"][who], 2);
+        room.tick += crate::ticks(0.48);
+        assert_eq!(room.action(3, pet(stroke.clone(), 2)).unwrap_err(), "out_of_reach");
+        room.action(1, pet(stroke.clone(), 2)).unwrap();
+        let game = json!([2, Activities::clock(room.tick)]);
+        room.tick += crate::ticks(3.2) - 1;
+        assert_eq!(room.snapshot()["properties"][FOX], game);
+        assert_eq!(room.snapshot()["properties"][who], 1);
+        assert_eq!(room.action(2, pet(stroke, 2)).unwrap_err(), "state_changed");
+        for button in [1, 2] {
+            assert_eq!(room.action(2, pet(game.clone(), button)).unwrap_err(), "toy_busy");
+        }
+        room.tick += 1;
+        room.action(2, pet(game, 1)).unwrap();
+        assert_eq!(room.snapshot()["properties"][who], 2);
     }
 
     #[test]

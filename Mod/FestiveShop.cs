@@ -73,7 +73,7 @@ namespace StarlightCabaret
         }
         static AudioSource NewVoice(GameObject parent)
         {
-            var src=parent.AddComponent<AudioSource>();src.playOnAwake=false;
+            var src=parent.AddMapSound();src.playOnAwake=false;
             FestiveItemArt.ConfigureSound(src);return src;
         }
         void Update()

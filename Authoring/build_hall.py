@@ -156,7 +156,9 @@ p=Part('13 | Clear conservatory glass')
 for side in (-1,1):
     x=side*7.435
     p.shape([(x,-7.4,.9),(x,7.4,.9),(x,7.4,4.05),(x,-7.4,4.05)],[(0,1,2,3)],'WindowGlass')
-for y in (-7.405,7.405):
+# Recess the foyer panes between the wing rails (-7.405) and oak stiles (-7.35).
+# HallFinishes.Glaze also seats the panes of previously exported halls here.
+for y in (-7.3775,7.405):
     for a,b in ([(-7.4,-1.45),(1.45,7.4)] if y<0 else [(-7.4,7.4)]):
         p.shape([(a,y,.88),(b,y,.88),(b,y,4.05),(a,y,4.05)],[(0,1,2,3)],'WindowGlass')
 for i in range(16):
