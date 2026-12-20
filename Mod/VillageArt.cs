@@ -47,6 +47,8 @@ namespace StarlightCabaret
                     int size=file.ReadInt32();
                     var mesh=new Mesh { name=prefix+" "+name, indexFormat=size>65535?IndexFormat.UInt32:IndexFormat.UInt16 };
                     owned.Add(mesh);
+                    bool swimming = name=="whale";
+                    if (swimming) mesh.MarkDynamic();
                     var p=new Vector3[size]; var uv=new Vector2[size];var indices=new int[size];
                     for(int i=0;i<size;i++)
                     {
@@ -56,7 +58,7 @@ namespace StarlightCabaret
                     }
                     mesh.vertices=p;mesh.uv=uv;mesh.triangles=indices;
                     if (!unlit) mesh.RecalculateNormals();
-                    mesh.UploadMeshData(true);
+                    if (!swimming) mesh.UploadMeshData(true);
                     packedPieces.Add(name,(mesh,paint));
                 }
             }

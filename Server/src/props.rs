@@ -328,6 +328,7 @@ impl Room {
                         .dominance_group(if def.pushable { 0 } else { PROP_DOMINANCE }),
                     def.shape
                         .collider()
+                        .collision_groups(door_groups(false))
                         .mass(def.mass)
                         .friction(def.friction)
                         .restitution(def.restitution),
@@ -396,7 +397,7 @@ impl Room {
                 &Ray::new(eye, direction),
                 toward.length() + 0.05,
                 true,
-                QueryFilter::default().predicate(&not_a_player),
+                QueryFilter::default().groups(door_groups(p.in_doorway())).predicate(&not_a_player),
             ).ok_or("out_of_reach")?;
             if collider != target.collider { return Err("prop_obstructed".into()); }
             if distance > GRAB_RANGE { return Err("out_of_reach".into()); }
@@ -585,7 +586,7 @@ impl Room {
             let sole = SharedShape::cuboid(PLAYER_RADIUS + 0.02, 0.085, PLAYER_RADIUS + 0.02);
             for p in self.players.values() {
                 let at = self.physics.bodies[p.body].translation();
-                let filter = QueryFilter::default().exclude_collider(p.collider).exclude_sensors();
+                let filter = player_query(&self.physics, p.collider);
                 let under: Vec<ColliderHandle> = self
                     .physics
                     .intersect_shape(Pose::from_translation(at - Vector::Y * (p.half() - 0.035)), sole.as_ref(), filter)

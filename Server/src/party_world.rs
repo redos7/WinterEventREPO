@@ -73,6 +73,9 @@ impl Room {
         let (Some(a), Some(b)) = (self.players.get(&actor), self.players.get(&target)) else {
             return false;
         };
+        if a.in_doorway() != b.in_doorway() {
+            return false;
+        }
         let eye = |p: &Player| self.physics.bodies[p.body].translation() + Vector::Y * (p.half() * 0.55);
         let from = eye(a);
         let ray = eye(b) - from;
@@ -85,6 +88,7 @@ impl Room {
                     length,
                     true,
                     QueryFilter::default()
+                        .groups(door_groups(a.in_doorway()))
                         .exclude_sensors()
                         .predicate(&|h, _| h != a.collider && h != b.collider),
                 )

@@ -72,7 +72,7 @@ def render_faces(exe,tris,pieces,palette,size,rays,mode,lamps):
     img=Image.frombytes('RGB',(size,size),output[uvsize:])
     return coords,img
 
-def bake(exe,items,size,mode,rays,lamps=None):
+def bake(exe,items,size,mode,rays,lamps=None,casters=()):
     objects=[]
     for index,(name,parts) in enumerate(items):
         for part in parts:
@@ -85,9 +85,21 @@ def bake(exe,items,size,mode,rays,lamps=None):
             rows[:,:18]=pn.reshape(-1,18)
             rows.view('<i4')[:,18:]=(index,m)
             objects.append(rows)
+    # Adjacent rooms can cast shadows into a page without consuming atlas
+    # space. Keep these faces last, in the receiving mesh's coordinates.
+    visible=sum(len(part) for part in objects)
+    for target,parts,offset in casters:
+        index=next(i for i,(name,_) in enumerate(items) if name==target)
+        for part in parts:
+            tri=np.asarray(part['triangles'])
+            rows=np.zeros((len(tri),20),dtype='<f4')
+            rows[:,:18].reshape(-1,3,6)[:,:,:3]=np.asarray(part['vertices'])[tri]+offset
+            rows.view('<i4')[:,18:]=(index,-1)
+            objects.append(rows)
     tris=np.vstack(objects)
     if lamps is None:lamps=lights() if mode==0 else []
     coords,img=render_faces(exe,tris,len(items),PALETTE,size,rays,mode,lamps)
+    coords,tris=coords[:visible],tris[:visible]
     jpg=io.BytesIO()
     img.save(jpg,format='JPEG',subsampling=0,quality=95)
     image=jpg.getvalue()

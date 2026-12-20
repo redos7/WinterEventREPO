@@ -452,6 +452,9 @@ creek_banks()
 # Cut clearings once, before baking the triangles, lighting normals and wind mask.
 # Fade through the plain rather than leaving two snow surfaces at exactly -0.31.
 clearings=json.loads((ROOT/'Mod/Places/places.json').read_text())['flat']
+# The room and the grove share a level sill. Leave a little packed snow
+# on either side and blend back into the grove before the next tree.
+clearings.append(dict(centre=(-42.25,27.45),half=(3.8,4.92),facing=0,band=1.05))
 def clearance(x,z):
     blend=1.
     for f in clearings:

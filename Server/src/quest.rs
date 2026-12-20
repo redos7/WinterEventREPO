@@ -994,6 +994,7 @@ impl Room {
         let flying = p.role.flying;
         let body = &mut self.physics.bodies[p.body];
         body.set_body_type(if flying { RigidBodyType::KinematicPositionBased } else { RigidBodyType::Dynamic }, true);
+        body.set_rotation(Rotation::IDENTITY, true);
         body.set_translation(pos, true);
         body.set_linvel(Vector::ZERO, true);
         crate::world::reshape(p, &mut self.physics, crate::world::standing());
