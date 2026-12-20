@@ -567,9 +567,10 @@
   "Mod/QuestBoiler.cs": "210885e1eacfffca2e5886528cbaff533d8aace23232aa8baf5caefa3ac8db05",
   "Mod/QuestConsole.cs": "403e11b55e6041d49b0095996a87c711d213783d5eb9196b29cfb53c9ff33b58",
   "Mod/QuestCurling.cs": "09b3630eaa6daa8c5fa38a17ad1012a4f5f3776b20ef61c811ef58fda8abcdc7",
-  "Mod/QuestFloor.cs": "9ca11d92bd60c9f36e173f1b56f9a06d874d31fdad51d8cf9b2ee86ad9707d17",
+  "Mod/QuestFloor.cs": "c5957b60a51270ae1944eae2e7efe928474ba131b889b64312fd357a2a062763",
+  "Mod/QuestFloorSync.cs": "26b147b61eef8a92e37ee64ffa6429d2691728dd9d039e73d59129fb6e688b02",
   "Mod/QuestGreenhouse.cs": "ccdb9938ed65c5e055ae33117f7f5ae408523cfd036b66341397b2684d5f3154",
-  "Mod/QuestGuidance.cs": "3430a4582754c58ec8a0343d7ecd08f334b205d4359aee5a0f3d6b574c190a6e",
+  "Mod/QuestGuidance.cs": "9e4a76d42dc16002ef53295a8bdbb238902ecb35a644f8884afa20c6eb31b0f4",
   "Mod/QuestInlays.cs": "9291345295760f270e12ccf03b0885978fa63cf501cb335d1449cda7e3c8932d",
   "Mod/QuestInstruments.cs": "1b0f7cf33f27ac73c0bd7ffb5d81b93fe7ee51da8deb471397cc774897e88fc7",
   "Mod/QuestKeeper.cs": "fb779e0124f50365e8d6eb8518d3756b657c32083fc5718521d577d04261d9aa",
@@ -581,7 +582,7 @@
   "Mod/QuestPlanets.cs": "4fb63ecb6a1150385532da2a3d7550f68ed5acc26fd2255f0fcc78a91e39ec90",
   "Mod/QuestRail.cs": "13614122d1f781d3d2029bcb75ddbcd959f9fd31faef7e946ec0d4a660ab3544",
   "Mod/QuestReplaceKit.cs": "8f586129bdc0dbc25129d1228c389c17052d888becaa1f60207ff6f935e8d2f4",
-  "Mod/QuestRooms.cs": "90d694fa08bf73092ba01bd7af57a41da39b44aa7ac1b7c33c4a5591608a8133",
+  "Mod/QuestRooms.cs": "42b6a4d2b31dec49c5588f4d4ad74ed40be1e2b1f13cf5e53cd018ef1d4d8952",
   "Mod/QuestSafe.cs": "a5fa98c9fee16066d719ca1a895c74a93523ea4f0a709236a843ffd9c67b1469",
   "Mod/QuestScales.cs": "d23ce4c9496c317be30fa7d02b6ca67ab293c4e17bd3a62a7fdfb7b2fbb23123",
   "Mod/QuestSnowman.cs": "3140f3279d8ee0b7e7a74950848a014850b592731f9a8419333423d8b304eb1b",
@@ -732,5 +733,5 @@
   "Players/Christmas/VinylDJ.glb": "7fb54bdffe3e7934a6bfca82d4728316427afbfc24cd581efd2f64fcc81b2fca",
   "Players/Christmas/Yelena.glb": "54494302892fdf4da6ea80f987a2fc27ba0433e137bdf890171a2ef28062c9fc",
   "Server/data/snow_roofs.json": "abb7b395bbb281e1266f5c89b0415d5088e8c028d1040ddf8cc3b2555ef7c81f",
-  "ci/plugin/StarlightCabaret.dll": "980ba031773b0f41e8c1daf1eaf6511d5355f020c2b304e8d6906226e47bcc14"
+  "ci/plugin/StarlightCabaret.dll": "bbbdaa930ca36ffc21b145e11e345b2ef3ddacef1c56a986f8593ec924223e56"
 }
