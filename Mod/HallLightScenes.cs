@@ -169,7 +169,7 @@ namespace StarlightCabaret
             try { Drive(visible, cam); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Hall light fixtures stopped: " + e.GetType().Name + " " + e.Message); rigs = null; }
         }
-        static bool InHall(Vector3 p) => Mathf.Abs(p.x) < 8.6f && p.z > -7.6f && p.z < 8.6f && p.y > -1.5f && p.y < 8.5f;
+        internal static bool InHall(Vector3 p) => Mathf.Abs(p.x) < 8.6f && p.z > -7.6f && p.z < 8.6f && p.y > -1.5f && p.y < 8.5f;
 
         void ReadWorld()
         {

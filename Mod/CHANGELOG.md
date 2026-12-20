@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.10
+
+- Fixed a recurring error in the karaoke menu when a song had no note chart. You can still find it by title and request it.
+- Cups and props now return to their places in the main hall without a snowball burst or thump.
+- Исправлена повторяющаяся ошибка в меню караоке при наличии песен без нот. Такие песни можно найти по названию и заказать.
+- Чашки и предметы в главном зале теперь возвращаются на место без разлетающегося снега и звука удара.
+
 ## 2.34.9
 
 - A small crown, pair of notes or camera appears beside the native-style nickname for hosts, DJs and operators respectively. Guest names stay centered without icons.
