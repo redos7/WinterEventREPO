@@ -1,0 +1,59 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Starlight Cabaret · Real-time quest audit</title>
+<style>
+:root{color-scheme:dark;--ink:#f5efe1;--muted:#abc0ca;--border:#28414b;--gold:#ffcf8a;--green:#87edc6;--bg:#0b1922}
+*{box-sizing:border-box}body{margin:auto;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui;max-width:1520px;padding:30px clamp(14px,4vw,65px)}header,section,nav,.metrics,.line,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header,footer{padding:10px 0 22px;border-bottom:1px solid var(--border)}h1,h2,p{margin:0}h1{font:clamp(26px,3.4vw,50px)/1.3 Georgia}h2{font:30px Georgia}p,summary,small{color:var(--muted)}p{max-width:76ch}a{color:var(--gold);text-underline-offset:4px}a:hover{color:white}.brand{letter-spacing:2px;color:var(--gold);font-weight:650;font-size:12px}.metrics{margin:22px 0 30px;justify-content:start;gap:2.5em;line-height:1.3}.metrics b{display:block;font-size:24px;font-variant-numeric:tabular-nums;color:var(--green)}
+main{display:grid;grid-template-columns:245px 1fr;gap:clamp(14px,2vw,32px)}
+button,select{font:inherit;color:var(--ink);cursor:pointer;background:#152b36;border:1px solid var(--border);border-radius:6px;padding:6px 14px}button:hover,select:hover,button:focus-visible{border-color:var(--gold)}button[aria-pressed=true]{background:var(--gold);color:#172837;border-color:var(--gold);font-weight:600}nav{gap:5px}aside{display:grid;gap:3px;align-content:start}aside button{background:none;display:flex;width:100%;align-items:center;gap:12px;text-align:left;border-color:transparent;padding:6px 9px}aside button span{opacity:.7;font:12px ui-monospace,monospace}aside i{margin-left:auto;color:var(--green);font:12px system-ui}aside button[aria-pressed=true] i{color:#195b4a}
+#small{display:none}#photos{display:grid;grid-template-columns:1fr 1fr;gap:12px}figure{margin:0;min-width:0;position:relative}img{width:100%;display:block;border-radius:7px;aspect-ratio:1.6;object-fit:cover;background:#152b36}figure img{border:1px solid var(--border)}figure a:hover img{border-color:var(--gold)}figcaption{font-size:12px;letter-spacing:.5px;display:flex;justify-content:space-between;margin:6px 1px;color:var(--muted)}.line{margin:14px 0}.good{color:var(--green)}#meta{margin:16px 0 12px;padding:10px 0;border-block:1px solid var(--border)}#meta span{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}#notes{font-size:14px}footer{margin-top:32px;padding:20px 0;border-top:1px solid var(--border);border-bottom:none}summary{cursor:pointer}details{margin:13px 0}details p{margin-top:8px}
+@media(max-width:980px){main{display:block}aside{display:none}#small{display:block;max-width:100%;width:100%;margin-bottom:18px}.metrics{gap:18px}}@media(max-width:610px){#photos{grid-template-columns:1fr}button{padding:6px 9px}.metrics b{font-size:19px}.metrics{font-size:13px}}
+#phases{flex-wrap:wrap}#notes a{white-space:nowrap}nav#phases button{font-size:13px}#photos figcaption{gap:6px;flex-wrap:wrap}#photos figcaption span{display:flex;gap:12px}#photos figcaption a{margin:0}</style>
+<header><div><div class=brand>STARLIGHT CABARET &nbsp; / &nbsp; 2.34.3 · 3c6e8ec1</div><h1>Real-time quest audit</h1>
+<p>Four Unity players per run · Local Photon UDP · 48–72 ms each way · 3% random loss</p></div>
+<nav><a href="README.md">Method</a> · <a href="results.csv">Results CSV</a> · <a href="attempts.csv">All attempts</a></nav></header>
+<div class=metrics id=stats></div>
+<main><aside id=list aria-label=Rooms></aside><article><select aria-label=Room id=small></select>
+<section><h2 id=title></h2><nav id=levels aria-label=Difficulty></nav></section>
+<div class=line id=meta></div><div class=line><nav id=phases aria-label=Checkpoint></nav><a id=state>Server snapshot</a></div>
+<div id=photos></div>
+<div id=notes></div>
+<details><summary>How to read these views</summary><p>These are inspection cameras in four separate game processes. Each uses the live replicated room state. The camera can look beyond the player's own position. The probes render the quest wing, props, train and quest effects without the stock first-person controller or avatar presentation.</p>
+<p>Scripted players use the live room state to choose actions. Guest controls travel through Photon and a separate loss simulator for each player. The host resets each attempt, selects the difficulty and teams, and starts the room. The simulation runs continuously during captures. The gallery shows the verified passes. The attempt ledger includes retries and incomplete runs. Each final check compares the four result lists with the server and confirms that all four guests have left the quest wing.</p></details>
+</article></main>
+<footer><p>Open a picture at full size or follow its player link to inspect the received state.</p><nav><a href=links.csv>Traffic</a><a href=views.csv>Captures</a><a href=builds.json>Builds</a><a href=verify.py>Verifier</a></nav></footer>
+<script>
+const data=__DATA__, $=id=>document.getElementById(id),group=['easy','normal','hard'],rooms=[...new Set(data.map(x=>x.room))];
+const total=k=>data.reduce((n,x)=>n+Number(x[k]),0);
+const enc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cap=t=>t[0].toUpperCase()+t.slice(1);
+const stage=t=>({lit:'First light',firstAcross:'First crossing',thirdAcross:'Third crossing',swap:'Role swap',darkFar:'Far blackout',darkNear:'Near blackout',relitFar:'Far relight',relitNear:'Near relight',celebration:'Celebration',lock:'Portrait lock',found:'Photo found',first:'Start',first0:'Start',first1:'Start',needle:'Needle',mid:'In play',duet:'Duet',cloth:'Cloth',finale:'Finale'})[t]||cap(t);
+$('stats').innerHTML=[[data.length+'/69','solves'],[data.length*4,'verified exits'],[(total('lost')/total('packets')*100).toFixed(2)+'%','observed loss'],[(Math.min(...data.map(r=>+r.hz))).toFixed(2)+' Hz','slowest run average'],[total('views'),'captures']].map(([v,k])=>'<div><b>'+v+'</b>'+k+'</div>').join('');
+const title=r=>data.find(x=>x.room===r).title;
+$('small').innerHTML=rooms.map(r=>'<option value="'+r+'">'+enc(title(r))+'</option>').join('');
+function buttons(id,values,html,current,action){
+ $(id).replaceChildren(...values.map(v=>{let btn=document.createElement('button');btn.setAttribute('aria-pressed',String(current===v));btn.innerHTML=html(v);btn.onclick=()=>action(v);return btn}))
+}
+function render(){
+ let [r,l,tag]=location.hash.slice(1).split('/');
+ if(!rooms.includes(r))r='loom';
+ let trials=data.filter(x=>x.room===r);
+ let q=trials.find(x=>x.level===l)||trials.find(x=>x.level==='normal')||trials[0];l=q.level;
+ const tags=q.photos.map(n=>n.slice(q.case_id.length+1));
+ if(!tags.includes(tag))tag=tags.includes('mid')?'mid':tags[0];
+ const choose=(room=r,level=l,t=tag)=>location.hash=[room,level,t].join('/');
+ buttons('list',rooms,v=>'<span>'+String(rooms.indexOf(v)+1).padStart(2,'0')+'</span>'+enc(title(v))+'<i>'+data.filter(x=>x.room===v).length+'/3</i>',r,v=>choose(v));
+ $('small').value=r;$('small').onchange=e=>choose(e.target.value);
+ $('title').textContent=q.title;
+ buttons('levels',trials.map(x=>x.level),cap,l,v=>choose(r,v));
+ buttons('phases',tags,v=>stage(v),tag,v=>choose(r,l,v));
+ $('meta').innerHTML='<b class="good">4/4 scored and exited</b>'+[q.wall_s+' s elapsed',q.hz+' Hz',q.peer_rtt_ms+' ms median RTT',q.lost+' of '+q.packets+' packets lost'].map(v=>'<span>'+v+'</span>').join('');
+ let base='r'+q.group+'/run/',name=q.case_id+'-'+tag;
+ $('state').href=base+name+'-authority.json';
+ $('photos').innerHTML=[...'ABCD'].map((role,i)=>{let f=base+role+'-'+name;
+ return '<figure><a href="'+f+'.jpg"><img alt="'+enc(q.title)+' · player '+role+'" src="'+f+'.jpg"></a><figcaption>Player '+role+' · Actor '+q.actors.split(' ')[i]+'<span><a href="'+f+'.json">Client state</a><a href="'+base+role+'-'+q.exit+'.json">Exit</a></span></figcaption></figure>'}).join('');
+ let final=base+q.room+'-'+q.level+'.json';
+ $('notes').innerHTML='<div class=line><b>'+q.match.map(v=>'Team '+v.team+' · '+(v.outcome==='solved'?'solved':'lost')+' · '+v.points+' pts').join(' &nbsp; / &nbsp; ')+'</b><a href="'+final+'">Run record</a></div><p>Server ticks '+q.start_tick+'–'+q.end_tick+' · '+q.actions+' guest actions · '+q.targeted+' targeted button presses</p>'+(r==='curling'?'<p>The two teams play each other. The losing side receives the game’s timeout result even when every stone was played.</p>':'');
+}
+addEventListener('hashchange',render);render();
+</script></html>
