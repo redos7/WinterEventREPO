@@ -67,4 +67,27 @@ for (int slot = 0; slot < 4; slot++)
         throw new Exception($"Incorrect role transition for slot {slot}");
 }
 if (!QuestFloorSync.AwaitingRole(-1, 0, true)) throw new Exception("Missing slot revealed the route");
-Console.WriteLine("Passed both lamp schedules, delayed snapshots, path reset and role transitions.");
+// Both the route-first and movement-first cases must wait for the actual
+// handoff, even if several seconds of the previous sweep have elapsed.
+foreach (bool wasGuide in new[] { true, false })
+{
+    var handoff = new QuestFloorSync();
+    int slot = wasGuide ? 1 : 0;
+    const ulong deadline = start + 6 * hz, release = start + 4 * hz;
+    for (ulong tick = start; tick < release; ++tick)
+    {
+        if (handoff.AcknowledgeOpening(deadline, QuestFloorSync.AwaitingRole(slot, 1, wasGuide)))
+            throw new Exception("Confirmed a role before the avatar moved");
+        if (QuestFloorSync.Window(rows, 1, deadline, tick, hz) != (0, 2))
+            throw new Exception("Opening light moved before release");
+    }
+    if (!handoff.AcknowledgeOpening(deadline, QuestFloorSync.AwaitingRole(slot, 1, !wasGuide)) ||
+        handoff.AcknowledgeOpening(deadline, false))
+        throw new Exception("Expected exactly one confirmation after the swap");
+    for (int tick = 0; tick < 38; ++tick)
+        if (QuestFloorSync.Window(rows, 1, release, (double)release + tick, hz) != (0, 2))
+            throw new Exception("Opening interval cut short");
+    if (QuestFloorSync.Window(rows, 1, release, release + 38, hz) != (1, 2))
+        throw new Exception("Lamp did not resume after the opening interval");
+}
+Console.WriteLine("Passed both lamp schedules, delayed snapshots, path reset and delayed role transitions.");
