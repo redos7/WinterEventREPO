@@ -3947,23 +3947,88 @@ fn floor_ready(g: &mut Game, actor: i32, begun: u64, swap: u64) {
     g.r.action(actor, Action::Quest { command: QuestCommand::FloorReady { begun, swap } }).unwrap();
 }
 
-/// Sample every tick from release. At 50 Hz, the first two windows last 38 and 37 ticks.
+/// The role travels with every owner motion sample, even between quest patches.
+fn check_floor_clocks(g: &Game, expected: Option<(&[i32], [u64; 4])>) {
+    let snapshot = g.snap();
+    let mut found = 0;
+    for player in snapshot["players"].as_array().unwrap() {
+        let actor = player["actor"].as_i64().unwrap() as i32;
+        let clock = player["role"].get("floor_clock");
+        if let Some((_, sample)) = expected.filter(|(actors, _)| actors.contains(&actor)) {
+            assert!(sample[3] <= g.r.tick);
+            assert_eq!(clock, Some(&json!(sample)), "actor {actor} at tick {}", g.r.tick);
+            found += 1;
+        } else {
+            assert!(clock.is_none(), "unexpected floor clock for actor {actor}: {clock:?}");
+        }
+    }
+    assert_eq!(found, expected.map_or(0, |(actors, _)| actors.len()));
+}
+
+fn check_floor_waiting(g: &Game, deadline: u64, waiting: &[i32]) {
+    let s = state_of(g, "floor");
+    assert_eq!(s["lamp_waiting"], json!(waiting), "at tick {}", g.r.tick);
+    assert_eq!(s["lamp_started"], deadline);
+    assert_eq!(s["lamp"], 0);
+    assert_eq!(s["lamp_rows"], 2);
+}
+
+/// Sample every tick from release. At 50 Hz, the first three windows last 38, 37 and 38 ticks.
 fn check_floor_opening(g: &mut Game, release: u64) {
     assert_eq!(g.r.tick, release);
-    for elapsed in 0..=75 {
+    for elapsed in 0..=113 {
         if elapsed > 0 { g.r.step(); }
         let s = state_of(g, "floor");
         assert!(s.get("lamp_waiting").is_none(), "still waiting at +{elapsed}: {s}");
         assert_eq!(s["lamp_started"], release);
         assert_eq!(s["lamp_rows"], 2);
-        assert_eq!(s["lamp"], match elapsed { 0..=37 => 0, 38..=74 => 1, _ => 2 }, "at +{elapsed}");
+        assert_eq!(s["lamp"], match elapsed { 0..=37 => 0, 38..=74 => 1, 75..=112 => 2, _ => 3 }, "at +{elapsed}");
     }
 }
 
 #[test]
-fn hard_floor_waits_for_all_four_swapped_players_before_the_opening_sweep() {
-    let mut g = at_level(4, Difficulty::Hard, "floor");
-    let begun = g.room("floor")["begun"].as_u64().unwrap();
+fn hard_floor_waits_for_all_four_players_at_entry_and_after_the_swap() {
+    // Inspect the very first snapshot, before the usual settling time in start().
+    let mut g = Game::new(4);
+    g.host(QuestCommand::Difficulty { level: Difficulty::Hard }).unwrap();
+    for actor in 1..=4 { g.host(QuestCommand::Assign { actor, team: 1 }).unwrap(); }
+    g.host(QuestCommand::Start { team: 1, room: "floor".into() }).unwrap();
+    let begun = g.r.tick;
+    let first_deadline = begun + 15 * HZ as u64;
+    let initial = g.room("floor");
+    assert_eq!(initial["begun"], begun);
+    assert_eq!(initial["state"]["half"], 0);
+    check_floor_waiting(&g, first_deadline, &[1, 2, 3, 4]);
+    check_floor_clocks(&g, None);
+    g.host(QuestCommand::Visit { room: "floor".into() }).unwrap();
+    floor_ready(&mut g, HOST, begun, first_deadline);
+    g.host(QuestCommand::Back).unwrap();
+    floor_ready(&mut g, 1, begun - 1, first_deadline);
+    floor_ready(&mut g, 4, begun, first_deadline - 1);
+    assert_eq!(g.room("floor"), initial);
+
+    // The last guide takes nine seconds to load the room. Three players confirming
+    // out of order, even with a duplicate, must leave the entrance lit for them.
+    for actor in [3, 2, 3, 1] { floor_ready(&mut g, actor, begun, first_deadline); }
+    for _ in 0..9 * HZ {
+        g.r.step();
+        check_floor_waiting(&g, first_deadline, &[4]);
+    }
+    floor_ready(&mut g, 4, begun, first_deadline);
+    // Even with an empty waiting list the deadline is provisional until the next step.
+    check_floor_clocks(&g, None);
+    let release = g.r.tick + 1;
+    g.r.step();
+    check_floor_clocks(&g, Some((&[1, 2, 3, 4], [begun, 0, 0, release])));
+    check_floor_opening(&mut g, release);
+    g.host(QuestCommand::Visit { room: "floor".into() }).unwrap();
+    check_floor_clocks(&g, Some((&[1, 2, 3, 4], [begun, 0, 0, release])));
+    g.host(QuestCommand::Back).unwrap();
+    let opened = g.room("floor");
+    assert_eq!(opened["begun"], begun);
+    assert_eq!(opened["state"]["safe"], initial["state"]["safe"]);
+    assert_eq!(opened["penalty"], 0);
+
     play_floor_actor(&mut g, 3);
     assert_eq!(state_of(&g, "floor")["arrived"], 1);
     // Park the first walker to one side of the common exit.
@@ -3979,6 +4044,7 @@ fn hard_floor_waits_for_all_four_swapped_players_before_the_opening_sweep() {
     assert_eq!(s["half"], 1);
     assert_eq!(s["lamp_started"], deadline);
     assert_eq!(s["lamp_waiting"], json!([1, 2, 3, 4]));
+    check_floor_clocks(&g, None);
     assert!(g.at(1)[1] > 2.5 && g.at(3)[1] > 2.5 && g.at(2)[1] < 1.5 && g.at(4)[1] < 1.5);
 
     // An unrelated guest and acknowledgements for another run or swap have no effect.
@@ -3992,20 +4058,21 @@ fn hard_floor_waits_for_all_four_swapped_players_before_the_opening_sweep() {
     g.r.step();
     assert_eq!(state_of(&g, "floor")["lamp_waiting"], json!([2, 4]));
     floor_ready(&mut g, 4, begun, deadline);
+    // A retransmission from the first crossing cannot release the second.
+    floor_ready(&mut g, 2, begun, first_deadline);
     for _ in 0..3 * HZ {
         g.r.step();
-        let waiting = state_of(&g, "floor");
-        assert_eq!(waiting["lamp_waiting"], json!([2]));
-        assert_eq!(waiting["lamp_started"], deadline);
-        assert_eq!(waiting["lamp"], 0);
-        assert_eq!(waiting["lamp_rows"], 2);
+        check_floor_waiting(&g, deadline, &[2]);
     }
     let command = serde_json::from_value(json!({"do":"floor_ready","begun":begun,"swap":deadline})).unwrap();
     g.r.action(2, Action::Quest { command }).unwrap();
+    check_floor_clocks(&g, None);
     let release = g.r.tick + 1;
     g.r.step();
     assert!(release < deadline);
+    check_floor_clocks(&g, Some((&[1, 2, 3, 4], [begun, 1, 0, release])));
     check_floor_opening(&mut g, release);
+    check_floor_clocks(&g, Some((&[1, 2, 3, 4], [begun, 1, 0, release])));
     let released = g.room("floor");
     assert_eq!(released["begun"], begun);
     assert_eq!(released["state"]["safe"], s["safe"]);
@@ -4015,23 +4082,41 @@ fn hard_floor_waits_for_all_four_swapped_players_before_the_opening_sweep() {
 }
 
 #[test]
-fn hard_floor_opens_at_the_six_second_deadline_even_if_one_player_never_answers() {
+fn hard_floor_opens_at_each_deadline_even_if_one_player_never_answers() {
     let mut g = at_level(2, Difficulty::Hard, "floor");
     let begun = g.room("floor")["begun"].as_u64().unwrap();
-    play_floor_actor(&mut g, 1);
-    let deadline = g.r.tick + 6 * HZ as u64;
-    floor_ready(&mut g, 2, begun, deadline);
-    while g.r.tick + 1 < deadline {
+    for half in 0..=1 {
+        if half == 1 { play_floor_actor(&mut g, 1); }
+        assert_eq!(state_of(&g, "floor")["half"], half);
+        let opening = if half == 0 { begun } else { g.r.tick };
+        let deadline = opening + (if half == 0 { 15 } else { 6 }) * HZ as u64;
+        check_floor_waiting(&g, deadline, &[1, 2]);
+        floor_ready(&mut g, 2, begun, deadline);
+        while g.r.tick + 1 < deadline {
+            g.r.step();
+            check_floor_waiting(&g, deadline, &[1]);
+        }
+        check_floor_clocks(&g, None);
         g.r.step();
-        let s = state_of(&g, "floor");
-        assert_eq!(s["lamp_started"], deadline);
-        assert_eq!(s["lamp_waiting"], json!([1]));
-        assert_eq!(s["lamp"], 0);
-        assert_eq!(s["lamp_rows"], 2);
+        check_floor_clocks(&g, Some((&[1, 2], [begun, half, 0, deadline])));
+        check_floor_opening(&mut g, deadline);
+        assert_eq!(g.room("floor")["mistakes"], 0);
     }
+}
+
+#[test]
+fn hard_floor_opens_when_the_last_unready_player_leaves_during_entry() {
+    let mut g = at_level(2, Difficulty::Hard, "floor");
+    let begun = g.room("floor")["begun"].as_u64().unwrap();
+    let deadline = begun + 15 * HZ as u64;
+    floor_ready(&mut g, 1, begun, deadline);
     g.r.step();
-    check_floor_opening(&mut g, deadline);
-    assert_eq!(g.room("floor")["mistakes"], 0);
+    check_floor_waiting(&g, deadline, &[2]);
+    g.r.leave(2).unwrap();
+    let release = g.r.tick + 1;
+    g.r.step();
+    assert!(release < deadline);
+    check_floor_opening(&mut g, release);
 }
 
 #[test]
@@ -4046,6 +4131,9 @@ fn floor_slots_keep_spawn_order_when_a_guest_reconnects() {
         assert_eq!(remaining["slots"], initial["slots"]);
         assert_eq!(remaining["walkers"], 1);
         assert_eq!(remaining["lamp_started"], initial["lamp_started"]);
+        if level == Difficulty::Hard {
+            assert_eq!(remaining["lamp_waiting"], json!([2, 3, 4]));
+        }
         play_floor_actor(&mut g, 3);
         let swapped = state_of(&g, "floor");
         assert_eq!(swapped["slots"], initial["slots"]);
@@ -4066,6 +4154,7 @@ fn floor_slots_keep_spawn_order_when_a_guest_reconnects() {
             g.r.step();
             assert_eq!(state_of(&g, "floor")["walkers"], 1);
             check_floor_opening(&mut g, release);
+            check_floor_clocks(&g, Some((&[2, 3], [begun, 1, 0, release])));
         } else {
             assert!(swapped.get("lamp_waiting").is_none());
         }
@@ -4085,6 +4174,7 @@ fn the_hard_floor_shows_the_gallery_only_the_rows_under_its_lamp() {
             assert!(state.get("lamp_started").is_none());
             assert_eq!(state["slots"], json!([1, 2]));
             assert!(state.get("lamp_waiting").is_none());
+            check_floor_clocks(&g, None);
         }
     }
 
@@ -4094,6 +4184,7 @@ fn the_hard_floor_shows_the_gallery_only_the_rows_under_its_lamp() {
         for tick in 0..=max {
             let s = state_of(g, "floor");
             assert_eq!(s["lamp_started"], started, "one sweep clock across steps and blackouts");
+            assert!(s.get("lamp_waiting").is_none());
             if s["lamp"] != row || s["lamp_rows"] != width {
                 assert!(tick >= min, "expected lamp at {row} lighting {width} rows, changed at tick {tick}: {s}");
                 return;
@@ -4115,17 +4206,10 @@ fn the_hard_floor_shows_the_gallery_only_the_rows_under_its_lamp() {
         let state = state_of(&g, "floor");
         assert_eq!(state["half"], half);
         assert_eq!(state["slots"], json!([1, 2]));
-        let started = if half == 0 { begun } else { g.r.tick + 6 * HZ as u64 };
-        assert_eq!(state["lamp_started"], started);
-        if half == 0 {
-            assert!(state.get("lamp_waiting").is_none());
-            assert_eq!(state["lamp"], 2, "the first crossing has already advanced after 1.5 seconds");
-        } else {
-            assert_eq!(state["lamp"], 0, "the role swap restarts the lamp");
-            assert_eq!(state["lamp_waiting"], json!([1, 2]));
-            floor_ready(&mut g, 1, begun, started);
-        }
-        assert_eq!(state["lamp_rows"], 2);
+        let opening = if half == 0 { begun } else { g.r.tick };
+        let started = opening + (if half == 0 { 15 } else { 6 }) * HZ as u64;
+        check_floor_waiting(&g, started, &[1, 2]);
+        floor_ready(&mut g, 1, begun, started);
         let safe = state["safe"].as_array().unwrap();
         assert!(floor_sidestep_count(safe, cols) >= minimum);
 
@@ -4136,12 +4220,12 @@ fn the_hard_floor_shows_the_gallery_only_the_rows_under_its_lamp() {
         assert!(g.walk_into_trouble(actor, x, origin[2] + tile * 0.5, "floor"));
         let retry = g.room("floor");
         let reset = g.r.tick;
+        let clock = [begun, half as u64, half as u64 + 1, reset];
+        check_floor_clocks(&g, Some((&[1, 2], clock)));
         assert!(retry["state"].get("lamp_waiting").is_none());
-        if half == 1 {
-            assert!(reset < started, "the wrong step must interrupt the wait before its deadline");
-            floor_ready(&mut g, 2, begun, started);
-            assert_eq!(g.room("floor"), retry, "a delayed report cannot restart a redrawn route");
-        }
+        assert!(reset < started, "the wrong step must interrupt the wait before its deadline");
+        floor_ready(&mut g, 2, begun, started);
+        assert_eq!(g.room("floor"), retry, "a delayed report cannot restart a redrawn route");
         assert_eq!(retry["begun"], begun, "the room clock continues");
         assert_eq!(retry["state"]["lamp_started"], reset, "the sweep restarts on the wrong step");
         assert_eq!(retry["state"]["slots"], state["slots"]);
@@ -4157,9 +4241,11 @@ fn the_hard_floor_shows_the_gallery_only_the_rows_under_its_lamp() {
         for row in (0..last).rev() { window(&mut g, reset, row, 2); }
         if half == 1 { window(&mut g, reset, 0, 0); }
         window(&mut g, reset, 1, 2);
+        check_floor_clocks(&g, Some((&[1, 2], clock)));
         play_floor_actor(&mut g, actor);
     }
     assert_eq!(solved(&mut g, "floor", Difficulty::Hard)["mistakes"], 2);
+    check_floor_clocks(&g, None);
 }
 
 /// Land a ball in `target` as `actor` (from behind the line, `reach` the calibrating throw's length); the state
