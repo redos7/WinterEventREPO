@@ -24,7 +24,7 @@ namespace StarlightCabaret
         sealed class Station
         {
             internal Vector3 Face, Guide, Eye;
-            internal Transform Button, Needle, Band, Core, Pulse;
+            internal Transform Button, Needle, Band, Core, Pulse, Inlay;
             internal readonly Transform[] Reels = new Transform[2];
             internal TextMeshPro Owner, Prompt;
             internal Material Lamp;
@@ -45,11 +45,11 @@ namespace StarlightCabaret
                     Color c = RGB(hex);
                     k.Make(loom.root, K.Lit(c, metal, .49f, c * glow, loom.owned), name, loom.owned);
                 }
-                Coat(Blue, "Midnight enamel", 0x142e48, .27f, .19f);
-                Coat(Ink, "Inlaid scales", 0x061523, .13f, .14f);
-                Coat(Brass, "Hammered brass", 0xc79049, .65f, .14f);
-                Coat(Edge, "Burnished edges", 0xf2d395, .59f, .28f);
-                Coat(Copper, "Copper shafts", 0xbf6742, .64f, .12f);
+                Coat(Blue, "Midnight enamel", 0x1c425d, .19f, .42f);
+                Coat(Ink, "Inlaid scales", 0x0a1f34, .13f, .29f);
+                Coat(Brass, "Hammered brass", 0xc79049, .56f, .28f);
+                Coat(Edge, "Burnished edges", 0xf2d395, .49f, .48f);
+                Coat(Copper, "Copper shafts", 0xbf6742, .58f, .25f);
                 Coat(Scale, "Ivory calibrations", 0xf4ead1, .08f, .59f);
             }
         }
@@ -98,8 +98,8 @@ namespace StarlightCabaret
             owned.Add(root.gameObject);
             voice = new K.Emitter(root, root.position, 15);
             ticks = new K.Emitter(root, root.position, 11);
-            band = Light(RGB(0xf69e16));
-            core = Light(RGB(0xffec94));
+            band = Light(RGB(0xe89c37));
+            core = Light(RGB(0xffe7ac));
             jade = Light(Mint);
             ivory = Light(Ivory);
             rim = K.Lit(RGB(0xc79049), .54f, .53f, RGB(0x432615), owned);
@@ -131,19 +131,50 @@ namespace StarlightCabaret
             f.Brass.Box(Q(0, -.354f, .35f), P(2.45f, .108f, .65f));
             f.Edge.Box(Q(0, -.329f, .024f), P(2.424f, .018f, .013f));
             f.Copper.Box(Q(0, -.446f, .05f), P(2.34f, .035f, .016f));
+            var yarn = new QuestKit();
+            // The bobbin's silk passes over and under the brass warp on the apron.
             for (int j = -8; j <= 8; j++)
             {
                 float h = .096f + .31f * Mathf.Abs(Mathf.Cos(j * .66f));
                 f.Brass.Box(Q(j * .109f, -.785f, .018f), P(.019f, h, .021f));
                 f.Edge.Box(Q(j * .109f, -.785f + h * .5f, .008f), P(.035f, .035f, .015f), Diamond);
+                yarn.Box(Q(j * .109f, -.785f - h * .5f, .008f), P(.036f, .036f, .015f), Diamond);
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var path = new Vector3[33];
+                for (int k = 0; k < path.Length; ++k)
+                {
+                    float j = (k-16)*.5f;
+                    path[k] = Q(j*.109f,-.785f+side*.129f*Mathf.Cos(j*.66f),
+                        .016f+side*.022f*Mathf.Cos(Mathf.PI*j));
+                }
+                yarn.Tube(path,.009f,5);
             }
 
             f.Blue.Box(Q(0, .216f, .252f), P(2.25f, 1.03f, .39f));
             f.Ink.Box(Q(0, .382f, .048f), P(2.076f, .368f, .047f));
             f.Brass.Box(Q(0, .755f, .217f), P(2.14f, .069f, .37f));
             f.Edge.Box(Q(0, .775f, .027f), P(2.12f, .019f, .022f));
+
+            // From behind the loom the spool feeds over a fluted brass backplate.
+            // Rivets, vents and the twin doors use the front's existing mesh batches.
+            f.Brass.Box(Q(0,.215f,.451f), P(2.13f,.90f,.018f));
+            f.Ink.Box(Q(0,.215f,.464f), P(2.06f,.83f,.018f));
+            for (int k=-8; k<=8; ++k)
+            {
+                float height = .28f+.31f*Mathf.Abs(Mathf.Cos(k*.59f));
+                f.Copper.Box(Q(k*.105f,.215f,.477f),P(.041f,height,.018f));
+                f.Edge.Box(Q(k*.105f,.215f+height*.5f,.489f),P(.044f,.044f,.013f),Diamond);
+            }
             for (int side = -1; side <= 1; side += 2)
             {
+                f.Brass.Box(Q(side*.566f,-.776f,.65f),P(1.08f,.63f,.019f));
+                f.Blue.Box(Q(side*.566f,-.776f,.662f),P(1.012f,.57f,.018f));
+                f.Copper.Cylinder(Q(side*.162f,-.776f,.681f),Front,.057f,.034f);
+                f.Edge.Cylinder(Q(side*.162f,-.776f,.703f),Front,.029f,.018f,8);
+                foreach (float y in new[] { -.128f,.558f })
+                    f.Brass.Cylinder(Q(side*.959f,y,.48f),Front,.033f,.025f,8);
                 float x = side * 1.097f;
                 f.Copper.Cylinder(Q(x, -.775f, .109f), Up, .078f, .74f);
                 f.Brass.Cylinder(Q(x, .232f, .132f), Up, .086f, 1.05f);
@@ -171,8 +202,8 @@ namespace StarlightCabaret
             f.Brass.Cylinder(Q(0,0,.057f), Front, .181f, .092f, 40);
             f.Ink.Cylinder(Q(0,0,.012f), Front, .167f, .051f, 40);
             f.Edge.Ring(Q(0,0,.004f), Front, .175f, .006f, 40);
-            s.Owner = Label(root, "Weaver", Q(0,.656f,.034f), 1.15f,.123f,1.19f);
-            s.Prompt = Label(root, "Press cue", Q(0,-.230f,.022f), 1.42f,.084f,1.06f);
+            s.Owner = Label(root, "Weaver", Q(0,.656f,.034f), 1.15f,.134f,1.29f);
+            s.Prompt = Label(root, "Press cue", Q(0,-.233f,.022f), 1.42f,.100f,1.18f);
 
             // Each station sends its own colour of silk from a flanged spool
             // over the back of the meter to a brass eye on the crossbeam.
@@ -187,7 +218,6 @@ namespace StarlightCabaret
                 f.Edge.Ring(stop + Vector3.right * (side * .021f), Across, .118f, .009f);
                 f.Copper.Cylinder(stop - Vector3.up * .21f, Up, .038f, .42f);
             }
-            var yarn = new QuestKit();
             yarn.Cylinder(s.Guide, Across, .109f, .368f, 20);
             for (int j = -6; j <= 6; j++)
                 yarn.Ring(s.Guide + Vector3.right * (j * .027f), Across, .107f, .011f, 16, 4);
@@ -222,8 +252,32 @@ namespace StarlightCabaret
             {
                 lamps.Box(a + P(side*.943f, .656f, .024f), P(.05f,.05f,.034f), Diamond);
                 lamps.Box(a + P(side*.68f,-.048f,.026f), P(.132f,.132f,.01f), Diamond);
+                lamps.Box(a + P(side*1.022f,.382f,-.001f), P(.021f,.344f,.015f));
+                lamps.Box(a + P(side*.676f,-.326f,.013f), P(.926f,.016f,.012f));
+                lamps.Box(a + P(side*.158f,-.326f,.013f), P(.032f,.032f,.012f), Diamond);
             }
             Part(lamps, s.Lamp, "Station lights", Vector3.zero);
+
+            // A parked shuttle leaves a row of embroidered stars on the scale.
+            // Withdraw the whole motif on a live sweep so only the target and needle remain.
+            var inlay = new QuestKit();
+            for (int k = -4; k <= 4; ++k)
+            {
+                var p = P(k*.212f,0,0);
+                if ((k&1)==0)
+                {
+                    inlay.Box(p, P(.057f,.057f,.01f), Diamond);
+                    inlay.Box(p, P(.016f,.159f,.01f));
+                    inlay.Box(p, P(.154f,.016f,.01f));
+                }
+                else
+                {
+                    inlay.Box(p, P(.029f,.029f,.01f), Diamond);
+                    for (int u = -1; u <= 1; u += 2)
+                        inlay.Tube(new[] { p+P(-.144f,0,0), p+P(0,u*.061f,0), p+P(.144f,0,0) },.006f,4);
+                }
+            }
+            s.Inlay = Part(inlay,s.Lamp,"Star stitch",a+P(0,.382f,.012f));
             for (int side = -1; side <= 1; side += 2)
             {
                 var wheel = new QuestKit();
@@ -240,6 +294,10 @@ namespace StarlightCabaret
             var bull = new QuestKit();
             bull.Box(Vector3.zero, P(1,.247f,.01f));
             s.Core = Part(bull, core, "Perfect catch", a);
+            // Match the centre diamond on the HUD. Its width follows the perfect interval.
+            var mark = new QuestKit();
+            mark.Cylinder(P(0,0,-.010f),Front,1,.005f,4);
+            mark.Make(s.Core,rim,"Centre inlay",owned).transform.localScale=P(.15f,.025f,1);
             var needle = new QuestKit();
             needle.Box(Vector3.zero, P(.024f,.264f,.016f));
             var edge = new QuestKit();
@@ -387,9 +445,13 @@ namespace StarlightCabaret
                     float snow = Mathf.Max(0, .066f - (summit-ridge)*.42f + .014f*Mathf.Sin(x*264));
                     float bank = .093f+.054f*Mathf.Sin(x*17)+.031f*Mathf.Sin(x*5);
                     float hem = .607f + .097f*curve + .056f*Mathf.Cos(x*28) + .021f*Mathf.Cos(x*51);
-                    float ray = .66f + .19f*Mathf.Sin(224*x) + .16f*(float)random.NextDouble();
+                    float ray = .67f + .14f*Mathf.Sin(224*x) + .19f*(float)random.NextDouble();
+                    float fold = .695f+.081f*Mathf.Sin(x*21-1)+.044f*Mathf.Sin(x*39);
+                    float veil = .32f+.11f*Mathf.Sin(x*344)+.07f*Mathf.Sin(x*90);
+                    float far = .322f+.034f*Mathf.Sin(37*x)+.024f*Mathf.Cos(84*x)+.006f*Mathf.Sin(x*325);
                     var tint = Color.Lerp(silk, RGB(0x62c6ff), .48f+.48f*curve);
                     var glow = Color.Lerp(RGB(0xb990ff), RGB(0x3377cd), .5f+.5f*Mathf.Sin(x*19));
+                    var high = Color.Lerp(RGB(0xc6a4ff), ice, .5f+.5f*Mathf.Sin(x*26));
                     for (int j = 0; j < H; j++)
                     {
                         float y = j/(float)H;
@@ -397,20 +459,35 @@ namespace StarlightCabaret
                         float arc = y-.67f-.105f*Mathf.Sin(11*x-.67f);
                         var c = Color.Lerp(dusk,night, (y-.24f)*1.78f);
                         c = Color.Lerp(c,glow,Mathf.Clamp01(1-Mathf.Abs(arc)*4.7f)*.66f);
+                        // A second, finer curtain folds behind the bright green hem.
+                        float back = y-fold;
+                        c = Color.Lerp(c, high, Mathf.Clamp01(1-(back>0 ? back*4 : -back*38))*veil);
                         float curtain = Mathf.Clamp01(1-(d>0 ? d*3.1f : -d*18));
                         c = Color.Lerp(c,tint,curtain*ray);
                         c = Color.Lerp(c,IceThread(tint),Mathf.Clamp01(1-Mathf.Abs(d)*67)*.83f);
+                        c = Color.Lerp(c,tint,Mathf.Clamp01(1-Mathf.Abs(d+.028f)*122)*.49f);
                         // Glacial ridge, snow caps and dark trees below a crescent.
+                        if (y < far) c = Color.Lerp(fjord,high, y>far-.018f ? .84f : .39f);
                         if (y < ridge)
                         {
                             float depth = summit-y;
                             bool lit = x < crest-.12f*depth+.003f*Mathf.Sin(46*depth);
+                            float seam = (x-crest)*178 + depth*(lit ? 59 : -42);
+                            float facet = Mathf.Sin(seam)+.54f*Mathf.Sin(2.5f*seam);
                             c = y>ridge-snow ? Color.Lerp(ice,Ivory,lit ? .73f : .04f)
-                                : Color.Lerp(fjord,night,(lit ? .18f : .62f)+depth);
+                                : Color.Lerp(fjord,night,(lit ? .08f : .55f)+depth);
+                            if (y<ridge-snow && facet>.54f)
+                                c = Color.Lerp(c,ice,(facet-.54f)*(lit ? .38f : .15f));
                         }
                         if (y < bank) c = spruce;
                         int dx = i-606, dy = j-205;
-                        if (dx*dx+dy*dy < 26*26 && (dx-10)*(dx-10)+(dy-7)*(dy-7)>22*22) c = Ivory;
+                        int distance = dx*dx+dy*dy;
+                        if (distance < 64*64)
+                        {
+                            float halo = 1 - Mathf.Sqrt(distance)/64;
+                            c = Color.Lerp(c,Ivory,.78f*halo*halo);
+                            if (distance < 26*26 && (dx-10)*(dx-10)+(dy-7)*(dy-7)>22*22) c = Ivory;
+                        }
                         if (y>.43f && random.NextDouble()<.0016) c = Ivory;
                         px[j*W+i] = c;
                     }
@@ -422,13 +499,35 @@ namespace StarlightCabaret
                     {
                         int half = (int)((height-y)*.19f*(1-.7f*(y%11)/11));
                         for (int x = i-half; x <= i+half; x++)
-                            if (x>=0 && x<W) px[y*W+x] = x==i-half && y>23 ? fjord : spruce;
+                            if (x>=0 && x<W) px[y*W+x] = x==i-half && y>23 ? (y%11>6 ? ice : fjord) : spruce;
                     }
                 }
+                // Cross stitches catch the moonlight. Fix the larger stars in the
+                // negative spaces of the design, clear of the crescent and peaks.
+                void Star(int x, int y, int radius)
+                {
+                    for (int v=-radius; v<=radius; ++v)
+                    for (int u=-radius; u<=radius; ++u)
+                    {
+                        float arm = .5f*(Mathf.Abs(u)+Mathf.Abs(v)) + Mathf.Abs(u*v);
+                        float light = Mathf.Clamp01(1.32f-2*arm/radius);
+                        int n = x+u+(y+v)*W;
+                        px[n] = Color.Lerp(px[n], Ivory, light);
+                    }
+                }
+                Star(80,215,8); Star(101,202,4); Star(169,142,6); Star(241,193,4);
+                Star(331,222,7); Star(392,146,4); Star(470,152,7); Star(492,163,4);
+                Star(635,213,6); Star(702,147,4); Star(731,211,6);
                 for (int i = 0; i < px.Length; i++)
                 {
                     int x = i%W, y = i/W;
                     Color c = px[i];
+                    // Gold thread follows both rollers, with a diamond at each warp crossing.
+                    int edge = Mathf.Min(y,H-1-y);
+                    int loop = Mathf.Abs(x%32-16);
+                    if (edge==9 || edge==19 || loop+Mathf.Abs(edge-14)==4)
+                        c = Color.Lerp(c,Gold,.66f);
+                    if (loop+Mathf.Abs(edge-14)<=1) c = Ivory;
                     c *= ((x/2+y/2)&1)==0 ? .89f : 1f;
                     if ((y&1)==0) c *= .94f;
                     c.a = 1;
@@ -453,9 +552,10 @@ namespace StarlightCabaret
                 {
                     float x = j/(float)Columns;
                     float sewn = Mathf.Clamp01((shown-x)*160+1);
-                    float glint = .94f+.06f*Mathf.Cos(22*x-Time.unscaledTime*2);
-                    colors[2*j] = Color.Lerp(new Color(.56f,.53f,.54f),Color.white,sewn);
-                    colors[2*j+1] = Color.Lerp(new Color(.08f,.09f,.16f),new Color(glint,glint,1),sewn);
+                    float wave = .5f+.5f*Mathf.Cos(22*x-Time.unscaledTime*1.7f);
+                    var glint = new Color(.86f+.14f*wave,.92f+.08f*wave,1);
+                    colors[2*j] = Color.Lerp(new Color(.58f,.54f,.64f),Color.white,sewn);
+                    colors[2*j+1] = Color.Lerp(new Color(.24f,.30f,.42f),glint,sewn);
                 }
                 mesh.colors32 = colors;
             }
@@ -536,6 +636,7 @@ namespace StarlightCabaret
                 s.Assignment = s.Message = -1;
                 s.Button.localPosition = s.Face;
                 Visible(s.Needle,false); Visible(s.Band,false); Visible(s.Core,false); Visible(s.Pulse,false);
+                Visible(s.Inlay,true);
                 K.Set(s.Prompt,""); K.Set(s.Owner,"");
                 Glow(s.Lamp,Dim);
             }
@@ -645,6 +746,7 @@ namespace StarlightCabaret
                 int hit = (int)state["hits"][i];
                 bool draw = (active & (1<<i))!=0 && !finale && hit==0;
                 Visible(s.Needle,draw); Visible(s.Band,draw); Visible(s.Core,draw);
+                Visible(s.Inlay,!draw);
                 if (draw)
                 {
                     s.Needle.localPosition = s.Face + P(At(phase),.382f,-.037f);
@@ -667,7 +769,8 @@ namespace StarlightCabaret
                 int verdict = age<.67f ? s.Verdict : hit;
                 int cue = verdict<0 ? -2 : verdict>0 ? verdict+3 : !draw ? 0 : ready ? 1 : inBand ? 3 : 2;
                 Message(s,cue);
-                var colour = cue<0 ? Coral : cue==5 || cue==3 ? Gold : cue==4 ? Mint : draw ? Silk[i] : Dim;
+                var colour = cue<0 ? Coral : cue==5 || cue==3 ? Gold : cue==4 ? Mint :
+                    draw ? Silk[i] : actor>0 ? Silk[i]*.33f : Dim;
                 if (draw && !inBand && verdict==0) colour *= .69f+.24f*Mathf.Cos(Time.unscaledTime*8);
                 Glow(s.Lamp,colour);
             }

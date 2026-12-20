@@ -1978,6 +1978,7 @@ impl Room {
         // Validate before even the hunt fallback. The receive tick still scores the hit.
         let sweep = p.wing.and_then(|i| self.quest.runs[i].as_ref()).and_then(|run| match &run.state {
             PuzzleState::Loom(loom) => Some((run.started, loom.attempt)),
+            PuzzleState::Wardrobe { photo: Some(photo), .. } => Some((run.started, photo.attempt)),
             _ => None,
         });
         match (sweep, begun, attempt) {
@@ -2026,11 +2027,20 @@ impl Room {
         let (forgiving, hard) = (run.forgiving(), run.level == Difficulty::Hard);
         match (&def.puzzle, &mut run.state) {
             (PuzzleDef::Wardrobe { photo: Some(photo) }, PuzzleState::Wardrobe { photo: Some(drawn), .. }) => {
-                let spot = photo.spots.get(button).ok_or("invalid_button")?;
-                if !near(spot.at) {
+                let at = if let Some(spot) = photo.spots.get(button) {
+                    spot.at
+                } else {
+                    *photo.keys().get(button - photo.spots.len()).ok_or("invalid_button")?
+                };
+                if !near(at) {
                     return Err("out_of_reach".into());
                 }
-                reveal = drawn.search(button).then(|| spot.reveal.clone());
+                if !drawn.found {
+                    missed += drawn.press(button, run.level);
+                    if drawn.found {
+                        reveal = Some(photo.spots[drawn.spot].reveal.clone());
+                    }
+                }
             }
             (PuzzleDef::Sequence { buttons, .. }, PuzzleState::Sequence { code, entered }) => {
                 if !near(*buttons.get(button).ok_or("invalid_button")?) {
@@ -3000,7 +3010,13 @@ impl Room {
                     let present = |a: &&i32| self.players.get(*a).is_some_and(|p| p.wing == Some(index) && p.role.visit.is_none());
                     let participants = || run.slots.iter().filter(present).count();
                     let mut state = match &run.state {
-                        PuzzleState::Wardrobe { costumes, face, hold, photo, held } => json!({"costumes":costumes,"face":face,"hold":hold / TICK_HZ,"held":held / TICK_HZ,"photo":photo.as_ref().map(Photo::public)}),
+                        PuzzleState::Wardrobe { costumes, face, hold, photo, held } => {
+                            let picture = match (&def.puzzle, photo) {
+                                (PuzzleDef::Wardrobe { photo: Some(frame) }, Some(p)) => p.public(frame, run.hint || run.level == Difficulty::Easy),
+                                _ => Value::Null,
+                            };
+                            json!({"costumes":costumes,"face":face,"hold":hold / TICK_HZ,"held":held / TICK_HZ,"photo":picture})
+                        }
                         PuzzleState::Sequence { code, entered } => {
                             // Change the call signs at each tape boundary, in sync on both sides.
                             // The physical button indices stay stable for legacy clients.

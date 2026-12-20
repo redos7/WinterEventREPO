@@ -1,18 +1,18 @@
 // The wardrobe's torn photograph (2.18.3). What the team is to put on and which face to make is no longer written
 // on the board: a group portrait of the drawn costumes making the drawn face hangs there, torn in two. One half is
-// in the frame; the other is the room's `photo_half` prop, hidden in one of the room's places until somebody
-// searches the right one. Found, it is a thing like any other, to be carried (or thrown) to the frame; brought near
-// it, it goes up beside the other half and the whole picture shows. Only then does dressing up count.
+// in the frame. The team follows clues to numbered tailor's tags and plays their symbols on the frame's lock.
+// Only then can the last clue lead to the photo_half prop. Carry it to the frame before dressing up counts.
 //
 // Everything is the server's: who stands on which half, which half was hidden, where, what has been searched,
 // found and put up. Clients paint the picture from the order of costumes, the face and the halves.
 
 /// The prop that is the hidden half.
 const PHOTO_KIND: &str = "photo_half";
-/// How near the frame's middle the half has to come, held or let go, to go up in it.
+/// How near the frame's middle the carried half must come to snap into place.
 const PHOTO_SNAP: f32 = 1.1;
 /// Nobody stands nearer than this (across) to where a half is put down.
 const PHOTO_CLEAR: f32 = 0.9;
+const PHOTO_KEYS: usize = 4;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -32,14 +32,28 @@ pub struct PhotoSpot {
     pub reveal: Vec<[f32; 3]>,
     /// What the place is called on the prompt («Обыскать: сундук»).
     pub name: String,
+    /// The line shown while this is the current search. Older maps fall back to the place's name.
+    #[serde(default)]
+    pub riddle: String,
     /// 0: a place one thinks of first (easy), 1: any other (normal), 2: behind or on top of something (hard).
     pub level: u8,
 }
 impl PhotoDef {
+    /// The four keys under the frame, from the viewer's left to right.
+    fn keys(&self) -> [[f32; 3]; PHOTO_KEYS] {
+        let (sin, cos) = self.yaw.to_radians().sin_cos();
+        let [x, y, z] = self.frame;
+        std::array::from_fn(|i| {
+            let across = (i as f32 - 1.5) * 0.32;
+            [x - cos * across + sin * 0.12, y - 0.83, z + sin * across + cos * 0.12]
+        })
+    }
     fn valid(&self, inside: &dyn Fn(&[f32; 3]) -> bool) -> bool {
         inside(&self.frame)
             && self.yaw.is_finite()
+            && self.keys().iter().all(inside)
             && (3..=16).contains(&self.spots.len())
+            && self.spots.iter().all(|s| s.riddle.chars().count() <= 60 && !s.riddle.chars().any(char::is_control))
             && self.spots.iter().all(|s| inside(&s.at) && (1..=3).contains(&s.reveal.len()) && s.reveal.iter().all(|r| inside(r)) && s.level <= 2 && !s.name.is_empty() && s.name.chars().count() <= 32 && !s.name.chars().any(char::is_control))
             // Every level has somewhere to hide it.
             && (0..=2).all(|level| self.spots.iter().any(|s| s.level == level))
@@ -48,9 +62,15 @@ impl PhotoDef {
         json!({
             "frame": point(&self.frame),
             "yaw": self.yaw,
+            "keys": self.keys().iter().map(point).collect::<Vec<_>>(),
             "spots": self.spots.iter().map(|s| json!({"at": point(&s.at), "reveal": s.reveal.iter().map(|r| point(r)).collect::<Vec<_>>(), "name": s.name})).collect::<Vec<_>>(),
         })
     }
+}
+#[derive(Clone, Debug, PartialEq, Serialize)]
+struct TailorTag {
+    spot: usize,
+    sign: u8,
 }
 /// What a run drew for the photograph, and how far the team has got with it.
 #[derive(Clone, Debug, PartialEq)]
@@ -64,29 +84,67 @@ pub(crate) struct Photo {
     spot: usize,
     found: bool,
     placed: bool,
-    /// The places searched and found empty.
+    /// Exclude collected tags and misses for the current clue. A later clue can reuse a previous miss.
     searched: Vec<bool>,
-    /// Easy: the board says where to look.
-    clue: bool,
+    tags: Vec<TailorTag>,
+    collected: usize,
+    entered: usize,
+    attempt: u32,
 }
 impl Photo {
-    /// A search of one of the room's places: true when it is the one the half is in (found just now).
-    fn search(&mut self, spot: usize) -> bool {
+    fn target(&self) -> Option<usize> {
         if self.found {
-            return false;
+            None
+        } else if let Some(tag) = self.tags.get(self.collected) {
+            Some(tag.spot)
+        } else {
+            (self.entered == self.tags.len()).then_some(self.spot)
         }
-        if spot == self.spot {
-            self.found = true;
-            return true;
-        }
-        self.searched[spot] = true;
-        false
     }
-    fn public(&self) -> Value {
+    /// Called only after checking the run, attempt and reach. Returns the number of mistakes.
+    fn press(&mut self, button: usize, level: Difficulty) -> u32 {
+        if let Some(target) = self.target() {
+            if self.searched.get(button) != Some(&false) {
+                return 0;
+            }
+            self.attempt += 1;
+            if button != target {
+                self.searched[button] = true;
+                return 1;
+            }
+            if self.collected == self.tags.len() {
+                self.found = true;
+            } else {
+                self.collected += 1;
+                self.searched.fill(false);
+                for tag in &self.tags[..self.collected] {
+                    self.searched[tag.spot] = true;
+                }
+            }
+        } else if !self.found && button >= self.searched.len() {
+            self.attempt += 1;
+            let next = if level == Difficulty::Hard { self.tags.len() - 1 - self.entered } else { self.entered };
+            if button - self.searched.len() != self.tags[next].sign as usize {
+                if level != Difficulty::Easy {
+                    self.entered = 0;
+                }
+                return 1;
+            }
+            self.entered += 1;
+        }
+        0
+    }
+    fn public(&self, def: &PhotoDef, hint: bool) -> Value {
+        let target = self.target();
+        let riddle = target.map(|i| {
+            let s = &def.spots[i];
+            if s.riddle.is_empty() { &s.name } else { &s.riddle }
+        });
         json!({
             "order": self.order, "left": self.left, "hidden": self.hidden, "found": self.found, "placed": self.placed,
             "searched": self.searched.iter().map(|s| *s as u8).collect::<Vec<_>>(),
-            "clue": if self.clue && !self.found { Value::from(self.spot) } else { Value::Null },
+            "trail": &self.tags[..self.collected], "need": self.tags.len(), "entered": self.entered,
+            "attempt": self.attempt, "riddle": riddle, "clue": target.filter(|_| hint),
         })
     }
 }
@@ -111,7 +169,18 @@ impl Room {
             })
             .collect();
         let spot = pool[self.quest.random(pool.len())];
-        Photo { order, left, hidden, spot, found: false, placed: false, searched: vec![false; def.spots.len()], clue: level == Difficulty::Easy }
+        // Draw without replacement. Even the smallest custom room has two distinct tags and a hiding place.
+        let need = match level {
+            Difficulty::Easy => 2,
+            Difficulty::Normal => 3,
+            Difficulty::Hard => 4,
+        };
+        let mut places: Vec<_> = self.quest.shuffle(def.spots.len()).into_iter().map(usize::from).filter(|&i| i != spot).collect();
+        if level != Difficulty::Hard {
+            places.sort_by_key(|&i| def.spots[i].level == 2);
+        }
+        let tags = places.into_iter().zip(self.quest.shuffle(PHOTO_KEYS)).take(need).map(|(spot, sign)| TailorTag { spot, sign }).collect();
+        Photo { order, left, hidden, spot, found: false, placed: false, searched: vec![false; def.spots.len()], tags, collected: 0, entered: 0, attempt: 0 }
     }
     /// Found: the half is put down at the first of the place's spots that nobody stands on (or the one furthest from
     /// anybody; with somebody right on that, from over their head). Made inside a body, or pushed out of one into the

@@ -7372,6 +7372,106 @@
    "ru": "<b>ЧЕРТЁЖ СНЕГОВИКА</b>  <size=60%>допуск ±",
    "en": "<b>SNOWMAN BLUEPRINT</b>  <size=60%>tolerance ±"
   },
+  "questtailor.068f4951": {
+   "ru": "Бирки по порядку",
+   "en": "Read the tags in order"
+  },
+  "questtailor.1370937e": {
+   "ru": "Нажмите знаки под рамой",
+   "en": "Press the symbols below the frame"
+  },
+  "questtailor.13e5d1b9": {
+   "ru": "Другой знак · попробуйте снова",
+   "en": "Wrong symbol · try again"
+  },
+  "questtailor.17bfce5f": {
+   "ru": "Замок под рамой",
+   "en": "Frame lock"
+  },
+  "questtailor.216489b2": {
+   "ru": "Под картой отдыхает багаж",
+   "en": "Luggage rests beneath the map"
+  },
+  "questtailor.26ce7db4": {
+   "ru": "Бирки в обратном порядке",
+   "en": "Read the tags in reverse order"
+  },
+  "questtailor.2cbea5d8": {
+   "ru": "Код сброшен · бирки на месте",
+   "en": "Lock reset · your tags are still in place"
+  },
+  "questtailor.3b202e81": {
+   "ru": "Половина снимка",
+   "en": "Photo half"
+  },
+  "questtailor.3c40689a": {
+   "ru": "Ящик под букетом",
+   "en": "A drawer beneath the bouquet"
+  },
+  "questtailor.3cc3ee62": {
+   "ru": "Под красным сиденьем",
+   "en": "Beneath the red seat"
+  },
+  "questtailor.53002dd4": {
+   "ru": "Дверцы слева от портрета",
+   "en": "Twin doors left of the portrait"
+  },
+  "questtailor.5fa97a0e": {
+   "ru": "запомните знак",
+   "en": "remember the symbol"
+  },
+  "questtailor.6efda9e5": {
+   "ru": "За дверцей качается маятник",
+   "en": "A pendulum swings behind this door"
+  },
+  "questtailor.9e22232b": {
+   "ru": "Пустые рукава возле картины",
+   "en": "Empty sleeves by the painting"
+  },
+  "questtailor.9f35418b": {
+   "ru": "Следующая кнопка — {0}",
+   "en": "Next button — {0}"
+  },
+  "questtailor.aa66f76f": {
+   "ru": "Край узора у ваших ног",
+   "en": "The edge of the pattern underfoot"
+  },
+  "questtailor.b58cd2ee": {
+   "ru": "Нажать знак {0}",
+   "en": "Press the {0}"
+  },
+  "questtailor.bc9a0114": {
+   "ru": "Здесь пусто · сверьтесь с загадкой",
+   "en": "Empty · check the clue"
+  },
+  "questtailor.c0e050c8": {
+   "ru": "Над дверцами справа от портрета",
+   "en": "Above the doors right of the portrait"
+  },
+  "questtailor.cced172e": {
+   "ru": "Над циферблатом",
+   "en": "Above the clock face"
+  },
+  "questtailor.d2795fa3": {
+   "ru": "Дверцы справа от портрета",
+   "en": "Twin doors right of the portrait"
+  },
+  "questtailor.e4691029": {
+   "ru": "За спиной вашего двойника",
+   "en": "Behind your reflection"
+  },
+  "questtailor.e74580ac": {
+   "ru": "Бирка {0} · {1}",
+   "en": "Tag {0} · {1}"
+  },
+  "questtailor.f1fcfac7": {
+   "ru": "За зимним пейзажем",
+   "en": "Behind the winter landscape"
+  },
+  "questtailor.faa7323a": {
+   "ru": "Найдите бирку",
+   "en": "Find tag"
+  },
   "room.belfry.hint": {
    "ru": "Колокола играют мелодию — повторите её в том же порядке, когда они стихнут. С каждым кругом мелодия длиннее на одну ноту.",
    "en": "The bells play a tune — play it back in the same order once they fall silent. Every round the tune gets one note longer."

@@ -12,16 +12,17 @@ namespace StarlightCabaret
         // for a partner, but only the current operator gets the key prompt.
         sealed class LoomRibbon
         {
-            const float Width=464,Left=16,Track=Width-Left*2;
+            const float Width=492,Height=104,Left=20,Track=Width-Left*2;
             static readonly Color Navy=new Color32(12,23,38,247), Brass=new Color32(249,194,100,255),
                 Ivory=new Color32(255,244,210,255), Mint=new Color32(119,255,222,255),
-                Muted=new Color32(156,187,203,255), Miss=new Color32(255,139,110,255);
+                Muted=new Color32(156,187,203,255), Miss=new Color32(255,139,110,255),
+                Unsewn=new Color32(62,90,111,255);
             static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Menu =
                 HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
             readonly GameObject root;
             readonly TMP_Text seat,call,clock,grade,chain;
-            readonly RectTransform needle,band,bullseye;
-            readonly Image keyline,tip;
+            readonly RectTransform needle,band,bullseye,thread;
+            readonly Image keyline;
             readonly Image[] stitches=new Image[12];
             readonly string[] numbers={"1","2","3","4"};
             int lastTime=-1,lastAttempt=-1,lastRound=-1;
@@ -39,10 +40,17 @@ namespace StarlightCabaret
                 scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
                 scaler.referenceResolution=new Vector2(1280,720);
                 scaler.matchWidthOrHeight=.8f;
-                var card=DeskKit.Node("Loom",root.transform,0,0,Width,93);
+                var card=DeskKit.Node("Loom",root.transform,0,0,Width,Height);
                 card.anchorMin=card.anchorMax=card.pivot=new Vector2(.5f,1);
                 card.anchoredPosition=new Vector2(0,-18);
                 Image Bar(string name,float x,float y,float w,float h,Color c)=>DeskKit.Box(name,card,x,y,w,h,c);
+                Image Diamond(string name,Transform parent,float x,float y,float size,Color c)
+                {
+                    var gem=DeskKit.Box(name,parent,x,y,size,size,c);
+                    gem.rectTransform.pivot=new Vector2(.5f,.5f);
+                    gem.rectTransform.localRotation=Quaternion.Euler(0,0,45);
+                    return gem;
+                }
                 TMP_Text Word(string id,float x,float y,float w,float h,float size,Color c,TextAlignmentOptions align)
                 {
                     var t=DeskKit.Node(id,card,x,y,w,h).gameObject.AddComponent<TextMeshProUGUI>();
@@ -52,35 +60,44 @@ namespace StarlightCabaret
                     t.textWrappingMode=TextWrappingModes.NoWrap;
                     return t;
                 }
-                Bar("Shadow",0,4,Width,93,new Color(0,0,0,.42f));
-                Bar("Backing",0,0,Width,93,Navy);
+                Bar("Shadow",0,4,Width,Height,new Color(0,0,0,.42f));
+                Bar("Backing",0,0,Width,Height,Navy);
                 keyline=Bar("Thread",0,0,Width,2,Brass);
-                Bar("Hem",0,92,Width,1,DeskKit.Faded(Brass,.72f));
-                seat=Word("Station",Left,4,110,26,15,Brass,TextAlignmentOptions.Left);
-                call=Word("Cue",118,3,228,28,18,Mint,TextAlignmentOptions.Center);
-                clock=Word("Time",350,4,98,26,16,Ivory,TextAlignmentOptions.Right);
-                Bar("Rail",Left,37,Track,18,new Color32(40,63,80,255));
+                Bar("Hem",0,Height-2,Width,2,DeskKit.Faded(Brass,.72f));
+                foreach (float x in new[]{7f,Width-7})
+                {
+                    Bar("Braid",x-.5f,10,1,Height-20,DeskKit.Faded(Brass,.44f));
+                    Diamond("Pin",card,x,10,5,Brass);
+                    Diamond("Pin",card,x,Height-10,5,Brass);
+                }
+                seat=Word("Station",Left,4,104,28,17,Brass,TextAlignmentOptions.Left);
+                call=Word("Cue",124,3,244,30,21,Mint,TextAlignmentOptions.Center);
+                clock=Word("Time",368,4,104,28,18,Ivory,TextAlignmentOptions.Right);
+                Bar("Rail",Left,40,Track,22,new Color32(30,56,76,255));
+                Bar("Guide",Left,50,Track,2,DeskKit.Faded(Muted,.21f));
                 for(int i=0;i<=40;i++)
                 {
-                    float h=i%5==0?10:4;
-                    Bar("Division",Left+i*Track/40-.5f,46-h/2,1,h,DeskKit.Faded(Muted,.52f));
+                    float h=i%5==0?14:5;
+                    Bar("Division",Left+i*Track/40-.5f,51-h/2,1,h,DeskKit.Faded(Muted,.78f));
                 }
-                band=Bar("Catch",Left,37,80,18,Brass).rectTransform;
-                bullseye=Bar("Perfect",Left,35,24,22,Ivory).rectTransform;
-                needle=DeskKit.Node("Shuttle",card,Left,32,0,28);
-                DeskKit.Box("Inlay",needle,-4,0,8,28,Navy);
-                DeskKit.Box("Needle",needle,-1.5f,0,3,28,Mint);
-                tip=DeskKit.Box("Tip",needle,0,0,8,8,Mint);
-                tip.rectTransform.pivot=new Vector2(.5f,.5f);
-                tip.rectTransform.localRotation=Quaternion.Euler(0,0,45);
-                grade=Word("Verdict",Left,60,143,26,14,Ivory,TextAlignmentOptions.Left);
-                chain=Word("Streak",305,60,143,26,14,Muted,TextAlignmentOptions.Right);
+                band=Bar("Catch",Left,40,80,22,Brass).rectTransform;
+                bullseye=Bar("Perfect",Left,38,24,26,Ivory).rectTransform;
+                var centre=Diamond("Dead centre",bullseye,0,13,8,new Color32(192,112,39,255));
+                centre.rectTransform.anchorMin=centre.rectTransform.anchorMax=new Vector2(.5f,1);
+                // Twin dark-edged points match the physical shuttle and stay visible over ivory.
+                needle=DeskKit.Node("Shuttle",card,Left,38,0,26);
+                DeskKit.Box("Inlay",needle,-4,0,8,26,Navy);
+                DeskKit.Box("Needle",needle,-1.5f,0,3,26,Mint);
+                Diamond("Bezel",needle,0,0,10,Navy);
+                Diamond("Bezel",needle,0,26,10,Navy);
+                Diamond("Tip",needle,0,0,7,Mint);
+                Diamond("Tail",needle,0,26,7,Mint);
+                grade=Word("Verdict",Left,69,144,27,16,Ivory,TextAlignmentOptions.Left);
+                chain=Word("Streak",328,69,144,27,16,Muted,TextAlignmentOptions.Right);
+                thread=Bar("Stitch line",Width*.5f,82,0,1,DeskKit.Faded(Muted,.54f)).rectTransform;
+                thread.pivot=new Vector2(.5f,.5f);
                 for(int i=0;i<stitches.Length;i++)
-                {
-                    var s=stitches[i]=Bar("Stitch",0,73,6,6,Muted);
-                    s.rectTransform.pivot=new Vector2(.5f,.5f);
-                    s.rectTransform.localRotation=Quaternion.Euler(0,0,45);
-                }
+                    stitches[i]=Diamond("Stitch",card,0,82,7,Muted);
                 Hide();
             }
 
@@ -160,18 +177,20 @@ namespace StarlightCabaret
                         strip.sizeDelta=new Vector2(half*2,strip.sizeDelta.y);
                     }
                     Zone(band,(float)s["window"]);Zone(bullseye,(float)s["perfect"]);
+                    thread.sizeDelta=new Vector2(13*(rounds-1),1);
                     for(int i=0;i<stitches.Length;i++)
                     {
                         var stitch=stitches[i];
                         stitch.gameObject.SetActive(i<rounds);
-                        stitch.rectTransform.anchoredPosition=new Vector2(Width*.5f+11*(i-(rounds-1)*.5f),-73);
-                        stitch.color=i<round?Mint:i==round?Brass:Muted*.52f;
+                        stitch.rectTransform.anchoredPosition=new Vector2(Width*.5f+13*(i-(rounds-1)*.5f),-82);
+                        stitch.rectTransform.sizeDelta=Vector2.one*(i==round?10:7);
+                        stitch.color=i<round?Mint:i==round?Brass:Unsewn;
                     }
                 }
-                needle.anchoredPosition=new Vector2(Left+phase*Track,-32);
+                needle.anchoredPosition=new Vector2(Left+phase*Track,-38);
                 bool onGold=Mathf.Abs(phase-center)*duration<=(float)s["window"];
                 var accent=held||up&&nearby==mine&&onGold?Mint:up?Brass:Muted;
-                tip.color=keyline.color=call.color=accent;
+                keyline.color=call.color=accent;
                 string label;
                 if(held)label=L.T("Нить поймана");
                 else if(!up)label=L.T("Ход")+" "+partners;

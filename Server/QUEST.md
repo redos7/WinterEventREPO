@@ -81,7 +81,7 @@ back when a run starts) and `puzzle`:
 
 | type | solved when |
 | --- | --- |
-| `wardrobe` | everyone in the room wears a different one of the drawn costumes (one a member: the whole set while all are there) and all show the drawn face at once, for a second |
+| `wardrobe` | Follow the clues to the tags, unlock the frame and carry the missing half back. Each guest wears a different costume from the photo. Everyone holds the pictured expression together. |
 | `sequence` | Enter the code in order. The reader calls groups of three through the glass. Normal rotates key labels between groups and preserves complete groups on a mistake. A wrong press can start the retry if it matches its first sign. |
 | `scale` | released weights resting on the plate add up to the drawn target |
 | `deliver` | the named prop rests in the zone; with `all_hands` it weighs 2.6 kg per member in the room, too much for fewer hands (a member sent home or dropped takes their share along) |
@@ -103,10 +103,37 @@ back when a run starts) and `puzzle`:
 | `voyage` | the team, seated on the express for one lap, presses the signs hanging over the line in the order it passes them, before the train is home again |
 | `loom` | Catch the moving needle in the gold band at the assigned station. Finish the last sweep on every lit station together. |
 
+### Wardrobe
+
+Read the clue and search the matching piece of furniture with the interaction key.
+Each find leaves a numbered tag on display. Remember its symbol or ask a teammate to
+read it back. After the last tag, press the symbols on the lock below the frame.
+The lock reveals one last clue. Search there, grab the photo half and carry it to
+within 1.1 m of the frame. Copy the restored portrait using **Esc → Skins** and
+the expression wheel.
+
+| Difficulty | Tags | Lock order | Wrong key | Hold the pose |
+| --- | ---: | --- | --- | ---: |
+| Easy | 2 | First to last | Keep entered symbols | 1 s |
+| Normal | 3 | First to last | Clear entered symbols | 1 s |
+| Hard | 4 | Last to first | Clear entered symbols | 4 s |
+
+The team shares discoveries. A wrong search marks that spot empty for the current
+clue and counts once. The next clue clears empty marks. A mistake keeps all tags.
+Easy and active hints point out the current spot or the next key.
+
+Update the client, server and map together. The server publishes only the current
+`state.photo.riddle` and the collected `trail` of spot and sign pairs. `need` counts
+required tags and `entered` counts accepted keys. Search buttons use spot indices.
+The four `puzzle.photo.keys` follow them in order from left to right. Every
+Wardrobe press includes the run's `begun` and `state.photo.attempt`. A changed
+search or key state advances the attempt so delayed teammate presses cannot affect
+the next clue. Stale or incomplete pairs return `stale_sweep`.
+
 ### Aurora Loom
 
 Since 2.34.1 the client includes the room's `begun` tick and the current state's `attempt` in every Loom
-`quest_press`. A stale or incomplete pair returns `stale_sweep` before any interaction. Other rooms
+`quest_press`. A stale or incomplete pair returns `stale_sweep` before any interaction. Rooms other than Wardrobe and Loom
 and the estate hunt keep their ordinary button messages. The needle estimates when a press would
 reach the server using the peer's smoothed round-trip time, capped at 160 ms. The clock never moves
 backward during a session. Extrapolation stops 250 ms beyond the last observed server tick.
@@ -165,7 +192,7 @@ authored, draw for draw. Easy and hard change each puzzle through its own parame
 | | easy | hard |
 | --- | --- | --- |
 | every room | time ×1.5, the hint at half its authored time; a slip is forgiven where a puzzle has one: the mistake is counted, what was done stays done (codes, recipe, tubs, the relay's run, the night run) | time ×0.75, no hint unless the host gives it; every mistake takes 10 s off the clock (memory's mismatches excepted: they are how the pairs are learnt) |
-| `wardrobe` | | the face is held 3 s together, not 1 |
+| `wardrobe` | Two guided tags and a forgiving lock | Four tags in reverse, a concealed photo half and a four-second pose |
 | `sequence` | Two fewer keys, fixed numbers, no progress lost on mistakes | Three more keys, up to 12. Labels rotate every three. A mistake restarts the full code. |
 | `scale` | a weight fewer in the target | a weight more |
 | `deliver` `all_hands` | 2.3 kg a member (still too heavy for one fewer, up to four) | 2.75 kg a member: barely off the floor |

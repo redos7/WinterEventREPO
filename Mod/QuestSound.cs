@@ -101,6 +101,20 @@ namespace StarlightCabaret
                 case "toss":
                     if (Rose("hit")) Desk("pok", .44f);
                     break;
+                case "wardrobe" when room.Tailor!=null:
+                    var was=(JObject)previous["photo"];
+                    var photo=(JObject)state["photo"];
+                    if((bool)photo["placed"] && !(bool)was["placed"])Desk("seal",.72f);
+                    else if((bool)photo["found"] && !(bool)was["found"])Desk("flap",.8f);
+                    else if((int)photo["entered"]>(int)was["entered"])
+                        Desk((int)photo["entered"]==(int)photo["need"]?"bolt":"safe",.76f);
+                    else if((int)photo["attempt"]!=(int)was["attempt"])
+                    {
+                        for(int i=0;i<((JArray)photo["searched"]).Count;i++)
+                            if((int)photo["searched"][i]>(int)was["searched"][i])
+                                At(Sound("page"),.82f,room.Points[i]);
+                    }
+                    break;
                 case "wardrobe": case "memory": case "pipes": case "mirrors": case "boiler":
                     JArray Values(JObject s) => (type switch
                     {

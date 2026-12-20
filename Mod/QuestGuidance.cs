@@ -29,6 +29,7 @@ namespace StarlightCabaret
                     if((bool)photo["placed"])return I("held")>0 ? L.T("Замрите · ")+I("held")+"/"+I("hold")+L.T(" с") :
                         L.T("Повторите костюмы и лицо · держите ")+I("hold")+L.T(" с");
                     if((bool)photo["found"])return L.T("Отнесите половинку к раме");
+                    if(v.Tailor!=null)return Tailor.Goal(photo,run,false);
                     return L.T("Ищите снимок · осмотрено ")+photo["searched"].Count(x=>(int)x==1)+"/"+photo["searched"].Count();
                 case "sequence":
                     if(solo && I("entered")<N("code"))return L.T("Нажмите ")+Call(s,(int)s["code"][I("entered")])+" · "+tally;
@@ -128,6 +129,7 @@ namespace StarlightCabaret
                     if(s["photo"] is JObject photo)
                     {
                         if((bool)photo["placed"])return L.T("Esc → Skins. Каждому свой костюм. Повторите лицо вместе.");
+                        if(v.Tailor!=null && !(bool)photo["found"])return Tailor.Hint(photo,run,v);
                         return (bool)photo["found"]?L.T("Поднесите снимок к раме под доской."):L.T("Осмотрите тайники в комнате. Найдите вторую половину снимка.");
                     }
                     break;

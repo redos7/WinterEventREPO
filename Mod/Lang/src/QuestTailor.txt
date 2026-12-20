@@ -1,0 +1,50 @@
+= Под картой отдыхает багаж
+> Luggage rests beneath the map
+= Пустые рукава возле картины
+> Empty sleeves by the painting
+= Под красным сиденьем
+> Beneath the red seat
+= Дверцы слева от портрета
+> Twin doors left of the portrait
+= Дверцы справа от портрета
+> Twin doors right of the portrait
+= За дверцей качается маятник
+> A pendulum swings behind this door
+= Ящик под букетом
+> A drawer beneath the bouquet
+= Край узора у ваших ног
+> The edge of the pattern underfoot
+= За зимним пейзажем
+> Behind the winter landscape
+= За спиной вашего двойника
+> Behind your reflection
+= Над дверцами справа от портрета
+> Above the doors right of the portrait
+= Над циферблатом
+> Above the clock face
+= Бирки в обратном порядке
+> Read the tags in reverse order
+= Бирки по порядку
+> Read the tags in order
+= Нажмите знаки под рамой
+> Press the symbols below the frame
+= Замок под рамой
+> Frame lock
+= Половина снимка
+> Photo half
+= Бирка {0} · {1}
+> Tag {0} · {1}
+= запомните знак
+> remember the symbol
+= Следующая кнопка — {0}
+> Next button — {0}
+= Нажать знак {0}
+> Press the {0}
+= Здесь пусто · сверьтесь с загадкой
+> Empty · check the clue
+= Другой знак · попробуйте снова
+> Wrong symbol · try again
+= Код сброшен · бирки на месте
+> Lock reset · your tags are still in place
+= Найдите бирку
+> Find tag

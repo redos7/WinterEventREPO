@@ -36,6 +36,7 @@ namespace StarlightCabaret
             // now (searched, or the half already found) and what pressing one is called.
             internal QuestLoom Loom;
             internal LoomRibbon Ribbon;
+            internal Tailor Tailor;
             internal int Index;internal Boiler Boiler;internal QuestFloor Floor;internal QuestPhoto Photo;internal QuestSafe Safe;internal QuestSnowman Snowman;internal QuestCurling Curling;internal QuestMailRush Mail;internal QuestScales Scales;internal bool[] Off=Array.Empty<bool>();internal string[] Names=Array.Empty<string>();
         }
         /// For the checks: the creaking floor and the wardrobe's photograph as drawn here.
@@ -211,7 +212,9 @@ namespace StarlightCabaret
                             // The board's words go over the frame; the places the half may be hidden are searched as buttons are pressed.
                             view.Photo=new QuestPhoto(holder,photo,room["props"] as JArray,owned);
                             var spots=(JArray)photo["spots"];view.Points=spots.Select(s=>V(s["at"])).ToArray();view.Names=spots.Select(s=>(string)s["name"]).ToArray();view.Off=new bool[view.Points.Length];
-                            view.Marks=view.Points.Select(p=>Mark(p+Vector3.up*.35f,.3f)).ToArray();
+                            if(photo["keys"] is JArray keys && keys.Count==4)
+                                view.Tailor=new Tailor(this,view,keys,brass,slate,walnut);
+                            else view.Marks=view.Points.Select(p=>Mark(p+Vector3.up*.35f,.3f)).ToArray();
                             view.Board.Text.rectTransform.sizeDelta=new Vector2(2.2f,.62f);view.Board.Text.transform.position+=Vector3.up*.92f+normal*.115f;
                         }
                         break;
@@ -330,7 +333,9 @@ namespace StarlightCabaret
             int I(string key)=>(int?)state[key]??0;
             switch(view.Type)
             {
-                case "wardrobe":return state["photo"] is JObject torn?((bool?)torn["found"]==true?1:0)+((bool?)torn["placed"]==true?1:0):0;
+                case "wardrobe":
+                    if(!(state["photo"] is JObject torn))return 0;
+                    return view.Tailor!=null?Tailor.Steps(torn):((bool?)torn["found"]==true?1:0)+((bool?)torn["placed"]==true?1:0);
                 case "sequence":case "voyage":case "cellar":return I("entered");
                 case "deliver":case "sort":return I("placed");
                 case "order":return I("done");case "toss":return I("hit");case "memory":return I("matched");
@@ -363,6 +368,15 @@ namespace StarlightCabaret
             lastHalf=half;lastFall=falls;
             if(cueRun==id&&!settling)
             {
+                if(view.Tailor!=null && state["photo"] is JObject photo && !(bool)photo["found"])
+                {
+                    var trail=(JArray)photo["trail"];
+                    if(slips>cueSlips)
+                        Notify(!view.Tailor.OnLock?L.T("Здесь пусто · сверьтесь с загадкой"):
+                            (string)run["level"]=="easy"?L.T("Другой знак · попробуйте снова"):L.T("Код сброшен · бирки на месте"));
+                    else if(step>cueStep && step==trail.Count && step>0)
+                        Notify(L.F("Бирка {0} · {1}",step,Tailor.Shape(trail[step-1])));
+                }
                 // The creaking floor cracks under a wrong step and the drawers of memory are learnt by mismatching: no buzzer there.
                 bool slipped=slips>cueSlips&&view.Type!="floor"&&view.Type!="memory";
                 if(slipped){if(view.Type!="mailrush"&&view.Type!="safe"&&view.Type!="scales"&&view.Type!="simon"&&view.Type!="loom")Chime(false);Flash(view,new Color(1f,.42f,.32f));Debug.Log("[Native Cabaret] QUEST CUE slip "+view.Id+" "+slips);}
@@ -448,6 +462,7 @@ namespace StarlightCabaret
                     {
                         if((bool)photo["placed"])return L.T("Повторите фотографию\nНаденьте костюмы со снимка и сделайте то же лицо")+(hold>1?L.T(" — держите ")+hold+L.T(" с"):"");
                         if((bool)photo["found"])return L.T("Повторите фотографию\nВторая половина найдена — поднесите её к раме");
+                        if(view.Tailor!=null)return Tailor.Goal(photo,run,true);
                         int clue=photo["clue"]?.Type==JTokenType.Integer?(int)photo["clue"]:-1;
                         return L.T("Повторите фотографию\nСнимок порван: вторая половина где-то в комнате")+(clue>=0&&clue<view.Names.Length?L.T("\n<size=80%>Подсказка: ")+view.Names[clue].ToLowerInvariant()+"</size>":"");
                     }
@@ -515,6 +530,7 @@ namespace StarlightCabaret
                 bool justEnded=view.Running;
                 if(justEnded&&view.Dials!=null){view.Dials.Root.gameObject.SetActive(false);view.Dials.Fresh=true;}
                 view.Running=false;view.Rail.Hide();
+                view.Tailor?.Idle();
                 if(flashView==view){view.Board.Text.color=flashBase;flashView=null;}
                 view.Finale=null;
                 Set(view.Board,"<b>"+view.Title+L.T("</b>\n<size=70%>свободно</size>"));
@@ -693,7 +709,13 @@ namespace StarlightCabaret
                     if(view.Photo==null)break;
                     // The picture is taken by those who will see it: the team in the room and the staff.
                     view.Photo.Present(state,staff||inside);
-                    var torn=state["photo"] as JObject;bool found=torn!=null&&(bool)torn["found"];var searched=torn?["searched"] as JArray;int clue=torn?["clue"]?.Type==JTokenType.Integer?(int)torn["clue"]:-1;
+                    var torn=state["photo"] as JObject;
+                    if(view.Tailor!=null)
+                    {
+                        view.Tailor.Present(torn,run,(staff||inside)&&view.Finale==null,body);
+                        break;
+                    }
+                    bool found=torn!=null&&(bool)torn["found"];var searched=torn?["searched"] as JArray;int clue=torn?["clue"]?.Type==JTokenType.Integer?(int)torn["clue"]:-1;
                     for(int i=0;i<view.Points.Length;i++)
                     {
                         bool empty=searched!=null&&i<searched.Count&&(int)searched[i]==1;view.Off[i]=found||empty;
@@ -810,12 +832,21 @@ namespace StarlightCabaret
                view.Type=="voyage"&&!CanEnterSign(state))return -1;
             int best=-1;
             float bestScore=float.MaxValue;
-            bool aimed=view.Type=="voyage";
+            bool aimed=view.Type=="voyage" || view.Tailor!=null;
+            if(view.Tailor!=null && (bool?)state["photo"]?["found"]==true)return -1;
             for(int i=0;i<view.Points.Length;i++)
             {
                 float distance=Vector3.Distance(body,view.Points[i]);if(distance>PressReach)continue;
                 // Prefer what is looked at; distance breaks ties (a wall of drawers is all "near").
-                var aim=view.Points[i];
+                var aim=view.Tailor?.Aim(i)??view.Points[i];
+                if(view.Tailor?.OnLock==true)
+                {
+                    // Intersect the key face so a near miss cannot press its neighbour.
+                    float toward=Vector3.Dot(look.forward,view.BoardNormal);
+                    if(toward>=-.01f)continue;
+                    float t=Vector3.Dot(aim-look.position,view.BoardNormal)/toward;
+                    if(t<=0 || Vector3.Distance(look.position+look.forward*t,aim)>.15f)continue;
+                }
                 if(view.Type=="simon")
                 {
                     // The reach anchor is in front of the yoke. Aim at the
@@ -885,6 +916,11 @@ namespace StarlightCabaret
             {
                 press["begun"]=(ulong)run["begun"];
                 press["attempt"]=(uint)run["state"]["attempt"];
+            }
+            else if(view.Tailor!=null)
+            {
+                press["begun"]=(ulong)run["begun"];
+                press["attempt"]=(uint)run["state"]["photo"]["attempt"];
             }
             return press;
         }

@@ -469,7 +469,7 @@ pub enum Action {
     PropDistance { distance: f32 },
     /// Host only: run the quest evening.
     Quest { command: QuestCommand },
-    /// Only the Loom identifies the displayed run and sweep with a press.
+    /// The Loom and the Wardrobe identify the displayed run and current interaction.
     QuestPress {
         button: usize,
         #[serde(default)]
