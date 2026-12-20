@@ -41,9 +41,10 @@ namespace StarlightCabaret
         readonly Pool star;
         readonly ParticleSystem sparks;
         Pool frozen,safe,runners;
-        ulong lastEvent;
-        int lastBell=-1;
-        string phase;
+        readonly HashSet<int> marked=new HashSet<int>();
+        int lastBell;
+        string phase,rinkMode;
+        GameObject rink;
         static readonly Quaternion Flat=Quaternion.Euler(90,0,0);
 
         internal PartyEffects(Transform venue)
@@ -84,8 +85,10 @@ namespace StarlightCabaret
         }
         Material Glow(Color colour) => QuestReplaceKit.Lit(colour,.15f,.4f,colour*1.75f,owned);
 
-        void Rink(bool freeze)
+        void Rink()
         {
+            rink=new GameObject("Tag rink");
+            rink.transform.SetParent(root,false);
             var amber=Glow(new Color(1,.60f,.16f));
             var aqua=Glow(new Color(.20f,.85f,1));
             var r=PartyGame.Pond;
@@ -107,15 +110,18 @@ namespace StarlightCabaret
             var c=new Vector3(r.xMax,0,r.yMax);
             var d=new Vector3(r.xMin,0,r.yMax);
             Run(a,b); Run(b,c); Run(c,d); Run(d,a);
-            edge.Make(root,amber,"Pond boundary",owned);
+            edge.Make(rink.transform,amber,"Pond boundary",owned);
 
             var ring=new QuestKit();
             ring.Ring(Vector3.up*.1f,Flat,.34f,.017f);
-            runners=new Pool(ring.Make(root,aqua,"Runner",owned));
+            runners=new Pool(ring.Make(rink.transform,aqua,"Runner",owned));
             ring.Ring(Vector3.up*.2f,Flat,.36f,.023f);
-            safe=new Pool(ring.Make(root,amber,"Tag protection",owned));
-            if (!freeze) return;
+            safe=new Pool(ring.Make(rink.transform,amber,"Tag protection",owned));
+        }
 
+        void Ice()
+        {
+            var aqua=Glow(new Color(.20f,.85f,1));
             // Eight facets and ice needles around a frozen player. The translucent
             // centre leaves their face and costume visible to rescuers.
             var rim=new QuestKit();
@@ -130,7 +136,7 @@ namespace StarlightCabaret
             }
             rim.Ring(Vector3.up*.12f,Flat,.53f,.044f,8);
             rim.Ring(Vector3.up*1.6f,Flat,.53f,.022f,8);
-            var cage=rim.Make(root,aqua,"Frozen guest",owned);
+            var cage=rim.Make(rink.transform,aqua,"Frozen guest",owned);
             var shader=Shader.Find("Sprites/Default");
             if (shader && shader.isSupported)
             {
@@ -186,29 +192,31 @@ namespace StarlightCabaret
         internal void Frame(JObject p,int me,int seconds)
         {
             string mode=(string)p["mode"];
-            bool hide=mode=="hide";
-            if (!hide && runners==null) Rink(mode=="freeze");
+            bool hide=mode=="hide",freeze=mode=="freeze";
+            // Several snapshots may be received between renders, skipping
+            // the idle frame which normally releases the preceding rink.
+            if (mode!=rinkMode)
+            {
+                rinkMode=mode;
+                phase=null;
+                marked.Clear();
+                if (!hide && runners==null) Rink();
+                if (freeze && frozen==null) Ice();
+                if (rink) rink.SetActive(!hide);
+            }
             var clock=(string)p["phase"];
+            bool playing=phase=="play" && clock=="play";
             if (phase!=clock)
             {
                 if (clock=="play") CabaretPlugin.Active?.Foley?.PlayNote(3,.65f);
                 phase=clock;
+                lastBell=int.MaxValue;
             }
-            int target=(int?)p["target"]??0;
-            ulong serial=(ulong?)p["event"]??0;
-            if (serial!=lastEvent && target>0 && NativeCabaretClient.PlayerRow(target)?["position"] is JArray position)
-            {
-                var at=StageRoles.V(position);
-                bool icy=PartyGame.Has(p,"frozen",target);
-                Burst(at,icy?DeskKit.Cold:DeskKit.Gold);
-                Chime("stall-bell-ring",.6f,at);
-            }
-            lastEvent=serial;
             // One slot per quarter-second. Even a full 30-player group can
             // hear every nearby hider once per cycle without stacking attacks.
             int slot=Mathf.CeilToInt(PartyGame.TimeLeft(p)*4);
-            bool bells=hide && clock=="play" && seconds<=30 && slot!=lastBell;
-            lastBell=slot;
+            bool bells=hide && clock=="play" && seconds<=30 && slot<lastBell;
+            if (bells) lastBell=slot;
             var camera=Camera.main;
             var facing=camera ? camera.transform.rotation : Quaternion.identity;
             if (!(p["players"] is JArray players)) return;
@@ -216,6 +224,17 @@ namespace StarlightCabaret
             {
                 int actor=(int)players[i];
                 bool chaser=PartyGame.Has(p,"chasers",actor);
+                // Several freezes, rescues or catches can share a tick. The
+                // snapshot has only one last target, so compare each role.
+                bool icy=freeze && PartyGame.Has(p,"frozen",actor);
+                bool changed=(freeze?icy:chaser) ? marked.Add(actor) : marked.Remove(actor);
+                if (playing && changed && (freeze || chaser) &&
+                    NativeCabaretClient.PlayerRow(actor)?["position"] is JArray position)
+                {
+                    var centre=StageRoles.V(position);
+                    Burst(centre,icy?DeskKit.Cold:DeskKit.Gold);
+                    Chime("stall-bell-ring",.6f,centre);
+                }
                 // Stagger the hiders' bells. They are emitted at the last known
                 // position with normal distance falloff, never as a direction pin.
                 if (bells && !chaser && (slot+i*13)%32==0 &&
@@ -230,7 +249,7 @@ namespace StarlightCabaret
                     float bob=.06f*Mathf.Sin(4*Time.unscaledTime+actor);
                     star.Place(view.position+Vector3.up*((low?1.72f:2.38f)+bob),facing);
                 }
-                else if (PartyGame.Has(p,"frozen",actor)) frozen?.Place(view.position,Quaternion.identity,low?.7f:1);
+                else if (icy) frozen.Place(view.position,Quaternion.identity,low?.7f:1);
                 else if (PartyGame.Has(p,"immune",actor)) safe.Place(view.position,Quaternion.identity);
                 else runners.Place(view.position,Quaternion.identity);
             }
