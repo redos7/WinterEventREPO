@@ -26,6 +26,7 @@ namespace StarlightCabaret
     {
         internal static NativeCabaretClient Instance;
         ulong lastMotorTick;
+        MoonDoorHistory doorHistory;
         float sprintPresentationUntil,inputYaw;
         internal static LoadBalancingClient Client => Instance?.client;
         internal static bool Active => Instance && Instance.active && Instance.client?.InRoom == true;
@@ -34,6 +35,8 @@ namespace StarlightCabaret
         internal static bool Grounded => !StockMovement || Instance.prediction.Grounded;
         internal static bool InLibrary => Active && (Instance.predictionSupported && Instance.prediction.Ready
             ? Instance.prediction.InLibrary : (bool?)Instance.PlayerFor(Client.LocalPlayer.ActorNumber)?["doorway"] == true);
+        internal static bool LibraryAvailable => !Active ||
+            Instance.PlayerFor(Client.LocalPlayer.ActorNumber)?["doorway"]?.Type == JTokenType.Boolean;
         internal static bool Enabled => Instance&&Instance.enabledSetting.Value;
         internal static bool ProtectSaves => Instance && Instance.protectSaves;
         // The fixed PhysX profile's rate; validated against the room before prediction starts.
@@ -933,7 +936,9 @@ namespace StarlightCabaret
                     if(motor.Length!=(prediction.Stock2?NativeMotionPrediction.Wire:9)&&!(prediction.Stock2&&(motor.Length==NativeMotionPrediction.Wire+2||motor.Length==NativeMotionPrediction.Wire+10))||motor[7]<0||motor[7]>=.02f||motor[6]<0||motor[6]>1||motor.Any(x=>float.IsNaN(x)||float.IsInfinity(x))||new[]{pos.x,pos.y,pos.z,vel.x,vel.y,vel.z}.Any(x=>float.IsNaN(x)||float.IsInfinity(x)))return;
                     StageRoles.ObserveOwn(own as JObject);
                     // A server teleport (into a quest room, back to the hall, an operator's jump): start prediction afresh there instead of gliding across the map.
-                    uint warp=(uint?)own["warp"]??0;if(ownWarpKnown&&warp!=ownWarp)prediction.Reset();ownWarp=warp;ownWarpKnown=true;
+                    uint warp=(uint?)own["warp"]??0;
+                    if(ownWarpKnown&&warp!=ownWarp){prediction.Reset();doorHistory=default;}
+                    ownWarp=warp;ownWarpKnown=true;
                     FlightBounds(own,state?["map"]);
                     ownTumbling=(bool?)own["tumbling"]==true;
                     if(ownTumbling&&own["spin"] is JArray q&&q.Count==4)tumbleTurn=new Quaternion((float)q[0],(float)q[1],(float)q[2],(float)q[3]);
@@ -941,7 +946,14 @@ namespace StarlightCabaret
                     float[] deck=null;if(motor.Length==NativeMotionPrediction.Wire+10){deck=motor.Skip(NativeMotionPrediction.Wire+2).ToArray();motor=motor.Take(NativeMotionPrediction.Wire+2).ToArray();}
                     else if(own["deck"] is JArray d&&d.Count==8){deck=d.ToObject<float[]>();if(deck.Any(x=>float.IsNaN(x)||float.IsInfinity(x)))deck=null;}
                     predictionFrozen|=PartyGame.Blocked;
-                    prediction.Authoritative(client.LocalPlayer.ActorNumber,pos,vel,(bool)own["crouched"],(ushort)((uint)own["ack"]&0xffff),predictionFrozen,tick,motor,deck,(bool?)own["launch"]??true,(bool?)own["doorway"]);
+                    // Older adapters omit the space from compact motor frames. The world's
+                    // full player row and reliable patches still carry both entry and exit.
+                    // A value on the motor frame belongs to this tick and always wins.
+                    int actor=client.LocalPlayer.ActorNumber;
+                    bool crouched=(bool)own["crouched"];
+                    bool? doorway=doorHistory.Resolve((bool?)own["doorway"],(bool?)PlayerFor(actor)?["doorway"],
+                        tick,lastFullTick,pos,crouched,!predictionFrozen&&!StageRoles.Flying);
+                    prediction.Authoritative(actor,pos,vel,crouched,(ushort)((uint)own["ack"]&0xffff),predictionFrozen,tick,motor,deck,(bool?)own["launch"]??true,doorway);
                 }catch(Exception e){Debug.LogWarning("[Native Cabaret] Invalid motor frame: "+e.GetType().Name);}return;
             }
             if(data.Code==187){
@@ -1005,7 +1017,14 @@ namespace StarlightCabaret
                 if(!active||tick>serverTick)received=Time.unscaledTime;state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;ApplyProperties(state);status=L.T("Звёздное кабаре • миром управляет сервер");
                 // (Not from a snapshot older than the newest own frame: that one knows better where the operator is.)
                 if(lastMotorTick==0||tick>=lastMotorTick)FlightBounds(own,next["map"]);
-                if(!active){active=true;quietSince=-1;if(predictionSupported)prediction.Authoritative(client.LocalPlayer.ActorNumber,V(own["position"]),V(own["velocity"]),(bool?)own["crouched"]==true,(ushort)((uint)own["ack"]&0xffff),own["seat"].Type!=JTokenType.Null);StartCoroutine(Boot(generation));}
+                if(!active)
+                {
+                    active=true;quietSince=-1;doorHistory=default;
+                    if(predictionSupported)prediction.Authoritative(client.LocalPlayer.ActorNumber,V(own["position"]),V(own["velocity"]),
+                        (bool?)own["crouched"]==true,(ushort)((uint)own["ack"]&0xffff),own["seat"].Type!=JTokenType.Null,
+                        doorway:(bool?)own["doorway"]);
+                    StartCoroutine(Boot(generation));
+                }
                 if(state["ledger"]!=null)ScoreLedger.Pull();
             }
             catch(Exception e){Fail(e.Message);}

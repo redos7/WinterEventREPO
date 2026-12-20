@@ -224,6 +224,13 @@ namespace StarlightCabaret
             if (!p || !p.isActiveAndEnabled || p.estate == null || !p.estate.Visible || !Camera.main) return false;
             var eye = Camera.main.transform;
             var at = p.transform.InverseTransformPoint(eye.position);
+            var sill = at - MoonDoor.Local;
+            if (Mathf.Abs(sill.x) <= MoonDoor.Width + .3f && sill.y > 0 && sill.y < MoonDoor.Height &&
+                sill.z >= -2 && sill.z < .45f && !NativeCabaretClient.LibraryAvailable)
+            {
+                hint = L.T("Библиотека закрыта. Обновите сервер и карту.");
+                return true;
+            }
             if (p.SkyPilot==Visitor && p.SkyStart!=0)
             {
                 hint=p.SkyKeys(pressed,key);

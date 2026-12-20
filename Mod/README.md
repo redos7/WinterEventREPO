@@ -2,17 +2,17 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
-## 2.34.4 · Лунная библиотека
+## 2.34.5 · Лунная библиотека
 
 В усадьбе спрятана дверь, за которой с виду ничего нет. Зайдите с другой стороны и спуститесь по винтовой лестнице под стеклянный пол. Следуйте за светящимися стрелками. Дорожка плавно поворачивает на стену кабинета и на потолок перевёрнутой деревни. На любом участке можно остановиться и вернуться пешком.
 
-Для совместной игры обновите сервер и мод у всех игроков одновременно.
+Если после входа вы всё ещё видите снег, обновите мод до версии 2.34.5. Для входа нужны сервер мира и карта версии 2.34.4 или новее.
 
 ### English
 
 Look for a door standing on its own in the snow. If you see empty space behind it, try the other side. Take the spiral stairs below the glass floor and follow the glowing arrows. The paths curve onto the study wall and the ceiling of the upside-down village. You can stop or turn back anywhere along the way.
 
-Update the native server and all clients together for multiplayer.
+If you still see snow after stepping through, update the client to 2.34.5. The library requires a host running the world and map from 2.34.4 or later.
 
 ## 2.34.2 · Прятки и салки
 

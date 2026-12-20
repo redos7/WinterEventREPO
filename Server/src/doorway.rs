@@ -160,6 +160,19 @@ impl Player {
 }
 
 #[test]
+fn a_map_without_the_library_does_not_advertise_the_doorway() {
+    let mut map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
+    map.colliders.retain(|b| !b.name.starts_with("Fixture moon door "));
+    let mut room = Room::new("no-library".into(), Arc::new(map), 1).unwrap();
+    room.open = true;
+    room.join(1, "reader".into()).unwrap();
+    assert!(room.library_door.is_none());
+    let state = room.snapshot();
+    assert_eq!(state["players"][0]["actor"], 1);
+    assert!(state["players"][0].get("doorway").is_none());
+}
+
+#[test]
 fn full_width_crossing_uses_the_intersection_with_the_plane() {
     let door = Vector::new(-42.25, -0.31, -43.65);
     for side in [-1., 1.] {

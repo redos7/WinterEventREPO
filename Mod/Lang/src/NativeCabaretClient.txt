@@ -32,3 +32,5 @@
 > The hall isn't open yet — the administrator opens entry.
 = Мест нет — попробуйте позже
 > Full — try again later
+= Библиотека закрыта. Обновите сервер и карту.
+> Library unavailable. The server and map need an update.
