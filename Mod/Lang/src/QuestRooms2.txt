@@ -20,6 +20,8 @@
 > Stack the crates into steps\nPress the button under the ceiling
 = \nПосле перехода меняемся ролями
 > \nSwap roles after crossing
+= \nНа каждом развороте лампа гаснет на 2 с
+> \nThe lamp goes out for 2 s at each end
 = Держим 
 > Holding 
 = \nЗелёная зона: 

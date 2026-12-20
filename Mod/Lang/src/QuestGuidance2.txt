@@ -22,6 +22,8 @@
 >  · carry the lantern to the marks
 = Галерея видит часть пути. Запоминайте ряды, пока горит свет.
 > The gallery sees part of the path. Memorise the rows while the light is on.
+= Лампа погасла · путь не изменился
+> Lamp out · the route is unchanged
 = При сбросе часть пара уходит в соседний котёл. Договоритесь об очереди.
 > Bleeding sends some steam into the next boiler. Agree on who goes when.
 = Называйте ряд и место вслух. Совпавшие пары остаются открытыми.

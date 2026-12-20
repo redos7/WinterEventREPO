@@ -647,9 +647,7 @@ enum PuzzleState {
     Reach { pressed: bool },
     // `fell`: the latest wrong step, [panel (-1 beside the grid), falls so far, actor], for the boards to give way.
     // `half` (2.25): 0 while the even slots walk and the odd ones guide, 1 once they have crossed and swapped.
-    // `lamp` (hard, 2.25): the first of the `FLOOR_LAMP` rows the gallery's lamp lights now (-1: no lamp, the
-    // whole path is chalked).
-    Floor { safe: Vec<bool>, arrived: usize, fell: [i32; 3], half: u8, lamp: i32 },
+    Floor { safe: Vec<bool>, arrived: usize, fell: [i32; 3], half: u8, lamp: FloorLamp },
     // `band`, `hold` (seconds): what the gauges must stay in, and for how long.
     Boiler { pressure: Vec<f32>, rate: Vec<f32>, steady: u32, band: [f32; 2], hold: u32 },
     // `peek`: ticks a mismatched pair stays open. A drawer out of play is `LOCKED` and counts as matched.
@@ -681,10 +679,48 @@ enum PuzzleState {
     // ROOMS: new puzzle types add their state above this line.
 }
 const BOILER_BAND: std::ops::RangeInclusive<f32> = 35. ..=65.;
-/// The creaking floor on hard: the gallery sees the chalked path only where its lamp shines, this many rows at a
-/// time, the lamp moving one row every `FLOOR_LAMP_STEP` seconds from the start to the goal and back.
-const FLOOR_LAMP: usize = 3;
-const FLOOR_LAMP_STEP: f64 = 0.9;
+/// Keep the lamp on the route's clock. Redrawing the floor starts a fresh sweep without resetting the room timer.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct FloorLamp {
+    started: u64,
+    first: i32,
+    count: usize,
+}
+impl FloorLamp {
+    const WIDTH: usize = 2;
+
+    fn start(level: Difficulty, tick: u64) -> Self {
+        if level == Difficulty::Hard {
+            Self { started: tick, first: 0, count: Self::WIDTH }
+        } else {
+            // Preserve the original full-path snapshot on Easy and Normal.
+            Self { started: tick, first: -1, count: 3 }
+        }
+    }
+
+    fn at(self, tick: u64, rows: usize, half: u8) -> Self {
+        let span = rows.saturating_sub(Self::WIDTH) as u64;
+        if self.first < 0 || span == 0 {
+            return self;
+        }
+        // Quarter seconds keep the 0.75 s cadence exact at 50 Hz (alternating 38 and 37 ticks).
+        const STEP: u64 = 3;
+        const BLACKOUT: u64 = 8;
+        let quarters = tick.saturating_sub(self.started) * 4 / TICK_HZ as u64;
+        // Show the starting window once. Each sweep then moves one row at a time through the opposite end.
+        if quarters < STEP {
+            return self;
+        }
+        let lit = span * STEP;
+        let sweep = lit + if half == 1 { BLACKOUT } else { 0 };
+        let elapsed = quarters - STEP;
+        let phase = elapsed % sweep;
+        let offset = (phase / STEP + 1).min(span);
+        let first = if elapsed / sweep % 2 == 0 { offset } else { span - offset };
+        // A negative first row would reveal the whole path. Keep the endpoint and hide all rows instead.
+        Self { first: first as i32, count: if phase < lit { Self::WIDTH } else { 0 }, ..self }
+    }
+}
 /// Where the member in spawn slot `slot` stands: as dealt, or once the creaking floor's walkers and guides have
 /// swapped (the odd slots walk from the floor's spawns 0, 2, ..., the even ones guide from 1, 3, ...).
 fn floor_spot(slot: usize, swapped: bool) -> usize {
@@ -773,22 +809,8 @@ impl Quest {
     fn random(&mut self, below: usize) -> usize {
         xorshift(&mut self.seed, below)
     }
-    /// The creaking floor's safe path. Easy moves at most one panel sideways a row, normal and hard two: hard is
-    /// harder by its lamp (only a few rows of the path seen at a time), not by a wilder path (2.25).
-    fn floor_path(&mut self, cols: usize, rows: usize, level: Difficulty) -> Vec<bool> {
-                let mut safe = vec![false; cols * rows];
-                let mut col = self.random(cols);
-                let most = match level { Difficulty::Easy => 1, Difficulty::Normal | Difficulty::Hard => 2 };
-                for row in 0..rows {
-                    safe[row * cols + col] = true;
-                    let to = self.random(cols);
-                    let reach = if to > col { (to - col).min(most) as isize } else { -((col - to).min(most) as isize) };
-                    for _ in 0..reach.unsigned_abs() {
-                        col = (col as isize + reach.signum()) as usize;
-                        safe[row * cols + col] = true;
-                    }
-                }
-        safe
+    fn floor_path(&mut self, cols: usize, rows: usize, level: Difficulty, half: u8) -> Vec<bool> {
+        self.floor_redraw(cols, rows, level, half, &[])
     }
     fn coin_random(&mut self, below: usize) -> usize {
         xorshift(&mut self.coin_seed, below)
@@ -1401,8 +1423,8 @@ impl Room {
             }
             PuzzleDef::Reach { .. } => PuzzleState::Reach { pressed: false },
             PuzzleDef::Floor { cols, rows, .. } => {
-                let safe = self.quest.floor_path(*cols, *rows, level);
-                PuzzleState::Floor { safe, arrived: 0, fell: [-1, 0, 0], half: 0, lamp: if level == Difficulty::Hard { 0 } else { -1 } }
+                let safe = self.quest.floor_path(*cols, *rows, level, 0);
+                PuzzleState::Floor { safe, arrived: 0, fell: [-1, 0, 0], half: 0, lamp: FloorLamp::start(level, self.tick) }
             }
             PuzzleDef::Boiler { valves } => {
                 // The band to keep every gauge in, how long, and how fast they climb.
@@ -2322,23 +2344,19 @@ impl Room {
                     let swap = across && *half == 0 && guides > 0;
                     solved = across && !swap;
                     stranded = walkers.is_empty();
-                    let lit = if *lamp < 0 {
-                        -1
-                    } else {
-                        // Up the rows and back down, a row every FLOOR_LAMP_STEP seconds.
-                        let span = rows.saturating_sub(FLOOR_LAMP) as u64;
-                        let step = self.tick.saturating_sub(run.started) / crate::ticks(FLOOR_LAMP_STEP).max(1);
-                        let at = if span == 0 { 0 } else { step % (2 * span) };
-                        (if at <= span { at } else { 2 * span - at }) as i32
-                    };
-                    if dropped.is_some() || swap {
+                    let next_half = *half + u8::from(swap);
+                    let redraw = dropped.is_some() || swap;
+                    let lit = if redraw {
                         // A new route resets all walkers together, without charging innocent players.
-                        floor_reset = Some((*cols, *rows, run.level, safe.clone(), if swap { run.slots.clone() } else { walkers }, swap));
+                        floor_reset = Some((*cols, *rows, if swap { run.slots.clone() } else { walkers }));
                         solved = false;
-                    }
-                    if now != *arrived || dropped.is_some() || swap || lit != *lamp {
+                        FloorLamp::start(run.level, self.tick)
+                    } else {
+                        lamp.at(self.tick, *rows, *half)
+                    };
+                    if now != *arrived || redraw || lit != *lamp {
                         changed = true;
-                        next = Some(PuzzleState::Floor { safe: safe.clone(), arrived: if swap { 0 } else { now }, fell: dropped.unwrap_or(*fell), half: *half + u8::from(swap), lamp: lit });
+                        next = Some(PuzzleState::Floor { safe: safe.clone(), arrived: if redraw { 0 } else { now }, fell: dropped.unwrap_or(*fell), half: next_half, lamp: lit });
                     }
                 }
                 (PuzzleDef::Boiler { .. }, PuzzleState::Boiler { pressure, rate, steady, band, hold }) => {
@@ -2635,28 +2653,14 @@ impl Room {
                 }
                 changed = true;
             }
-            if let Some((cols, rows, level, previous, walkers, _swap)) = floor_reset {
-                let mut safe = self.quest.floor_path(cols, rows, level);
-                // Bounded retries, then a connected vertical route guaranteed to differ.
-                for _ in 0..16 {
-                    if safe != previous { break; }
-                    safe = self.quest.floor_path(cols, rows, level);
-                }
-                if safe == previous {
-                    safe.fill(false);
-                    let col = (0..cols).find(|c| (0..rows).any(|r| !previous[r * cols + c])).unwrap_or(0);
-                    for r in 0..rows { safe[r * cols + col] = true; }
-                }
+            if let (Some((cols, rows, walkers)), Some(PuzzleState::Floor { safe, half, .. })) = (floor_reset, &mut next) {
+                *safe = self.quest.floor_redraw(cols, rows, level, *half, safe);
                 for who in walkers {
                     if let Some(slot) = slots.iter().position(|a| *a == who) {
                         if self.players.get(&who).is_some_and(|p| p.wing == Some(index)) {
                             self.warp(who, map.point(def.spawns[floor_spot(slot, swapped).min(def.spawns.len() - 1)]), Some(index));
                         }
                     }
-                }
-                if let Some(PuzzleState::Floor { safe: path, arrived, .. }) = &mut next {
-                    *path = safe;
-                    *arrived = 0;
                 }
             }
             let people = here.len();
@@ -2806,8 +2810,8 @@ impl Room {
                         },
                         PuzzleState::Sort { wants, placed, total, strict } => json!({"wants":wants,"placed":placed,"total":total,"strict":strict}),
                         PuzzleState::Reach { pressed } => json!({"pressed":pressed}),
-                        // `lamp` (hard): the first of `lamp_rows` lit for the gallery; a 2.24 client ignores it and chalks all.
-                        PuzzleState::Floor { safe, arrived, fell, half, lamp } => json!({"safe":safe.iter().map(|s| *s as u8).collect::<Vec<_>>(),"arrived":arrived,"walkers":run.slots.iter().skip(*half as usize).step_by(2).filter(present).count(),"fell":fell,"half":half,"lamp":lamp,"lamp_rows":FLOOR_LAMP}),
+                        // On Hard, lamp_rows is zero during the second crossing's blackouts.
+                        PuzzleState::Floor { safe, arrived, fell, half, lamp } => json!({"safe":safe.iter().map(|s| *s as u8).collect::<Vec<_>>(),"arrived":arrived,"walkers":run.slots.iter().skip(*half as usize).step_by(2).filter(present).count(),"fell":fell,"half":half,"lamp":lamp.first,"lamp_rows":lamp.count}),
                         // `owners`: whose each valve is (2.25); `coupled`: hard sends part of a let-off into the next one.
                         PuzzleState::Boiler { pressure, steady, band, hold, .. } => json!({"pressure":pressure.iter().map(|p| p.round() as i32).collect::<Vec<_>>(),"steady":steady / TICK_HZ,"band":band,"hold":hold,
                             "owners":self.quest_owners(index, run, pressure.len()),"coupled":if run.level == Difficulty::Hard { BOILER_COUPLED } else { 0. }}),
@@ -2904,6 +2908,7 @@ impl Room {
         "records":records(&self.quest.records),"alltime":records(&self.quest.alltime),"struck":self.quest.struck,"difficulty":self.quest.difficulty.name(),"teams":teams,"rooms":rooms,"results":results,"result_offset":self.quest.result_offset,"scores":scores,"hunt":hunt,"board":self.quest.board,"coin":self.quest.coin.as_ref().map_or(Value::Null,|c|json!({"round":c.round,"at":c.at.to_array().map(|x|round(x,1e3))})),"coin_taken":{"round":self.quest.coin_taken.0,"actor":self.quest.coin_taken.1}})
     }
 }
+include!("quest_floor_path.rs");
 include!("quest_photo.rs");
 include!("quest_safe.rs");
 include!("quest_snowman.rs");

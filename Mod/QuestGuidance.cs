@@ -43,6 +43,7 @@ namespace StarlightCabaret
                     int ready=s["pressure"].Count(p=>(float)p>=(float)band[0]&&(float)p<=(float)band[1]);
                     return L.T("В норме ")+ready+"/"+N("pressure")+" · "+(int)band[0]+"–"+(int)band[1]+" · "+I("steady")+"/"+I("hold")+L.T(" с");
                 case "floor":
+                    if(Hard(run)&&(int?)s["lamp_rows"]==0)return L.T("Лампа погасла · путь не изменился");
                     return L.T("Переход ")+(I("half")+1)+" · "+(OnGallery(v,body)?L.T("ведите по карте"):L.T("слушайте галерею"))+L.T(" · дошли ")+CountOf(I("arrived"),s["walkers"]);
                 case "memory":
                     int up=s["drawers"].Count(x=>(int)x>=0)-I("matched");
