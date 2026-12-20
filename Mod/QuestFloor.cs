@@ -140,6 +140,14 @@ namespace StarlightCabaret
             }
             Mark((JArray)state["safe"],guide && !AwaitingRole);
             Lamp(lampRow,litRows);
+            // Only a participating client with the new role and position can confirm.
+            if(inside && !staff && half==1 && (string)run["level"]=="hard" && !(run["finale"] is JObject) &&
+               state["lamp_waiting"] is JArray waiting && waiting.Any(id=>(int)id==me) &&
+               state["lamp_started"] is JValue swap && sync.AcknowledgeOpening((ulong)swap,AwaitingRole))
+            {
+                NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",new JObject{
+                    {"do","floor_ready"},{"begun",(ulong)run["begun"]},{"swap",(ulong)swap}}}});
+            }
             var seen=new HashSet<int>();
             var players=NativeCabaretClient.World?["players"] as JArray;
             if(players!=null)foreach(var p in players)

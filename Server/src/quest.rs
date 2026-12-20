@@ -429,6 +429,8 @@ pub enum QuestCommand {
     PartyJoin { join: bool },
     PartyStart { actors: Vec<i32> },
     PartyCatch { target: i32 },
+    /// The sender has reconciled the second crossing with their avatar's new position.
+    FloorReady { begun: u64, swap: u64 },
     PartyStop,
     /// Put a player in a team (1..=8) or take them out (0).
     Assign { actor: i32, team: u8 },
@@ -706,25 +708,37 @@ enum PuzzleState {
 }
 const BOILER_BAND: std::ops::RangeInclusive<f32> = 35. ..=65.;
 /// Keep the lamp on the route's clock. Redrawing the floor starts a fresh sweep without resetting the room timer.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 struct FloorLamp {
+    // During the handoff this is the latest possible start. All clients can
+    // display the entrance using the usual saturating clock calculation.
     started: u64,
     first: i32,
     count: usize,
+    waiting: Vec<i32>,
 }
 impl FloorLamp {
     const WIDTH: usize = 2;
 
     fn start(level: Difficulty, tick: u64) -> Self {
         if level == Difficulty::Hard {
-            Self { started: tick, first: 0, count: Self::WIDTH }
+            Self { started: tick, first: 0, count: Self::WIDTH, waiting: Vec::new() }
         } else {
             // Preserve the original full-path snapshot on Easy and Normal.
-            Self { started: tick, first: -1, count: 3 }
+            Self { started: tick, first: -1, count: 3, waiting: Vec::new() }
         }
     }
 
-    fn at(self, tick: u64, rows: usize, half: u8) -> Self {
+    fn advance(mut self, tick: u64, rows: usize, half: u8, here: &[(i32, Vector)]) -> Self {
+        if tick < self.started {
+            self.waiting.retain(|a| here.iter().any(|(who, _)| who == a));
+            if !self.waiting.is_empty() {
+                return self;
+            }
+            // Give everyone the full opening interval from the last acknowledgement.
+            self.started = tick;
+        }
+        self.waiting.clear();
         let span = rows.saturating_sub(Self::WIDTH) as u64;
         if self.first < 0 || span == 0 {
             return self;
@@ -1140,6 +1154,22 @@ impl Room {
         match command {
             QuestCommand::PartyJoin { join } => return self.party_join(actor, join),
             QuestCommand::PartyCatch { target } => return self.party_catch(actor, target),
+            QuestCommand::FloorReady { begun, swap } => {
+                // The sender can only acknowledge their own place in this swap.
+                // Ignore late arrivals after a redraw, timeout or return to the hall.
+                let player = self.players.get(&actor).ok_or("not_joined")?;
+                let Some(index) = player.wing else { return Ok(()) };
+                let Some(run) = self.quest.runs[index].as_mut() else { return Ok(()) };
+                if player.role.visit.is_none() && run.started == begun && run.ended.is_none() {
+                    if let PuzzleState::Floor { lamp, half: 1, .. } = &mut run.state {
+                        if lamp.started == swap && lamp.waiting.contains(&actor) {
+                            lamp.waiting.retain(|who| *who != actor);
+                            self.revision += 1;
+                        }
+                    }
+                }
+                return Ok(());
+            }
             _ => {}
         }
         if let QuestCommand::Ping { ms, loss } = command {
@@ -1167,7 +1197,7 @@ impl Room {
             if conflict { return Err("party_running".into()); }
         }
         match command {
-            QuestCommand::PartyJoin { .. } | QuestCommand::PartyCatch { .. } => unreachable!("handled above"),
+            QuestCommand::PartyJoin { .. } | QuestCommand::PartyCatch { .. } | QuestCommand::FloorReady { .. } => unreachable!("handled above"),
             QuestCommand::PartyOpen { mode, seconds } => {
                 self.quest_def()?;
                 if self.quest.hunt.as_ref().is_some_and(|h| h.over == 0) {
@@ -2573,9 +2603,17 @@ impl Room {
                         // A new route resets all walkers together, without charging innocent players.
                         floor_reset = Some((*cols, *rows, if swap { run.slots.clone() } else { walkers }));
                         solved = false;
-                        FloorLamp::start(run.level, self.tick)
+                        let mut opening = FloorLamp::start(run.level, self.tick);
+                        if swap && run.level == Difficulty::Hard {
+                            // Motion and room updates travel separately. Hold the first
+                            // pair until both roles have arrived. Bound the wait for
+                            // legacy clients without pausing the room or the walkers.
+                            opening.started += 6 * TICK_HZ as u64;
+                            opening.waiting = here.iter().map(|(who, _)| *who).collect();
+                        }
+                        opening
                     } else {
-                        lamp.at(self.tick, *rows, *half)
+                        lamp.clone().advance(self.tick, *rows, *half, &here)
                     };
                     if now != *arrived || redraw || lit != *lamp {
                         changed = true;
@@ -3066,6 +3104,9 @@ impl Room {
                                 "slots":run.slots,"fell":fell,"half":half,"lamp":lamp.first,"lamp_rows":lamp.count});
                             if run.level == Difficulty::Hard {
                                 floor["lamp_started"] = Value::from(lamp.started);
+                                if !lamp.waiting.is_empty() {
+                                    floor["lamp_waiting"] = json!(lamp.waiting);
+                                }
                             }
                             floor
                         },

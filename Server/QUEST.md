@@ -183,8 +183,8 @@ end of its sweep and `state.lamp_rows` drops from 2 to 0. Hide the lamp and all
 chalk until it lights again. The safe tiles stay the same and walkers can keep
 moving. On Easy and Normal, `state.lamp` stays at −1 for the full path.
 
-Hard also sends `state.lamp_started`, the server tick when the current route
-was drawn. Use the latest movement or world tick to advance one row every
+Hard also sends `state.lamp_started`, the server tick when the sweep starts.
+Use the latest movement or world tick to advance one row every
 0.75 seconds. If both streams stall, the lamp can keep moving for up to six
 seconds. This presentation clock has no effect on gameplay or scoring. On
 the second crossing, add two seconds of darkness after the lit interval at
@@ -196,6 +196,19 @@ absent players. Slots are zero-based. Even slots walk first and odd slots walk s
 If the player's gallery position and the role for `state.half` disagree, hide
 the lamp and chalk and show the role change until both updates have arrived.
 When no guide remains, show the lit part of the path to the remaining walkers.
+
+On a Hard role swap, hold the opening two rows while the players in
+`state.lamp_waiting` confirm their new positions. The server initially sets
+`state.lamp_started` to a deadline six seconds after the swap. Once a listed
+player's position agrees with their new role, send one reliable `floor_ready`
+quest command with `begun` from the room and `swap` from this provisional
+`lamp_started`. Only the sender's own confirmation counts.
+
+When everyone still in the room is ready, the server sets `lamp_started` to
+the current tick. The full 0.75-second opening interval starts then. The
+deadline releases the lamp if a client never responds. Movement and the
+room clock continue throughout. A wrong step starts a fresh sweep immediately
+and cancels any pending confirmations.
 
 Run `dotnet run --project ci/floor-tests` from the repository root to check
 the client timing, delayed packets and both orders of role updates.
