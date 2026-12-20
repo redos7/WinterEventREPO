@@ -67,6 +67,8 @@ namespace StarlightCabaret
             L.Bind(Config);
             Active=this;NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
             patches.PatchAll(typeof(SnowPrints));
+            patches.PatchAll(typeof(LibraryGravity));
+            patches.PatchAll(typeof(StockLibraryGravity));
             if(L.Debug)patches.PatchAll(typeof(LocTextWatch));
             patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(NativePropImpacts));patches.PatchAll(typeof(FestiveStockSlots));patches.PatchAll(typeof(CabaretSocialMode));
             patches.PatchAll(typeof(CabaretPauseMenu));patches.PatchAll(typeof(CabaretUiAudio));patches.PatchAll(typeof(NativeVoicePresentation));patches.PatchAll(typeof(NativeExpressionSync));
@@ -375,7 +377,8 @@ namespace StarlightCabaret
             bool pressed=input && Input.GetKeyDown(use.Value) && Time.unscaledTime>=nextAction;
             if(pressed)nextAction=Time.unscaledTime+.35f;
             if(Places.RideSky(pc,input,pressed,use.Value,Travel,out var flightHint)){hint=flightHint;return;}
-            if(pos.y < -4f || pos.y > 11f || !hall.WalkBounds.Contains(new Vector2(pos.x,pos.z)))
+            if(!Places.InArchiveBounds(pos) &&
+               (pos.y < Places.RecoveryHeight(pos) || pos.y > 11f || !hall.WalkBounds.Contains(new Vector2(pos.x,pos.z))))
             {
                 // The quest wing stands far east of the estate, outside its walk bounds, and is reached only by the server's
                 // teleport: there the use key still throws what is in the hand (the range's snowballs could only be dropped).

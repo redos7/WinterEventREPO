@@ -1,0 +1,219 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace StarlightCabaret
+{
+    // The door shares world coordinates with the grove. Keep one small
+    // zone around this client's ears only while they occupy the library.
+    internal sealed class LibraryAcoustics : IDisposable
+    {
+        readonly struct Room
+        {
+            // Levels in millibels, delays and decay in seconds.
+            internal readonly float Level, High, Decay, Ratio, Early, Delay, Tail, Density;
+            internal Room(float level, float high, float decay, float ratio,
+                          float early, float delay, float tail, float density)
+            {
+                Level = level; High = high; Decay = decay; Ratio = ratio;
+                Early = early; Delay = delay; Tail = tail; Density = density;
+            }
+
+            internal Room Toward(Room b, float t)
+            {
+                if (t <= 0) return this;
+                if (t >= 1) return b;
+                return new Room(Mathf.Lerp(Level,b.Level,t), Mathf.Lerp(High,b.High,t),
+                    Mathf.Lerp(Decay,b.Decay,t), Mathf.Lerp(Ratio,b.Ratio,t),
+                    Mathf.Lerp(Early,b.Early,t), Mathf.Lerp(Delay,b.Delay,t),
+                    Mathf.Lerp(Tail,b.Tail,t), Mathf.Lerp(Density,b.Density,t));
+            }
+        }
+
+        static readonly Room Study   = new(-1420,-880, .72f,.61f, -810,.009f,-380,94);
+        static readonly Room Vault   = new(-1180,-440,2.12f,.84f,-1430,.027f, 140,88);
+        static readonly Room Stacks  = new(-1610,-1460,.47f,.49f, -630,.007f,-680,97);
+        static readonly Room Abyss   = new(-1280,-940,3.92f,.66f,-1920,.077f, 240,62);
+        static readonly Room Clock   = new(-1120,-270,2.36f,.96f, -760,.022f, 110,89);
+        static readonly Room Sideways= new(-1380,-740,1.02f,.71f, -990,.013f,-180,94);
+        static readonly Room Village = new(-1550,-710,1.52f,.78f,-1680,.038f, -90,76);
+        static readonly Vector3 Lip = new(0,-6.48f,6.92f);
+
+        static float Ease(float a, float b, float p) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a,b,p));
+        static Room At(Vector3 eye)
+        {
+            // The central reading circle opens into a much taller dome.
+            float centre = new Vector2(eye.x,eye.z-3.8f).magnitude;
+            var mix = Study.Toward(Vault, Mathf.Max(Ease(3,1.05f,centre), Ease(2,4,eye.y)));
+            mix = mix.Toward(Stacks, Ease(-.4f,-3.8f,eye.y));
+            var p = eye - Lip;
+            mix = mix.Toward(Abyss, Ease(-.2f,-4,p.y));
+            // The two branches are only one staircase turn apart. Use the
+            // height and cross-corridor distance to exclude adjacent flights.
+            // Keep the same room tone from the jetty to the far end of the
+            // wall, even when the listener jumps along the new up axis.
+            float side = Mathf.Max(Mathf.Abs(p.y+9.75f), Mathf.Abs(p.z+5.75f));
+            float clock = Mathf.Max(Mathf.Abs(p.y+25.5f), Mathf.Abs(p.x-4.5f));
+            mix = mix.Toward(Sideways, Ease(5.7f,11.7f,p.x)*Ease(5.7f,3.6f,side));
+            mix = mix.Toward(Clock, Ease(5.7f,11.7f,p.z)*Ease(4.8f,2.4f,clock));
+            float ring = Ease(5.8f,8.4f,Mathf.Max(Mathf.Abs(p.x),Mathf.Abs(p.z)));
+            return mix.Toward(Village, Mathf.Max(Ease(-39,-43,p.y), ring*Ease(-33,-38,p.y)));
+        }
+
+        readonly Transform frame;
+        readonly GameObject room;
+        readonly AudioReverbZone zone;
+        readonly List<Object> clips = new();
+        readonly List<Emitter> emitters = new();
+        Room current;
+        float presence, elapsed;
+
+        internal LibraryAcoustics(Transform doorFrame)
+        {
+            frame = doorFrame;
+            room = new GameObject("Moon library sounds");
+            room.SetActive(false);
+            room.transform.SetParent(frame,false);
+            var field = new GameObject("Library reflections");
+            field.transform.SetParent(room.transform,false);
+            zone = field.AddComponent<AudioReverbZone>();
+            zone.minDistance = 1;
+            zone.maxDistance = 2;
+            zone.reverbPreset = AudioReverbPreset.User;
+            zone.roomLF = -250;
+            zone.diffusion = 89;
+
+            var brass = Tone("Tide clock",110,4.8f);
+            var glass = Tone("Star glass",659.255f,2.4f);
+            var tick = EventFoley.Effect("clock",clips);
+            var paper = EventFoley.Effect("page",clips);
+            Add(tick,new Vector3(2.74f,1.41f,7.1f),.056f,4.7f,1,1);
+            Add(glass,new Vector3(0,5.9f,3.8f),.096f,8.2f,16.3f,1);
+            Add(paper,new Vector3(-4.6f,-5.25f,4.6f),.075f,6,14.7f,.94f);
+            Add(paper,Lip+new Vector3(14.9f,-10.2f,-7.5f),.08f,6.4f,11.2f,.8f);
+            Add(glass,Lip+new Vector3(0,-12,0),.084f,9,13.7f,.667f);
+            Add(brass,Lip+new Vector3(4.5f,-25.17f,16.47f),.185f,14,12,1);
+            Add(glass,Lip+new Vector3(0,-41.7f,-17.85f),.096f,8,10.2f,1.333f);
+            Add(brass,Lip+new Vector3(0,-41,11.6f),.127f,10,17.1f,1.5f);
+        }
+
+        // A softly struck bell. Two nearly coincident modes beat slowly,
+        // while the higher, inharmonic partials die away first.
+        AudioClip Tone(string name, float root, float duration)
+        {
+            const int rate = 24000;
+            var samples = Samples(root,duration,rate);
+            var clip = AudioClip.Create(name,samples.Length,1,rate,false);
+            clips.Add(clip);
+            clip.SetData(samples,0);
+            return clip;
+        }
+
+        static float[] Samples(float root, float duration, int rate)
+        {
+            var samples = new float[(int)(duration*rate)];
+            void Partial(double ratio, double level, double fall)
+            {
+                double step = Math.PI*2*root*ratio/rate;
+                double c = Math.Cos(step), s = Math.Sin(step);
+                double damping = Math.Exp(-fall/samples.Length);
+                double x = level, y = 0;
+                for (int i=0; i<samples.Length; ++i)
+                {
+                    samples[i] += (float)y;
+                    double next = (x*c-y*s)*damping;
+                    y = (y*c+x*s)*damping;
+                    x = next;
+                }
+            }
+            Partial(1,.29,4.6);
+            Partial(1+1.17/root,.17,5.8);
+            Partial(2.006,.211,6.7);
+            Partial(2.708,.083,10.3);
+            Partial(4.136,.12,16);
+            Partial(5.462,.061,42);
+            for (int i=0; i<samples.Length; ++i)
+                samples[i] *= Ease(0,rate*.008f,i)*Ease(samples.Length-1,samples.Length-rate*.23f,i);
+            return samples;
+        }
+
+        sealed class Emitter
+        {
+            internal AudioSource Sound;
+            internal Vector3 At;
+            internal float Interval, Next, RangeSquared;
+        }
+
+        void Add(AudioClip clip, Vector3 at, float gain, float reach, float repeat, float pitch)
+        {
+            var body = new GameObject(clip.name);
+            body.transform.SetParent(room.transform,false);
+            body.transform.localPosition = at;
+            var sound = body.AddMapSound(MapBus.Effects);
+            sound.clip = clip;
+            sound.spatialBlend = 1;
+            sound.reverbZoneMix = 1;
+            sound.dopplerLevel = 0;
+            sound.rolloffMode = AudioRolloffMode.Linear;
+            sound.minDistance = 1.4f;
+            sound.maxDistance = reach;
+            sound.volume = gain;
+            sound.pitch = pitch;
+            sound.priority = 190;
+            // Wait until the attack can be heard. At the outer edge of
+            // linear attenuation an entire strike could pass in silence.
+            emitters.Add(new Emitter { Sound=sound, At=at, Interval=repeat, RangeSquared=.56f*reach*reach });
+        }
+
+        internal void Tick(bool inside, Transform listener)
+        {
+            if (!room) return;
+            if (!inside || !listener)
+            {
+                if (room.activeSelf) room.SetActive(false);
+                return;
+            }
+            var ear = frame.InverseTransformPoint(listener.position);
+            var target = At(ear);
+            if (!room.activeSelf)
+            {
+                current = target;
+                presence = 0;
+            }
+            float dt = Time.unscaledDeltaTime;
+            presence = Mathf.MoveTowards(presence,1,dt*3);
+            current = current.Toward(target,1-Mathf.Exp(-4*dt));
+            zone.transform.position = listener.position;
+            zone.room = Mathf.RoundToInt(Mathf.Lerp(-5800,current.Level,presence));
+            zone.roomHF = Mathf.RoundToInt(current.High);
+            zone.decayTime = current.Decay;
+            zone.decayHFRatio = current.Ratio;
+            zone.reflections = Mathf.RoundToInt(current.Early);
+            zone.reflectionsDelay = current.Delay;
+            zone.reverb = Mathf.RoundToInt(current.Tail);
+            zone.reverbDelay = current.Delay*.55f;
+            zone.density = current.Density;
+            if (!room.activeSelf) room.SetActive(true);
+
+            elapsed += Time.deltaTime;
+            foreach (var e in emitters)
+            {
+                if (elapsed < e.Next || (ear-e.At).sqrMagnitude > e.RangeSquared) continue;
+                e.Next = elapsed + e.Interval;
+                if (!e.Sound.isPlaying) e.Sound.Play();
+            }
+        }
+
+        public void Dispose()
+        {
+            if (room)
+            {
+                room.SetActive(false);
+                Object.Destroy(room);
+            }
+            foreach (var clip in clips) if (clip) Object.Destroy(clip);
+            clips.Clear();
+        }
+    }
+}

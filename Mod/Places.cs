@@ -101,7 +101,7 @@ namespace StarlightCabaret
             catch (Exception e) { Error = e.GetType().Name + ": " + e.Message; Debug.LogWarning("[Starlight Cabaret] Places: " + Error); }
             SnowBurst.Struck += Struck;
         }
-        void OnDestroy() { UnbindFlight(); SnowBurst.Struck -= Struck; if (instance == this) instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (readingPanel) Destroy(readingPanel); }
+        void OnDestroy() { UnbindDoor(); UnbindFlight(); SnowBurst.Struck -= Struck; if (instance == this) instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (readingPanel) Destroy(readingPanel); }
 
         Material Paint(string name) => palette.TryGetValue(name, out var m) ? m : palette.TryGetValue("Oak", out m) ? m : null;
         static Vector3 V(JToken t) => new Vector3((float)t[0], (float)t[1], (float)t[2]);
@@ -122,6 +122,7 @@ namespace StarlightCabaret
             var meshes = ((JArray)doc["meshes"]).ToDictionary(m => (string)m["name"], m => (JObject)m);
             LoadPlaceArt("songbird");
             LoadPlaceArt("winterplaces");
+            BuildDoor();
             foreach (JObject place in doc["places"]) sites.Add(Make(place, meshes));
             if (mail!=null && special!=null)
             {
@@ -726,6 +727,7 @@ namespace StarlightCabaret
         void Update()
         {
             var eye = Camera.main ? Camera.main.transform : null; float t = Time.time;
+            libraryAcoustics?.Tick(inLibrary, StagePA.Ears());
             UpdateClockwork();
             Note looked = null;
             foreach (var site in sites)

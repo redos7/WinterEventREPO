@@ -254,6 +254,8 @@ namespace StarlightCabaret
             return hit && best > flat;
         }
         static Grounds Instance; Vector4 snowMask = new Vector4(-46, -70, 49, 33); Vector3[] crests;
+        // Only the square over the private stairwell changes between spaces.
+        internal MeshRenderer LibrarySnow { get; private set; }
         internal static void RegisterSnow(Collider collider, Transform root)
         {
             CabaretGround.Mark(collider, root, Materials.Type.Snow);
@@ -288,11 +290,24 @@ namespace StarlightCabaret
                 int ice = Array.FindIndex(materials, m => m && m.name == "Ice blue");
                 if (ice < 0) throw new InvalidDataException("missing snowfield");
                 var field = new ClockTower.Shape();
+                void Patch(ClockTower.Shape shape,float x,float z,float u,float v) =>
+                    shape.Quad("Ice blue",new Vector3(x,ground,z),new Vector3(x,ground,v),
+                               new Vector3(u,ground,v),new Vector3(u,ground,z));
+                var opening = MoonDoor.SnowCut;
                 foreach (var rect in estate.SnowSurface)
                 {
                     float a=(float)rect[0], b=(float)rect[1], c=(float)rect[2], d=(float)rect[3];
-                    field.Quad("Ice blue", new Vector3(a,ground,b), new Vector3(a,ground,d),
-                              new Vector3(c,ground,d), new Vector3(c,ground,b));
+                    if (a<opening.xMin && b<opening.yMin && c>opening.xMax && d>opening.yMax)
+                    {
+                        Patch(field,a,b,c,opening.yMin);
+                        Patch(field,a,opening.yMax,c,d);
+                        Patch(field,a,opening.yMin,opening.xMin,opening.yMax);
+                        Patch(field,opening.xMax,opening.yMin,c,opening.yMax);
+                        var cap = new ClockTower.Shape();
+                        Patch(cap,opening.xMin,opening.yMin,opening.xMax,opening.yMax);
+                        LibrarySnow = Show("Moon clearing snow",cap,false);
+                    }
+                    else Patch(field,a,b,c,d);
                 }
                 Show("Grounds snowfield", field, false);
                 horizon.SetTriangles(Array.Empty<int>(), ice, false);
@@ -599,13 +614,16 @@ namespace StarlightCabaret
         // ---- more of the estate's own spruces
         // Tree origins differ between the original spruces and imported cedars and birches.
         // Sink exposed roots into the local snow, leaving already buried trees in place.
+        internal static bool IsTree(Transform tree) =>
+            tree.name == "Grounds spruce" || tree.name.StartsWith("Winter spruce", StringComparison.Ordinal)
+            || tree.name.StartsWith("Frostline cedar grove", StringComparison.Ordinal)
+            || tree.name.StartsWith("Frostline birch grove", StringComparison.Ordinal);
+
         void SeatTrees()
         {
             foreach (Transform tree in transform)
             {
-                if (tree.name != "Grounds spruce" && !tree.name.StartsWith("Winter spruce", StringComparison.Ordinal)
-                    && !tree.name.StartsWith("Frostline cedar grove", StringComparison.Ordinal)
-                    && !tree.name.StartsWith("Frostline birch grove", StringComparison.Ordinal)) continue;
+                if (!IsTree(tree)) continue;
                 var renderer = tree.GetComponent<MeshRenderer>();
                 if (!renderer) continue;
                 // Match the painted cedar's trunk centre in Server/export_map.py.
