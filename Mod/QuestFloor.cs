@@ -142,7 +142,7 @@ namespace StarlightCabaret
         void Mark(JArray safe,bool guide)
         {
             bool any=guide&&safe!=null;
-            // Hard (2.25): only the rows under the gallery's lamp are chalked; it walks the rows and back (the server says where).
+            // On Hard the server keeps the lamp's row through a blackout but lights zero rows.
             for(int i=0;i<tiles.Length;i++){int row=i/cols;bool on=any&&i<safe.Count&&(int)safe[i]==1&&(lampRow<0||row>=lampRow&&row<lampRow+litRows);if(tiles[i].Chalk.enabled!=on){tiles[i].Chalk.enabled=on;tiles[i].Glow.enabled=on;}}
             if(marked!=any){marked=any;Debug.Log("[Native Cabaret] Creaking floor: "+(any?"the safe path is chalked for the gallery ("+Chalked+" panels)":"no chalk shown here"));}
         }
@@ -150,18 +150,19 @@ namespace StarlightCabaret
         /// The hard floor's lamp: one warm unshadowed spot over the lit rows, gliding from row to row.
         void Lamp(int first,int count)
         {
-            if(first<0){if(lamp&&lamp.enabled){lamp.enabled=false;lampCone.SetActive(false);}return;}
+            if(first<0||count<=0){if(lamp&&lamp.enabled){lamp.enabled=false;lampCone.SetActive(false);}return;}
+            var want=new Vector3(cols*size*.5f,3.9f,(first+count*.5f)*size);
+            // Glide between adjacent rows. On relighting or a route reset, start over the visible chalk.
+            bool snap=!lamp||!lamp.enabled||Mathf.Abs(lamp.transform.localPosition.z-want.z)>size*1.5f;
             if(!lamp)
             {
                 var go=new GameObject("Quest floor lamp");go.transform.SetParent(root,false);go.transform.localRotation=Quaternion.Euler(90,0,0);
                 lamp=go.AddComponent<Light>();lamp.type=LightType.Spot;lamp.color=new Color(1f,.83f,.55f);lamp.intensity=5.5f;lamp.range=7f;lamp.spotAngle=46f;lamp.shadows=LightShadows.None;
                 lampCone=GameObject.CreatePrimitive(PrimitiveType.Sphere);UnityEngine.Object.Destroy(lampCone.GetComponent<Collider>());lampCone.name="Quest floor lamp bulb";lampCone.transform.SetParent(go.transform,false);lampCone.transform.localScale=Vector3.one*.22f;
                 var r=lampCone.GetComponent<Renderer>();r.material.color=new Color(1f,.9f,.65f);r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-                lamp.transform.localPosition=new Vector3(cols*size*.5f,3.9f,(first+count*.5f)*size);
             }
+            lamp.transform.localPosition=snap?want:Vector3.MoveTowards(lamp.transform.localPosition,want,Time.deltaTime*size*2.5f);
             if(!lamp.enabled){lamp.enabled=true;lampCone.SetActive(true);}
-            var want=new Vector3(cols*size*.5f,3.9f,(first+count*.5f)*size);
-            lamp.transform.localPosition=Vector3.MoveTowards(lamp.transform.localPosition,want,Time.deltaTime*size*2.5f);
         }
         void Step(int tile,bool mine)
         {

@@ -466,7 +466,10 @@ namespace StarlightCabaret
                 case "deliver":return (int?)state["carriers"]>1?L.T("Несите вместе · держат ")+state["hands"]+"/"+state["carriers"]+L.T("\nОтпустите сундук на постаменте"):L.T("Отпустите сундук на постаменте");
                 case "sort":return L.T("Разложено ")+(int)state["placed"]+L.T(" из ")+(int)state["total"];
                 case "reach":return L.T("Сложите ступени из ящиков\nНажмите кнопку под потолком");
-                case "floor":return L.T("Переход ")+(1+((int?)state["half"]??0))+L.T(" · дошли ")+CountOf((int)state["arrived"],state["walkers"])+L.T("\nПосле перехода меняемся ролями");
+                case "floor":
+                    bool blackouts=Hard(run)&&(int?)state["half"]==1&&(int?)state["lamp_rows"]<=2;
+                    return L.T("Переход ")+(1+((int?)state["half"]??0))+L.T(" · дошли ")+CountOf((int)state["arrived"],state["walkers"])+
+                        (blackouts?L.T("\nНа каждом развороте лампа гаснет на 2 с"):L.T("\nПосле перехода меняемся ролями"));
                 case "boiler":{var band=state["band"]??view.Def["puzzle"]["band"];return L.T("Держим ")+(int)state["steady"]+L.T(" из ")+((int?)state["hold"]??(int?)view.Def["puzzle"]["hold"]??15)+L.T(" с")+(LevelWords(run).Length>0?L.T("\nЗелёная зона: ")+(int)(float)band[0]+"–"+(int)(float)band[1]:"")+(state["owners"]!=null?L.T("\nСвои вентили"):"")+((float?)state["coupled"]>0?L.T("\nПар уходит в соседний котёл"):"");}
                 case "memory":return L.T("Пар найдено: ")+(int)state["matched"]/2+L.T(" из ")+((int?)state["pairs"]??view.Points.Length/2);
                 case "mirrors":return (int)state["lit"]==view.Points.Length ? L.T("Луч дошёл · ")+((int?)state["plates_needed"]==1?L.T("займите одну плиту"):L.T("займите плиты вместе")):L.T("Луч прошёл ")+(int)state["lit"]+L.T(" из ")+view.Points.Length;
