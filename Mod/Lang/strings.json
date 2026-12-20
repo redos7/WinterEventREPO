@@ -1236,6 +1236,258 @@
    "ru": "Скрыться",
    "en": "Hide"
   },
+  "deskparty.03ced8cc": {
+   "ru": "Классические",
+   "en": "Classic"
+  },
+  "deskparty.0685ea6f": {
+   "ru": "Прятки и салки",
+   "en": "Hide & Seek and Tag"
+  },
+  "deskparty.1027fcbd": {
+   "ru": "Запись на игру закрыта",
+   "en": "Signups are closed"
+  },
+  "deskparty.19f9f7b0": {
+   "ru": "Наведитесь на гостя до 4 м и нажмите {0}.",
+   "en": "Aim at a guest within 4 m and press {0}."
+  },
+  "deskparty.1ad525a6": {
+   "ru": "Водящий",
+   "en": "Chaser"
+  },
+  "deskparty.1b825a77": {
+   "ru": "После записи можно изменить состав.",
+   "en": "You can edit the roster after signups open."
+  },
+  "deskparty.1cedbb0f": {
+   "ru": "Салки",
+   "en": "Tag"
+  },
+  "deskparty.1cf05573": {
+   "ru": "Выбрано {0} из {1}",
+   "en": "Selected {0} of {1}"
+  },
+  "deskparty.1e027c7b": {
+   "ru": "Пруд · 3–30 игроков",
+   "en": "Pond · 3–30 players"
+  },
+  "deskparty.2c20dd49": {
+   "ru": "Только записавшиеся",
+   "en": "Volunteers only"
+  },
+  "deskparty.2e9da41c": {
+   "ru": "Победителей · {0}",
+   "en": "Winners · {0}"
+  },
+  "deskparty.302c9839": {
+   "ru": "Во льду · {0}",
+   "en": "Frozen · {0}"
+  },
+  "deskparty.328a9ead": {
+   "ru": "Время раунда × 3",
+   "en": "Round time × 3"
+  },
+  "deskparty.346ec266": {
+   "ru": "Свободные гости · {0}",
+   "en": "Available guests · {0}"
+  },
+  "deskparty.3a27eb4b": {
+   "ru": "Каждому победителю +5 очков",
+   "en": "+5 points for each winner"
+  },
+  "deskparty.4b97b562": {
+   "ru": "Во льду",
+   "en": "Frozen"
+  },
+  "deskparty.4bf98032": {
+   "ru": "Для игры нужно быть на ногах в усадьбе",
+   "en": "Players must be on foot in the estate"
+  },
+  "deskparty.4ef7c0b8": {
+   "ru": "Коснитесь игрока, чтобы передать звезду.",
+   "en": "Touch another player to pass the star."
+  },
+  "deskparty.5419752b": {
+   "ru": "Проверьте число участников и свободные места",
+   "en": "Check the player count and open slots"
+  },
+  "deskparty.54fe8b24": {
+   "ru": "Участники · {0}",
+   "en": "Players · {0}"
+  },
+  "deskparty.55a56648": {
+   "ru": "Выберите игру",
+   "en": "Choose a game"
+  },
+  "deskparty.56e17e02": {
+   "ru": "Сначала завершите прятки или салки",
+   "en": "Finish Hide & Seek or Tag first"
+  },
+  "deskparty.5805acda": {
+   "ru": "Прятки",
+   "en": "Hide & Seek"
+  },
+  "deskparty.5ae69fc8": {
+   "ru": "Пруд · 3–16 игроков",
+   "en": "Pond · 3–16 players"
+  },
+  "deskparty.5bd5febb": {
+   "ru": "Первые 30 секунд на укрытие",
+   "en": "30 seconds to hide at the start"
+  },
+  "deskparty.5dd6459f": {
+   "ru": "Выбрать всех",
+   "en": "Select all"
+  },
+  "deskparty.639d15f8": {
+   "ru": "Только гости пешком вне поезда и квест-комнат.",
+   "en": "Only guests on foot, outside trains and quest rooms."
+  },
+  "deskparty.6547ea04": {
+   "ru": "Нет свободных гостей",
+   "en": "No guests available"
+  },
+  "deskparty.6949be70": {
+   "ru": "Сначала завершите поиск предметов",
+   "en": "Finish the scavenger hunt first"
+  },
+  "deskparty.70074539": {
+   "ru": "Прячется",
+   "en": "Hiding"
+  },
+  "deskparty.70451e76": {
+   "ru": "Открыть запись",
+   "en": "Open signups"
+  },
+  "deskparty.721e4a5c": {
+   "ru": "Очки попадут на табло вечера.",
+   "en": "Points go on the evening scoreboard."
+  },
+  "deskparty.76e2d1b2": {
+   "ru": "Идёт поиск",
+   "en": "Seeking"
+  },
+  "deskparty.80205b5f": {
+   "ru": "У кого звезда в конце, тот проиграл.",
+   "en": "Whoever ends with the star loses."
+  },
+  "deskparty.8165ed04": {
+   "ru": "Гости записываются клавишей P",
+   "en": "Guests press P to sign up"
+  },
+  "deskparty.88e74d21": {
+   "ru": "Раунд {0} из 3",
+   "en": "Round {0} of 3"
+  },
+  "deskparty.8f038fd9": {
+   "ru": "Коснитесь товарища, чтобы отогреть его.",
+   "en": "Touch a teammate to thaw them."
+  },
+  "deskparty.8ffda4d6": {
+   "ru": "Запись открыта",
+   "en": "Signups open"
+  },
+  "deskparty.928c66ae": {
+   "ru": "Убегает",
+   "en": "Running"
+  },
+  "deskparty.93728247": {
+   "ru": "Игры недоступны на этом сервере",
+   "en": "Games are unavailable on this server"
+  },
+  "deskparty.95029898": {
+   "ru": "Игры",
+   "en": "Games"
+  },
+  "deskparty.9b9e48a9": {
+   "ru": "{0} · итоги",
+   "en": "{0} · results"
+  },
+  "deskparty.9db1056a": {
+   "ru": "В игре",
+   "en": "Playing"
+  },
+  "deskparty.acd31d1b": {
+   "ru": "Гости прячутся",
+   "en": "Guests are hiding"
+  },
+  "deskparty.ad51b74d": {
+   "ru": "За раунд без звезды на финише +2 очка",
+   "en": "+2 points per round ending without the star"
+  },
+  "deskparty.b4674a52": {
+   "ru": "Звезда в конце раунда у {0}",
+   "en": "Last round ended with the star on {0}"
+  },
+  "deskparty.b6c96cf0": {
+   "ru": "Нажмите имя, чтобы изменить состав.",
+   "en": "Click a name to edit the roster."
+  },
+  "deskparty.bae88fdb": {
+   "ru": "Осталось найти · {0}",
+   "en": "Left to find · {0}"
+  },
+  "deskparty.bb245b43": {
+   "ru": "Пойманные тоже начинают искать.",
+   "en": "Caught players become seekers."
+  },
+  "deskparty.bc591ea0": {
+   "ru": "Идут заморозки",
+   "en": "Freeze Tag in progress"
+  },
+  "deskparty.bd688b0a": {
+   "ru": "Сейчас нельзя ловить этого игрока",
+   "en": "You cannot catch this player right now"
+  },
+  "deskparty.be3b71b4": {
+   "ru": "Водящий замораживает касанием.",
+   "en": "Chasers freeze players on contact."
+  },
+  "deskparty.c35bc939": {
+   "ru": "Время игры",
+   "en": "Game time"
+  },
+  "deskparty.cec72010": {
+   "ru": "Оставьте не больше {0} игроков",
+   "en": "Select at most {0} players"
+  },
+  "deskparty.d344684f": {
+   "ru": "Проверьте длительность раунда",
+   "en": "Check the round duration"
+  },
+  "deskparty.d61ce9f3": {
+   "ru": "Подойдите ближе и посмотрите на игрока",
+   "en": "Move closer and look at the player"
+  },
+  "deskparty.e01c452f": {
+   "ru": "Победа",
+   "en": "Victory"
+  },
+  "deskparty.e695ed28": {
+   "ru": "Заморозки",
+   "en": "Freeze Tag"
+  },
+  "deskparty.e6c8ed0c": {
+   "ru": "закрыть запись или остановить игру",
+   "en": "close signups or stop the game"
+  },
+  "deskparty.ed096b93": {
+   "ru": "Нужно хотя бы три игрока",
+   "en": "At least three players needed"
+  },
+  "deskparty.fd7ebb93": {
+   "ru": "Поиск недоступен во время игры",
+   "en": "Hunt unavailable during the game"
+  },
+  "deskparty.ff88184c": {
+   "ru": "Вне игры",
+   "en": "Sitting out"
+  },
+  "deskparty.ffc6bdbd": {
+   "ru": "Усадьба · 3–30 игроков",
+   "en": "Estate · 3–30 players"
+  },
   "deskpeople.10c37c5e": {
    "ru": "У ролей нет команды: роль даёт хозяин сервера",
    "en": "Roles have no team: the server owner gives roles"
@@ -4515,6 +4767,146 @@
   "parlours.e8f5f5fd": {
    "ru": "Зажечь созвездие оленя",
    "en": "Light the Stag constellation"
+  },
+  "partygame.03841913": {
+   "ru": "Все игроки заморожены",
+   "en": "All runners are frozen"
+  },
+  "partygame.10774c48": {
+   "ru": "Коснитесь всех, чтобы заморозить их",
+   "en": "Touch every runner to freeze them"
+  },
+  "partygame.12ae9765": {
+   "ru": "Звезда в конце матча у {0}",
+   "en": "{0} finished with the star"
+  },
+  "partygame.1f076635": {
+   "ru": " · Заморожено {0}/{1}",
+   "en": " · Frozen {0}/{1}"
+  },
+  "partygame.200569b3": {
+   "ru": "Победа!",
+   "en": "Victory!"
+  },
+  "partygame.21762df6": {
+   "ru": "+2 очка · Звезда осталась у {0}",
+   "en": "+2 points · {0} finished with the star"
+  },
+  "partygame.2413fa21": {
+   "ru": " · Осталось найти {0}",
+   "en": " · Left to find {0}"
+  },
+  "partygame.272093e5": {
+   "ru": "У вас защита",
+   "en": "You're protected"
+  },
+  "partygame.2adb3128": {
+   "ru": "Искатели нашли всех",
+   "en": "The seekers found everyone"
+  },
+  "partygame.2d719ab0": {
+   "ru": "Вы заморожены",
+   "en": "You're frozen"
+  },
+  "partygame.361f54c8": {
+   "ru": "Игра окончена",
+   "en": "Game over"
+  },
+  "partygame.3e75546b": {
+   "ru": "Прячьтесь!",
+   "en": "Hide!"
+  },
+  "partygame.4dcc58ac": {
+   "ru": "Не дайте водящему передать вам звезду",
+   "en": "Dodge the player with the star"
+  },
+  "partygame.6b2562d1": {
+   "ru": "Вас разморозит касание товарища",
+   "en": "A teammate can touch you to thaw you"
+  },
+  "partygame.6e04af16": {
+   "ru": "Укройтесь в усадьбе до начала поиска",
+   "en": "Find a hiding spot on the estate"
+  },
+  "partygame.71382329": {
+   "ru": "Оставайтесь внутри огней у пруда",
+   "en": "Stay inside the lights around the pond"
+  },
+  "partygame.7aabedea": {
+   "ru": "Вас выдаёт звон колокольчиков!",
+   "en": "Your bells are giving you away!"
+  },
+  "partygame.8080ba2d": {
+   "ru": "Остались незамеченными · {0}",
+   "en": "Still hidden · {0}"
+  },
+  "partygame.9cf18a21": {
+   "ru": "Следы на снегу могут вас выдать",
+   "en": "Watch your tracks in the snow"
+  },
+  "partygame.9dfbd7c1": {
+   "ru": "Вы проиграли раунд. Приготовьтесь!",
+   "en": "You lost the round. Get ready!"
+  },
+  "partygame.abe959e0": {
+   "ru": "Коснитесь игрока, чтобы передать звезду",
+   "en": "Touch a player to pass the star"
+  },
+  "partygame.b247847a": {
+   "ru": "Подождите, пока все спрячутся",
+   "en": "Wait for everyone to hide"
+  },
+  "partygame.b559c4f2": {
+   "ru": "Открыта запись",
+   "en": "Signups open"
+  },
+  "partygame.c4c3b835": {
+   "ru": "Наведите прицел на игрока в пределах 4 м",
+   "en": "Aim at a player within 4 m"
+  },
+  "partygame.c5035009": {
+   "ru": "Убегайте!",
+   "en": "Run!"
+  },
+  "partygame.ca8e10c6": {
+   "ru": "Касайтесь замороженных, чтобы спасти их",
+   "en": "Touch frozen teammates to thaw them"
+  },
+  "partygame.d19b6f66": {
+   "ru": "[P] Отказаться от участия",
+   "en": "[P] Withdraw"
+  },
+  "partygame.d2293100": {
+   "ru": "Вы водите",
+   "en": "You're It"
+  },
+  "partygame.d6ee2a7a": {
+   "ru": "Вас ещё не нашли",
+   "en": "You're still hidden"
+  },
+  "partygame.d76d9223": {
+   "ru": "Вы записаны",
+   "en": "You're signed up"
+  },
+  "partygame.d955bd11": {
+   "ru": "[{0}] Поймать в пределах 4 м",
+   "en": "[{0}] Catch a hider within 4 m"
+  },
+  "partygame.d9c95692": {
+   "ru": "Побеждают убегающие",
+   "en": "The runners win"
+  },
+  "partygame.e25fe9bd": {
+   "ru": "Вы ищете",
+   "en": "You're seeking"
+  },
+  "partygame.e97a5bc7": {
+   "ru": " · Раунд {0}/3",
+   "en": " · Round {0}/3"
+  },
+  "partygame.f93d38a8": {
+   "ru": "[P] Присоединиться к игре",
+   "en": "[P] Join the game"
   },
   "photobooth.1a9b9729": {
    "ru": "{0}   Фотобудка • Сделать снимок",

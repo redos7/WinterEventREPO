@@ -19,7 +19,7 @@ namespace StarlightCabaret
             historyBack=kit.Button(root,L.T("← К очкам"),()=>Show(Section.Scores),.44f);
             historyOlder=kit.Button(root,L.T("Загрузить старые"),()=>ScoreLedger.Older(historyName),.44f);
             float x=14;
-            foreach(var (kind,label) in new[]{("",L.T("Все")),("quest",L.T("Комнаты")),("hunt",L.T("Находки")),("karaoke",L.T("Караоке")),("host",L.T("Ведущий")),("reset",L.T("Сбросы"))})
+            foreach(var (kind,label) in new[]{("",L.T("Все")),("quest",L.T("Комнаты")),("hunt",L.T("Находки")),("party",L.T("Игры")),("karaoke",L.T("Караоке")),("host",L.T("Ведущий")),("reset",L.T("Сбросы"))})
             {
                 string k=kind;var b=kit.Button(root,label,()=>{historyKind=k;RefreshHistory(true);},.44f);x+=kit.Place(b,x,Main+26)+12;historyKinds.Add((k,b));
             }
