@@ -425,6 +425,25 @@ fn creaking_floor_sends_back_a_walker_going_round_the_grid() {
     }
 }
 
+/// Find the cheapest crossing between any first and last row tiles. Moving up or down a row
+/// costs nothing, so overlapping segments and shortcuts through earlier rows count too.
+fn floor_sidestep_count(safe: &[Value], cols: usize) -> usize {
+    use std::{cmp::Reverse, collections::BinaryHeap};
+    let mut seen = vec![false; safe.len()];
+    let mut pending: BinaryHeap<_> = (0..cols).filter(|c| safe[*c] == 1).map(|c| Reverse((0, c))).collect();
+    while let Some(Reverse((steps, i))) = pending.pop() {
+        if seen[i] { continue; }
+        seen[i] = true;
+        if i + cols >= safe.len() { return steps; }
+        for j in [i.checked_sub(cols), Some(i + cols), (i % cols > 0).then(|| i - 1), (i % cols + 1 < cols).then_some(i + 1)].into_iter().flatten() {
+            if safe[j] == 1 && !seen[j] {
+                pending.push(Reverse((steps + usize::from(i % cols != j % cols), j)));
+            }
+        }
+    }
+    panic!("disconnected floor: {safe:?}");
+}
+
 #[test]
 fn creaking_floor_repeated_mistakes_reset_both_walkers_without_charging_guide() {
     let mut g = Game::new(4);
@@ -454,16 +473,8 @@ fn creaking_floor_repeated_mistakes_reset_both_walkers_without_charging_guide() 
         assert_eq!(room["state"]["arrived"], 0);
         let next = room["state"]["safe"].as_array().unwrap();
         assert_ne!(next, &safe);
-        let mut reached = vec![false; cols * rows];
-        let mut pending: Vec<usize> = (0..cols).filter(|c| next[*c] == 1).collect();
-        while let Some(i) = pending.pop() {
-            if reached[i] { continue; }
-            reached[i] = true;
-            for j in [i.checked_sub(cols), (i + cols < cols * rows).then_some(i + cols), (i % cols > 0).then(|| i - 1), (i % cols + 1 < cols).then_some(i + 1)].into_iter().flatten() {
-                if next[j] == 1 && !reached[j] { pending.push(j); }
-            }
-        }
-        assert!(((rows - 1) * cols..rows * cols).any(|i| reached[i]), "redrawn path disconnected");
+        assert_eq!(next.len(), cols * rows);
+        floor_sidestep_count(next, cols);
         assert!(g.result("floor").is_none());
     }
     play_floor_actor(&mut g, 3);
@@ -1267,8 +1278,16 @@ fn play_floor_actor(g: &mut Game, actor: i32) {
             assert!(g.walk(actor, x, z));
         }
     }
-    let (x, _) = centre(col, 0);
-    g.walk(actor, x, (p3(&puzzle["goal"]["min"])[2] + p3(&puzzle["goal"]["max"])[2]) / 2.);
+    // Stop when swapped. The old goal is unreachable from the gallery, and walking into its
+    // glass until walk() times out would miss the start of the second crossing's lamp sweep.
+    // Approach just inside the finish strip. The bench blocks its centre in the middle columns.
+    let goal = p3(&puzzle["goal"]["min"])[2] + 0.25;
+    for _ in 0..red_native_world::ticks(3.) {
+        let [_, y, z] = g.at(actor);
+        if y > 2.5 || z >= goal - 0.15 { return; }
+        g.drive(actor, Input { direction: [0., (goal - z).min(1.)], ..Default::default() });
+    }
+    panic!("walker {actor} could not reach the goal: {:?}", g.at(actor));
 }
 /// Every drawer in play is looked into two at a time, then the pairs not found by luck are opened.
 fn play_memory(g: &mut Game) {
@@ -1746,8 +1765,12 @@ fn hard_is_harder_and_easy_easier_room_by_room() {
     let mut route = Vec::new();
     for level in LEVELS {
         let mut g = at_level(2, level, "floor");
-        path.push(mean(&draws(&mut g, "floor", 24, |r| r["state"]["safe"].as_array().unwrap().iter().filter(|s| **s == 1).count() as f32)));
-        // Hard is harder by the gallery's lamp (2.25), not by a longer way.
+        let cols = g.def("floor")["puzzle"]["cols"].as_u64().unwrap() as usize;
+        path.push(mean(&draws(&mut g, "floor", 24, |r| {
+            let steps = floor_sidestep_count(r["state"]["safe"].as_array().unwrap(), cols);
+            if level == Difficulty::Hard { assert!(steps >= 6, "a shortcut needs only {steps} sidesteps"); }
+            steps as f32
+        })));
         assert_eq!(g.room("floor")["state"]["lamp"].as_i64().unwrap() >= 0, level == Difficulty::Hard, "the lamp is hard's");
         let mut g = at_level(1, level, "greenhouse");
         let straight = draws(&mut g, "greenhouse", 24, |r| (r["state"]["enter"] == r["state"]["leave"]) as u8 as f32);
@@ -1757,7 +1780,7 @@ fn hard_is_harder_and_easy_easier_room_by_room() {
         route.push(mean(&draws(&mut g, "greenhouse", 24, |r| pipe_route(&r["state"], 6, 4) as f32)));
     }
     eprintln!("floor path {path:?}, pipe way through {route:?}");
-    assert!(path[0] < path[1] && path[0] < path[2], "a longer way over the floor than on easy: {path:?}");
+    assert!(path[0] < path[1] && path[1] < path[2], "more sideways moves over the floor: {path:?}");
     assert!(route[0] < route[1] && route[1] <= route[2], "a longer way for the water: {route:?}");
 }
 
@@ -3586,27 +3609,65 @@ fn an_evening_saved_before_2_25_loads_with_its_clock() {
 
 #[test]
 fn the_hard_floor_shows_the_gallery_only_the_rows_under_its_lamp() {
-    let mut g = at_level(2, Difficulty::Hard, "floor");
-    let rows = g.def("floor")["puzzle"]["rows"].as_i64().unwrap();
-    let (mut seen, mut last, mut moves) = (Vec::new(), -1, 0);
-    for _ in 0..th(30 * 20) {
+    for level in [Difficulty::Easy, Difficulty::Normal] {
+        let mut g = at_level(2, level, "floor");
+        assert_eq!(state_of(&g, "floor")["lamp"], -1, "the entire path is chalked");
+        play_floor_actor(&mut g, 1);
         let state = state_of(&g, "floor");
-        let lamp = state["lamp"].as_i64().unwrap();
-        assert_eq!(state["lamp_rows"], 3);
-        assert!((0..=rows - 3).contains(&lamp), "the lamp stays over the grid: {lamp}");
-        if lamp != last {
-            assert!(last < 0 || (lamp - last).abs() == 1, "it moves a row at a time");
-            moves += 1;
-            last = lamp;
-        }
-        seen.push(lamp);
-        g.wait(1);
+        assert_eq!(state["half"], 1);
+        assert_eq!(state["lamp"], -1, "the entire path stays chalked after swapping");
     }
-    assert!(seen.contains(&0) && seen.contains(&(rows - 3)), "it walks from the start to the goal");
-    assert!(moves >= 18, "and back, about a row a second: {moves}");
-    // Easy and normal chalk the whole path.
-    let g = at_level(2, Difficulty::Normal, "floor");
-    assert_eq!(state_of(&g, "floor")["lamp"], -1);
+
+    // Consume one complete window. At 50 Hz a 0.75 s step lasts 37 or 38 ticks.
+    fn window(g: &mut Game, row: usize, width: usize) {
+        let (min, max) = if width == 0 { (2 * HZ, 2 * HZ) } else { (3 * HZ / 4, (3 * HZ + 3) / 4) };
+        for tick in 0..=max {
+            let s = state_of(g, "floor");
+            if s["lamp"] != row || s["lamp_rows"] != width {
+                assert!(tick >= min, "expected lamp at {row} lighting {width} rows, changed at tick {tick}: {s}");
+                return;
+            }
+            g.r.step();
+        }
+        panic!("lamp at {row} lighting {width} rows lasted longer than {max} ticks");
+    }
+
+    let mut g = at_level(2, Difficulty::Hard, "floor");
+    let puzzle = g.def("floor")["puzzle"].clone();
+    let (origin, tile) = (p3(&puzzle["origin"]), puzzle["tile"].as_f64().unwrap() as f32);
+    let cols = puzzle["cols"].as_u64().unwrap() as usize;
+    let last = puzzle["rows"].as_u64().unwrap() as usize - 2;
+    assert_eq!(g.room("floor")["limit"], 315);
+    for (half, minimum) in [6, 8].into_iter().enumerate() {
+        let actor = half as i32 + 1;
+        let state = state_of(&g, "floor");
+        assert_eq!(state["half"], half);
+        if half == 1 { assert_eq!(state["lamp"], 0, "the role swap restarts the lamp"); }
+        assert_eq!(state["lamp_rows"], 2);
+        let safe = state["safe"].as_array().unwrap();
+        assert!(floor_sidestep_count(safe, cols) >= minimum);
+
+        // A wrong step redraws a route for this crossing and starts a fresh sweep.
+        let bad = (0..cols).find(|c| safe[*c] == 0).unwrap();
+        let x = origin[0] + (bad as f32 + 0.5) * tile;
+        assert!(g.walk(actor, g.at(actor)[0], origin[2] - 0.7) && g.walk(actor, x, origin[2] - 0.7));
+        assert!(g.walk_into_trouble(actor, x, origin[2] + tile * 0.5, "floor"));
+        let retry = g.room("floor");
+        assert_eq!(retry["penalty"], (half + 1) * 10);
+        assert_eq!(retry["state"]["half"], half);
+        let next = retry["state"]["safe"].as_array().unwrap();
+        assert_ne!(next, safe);
+        assert!(floor_sidestep_count(next, cols) >= minimum);
+
+        // Both endpoints get their full lit interval before the second crossing goes dark.
+        for row in 0..=last { window(&mut g, row, 2); }
+        if half == 1 { window(&mut g, last, 0); }
+        for row in (0..last).rev() { window(&mut g, row, 2); }
+        if half == 1 { window(&mut g, 0, 0); }
+        window(&mut g, 1, 2);
+        play_floor_actor(&mut g, actor);
+    }
+    assert_eq!(solved(&mut g, "floor", Difficulty::Hard)["mistakes"], 2);
 }
 
 /// Land a ball in `target` as `actor` (from behind the line, `reach` the calibrating throw's length); the state
