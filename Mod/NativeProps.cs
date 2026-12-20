@@ -27,6 +27,12 @@ namespace StarlightCabaret
             internal Vector3 Velocity,Spin,Raw;internal bool Falling,HandInterval;internal float Span;
             // Drawn: the base pose (Remote, or the Hand's own) plus what is left of the last correction, fading.
             internal Vector3 Offset,Shown;internal Quaternion Twist=Quaternion.identity,ShownRotation=Quaternion.identity;
+            // Even repeated identical server poses can accumulate roundoff in
+            // this product. A near-identity twist skips the smoothing step.
+            internal void CorrectTurn(Quaternion before, Quaternion after)
+            {
+                Twist=(Twist*before*Quaternion.Inverse(after)).normalized;
+            }
             internal int Index;internal bool Festive;internal string Kind,Type;internal Vector3 Size;internal float Mass;internal Renderer Plain;internal bool Modelled;internal Transform Tag;
             // A pin it turns on (Server/src/hinge.rs; the lodge's door, a hung lantern): its prediction keeps to it as the server does.
             internal Hinge Pin;
@@ -301,9 +307,9 @@ namespace StarlightCabaret
             item.Velocity=velocity;item.Spin=spin;item.Falling=falling;item.Span=span;item.Raw=raw;
             if(hand.Index==index){hand.Sample(this,new Motion(tick,position,rotation,raw,spin,holder,holders,asleep,infer),jump);return;}
             if(jump||!shown){item.Offset=Vector3.zero;item.Twist=Quaternion.identity;return;}
-            if(stopped){item.Offset=item.Shown-position;item.Twist=item.ShownRotation*Quaternion.Inverse(rotation);return;}
+            if(stopped){item.Offset=item.Shown-position;item.Twist=(item.ShownRotation*Quaternion.Inverse(rotation)).normalized;return;}
             Remote(item,out var nowAt,out var nowTurned);
-            item.Offset+=wasAt-nowAt;item.Twist=item.Twist*wasTurned*Quaternion.Inverse(nowTurned);
+            item.Offset+=wasAt-nowAt;item.CorrectTurn(wasTurned,nowTurned);
         }
         /// Event188 NP01: moving props between full snapshots.
         internal static void Observe(byte[] frame,ulong epoch)
@@ -475,7 +481,7 @@ namespace StarlightCabaret
                 float fade=item.Asleep&&(hand.Index<0||items[hand.Index]!=item)?restFade:movingFade;
                 if(item.Offset!=Vector3.zero){item.Offset*=fade;if(item.Offset.sqrMagnitude<1e-8f)item.Offset=Vector3.zero;}
                 if(item.Twist!=Quaternion.identity){item.Twist=Quaternion.Slerp(Quaternion.identity,item.Twist,fade);if(Quaternion.Angle(item.Twist,Quaternion.identity)<.01f)item.Twist=Quaternion.identity;}
-                position+=item.Offset;rotation=item.Twist*rotation;
+                position+=item.Offset;rotation=(item.Twist*rotation).normalized;
                 if(position==item.Shown&&rotation==item.ShownRotation)continue;
                 item.Shown=position;item.ShownRotation=rotation;
                 if(item.Root.activeSelf)item.Root.transform.SetPositionAndRotation(position,rotation);
@@ -561,8 +567,8 @@ namespace StarlightCabaret
                 }
                 if(item.Placed&&!item.Root.activeSelf)
                 {
-                    Base(item,out var position,out var rotation);item.Shown=position;item.ShownRotation=rotation;
-                    item.Root.transform.SetPositionAndRotation(position,rotation);item.Root.SetActive(true);
+                    Base(item,out var position,out var rotation);item.Shown=position;item.ShownRotation=rotation.normalized;
+                    item.Root.transform.SetPositionAndRotation(position,item.ShownRotation);item.Root.SetActive(true);
                     // PhysGrabObject.Awake enables interpolation. Present already draws the pose each frame.
                     item.Body.interpolation=RigidbodyInterpolation.None;
                 }
@@ -823,7 +829,7 @@ namespace StarlightCabaret
                 // A thing the server has put somewhere else altogether (the host putting the props back) is simply there,
                 // as others' props are (Accept): faded over a quarter second it would streak across the room.
                 if((was-at).sqrMagnitude>4){it.Offset=Vector3.zero;it.Twist=Quaternion.identity;return;}
-                it.Offset+=was-at;it.Twist=it.Twist*wasTurned*Quaternion.Inverse(turned);
+                it.Offset+=was-at;it.CorrectTurn(wasTurned,turned);
             }
             static Vector3 Eye(){var grabber=PhysGrabber.instance;var view=grabber&&grabber.playerAvatar&&grabber.playerAvatar.localCamera?grabber.playerAvatar.localCamera.GetOverrideTransform():null;return view?view.position:Camera.main?Camera.main.transform.position:Vector3.zero;}
             static readonly Collider[] near=new Collider[32];
@@ -1127,7 +1133,7 @@ namespace StarlightCabaret
                 if(k-2>=first){var last=steps[(k-2)%steps.Length];before=last.P;beforeTurn=last.Q;}else{before=state.P;beforeTurn=state.Q;}
                 p=state.P;q=state.Q;v=state.V;w=state.W;force=state.F;torque=state.T;
                 Pose(out var now,out var nowTurned);
-                it.Offset+=was-now;it.Twist=it.Twist*wasTurned*Quaternion.Inverse(nowTurned);
+                it.Offset+=was-now;it.CorrectTurn(wasTurned,nowTurned);
             }
         }
         static Vector3 Extent(string type,Vector3 scale)=>type=="sphere"?Vector3.one*(scale.x/2):type=="cylinder"?new Vector3(scale.x/2,scale.y,scale.z/2):type=="capsule"?new Vector3(scale.x/2,scale.y,scale.z/2):scale/2;

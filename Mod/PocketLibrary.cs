@@ -351,7 +351,7 @@ namespace StarlightCabaret
         // outside guests on the approach remain visible through the exit.
         void DoorGuests(bool direct, bool window)
         {
-            var guests = NativeCabaretClient.DoorGuests;
+            var guests = NativeCabaretClient.Guests;
             if (guests == null) return;
             foreach (var pair in guests)
             {
