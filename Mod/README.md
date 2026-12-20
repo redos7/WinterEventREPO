@@ -2,6 +2,24 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.2 · Прятки и салки
+
+Ведущий открывает **Esc → Ведущий → Очки → Прятки и салки**, выбирает игру и время, затем нажимает **Открыть запись**. Гости записываются клавишей **P**. До старта ведущий может изменить состав.
+
+- **Прятки** для 3–30 игроков. Есть 30 секунд, чтобы спрятаться. Искатель наводит прицел на игрока в пределах четырёх метров и нажимает клавишу взаимодействия. Пойманный тоже ищет. За 30 секунд до конца прислушайтесь к колокольчикам.
+- **Салки → Классические** для 3–16 игроков. Передавайте красную звезду касанием. У кого она на последней секунде, тот проиграл раунд. За каждый из трёх раундов без звезды на финише вы получаете 2 очка.
+- **Салки → Заморозки** для 3–30 игроков. Коснитесь замороженного товарища, чтобы освободить его. Если до конца продержится хотя бы один беглец, победит вся команда.
+
+Обе игры в салки проходят у замёрзшего пруда. В прятках и заморозках каждый победитель получает 5 очков. Обновите мод и сервер вместе.
+
+### English
+
+Choose **Host → Points → Hide & Seek and Tag**, select the game and timer, then open signups. Guests press **P** to join. The host can adjust the roster before starting.
+
+Hide & Seek gives players 30 seconds to hide. Aim within four metres and press the interaction key to recruit a hider as a seeker. Listen for bells in the final 30 seconds. In Classic Tag, pass the red star by touch. In Freeze Tag, free teammates by touching them. One free runner at the bell wins for the whole team.
+
+Both Tag games use the frozen pond. Winners earn 5 points each in Hide & Seek and Freeze Tag. Classic awards 2 points per round to everyone without the star. Update the mod and server together.
+
 ## 2.34.1 · Ткацкая при задержках сети
 
 Стрелка учитывает задержку соединения и больше не отскакивает назад при запоздавшем обновлении. Если нажатие пришло после смены прохода, оно не испортит новую попытку и не подберёт предмет в зале. Обновите клиент и сервер до 2.34.1 одновременно. Карта осталась прежней.
