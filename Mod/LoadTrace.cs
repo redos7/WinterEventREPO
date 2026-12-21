@@ -106,7 +106,7 @@ namespace StarlightCabaret
             gcAtFrame = gc;
             frames.Add((now - begunMs, ms, marks));
             var generator = LevelGenerator.Instance;
-            if (generatedMs < 0 && (builtMs >= 0 || vanilla) && generator && generator.Generated && (vanilla ? why == "vanilla" && SafeRunIsLevel() : CabaretLevel.Selected)) { generatedMs = now; Phase("generated"); }
+            if (generatedMs < 0 && (builtMs >= 0 || vanilla) && generator && generator.Generated && (vanilla ? why == "vanilla" && generator != menuGenerator && !SafeMainMenu() : CabaretLevel.Selected)) { generatedMs = now; Phase("generated"); }
             if (generatedMs >= 0 && hallMs < 0)
             {
                 // In the hall: the loading screen is gone (or its level animation is over) and the player is spawned.
@@ -152,12 +152,15 @@ namespace StarlightCabaret
             if (flag >= 0 && flag + 1 < args.Length) vanillaResult = args[flag + 1];
             // (SemiFunc.IsMainMenu throws until the RunManager exists: a throw here means «not yet»)
             while (!AtMainMenu()) yield return null;
+            menuGenerator = LevelGenerator.Instance;
             Begin("vanilla");
             SemiFunc.MainMenuSetSingleplayer();
             MenuManager.instance.PageCloseAll();
             SemiFunc.MenuActionSingleplayerGame();
         }
-        static bool SafeRunIsLevel() { try { return SemiFunc.RunIsLevel(); } catch (Exception) { return false; } }
+        // (the main menu is a generated level too: the stock one has arrived when another generator has finished)
+        static LevelGenerator menuGenerator;
+        static bool SafeMainMenu() { try { return SemiFunc.IsMainMenu(); } catch (Exception) { return true; } }
         static bool AtMainMenu()
         {
             try { return RunManager.instance && SemiFunc.IsMainMenu() && FindObjectOfType<MenuPageMain>() && Time.realtimeSinceStartup > 2; }
@@ -166,7 +169,8 @@ namespace StarlightCabaret
         static void VanillaDone(double max, int over33, int over50, int over100, double total)
         {
             vanilla = false;
-            Debug.Log("NATIVE VIEW PASS vanilla level load traced");
+            string level = "?"; try { level = RunManager.instance.levelCurrent.name; } catch (Exception) { }
+            Debug.Log("NATIVE VIEW PASS vanilla level load traced (" + level + ")");
             try
             {
                 if (vanillaResult != null)
