@@ -81,7 +81,7 @@ namespace StarlightCabaret
             }
         }
 
-        internal void Burn(ParticleSystem rays,ParticleSystem branches,ParticleSystem core,BurnState s,Vector3 tip,float burn)
+        internal void Burn(ParticleSystem rays,ParticleSystem branches,ParticleSystem core,BurnState s,Vector3 tip,float burn,float density=1)
         {
             core.transform.position=tip;
             float dt=Time.deltaTime,step=Mathf.Min(dt,.10f);
@@ -108,7 +108,7 @@ namespace StarlightCabaret
             float fuel=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.988f,.89f,burn));
             float ignition=1-Mathf.SmoothStep(0,1,Mathf.Clamp01(burn/.047f));
             float pulse=.81f+.19f*Mathf.Sin(burn*167+s.Phase)*Mathf.Cos(burn*93-s.Phase);
-            s.Rays+=step*(157+62*ignition)*pulse*fuel;
+            s.Rays+=step*(157+62*ignition)*pulse*fuel*density;
             if(!s.HasTip&&burn<.022f)s.Rays+=6; // only the guests who saw the ignition
             int count=(int)s.Rays;s.Rays-=count;
             var delta=tip-s.LastTip;

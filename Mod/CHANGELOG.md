@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.28
+
+- Sparklers for everyone: a whole room can hold lit sparklers at once (checked with 32 guests). Each guest still has one lit at a time; the next lights as soon as theirs burns out or is put out (key 7), with no extra wait, and it never holds back poppers or confetti. Once the stall's few sparklers on the counter are gone it sells more straight into the bag at the same price, without end; light one at a fire, a candle or a friend's burning sparkler. Past twelve burning at once each throws fewer sparks so the frame rate holds.
+- Бенгальские огни для всех: зажечь их может весь зал сразу (проверено на 32 гостях). У каждого по-прежнему горит один; следующий зажигается сразу, как догорит или погашен (клавиша 7), без лишнего ожидания, и хлопушки с конфетти он не задерживает. Когда на прилавке кончаются огни, ларёк продаёт их прямо в сумку по той же цене, без конца; зажечь можно от костра, свечи или горящего огня друга. Больше двенадцати сразу — у каждого чуть меньше искр, чтобы не падал FPS.
+
 ## 2.34.27
 
 - Photo booth: every guest in the picture gets their nickname, placed right above the top of their head or hat. The label is measured from the photographed costume itself (hats, hair, crouching, near or far from the lens, at the frame edges) and goes over the part you can see. A guest hidden behind the set or behind someone else gets no label. Plates that would overlap move apart a little or up a row. The print, the site album and the landing all show the same labels. Before this fix guests standing off the embroidered rug got no label, and some labels floated far above the wrong person. Update the mod for exact labels; the server update alone already names everyone and uses the mod's positions.

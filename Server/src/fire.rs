@@ -485,6 +485,12 @@ impl Room {
             let tip = self.sparkler_tip(p);
             if at.distance(tip) < LIGHT_FROM_TIP + margin { return Some(tip); }
         }
+        // A hand sparkler (festive.rs) burns where its holder holds it; its tip is a guess, so it reaches a little further.
+        for e in &self.festive.events {
+            if e.kind != SPARKLER || e.prop.is_some() || e.until <= self.tick { continue; }
+            let Some(tip) = self.hand_sparkler_tip(e.actor) else { continue };
+            if at.distance(tip) < LIGHT_FROM_TIP + 0.15 + margin { return Some(tip); }
+        }
         for (&p, r) in &self.fires.roast {
             if !r.burning { continue; }
             let body = &self.physics.bodies[self.props[p].body];
@@ -498,7 +504,7 @@ impl Room {
     }
     /// Light sparkler `prop` (in the world) for what is left of its burning time. Whether it was lit.
     fn sparkler_light(&mut self, prop: usize, actor: i32) -> bool {
-        if self.sparkler_lit_prop(prop) || self.festive.events.len() >= 24 { return false; }
+        if self.sparkler_lit_prop(prop) { return false; }
         let used = self.fires.burnt.get(&prop).copied().unwrap_or(0);
         let left = crate::ticks(SPARKLER_SECONDS as f64).saturating_sub(used);
         if left == 0 { return false; }
@@ -527,13 +533,14 @@ impl Room {
                     let e = self.festive.events.remove(k);
                     let used = self.fires.burnt.get(&prop).copied().unwrap_or(0) + self.tick.saturating_sub(e.start);
                     self.fires.burnt.insert(prop, used);
-                    self.festive.cooldown.remove(&e.actor);
                     self.fire_event("fizzle", tip, 0.1, None);
                 }
                 continue;
             }
             if self.fire_flame_at(tip, 0., Some(prop)).is_some() {
                 let actor = self.fire_holder(prop);
+                // One burning per guest: the holder's second one does not catch until the first is out.
+                if self.festive.sparkler_burning(actor, self.tick) { continue; }
                 self.sparkler_light(prop, actor);
             }
         }
@@ -558,7 +565,10 @@ impl Room {
                 if gust { self.fires.state[i].out = Some(self.tick); self.fire_event("snuff", wick, 0.05, Some(i)); }
             } else {
                 // Lit again from a lit sparkler or a burning marshmallow (not from another candle: nobody carries one).
-                let lit = self.festive.events.iter().any(|e| e.kind == SPARKLER && e.until > self.tick && e.prop.is_some_and(|p| self.sparkler_tip(p).distance(wick) < LIGHT_FROM_TIP))
+                let lit = self.festive.events.iter().any(|e| e.kind == SPARKLER && e.until > self.tick && match e.prop {
+                        Some(p) => self.sparkler_tip(p).distance(wick) < LIGHT_FROM_TIP,
+                        None => self.hand_sparkler_tip(e.actor).is_some_and(|t| t.distance(wick) < LIGHT_FROM_TIP + 0.15),
+                    })
                     || self.fires.roast.iter().any(|(&p, r)| r.burning && {
                         let b = &self.physics.bodies[self.props[p].body];
                         (b.translation() + *b.rotation() * Vector::Y * FESTIVE_OUTLET[MARSHMALLOW]).distance(wick) < LIGHT_FROM_TIP
@@ -598,7 +608,8 @@ impl Room {
         let tip = self.sparkler_tip(prop);
         // (2.24 clients show "come closer" for out_of_reach; 2.25 clients say what it needs before asking.)
         if self.fire_flame_at(tip, 0.25, Some(prop)).is_none() { return Err("out_of_reach".into()); }
-        if !self.sparkler_light(prop, actor) { return Err("festive_busy".into()); }
+        // Only one already burning or burnt down refuses: there is no cap on how many burn at once.
+        if !self.sparkler_light(prop, actor) { return Err("item_lit".into()); }
         Ok(())
     }
 

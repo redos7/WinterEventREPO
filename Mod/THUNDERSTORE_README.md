@@ -11,6 +11,10 @@ hosts the server you want to join, or you host your own.
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
+## Sparklers for everyone in 2.34.28
+
+A whole room can hold lit sparklers at once. Each guest has one lit at a time; the next lights as soon as theirs burns out or is put out (key 7). When the counter runs out, the stall sells more into the bag at the same price, without end; light them at a fire, a candle or a friend's sparkler. Update both the client and native server.
+
 ## Photo booth names in 2.34.27
 
 Every guest in a photo booth picture gets their nickname right above their head or hat, over the part the camera sees. Plates never pile up on each other. The print, the album and the site show the same labels. Update both the client and native server.

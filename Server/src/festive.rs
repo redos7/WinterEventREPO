@@ -10,6 +10,10 @@ const CONFETTI: usize = 2;
 const MARSHMALLOW: usize = 3;
 const FIRE_REACH: f32 = 2.22;
 const ROAST_SECONDS: f64 = 3.0;
+/// How many poppers / confetti bursts may play in the room at once.
+const FESTIVE_SHORT_CAP: usize = 24;
+/// A hand sparkler (one without a prop) lights when the server's guess of its tip is this much beyond a flame's reach.
+const HAND_LIGHT_MARGIN: f32 = 0.45;
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -55,11 +59,22 @@ struct FestiveShop {
     cat: StallCat,
 }
 impl FestiveShop {
-    fn sparkler_lit(&self, actor: i32, tick: u64) -> bool {
-        self.events.iter().any(|e| e.actor == actor && e.kind == SPARKLER && e.prop.is_none() && e.until > tick)
+    /// One sparkler burning per guest (2.34.28, RED): whichever kind, a hand one or a physical one they lit. The next
+    /// lights once theirs burns down or is put out; nothing else (poppers, confetti) waits for it.
+    fn sparkler_burning(&self, actor: i32, tick: u64) -> bool {
+        actor != 0 && self.events.iter().any(|e| e.actor == actor && e.kind == SPARKLER && e.until > tick)
     }
-    fn hand_busy(&self, actor: i32, tick: u64) -> bool {
-        self.bags.get(&actor).is_some_and(|b| b.held.is_some()) || self.sparkler_lit(actor, tick)
+    fn hand_sparkler(&self, actor: i32, tick: u64) -> Option<usize> {
+        self.events.iter().position(|e| e.actor == actor && e.kind == SPARKLER && e.prop.is_none() && e.until > tick)
+    }
+    // A lit hand sparkler is carried in the other hand (2.34.28): it no longer keeps the hand from a prop or a popper.
+    fn hand_busy(&self, actor: i32, _tick: u64) -> bool {
+        self.bags.get(&actor).is_some_and(|b| b.held.is_some())
+    }
+    /// The room-wide cap (FESTIVE_SHORT_CAP) counts the short paper bursts only. Sparklers have none (2.34.28, RED):
+    /// at most one burns per guest.
+    fn short_events(&self) -> usize {
+        self.events.iter().filter(|e| e.kind != SPARKLER).count()
     }
 }
 #[derive(serde::Serialize)]
@@ -75,6 +90,13 @@ impl Map {
 }
 
 impl Room {
+    /// Where the server takes a hand sparkler's tip to be: half a metre out along the guest's aim from the eye, a little
+    /// low, as the client draws it held out in front.
+    fn hand_sparkler_tip(&self, actor: i32) -> Option<Vector> {
+        let p = self.players.get(&actor)?;
+        let (yaw, pitch) = p.input.as_ref().map_or((p.camera_yaw, 0.), |i| (i.yaw, i.pitch));
+        Some(self.eye(p) + aim(yaw, pitch.clamp(-70., 70.)) * 0.5 - Vector::Y * 0.05)
+    }
     fn festive_buy(&mut self, actor: i32, kind: usize) -> Result<()> {
         let price = match kind {
             BONFIRE => BONFIRE_PRICE,
@@ -101,8 +123,7 @@ impl Room {
         if kind == BONFIRE && matches!(mode, Some(FestiveMode::Use)) { return self.place_bonfire(actor); }
         if kind >= FESTIVE_PRICES.len() || kind == PETARD { return Err("invalid_festive".into()); }
         let p = self.players.get(&actor).ok_or("not_joined")?;
-        let equipping = matches!(mode, Some(FestiveMode::Equip | FestiveMode::EquipCooked));
-        if equipping && self.festive.sparkler_lit(actor, self.tick) { return Err("festive_cooldown".into()); }
+        let short = self.festive.short_events();
         let b = self.festive.bags.get_mut(&actor).ok_or("no_item")?;
         if !matches!(mode, Some(FestiveMode::Stow)) {
             if b.counts[kind] == 0 { return Err("no_item".into()); }
@@ -110,6 +131,13 @@ impl Room {
         }
         match mode {
             Some(FestiveMode::Store | FestiveMode::Take | FestiveMode::Activate | FestiveMode::Enable | FestiveMode::Disable | FestiveMode::Pet | FestiveMode::CatPlay) => return Err("invalid_festive".into()),
+            Some(FestiveMode::Stow) if kind == SPARKLER && b.held != Some(kind) => {
+                // 2.34.28: the stow key puts out the hand sparkler burning (what is left of it is gone, as with a real one).
+                let k = self.festive.hand_sparkler(actor, self.tick).ok_or("not_holding_item")?;
+                let tip = self.hand_sparkler_tip(actor).unwrap_or(Vector::from_array(self.festive.events[k].at));
+                self.festive.events.remove(k);
+                self.fire_event("fizzle", tip, 0.1, None);
+            }
             Some(FestiveMode::Stow) => {
                 if b.held != Some(kind) { return Err("not_holding_item".into()); }
                 b.select(None, false);
@@ -138,17 +166,27 @@ impl Room {
                     if b.roast_start.is_some() { return Ok(()); }
                     b.roast_start = Some(self.tick);
                 } else {
-                    if self.festive.cooldown.get(&actor).is_some_and(|until| *until > self.tick) { return Err("festive_cooldown".into()); }
-                    if self.festive.events.len() >= 24 { return Err("festive_busy".into()); }
+                    if kind == SPARKLER {
+                        // 2.34.28: one burning per guest, lit at a flame (a fire, a candle, another sparkler's tip) like a
+                        // physical one; it neither waits for nor starts the paper goods' cooldown.
+                        if self.festive.sparkler_burning(actor, self.tick) { return Err("sparkler_lit".into()); }
+                        let tip = self.hand_sparkler_tip(actor).ok_or("not_joined")?;
+                        if self.fire_flame_at(tip, HAND_LIGHT_MARGIN, None).is_none() { return Err("needs_flame".into()); }
+                    } else {
+                        if self.festive.cooldown.get(&actor).is_some_and(|until| *until > self.tick) { return Err("festive_cooldown".into()); }
+                        if short >= FESTIVE_SHORT_CAP { return Err("festive_busy".into()); }
+                    }
+                    let b = self.festive.bags.get_mut(&actor).unwrap();
                     b.counts[kind] -= 1;
                     b.spend_gift(kind);
                     b.select(None, false);
                     self.festive.serial += 1;
-                    let until = self.tick + crate::ticks(if kind == SPARKLER { 12. } else { 2.5 });
+                    let until = self.tick + crate::ticks(if kind == SPARKLER { SPARKLER_SECONDS as f64 } else { 2.5 });
                     self.festive.events.push(FestiveEvent {
                         id: self.festive.serial, actor, kind, prop: None, up: None, at: (at + Vector::Y * 0.7).to_array(), start: self.tick, until,
                     });
-                    self.festive.cooldown.insert(actor, until);
+                    if kind == SPARKLER { let tip = self.hand_sparkler_tip(actor).unwrap_or(at); self.fire_event("light", tip, 0.1, None); }
+                    else { self.festive.cooldown.insert(actor, until); }
                 }
             }
         }
@@ -412,13 +450,22 @@ mod festive_tests {
             "actor":1,"kits":0,"treats":0,"counts":[1,1,0,0,0],"held":-1,"cooked":0,"toasted":false,"roast_start":null
         }));
         act(&mut r, 1, "equip").unwrap();
+        // 2.34.28: lit at a flame, as a physical one.
+        assert_eq!(act(&mut r, 1, "use").unwrap_err(), "needs_flame");
+        let (foot, core) = (r.fire_foot(2), r.fire_core(2));
+        let b = r.players[&1].body; r.physics.bodies[b].set_translation(foot + Vector::X * 0.95 + Vector::Y * 0.9, true);
+        let d = core - r.eye(&r.players[&1]); let seq = r.players[&1].last_seq + 1;
+        r.input(1, Input { seq, yaw: d.x.atan2(d.z).to_degrees(), pitch: (-d.y).atan2((d.x*d.x + d.z*d.z).sqrt()).to_degrees(), ..Default::default() }).unwrap();
         act(&mut r, 1, "use").unwrap();
-        assert!(act(&mut r, 1, "stow").is_err());
-        assert!(act(&mut r, 0, "equip").is_err()); // lit sparkler stays in hand for its lifetime
+        // A lit sparkler burns in the other hand for its lifetime: the next item comes out of the bag.
+        act(&mut r, 0, "equip").unwrap();
         assert_eq!(r.festive.events.len(),1);
-        r.tick += crate::ticks(12.); r.festive_step();
-        act(&mut r, 0, "equip").unwrap(); act(&mut r, 0, "use").unwrap();
+        act(&mut r, 0, "use").unwrap();
         assert!(act(&mut r, 0, "stow").is_err());
+        // The stow key puts the burning one out.
+        act(&mut r, 1, "stow").unwrap();
+        assert!(r.festive.events.iter().all(|e| e.kind != SPARKLER));
+        assert!(act(&mut r, 1, "stow").is_err());
         assert_eq!(r.festive.bags[&1].counts, [0;5]);
     }
 

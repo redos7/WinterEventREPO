@@ -62,6 +62,7 @@ namespace StarlightCabaret
                 if(k==Marshmallow&&Cooked(bag)>0&&Cooked(bag)<count&&!Toasted(bag))
                     text.Append(L.T("Shift+9  Взять поджаренный\n"));
             }
+            if(HandSparklers&&Held(bag)!=1&&OwnHandSparkler(state))text.Append(L.T("7  Потушить бенгальский огонь\n"));
             if(Treats(bag)>0)text.Append(L.T("5  Угостить кота")).Append(" ×").Append(Treats(bag)).Append('\n');
             if(Kits(bag)>0)text.Append(L.T("0  Развести костёр (5 мин)")).Append(" ×").Append(Kits(bag)).Append('\n');
             if(Time.unscaledTime<noticeUntil)text.Append(bagNotice);
@@ -89,6 +90,12 @@ namespace StarlightCabaret
                 }
                 return;
             }
+            // 2.34.28: the sparkler key puts out the hand sparkler burning (unless an unlit one is in the hand to stow).
+            if(stock>Marshmallow&&Input.GetKeyDown(KeyCode.Alpha7)&&Held(bag)!=1&&OwnHandSparkler(state)&&HandSparklers)
+            {
+                requestAt=Time.unscaledTime;NativeCabaretClient.FestiveAction("festive_use",1,"stow");
+                nextKey=Time.unscaledTime+.25f;return;
+            }
             for(int k=0;k<stock;k++)
             {
                 if(!Input.GetKeyDown(KeyCode.Alpha6+k)||Units(bag,k)==0)continue;
@@ -100,18 +107,44 @@ namespace StarlightCabaret
                 else if(k==Confetti&&Held(bag)>=0)Notice(L.T("Сначала уберите предмет из руки"));
                 else if(!stow && (NativeProps.InHand>=0 || PhysGrabber.instance&&PhysGrabber.instance.grabbed))Notice(L.T("Сначала освободите руку"));
                 else if(k==Confetti)Activate(k);
-                else if(!stow&&state["events"] is JArray events&&events.Any(e=>(int)e["actor"]==CabaretNetwork.Actor&&(int)e["kind"]==1&&(ulong)e["until"]>NativeCabaretClient.FestiveTick))
-                    Notice(L.T("Дождитесь, пока догорит огонь"));
                 else NativeCabaretClient.FestiveAction("festive_use",k,stow?"stow":pickCooked?"equip_cooked":"equip");
                 nextKey=Time.unscaledTime+.25f;
                 break;
             }
         }
+        static bool OwnSparklerBurning(JObject state,bool handOnly=false)
+        {
+            if(state?["events"] is JArray events)
+                foreach(var e in events)
+                    if((int)e["kind"]==1&&(int)e["actor"]==CabaretNetwork.Actor&&(ulong)e["until"]>NativeCabaretClient.FestiveTick&&(!handOnly||e["prop"]==null))return true;
+            return false;
+        }
+        static bool OwnHandSparkler(JObject state)=>OwnSparklerBurning(state,true);
+        // Whether a burning hand sparkler's tip (anyone's, drawn where its holder holds it) is this near.
+        internal bool HandSparklerNear(JObject state,Vector3 at,float reach)
+        {
+            if(state?["events"] is JArray events)
+                foreach(var e in events)
+                {
+                    if((int)e["kind"]!=1||e["prop"]!=null||(ulong)e["until"]<=NativeCabaretClient.FestiveTick)continue;
+                    if(HandSparklerTip((int)e["actor"],out var tip)&&(tip-at).magnitude<reach)return true;
+                }
+            return false;
+        }
         void Activate(int kind)
         {
+            if(kind==1&&HandSparklers)
+            {
+                // One burning per guest (2.34.28); the world says whether a flame is near enough.
+                if(OwnSparklerBurning(NativeCabaretClient.Festive)){Notice(L.T("Ваш бенгальский огонь ещё горит: следующий — когда он погаснет"));return;}
+                requestAt=Time.unscaledTime;sparklerAsked=true;
+                NativeCabaretClient.FestiveAction("festive_use",kind,"use");
+                return;
+            }
             if(kind!=Marshmallow&&NativeCabaretClient.Festive?["events"] is JArray events)
             {
-                var cooling=events.FirstOrDefault(e=>(int)e["actor"]==CabaretNetwork.Actor&&(ulong)e["until"]>NativeCabaretClient.FestiveTick);
+                // A burning sparkler is not a cooldown (2.34.28): only the paper goods wait for their own burst.
+                var cooling=kind==1?null:events.FirstOrDefault(e=>(int)e["actor"]==CabaretNetwork.Actor&&(int)e["kind"]!=1&&(ulong)e["until"]>NativeCabaretClient.FestiveTick);
                 if(cooling!=null){Notice(L.T("Дождитесь окончания эффекта"));return;}
             }
             NativeCabaretClient.FestiveAction("festive_use",kind,"use");
@@ -150,11 +183,43 @@ namespace StarlightCabaret
                 if(!(own?["position"] is JArray pos)||!ClosestFire(state,Vec(pos),out _))return false;
                 hint=key+L.T("   Поджарить маршмеллоу   •   9  Убрать");
             }
+            else if(held==1&&HandSparklers)
+            {
+                bool mine=OwnSparklerBurning(state);
+                bool near=!mine&&TryHandPose(CabaretNetwork.Actor,out var grip,out var facing)&&NearFlame(state,grip+facing*Vector3.up*.3f);
+                hint=(mine?L.T("Ваш бенгальский огонь ещё горит"):near?key+L.T("   Зажечь от огня"):key+L.T("   Зажечь (поднесите к огню)"))+"   •   7"+L.T("  Убрать");
+                if(mine)return true;
+            }
             else hint=key+"   "+(held==0?L.T("Дёрнуть хлопушку"):held==1?L.T("Зажечь бенгальский огонь"):L.T("Съесть поджаренный маршмеллоу"))+"   •   "+(held+6)+L.T("  Убрать");
             if(pressed&&Time.unscaledTime>=nextKey){useFrame=Time.frameCount;useKind=held;}
             return true;
         }
 
+        /// Where a burning hand sparkler is: in the other hand while this hand holds something (2.34.28), else in this one.
+        bool LitHandPose(int actor,out Vector3 grip,out Quaternion rotation)
+        {
+            bool busy=Held(MyBagOf(actor))>=0||actor==CabaretNetwork.Actor&&(NativeProps.InHand>=0||PhysGrabber.instance&&PhysGrabber.instance.grabbed);
+            if(!busy||!HandSparklers)return TryHandPose(actor,out grip,out rotation);
+            grip=default;rotation=Quaternion.identity;
+            if(actor==CabaretNetwork.Actor)
+            {
+                var eye=Camera.main;if(!eye||!PlayerController.instance||!PlayerAvatar.instance||SemiFunc.IsSpectating())return false;
+                var t=eye.transform;grip=t.TransformPoint(-.22f,-.24f,.44f);rotation=t.rotation*Quaternion.Euler(20,0,-12);
+                return true;
+            }
+            if(!TryHandPose(actor,out var right,out _))return false;
+            var guest=NativeCabaretClient.FindGuest(actor);
+            var local=guest.InverseTransformPoint(right);local.x=-local.x;
+            grip=guest.TransformPoint(local);rotation=guest.rotation*Quaternion.Euler(20,0,-12);
+            return true;
+        }
+        static JToken MyBagOf(int actor)=>NativeCabaretClient.Festive?["bags"]?.FirstOrDefault(b=>(int)b["actor"]==actor);
+        bool HandSparklerTip(int actor,out Vector3 tip)
+        {
+            tip=default;
+            if(!LitHandPose(actor,out var grip,out var rotation))return false;
+            tip=grip+rotation*Vector3.up*.25f;return true;
+        }
         bool TryHandPose(int actor,out Vector3 grip,out Quaternion rotation)
         {
             grip=default;rotation=Quaternion.identity;
