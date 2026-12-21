@@ -2,6 +2,10 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.23 · Взгляд вверх и вниз
+
+Головы и глаза других игроков следят за тем, куда игрок смотрит вверх или вниз, а когда он смотрит прямо, смотрят прямо. Раньше голова могла до двадцати секунд оставаться опущенной. Обновите мод и сервер.
+
 ## 2.34.22 · Загрузка без замираний
 
 Экран загрузки при входе на сервер событий больше не замирает: модели распаковываются в фоне с момента нажатия «Войти», а зал собирается понемногу каждый кадр, пока анимация загрузки идёт. В зал пускает, когда он готов целиком. Время входа то же или чуть меньше.

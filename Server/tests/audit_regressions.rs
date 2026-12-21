@@ -180,7 +180,10 @@ fn broadcaster_camera_input_is_not_a_world_revision() {
         r.input(2, Input { seq, ..Default::default() }).unwrap();
         r.step();
     }
-    assert_eq!(r.revision, before, "camera motion must not force full-state resends");
+    // (2.34.19) Others' heads follow vertical aim through the published "look": at most one revision a fifth of a
+    // second (the transport's own cap on state), never one per camera sample.
+    let most = 90 / red_native_world::ticks(0.2) + 1;
+    assert!(r.revision - before <= most, "camera motion must not force state resends at input rate: {} revisions in 90 samples", r.revision - before);
     // The pose itself is still canonical for the periodic snapshot and the
     // transport's small pose event.
     let s = r.snapshot();
@@ -188,6 +191,7 @@ fn broadcaster_camera_input_is_not_a_world_revision() {
     assert_eq!(s["players"][0]["pitch"], 30.0);
     assert_eq!(s["players"][0]["fov"], 60.0);
     // Ownership changes remain revisions.
+    let before = r.revision;
     r.action(1, Action::RoleBroadcast).unwrap();
     assert_eq!(r.revision, before + 1);
 }

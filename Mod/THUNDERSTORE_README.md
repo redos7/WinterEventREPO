@@ -11,6 +11,10 @@ hosts the server you want to join, or you host your own.
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
+## Looking up and down in 2.34.23
+
+Other players' heads and eyes follow where they really look, up or down, and look level when they look level. Before this fix a head could stay tilted down for up to twenty seconds. Update both the client and native server.
+
 ## Smooth loading in 2.34.22
 
 The loading screen no longer freezes while joining the event server: the hall is built a little each frame behind it, with the models unpacked in the background. Join time is unchanged. Only the mod needs updating.
