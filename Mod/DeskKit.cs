@@ -285,7 +285,9 @@ namespace StarlightCabaret
                 if(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter)||keys!=null&&(keys.escapeKey.wasPressedThisFrame||keys.enterKey.wasPressedThisFrame||keys.numpadEnterKey.wasPressedThisFrame))Focus(false);
                 if(edited)changed(Value);
             }
-            else events.Clear();
+            // Only while no field has the keyboard: with two fields on a page the other one's frame would throw away what was
+            // typed into this one before it reads it (the Input System's text, when the legacy one is empty).
+            else if(Typing==null)events.Clear();
             if(Time.unscaledTime>=blink){blink=Time.unscaledTime+.25f;Paint();}
         }
     }

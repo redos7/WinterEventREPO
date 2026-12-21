@@ -930,6 +930,8 @@ pub struct Room {
     karaoke: Karaoke,
     /// (2.31) Every change of points and where it came from (score_ledger.rs); kept in a side file next to the checkpoint.
     pub(crate) ledger: Ledger,
+    /// (2.34) The host's coins: notes and rate limits (host_coins.rs); not checkpointed (the coins are, in the scores).
+    host_coins: HostCoins,
     dj_track: Option<DjTrack>,
     /// The tick of the last title or crossfader the hall was shown (the rate limit outlives a stop).
     dj_track_at: Option<u64>,
@@ -1114,6 +1116,7 @@ impl Room {
             kicked: BTreeMap::new(),
             karaoke: Karaoke::default(),
             ledger: Ledger::default(),
+            host_coins: HostCoins::default(),
             dj_track: None,
             dj_track_at: None,
             hall: HallLightState::default(),
@@ -2724,7 +2727,7 @@ impl Room {
             }
             row
         }).collect();
-        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"hall_music":self.hall_music_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","train_ticket","ice","outdoor_seats","third_chairs","stall","festive","festive_props","festive_petards","stall_gifts","gift_slots","snow","snow_shatter","snow_impact","throw","throw_aim","colors","screen","tick_input","deck","crawl","ping","packet_loss","kick","hall_lights_dj","hall_scenes_more","ledger"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
+        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"hall_music":self.hall_music_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","train_ticket","ice","outdoor_seats","third_chairs","stall","festive","festive_props","festive_petards","stall_gifts","gift_slots","snow","snow_shatter","snow_impact","throw","throw_aim","colors","screen","tick_input","deck","crawl","ping","packet_loss","kick","hall_lights_dj","hall_scenes_more","ledger","host_coins"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         if self.library_door.is_some() {
             state["implemented"].as_array_mut().unwrap().extend([json!("clock_gravity"), json!("clock_tunnel")]);
         }
@@ -3746,6 +3749,7 @@ include!("screen_video.rs");
 include!("host_visit.rs");
 include!("karaoke.rs");
 include!("score_ledger.rs");
+include!("host_coins.rs");
 
 #[cfg(test)]
 mod grounds_survey {
@@ -4081,6 +4085,9 @@ mod karaoke_tests;
 #[cfg(test)]
 #[path = "score_ledger_tests.rs"]
 mod score_ledger_tests;
+#[cfg(test)]
+#[path = "host_coins_tests.rs"]
+mod host_coins_tests;
 #[cfg(test)]
 #[path = "estate_save_tests.rs"]
 mod estate_save_tests;

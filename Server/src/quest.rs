@@ -454,6 +454,9 @@ pub enum QuestCommand {
     /// the quest command because the transport forwards only the actions it knows. `press` names the host's
     /// press: the same press sent twice gives once.
     Gift { kind: usize, #[serde(default = "gift_one")] count: u8, to: GiftTo, #[serde(default)] team: u8, #[serde(default)] actor: i32, press: u32 },
+    /// (2.34, host_coins.rs) Coins of the wallet by the host's hand: `delta` ±1..=100 to one player (`to:"player"`,
+    /// `actor`), ±1..=10 each to everybody in the hall (`to:"all"`); never below 0. `press` as for gifts.
+    Coins { delta: i32, to: GiftTo, #[serde(default)] actor: i32, press: u32 },
     /// A shared show behind the stage, independent of the midnight finale.
     Fireworks { #[serde(default = "default_fireworks_seconds")] seconds: u8 },
     /// Strike midnight now, whatever the clock says.
@@ -1369,6 +1372,7 @@ impl Room {
                 self.quest_finish(index, if solve { Outcome::Solved } else { Outcome::Skipped });
             }
             QuestCommand::Gift { kind, count, to, team, actor: target, press } => return self.festive_gift(actor, kind, count, to, team, target, press),
+            QuestCommand::Coins { delta, to, actor: target, press } => return self.host_coins(actor, delta, to, target, press),
             QuestCommand::Reset => {
                 self.quest_def()?;
                 for index in 0..self.quest.runs.len() {
@@ -3252,7 +3256,7 @@ impl Room {
         // `minutes` is the clock face older clients draw; `solved` of `goal` is the evening's real count.
         json!({"minutes":self.quest_clock(),"solved":self.quest.solved,"goal":self.quest.goal,"goal_suggested":goal_suggested((1..=MAX_TEAMS as u8).filter(|t| !self.quest.members(*t).is_empty()).count()),
         "party": self.quest.party.snapshot(),
-        "records":records(&self.quest.records),"alltime":records(&self.quest.alltime),"struck":self.quest.struck,"difficulty":self.quest.difficulty.name(),"teams":teams,"rooms":rooms,"results":results,"result_offset":self.quest.result_offset,"scores":scores,"hunt":hunt,"board":self.quest.board,"coin":self.quest.coin.as_ref().map_or(Value::Null,|c|json!({"round":c.round,"at":c.at.to_array().map(|x|round(x,1e3))})),"coin_taken":{"round":self.quest.coin_taken.0,"actor":self.quest.coin_taken.1}})
+        "records":records(&self.quest.records),"alltime":records(&self.quest.alltime),"struck":self.quest.struck,"difficulty":self.quest.difficulty.name(),"teams":teams,"rooms":rooms,"results":results,"result_offset":self.quest.result_offset,"scores":scores,"hunt":hunt,"board":self.quest.board,"coin":self.quest.coin.as_ref().map_or(Value::Null,|c|json!({"round":c.round,"at":c.at.to_array().map(|x|round(x,1e3))})),"coin_taken":{"round":self.quest.coin_taken.0,"actor":self.quest.coin_taken.1},"coin_gifts":self.host_coins_snapshot()})
     }
 }
 include!("quest_floor_path.rs");

@@ -36,7 +36,7 @@ fn points(r: &Room, actor: i32) -> i32 {
 fn consistent(r: &Room) {
     let mut sums: BTreeMap<String, i32> = BTreeMap::new();
     let mut last: BTreeMap<String, i32> = BTreeMap::new();
-    for e in r.ledger.entries() {
+    for e in r.ledger.entries().filter(|e| e.kind != "coins") {
         *sums.entry(e.name.clone()).or_default() += e.delta;
         last.insert(e.name.clone(), e.total);
     }
