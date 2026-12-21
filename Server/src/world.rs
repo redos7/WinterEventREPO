@@ -1566,10 +1566,11 @@ impl Room {
                     return Err("out_of_reach".into());
                 }
                 self.seats[seat] = actor;
+                // Guests at the log fire can keep holding the skewer while seated, and anyone a cup.
+                let keep = p.grab.as_ref().is_some_and(|g| self.seat_holdable(g.prop));
                 let p = self.players.get_mut(&actor).unwrap();
                 p.seat = Some(seat);
-                // Guests at the log fire can keep holding the skewer while seated.
-                if !p.grab.as_ref().is_some_and(|g| self.festive.items.contains_key(&g.prop)) { p.grab = None; }
+                if !keep { p.grab = None; }
                 self.physics.bodies[p.body]
                     .set_body_type(RigidBodyType::KinematicPositionBased, true);
                 self.physics.bodies[p.body].set_translation(target + Vector::Y * 1.4, true);

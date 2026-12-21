@@ -337,6 +337,13 @@ impl Room {
             })
             .collect()
     }
+    /// What a guest in a chair, on a bench or on a log may hold: a festive item (the skewer at the log fire) and a cup,
+    /// which one takes from the table in front of the chair, turns, drinks from and puts back (server after 2.34.28: before, the hold
+    /// was refused or ended the moment one sat, so a cup could not be had seated at all). Reach and sight are the
+    /// same as standing (`prop_grab`), from the seated eye.
+    pub(crate) fn seat_holdable(&self, prop: usize) -> bool {
+        self.festive.items.contains_key(&prop) || self.drinks.iter().any(|d| d.prop == prop)
+    }
     fn eye(&self, p: &Player) -> Vector {
         self.physics.bodies[p.body].translation() + Vector::Y * (p.eye_lift() + if p.crouched { 0.35 } else { 0.65 })
     }
@@ -358,7 +365,7 @@ impl Room {
             if !festive.is_some_and(|i| i.owner == 0) { return Err("no_item".into()); }
         }
         // (Seated in the train one may take a ball of snow, the whistle cord or the mail bag: route_world.rs.)
-        if (p.seat.is_some() && festive.is_none()) || (self.activities.riding(&actor) && !self.route_holdable(prop)) {
+        if (p.seat.is_some() && !self.seat_holdable(prop)) || (self.activities.riding(&actor) && !self.route_holdable(prop)) {
             return Err("already_seated".into());
         }
         if p.grab.is_some() || self.festive.hand_busy(actor, self.tick) {
@@ -549,7 +556,7 @@ impl Room {
             if self.tick.saturating_sub(p.input_tick) > HOLD_SILENCE
                 || p.input.is_none()
                 || p.role.flying
-                || (p.seat.is_some() && !self.festive.items.contains_key(&g.prop))
+                || (p.seat.is_some() && !self.seat_holdable(g.prop))
                 || (self.activities.riding(&actor) && !self.route_holdable(g.prop))
                 || point.distance(eye) > GRAB_RELEASE_DISTANCE
             {
