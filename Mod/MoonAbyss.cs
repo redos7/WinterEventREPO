@@ -39,6 +39,11 @@ namespace StarlightCabaret
 
             Part("abyss");
             wellSky = new SkyField(this, Part("abyssSky"));
+            // Seat the inner bezel against the 1.406 m stair opening,
+            // flush with the underside of the sky and outside the treads.
+            var bezel = Part("gear", new Vector3(0,-2.33f,0));
+            bezel.localRotation = Quaternion.Euler(90,0,0);
+            bezel.localScale = new Vector3(.69f,.69f,.26f);
             Part("flights");
             Part("paradox");
             clockDoor = Part("paradoxGate");

@@ -11,6 +11,10 @@ hosts the server you want to join, or you host your own.
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
+## Spiral staircase in 2.34.17
+
+The cavern sky now fits the spiral staircase below the library. A brass rim frames the opening, and the sky covers the full gear tunnel. Only the client needs updating.
+
 ## Outdoor hall sound in 2.34.16
 
 Outdoors the hall's music, DJ, microphone and stage screen sound as they did in 2.32 again: the echo across the courtyard and the far estate is no longer louder and wider, and it comes from the right side as you turn. Inside the hall nothing changes. Only the mod needs updating.
