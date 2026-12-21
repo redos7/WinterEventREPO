@@ -2,6 +2,14 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.25 · Комнаты и команды на одной странице пульта
+
+«Вечер» и «Комнаты» на пульте ведущего объединены в одну страницу «Комнаты»: карточки комнат с живой картинкой и всеми кнопками, рядом колонка команд; клик по карточке открывает комнату крупно, с полоской команд и командами комнаты.
+
+### English
+
+The host desk's «Evening» and «Rooms» are now one «Rooms» page: room cards with a live picture and all their buttons, the teams column beside them; a click on a card enlarges the room with a team strip and the room's commands.
+
 ## 2.34.24 · Взгляд как в игре
 
 Взгляд других игроков вверх и вниз показывается ровно как в R.E.P.O. без мода: те же углы головы, корпуса и наклона и то же сглаживание; голова, повёрнутая к предмету в руках или к говорящему, наклоняется к нему, как в игре. С обновлённым сервером наклон приходит с каждым кадром движения (около 20 раз в секунду, без лишнего трафика), и голова следует плавно.

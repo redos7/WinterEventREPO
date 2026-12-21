@@ -11,6 +11,10 @@ hosts the server you want to join, or you host your own.
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
+## One «Rooms» page on the host desk in 2.34.25
+
+The host desk's «Evening» and «Rooms» pages showed the same quest rooms twice; they are now one «Rooms» page: room cards with a live picture and their buttons, the teams column beside them, and a click on a card enlarges the room with a team strip and the room's commands.
+
 ## Looking up and down as in the game in 2.34.24
 
 Other players' vertical look is shown exactly as in stock R.E.P.O.: the same head, upper body and lean angles, the same easing, and the stock tilt toward a held object or a speaker. With the updated server the pitch arrives with every motion frame (about 20 a second, no extra traffic), so heads follow smoothly. Update the mod; the server is updated separately.
