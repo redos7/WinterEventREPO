@@ -21,6 +21,8 @@ namespace StarlightCabaret
             internal Rect bounds;
         }
 
+        static readonly HarmonyLib.AccessTools.FieldRef<MenuManager, MenuPage> Menu =
+            HarmonyLib.AccessTools.FieldRefAccess<MenuManager, MenuPage>("currentMenuPage");
         readonly List<Plate> plates = new();
         readonly Dictionary<string, Sprite> icons = new();
         TextMeshProUGUI playerName;
@@ -103,7 +105,10 @@ namespace StarlightCabaret
                 screen = (RectTransform)hud.transform;
                 var canvas = hud.GetComponent<Canvas>();
                 canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-                canvas.sortingOrder = -2; // Beneath the party curtain and menus.
+                // The game presents its whole frame on its own overlay canvas at order 1
+                // (UI/Canvas, Render Texture Main), so the labels sort above that. The game's
+                // menus are drawn inside that frame, so LateUpdate hides labels while one is open.
+                canvas.sortingOrder = 2;
                 var scaler = hud.GetComponent<CanvasScaler>();
                 scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
                 scaler.referenceResolution = new Vector2(1280, 720);
@@ -146,6 +151,8 @@ namespace StarlightCabaret
         {
             used = 0;
             var camera = Camera.main;
+            // Labels sit above the game's frame, so keep them off an open menu.
+            if (MenuManager.instance && Menu(MenuManager.instance)) camera = null;
             if (camera && NativeCabaretClient.Active)
             {
                 if (NativeCabaretClient.Viewing && !PartyGame.Blind)

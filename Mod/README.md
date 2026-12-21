@@ -2,6 +2,14 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.15 · Ники над головами
+
+Ники игроков над головами теперь видны везде, в том числе на улице. Раньше их могла перекрыть картинка самой игры. Пока открыто меню игры, ники скрыты. Обновите мод; сервер обновлять не нужно.
+
+### English
+
+Player nicknames above heads now show everywhere, outdoors too. Before this fix the game's own screen image could cover them. They hide while the game menu is open. Update the mod; the server is unchanged.
+
 ## 2.34.14 · Угощение для кота
 
 Купите на рынке кошачье печенье в форме рыбки за 1 монету. Освободите руки, подойдите к коту, посмотрите на него и нажмите **5**. Кот съест печенье за три укуса и замурлычет. Покатите рядом небольшой снежок или положите его на снег. Кот может догнать снежок и отбить его лапой. Обновите мод и сервер вместе.
