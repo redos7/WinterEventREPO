@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.27
+
+- Photo booth: every guest in the picture gets their nickname, placed right above the top of their head or hat. The label is measured from the photographed costume itself (hats, hair, crouching, near or far from the lens, at the frame edges) and goes over the part you can see. A guest hidden behind the set or behind someone else gets no label. Plates that would overlap move apart a little or up a row. The print, the site album and the landing all show the same labels. Before this fix guests standing off the embroidered rug got no label, and some labels floated far above the wrong person. Update the mod for exact labels; the server update alone already names everyone and uses the mod's positions.
+- Фотобудка: у каждого гостя на снимке есть ник, прямо над макушкой или шляпой. Место считается по самому сфотографированному костюму (шляпы, волосы, присед, близко или далеко от объектива, у края кадра) и ставится над видимой частью. Гость, полностью закрытый декорацией или другим гостем, без подписи. Таблички, которые налезли бы друг на друга, немного раздвигаются или поднимаются на ряд выше. На снимке в игре, в альбоме и на сайте подписи одинаковые. Раньше гости вне вышитого ковра оставались без подписи, а некоторые подписи висели высоко над чужим человеком. Для точных подписей обновите мод; обновление сервера уже само подписывает всех и берёт места из мода.
+
 ## 2.34.26
 
 - Hosts can give coins: on the host desk's «People» page, pick a player and press +1, +5, +10 or type an amount and «Give»; −1 and −5 take coins back (never below zero). «everyone in the hall» switches the same buttons to everybody but the host (asked twice, up to 10 each). The server checks the host role and the limits (up to 100 a press for one player, at most 12 presses in 10 seconds); every change is a line in «Score history» and «My points» with the host's name, and the player sees «The host gave you 5 coins» while their wallet updates. Coins given are kept across reconnects and server restarts. Needs the updated server; without it the buttons do not show.

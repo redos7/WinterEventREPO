@@ -11,6 +11,10 @@ hosts the server you want to join, or you host your own.
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
+## Photo booth names in 2.34.27
+
+Every guest in a photo booth picture gets their nickname right above their head or hat, over the part the camera sees. Plates never pile up on each other. The print, the album and the site show the same labels. Update both the client and native server.
+
 ## Hosts give coins in 2.34.26
 
 On the host desk's «People» page a host gives a player coins (+1, +5, +10 or a typed amount) or takes them back (−1, −5, never below zero), or gives everybody in the hall up to 10 each. The server checks the host role and limits presses; each change is a line in the score history with the host's name, and the player sees a notice and their wallet update.

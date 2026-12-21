@@ -260,6 +260,32 @@
   var portraitId = /^portrait-[0-9]{1,24}-[0-9]{1,6}$/;
   // Draw on the full-resolution image. The thumbnail, enlarged view and
   // saved image use the same pixels, even when the gallery changes width.
+  // The same layout as the in-game print (Mod/PhotoNames.cs PortraitLabels):
+  // a 68 px plate whose pointer ends just over the head; a clash moves the
+  // later plate aside a little or up a row, whichever moves it least.
+  function placeLabel(x, top, w, used) {
+    var PLATE = 68, LIFT = 90, ROW = 78, GAP = 6, M = 10, W = 1600, H = 1200;
+    var y0 = Math.max(M, top - LIFT), left0 = Math.max(M, Math.min(W - M - w, x - w / 2));
+    var best = { left: left0, y: y0 }, cost = Infinity;
+    function clear(left, y) {
+      return used.every(function (o) {
+        return !(left < o.left + o.w + GAP && o.left < left + w + GAP && y < o.y + PLATE + GAP && o.y < y + PLATE + GAP);
+      });
+    }
+    function attempt(left, y) {
+      if (left < M - .01 || left + w > W - M + .01 || y < M - .01 || y + PLATE > H - M + .01) return;
+      if (left !== left0 && (x < left + 18 || x > left + w - 18)) return;
+      var c = Math.abs(left - left0) + (y <= y0 ? 2 : 5) * Math.abs(y - y0);
+      if (c < cost && clear(left, y)) { cost = c; best = { left: left, y: y }; }
+    }
+    for (var k = 0; k <= 8; k++) {
+      (k ? [y0 - k * ROW, y0 + k * ROW] : [y0]).forEach(function (y) {
+        attempt(left0, y);
+        used.forEach(function (o) { attempt(o.left + o.w + GAP, y); attempt(o.left - GAP - w, y); });
+      });
+    }
+    return { left: best.left, y: best.y, w: w };
+  }
   function labelPortrait(img, photo) {
     var canvas = el('canvas'), placed = [];
     canvas.width = 1600; canvas.height = 1200;
@@ -267,32 +293,28 @@
     if (!ctx) return;
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    photo.names.forEach(function (name, i) {
+    // Older archive entries may only have a left-to-right roster.
+    var labels = photo.names.map(function (name, i) {
       var point = photo.heads[i];
-      // Older archive entries may only have a left-to-right roster.
-      var x = point ? point[0] : (i + 1) * canvas.width / (photo.names.length + 1);
-      var top = point ? point[1] : 176;
-      var size = 44;
+      var ok = Array.isArray(point) && isFinite(point[0]) && isFinite(point[1]);
+      return { name: name, i: i, x: ok ? +point[0] : (i + 1) * canvas.width / (photo.names.length + 1), top: ok ? +point[1] : 176 };
+    });
+    labels.sort(function (a, b) { return a.x - b.x || a.i - b.i; });
+    labels.forEach(function (label) {
+      var name = label.name, x = label.x, size = 44;
       function measure() {
         ctx.font = '700 ' + size + 'px system-ui, sans-serif';
         return ctx.measureText(name).width;
       }
-      while (measure() > 326 && size > 26) size -= 2;
-      var width = Math.min(370, Math.ceil(measure()) + 44);
-      var left = Math.max(10, Math.min(1590 - width, x - width / 2));
-      var y = Math.max(10, top - 94);
-      for (var n = 0; n < placed.length; n++) {
-        var clash = placed.find(function (r) {
-          return r.left < left + width + 6 && r.right + 6 > left && Math.abs(r.y - y) < 74;
-        });
-        if (!clash) break;
-        y = clash.y >= 88 ? clash.y - 78 : clash.y + 78;
-      }
-      placed.push({ left: left, right: left + width, y: y });
+      while (measure() > 316 && size > 26) size -= 2;
+      var width = Math.max(100, Math.min(368, Math.ceil(measure()) + 52));
+      var spot = placeLabel(x, label.top, width, placed);
+      placed.push(spot);
+      var left = spot.left, y = spot.y;
       var pointer = Math.min(left + width - 18, Math.max(x, left + 18));
       ctx.fillStyle = '#f4cb72';
-      ctx.beginPath(); ctx.moveTo(pointer - 12, y + 67);
-      ctx.lineTo(pointer, y + 80); ctx.lineTo(pointer + 12, y + 67); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(pointer - 11, y + 67);
+      ctx.lineTo(pointer, y + 79); ctx.lineTo(pointer + 11, y + 67); ctx.fill();
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(left, y, width, 68, 16);
       else ctx.rect(left, y, width, 68);
