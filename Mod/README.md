@@ -2,6 +2,14 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.22 · Загрузка без замираний
+
+Экран загрузки при входе на сервер событий больше не замирает: модели распаковываются в фоне с момента нажатия «Войти», а зал собирается понемногу каждый кадр, пока анимация загрузки идёт. В зал пускает, когда он готов целиком. Время входа то же или чуть меньше.
+
+### English
+
+The loading screen no longer freezes while joining the event server: models are unpacked in the background from the moment you press Join, and the hall is assembled a little each frame while the loading animation keeps moving. You enter when the hall is complete. Join time is the same or slightly shorter.
+
 ## 2.34.21 · Кнопка в главном меню
 
 «Сервер событий» теперь стоит первой строкой в левой колонке главного меню, над Private Game. Шрифт тот же, что у пунктов игры, цвет янтарный, слева маленькая снежинка, рядом теги RU и EN. Наведение, клавиатура и геймпад работают как у остальных пунктов. Сам вход не изменился.
