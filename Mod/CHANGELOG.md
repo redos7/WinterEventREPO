@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.34.12
+
+- Walk through the clock at 27 m and follow the gears up the wall, across the ceiling and back down either side. The cavern now has a moving star field, rays, a miniature model and ambient sound. Multiplayer needs the updated server for the walkable tunnel. Older servers keep the clock window.
+- На глубине 27 м можно пройти сквозь часы, подняться по стене, пройти по потолку и спуститься с любой стороны. В бездне появились движущиеся звёзды, скаты, миниатюрная модель и фоновые звуки. Для прохода в туннель в сетевой игре нужно обновить сервер. На старых серверах в часах останется окно.
+
+## 2.34.11
+
+- The hall's music, DJ, microphone and stage-screen sound (YouTube, VK, films) are muffled and reverberant outside the hall again, as in 2.32. Since 2.34.1 the outdoor sound had lost its reverb tail after about half a second and came through too bright. Inside the hall nothing changes. Client only: update the mod.
+- Музыка, DJ, микрофон и звук экрана в зале (YouTube, VK, фильмы) снаружи снова звучат приглушённо и с эхом, как в 2.32. С 2.34.1 реверберация на улице обрывалась примерно через полсекунды, а звук был слишком звонким. Внутри зала всё по-прежнему. Нужно только обновить мод.
+
 ## 2.34.10
 
 - Fixed a recurring error in the karaoke menu when a song had no note chart. You can still find it by title and request it.
