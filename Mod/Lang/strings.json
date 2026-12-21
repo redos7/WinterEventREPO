@@ -1,41 +1,5 @@
 {
  "strings": {
-  "cat.bag": {
-   "ru": "   •   Печенье и набор для костра попадут в сумку",
-   "en": "   •   Cat biscuits and bonfire kits go in your bag"
-  },
-  "cat.biscuit": {
-   "ru": "Кошачье печенье",
-   "en": "Cat biscuit"
-  },
-  "cat.feed": {
-   "ru": "5  Угостить кота",
-   "en": "5  Feed the cat"
-  },
-  "cat.eating": {
-   "ru": "Кот ест…",
-   "en": "Kitty is eating…"
-  },
-  "bonfire.kit": {
-   "ru": "Набор для костра",
-   "en": "Bonfire kit"
-  },
-  "bonfire.price": {
-   "ru": " мон. • 5 мин",
-   "en": " coins • 5 min"
-  },
-  "bonfire.place": {
-   "ru": "0  Развести костёр (5 мин)",
-   "en": "0  Place bonfire (5 min)"
-  },
-  "bonfire.outdoors": {
-   "ru": "Костёр можно развести только на улице",
-   "en": "Bonfires can only be placed outdoors"
-  },
-  "bonfire.space": {
-   "ru": "Найдите ровное свободное место на улице",
-   "en": "Find a clear, level spot outdoors"
-  },
   "aurorabells.1aa5bb33": {
    "ru": "Часы на крыше",
    "en": "Rooftop clock"
@@ -95,6 +59,26 @@
   "aurorabells.fb6bbb19": {
    "ru": "   Звон   •   ",
    "en": "   Ring   •   "
+  },
+  "bonfire.kit": {
+   "ru": "Набор для костра",
+   "en": "Bonfire kit"
+  },
+  "bonfire.outdoors": {
+   "ru": "Костёр можно развести только на улице",
+   "en": "Bonfires can only be placed outdoors"
+  },
+  "bonfire.place": {
+   "ru": "0  Развести костёр (5 мин)",
+   "en": "0  Place bonfire (5 min)"
+  },
+  "bonfire.price": {
+   "ru": " мон. • 5 мин",
+   "en": " coins • 5 min"
+  },
+  "bonfire.space": {
+   "ru": "Найдите ровное свободное место на улице",
+   "en": "Find a clear, level spot outdoors"
   },
   "cabaretdrinks.09560f27": {
    "ru": "Глинтвейн",
@@ -515,6 +499,22 @@
   "cabaretstallmenu.d59cc869": {
    "ru": "   •   праздничные вещи: клавиши 6 / 7 / 8",
    "en": "   •   festive items: keys 6 / 7 / 8"
+  },
+  "cat.bag": {
+   "ru": "   •   Печенье и набор для костра попадут в сумку",
+   "en": "   •   Cat biscuits and bonfire kits go in your bag"
+  },
+  "cat.biscuit": {
+   "ru": "Кошачье печенье",
+   "en": "Cat biscuit"
+  },
+  "cat.eating": {
+   "ru": "Кот ест…",
+   "en": "Kitty is eating…"
+  },
+  "cat.feed": {
+   "ru": "5  Угостить кота",
+   "en": "5  Feed the cat"
   },
   "christmaswardrobe.0189391e": {
    "ru": "Ведущая · карнавал",
@@ -1528,6 +1528,10 @@
    "ru": "У ролей нет команды: роль даёт хозяин сервера",
    "en": "Roles have no team: the server owner gives roles"
   },
+  "deskpeople.1716981e": {
+   "ru": "Команд пока нет — раздайте гостей в «Комнатах»",
+   "en": "No teams yet — split the guests under \"Rooms\""
+  },
   "deskpeople.1c146191": {
    "ru": "в усадьбе",
    "en": "on the estate"
@@ -1680,6 +1684,10 @@
    "ru": "ВСЕ СРАЗУ",
    "en": "EVERYONE AT ONCE"
   },
+  "deskrooms.00b927ca": {
+   "ru": "КТО ИДЁТ · ",
+   "en": "WHO GOES IN · "
+  },
   "deskrooms.02715b13": {
    "ru": "Вы в гостях у команды: трогать комнату нельзя",
    "en": "You are visiting the team: the room can't be touched"
@@ -1716,6 +1724,14 @@
    "ru": "внутри: ",
    "en": "inside: "
   },
+  "deskrooms.1ec17a1f": {
+   "ru": "КОМНАТА ",
+   "en": "ROOM "
+  },
+  "deskrooms.220638d7": {
+   "ru": "камера едет с командой",
+   "en": "the camera rides with the team"
+  },
   "deskrooms.2871140a": {
    "ru": "внутри никого",
    "en": "nobody inside"
@@ -1724,13 +1740,33 @@
    "ru": "прошло ",
    "en": "spent "
   },
+  "deskrooms.2ed8885a": {
+   "ru": "внутри ",
+   "en": "inside: "
+  },
   "deskrooms.4085446d": {
    "ru": "Комнаты",
    "en": "Rooms"
   },
+  "deskrooms.48d96263": {
+   "ru": "обе в игре",
+   "en": "both playing"
+  },
   "deskrooms.4e891ff3": {
    "ru": "ошибок: ",
    "en": "mistakes: "
+  },
+  "deskrooms.53f5f4df": {
+   "ru": " ИЗ ",
+   "en": " OF "
+  },
+  "deskrooms.55d58699": {
+   "ru": "команд нет — «Раздать» на общей странице",
+   "en": "no teams — \"Split\" on the rooms page"
+  },
+  "deskrooms.612aa435": {
+   "ru": "КТО ИДЁТ — выберите команду",
+   "en": "WHO GOES IN — pick a team"
   },
   "deskrooms.6e351823": {
    "ru": "клик по комнате — крупно · картинки идут, только пока открыт этот раздел",
@@ -1744,9 +1780,17 @@
    "ru": "НЕ УСПЕЛИ",
    "en": "TIME'S UP"
   },
+  "deskrooms.88f7c811": {
+   "ru": "КОМАНДЫ · ",
+   "en": "TEAMS · "
+  },
   "deskrooms.91b35225": {
    "ru": "последний раз: ",
    "en": "last time: "
+  },
+  "deskrooms.92b1f9e2": {
+   "ru": "клик по комнате — крупно · команду можно тянуть на комнату",
+   "en": "click a room to enlarge it · drag a team onto a room"
   },
   "deskrooms.9d32de74": {
    "ru": "нет вида",
@@ -1755,6 +1799,10 @@
   "deskrooms.ab867312": {
    "ru": "В комнате сейчас нет свободного места у входа",
    "en": "No free spot by the room's entrance right now"
+  },
+  "deskrooms.af8b356a": {
+   "ru": "Соперник · ",
+   "en": "Rival · "
   },
   "deskrooms.b0cfd862": {
    "ru": "камера едет с командой · клик по картинке — все комнаты · ←/→ — соседние",
@@ -1767,6 +1815,10 @@
   "deskrooms.bf6526d9": {
    "ru": "Туда",
    "en": "Go there"
+  },
+  "deskrooms.c802c84f": {
+   "ru": " · клик по ней — все комнаты",
+   "en": " · click it for all rooms"
   },
   "deskrooms.cd75a930": {
    "ru": "снимаю…",
@@ -1792,6 +1844,10 @@
    "ru": "Назад в зал",
    "en": "Back to the hall"
   },
+  "deskrooms.dc481e09": {
+   "ru": "живая картинка",
+   "en": "live picture"
+  },
   "deskrooms.e3549cab": {
    "ru": "Старт · ",
    "en": "Start · "
@@ -1807,6 +1863,10 @@
   "deskrooms.f2cf4a51": {
    "ru": "Все комнаты",
    "en": "All rooms"
+  },
+  "deskrooms.f411ac08": {
+   "ru": "в комнате ",
+   "en": "inside: "
   },
   "deskrooms.f9fb594e": {
    "ru": "Вы и так не в комнате",

@@ -64,3 +64,31 @@
 > You are not in a room
 = Вы в гостях у команды: трогать комнату нельзя
 > You are visiting the team: the room can't be touched
+= клик по комнате — крупно · команду можно тянуть на комнату
+> click a room to enlarge it · drag a team onto a room
+= КОМНАТА 
+> ROOM 
+=  ИЗ 
+>  OF 
+= камера едет с командой
+> the camera rides with the team
+= живая картинка
+> live picture
+=  · клик по ней — все комнаты
+>  · click it for all rooms
+= внутри 
+> inside: 
+= команд нет — «Раздать» на общей странице
+> no teams — "Split" on the rooms page
+= КТО ИДЁТ · 
+> WHO GOES IN · 
+= КОМАНДЫ · 
+> TEAMS · 
+= обе в игре
+> both playing
+= в комнате 
+> inside: 
+= КТО ИДЁТ — выберите команду
+> WHO GOES IN — pick a team
+= Соперник · 
+> Rival · 

@@ -9,51 +9,105 @@ namespace StarlightCabaret
 {
     internal sealed partial class QuestConsole
     {
-        // ======== «Комнаты» (2.30, host only): every quest room at once, a wall of small live pictures with the room's
-        // name, state and people on each; a press on one enlarges it (a bigger picture, who is inside, the time, the
-        // mistakes and hint, and the room's own commands from «Вечер»). The pictures exist only while this section is
-        // open: leaving it, or closing the desk, destroys the camera and frees every texture (RoomPreviews).
-        sealed class RoomView{internal int Index=-1;internal RectTransform Rect;internal Image Edge,Bar;internal RawImage Picture;internal TextMeshProUGUI Title,State,Count,Blank;}
-        const int ViewColumns=6,ViewRows=4;const float ViewGap=6,ViewW=105,ViewH=59,ViewsX=12+(W-24-(ViewColumns*ViewW+(ViewColumns-1)*ViewGap))/2;
-        readonly List<RoomView> roomViews=new List<RoomView>();RectTransform viewGrid,roomDetail;TextMeshProUGUI viewsCaption;MenuButton viewsPrev,viewsNext;int viewPage;string viewShape;static int roomPicked=-1;RoomView hoveredView;
-        RawImage bigPicture;Image bigEdge;TextMeshProUGUI bigBlank,dTitle,dState,dTeam,dPeople,dTime,dMore,dLast,dView;MenuButton dBack,dPrev,dNext,dStart,dHint,dSkip,dGo,dHome;readonly Dictionary<MenuButton,DeskPlate> dPlates=new Dictionary<MenuButton,DeskPlate>();TextMeshProUGUI dVisit;string dLaid,dVisitLaid;
+        // ======== «Комнаты» (host): the quest rooms and the teams on one page. Until 2.34.23 there were two: «Вечер» (the
+        // rooms as cards beside the teams) and «Комнаты» (2.30: the same rooms again as live pictures, each with the
+        // same commands once enlarged). Now the cards carry the live pictures. Left: the rooms as cards over their picture
+        // (state in big letters, the team inside in its colour, time left as a bar, «Старт»/«Подсказка»/«Пропуск»/
+        // «Соперник» on the card); right: the teams (chips to pick the one «Старт» sends or to drag onto a room, its name,
+        // «В зал»/«На поезд»), the deal, the level and what ends the evening. A press on a card (not on its buttons)
+        // enlarges the room: a big live picture at the left, everything about it at the right (state, team, time,
+        // mistakes, hint, level, who is inside), a strip of the teams to pick who goes in, its commands and «Туда».
+        // The pictures exist only while this section is open: leaving it, or closing the desk, destroys the camera and
+        // frees every texture (RoomPreviews).
+        sealed class Card{internal string Laid;internal RectTransform Rect;internal Image Edge,Back,Bar,Track,Progress;internal RawImage Picture;internal TextMeshProUGUI Title,State,Line,Sub;internal MenuButton Start,Hint,Skip,Rival;internal int Index=-1;internal Color Tone;}
+        sealed class Chip{internal RectTransform Rect;internal Image Back,Swatch;internal MenuButton Button;internal int Team;}
+        const int Columns=4,CardRows=4;const float GridX=12,GridW=462,CardGap=6,CardH=60,SideX=GridX+GridW+12,SideW=W-12-SideX;
+        readonly List<Card> cards=new List<Card>();readonly List<Chip> chips=new List<Chip>(),strip=new List<Chip>();
+        RectTransform grid,teamPanel,roomDetail;TextMeshProUGUI noTeams,noTeamsHint,gridCaption,teamCaption,teamLine,teamLegend,dealLine,dealCaption,goalCaption;MenuButton pagePrev,pageNext,teamName,teamHall,teamTrain,deal,midnight,reset;
+        readonly MenuButton[] levels=new MenuButton[3];DeskFader dealSize;int roomPage,team=0,size=4;string gridShape,chipShape,stripShape;float gridWheelAt;Card hoveredCard;
+        static int lastTeam;static bool sizeTouched;
+        /// The enlarged room (-1: the grid). Kept while the desk is closed: Esc after «Туда» opens it again on this room.
+        static int roomPicked=-1;
+        static readonly Color CardFree=new Color(.55f,.68f,.9f,.07f),CardFits=new Color(.45f,.92f,.55f,.13f),CardShut=new Color(.55f,.68f,.9f,.035f),
+            CardBusy=new Color(1f,.74f,.25f,.15f),CardLate=new Color(1f,.38f,.30f,.20f),CardWon=new Color(.45f,.92f,.55f,.20f),Misfit=new Color(1f,.62f,.52f,1),FreeWord=new Color(.66f,.84f,.70f,1),
+            ScreenBack=new Color(.02f,.025f,.04f,1),Shade=new Color(0,0,0,.52f);
+        RawImage bigPicture;Image bigEdge;TextMeshProUGUI bigBlank,dTitle,dState,dTeam,dPeople,dTime,dMore,dLast,dSend,dVisit;MenuButton dBack,dPrev,dNext,dStart,dRival,dHint,dSkip,dGo,dHome;
+        readonly Dictionary<MenuButton,DeskPlate> dPlates=new Dictionary<MenuButton,DeskPlate>();string dLaid,dVisitLaid;
         RoomPreviews previews;
         int RoomCount=>((NativeCabaretClient.QuestDefs?["rooms"]) as JArray)?.Count??0;
-        int ViewPages=>Math.Max(1,(RoomCount+ViewColumns*ViewRows-1)/(ViewColumns*ViewRows));
         static int WingOf(JObject p)=>p?["wing"]!=null&&p["wing"].Type==JTokenType.Integer?(int)p["wing"]:-1;
         void BuildRooms(RectTransform root)
         {
-            viewsCaption=kit.Text("Rooms caption",root,14,Main+7,460,11,10.5f,DeskKit.Dim);
-            viewsNext=kit.Button(root,"→",()=>TurnViews(1),.5f);viewsPrev=kit.Button(root,"←",()=>TurnViews(-1),.5f);
-            kit.Place(viewsNext,W-26,Main+7);kit.Place(viewsPrev,W-56,Main+7);
-            viewGrid=DeskKit.Node("Room previews",root,ViewsX,Main+16,ViewColumns*ViewW+(ViewColumns-1)*ViewGap,ViewRows*ViewH+(ViewRows-1)*ViewGap);
-            // The enlarged room: its picture at the left, its words and commands at the right.
+            team=lastTeam;
+            gridCaption=kit.Text("Rooms caption",root,GridX+2,Main+7,400,11,10.5f,DeskKit.Dim);
+            pageNext=kit.Button(root,"→",()=>TurnRooms(1),.5f);pagePrev=kit.Button(root,"←",()=>TurnRooms(-1),.5f);
+            kit.Place(pageNext,GridX+GridW-14,Main+7);kit.Place(pagePrev,GridX+GridW-44,Main+7);
+            grid=DeskKit.Node("Room grid",root,GridX,Main+16,GridW,CardRows*(CardH+CardGap)-CardGap);
+            BuildTeamPanel(root);
+            BuildRoomDetail(root);
+        }
+        // ---- the right column on the grid: the teams, the deal, the level, the whole evening
+        void BuildTeamPanel(RectTransform root)
+        {
+            var p=teamPanel=DeskKit.Node("Teams column",root,0,0,W,H);float x=SideX,w=SideW;
+            DeskKit.Box("Teams panel",p,x,Main,w,Foot-Main-6,DeskKit.Panel);
+            teamCaption=kit.Text("Teams caption",p,x+8,Main+9,w-16,11,10.5f,DeskKit.Dim);
+            noTeams=kit.Text("No teams",p,x+8,Main+44,w-16,16,15f,DeskKit.Ink,TextAlignmentOptions.Center);noTeams.text=L.T("Команд пока нет");
+            noTeamsHint=kit.Text("No teams hint",p,x+8,Main+66,w-16,12,11f,DeskKit.Dim,TextAlignmentOptions.Center);
+            teamLegend=kit.Text("Team legend",p,x+8,Main+104,w-16,10,9.5f,DeskKit.Dim);
+            teamLine=kit.Text("Team line",p,x+8,Main+117,w-16,12,11.5f,DeskKit.Ink);
+            teamName=kit.Button(p,L.T("Имя…"),()=>{var t=Teams.FirstOrDefault(z=>(int)z["id"]==team);if(t!=null)Rename(team,(string)t["name"]);},.46f);
+            teamHall=kit.Button(p,L.T("В зал"),()=>Do(new JObject{{"do","send"},{"team",team},{"place","hall"}}),.46f);
+            teamTrain=kit.Button(p,L.T("На поезд"),()=>Do(new JObject{{"do","send"},{"team",team},{"place","train"}}),.46f);
+            float bx=x+8;bx+=kit.Place(teamName,bx,Main+132)+10;bx+=kit.Place(teamHall,bx,Main+132)+10;kit.Place(teamTrain,bx,Main+132);
+            DeskKit.Box("Split",p,x+8,Main+143,w-16,1,DeskKit.Line);
+            dealCaption=kit.Text("Deal caption",p,x+8,Main+152,w-16,11,10.5f,DeskKit.Dim);dealCaption.text=L.T("РАЗДАТЬ ГОСТЕЙ ПО КОМАНДАМ");
+            dealSize=new DeskFader(kit,p,"Deal size","",x+8,Main+161,w-16,12,0,7,()=>(size-1)/7f,f=>{size=1+Mathf.RoundToInt(f*7);sizeTouched=true;Refresh(true);},f=>L.T("по ")+(1+Mathf.RoundToInt(f*7))+L.T(" чел."),null,58);
+            deal=kit.Button(p,L.T("Раздать"),()=>Confirmed("deal",L.T("раздать всех гостей заново по ")+size+(Teams.Length>0?L.T(" (нынешние команды распадутся)"):""),()=>Do(new JObject{{"do","deal"},{"size",size}})),.5f);
+            dealLine=kit.Text("Deal line",p,x+8,Main+186,w-80,11,10.5f,DeskKit.Dim);
+            kit.Text("Level caption",p,x+8,Main+204,62,11,10.5f,DeskKit.Dim).text=L.T("СЛОЖНОСТЬ");
+            float lx=x+72;
+            for(int i=0;i<3;i++){int l=i;levels[i]=kit.Button(p,LevelWords[i],()=>Do(new JObject{{"do","difficulty"},{"level",Levels[l]}}),.46f);lx+=kit.Place(levels[i],lx,Main+204)+9;}
+            // What ends or clears the evening, apart from everything pressed every minute, in a red frame.
+            DeskKit.Box("Danger",p,x+6,Main+216,w-12,Foot-Main-224,new Color(1f,.35f,.3f,.09f));
+            DeskKit.Box("Danger edge",p,x+6,Main+216,2,Foot-Main-224,new Color(1f,.4f,.35f,.6f));
+            goalCaption=kit.Text("Danger caption",p,x+14,Main+225,w-70,10,9.5f,new Color(1f,.66f,.56f,1));goalCaption.text=L.T("ВЕСЬ ВЕЧЕР");
+            goalFader=new DeskFader(kit,p,"Midnight goal","",x+14,Main+234,w-28,11,0,59,()=>(goalWanted-1)/59f,f=>SetGoal(1+Mathf.RoundToInt(f*59)),f=>L.T("после ")+(1+Mathf.RoundToInt(f*59)),null,58);
+            goalFader.Live=()=>GoalOpen;
+            goalSure=kit.Button(p,"= 12",()=>{},.42f);
+            midnight=kit.Button(p,L.T("Полночь"),()=>Confirmed("finale",L.T("пробить полночь — финал вечера для всех"),()=>Do(new JObject{{"do","finale"}})),.5f);
+            reset=kit.Button(p,L.T("Сброс вечера"),()=>Confirmed("reset",L.T("сбросить вечер: комнаты остановятся, команды и часы обнулятся, все вернутся в зал"),()=>Do(new JObject{{"do","reset"}})),.5f);
+            float dx=x+14;dx+=kit.Place(midnight,dx,Main+258)+16;kit.Place(reset,dx,Main+258);
+        }
+        // ---- the enlarged room: its picture at the left, its words, the team to send and its commands at the right
+        void BuildRoomDetail(RectTransform root)
+        {
             roomDetail=DeskKit.Node("Room preview detail",root,0,0,W,H);
-            const float bx=12,by=Main+2,bw=432,bh=243;
+            const float bw=448,bh=252,bx=GridX+(GridW-bw)/2,by=Main+16;
             bigEdge=DeskKit.Box("Big edge",roomDetail,bx-1,by-1,bw+2,bh+2,DeskKit.Line);
-            DeskKit.Box("Big back",roomDetail,bx,by,bw,bh,new Color(.02f,.025f,.04f,1));
+            DeskKit.Box("Big back",roomDetail,bx,by,bw,bh,ScreenBack);
             bigPicture=Picture("Big picture",roomDetail,bx,by,bw,bh);
             bigBlank=kit.Text("Big blank",roomDetail,bx,by+bh/2,bw,16,13,DeskKit.Dim,TextAlignmentOptions.Center);
-            dView=kit.Text("View note",roomDetail,bx,by+bh+11,bw,11,9.5f,DeskKit.Dim);
-            float x=bx+bw+12,w=W-12-x;
+            float x=SideX,w=SideW;
             DeskKit.Box("Detail panel",roomDetail,x,Main,w,Foot-Main-6,DeskKit.Panel);
             dBack=kit.Button(roomDetail,L.T("Все комнаты"),()=>PickRoom(-1),.5f);dPrev=kit.Button(roomDetail,"←",()=>StepRoom(-1),.5f);dNext=kit.Button(roomDetail,"→",()=>StepRoom(1),.5f);
             float px=x+8;px+=kit.Place(dBack,px,Main+12)+10;px+=kit.Place(dPrev,px,Main+12)+8;kit.Place(dNext,px,Main+12);
-            dTitle=kit.Text("Room title",roomDetail,x+8,Main+34,w-16,16,15,Color.white);dTitle.fontStyle=FontStyles.Bold;
-            dState=kit.Text("Room state",roomDetail,x+8,Main+54,w-16,18,17,DeskKit.Dim);dState.fontStyle=FontStyles.Bold;
-            dTeam=kit.Text("Room team",roomDetail,x+8,Main+74,w-16,13,12,DeskKit.Ink);
-            dTime=kit.Text("Room time",roomDetail,x+8,Main+90,w-16,12,11,DeskKit.Ink);
-            dMore=kit.Text("Room more",roomDetail,x+8,Main+105,w-16,12,11,DeskKit.Dim);
-            dPeople=kit.Text("Room people",roomDetail,x+8,Main+148,w-16,64,10.5f,DeskKit.Ink);dPeople.textWrappingMode=TextWrappingModes.Normal;dPeople.verticalAlignment=VerticalAlignmentOptions.Top;
-            dLast=kit.Text("Room last",roomDetail,x+8,Main+192,w-16,11,10,DeskKit.Dim);
-            DeskKit.Box("Split",roomDetail,x+8,Main+204,w-16,1,DeskKit.Line);
-            // «Туда» (2.30): only here, on the enlarged room, never on the grid where a stray click could take the host away.
-            DeskKit.Box("Visit split",roomDetail,x+8,Main+234,w-16,1,DeskKit.Line);
-            dVisit=kit.Text("Visit note",roomDetail,x+8,Main+239,w-16,10,9.5f,DeskKit.Dim);
+            dTitle=kit.Text("Room title",roomDetail,x+8,Main+30,w-16,15,14,Color.white);dTitle.fontStyle=FontStyles.Bold;
+            dState=kit.Text("Room state",roomDetail,x+8,Main+48,w-16,17,16,DeskKit.Dim);dState.fontStyle=FontStyles.Bold;
+            dTeam=kit.Text("Room team",roomDetail,x+8,Main+66,w-16,12,11.5f,DeskKit.Ink);
+            dTime=kit.Text("Room time",roomDetail,x+8,Main+80,w-16,11,10.5f,DeskKit.Ink);
+            dMore=kit.Text("Room more",roomDetail,x+8,Main+93,w-16,11,10.5f,DeskKit.Dim);
+            dPeople=kit.Text("Room people",roomDetail,x+8,Main+112,w-16,24,10f,DeskKit.Ink);dPeople.textWrappingMode=TextWrappingModes.Normal;dPeople.verticalAlignment=VerticalAlignmentOptions.Top;
+            dLast=kit.Text("Room last",roomDetail,x+8,Main+132,w-16,10,9.5f,DeskKit.Dim);
+            DeskKit.Box("Split",roomDetail,x+8,Main+142,w-16,1,DeskKit.Line);
+            // Who goes in: the teams as a strip of small chips (the same pick as the chips on the grid's column).
+            dSend=kit.Text("Send caption",roomDetail,x+8,Main+150,w-16,10,9.5f,DeskKit.Dim);
+            DeskKit.Box("Visit split",roomDetail,x+8,Main+230,w-16,1,DeskKit.Line);
+            dVisit=kit.Text("Visit note",roomDetail,x+8,Main+237,w-16,10,9.5f,DeskKit.Dim);
             dGo=kit.Button(roomDetail,L.T("Туда"),()=>{},.5f);dHome=kit.Button(roomDetail,L.T("Назад в зал"),GoHome,.5f);DeskKit.Colour(dGo,DeskKit.Gold);
-            dStart=kit.Button(roomDetail,L.T("Старт"),()=>{},.5f);dHint=kit.Button(roomDetail,L.T("Подсказка"),()=>{},.5f);dSkip=kit.Button(roomDetail,L.T("Пропуск"),()=>{},.5f);
+            dStart=kit.Button(roomDetail,L.T("Старт"),()=>{},.5f);dRival=kit.Button(roomDetail,L.T("Соперник"),()=>{},.5f);dHint=kit.Button(roomDetail,L.T("Подсказка"),()=>{},.5f);dSkip=kit.Button(roomDetail,L.T("Пропуск"),()=>{},.5f);
             // The room's commands stand on plates, as on the DJ desk (DeskKit.DeskPlate): «Туда» is the primary one.
-            foreach(var (b,look) in new[]{(dGo,DeskPlate.Kind.Primary),(dHome,DeskPlate.Kind.Plain),(dStart,DeskPlate.Kind.Plain),(dHint,DeskPlate.Kind.Plain),(dSkip,DeskPlate.Kind.Danger)})
+            foreach(var (b,look) in new[]{(dGo,DeskPlate.Kind.Primary),(dHome,DeskPlate.Kind.Plain),(dStart,DeskPlate.Kind.Primary),(dRival,DeskPlate.Kind.Primary),(dHint,DeskPlate.Kind.Plain),(dSkip,DeskPlate.Kind.Danger)})
                 dPlates[b]=new DeskPlate(b,kit.Font,null,look){Height=16};
             DeskKit.Show(roomDetail,false);
         }
@@ -61,6 +115,352 @@ namespace StarlightCabaret
         {
             var go=new GameObject(name,typeof(RectTransform),typeof(RawImage));go.transform.SetParent(parent,false);DeskKit.Put((RectTransform)go.transform,x,y,w,h);
             var picture=go.GetComponent<RawImage>();picture.raycastTarget=false;picture.color=Color.white;picture.enabled=false;return picture;
+        }
+        // ---- the midnight goal (2.25 world: «goal», «goal_suggested», «struck»): a slider; a goal at or under what is
+        // solved strikes midnight at once and asks «Точно?» on the button beside it.
+        DeskFader goalFader;MenuButton goalSure;int goalWanted=12,goalPending;
+        static bool GoalOpen{get{var q=NativeCabaretClient.Quest;return q?["goal"]!=null&&((ulong?)q["struck"]??0)==0;}}
+        void SetGoal(int rooms)
+        {
+            var quest=NativeCabaretClient.Quest;if(quest==null)return;rooms=Mathf.Clamp(rooms,1,60);goalWanted=rooms;
+            if(rooms<=Solved(quest)){goalPending=rooms;confirming="goal";confirmWhat=L.T("полночь сразу: решено уже ")+Solved(quest)+L.T(", цель ")+rooms;confirmUntil=Time.unscaledTime+4;Refresh(true);}
+            else{goalPending=0;Do(new JObject{{"do","goal"},{"rooms",rooms}});}
+        }
+        void TurnRooms(int step){int pages=RoomPages;if(pages<2)return;roomPage=(roomPage+step+pages)%pages;gridShape=null;Refresh(true);}
+        int RoomPages{get{int n=RoomCount;return Math.Max(1,(n+Columns*CardRows-1)/(Columns*CardRows));}}
+        void PickRoom(int index)
+        {
+            roomPicked=index;if(previews!=null)previews.Selected=index;dLaid=null;dVisitLaid=null;stripShape=null;
+            // Back on the grid: the page that holds the room just looked at.
+            if(index>=0)roomPage=index/(Columns*CardRows);gridShape=null;
+            kit.Click();Refresh(true);Wire();
+        }
+        void StepRoom(int step){int n=RoomCount;if(n==0)return;PickRoom(((roomPicked<0?0:roomPicked)+step+n)%n);}
+        /// The pictures stop (camera destroyed, textures freed): the section left, the desk closed or covered.
+        void StopPreviews(){previews?.Release();previews=null;foreach(var c in cards)if(c.Picture){c.Picture.texture=null;c.Picture.enabled=false;}if(bigPicture){bigPicture.texture=null;bigPicture.enabled=false;}}
+        /// A command on its plate: the word sits one padding in, the plate round it; returns the plate's width.
+        float OnPlate(MenuButton b,float x,float y){var p=dPlates[b];float w=kit.Place(b,x+p.Pad,y);p.Fit(12f,-y);return w+2*p.Pad;}
+        static bool OverButton(Card c)=>new[]{c.Start,c.Hint,c.Skip,c.Rival}.Any(b=>b&&b.gameObject.activeSelf&&DeskKit.Over((RectTransform)b.transform));
+        void FrameRooms()
+        {
+            FrameVisit();
+            var defs=NativeCabaretClient.QuestDefs;var roomDefs=defs?["rooms"] as JArray;
+            if(roomDefs==null){StopPreviews();return;}
+            previews??=new RoomPreviews{Selected=roomPicked};
+            var players=Players;var runs=NativeCabaretClient.Quest?["rooms"] as JArray;
+            bool Occupied(int i)=>runs!=null&&i<runs.Count&&((int?)runs[i]["team"]??0)!=0||players.Any(p=>WingOf(p)==i);
+            if(roomPicked>=0)
+            {
+                foreach(var p in dPlates.Values)p.Frame();
+                previews.Frame(roomDefs,players,new[]{roomPicked},Occupied);
+                var big=previews.Big(roomPicked);if(bigPicture.texture!=big){bigPicture.texture=big;bigPicture.enabled=big;}
+                bool overBig=DeskKit.Over(bigPicture.rectTransform);DeskKit.Tint(bigEdge,overBig?DeskKit.Gold:DeskKit.Line);
+                if(DeskKit.Pressed&&overBig){PickRoom(-1);return;}
+                var keys=UnityEngine.InputSystem.Keyboard.current;
+                if(!Typing&&SemiFunc.NoTextInputsActive()&&(Input.GetKeyDown(KeyCode.LeftArrow)||keys!=null&&keys.leftArrowKey.wasPressedThisFrame))StepRoom(-1);
+                else if(!Typing&&SemiFunc.NoTextInputsActive()&&(Input.GetKeyDown(KeyCode.RightArrow)||keys!=null&&keys.rightArrowKey.wasPressedThisFrame))StepRoom(1);
+                return;
+            }
+            dealSize.Frame();goalFader.Frame();
+            previews.Frame(roomDefs,players,cards.Select(c=>c.Index).ToArray(),Occupied);
+            foreach(var c in cards){var small=previews.Small(c.Index);if(c.Picture.texture!=small){c.Picture.texture=small;c.Picture.enabled=small;}}
+            if(DeskKit.Over(grid)&&Time.unscaledTime>=gridWheelAt)
+            {
+                float wheel=Input.mouseScrollDelta.y;var mouse=UnityEngine.InputSystem.Mouse.current;if(Mathf.Abs(wheel)<.01f&&mouse!=null)wheel=mouse.scroll.ReadValue().y;
+                if(Mathf.Abs(wheel)>.01f){TurnRooms(wheel>0?-1:1);gridWheelAt=Time.unscaledTime+.25f;}
+            }
+            if(DeskKit.Pressed&&dragged==null)foreach(var c in chips)if(c.Rect&&DeskKit.Over(c.Rect)){BeginDrag(new TeamDrag{Team=c.Team},TeamLabel(Teams,c.Team));break;}
+            // A card's own area (not its buttons) enlarges the room; its edge lights up under the pointer.
+            Card hover=dragLive?null:cards.FirstOrDefault(c=>c.Rect&&DeskKit.Over(c.Rect)&&!OverButton(c));
+            if(hover!=hoveredCard){if(hover!=null)kit.Hover();hoveredCard=hover;foreach(var c in cards)DeskKit.Tint(c.Edge,c==hover?DeskKit.Gold:DeskKit.Line);}
+            if(DeskKit.Pressed&&dragged==null&&hover!=null){PickRoom(hover.Index);return;}
+            // Where a dragged team would go: the rooms it fits light up, the one under the pointer brightest.
+            var over=DropOver;var drag=dragLive?dragged as TeamDrag:null;
+            foreach(var c in cards)if(c.Rect)DeskKit.Tint(c.Back,c.Rect==over?new Color(1f,.84f,.42f,.30f):drag!=null&&Free(c.Index)&&Fits(c.Index,drag.Team)?new Color(1f,.84f,.42f,.13f):c.Tone);
+        }
+        sealed class TeamDrag{internal int Team;}
+        static bool Free(int index){var runs=NativeCabaretClient.Quest?["rooms"] as JArray;return runs!=null&&index>=0&&index<runs.Count&&((int?)runs[index]["team"]??0)==0;}
+        static int RunTeam(int index)=>(int?)(NativeCabaretClient.Quest?["rooms"] as JArray)?[index]?["team"]??0;
+        /// A curling room whose team waits for a rival (nobody has thrown yet): the 2.25 new rooms' «team against team».
+        static bool RivalOpen(int index)
+        {
+            var d=NativeCabaretClient.QuestDefs?["rooms"]?[index];var run=(NativeCabaretClient.Quest?["rooms"] as JArray)?[index];
+            return d!=null&&run!=null&&(string)d["puzzle"]?["type"]=="curling"&&((int?)run["team"]??0)!=0&&!(run["finale"] is JObject)&&run["state"] is JObject st&&((int?)st["rival"]??0)==0&&((int?)st["delivered"]??0)==0;
+        }
+        static int Members(int team)=>((Teams.FirstOrDefault(t=>(int)t["id"]==team)?["members"]) as JArray)?.Count??0;
+        static bool Fits(int index,int team){var d=NativeCabaretClient.QuestDefs?["rooms"]?[index];if(d==null)return false;int n=Members(team),least=(int?)d["min"]??1,most=(int?)d["max"]??0;return n>0&&n>=least&&(most==0||n<=most);}
+        /// Why the picked team cannot go into a free room, said on its card ("" when it can).
+        static string Misfits(int sending,int least,int most,bool playing)=>playing?L.T("выбранная команда в комнате"):sending==0?"":most>0&&sending>most?sending+L.T(" чел. — мест ")+most:sending<least?sending+L.T(" чел. — нужно ")+least:"";
+        static string Seats(int least,int most)=>(most>0?(least>1?least+"–"+most:L.T("до ")+most):L.T("от ")+least)+L.T(" игроков");
+        /// A room's state in a word or two and its colour, for the enlarged room.
+        static (string word,Color tone) RoomWord(JObject run)
+        {
+            int playing=(int?)run?["team"]??0;
+            if(playing!=0&&run["finale"] is JObject fin){bool won=(string)fin["outcome"]=="solved";return (won?L.T("РЕШЕНА"):L.T("НЕ УСПЕЛИ"),won?DeskKit.Go:DeskKit.Late);}
+            if(playing!=0){int left=(int?)run["remaining"]??0;return (L.T("ИДЁТ ")+Clock(left),left<30?DeskKit.Late:DeskKit.Busy);}
+            return (L.T("СВОБОДНА"),DeskKit.Dim);
+        }
+        void RefreshRooms(bool force)
+        {
+            var quest=NativeCabaretClient.Quest;var defs=NativeCabaretClient.QuestDefs;
+            bool picked=roomPicked>=0&&quest!=null&&defs!=null;
+            DeskKit.Show(grid,!picked);DeskKit.Show(teamPanel,!picked);DeskKit.Show(roomDetail,picked);
+            Hint=picked?L.T("Esc — закрыть · PgUp/PgDn или ←/→ — соседние комнаты"):L.T("клик по комнате — крупно · команду можно тянуть на комнату");
+            if(quest==null||defs==null){DeskKit.Say(gridCaption,L.T("Квест недоступен на этом сервере"));DeskKit.Enable(pagePrev,false);DeskKit.Enable(pageNext,false);roomPicked=-1;return;}
+            var teams=Teams;var players=Players;
+            if(teams.Length>0&&teams.All(t=>(int)t["id"]!=team))team=(int)teams[0]["id"];if(teams.Length==0)team=0;lastTeam=team;
+            var roomDefs=(JArray)defs["rooms"];var runs=(JArray)quest["rooms"];int pages=RoomPages;roomPage=Mathf.Clamp(roomPage,0,pages-1);
+            if(roomPicked>=roomDefs.Count){roomPicked=-1;picked=false;}
+            int per=Columns*CardRows,first=roomPage*per,count=Math.Min(per,Math.Min(roomDefs.Count,runs.Count)-first);
+            int busy=runs.Count(r=>((int?)r["team"]??0)>0),inside=players.Count(p=>WingOf(p)>=0);
+            DeskKit.Enable(pagePrev,pages>1&&!picked);DeskKit.Enable(pageNext,pages>1&&!picked);
+            if(picked)
+            {
+                var d=roomDefs[roomPicked];
+                DeskKit.Say(gridCaption,L.T("КОМНАТА ")+(roomPicked+1)+L.T(" ИЗ ")+roomDefs.Count+" · "+((string)d["puzzle"]?["type"]=="voyage"?L.T("камера едет с командой"):L.T("живая картинка"))+L.T(" · клик по ней — все комнаты"));
+                RefreshRoomDetail(roomDefs,runs,teams,players,quest);
+                return;
+            }
+            DeskKit.Say(gridCaption,L.T("КОМНАТЫ · ")+roomDefs.Count+L.T(" · идут ")+busy+(inside>0?L.T(" · в комнатах ")+inside+L.T(" чел."):"")+(pages>1?L.T(" · страница ")+(roomPage+1)+L.T(" из ")+pages:""));
+            string shape=first+"|"+count;
+            if(force||shape!=gridShape)
+            {
+                bool rebuilt=shape!=gridShape;gridShape=shape;
+                if(rebuilt){foreach(var c in cards)if(c.Rect)Destroy(c.Rect.gameObject);cards.Clear();hoveredCard=null;targets.RemoveAll(t=>t.rect==null||t.rect.IsChildOf(grid));
+                    float cw=(GridW-(Columns-1)*CardGap)/Columns;
+                    for(int i=0;i<count;i++)cards.Add(MakeCard(first+i,(i%Columns)*(cw+CardGap),(i/Columns)*(CardH+CardGap),cw));
+                    Wire();}
+            }
+            var pickedTeam=teams.FirstOrDefault(t=>(int)t["id"]==team);int sending=((pickedTeam?["members"]) as JArray)?.Count??0;
+            bool pickedPlaying=Playing(pickedTeam);
+            var results=(JArray)quest["results"];
+            foreach(var c in cards)
+            {
+                int i=c.Index;var d=roomDefs[i];var run=(JObject)runs[i];int playing=(int?)run["team"]??0;string id=(string)d["id"],name=(string)d["title"];
+                int least=(int?)d["min"]??1,most=(int?)d["max"]??0;
+                DeskKit.Say(c.Title,name);
+                if(playing!=0&&run["finale"] is JObject fin)
+                {
+                    bool won=(string)fin["outcome"]=="solved";Color tone=won?DeskKit.Go:DeskKit.Late;
+                    DeskKit.Say(c.State,won?L.T("ФИНАЛ · РЕШЕНО"):L.T("ФИНАЛ · ВРЕМЯ"));DeskKit.Tint(c.State,tone);DeskKit.Tint(c.Bar,DeskKit.TeamColour(playing));
+                    DeskKit.Say(c.Line,TeamLabel(teams,playing));DeskKit.Tint(c.Line,DeskKit.TeamColour(playing));
+                    DeskKit.Say(c.Sub,won?"+"+(int?)fin["points"]+L.T(" очк.")+((bool?)fin["record"]==true?L.T(" · рекорд!"):""):L.T("время вышло"));DeskKit.Tint(c.Sub,won?DeskKit.Gold:DeskKit.Dim);
+                    c.Tone=won?CardWon:CardLate;Progress(c,0,tone);
+                    DeskKit.Enable(c.Start,false);DeskKit.Enable(c.Hint,false);DeskKit.Enable(c.Skip,true);DeskKit.Enable(c.Rival,false);
+                    DeskKit.Relabel(c.Skip,Sure("skip"+id,L.T("Пропуск")));
+                    DeskKit.Rebind(c.Skip,()=>Confirmed("skip"+id,L.T("закончить финал «")+name+L.T("» сейчас"),()=>Do(new JObject{{"do","skip"},{"room",id}})));
+                }
+                else if(playing!=0)
+                {
+                    int left=(int?)run["remaining"]??0,limit=(int?)run["limit"]??0;Color tone=left<30?DeskKit.Late:DeskKit.Busy;
+                    DeskKit.Say(c.State,L.T("ИДЁТ ")+Clock(left));DeskKit.Tint(c.State,tone);DeskKit.Tint(c.Bar,DeskKit.TeamColour(playing));
+                    int rival=(int?)run["state"]?["rival"]??0;
+                    int mistakes=(int?)run["mistakes"]??0;
+                    DeskKit.Say(c.Line,rival!=0?Short(TeamLabel(teams,playing),9)+" vs "+Short(TeamLabel(teams,rival),9):Short(TeamLabel(teams,playing),11)+" · "+(mistakes>0?L.T("ош. ")+mistakes:Members(playing)+L.T(" чел."))+(!string.IsNullOrEmpty((string)run["hint"])?L.T(" · подск."):""));DeskKit.Tint(c.Line,DeskKit.TeamColour(playing));
+                    DeskKit.Say(c.Sub,"");
+                    c.Tone=left<30?CardLate:CardBusy;Progress(c,limit>0?Mathf.Clamp01(left/(float)limit):0,tone);
+                    // Кёрлинг (2.25 new rooms): before the first stone a second team can be started into it as the rival.
+                    bool versus=RivalOpen(i)&&team!=playing&&sending>0&&!pickedPlaying;
+                    DeskKit.Enable(c.Rival,versus);if(versus){int send=team;DeskKit.Rebind(c.Rival,()=>Do(new JObject{{"do","start"},{"team",send},{"room",id}}));}
+                    DeskKit.Enable(c.Start,false);DeskKit.Enable(c.Hint,!versus);DeskKit.Enable(c.Skip,true);
+                    DeskKit.Rebind(c.Hint,()=>Do(new JObject{{"do","hint"},{"room",id}}));
+                    DeskKit.Relabel(c.Skip,Sure("skip"+id,L.T("Пропуск")));
+                    DeskKit.Rebind(c.Skip,()=>Confirmed("skip"+id,SkipWhat(name,teams,playing),()=>Do(new JObject{{"do","skip"},{"room",id}})));
+                }
+                else
+                {
+                    // Whether the picked team fits, said on the card before the press rather than refused after it.
+                    string why=teams.Length==0?"":Misfits(sending,least,most,pickedPlaying);bool can=teams.Length>0&&sending>0&&why.Length==0;
+                    DeskKit.Say(c.State,L.T("СВОБОДНА"));DeskKit.Tint(c.State,can?FreeWord:DeskKit.Dim);DeskKit.Tint(c.Bar,can?DeskKit.Go:DeskKit.Free);
+                    DeskKit.Say(c.Line,why.Length>0?why:Seats(least,most));DeskKit.Tint(c.Line,why.Length>0&&!pickedPlaying?Misfit:DeskKit.Dim);
+                    var last=results.LastOrDefault(r=>(string)r["room"]==id);
+                    int people=players.Count(p=>WingOf(p)==i);
+                    DeskKit.Say(c.Sub,people>0?L.T("внутри ")+people+L.T(" чел."):last!=null?Short(TeamLabel(teams,(int)last["team"]),10)+": "+OutcomeLabel(last,L.T("решили"))+" "+Clock((int)last["seconds"]):"");
+                    DeskKit.Tint(c.Sub,DeskKit.Dim);
+                    c.Tone=teams.Length==0?CardFree:can?CardFits:CardShut;Progress(c,-1,DeskKit.Free);
+                    DeskKit.Enable(c.Start,can);DeskKit.Enable(c.Hint,false);DeskKit.Enable(c.Skip,false);DeskKit.Enable(c.Rival,false);
+                    int send=team;DeskKit.Rebind(c.Start,()=>Do(new JObject{{"do","start"},{"team",send},{"room",id}}));
+                }
+                if(!dragLive)DeskKit.Tint(c.Back,c.Tone);
+                LayCard(c);
+            }
+            RefreshChips(teams,players,defs);
+            int fitting=cards.Count(c=>Free(c.Index)&&Fits(c.Index,team));
+            if(sending>0&&!pickedPlaying&&fitting==0&&cards.Any(c=>Free(c.Index))){DeskKit.Say(teamLegend,L.T("в ")+sending+L.T(" чел. — ни одна свободная комната на странице"));DeskKit.Tint(teamLegend,Misfit);}
+            else DeskKit.Tint(teamLegend,DeskKit.Dim);
+            int guests=players.Count(p=>((string)p["role"]?["kind"]??"guest")=="guest");
+            // Until the host moves the slider, it offers the smallest size that makes no more than eight teams.
+            if(!sizeTouched&&!dealSize.Dragging)size=Mathf.Clamp(Math.Max(4,(guests+7)/8),1,8);
+            int made=(guests+size-1)/Math.Max(1,size);
+            int roomMost=roomDefs.Select(r=>(int?)r["max"]??0).Where(m=>m>0).DefaultIfEmpty(0).Min();
+            DeskKit.Say(dealLine,Num(guests,L.T("гость"),L.T("гостя"),L.T("гостей"))+" → "+Num(made,L.T("команда"),L.T("команды"),L.T("команд"))+(made>8?L.T(" · больше 8!"):roomMost>0&&size>roomMost?L.T(" · есть комнаты до ")+roomMost:""));
+            DeskKit.Tint(dealLine,made>8||roomMost>0&&size>roomMost?Misfit:DeskKit.Dim);
+            DeskKit.Relabel(deal,Sure("deal",L.T("Раздать")));kit.Place(deal,W-12-8-CabaretPauseMenu.Fit(deal,kit.Type)*.5f,Main+186);
+            int level=LevelOf(quest["difficulty"]);bool levelled=quest["difficulty"]!=null;
+            for(int i=0;i<3;i++){DeskKit.Enable(levels[i],levelled);DeskKit.Colour(levels[i],i==level?DeskKit.Gold:new Color(.7f,.76f,.82f));}
+            bool goalOpen=GoalOpen;goalFader.Visible(goalOpen);DeskKit.Enable(goalSure,goalOpen);
+            DeskKit.Say(goalCaption,goalOpen?L.T("ВЕСЬ ВЕЧЕР · ПОЛНОЧЬ — РЕШЕНО ")+Solved(quest)+L.T(" ИЗ"):L.T("ВЕСЬ ВЕЧЕР"));
+            if(goalOpen)
+            {
+                if(!goalFader.Dragging&&confirming!="goal")goalWanted=Goal(quest,defs);
+                int suggested=(int?)quest["goal_suggested"]??goalWanted;
+                if(confirming=="goal"){DeskKit.Relabel(goalSure,L.T("Точно?"));int g=goalPending;DeskKit.Rebind(goalSure,()=>{confirming=null;Do(new JObject{{"do","goal"},{"rooms",g}});});}
+                else{DeskKit.Relabel(goalSure,L.T("совет ")+suggested);DeskKit.Enable(goalSure,suggested!=goalWanted);DeskKit.Rebind(goalSure,()=>SetGoal(suggested));}
+                kit.Place(goalSure,W-12-10-CabaretPauseMenu.Fit(goalSure,kit.Type)*.42f,Main+225);
+            }
+            DeskKit.Relabel(midnight,Sure("finale",L.T("Полночь")));DeskKit.Relabel(reset,Sure("reset",L.T("Сброс вечера")));
+            float dx=SideX+14;dx+=kit.Place(midnight,dx,Main+258)+16;kit.Place(reset,dx,Main+258);
+        }
+        /// A team in a room (not in the hall or on the train) cannot be sent into another.
+        static bool Playing(JObject team)=>team!=null&&((string)team["place"]??"hall")!="hall"&&(string)team["place"]!="train";
+        static string SkipWhat(string room,JObject[] teams,int playing)=>L.T("пропустить «")+room+L.T("» для ")+TeamLabel(teams,playing)+L.T(" — команда выйдет без решения");
+        /// The bar of time left along the card's foot (-1: none).
+        static void Progress(Card c,float left,Color tone)
+        {
+            DeskKit.Show(c.Track,left>=0);DeskKit.Show(c.Progress,left>=0);if(left<0)return;
+            float w=c.Rect.rect.width-8;c.Progress.rectTransform.sizeDelta=new Vector2(Mathf.Max(0,w*left),3);DeskKit.Tint(c.Progress,tone);
+        }
+        Card MakeCard(int index,float x,float y,float w)
+        {
+            // «Quest row»: the release probes find a room's buttons by the row's first text (the room's title).
+            var c=new Card{Index=index,Tone=CardFree};c.Rect=DeskKit.Node("Quest row",grid,x,y,w,CardH);
+            c.Edge=DeskKit.Box("Edge",c.Rect,-1,-1,w+2,CardH+2,DeskKit.Line);
+            // The room's live picture under a shade, the card's state tint over it, the words on top.
+            DeskKit.Box("Screen",c.Rect,0,0,w,CardH,ScreenBack);
+            c.Picture=Picture("Quest preview",c.Rect,0,0,w,CardH);
+            DeskKit.Box("Shade",c.Rect,0,0,w,CardH,Shade);
+            c.Back=DeskKit.Box("Card",c.Rect,0,0,w,CardH,CardFree);c.Bar=DeskKit.Box("State",c.Rect,0,0,3,CardH,DeskKit.Free);
+            c.Title=kit.Text("Title",c.Rect,8,9,w-12,12,11.5f,DeskKit.Ink);
+            c.State=kit.Text("State",c.Rect,8,24,w-12,15,14.5f,DeskKit.Dim);c.State.fontStyle=FontStyles.Bold;
+            c.Line=kit.Text("Line",c.Rect,8,38,w-12,11,10f,DeskKit.Dim);
+            c.Sub=kit.Text("Sub",c.Rect,8,50,w-12,10,9.5f,DeskKit.Dim);
+            c.Track=DeskKit.Box("Time track",c.Rect,4,CardH-4,w-8,3,new Color(1,1,1,.08f));c.Progress=DeskKit.Box("Time left",c.Rect,4,CardH-4,w-8,3,DeskKit.Busy);
+            c.Start=kit.Button(c.Rect,L.T("Старт"),()=>{},.5f);c.Hint=kit.Button(c.Rect,L.T("Подсказка"),()=>{},.44f);c.Skip=kit.Button(c.Rect,L.T("Пропуск"),()=>{},.44f);c.Rival=kit.Button(c.Rect,L.T("Соперник"),()=>{},.5f);DeskKit.Colour(c.Rival,DeskKit.Gold);
+            int at=index;Target(c.Rect,o=>o is TeamDrag d&&(Free(at)&&Fits(at,d.Team)||RivalOpen(at)&&RunTeam(at)!=d.Team&&Members(d.Team)>0),o=>{var d=(TeamDrag)o;team=d.Team;lastTeam=team;var defs=NativeCabaretClient.QuestDefs;Do(new JObject{{"do","start"},{"team",d.Team},{"room",(string)defs["rooms"][at]["id"]}});});
+            return c;
+        }
+        void LayCard(Card c)
+        {
+            var shown=new[]{c.Skip,c.Hint,c.Start,c.Rival}.Where(b=>b&&b.gameObject.activeSelf).ToArray();
+            string laid=string.Join("|",shown.Select(DeskKit.Label));if(laid==c.Laid)return;c.Laid=laid;
+            float w=c.Rect.rect.width,right=w-6;
+            foreach(var b in shown){bool top=b==c.Start||b==c.Rival;float s=top?.5f:.44f;float bw=CabaretPauseMenu.Fit(b,kit.Type)*s;kit.Place(b,top?w-6-bw:right-bw,top?24:49);if(!top)right-=bw+8;}
+            // The bottom words stop short of the buttons beside them.
+            float used=shown.Where(b=>b!=c.Start&&b!=c.Rival).Sum(b=>CabaretPauseMenu.Fit(b,kit.Type)*.44f+8);
+            c.Sub.rectTransform.sizeDelta=new Vector2(Mathf.Max(20,w-12-used),c.Sub.rectTransform.sizeDelta.y);
+            var up=c.Start.gameObject.activeSelf?c.Start:c.Rival.gameObject.activeSelf?c.Rival:null;
+            c.State.rectTransform.sizeDelta=new Vector2(up?w-12-CabaretPauseMenu.Fit(up,kit.Type)*.5f-4:w-12,c.State.rectTransform.sizeDelta.y);
+        }
+        void RefreshChips(JObject[] teams,JObject[] players,JObject defs)
+        {
+            float x=SideX,w=SideW;
+            string shape=string.Join(",",teams.Select(t=>(int)t["id"]));
+            if(shape!=chipShape)
+            {
+                chipShape=shape;foreach(var c in chips)if(c.Rect)Destroy(c.Rect.gameObject);chips.Clear();
+                float cw=(w-16-6)/2;
+                for(int i=0;i<teams.Length&&i<8;i++)
+                {
+                    int id=(int)teams[i]["id"];var c=new Chip{Team=id};c.Rect=DeskKit.Node("Team chip",teamPanel,x+8+(i%2)*(cw+6),Main+18+(i/2)*21,cw,18);
+                    c.Back=DeskKit.Box("Chip",c.Rect,0,0,cw,18,DeskKit.PanelHi);c.Swatch=DeskKit.Box("Team colour",c.Rect,0,0,4,18,DeskKit.TeamColour(id));
+                    c.Button=kit.Button(c.Rect,L.T("команда ")+id,()=>{team=id;lastTeam=id;Refresh(true);},.46f);
+                    chips.Add(c);
+                }
+                Wire();
+            }
+            DeskKit.Say(teamCaption,teams.Length==0?L.T("КОМАНДЫ"):L.T("КОМАНДЫ — выберите или тяните на комнату"));
+            DeskKit.Show(noTeams,teams.Length==0);DeskKit.Show(noTeamsHint,teams.Length==0);
+            if(teams.Length==0){int guests=players.Count(p=>((string)p["role"]?["kind"]??"guest")=="guest");DeskKit.Say(noTeamsHint,guests>0?L.T("гостей в зале: ")+guests+L.T(" — раздайте их ниже ↓"):L.T("гостей в зале нет"));}
+            DeskKit.Say(teamLegend,teams.Length==0?"":L.T("белые — в зале · голубые — в поезде · жёлтые — в комнате"));
+            foreach(var c in chips)
+            {
+                var t=teams.FirstOrDefault(z=>(int)z["id"]==c.Team);if(t==null)continue;string place=(string)t["place"];
+                DeskKit.Relabel(c.Button,Short(TeamLabel(teams,c.Team),13)+" · "+((JArray)t["members"]).Count);kit.Place(c.Button,8,9);
+                bool chosen=c.Team==team;DeskKit.Tint(c.Back,chosen?new Color(1f,.84f,.42f,.26f):DeskKit.PanelHi);
+                DeskKit.Colour(c.Button,chosen?DeskKit.Gold:PlaceColour(place));
+            }
+            var sel=teams.FirstOrDefault(z=>(int)z["id"]==team);
+            if(sel!=null)
+            {
+                string place=(string)sel["place"];string where=place=="hall"?L.T("в зале"):place=="train"?L.T("в поезде"):L.T("в «")+(((JArray)defs["rooms"]).FirstOrDefault(r=>(string)r["id"]==place)?["title"]?.ToString()??place)+L.Close;
+                DeskKit.Say(teamLine,TeamLabel(teams,team)+" · "+((JArray)sel["members"]).Count+L.T(" чел. · ")+where);DeskKit.Tint(teamLine,DeskKit.TeamColour(team));
+            }
+            else{DeskKit.Say(teamLine,teams.Length==0?"":L.T("выберите команду"));DeskKit.Tint(teamLine,DeskKit.Ink);}
+            foreach(var b in new[]{teamName,teamHall,teamTrain})DeskKit.Enable(b,sel!=null);
+        }
+        static Color PlaceColour(string place)=>place=="hall"?DeskKit.Ink:place=="train"?DeskKit.Cold:DeskKit.Busy;
+        void RefreshRoomDetail(JArray roomDefs,JArray runs,JObject[] teams,JObject[] players,JObject quest)
+        {
+            int i=roomPicked;var d=(JObject)roomDefs[i];var run=i<runs.Count?(JObject)runs[i]:null;int playing=(int?)run?["team"]??0;
+            string id=(string)d["id"],name=(string)d["title"];int least=(int?)d["min"]??1,most=(int?)d["max"]??0;
+            DeskKit.Say(dTitle,name);
+            var (word,tone)=RoomWord(run);DeskKit.Say(dState,word);DeskKit.Tint(dState,tone);
+            var inside=players.Where(p=>WingOf(p)==i).Select(p=>(int)p["actor"]).ToArray();
+            int rival=(int?)run?["state"]?["rival"]??0;bool finale=run?["finale"] is JObject;
+            if(playing!=0)
+            {
+                DeskKit.Say(dTeam,Short(TeamLabel(teams,playing),14)+(rival!=0?" vs "+Short(TeamLabel(teams,rival),12):" · "+Members(playing)+L.T(" чел.")));DeskKit.Tint(dTeam,DeskKit.TeamColour(playing));
+                int left=(int?)run["remaining"]??0,limit=(int?)run["limit"]??(int?)d["limit"]??0,penalty=(int?)run["penalty"]??0;
+                DeskKit.Say(dTime,run["finale"] is JObject fin?((string)fin["outcome"]=="solved"?"+"+(int?)fin["points"]+L.T(" очк.")+((bool?)fin["record"]==true?L.T(" · рекорд!"):""):L.T("время вышло")):L.T("прошло ")+Clock(Math.Max(0,limit-left-penalty))+L.T(" · осталось ")+Clock(left));
+                int mistakes=(int?)run["mistakes"]??0;bool hinted=!string.IsNullOrEmpty((string)run["hint"]);
+                DeskKit.Say(dMore,L.T("ошибок: ")+mistakes+" · "+(hinted?L.T("подсказка взята"):L.T("без подсказки"))+(run["level"]!=null?" · "+LevelWords[LevelOf(run["level"])]:""));DeskKit.Tint(dMore,DeskKit.Dim);
+            }
+            else
+            {
+                DeskKit.Say(dTeam,Seats(least,most));DeskKit.Tint(dTeam,DeskKit.Dim);
+                DeskKit.Say(dTime,L.T("на комнату ")+Clock((int?)d["limit"]??0));DeskKit.Say(dMore,"");
+            }
+            DeskKit.Say(dPeople,inside.Length==0?L.T("внутри никого"):L.T("внутри: ")+string.Join(", ",inside.Select(a=>Short(Name(a),18))));
+            var results=quest["results"] as JArray;var last=results?.LastOrDefault(r=>(string)r["room"]==id);
+            DeskKit.Say(dLast,last!=null?L.T("последний раз: ")+Short(TeamLabel(teams,(int)last["team"]),14)+" — "+OutcomeLabel(last,L.T("решили"))+" "+Clock((int)last["seconds"]):"");
+            bool live=previews?.Big(i)!=null;
+            DeskKit.Say(bigBlank,live?"":RoomPreviews.HasView(d)?L.T("снимаю…"):L.T("нет вида"));
+            // Who goes in: the picked team, chosen on the strip (the same pick as the grid's chips).
+            var pickedTeam=teams.FirstOrDefault(t=>(int)t["id"]==team);int sending=((pickedTeam?["members"]) as JArray)?.Count??0;bool pickedPlaying=Playing(pickedTeam);
+            RefreshStrip(teams,playing,rival);
+            bool canStart=playing==0&&pickedTeam!=null&&sending>0&&Misfits(sending,least,most,pickedPlaying).Length==0;
+            bool versus=playing!=0&&RivalOpen(i)&&team!=playing&&sending>0&&!pickedPlaying;
+            string why=playing==0&&pickedTeam!=null?Misfits(sending,least,most,pickedPlaying):"";
+            DeskKit.Say(dSend,teams.Length==0?L.T("команд нет — «Раздать» на общей странице"):why.Length>0?L.T("КТО ИДЁТ · ")+why:playing!=0&&!versus?L.T("КОМАНДЫ · ")+(rival!=0?L.T("обе в игре"):L.T("в комнате ")+Short(TeamLabel(teams,playing),14)):L.T("КТО ИДЁТ — выберите команду"));
+            DeskKit.Tint(dSend,why.Length>0?Misfit:DeskKit.Dim);
+            DeskKit.Enable(dStart,canStart);DeskKit.Enable(dRival,versus);DeskKit.Enable(dHint,playing!=0&&!finale&&!versus);DeskKit.Enable(dSkip,playing!=0);
+            if(canStart){int send=team;DeskKit.Relabel(dStart,L.T("Старт · ")+Short(TeamLabel(teams,send),12));DeskKit.Rebind(dStart,()=>Do(new JObject{{"do","start"},{"team",send},{"room",id}}));}
+            if(versus){int send=team;DeskKit.Relabel(dRival,L.T("Соперник · ")+Short(TeamLabel(teams,send),10));DeskKit.Rebind(dRival,()=>Do(new JObject{{"do","start"},{"team",send},{"room",id}}));}
+            if(playing!=0)
+            {
+                DeskKit.Rebind(dHint,()=>Do(new JObject{{"do","hint"},{"room",id}}));
+                DeskKit.Relabel(dSkip,Sure("skip"+id,L.T("Пропуск")));
+                DeskKit.Rebind(dSkip,finale?()=>Confirmed("skip"+id,L.T("закончить финал «")+name+L.T("» сейчас"),()=>Do(new JObject{{"do","skip"},{"room",id}})):
+                    ()=>Confirmed("skip"+id,SkipWhat(name,teams,playing),()=>Do(new JObject{{"do","skip"},{"room",id}})));
+            }
+            string laid=string.Join("|",new[]{dStart,dRival,dHint,dSkip}.Where(b=>b.gameObject.activeSelf).Select(DeskKit.Label));
+            if(laid!=dLaid){dLaid=laid;float x=SideX+8;foreach(var b in new[]{dStart,dRival,dHint,dSkip})if(b.gameObject.activeSelf)x+=OnPlate(b,x,Main+212)+8;Wire();}
+            RefreshVisit(i,d);
+        }
+        /// The teams as small chips under the enlarged room: a press picks the one «Старт» sends (the grid's pick too).
+        void RefreshStrip(JObject[] teams,int playing,int rival)
+        {
+            float x=SideX+8,w=SideW-16;const int across=4;const float gap=4,h=16;float cw=(w-(across-1)*gap)/across;
+            string shape=string.Join(",",teams.Take(8).Select(t=>(int)t["id"]));
+            if(shape!=stripShape)
+            {
+                stripShape=shape;foreach(var c in strip)if(c.Rect)Destroy(c.Rect.gameObject);strip.Clear();
+                for(int n=0;n<teams.Length&&n<8;n++)
+                {
+                    int id=(int)teams[n]["id"];var c=new Chip{Team=id};c.Rect=DeskKit.Node("Send chip",roomDetail,x+(n%across)*(cw+gap),Main+160+(n/across)*(h+3),cw,h);
+                    c.Back=DeskKit.Box("Chip",c.Rect,0,0,cw,h,DeskKit.PanelHi);c.Swatch=DeskKit.Box("Team colour",c.Rect,0,0,4,h,DeskKit.TeamColour(id));
+                    c.Button=kit.Button(c.Rect,id.ToString(),()=>{team=id;lastTeam=id;dLaid=null;Refresh(true);},.42f);
+                    strip.Add(c);
+                }
+                Wire();
+            }
+            foreach(var c in strip)
+            {
+                var t=teams.FirstOrDefault(z=>(int)z["id"]==c.Team);if(t==null)continue;bool chosen=c.Team==team,inHere=c.Team==playing||c.Team==rival;
+                DeskKit.Relabel(c.Button,c.Team+" · "+((JArray)t["members"]).Count+(inHere?" ●":""));kit.Place(c.Button,7,8);
+                DeskKit.Tint(c.Back,chosen?new Color(1f,.84f,.42f,.26f):DeskKit.PanelHi);
+                DeskKit.Colour(c.Button,chosen?DeskKit.Gold:PlaceColour((string)t["place"]));
+            }
         }
         // ---- «Туда»: the host walks into the room (on foot, seen by the team; no part of its run) and back (host_visit.rs)
         static bool VisitSupported=>NativeCabaretClient.World?["host_visit"]!=null;
@@ -75,7 +475,7 @@ namespace StarlightCabaret
             DeskKit.Say(dVisit,!can?L.T("этот сервер не пускает ведущего в комнаты"):voyage?L.T("ночной рейс — это поезд: туда не перенести"):here==i?L.T("вы здесь · команда вас видит, но вы не в её составе"):here>=0?L.T("вы сейчас в другой комнате"):L.T("пройти в комнату и посмотреть · очки, время и места не тронет"));
             DeskKit.Tint(dVisit,here==i?DeskKit.Gold:DeskKit.Dim);
             string laid=DeskKit.Label(dGo)+dGo.gameObject.activeSelf+dHome.gameObject.activeSelf;
-            if(laid!=dVisitLaid){dVisitLaid=laid;float x=456+8;foreach(var b in new[]{dGo,dHome})if(b.gameObject.activeSelf)x+=OnPlate(b,x,Main+259)+8;Wire();}
+            if(laid!=dVisitLaid){dVisitLaid=laid;float x=SideX+8;foreach(var b in new[]{dGo,dHome})if(b.gameObject.activeSelf)x+=OnPlate(b,x,Main+257)+8;Wire();}
         }
         void GoHome(){homeWanted=true;visitWanted=-1;visitAsked=Time.unscaledTime;Do(new JObject{{"do","back"}});}
         /// The world has moved the host (into the asked room, or back): the desk gets out of the way, and in a room the
@@ -107,150 +507,6 @@ namespace StarlightCabaret
                 case "visiting":return L.T("Вы в гостях у команды: трогать комнату нельзя");
                 default:return null;
             }
-        }
-        void TurnViews(int step){int pages=ViewPages;if(pages<2)return;viewPage=(viewPage+step+pages)%pages;viewShape=null;Refresh(true);}
-        void PickRoom(int index){roomPicked=index;if(previews!=null)previews.Selected=index;dLaid=null;kit.Click();Refresh(true);Wire();}
-        void StepRoom(int step){int n=RoomCount;if(n==0)return;PickRoom(((roomPicked<0?0:roomPicked)+step+n)%n);}
-        /// The pictures stop (camera destroyed, textures freed): the section left, the desk closed or covered.
-        void StopPreviews(){previews?.Release();previews=null;foreach(var t in roomViews)if(t.Picture){t.Picture.texture=null;t.Picture.enabled=false;}if(bigPicture){bigPicture.texture=null;bigPicture.enabled=false;}}
-        /// A command on its plate: the word sits one padding in, the plate round it; returns the plate's width.
-        float OnPlate(MenuButton b,float x,float y){var p=dPlates[b];float w=kit.Place(b,x+p.Pad,y);p.Fit(12f,-y);return w+2*p.Pad;}
-        void FrameRooms()
-        {
-            FrameVisit();
-            if(roomPicked>=0)foreach(var p in dPlates.Values)p.Frame();
-            var defs=NativeCabaretClient.QuestDefs;var roomDefs=defs?["rooms"] as JArray;
-            if(roomDefs==null){StopPreviews();return;}
-            previews??=new RoomPreviews{Selected=roomPicked};
-            var players=Players;var runs=NativeCabaretClient.Quest?["rooms"] as JArray;
-            bool Occupied(int i)=>runs!=null&&i<runs.Count&&((int?)runs[i]["team"]??0)!=0||players.Any(p=>WingOf(p)==i);
-            if(roomPicked>=0)
-            {
-                previews.Frame(roomDefs,players,new[]{roomPicked},Occupied);
-                var big=previews.Big(roomPicked);if(bigPicture.texture!=big){bigPicture.texture=big;bigPicture.enabled=big;}
-                bool overBig=DeskKit.Over(bigPicture.rectTransform);DeskKit.Tint(bigEdge,overBig?DeskKit.Gold:DeskKit.Line);
-                if(DeskKit.Pressed&&overBig){PickRoom(-1);return;}
-                var keys=UnityEngine.InputSystem.Keyboard.current;
-                if(!Typing&&SemiFunc.NoTextInputsActive()&&(Input.GetKeyDown(KeyCode.LeftArrow)||keys!=null&&keys.leftArrowKey.wasPressedThisFrame))StepRoom(-1);
-                else if(!Typing&&SemiFunc.NoTextInputsActive()&&(Input.GetKeyDown(KeyCode.RightArrow)||keys!=null&&keys.rightArrowKey.wasPressedThisFrame))StepRoom(1);
-                return;
-            }
-            previews.Frame(roomDefs,players,roomViews.Select(t=>t.Index).ToArray(),Occupied);
-            RoomView over=null;
-            foreach(var t in roomViews)
-            {
-                var small=previews.Small(t.Index);if(t.Picture.texture!=small){t.Picture.texture=small;t.Picture.enabled=small;}
-                if(DeskKit.Over(t.Rect))over=t;
-            }
-            if(over!=hoveredView){if(over!=null)kit.Hover();hoveredView=over;foreach(var t in roomViews)DeskKit.Tint(t.Edge,t==over?DeskKit.Gold:DeskKit.Line);}
-            if(DeskKit.Pressed&&over!=null&&dragged==null)PickRoom(over.Index);
-            if(DeskKit.Over(viewGrid)&&Time.unscaledTime>=gridWheelAt)
-            {
-                float wheel=Input.mouseScrollDelta.y;var mouse=UnityEngine.InputSystem.Mouse.current;if(Mathf.Abs(wheel)<.01f&&mouse!=null)wheel=mouse.scroll.ReadValue().y;
-                if(Mathf.Abs(wheel)>.01f){TurnViews(wheel>0?-1:1);gridWheelAt=Time.unscaledTime+.25f;}
-            }
-        }
-        RoomView MakeView(int index,float x,float y)
-        {
-            // «Quest preview»: the name the probe counts roomViews by.
-            var t=new RoomView{Index=index};t.Rect=DeskKit.Node("Quest preview",viewGrid,x,y,ViewW,ViewH);
-            t.Edge=DeskKit.Box("Edge",t.Rect,-1,-1,ViewW+2,ViewH+2,DeskKit.Line);
-            DeskKit.Box("Back",t.Rect,0,0,ViewW,ViewH,new Color(.02f,.025f,.04f,1));
-            t.Picture=Picture("Picture",t.Rect,0,0,ViewW,ViewH);
-            t.Blank=kit.Text("Blank",t.Rect,0,ViewH/2,ViewW,12,9.5f,DeskKit.Dim,TextAlignmentOptions.Center);
-            // The words sit on dark bands over the picture, top and bottom, like a monitor wall's captions.
-            DeskKit.Box("Top band",t.Rect,0,0,ViewW,13,new Color(0,0,0,.62f));DeskKit.Box("Foot band",t.Rect,0,ViewH-13,ViewW,13,new Color(0,0,0,.66f));
-            t.Bar=DeskKit.Box("Team",t.Rect,0,0,3,ViewH,DeskKit.Free);
-            t.Title=kit.Text("Title",t.Rect,6,6.5f,ViewW-9,11,9.5f,DeskKit.Ink);
-            t.State=kit.Text("State",t.Rect,6,ViewH-6.5f,ViewW-40,11,9.5f,DeskKit.Dim);t.State.fontStyle=FontStyles.Bold;
-            t.Count=kit.Text("People",t.Rect,ViewW-44,ViewH-6.5f,41,11,9.5f,DeskKit.Ink,TextAlignmentOptions.Right);
-            return t;
-        }
-        /// A room's state in a word or two and its colour (the card's words on «Вечер», shortened for a tile).
-        static (string word,Color tone) RoomWord(JObject run,bool tile)
-        {
-            int playing=(int?)run?["team"]??0;
-            if(playing!=0&&run["finale"] is JObject fin){bool won=(string)fin["outcome"]=="solved";return (won?L.T("РЕШЕНА"):L.T("НЕ УСПЕЛИ"),won?DeskKit.Go:DeskKit.Late);}
-            if(playing!=0){int left=(int?)run["remaining"]??0;return (L.T("ИДЁТ ")+Clock(left),left<30?DeskKit.Late:DeskKit.Busy);}
-            return (L.T("СВОБОДНА"),tile?new Color(.66f,.84f,.70f,1):DeskKit.Dim);
-        }
-        void RefreshRooms(bool force)
-        {
-            var quest=NativeCabaretClient.Quest;var defs=NativeCabaretClient.QuestDefs;var roomDefs=defs?["rooms"] as JArray;
-            DeskKit.Show(viewGrid,roomPicked<0);DeskKit.Show(roomDetail,roomPicked>=0);DeskKit.Show(viewsCaption,roomPicked<0);
-            Hint=roomPicked<0?L.T("клик по комнате — крупно · картинки идут, только пока открыт этот раздел"):L.T("Esc — закрыть · PgUp/PgDn или ←/→ — соседние комнаты");
-            if(roomDefs==null){DeskKit.Say(viewsCaption,L.T("Квест недоступен на этом сервере"));DeskKit.Enable(viewsPrev,false);DeskKit.Enable(viewsNext,false);roomPicked=-1;return;}
-            if(roomPicked>=roomDefs.Count)roomPicked=-1;
-            var runs=quest?["rooms"] as JArray;var teams=Teams;var players=Players;
-            int pages=ViewPages;viewPage=Mathf.Clamp(viewPage,0,pages-1);int per=ViewColumns*ViewRows,first=viewPage*per,count=Math.Min(per,roomDefs.Count-first);
-            int busy=runs?.Count(r=>((int?)r["team"]??0)>0)??0,inside=players.Count(p=>WingOf(p)>=0);
-            DeskKit.Say(viewsCaption,L.T("КОМНАТЫ · ")+roomDefs.Count+L.T(" · идут ")+busy+L.T(" · в комнатах ")+inside+L.T(" чел.")+(pages>1?L.T(" · страница ")+(viewPage+1)+L.T(" из ")+pages:""));
-            DeskKit.Enable(viewsPrev,pages>1&&roomPicked<0);DeskKit.Enable(viewsNext,pages>1&&roomPicked<0);
-            string shape=first+"|"+count;
-            if(shape!=viewShape)
-            {
-                viewShape=shape;foreach(var t in roomViews)if(t.Rect)Destroy(t.Rect.gameObject);roomViews.Clear();hoveredView=null;
-                for(int i=0;i<count;i++)roomViews.Add(MakeView(first+i,(i%ViewColumns)*(ViewW+ViewGap),(i/ViewColumns)*(ViewH+ViewGap)));
-                Wire();
-            }
-            foreach(var t in roomViews)
-            {
-                var d=roomDefs[t.Index];var run=runs!=null&&t.Index<runs.Count?(JObject)runs[t.Index]:null;int playing=(int?)run?["team"]??0;
-                int people=players.Count(p=>WingOf(p)==t.Index);
-                DeskKit.Say(t.Title,(string)d["title"]);
-                var (word,tone)=RoomWord(run,true);DeskKit.Say(t.State,word);DeskKit.Tint(t.State,tone);
-                DeskKit.Say(t.Count,people>0?people+L.T(" чел."):"");
-                // The state takes the whole foot when nobody is inside (a «RUNNING 12:34» is wider than «ИДЁТ»).
-                float stateW=people>0?ViewW-48:ViewW-9;if(Mathf.Abs(t.State.rectTransform.sizeDelta.x-stateW)>.5f)t.State.rectTransform.sizeDelta=new Vector2(stateW,t.State.rectTransform.sizeDelta.y);DeskKit.Tint(t.Count,playing!=0?DeskKit.TeamColour(playing):DeskKit.Ink);
-                DeskKit.Tint(t.Bar,playing!=0?DeskKit.TeamColour(playing):new Color(0,0,0,0));
-                DeskKit.Say(t.Blank,t.Picture.enabled?"":RoomPreviews.HasView(d)?L.T("снимаю…"):L.T("нет вида"));
-            }
-            if(roomPicked>=0)RefreshRoomDetail(roomDefs,runs,teams,players,quest);
-        }
-        void RefreshRoomDetail(JArray roomDefs,JArray runs,JObject[] teams,JObject[] players,JObject quest)
-        {
-            int i=roomPicked;var d=(JObject)roomDefs[i];var run=runs!=null&&i<runs.Count?(JObject)runs[i]:null;int playing=(int?)run?["team"]??0;
-            string id=(string)d["id"],name=(string)d["title"];int least=(int?)d["min"]??1,most=(int?)d["max"]??0;
-            DeskKit.Say(dTitle,name+"  "+(i+1)+"/"+roomDefs.Count);
-            var (word,tone)=RoomWord(run,false);DeskKit.Say(dState,word);DeskKit.Tint(dState,tone);
-            var inside=players.Where(p=>WingOf(p)==i).Select(p=>(int)p["actor"]).ToArray();
-            int rival=(int?)run?["state"]?["rival"]??0;
-            if(playing!=0)
-            {
-                DeskKit.Say(dTeam,TeamLabel(teams,playing)+(rival!=0?L.T(" · соперник: ")+TeamLabel(teams,rival):"")+" · "+Members(playing)+L.T(" чел."));DeskKit.Tint(dTeam,DeskKit.TeamColour(playing));
-                int left=(int?)run["remaining"]??0,limit=(int?)run["limit"]??(int?)d["limit"]??0,penalty=(int?)run["penalty"]??0;
-                DeskKit.Say(dTime,run["finale"] is JObject fin?((string)fin["outcome"]=="solved"?"+"+(int?)fin["points"]+L.T(" очк.")+((bool?)fin["record"]==true?L.T(" · рекорд!"):""):L.T("время вышло")):L.T("прошло ")+Clock(Math.Max(0,limit-left-penalty))+L.T(" · осталось ")+Clock(left));
-                int mistakes=(int?)run["mistakes"]??0;bool hinted=!string.IsNullOrEmpty((string)run["hint"]);
-                DeskKit.Say(dMore,L.T("ошибок: ")+mistakes+" · "+(hinted?L.T("подсказка взята"):L.T("без подсказки"))+(run["level"]!=null?" · "+LevelWords[LevelOf(run["level"])]:""));
-            }
-            else
-            {
-                DeskKit.Say(dTeam,Seats(least,most));DeskKit.Tint(dTeam,DeskKit.Dim);
-                DeskKit.Say(dTime,L.T("на комнату ")+Clock((int?)d["limit"]??0));DeskKit.Say(dMore,"");
-            }
-            DeskKit.Say(dPeople,inside.Length==0?L.T("внутри никого"):L.T("внутри: ")+string.Join(", ",inside.Select(a=>Short(Name(a),18))));
-            var results=quest?["results"] as JArray;var last=results?.LastOrDefault(r=>(string)r["room"]==id);
-            DeskKit.Say(dLast,last!=null?L.T("последний раз: ")+Short(TeamLabel(teams,(int)last["team"]),14)+" — "+OutcomeLabel(last,L.T("решили"))+" "+Clock((int)last["seconds"]):"");
-            bool live=previews?.Big(i)!=null;
-            DeskKit.Say(bigBlank,live?"":RoomPreviews.HasView(d)?L.T("снимаю…"):L.T("нет вида"));
-            DeskKit.Say(dView,(string)d["puzzle"]?["type"]=="voyage"?L.T("камера едет с командой · клик по картинке — все комнаты · ←/→ — соседние"):L.T("живая картинка · клик по ней — все комнаты · ←/→ — соседние"));
-            // The room's own commands, the same as its card on «Вечер»: start the team picked there, a hint, a skip.
-            var picked=teams.FirstOrDefault(t=>(int)t["id"]==lastTeam);int sending=((picked?["members"]) as JArray)?.Count??0;
-            bool pickedPlaying=picked!=null&&((string)picked["place"]??"hall")!="hall"&&(string)picked["place"]!="train";
-            bool canStart=playing==0&&quest!=null&&picked!=null&&sending>0&&Misfits(sending,least,most,pickedPlaying).Length==0;
-            DeskKit.Enable(dStart,canStart);DeskKit.Enable(dHint,playing!=0&&!(run["finale"] is JObject));DeskKit.Enable(dSkip,playing!=0);
-            if(canStart){int send=lastTeam;DeskKit.Relabel(dStart,L.T("Старт · ")+Short(TeamLabel(teams,send),12));DeskKit.Rebind(dStart,()=>Do(new JObject{{"do","start"},{"team",send},{"room",id}}));}
-            if(playing!=0)
-            {
-                DeskKit.Rebind(dHint,()=>Do(new JObject{{"do","hint"},{"room",id}}));
-                DeskKit.Relabel(dSkip,Sure("skip"+id,L.T("Пропуск")));
-                DeskKit.Rebind(dSkip,run["finale"] is JObject?()=>Confirmed("skip"+id,L.T("закончить финал «")+name+L.T("» сейчас"),()=>Do(new JObject{{"do","skip"},{"room",id}})):
-                    ()=>Confirmed("skip"+id,L.T("пропустить «")+name+L.T("» для ")+TeamLabel(teams,playing)+L.T(" — команда выйдет без решения"),()=>Do(new JObject{{"do","skip"},{"room",id}})));
-            }
-            if(playing==0&&!canStart&&picked!=null&&quest!=null){string why=Misfits(sending,least,most,pickedPlaying);if(why.Length>0)DeskKit.Say(dMore,why);}
-            string laid=string.Join("|",new[]{dStart,dHint,dSkip}.Where(b=>b.gameObject.activeSelf).Select(DeskKit.Label));
-            if(laid!=dLaid){dLaid=laid;float x=456+8;foreach(var b in new[]{dStart,dHint,dSkip})if(b.gameObject.activeSelf)x+=OnPlate(b,x,Main+220)+8;Wire();}
-            RefreshVisit(i,d);
         }
     }
 
