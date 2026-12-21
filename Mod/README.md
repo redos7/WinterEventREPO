@@ -2,6 +2,14 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.16 · Звук зала на улице как в 2.32
+
+На улице музыка, диджей, микрофон и экран зала снова звучат как в 2.32. Эхо зала во дворе, у станции и в дальней части усадьбы больше не громче и не шире, чем в 2.32, и приходит с нужной стороны, когда вы поворачиваетесь. В самом зале ничего не меняется. Обновите мод; сервер прежний.
+
+### English
+
+Outdoors the hall's music, DJ, microphone and stage screen sound as they did in 2.32 again. The hall's echo across the courtyard, the station and the far estate is no longer louder and wider than in 2.32, and it comes from the right side as you turn. Inside the hall nothing changes. Update the mod; the server is unchanged.
+
 ## 2.34.15 · Ники над головами
 
 Ники игроков над головами теперь видны везде, в том числе на улице. Раньше их могла перекрыть картинка самой игры. Пока открыто меню игры, ники скрыты. Обновите мод; сервер обновлять не нужно.
