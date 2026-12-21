@@ -2,6 +2,22 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.12 · Туннель за часами
+
+На глубине 27 м пройдите через три кольца, чтобы поднять циферблат. Дорожка огибает стену и выходит на потолок. На бирюзовых участках гравитация слабее. Спуститесь по любой из боковых дорожек и следуйте золотым стрелкам к выходу. Для сетевой игры обновите мод и сервер. На старых серверах в часах останется окно.
+
+### English
+
+At 27 m, walk through three rings to lift the clock face. Follow the gears up the wall and onto the ceiling. Jump on the turquoise stretches to feel the lighter gravity. Either side path leads back down. Follow the gold arrows to leave. Update both the mod and server for multiplayer. Older servers keep the clock window.
+
+## 2.34.11 · Звук у зала
+
+Музыка, DJ, микрофон и звук экрана (YouTube, VK, фильмы) снаружи зала снова звучат приглушённо и с эхом, как в 2.32. Внутри зала всё по-прежнему. Достаточно обновить мод.
+
+### English
+
+The hall's music, DJ, microphone and stage-screen sound are muffled and reverberant outside the hall again, as in 2.32. Nothing changes inside the hall. Only the client needs updating.
+
 ## 2.34.10 · Караоке и главный зал
 
 Список песен и очередь в меню караоке теперь обновляются без ошибок, даже если у песни нет нот. Когда чашки и предметы в главном зале автоматически возвращаются на место, снег больше не разлетается и звук удара не слышен. Достаточно обновить мод.
@@ -17,6 +33,8 @@ The karaoke song list and queue now refresh correctly even when a song has no no
 Теперь по наклону головы и корпуса видно, когда игрок смотрит вверх или вниз, даже если рядом кто-то говорит. Для плавного движения нужен сетевой адаптер сервера с поддержкой наклона камеры из версии 2.34.1 или новее.
 
 ### English
+
+Outside the hall its music, DJ and screen sound are muffled and reverberant again, as in 2.32.
 
 Nicknames stay above other players even when they’re silent. They use R.E.P.O.’s player-name font and shadow, with the same role colors as the player list. Hosts have a gold crown, DJs have teal notes and operators have a light blue camera. Guests have silver names without icons. Invisible operators and Hide and Seek participants keep their names hidden.
 
