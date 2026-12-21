@@ -424,7 +424,35 @@ namespace StarlightCabaret
         };
         const float TreadSize = 1.45f;
 
+        // (2.34.30) The atlas's pixels are pure arithmetic: they are worked out on a worker thread from the join's click
+        // on (PrepareAhead), and the hall's build only makes the four textures from them. Without a ready result (no
+        // click, a worker that failed) they are worked out here as before; the pixels are the same either way.
+        sealed class Pixels { internal bool Lit; internal Color32[] Colour, Bumps, Shade, Facts; }
+        static System.Threading.Tasks.Task<Pixels> ahead;
+        internal static void PrepareAhead()
+        {
+            if (ahead != null) return;
+            var standard = GraphicsSettings.currentRenderPipeline ? null : Shader.Find("Standard");
+            bool lit = standard && standard.isSupported;
+            var snow = NightLevels.PackedSnow.gamma;
+            ahead = System.Threading.Tasks.Task.Run(() => ComputeAtlas(lit, snow));
+        }
+        static Pixels TakeAhead(bool lit)
+        {
+            var task = ahead; ahead = null;
+            if (task == null) return null;
+            try { var p = task.Result; return p.Lit == lit ? p : null; }
+            catch (Exception ex) { Debug.LogWarning("[Starlight Cabaret] Snow prints: the atlas is made here (" + (ex.InnerException ?? ex).Message + ")"); return null; }
+        }
         static void MakeAtlas(bool lit, out Texture2D albedo, out Texture2D relief, out Texture2D data, out Texture2D shading)
+        {
+            int w = Columns * Cell, hgt = Stages * Cell;
+            litAtlas = lit;
+            var p = TakeAhead(lit) ?? ComputeAtlas(lit, NightLevels.PackedSnow.gamma);
+            var colour = p.Colour; var bumps = p.Bumps; var shadePixels = p.Shade; var facts = p.Facts;
+            MakeTextures(w, hgt, colour, bumps, shadePixels, facts, out albedo, out relief, out data, out shading);
+        }
+        static Pixels ComputeAtlas(bool lit, Color snowGamma)
         {
             int w = Columns * Cell, hgt = Stages * Cell;
             var colour = new Color32[w * hgt]; var bumps = lit ? new Color32[w * hgt] : null;
@@ -435,8 +463,7 @@ namespace StarlightCabaret
             // Lit, the mark is the estate's own snow (the plain's, drifts' and embankment's colour, NightLevels.PackedSnow,
             // as VenueModel gives it to them), pressed: darker the deeper it goes (the light that does not get down into a
             // hole), a little brighter on the heaped lip. At its cut-out edge it is the snow round it, so it has no outline.
-            litAtlas = lit;
-            var snow = lit ? NightLevels.PackedSnow.gamma * .9f : new Color(.84f, .89f, .96f); snow.a = 1;
+            var snow = lit ? snowGamma * .9f : new Color(.84f, .89f, .96f); snow.a = 1;
             var packed = lit ? snow * .66f : new Color(.55f, .62f, .74f); packed.a = 1; var wet = new Color(.16f, .17f, .19f);
             var sun = new Vector3(-.35f, .8f, -.45f).normalized;
             for (int k = 0; k < Kinds; k++)
@@ -507,6 +534,10 @@ namespace StarlightCabaret
                     }
                 }
             }
+            return new Pixels { Lit = lit, Colour = colour, Bumps = bumps, Shade = shadePixels, Facts = facts };
+        }
+        static void MakeTextures(int w, int hgt, Color32[] colour, Color32[] bumps, Color32[] shadePixels, Color32[] facts, out Texture2D albedo, out Texture2D relief, out Texture2D data, out Texture2D shading)
+        {
             albedo = new Texture2D(w, hgt, TextureFormat.RGBA32, true) { name = "Snow prints", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
             albedo.SetPixels32(colour); albedo.Apply(true, true);
             shading = new Texture2D(w, hgt, TextureFormat.RGBA32, true) { name = "Snow print shading", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
