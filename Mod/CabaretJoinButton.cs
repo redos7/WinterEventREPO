@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
@@ -8,34 +9,39 @@ using UnityEngine.UI;
 
 namespace StarlightCabaret
 {
+    // (2.34.19) The event's entry in the game's own main menu: one more line of the vanilla column, set above its first entry on the
+    // same left edge and row pitch, in the game's own letters, warm amber, with a small snowflake hung in the margin and two short
+    // language tags «RU EN» after it. Hover/focus/click are the game's own (blue selection box, white text, yellow flash). Chosen out of
+    // five candidates rendered in game (centred frost plate, gold script plate, bulb marquee, bare title with a snow line, this one);
+    // their art generator is Authoring/join_button.py's history. The join itself (NativeCabaretClient / CabaretServerJoin) is unchanged.
     internal sealed class CabaretJoinButton : MonoBehaviour
     {
         internal static string Title => L.T("Сервер событий");
         static string CheckingTitle => L.T("Проверяем сервер…");
-        const float SideWidth = 36f;
-        static readonly Color IdleText = new Color32(207, 214, 216, 255);
+        static readonly Color IdleText = new Color32(246, 196, 120, 255);
         static readonly Color IdleAmber = new Color32(250, 173, 78, 255);
         static readonly Color FocusAmber = new Color32(255, 218, 167, 255);
-        static readonly Color IdleChevron = new Color32(154, 168, 175, 255);
+        static readonly Color DimTag = new Color32(150, 160, 166, 255);
+        const float Pad = 6f, IconSize = 15f;
         static readonly AccessTools.FieldRef<MenuButton, bool> Hovering =
             AccessTools.FieldRefAccess<MenuButton, bool>("hovering");
         static readonly AccessTools.FieldRef<MenuPage, MenuPage.PageState> PageState =
             AccessTools.FieldRefAccess<MenuPage, MenuPage.PageState>("currentPageState");
 
-        readonly List<Texture2D> textures = new List<Texture2D>(3);
+        readonly List<Texture2D> textures = new List<Texture2D>(1);
         internal UnityEngine.UI.Button Control { get; private set; }
         MenuPage page;
         MenuButton nativeButton;
         MenuSelectableElement selectable;
-        RectTransform hitArea, holder, canvas;
+        RectTransform hitArea, holder, canvas, content, column;
         CanvasGroup fade, languages;
         MenuButton russian, english;
         Image russianMark, englishMark;
         TextMeshProUGUI title;
-        RawImage plate, snowflake, chevron;
+        RawImage snowflake;
         Sound chime;
         bool checking, revealed;
-        float rotation, focus, sideCenter;
+        float rotation, focus;
 
         static GameObject CopyButton(MenuPageMain menu, Transform parent, string label)
         {
@@ -64,9 +70,10 @@ namespace StarlightCabaret
             copy.transform.SetAsLastSibling();
 
             var view = copy.AddComponent<CabaretJoinButton>();
+            view.column = (RectTransform)template.transform.parent;
             view.Build(menu, template.GetComponentInParent<Canvas>().rootCanvas);
             view.BuildLanguages(menu);
-            view.LinkLeftColumn(template.transform.parent);
+            view.LinkNavigation();
             Destroy(staging);
             return view;
         }
@@ -78,6 +85,7 @@ namespace StarlightCabaret
             gameObject.SetActive(true);
             languages.gameObject.SetActive(true);
             nativeButton.colorNormal = IdleText;
+            nativeButton.colorHover = Color.white;
         }
 
         void BuildLanguages(MenuPageMain menu)
@@ -97,63 +105,81 @@ namespace StarlightCabaret
                 text.text = label;
                 text.fontStyle = FontStyles.Normal;
                 text.raycastTarget = false;
-                CabaretPauseMenu.Fit(button, 18);
+                CabaretPauseMenu.Fit(button, 15);
                 text.alignment = TextAlignmentOptions.Midline;
-                var size = new Vector2(90, 26);
-                SetRect(rect, size, new Vector2(ru ? -48 : 48, 0));
+                var size = new Vector2(34, 22);
+                SetRect(rect, size, new Vector2(ru ? -19 : 19, 0));
                 SetRect(text.rectTransform, size, Vector2.zero);
-                var background = DeskKit.Box("Language plate", rect, 0, 0, 90, 26, new Color32(16, 25, 34, 215));
-                background.raycastTarget = true;
-                SetRect(background.rectTransform, size, Vector2.zero);
-                background.transform.SetAsFirstSibling();
-                mark = DeskKit.Box("Selected language", rect, 0, 0, 90, 2, IdleAmber);
-                SetRect(mark.rectTransform, new Vector2(90, 2), Vector2.down * 12);
+                var hit = DeskKit.Box("Language hit", rect, 0, 0, 34, 22, new Color(0, 0, 0, 0));
+                hit.raycastTarget = true;
+                SetRect(hit.rectTransform, size, Vector2.zero);
+                hit.transform.SetAsFirstSibling();
+                mark = DeskKit.Box("Selected language", rect, 0, 0, 16, 2, IdleAmber);
+                SetRect(mark.rectTransform, new Vector2(16, 2), Vector2.down * 10);
                 DeskKit.Rebind(button, () => SelectLanguage(ru));
                 copy.SetActive(true);
                 return button;
             }
-            russian = Choice("Русский", true, out russianMark); // loc:keep Both languages use their own names.
-            english = Choice("English", false, out englishMark);
+            russian = Choice("RU", true, out russianMark); // loc:keep Language tags.
+            english = Choice("EN", false, out englishMark); // loc:keep
+        }
+
+        void LinkNavigation()
+        {
+            // Join is the column's new first line: down goes into the column, right to the language tags, and the column's first
+            // entry goes up to Join.
             var left = russian.GetComponent<MenuSelectableElement>();
             var right = english.GetComponent<MenuSelectableElement>();
-            var a = left.navigation;
-            a.selectOnUp = selectable;
-            a.selectOnRight = right;
-            left.navigation = a;
-            var b = right.navigation;
-            b.selectOnUp = selectable;
-            b.selectOnLeft = left;
-            right.navigation = b;
+            var top = VanillaColumn().FirstOrDefault()?.GetComponent<MenuSelectableElement>();
+            Navigation Nav(Selectable up, Selectable down, Selectable l, Selectable r) =>
+                new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = up, selectOnDown = down, selectOnLeft = l, selectOnRight = r };
+            left.navigation = Nav(null, top, selectable, right);
+            right.navigation = Nav(null, top, left, null);
+            selectable.navigation = Nav(null, top, null, left);
+            if (top)
+            {
+                var n = top.navigation;
+                if (n.mode == Navigation.Mode.Explicit) { n.selectOnUp = selectable; top.navigation = n; }
+            }
             RefreshLanguages();
         }
+
+        static TextMeshProUGUI Label(MenuButton b) => b.GetComponentInChildren<TextMeshProUGUI>(true);
+
+        List<MenuButton> VanillaColumn() => column.GetComponentsInChildren<MenuButton>(false)
+            .Where(b => b && !b.transform.IsChildOf(transform) && !(languages && b.transform.IsChildOf(languages.transform)) && Label(b))
+            .OrderByDescending(b => b.transform.position.y).ToList();
 
         void SelectLanguage(bool ru)
         {
             if (checking || !Control.IsInteractable() || PageState(page) != MenuPage.PageState.Active) return;
             L.ChooseLanguage(ru);
-            name = nativeButton.buttonTextString = title.text = Title;
+            Relabel();
+        }
+
+        internal void Relabel()
+        {
+            name = nativeButton.buttonTextString = title.text = checking ? CheckingTitle : Title;
             FitTitle();
             RefreshLanguages();
         }
 
         void FitTitle()
         {
-            float width = Mathf.Max(title.GetPreferredValues(Title).x, title.GetPreferredValues(CheckingTitle).x);
-            // Keep the plate steady when switching between the two captions.
-            var size = new Vector2(Mathf.Max(350f, Mathf.Ceil(width) + SideWidth * 2f + 10f), title.fontSize * 1.64f);
-            hitArea.sizeDelta = plate.rectTransform.sizeDelta = ((RectTransform)fade.transform).sizeDelta = size;
+            float width = Mathf.Ceil(title.GetPreferredValues(title.text).x);
+            var size = new Vector2(width + Pad * 2f, Mathf.Round(title.fontSize * 1.3f));
+            hitArea.sizeDelta = content.sizeDelta = size;
             title.rectTransform.sizeDelta = new Vector2(width + 2, size.y);
-            sideCenter = (size.x - SideWidth) * .5f;
         }
 
         void RefreshLanguages()
         {
             russianMark.enabled = L.Ru;
             englishMark.enabled = !L.Ru;
-            DeskKit.Colour(russian, L.Ru ? FocusAmber : IdleText);
-            DeskKit.Colour(english, L.Ru ? IdleText : FocusAmber);
+            DeskKit.Colour(russian, L.Ru ? FocusAmber : DimTag);
+            DeskKit.Colour(english, L.Ru ? DimTag : FocusAmber);
             var nav = selectable.navigation;
-            nav.selectOnDown = (L.Ru ? russian : english).GetComponent<MenuSelectableElement>();
+            nav.selectOnRight = (L.Ru ? russian : english).GetComponent<MenuSelectableElement>();
             selectable.navigation = nav;
         }
 
@@ -174,29 +200,27 @@ namespace StarlightCabaret
             Control.navigation = new Navigation { mode = Navigation.Mode.None };
             selectable = GetComponent<MenuSelectableElement>();
 
+            // The game's own face and size, as its other entries.
             title = GetComponentInChildren<TextMeshProUGUI>(true);
-            // (2.25) The event's button is lettered as the estate's signs are (painted script); the game's face if that cannot be made.
-            if (!FestiveLettering.Restyle(title, Treatment.Painted, FestiveLettering.Seed("join button"), false)) title.fontStyle |= FontStyles.UpperCase;
+            title.fontStyle |= FontStyles.UpperCase;
             title.alignment = TextAlignmentOptions.Midline;
             title.enableAutoSizing = false;
             title.textWrappingMode = TextWrappingModes.NoWrap;
             title.margin = Vector4.zero;
             title.raycastTarget = false;
             title.color = IdleText;
+            title.text = Title;
 
             SetRect(hitArea, Vector2.zero, Vector2.zero);
-            Center();
-
-            var content = Child("Join content", hitArea, Vector2.zero, Vector2.zero);
+            content = Child("Join content", hitArea, Vector2.zero, Vector2.zero);
             fade = content.gameObject.AddComponent<CanvasGroup>();
             fade.alpha = 0f;
             fade.blocksRaycasts = false;
-            plate = CreateGraphic("Plate", content, Vector2.zero, Vector2.zero, Color.white);
             title.rectTransform.SetParent(content, false);
             SetRect(title.rectTransform, Vector2.zero, Vector2.zero);
+            snowflake = CreateGraphic("Snowflake", content, Vector2.one * IconSize, Vector2.zero, IdleAmber);
             FitTitle();
-            snowflake = CreateGraphic("Snowflake", content, Vector2.one * 20f, Vector2.left * sideCenter, IdleAmber);
-            chevron = CreateGraphic("Chevron", content, Vector2.one * 13f, Vector2.right * sideCenter, IdleChevron);
+            Place();
 
             using var file = OpenArt("JoinChime.wav");
             using var reader = new BinaryReader(file);
@@ -220,30 +244,18 @@ namespace StarlightCabaret
             }
         }
 
-        void LinkLeftColumn(Transform column)
-        {
-            foreach (var other in column.GetComponentsInChildren<MenuSelectableElement>(true))
-            {
-                var navigation = other.navigation;
-                if (navigation.mode == Navigation.Mode.None || navigation.selectOnRight)
-                    continue;
-                navigation.selectOnRight = selectable;
-                other.navigation = navigation;
-            }
-        }
-
         internal void SetChecking(bool value)
         {
             checking = value;
             languages.gameObject.SetActive(!value);
             Control.interactable = selectable.interactable = !value;
             title.text = value ? CheckingTitle : Title;
-            chevron.enabled = !value;
+            FitTitle();
         }
 
         void LateUpdate()
         {
-            Center();
+            Place();
             if (!revealed && PageState(page) == MenuPage.PageState.Active && Control.IsInteractable())
                 revealed = true;
             if (!revealed)
@@ -253,24 +265,39 @@ namespace StarlightCabaret
             fade.alpha = Mathf.MoveTowards(fade.alpha, 1f, dt * 6f);
             languages.alpha = fade.alpha;
             focus = Mathf.MoveTowards(focus, Hovering(nativeButton) ? 1f : 0f, dt * 11f);
-            // Let the stock blue selection and yellow click flash show through the plate.
-            plate.color = new Color(1f, 1f, 1f, 1f - focus);
             snowflake.color = Color.Lerp(IdleAmber, FocusAmber, focus);
-            chevron.color = Color.Lerp(IdleChevron, Color.white, focus);
-            float lift = title.rectTransform.anchoredPosition.y;
-            snowflake.rectTransform.anchoredPosition = new Vector2(-sideCenter, lift);
-            chevron.rectTransform.anchoredPosition = new Vector2(sideCenter + 2f * focus, lift);
+            // Hung in the margin, so the letters keep the column's left edge.
+            snowflake.rectTransform.anchoredPosition = new Vector2(-(hitArea.sizeDelta.x * .5f + IconSize * .5f + 4f), title.rectTransform.anchoredPosition.y);
             rotation = checking ? Mathf.Repeat(rotation - 175f * dt, 360f) : 0f;
             snowflake.rectTransform.localRotation = Quaternion.Euler(0f, 0f, rotation);
         }
 
-        void Center()
+        void Place()
         {
-            // The game's main page can be a zero-sized rect at the lower left of the HUD.
-            // Use the HUD midpoint in Menu Holder coordinates and let the page carry its own transitions.
+            if (PlaceInColumn()) return;
+            // Fallback (no column found): the HUD midpoint in Menu Holder coordinates; the page carries its own transitions.
             Vector3 center = holder.InverseTransformPoint(canvas.TransformPoint(canvas.rect.center));
             hitArea.localPosition = new Vector3(center.x, center.y, 0f);
             if (languages) languages.transform.localPosition = hitArea.localPosition - Vector3.up * (hitArea.sizeDelta.y / 2 + 20);
+        }
+
+        bool PlaceInColumn()
+        {
+            // One row above the game's first entry, its letters on the same left edge; followed every frame, so the page's own
+            // slide-in and out carry it with the column.
+            var vanilla = VanillaColumn();
+            if (vanilla.Count < 2) return false;
+            var first = Label(vanilla[0]);
+            var second = Label(vanilla[1]);
+            var bounds = first.textBounds;
+            if (bounds.size.x <= 0f) return false;
+            Vector3 left = first.transform.TransformPoint(new Vector3(bounds.min.x, bounds.center.y, 0));
+            float row = first.transform.position.y - second.transform.position.y;
+            var parent = (RectTransform)hitArea.parent;
+            Vector3 local = parent.InverseTransformPoint(left + Vector3.up * row);
+            hitArea.localPosition = new Vector3(local.x + hitArea.sizeDelta.x * .5f - Pad, local.y, 0f);
+            if (languages) languages.transform.localPosition = hitArea.localPosition + Vector3.right * (hitArea.sizeDelta.x * .5f + 48f);
+            return true;
         }
 
         RawImage CreateGraphic(string name, RectTransform parent, Vector2 size, Vector2 position, Color color)
