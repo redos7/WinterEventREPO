@@ -143,7 +143,7 @@ namespace StarlightCabaret
         PartyEffects effects;
         GameObject overlay;
         RectTransform card;
-        Image curtain,stripe;
+        Image curtain,stripe,veil;
         TextMeshProUGUI title,role,timer,hint;
         string phase;
         int lastSecond=-1;
@@ -151,7 +151,11 @@ namespace StarlightCabaret
         static readonly Color Midnight=new Color(.025f,.038f,.07f,1);
 
         // The same menu face and gold, red and frost accents as the host's desk.
-        // Keep the opaque curtain behind pause menus, even on unusual aspect ratios.
+        // The game presents its whole frame on its own overlay canvas at order 1 (UI/Canvas): the world
+        // (Camera Main and Camera Top into Render Texture Main) and over it the HUD Canvas with the menus
+        // (Camera Overlay into Render Texture Overlay). The round card sorts above that frame and below the
+        // mod's panels (5+). The seeker's blindfold and the frozen tint go into the HUD Canvas itself, behind
+        // its HUD and Menu Holder: they hide the world, and the Esc menu still opens over the black.
         void Build()
         {
             overlay=new GameObject("Estate game",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));
@@ -159,7 +163,7 @@ namespace StarlightCabaret
             overlay.transform.SetParent(transform,false);
             var canvas=overlay.GetComponent<Canvas>();
             canvas.renderMode=RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder=-1;
+            canvas.sortingOrder=3;
             var scale=overlay.GetComponent<CanvasScaler>();
             scale.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scale.referenceResolution=new Vector2(1280,720);
@@ -190,9 +194,41 @@ namespace StarlightCabaret
             hint=Line("Hint",18,55,406,28,18,TextAlignmentOptions.MidlineLeft);
         }
 
+        // Behind everything of the game's HUD Canvas, a little larger than it on every side.
+        Image Veil()
+        {
+            var hud=HUDCanvas.instance;
+            if (!hud) return null;
+            if (veil && veil.transform.parent==hud.transform) return veil;
+            if (veil) Destroy(veil.gameObject);
+            var go=new GameObject("Estate game blindfold",typeof(RectTransform),typeof(Image));
+            go.layer=hud.gameObject.layer;
+            var rect=(RectTransform)go.transform;
+            rect.SetParent(hud.transform,false);
+            rect.SetAsFirstSibling();
+            rect.anchorMin=Vector2.zero; rect.anchorMax=Vector2.one;
+            rect.offsetMin=new Vector2(-400,-400); rect.offsetMax=new Vector2(400,400);
+            veil=go.GetComponent<Image>();
+            veil.raycastTarget=false;
+            veil.color=Midnight;
+            go.SetActive(false);
+            return veil;
+        }
+
+        void Hide()
+        {
+            if (overlay && overlay.activeSelf) overlay.SetActive(false);
+            if (veil && veil.gameObject.activeSelf) veil.gameObject.SetActive(false);
+        }
+
+        void OnDestroy()
+        {
+            if (veil) Destroy(veil.gameObject);
+        }
+
         void OnDisable()
         {
-            if (overlay) overlay.SetActive(false);
+            Hide();
             effects?.Dispose(); effects=null;
             phase=null;
         }
@@ -226,7 +262,7 @@ namespace StarlightCabaret
             }
             if (me==0 || !(signup ? CanJoin(NativeCabaretClient.PlayerRow(me)) || member : member && (Live(p) || Time.unscaledTime<resultUntil)))
             {
-                if (overlay && overlay.activeSelf) overlay.SetActive(false);
+                Hide();
                 return;
             }
 
@@ -235,8 +271,16 @@ namespace StarlightCabaret
             bool focused=Cursor.lockState==CursorLockMode.Locked && !Cursor.visible && Application.isFocused;
             bool frozen=Live(p) && Has(p,"frozen",me);
             bool blind=Blind;
-            DeskKit.Show(curtain,blind||frozen);
-            if (blind||frozen) curtain.color=blind ? Midnight : new Color(.19f,.67f,1,.24f);
+            var color=blind ? Midnight : new Color(.19f,.67f,1,.24f);
+            var inside=blind||frozen ? Veil() : veil;
+            if (inside)
+            {
+                if (inside.gameObject.activeSelf!=(blind||frozen)) inside.gameObject.SetActive(blind||frozen);
+                if (blind||frozen) { inside.color=color; inside.transform.SetAsFirstSibling(); }
+            }
+            // Without the game's HUD (never seen in the estate) cover the whole frame from above instead.
+            DeskKit.Show(curtain,(blind||frozen) && !inside);
+            if ((blind||frozen) && !inside) curtain.color=color;
             DeskKit.Show(card,focused);
             int seconds=Remaining(p);
             if (!focused) return;
