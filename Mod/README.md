@@ -2,6 +2,14 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.20 · Повязка в прятках
+
+В прятках, пока остальные прячутся, экран ищущего теперь полностью чёрный. Раньше его перекрывала картинка самой игры, и ищущий видел всё. Меню по Esc открывается поверх чёрного экрана. Теперь видны и карточка раунда с таймером, и голубая заливка у замороженного игрока. Обновите мод; сервер обновлять не нужно.
+
+### English
+
+In Hide and Seek the seeker's screen is now fully black while the others hide. Before this fix the game's own screen image covered it, so the seeker could see everything. The Esc menu opens over the black. The round card with the timer and the blue tint on a frozen player now show as well. Update the mod; the server is unchanged.
+
 ## 2.34.19 · Ники над головами
 
 Ники над головами теперь выглядят как остальная R.E.P.O.: они рисуются в собственной картинке игры с низким разрешением и получают такие же мягкие пиксели, как мир вокруг, а не резкий текст поверх. Вблизи ник крупнее, вдали мельче. Дальше примерно 17 м ник больше не уменьшается и остаётся читаемым, а после 34 м плавно исчезает. Значок и цвет роли остались, стены по-прежнему скрывают ники, при открытом меню ников нет. Достаточно обновить мод.

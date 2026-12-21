@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.20
+
+- Hide and Seek: the seeker's screen is now fully black while the others hide. Before this fix the game's own screen image covered the blindfold, so the seeker could see everything. The Esc menu still opens over the black. The round card with the timer and the blue frozen tint in Freeze Tag were hidden the same way and now show. Client only; the server needs no update.
+- Прятки: пока остальные прячутся, экран ищущего теперь полностью чёрный. Раньше картинка самой игры перекрывала повязку, и ищущий видел всё. Меню по Esc по-прежнему открывается поверх чёрного экрана. Карточка раунда с таймером и голубая заливка у замороженного в «Заморозках» тоже были спрятаны под картинкой игры и теперь видны. Обновить нужно только мод, сервер не нужно.
+
 ## 2.34.19
 
 - Player nicknames above heads now look like the rest of R.E.P.O.: they are drawn in the game's own low-resolution picture, so they get the same soft pixels as the world instead of sharp text pasted on top. They grow when a player is close and shrink when they are far away. Past about 17 m they stay at a readable size, and they fade out past 34 m. The role icon and colour stay, walls still hide nicknames, and they stay hidden while the menu is open. Only the mod needs updating.

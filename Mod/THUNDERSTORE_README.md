@@ -11,6 +11,10 @@ hosts the server you want to join, or you host your own.
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
+## Hide and Seek blindfold in 2.34.20
+
+In Hide and Seek the seeker's screen is now fully black while the others hide. Before this fix the game's own screen image covered it. The Esc menu still opens over the black, and the round card with the timer now shows. Only the mod needs updating.
+
 ## Nicknames in 2.34.19
 
 Player nicknames above heads now look like the rest of R.E.P.O.: they are drawn in the game's own low-resolution picture, so they get the same soft pixels as the world instead of sharp text pasted on top. They grow when a player is close and shrink when they are far away. Past about 17 m they stay at a readable size, and they fade out past 34 m. The role icon and colour stay, walls still hide nicknames, and they stay hidden while the menu is open. Only the mod needs updating.
