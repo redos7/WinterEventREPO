@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.16
+
+- Outdoors the hall's music, DJ, microphone and stage screen sound as they did in 2.32 again. The hall's echo across the courtyard, the station and the far estate is no longer louder and wider than in 2.32, and it now comes from the right side as you turn. Inside the hall nothing changes. Client only; the server needs no update.
+- На улице музыка, диджей, микрофон и экран зала снова звучат как в 2.32. Эхо зала во дворе, у станции и в дальней части усадьбы больше не громче и не шире, чем в 2.32, и теперь приходит с нужной стороны, когда вы поворачиваетесь. В самом зале ничего не меняется. Обновить нужно только мод, сервер прежний.
+
 ## 2.34.15
 
 - Player nicknames above heads now show everywhere, outdoors too. Before this fix the game's own screen image could cover them. They hide while the game menu is open. Client only; the server needs no update.

@@ -11,6 +11,10 @@ hosts the server you want to join, or you host your own.
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
+## Outdoor hall sound in 2.34.16
+
+Outdoors the hall's music, DJ, microphone and stage screen sound as they did in 2.32 again: the echo across the courtyard and the far estate is no longer louder and wider, and it comes from the right side as you turn. Inside the hall nothing changes. Only the mod needs updating.
+
 ## Nicknames in 2.34.15
 
 Player nicknames above heads now show everywhere, outdoors too. Before this fix the game's own screen image could cover them. They hide while the game menu is open. Only the mod needs updating.
