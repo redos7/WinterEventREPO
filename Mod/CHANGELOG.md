@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.21
+
+- Main menu: the event server entry is now one more line of the game's own menu: at the top of the left column, above Private Game, in the game's letters, amber, with a small snowflake. RU/EN tags sit next to it. Hover, keyboard and gamepad focus work as on the game's own entries. Joining works exactly as before.
+- Главное меню: пункт «Сервер событий» теперь стоит в колонке самой игры: первой строкой над Private Game, тем же шрифтом, янтарным цветом и с маленькой снежинкой. Рядом теги RU/EN. Наведение и выбор с клавиатуры или геймпада работают как у пунктов игры. Сам вход не изменился.
+
 ## 2.34.20
 
 - Hide and Seek: the seeker's screen is now fully black while the others hide. Before this fix the game's own screen image covered the blindfold, so the seeker could see everything. The Esc menu still opens over the black. The round card with the timer and the blue frozen tint in Freeze Tag were hidden the same way and now show. Client only; the server needs no update.
