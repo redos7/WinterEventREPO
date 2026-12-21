@@ -9,6 +9,10 @@
 
 This is the author's own statement about how the assets were made.
 
+## Cat biscuit
+
+`Mod/CatTreatArt.cs` generates the fish-shaped biscuit mesh and its baked crust texture at runtime. The market icon and the feeding animation use the same model.
+
 ## Portable bonfire
 
 `Mod/BonfireArt.cs` generates the stone ring, logs, coals and surface textures at runtime. The shader source and Windows bundle builder are in `Authoring/Bonfire`. The fire uses the estate’s existing flame, smoke, spark and crackling sound effects.

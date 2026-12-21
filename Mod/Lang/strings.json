@@ -1,5 +1,21 @@
 {
  "strings": {
+  "cat.bag": {
+   "ru": "   •   Печенье и набор для костра попадут в сумку",
+   "en": "   •   Cat biscuits and bonfire kits go in your bag"
+  },
+  "cat.biscuit": {
+   "ru": "Кошачье печенье",
+   "en": "Cat biscuit"
+  },
+  "cat.feed": {
+   "ru": "5  Угостить кота",
+   "en": "5  Feed the cat"
+  },
+  "cat.eating": {
+   "ru": "Кот ест…",
+   "en": "Kitty is eating…"
+  },
   "bonfire.kit": {
    "ru": "Набор для костра",
    "en": "Bonfire kit"

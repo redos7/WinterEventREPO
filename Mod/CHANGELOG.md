@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.14
+
+- Cat biscuits cost 1 coin at the market. Look at the cat with empty hands and press **5** to feed it. The cat now chases and bats small snowballs. Update both the client and native server.
+- На рынке продаётся кошачье печенье за 1 монету. Освободите руки, посмотрите на кота и нажмите **5**, чтобы угостить его. Кот теперь догоняет небольшие снежки и отбивает их лапой. Обновите мод и сервер.
+
 ## 2.34.13
 
 - Buy a bonfire kit for 5 coins at the market. Press **0** outdoors to light a fire for five minutes. If placement fails, you keep the kit. The market cat can join group photos. Update the client and native server together.

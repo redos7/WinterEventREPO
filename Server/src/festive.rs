@@ -3,6 +3,8 @@
 // The fifth, firecrackers (petards.rs), are sold as a packet of three, at a sparkler's price. Physical only.
 include!("bonfire.rs");
 const FESTIVE_PRICES: [u32; 5] = [1, 2, 1, 1, 2];
+const CAT_TREAT: usize = 7;
+const CAT_TREAT_PRICE: u32 = 1;
 const SPARKLER: usize = 1;
 const CONFETTI: usize = 2;
 const MARSHMALLOW: usize = 3;
@@ -18,6 +20,7 @@ pub enum FestiveMode { Equip, EquipCooked, Stow, Use, Store, Take, Activate, Ena
 #[derive(Default)]
 struct FestiveBag {
     kits: u8,
+    treats: u8,
     counts: [u8; FESTIVE_PRICES.len()],
     held: Option<usize>,
     // Cooked units are included in counts[MARSHMALLOW]; toasted describes only the one in hand.
@@ -28,6 +31,9 @@ struct FestiveBag {
     gifted: [u8; FESTIVE_PRICES.len()],
 }
 impl FestiveBag {
+    fn units(&self) -> u8 {
+        self.kits + self.treats + self.counts.iter().sum::<u8>()
+    }
     fn select(&mut self, kind: Option<usize>, toasted: bool) {
         self.held = kind;
         self.toasted = toasted;
@@ -70,15 +76,23 @@ impl Map {
 
 impl Room {
     fn festive_buy(&mut self, actor: i32, kind: usize) -> Result<()> {
-        let price = if kind == BONFIRE { BONFIRE_PRICE } else { *FESTIVE_PRICES.get(kind).filter(|_| kind != PETARD).ok_or("invalid_festive")? };
+        let price = match kind {
+            BONFIRE => BONFIRE_PRICE,
+            CAT_TREAT => CAT_TREAT_PRICE,
+            _ => *FESTIVE_PRICES.get(kind).filter(|_| kind != PETARD).ok_or("invalid_festive")?,
+        };
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let stall = self.map.stall.as_ref().ok_or("no_stall")?;
         if p.seat.is_some() || p.tumble.is_some() || self.physics.bodies[p.body].translation().distance(self.map.point(stall.counter)) > STALL_REACH { return Err("out_of_reach".into()); }
-        if self.festive.bags.get(&actor).is_some_and(|b| b.kits + b.counts.iter().sum::<u8>() >= 6) { return Err("bag_full".into()); }
+        if self.festive.bags.get(&actor).is_some_and(|b| b.units() >= 6) { return Err("bag_full".into()); }
         if self.tokens(actor) < price { return Err("no_tokens".into()); }
         for _ in 0..price { self.token_spend(actor)?; }
         let bag = self.festive.bags.entry(actor).or_default();
-        if kind == BONFIRE { bag.kits += 1; } else { bag.counts[kind] += 1; }
+        match kind {
+            BONFIRE => bag.kits += 1,
+            CAT_TREAT => bag.treats += 1,
+            _ => bag.counts[kind] += 1,
+        }
         self.revision += 1;
         Ok(())
     }
@@ -182,11 +196,11 @@ impl Room {
     }
     fn festive_snapshot(&self) -> Value {
         let bags: Vec<_> = self.festive.bags.iter().map(|(a,b)| json!({
-            "actor":a, "kits":b.kits, "counts":b.counts, "held":b.held.map_or(-1,|k| k as i32),
+            "actor":a, "kits":b.kits, "treats":b.treats, "counts":b.counts, "held":b.held.map_or(-1,|k| k as i32),
             "roast_start":b.roast_start, "toasted":b.toasted, "cooked":b.cooked
         })).collect();
         let fires: Vec<_> = self.map.fires.iter().map(|f| self.map.point(*f).to_array()).collect();
-        json!({"bonfire_price":BONFIRE_PRICE,"bonfires":&self.festive.bonfires,"cat":&self.festive.cat,"ticket_at":self.festive.ticket_at,"items":self.festive.items.values().collect::<Vec<_>>(),"bags":bags,"events":self.festive.events,"prices":FESTIVE_PRICES,"fires":fires,"gifts":self.festive_gift_notes(),"gift_slots":self.gift_slots_snapshot(),"handed":self.gift_handed(),"petards":self.petard_snapshot(),"heat":self.fire_snapshot()})
+        json!({"cat_treat_price":CAT_TREAT_PRICE,"bonfire_price":BONFIRE_PRICE,"bonfires":&self.festive.bonfires,"cat":&self.festive.cat,"ticket_at":self.festive.ticket_at,"items":self.festive.items.values().collect::<Vec<_>>(),"bags":bags,"events":self.festive.events,"prices":FESTIVE_PRICES,"fires":fires,"gifts":self.festive_gift_notes(),"gift_slots":self.gift_slots_snapshot(),"handed":self.gift_handed(),"petards":self.petard_snapshot(),"heat":self.fire_snapshot()})
     }
 }
 
@@ -199,11 +213,47 @@ mod festive_tests {
         let at = r.map.point(r.map.stall.as_ref().unwrap().counter);
         let b = r.players[&1].body; r.physics.bodies[b].set_translation(at, true); r
     }
+    #[test]
+    fn cat_treat_costs_one_and_only_an_accepted_visit_consumes_it() {
+        let mut r = room();
+        let buy = || Action::FestiveBuy { kind: CAT_TREAT, physical: false };
+        assert_eq!(r.festive_snapshot()["cat_treat_price"], 1);
+        for balance in [2, 1, 0] {
+            r.action(1, buy()).unwrap();
+            assert_eq!(r.tokens(1), balance);
+        }
+        assert_eq!(r.action(1, buy()).unwrap_err(), "no_tokens");
+        assert!(act(&mut r, CAT_TREAT, "equip").is_err());
+        r.tick = crate::ticks(2.);
+        let body = r.players[&1].body;
+        r.physics.bodies[body].set_translation(Vector::ZERO, true);
+        assert_eq!(act(&mut r, CAT_TREAT, "use").unwrap_err(), "out_of_reach");
+        r.physics.bodies[body].set_translation(r.map.point([19., 0.8, -23.1]), true);
+        r.festive.bags.get_mut(&1).unwrap().held = Some(0);
+        assert_eq!(act(&mut r, CAT_TREAT, "use").unwrap_err(), "cannot_use");
+        r.festive.bags.get_mut(&1).unwrap().held = None;
+        assert_eq!(r.festive.bags[&1].treats, 3);
+        act(&mut r, CAT_TREAT, "use").unwrap();
+        let snapshot = r.festive_snapshot();
+        assert_eq!(snapshot["bags"][0]["treats"], 2);
+        assert_eq!(snapshot["cat"]["feeding"], true);
+        assert_eq!(snapshot["cat"]["actor"], 1);
+        act(&mut r, CAT_TREAT, "use").unwrap();
+        assert_eq!(r.festive_snapshot(), snapshot);
+        r.festive_leave(1);
+        assert_eq!(r.tokens(1), 2);
+        r.tick += StallCat::PET + crate::ticks(1.1);
+        assert_eq!(act(&mut r, CAT_TREAT, "use").unwrap_err(), "no_item");
+        act(&mut r, 0, "pet").unwrap();
+        assert!(!r.festive.cat.feeding);
+    }
     #[test] fn bonfire_kit_respects_capacity_and_refund() {
         let mut r = room();
         r.quest.scores.entry(1).or_insert(Score{name:"Buyer".into(),..Default::default()}).coins = 12;
         r.festive_buy(1, BONFIRE).unwrap();
-        for _ in 0..5 { r.festive_buy(1, 0).unwrap(); }
+        r.festive_buy(1, CAT_TREAT).unwrap();
+        for _ in 0..4 { r.festive_buy(1, 0).unwrap(); }
+        assert_eq!(r.festive_buy(1, CAT_TREAT).unwrap_err(), "bag_full");
         assert_eq!(r.festive_buy(1, BONFIRE).unwrap_err(), "bag_full");
         assert_eq!(r.festive_buy(1, 0).unwrap_err(), "bag_full");
         assert!(act(&mut r, BONFIRE, "equip").is_err());
@@ -359,7 +409,7 @@ mod festive_tests {
         act(&mut r, 1, "equip").unwrap();
         act(&mut r, 1, "stow").unwrap();
         assert_eq!(r.festive_snapshot()["bags"][0], json!({
-            "actor":1,"kits":0,"counts":[1,1,0,0,0],"held":-1,"cooked":0,"toasted":false,"roast_start":null
+            "actor":1,"kits":0,"treats":0,"counts":[1,1,0,0,0],"held":-1,"cooked":0,"toasted":false,"roast_start":null
         }));
         act(&mut r, 1, "equip").unwrap();
         act(&mut r, 1, "use").unwrap();
