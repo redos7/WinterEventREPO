@@ -2,6 +2,14 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.26 · Ведущий даёт монеты
+
+На пульте ведущего, страница «Люди»: выберите игрока — кнопки +1, +5, +10, своё число и «Дать», а −1 и −5 забирают монеты (не ниже нуля). «всем в зале» — те же кнопки для всех, кроме ведущего (с подтверждением, до 10 каждому). Сервер проверяет роль и ограничения (до 100 за нажатие, не больше 12 нажатий за 10 секунд). Каждое изменение видно в «Истории очков» и «Моих очках» с именем ведущего; игрок видит «Ведущий подарил вам 5 монет», кошелёк обновляется. Нужен обновлённый сервер.
+
+### English
+
+On the host desk's «People» page: pick a player and press +1, +5, +10 or type an amount and «Give»; −1 and −5 take coins back (never below zero). «everyone in the hall» turns the same buttons to everybody but the host (asked twice, up to 10 each). The server checks the role and the limits (up to 100 a press, at most 12 presses in 10 seconds). Every change shows in «Score history» and «My points» with the host's name; the player sees «The host gave you 5 coins» and their wallet updates. Needs the updated server.
+
 ## 2.34.25 · Комнаты и команды на одной странице пульта
 
 «Вечер» и «Комнаты» на пульте ведущего объединены в одну страницу «Комнаты»: карточки комнат с живой картинкой и всеми кнопками, рядом колонка команд; клик по карточке открывает комнату крупно, с полоской команд и командами комнаты.

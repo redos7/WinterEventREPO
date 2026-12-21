@@ -11,6 +11,10 @@ hosts the server you want to join, or you host your own.
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
+## Hosts give coins in 2.34.26
+
+On the host desk's «People» page a host gives a player coins (+1, +5, +10 or a typed amount) or takes them back (−1, −5, never below zero), or gives everybody in the hall up to 10 each. The server checks the host role and limits presses; each change is a line in the score history with the host's name, and the player sees a notice and their wallet update.
+
 ## One «Rooms» page on the host desk in 2.34.25
 
 The host desk's «Evening» and «Rooms» pages showed the same quest rooms twice; they are now one «Rooms» page: room cards with a live picture and their buttons, the teams column beside them, and a click on a card enlarges the room with a team strip and the room's commands.
