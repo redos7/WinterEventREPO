@@ -76,3 +76,5 @@
 > EVERYONE AT ONCE
 =  с сервера (вернуться сможет через 5 минут)
 >  from the server (can come back in 5 minutes)
+= Команд пока нет — раздайте гостей в «Комнатах»
+> No teams yet — split the guests under "Rooms"

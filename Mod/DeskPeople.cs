@@ -136,7 +136,7 @@ namespace StarlightCabaret
                 string role=(string)me["role"]?["kind"]??"guest";int current=TeamOf(teams,picked);string room=RoomTitle(me["wing"]);
                 DeskKit.Say(pickName,Name(picked));
                 DeskKit.Say(pickLine,(role=="guest"?(current==0?L.T("без команды"):TeamLabel(teams,current)):NativeRosterRow.RoleName(role))+" · "+(room!=null?L.T("в «")+room+L.Close:L.T("в усадьбе"))+(Gain(picked)<100?L.T(" · голос ")+Gain(picked)+"%":""));
-                DeskKit.Say(pickHint,role!="guest"?L.T("У ролей нет команды: роль даёт хозяин сервера"):teams.Length==0?L.T("Команд пока нет — раздайте гостей в «Вечере»"):"");
+                DeskKit.Say(pickHint,role!="guest"?L.T("У ролей нет команды: роль даёт хозяин сервера"):teams.Length==0?L.T("Команд пока нет — раздайте гостей в «Комнатах»"):"");
                 foreach(var c in assignChips){string place=(string)teams.FirstOrDefault(t=>(int)t["id"]==c.Team)?["place"];bool away=c.Team!=0&&place!=null&&place!="hall"&&place!="train";
                     DeskKit.Colour(c.Button,c.Team==current?DeskKit.Gold:away?new Color(.45f,.48f,.52f):new Color(.7f,.76f,.82f));}
                 var mates=players.Where(p=>(int)p["actor"]!=picked&&((string)p["role"]?["kind"]??"guest")=="guest"&&TeamOf(teams,(int)p["actor"])==current).OrderBy(p=>Name((int)p["actor"]),StringComparer.CurrentCultureIgnoreCase).ToArray();
@@ -146,7 +146,7 @@ namespace StarlightCabaret
             else
             {
                 DeskKit.Say(pickName,L.T("Никто не выбран"));DeskKit.Say(pickLine,L.T("нажмите строку в списке"));
-                DeskKit.Say(pickHint,teams.Length>0?L.T("или тяните строку на команду"):L.T("Команд пока нет — раздайте гостей в «Вечере»"));
+                DeskKit.Say(pickHint,teams.Length>0?L.T("или тяните строку на команду"):L.T("Команд пока нет — раздайте гостей в «Комнатах»"));
                 foreach(var c in assignChips)DeskKit.Colour(c.Button,new Color(.7f,.76f,.82f));
             }
             bool grid=me==null;DeskKit.Show(pickRoot,!grid);DeskKit.Show(rosterRows.Area,grid);DeskKit.Show(rosterCaption,grid);

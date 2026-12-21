@@ -11,18 +11,19 @@ namespace StarlightCabaret
     // The host's desk «Ведущий» and the operator's desk (2.25): a control panel on the stock pop-up page, made of the
     // game's own buttons, font and slider sprites (DeskKit). A bar along the top says what the evening is doing on every
     // section (rooms and their clocks, the screen with its timeline and hall volume, the light, the hall) and holds the
-    // screen's play/pause; under it one of four sections: «Вечер» (rooms as cards, teams as chips), «Люди», «Сцена»
+    // screen's play/pause; under it the sections: «Комнаты» (the rooms as cards over their live pictures, the teams as
+    // chips; DeskRooms.cs), «Люди», «Сцена»
     // (the screen's queue of YouTube and Plex, the film posters, the light) and «Очки». Opened from the pause menu (Esc)
     // by a player who has the role; the server checks the role again on every command.
     internal sealed partial class QuestConsole : MonoBehaviour
     {
-        internal enum Section{Evening,People,Stage,Scores,Shop,Camera,Rooms,Karaoke,History,Party}
+        internal enum Section{People,Stage,Scores,Shop,Camera,Rooms,Karaoke,History,Party}
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage,MenuPage> Under=HarmonyLib.AccessTools.FieldRefAccess<MenuPage,MenuPage>("pageUnderThisPage");
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         // Menu units: the panel takes nearly all of the menu canvas (about 720 by 405).
         const float W=700,H=396,Top=34,Bar=48,Main=Top+Bar+8,Foot=H-30;
         MenuPagePopUp popup;MenuPage page;DeskKit kit;RectTransform layer;CanvasGroup beneath;float beneathAlpha,opened;bool host;
-        Section section;static Section lastHost=Section.Evening;
+        Section section;static Section lastHost=Section.Rooms;
         readonly Dictionary<Section,RectTransform> roots=new Dictionary<Section,RectTransform>();
         readonly List<(Section section,MenuButton button)> tabs=new List<(Section,MenuButton)>();
         TextMeshProUGUI title,hall,notice;MenuButton back,fireworks;
@@ -90,10 +91,8 @@ namespace StarlightCabaret
         }
         void BuildTabs()
         {
-            var choices=host?new List<(Section,string)>{(Section.Evening,L.T("Вечер")),(Section.People,L.T("Люди")),(Section.Stage,L.T("Сцена")),(Section.Scores,L.T("Очки"))}:new List<(Section,string)>{(Section.Camera,L.T("Камеры"))};
+            var choices=host?new List<(Section,string)>{(Section.Rooms,L.T("Комнаты")),(Section.People,L.T("Люди")),(Section.Stage,L.T("Сцена")),(Section.Scores,L.T("Очки"))}:new List<(Section,string)>{(Section.Camera,L.T("Камеры"))};
             if(host&&ShopSupported)choices.Add((Section.Shop,L.T("Лавка")));
-            // 2.30: every quest room's live picture, for the host only (after the others: their number keys stay).
-            if(host)choices.Add((Section.Rooms,L.T("Комнаты")));
             // 2.31: the karaoke evening, on a world that has it.
             if(host&&Karaoke.Supported)choices.Add((Section.Karaoke,L.T("Караоке")));
             float x=150;
@@ -111,7 +110,6 @@ namespace StarlightCabaret
             r=DeskKit.Node(s+" section",layer,0,0,W,H);roots[s]=r;
             switch(s)
             {
-                case Section.Evening:BuildEvening(r);break;
                 case Section.People:BuildPeople(r);break;
                 case Section.Stage:BuildStage(r);break;
                 case Section.Scores:BuildScores(r);break;
@@ -124,7 +122,7 @@ namespace StarlightCabaret
             }
             return r;
         }
-        static readonly Dictionary<Section,string> Names=new Dictionary<Section,string>{{Section.Evening,L.T("Вечер")},{Section.People,L.T("Люди")},{Section.Stage,L.T("Сцена")},{Section.Scores,L.T("Очки")},{Section.Shop,L.T("Лавка")},{Section.Camera,L.T("Камеры")},{Section.Karaoke,L.T("Караоке")},{Section.History,L.T("История очков")},{Section.Rooms,L.T("Комнаты")},{Section.Party,L.T("Прятки и салки")}};
+        static readonly Dictionary<Section,string> Names=new Dictionary<Section,string>{{Section.People,L.T("Люди")},{Section.Stage,L.T("Сцена")},{Section.Scores,L.T("Очки")},{Section.Shop,L.T("Лавка")},{Section.Camera,L.T("Камеры")},{Section.Karaoke,L.T("Караоке")},{Section.History,L.T("История очков")},{Section.Rooms,L.T("Комнаты")},{Section.Party,L.T("Прятки и салки")}};
         internal void Show(Section s)
         {
             if(DeskField.Typing!=null)DeskField.Typing.Focus(false);
@@ -160,7 +158,6 @@ namespace StarlightCabaret
             if(host)FrameHostBar();else FrameOperatorBar();
             switch(section)
             {
-                case Section.Evening:FrameEvening();break;
                 case Section.People:FramePeople();break;
                 case Section.Stage:FrameStage();break;
                 case Section.Scores:FrameScores();break;
@@ -190,7 +187,6 @@ namespace StarlightCabaret
             int turn=Down(KeyCode.PageDown,UnityEngine.InputSystem.Key.PageDown)?1:Down(KeyCode.PageUp,UnityEngine.InputSystem.Key.PageUp)?-1:0;
             if(turn!=0)switch(section)
             {
-                case Section.Evening:TurnRooms(turn);break;
                 case Section.People:peopleRows.Scroll(turn*12);break;
                 case Section.Stage:TurnFilms(turn);break;
                 case Section.Karaoke:
@@ -202,7 +198,7 @@ namespace StarlightCabaret
                 case Section.History:historyRows.Scroll(turn*12);break;
                 case Section.Party:partyRows.Page(turn);break;
                 case Section.Camera:cameraRows.Scroll(turn*12);break;
-                case Section.Rooms:if(roomPicked>=0)StepRoom(turn);else TurnViews(turn);break;
+                case Section.Rooms:if(roomPicked>=0)StepRoom(turn);else TurnRooms(turn);break;
             }
             if(tabs.Count>1&&Down(KeyCode.Tab,UnityEngine.InputSystem.Key.Tab))
             {
@@ -222,7 +218,6 @@ namespace StarlightCabaret
             }
             switch(section)
             {
-                case Section.Evening:RefreshEvening(force);break;
                 case Section.People:RefreshPeople(force);break;
                 case Section.Stage:RefreshStage(force);break;
                 case Section.Scores:RefreshScores(force);break;
