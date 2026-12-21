@@ -295,13 +295,15 @@ namespace StarlightCabaret
             // the guest, where Bounds.ClosestPoint would just return that centre.
             // Work in each moving part's own frame so a turned arm still fits.
             Renderer best = null; float near = float.MaxValue; Vector3 on = at;
-            Renderer jaw = null;
+            Renderer jaw = null, eye = null;
             foreach (var r in body.renderers)
             {
                 if (!r || !r.enabled || r.forceRenderingOff || !r.gameObject.activeInHierarchy ||
                     r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) continue;
                 // Pupils scale with expressions and lids disappear after the flinch.
                 // Let the solid head carry the snow through both animations.
+                if ((r.name == "mesh_eye_l" || r.name == "mesh_eye_r") &&
+                    (!eye || (at - r.bounds.center).sqrMagnitude < (at - eye.bounds.center).sqrMagnitude)) eye = r;
                 if (r.name.StartsWith("mesh_eye") || r.name.StartsWith("mesh_pupil")) continue;
                 if (r.name == "mesh_head_bot_sphere") jaw = r;
                 var p = r.transform.TransformPoint(r.localBounds.ClosestPoint(r.transform.InverseTransformPoint(at)));
@@ -319,8 +321,7 @@ namespace StarlightCabaret
                 if (p.z > 0 && p.y >= b.extents.y - .045f &&
                     (best == jaw || p.y <= b.extents.y + .04f))
                 {
-                    var radial = new Vector3(p.x, 0, p.z).normalized;
-                    on = jaw.transform.TransformPoint(b.center + radial * b.extents.z + Vector3.up * (b.extents.y - .018f));
+                    on = at;
                     best = jaw;
                     lip = true;
                 }
@@ -342,9 +343,7 @@ namespace StarlightCabaret
             // the height and lateral offset instead of centring every hit.
             var part = best.transform;
             var bounds = best.localBounds;
-            if (lip)
-                normal = Vector3.ProjectOnPlane(on - best.bounds.center, part.up).normalized;
-            else if (bounds.Contains(part.InverseTransformPoint(at)))
+            if (!lip && bounds.Contains(part.InverseTransformPoint(at)))
             {
                 var outward = part.InverseTransformVector(incoming).normalized;
                 var ray = new Ray(part.InverseTransformPoint(at) + outward * (bounds.size.magnitude + .01f), -outward);
@@ -354,14 +353,72 @@ namespace StarlightCabaret
                     normal = incoming;
                 }
             }
+            // The stock meshes aren't CPU-readable. Their boxes locate the
+            // moving part, but the corners sit in empty space. Fit the mark
+            // to its round section in local space, including the head cap.
+            float width = Mathf.Lerp(.21f, .3f, Mathf.InverseLerp(.1f, .4f, size));
+            float height = width * .88f, depth = width * .21f;
+            var up = part.up;
+            bool arm = part.name.StartsWith("mesh_arm_"), leg = part.name.StartsWith("mesh_leg_");
+            bool head = part.name == "mesh_head_top";
+            if (arm || leg || best == jaw || head || part.name.StartsWith("mesh_body_"))
+            {
+                var axis = arm ? Vector3.right * Mathf.Sign(bounds.center.x) : Vector3.up;
+                var point = part.InverseTransformPoint(on) - bounds.center;
+                float half = arm ? bounds.extents.x : bounds.extents.y;
+                float radius = arm ? bounds.extents.z : bounds.extents.x;
+                float along = Mathf.Clamp(Vector3.Dot(point, axis), -half, half);
+                if (arm || leg)
+                {
+                    // The arm's local X points from shoulder to hand. The
+                    // leg's local Y runs the other way, from foot to hip.
+                    along = Mathf.Clamp(along, -half + .045f, half - .045f);
+                    float taper = Mathf.InverseLerp(-half + radius, half, arm ? along : -along);
+                    radius = Mathf.Lerp(radius, .012f, taper);
+                    width = Mathf.Min(width, radius * 1.7f);
+                    height = Mathf.Min(height, width * 1.55f);
+                    depth = Mathf.Min(depth, radius * .65f);
+                }
+                else if (best == jaw)
+                {
+                    // Stay below the opening so the upper half can swing clear.
+                    height = .095f;
+                    width = Mathf.Min(width, .19f);
+                    depth = .033f;
+                    along = Mathf.Min(along, half - height * .5f);
+                }
+                var radial = Vector3.ProjectOnPlane(point, axis);
+                if (head)
+                {
+                    float cap = half - radius;
+                    radial.y = Mathf.Max(0, along - cap);
+                    along = Mathf.Clamp(along, -half + .075f, cap);
+                }
+                if (radial.sqrMagnitude < .000001f) radial = Vector3.forward;
+                normal = part.TransformDirection(radial.normalized);
+                on = part.TransformPoint(bounds.center + axis * along + radial.normalized * radius);
+                up = part.TransformDirection(axis);
+                // The eye bulges past the head. Seat a direct hit on its
+                // surface but keep the patch parented to the stable head.
+                if (head && eye)
+                {
+                    var offset = at - eye.bounds.center;
+                    float eyeRadius = eye.localBounds.extents.x * Mathf.Abs(eye.transform.lossyScale.x);
+                    if (offset.magnitude - eyeRadius < Vector3.Distance(at, on) && Vector3.Dot(offset, part.forward) > 0)
+                    {
+                        normal = offset.normalized;
+                        on = eye.bounds.center + normal * eyeRadius;
+                        width = height = Mathf.Min(width, eyeRadius * 1.65f);
+                        depth = width * .24f;
+                    }
+                }
+            }
+            if (Mathf.Abs(Vector3.Dot(normal, up)) > .99f) up = part.forward;
             var go = new GameObject("Snow patch"); go.transform.SetParent(best.transform, true);
-            go.transform.position = on - normal * .008f;
-            go.transform.rotation = Quaternion.FromToRotation(Vector3.forward, normal) * Quaternion.Euler(0, 0, UnityEngine.Random.Range(0, 360f));
-            // (2.25: bigger than pass 1's .2-.32 m, so it reads beyond four metres.)
-            float across = Mathf.Lerp(.3f, .44f, Mathf.InverseLerp(.1f, .4f, size)) * UnityEngine.Random.Range(.9f, 1.1f);
-            if (part.name.StartsWith("mesh_leg_") || part.name.StartsWith("mesh_arm_")) across *= .68f;
-            var lossy = best.transform.lossyScale; float s = Mathf.Max(.0001f, (Mathf.Abs(lossy.x) + Mathf.Abs(lossy.y) + Mathf.Abs(lossy.z)) / 3);
-            go.transform.localScale = new Vector3(across, across * UnityEngine.Random.Range(.8f, 1f), across * .6f) / s;
+            go.transform.position = on;
+            go.transform.rotation = Quaternion.LookRotation(normal, up);
+            var lossy = part.lossyScale; float s = Mathf.Max(.0001f, (Mathf.Abs(lossy.x) + Mathf.Abs(lossy.y) + Mathf.Abs(lossy.z)) / 3);
+            go.transform.localScale = new Vector3(width, height, depth) / s;
             go.AddComponent<MeshFilter>().sharedMesh = domes[UnityEngine.Random.Range(0, domes.Length)];
             var draw = go.AddComponent<MeshRenderer>(); draw.sharedMaterial = snow;
             draw.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -478,43 +535,33 @@ namespace StarlightCabaret
             t.SetPixels32(pixels); t.Apply(false, true); return t;
         }
 
-        // One shared mesh per variation. A pressed centre and broken pieces
-        // around its rim move together, even when the guest turns or falls.
+        // A single closed patch. The scalloped rim sinks into the curved
+        // surface, so there are no disconnected crumbs hanging in the air.
         static Mesh Dome(int seed)
         {
             var random = new System.Random(77 + seed * 13); float R() => (float)random.NextDouble();
-            var v = new List<Vector3>(); var t = new List<int>();
-            void Clump(Vector3 centre, float radius, int sides)
+            const int sides = 40;
+            var v = new List<Vector3> { Vector3.forward };
+            var t = new List<int>();
+            float phase = R() * 2 * Mathf.PI;
+            for (int i = 0; i < sides; i++)
             {
-                int tip = v.Count;
-                v.Add(centre + Vector3.forward * radius);
-                for (int ring = 1; ring <= 2; ring++)
-                {
-                    for (int s = 0; s < sides; s++)
-                    {
-                        float a = s * 2 * Mathf.PI / sides;
-                        float r = radius * (ring == 1 ? .69f : 1f) * (.82f + R() * .36f);
-                        float z = radius * (ring == 1 ? .48f + .29f * R() : -.22f);
-                        v.Add(centre + new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, z));
-                    }
-                }
-                // +Z faces out from the guest. Close the back too, so pieces
-                // on a narrow limb are still solid when viewed from the side.
-                int back = v.Count;
-                v.Add(centre - Vector3.forward * radius * .45f);
-                for (int s = 0; s < sides; s++)
-                {
-                    int a = tip + 1 + s, b = tip + 1 + (s + 1) % sides;
-                    int c = a + sides, d = b + sides;
-                    t.AddRange(new[] { tip, a, b, a, d, b, a, c, d, back, d, c });
-                }
+                float a = i * 2 * Mathf.PI / sides;
+                var dir = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0);
+                float lobe = .035f * Mathf.Sin(3 * a + phase) + .026f * Mathf.Sin(7 * a - phase) + .04f * (R() - .5f);
+                v.Add(dir * (.22f + lobe * .4f) + Vector3.forward * (.82f + R() * .11f));
+                v.Add(dir * (.38f + lobe * .65f) + Vector3.forward * (.41f + R() * .18f));
+                v.Add(dir * (.46f + lobe) - Vector3.forward * .12f);
+                v.Add(dir * (.41f + lobe) - Vector3.forward * .77f);
             }
-            Clump(Vector3.zero, .35f, 11);
-            for (int i = 0; i < 10; i++)
+            int back = v.Count;
+            v.Add(Vector3.back * .9f);
+            for (int i = 0; i < sides; i++)
             {
-                float a = (i + R() * .55f) * Mathf.PI / 5;
-                float offset = .25f + .23f * R();
-                Clump(new Vector3(Mathf.Cos(a) * offset, Mathf.Sin(a) * offset, .035f), .06f + .105f * R(), 6);
+                int a = 1 + i * 4, b = 1 + (i + 1) % sides * 4;
+                t.AddRange(new[] { 0, a, b, back, b + 3, a + 3 });
+                for (int j = 0; j < 3; j++, a++, b++)
+                    t.AddRange(new[] { a, a + 1, b, b, a + 1, b + 1 });
             }
             var m = new Mesh { name = "Snow patch " + seed }; m.SetVertices(v); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
         }
