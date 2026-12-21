@@ -64,7 +64,7 @@ namespace StarlightCabaret
                     return item;
                 }
                 for (int i=0; i<Rings; i++) gears[i] = Piece("gear");
-                var sky = Piece("abyssSky");
+                var sky = Piece("clockSky");
                 sky.localPosition = lip+Iris+new Vector3(0,32,16);
                 sky.GetComponent<MeshRenderer>().sharedMaterial = room.wellSky.Background;
             }
