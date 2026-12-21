@@ -278,6 +278,7 @@ struct CatMemory {
     rub_after: u64,
     startled_until: u64,
     chase_after: u64,
+    bat_at: Option<u64>,
     friend: i32,
     approach: Option<CatVisitor>,
     bored: u64,
@@ -396,7 +397,7 @@ impl Room {
     fn cat_ball(&self, frame: &CatFrame, at: Vector, last: i32) -> Option<CatBall> {
         let mut found = None;
         let mut best = 4.45;
-        let mut inspect = |index: usize, radius: f32| {
+        let mut inspect = |index: usize, radius: f32, offered: bool| {
             let body = &self.physics.bodies[self.props[index].body];
             let spot = frame.ground(body.translation());
             let d = at.distance(spot);
@@ -409,13 +410,13 @@ impl Room {
                 || !cat_safe(spot)
                 || radius > 0.29
                 || speed > 6.5
-                || (!same && speed < 0.22)
+                || (!same && !offered && speed < 0.12)
                 || d > 4.45
                 || d - if same { 0.75 } else { 0. } >= best
             {
                 return;
             }
-            if self.players.values().any(|p| p.grab.as_ref().is_some_and(|g| g.prop == index)) {
+            if self.prop_holders(index).next().is_some() {
                 return;
             }
             best = d - if same { 0.75 } else { 0. };
@@ -423,12 +424,14 @@ impl Room {
         };
         for lump in &self.snow.lumps {
             if lump.state == LumpState::Loose {
-                inspect(lump.prop, lump.radius);
+                // A player can also set a ball down gently for the cat.
+                let offered = lump.holder != 0 && lump.loosed < 2 * TICK_HZ && !lump.shatter && lump.whole == 0;
+                inspect(lump.prop, lump.radius, offered);
             }
         }
         for (index, def) in self.map.props.iter().enumerate().take(self.map.first_lump) {
             if def.kind == "snowball" {
-                inspect(index, def.shape.half_extent().x);
+                inspect(index, def.shape.half_extent().x, false);
             }
         }
         found
@@ -547,7 +550,7 @@ impl StallCat {
                         return Some(p);
                     }
                 }
-                if (offset - 0.018..offset + 0.047).contains(&at.distance(b.at)) && b.velocity.length() < 0.1 {
+                if (offset - 0.018..offset + 0.06).contains(&at.distance(b.at)) && b.velocity.length() < 0.1 {
                     let mut p = travel(Pounce, at, 0.);
                     let angle = (b.at.x - at.x).atan2(b.at.z - at.z).to_degrees();
                     p.heading = yaw + (angle - yaw + 180.).rem_euclid(360.) - 180.;
@@ -760,6 +763,34 @@ impl StallCat {
 }
 
 impl Room {
+    // The paw lands 0.56 s after turning. Recheck the actual loose prop once
+    // at contact, since a player can pick it up or move it during the jump.
+    fn cat_bat(&mut self, frame: &CatFrame, path: CatPath, at: Vector) {
+        let Some(b) = self.cat_ball(frame, at, path.prop).filter(|b| b.index == path.prop) else { return };
+        let index = b.index as usize;
+        let handle = self.props[index].body;
+        let body = &self.physics.bodies[handle];
+        let (s, c) = path.heading.to_radians().sin_cos();
+        let dir = cat_point(s, c);
+        let contact = at + dir * (b.radius + 0.277);
+        if !body.is_dynamic() || body.linvel().length() > 0.3 || b.at.distance(contact) > 0.11
+            || (body.translation().y - frame.centre.y - b.radius).abs() > 0.11
+            || !cat_clear(at, b.at) || !cat_can_pass(at, b.at, &self.cat_obstacles(frame, b.index))
+        {
+            return;
+        }
+        // Start a gentle roll, without crediting a throw to the last holder.
+        let velocity = (frame.right * s + frame.forward * c) * 2.2;
+        if index >= self.map.first_lump {
+            let lump = index - self.map.first_lump;
+            self.snow_loose(lump, velocity);
+            self.snow.lumps[lump].holder = 0;
+        } else {
+            self.physics.bodies[handle].set_linvel(velocity, true);
+        }
+        self.physics.bodies[handle].set_angvel(Vector::Y.cross(velocity) / b.radius, true);
+    }
+
     fn step_stall_cat(&mut self) {
         let cat = &self.festive.cat;
         if self.tick < cat.until || self.tick < cat.memory.next {
@@ -812,7 +843,13 @@ impl Room {
         let cat = &self.festive.cat;
         let path = cat.roam.unwrap();
         let (at, _) = path.sample(time);
-        let m = &cat.memory;
+        if cat.memory.bat_at.is_some_and(|due| time >= due) {
+            self.festive.cat.memory.bat_at = None;
+            if !occupied && path.mode == CatIntent::Pounce && time < path.end() {
+                self.cat_bat(&frame, path, at);
+            }
+        }
+        let m = &self.festive.cat.memory;
         let plan = if occupied || !cat_safe(at) {
             let centre = frame.ground(self.map.point(photobooth::CENTRE.to_array()));
             let obstacles = self.cat_obstacles(&frame, -1);
@@ -827,11 +864,15 @@ impl Room {
         cat.memory.next = self.tick + crate::ticks(0.1);
         if let Some(plan) = plan {
             cat.roam = Some(plan);
+            cat.memory.bat_at = (plan.mode == CatIntent::Pounce).then_some(plan.start + plan.turn + crate::ticks(0.56));
             cat.memory.next =
                 self.tick + crate::ticks(if plan.mode == CatIntent::Follow { 0.38 } else { 0.14 });
             self.revision += 1;
         } else if cat.roam.is_none() {
             self.revision += 1;
+        }
+        if let Some(due) = cat.memory.bat_at {
+            cat.memory.next = cat.memory.next.min(due + cat.delay);
         }
     }
 }

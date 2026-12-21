@@ -17,7 +17,7 @@ namespace StarlightCabaret
         internal Vector3 PawForward(int i) => paws[i].forward;
         internal Vector3 YarnAt => yarn.position;
         internal float YarnSize => yarn.localScale.x;
-        readonly Transform rump, loin, chest, charm, scarf, hem, fringe, jaw, mouth, tongue, yarn;
+        readonly Transform rump, loin, chest, charm, scarf, hem, fringe, jaw, mouth, tongue, yarn, biscuit;
         readonly SkinnedMeshRenderer draw;
         readonly Quaternion[] tailBind;
         readonly Vector3[] shoulder, knee, heel, foot;
@@ -101,6 +101,8 @@ namespace StarlightCabaret
             scarf = names["Scarf"]; hem = names["ScarfHem"]; fringe = names["Fringe"];
             jaw = names["Jaw"]; mouth = names["Mouth"]; tongue = names["Tongue"];
             yarn = names["Yarn"];
+            biscuit = CatTreatArt.Model(Head,owned).transform;
+            biscuit.gameObject.SetActive(false);
             ears = Group("Ear", 2); whiskers = Group("Whiskers", 2); tail = Group("Tail", 12);
             tailBind = new Quaternion[tail.Length];
             for (int i = 0; i < tail.Length; i++)
@@ -296,7 +298,7 @@ namespace StarlightCabaret
                 strokeSide=interest.HasValue && Vector3.Dot(interest.Value-Root.position,Root.right)<0 ? -1 : 1;
             }
             petting = pet > 0;
-            if (response.Event == Reaction.Stroke) strokingTime = age;
+            if (response.Event == Reaction.Stroke || response.Event == Reaction.Treat) strokingTime = age;
             else if (petting || affection>.001f) strokingTime += dt;
             affection = Mathf.Lerp(affection, pet, blend);
             // Ease out of interrupted poses independently. Keep the spine and
@@ -681,6 +683,21 @@ namespace StarlightCabaret
                 look+18*rubWeight-12*wash+11*wipe+21*shakeHead-13*scoop+9*lead-12*trail-7.5f*shoulderLead-15*rub+10*sniff*Mathf.Sin(5*sniffTime),
                 -25*rubWeight-24*rub+9*peer-9*shy+6*stalk+14*wipe-13*shakeHead+16*bellResponse+1.6f*breath-7*call-6*sniff-15*curious+6*bank-5.7f*fore);
             Head.localRotation*=Quaternion.Euler(gesture.Head);
+            // Use room age for all three bites, including when joining mid-snack.
+            float nibble = 0;
+            bool eating = response.Event == Reaction.Treat && age < 1.68f;
+            if (biscuit.gameObject.activeSelf != eating) biscuit.gameObject.SetActive(eating);
+            if (eating)
+            {
+                nibble = response.Pulse(.16f,.38f,.58f) + response.Pulse(.6f,.82f,1.02f)
+                    + response.Pulse(1.04f,1.26f,1.46f);
+                float approach = Ease(age/.36f);
+                float remaining = 1-.27f*Ease((age-.38f)/.2f)-.3f*Ease((age-.82f)/.2f)-.43f*Ease((age-1.26f)/.32f);
+                Head.localRotation *= Quaternion.Euler(12*approach*Ease((1.68f-age)/.35f)+5*nibble,0,0);
+                biscuit.localPosition = mouth.localPosition + new Vector3(0,-.006f-.005f*nibble,.012f+.092f*(1-approach));
+                biscuit.localRotation = Quaternion.Euler(52+8*nibble,-10,8);
+                biscuit.localScale = Vector3.one * (remaining * Ease(age/.15f));
+            }
             if (tuckHead>0)
                 Head.localRotation=Quaternion.Slerp(Head.localRotation,
                     Quaternion.Inverse(ribcage)*Quaternion.Euler(26,72+1.4f*breath,-18),tuckHead);
@@ -689,7 +706,7 @@ namespace StarlightCabaret
             if (posed && !reset && (p.Gait!=null || p.Act==Activity.Blanket && !p.Jumping))
                 Head.rotation=Quaternion.RotateTowards(headOrientation,Head.rotation,365*Mathf.Min(dt,.04f));
             headOrientation=Head.rotation;
-            Face(t,call,sleep,yawn,lick,wipe,curious,shakeEars,Mathf.Max(cold,Accent(dry,0,.14f,.56f)*calm),
+            Face(t,Mathf.Max(call,nibble),sleep,yawn,lick,wipe,curious,shakeEars,Mathf.Max(cold,Accent(dry,0,.14f,.56f)*calm),
                 p,blinkBack,shy,handSniff,hunt,dt,cheek,rub);
 
             for (int i=0; i<4; i++)

@@ -7,6 +7,7 @@ struct StallCat {
     until: u64,
     delay: u64,
     playing: bool,
+    feeding: bool,
     familiar: bool,
     house: i64,
     roam: Option<CatPath>,
@@ -76,11 +77,15 @@ impl StallCat {
     }
 }
 
+enum CatVisit { Pet, Play, Feed }
+
 impl Room {
-    fn visit_cat(&mut self, actor: i32, play: bool) -> Result<()> {
+    fn visit_cat(&mut self, actor: i32, visit: CatVisit) -> Result<()> {
+        let play = matches!(visit, CatVisit::Play);
+        let feeding = matches!(visit, CatVisit::Feed);
         let stall = self.map.stall.as_ref().ok_or("no_stall")?;
         let p = self.players.get(&actor).ok_or("not_joined")?;
-        if p.seat.is_some() || p.tumble.is_some() || p.grab.is_some() || self.festive.hand_busy(actor, self.tick) {
+        if p.role.flying || p.seat.is_some() || p.tumble.is_some() || p.grab.is_some() || self.festive.hand_busy(actor, self.tick) {
             return Err("cannot_use".into());
         }
         let cat = &mut self.festive.cat;
@@ -97,8 +102,13 @@ impl Room {
         if self.physics.bodies[p.body].translation().distance(target) > 1.85 {
             return Err("out_of_reach".into());
         }
+        if feeding {
+            let bag = self.festive.bags.get_mut(&actor).ok_or("no_item")?;
+            bag.treats = bag.treats.checked_sub(1).ok_or("no_item")?;
+        }
+        cat.memory.bat_at = None;
         let duration = if play { StallCat::PLAY } else { StallCat::PET };
-        cat.familiar = cat.actor == actor && cat.until > 0 && self.tick < cat.until + crate::ticks(120.);
+        cat.familiar = feeding || cat.actor == actor && cat.until > 0 && self.tick < cat.until + crate::ticks(120.);
         cat.memory.friend = actor;
         cat.memory.bored = self.tick - cat.delay + crate::ticks(10.);
         // A guest just invited us to play. Leave a few real steps after
@@ -109,6 +119,7 @@ impl Room {
         }
         cat.actor = actor;
         cat.playing = play;
+        cat.feeding = feeding;
         cat.until = self.tick + duration;
         cat.delay += duration;
         self.revision += 1;
@@ -601,6 +612,99 @@ mod stall_cat_tests_motion {
     }
 
     #[test]
+    fn a_gently_offered_ball_rolls_on_the_market_snow_after_the_pounce() {
+        let mut r = room();
+        let frame = CatFrame::for_room(&r).unwrap();
+        let i = r.snow.lumps.iter().position(|l| l.state == LumpState::Stock).unwrap();
+        let body = r.snow_body(i);
+        let spot = frame.centre - frame.forward * 3. + Vector::Y * 0.14;
+        r.snow_size(i, 0.1);
+        r.snow_loose(i, Vector::ZERO);
+        r.snow.lumps[i].holder = 1;
+        r.physics.bodies[body].set_translation(spot, true);
+        let at = cat_point(-1.5, -3.);
+        r.tick = crate::ticks(20.);
+        r.festive.cat.memory.home = r.tick + crate::ticks(25.);
+        r.festive.cat.roam = Some(CatPath::new(Sniff, r.tick, at, 90., at, 0., false, &[]));
+        let mut chased = false;
+        let mut pounced = false;
+        for _ in 0..crate::ticks(4.) {
+            r.step();
+            let mode = r.festive.cat.roam.unwrap().mode;
+            chased |= mode == Chase;
+            pounced |= mode == Pounce;
+            if (r.physics.bodies[body].translation() - spot).dot(frame.right) > 0.45 {
+                assert!(chased && pounced);
+                assert!(r.snow.lumps[i].state == LumpState::Loose);
+                assert_eq!(r.snow.lumps[i].holder, 0);
+                return;
+            }
+        }
+        panic!("chased={chased}, pounced={pounced}, displacement {:?}", r.physics.bodies[body].translation() - spot);
+    }
+
+    #[test]
+    fn offered_snowball_is_batted_once_at_contact_unless_it_moves_or_is_packed() {
+        for case in ["roll", "moved", "packed", "held", "oversized", "raised", "fast", "interrupted"] {
+            let mut r = room();
+            let frame = CatFrame::for_room(&r).unwrap();
+            let i = r.snow.lumps.iter().position(|l| l.state == LumpState::Stock).unwrap();
+            let body = r.snow_body(i);
+            let spot = frame.centre - frame.forward * 3. + Vector::Y * 0.1;
+            r.snow_size(i, 0.1);
+            r.snow_loose(i, Vector::ZERO);
+            r.snow.lumps[i].holder = 1;
+            r.physics.bodies[body].set_translation(spot, true);
+            let at = cat_point(0., -3.377);
+            r.tick = crate::ticks(20.);
+            r.festive.cat.memory.home = r.tick + crate::ticks(25.);
+            r.festive.cat.roam = Some(CatPath::new(Sniff, r.tick, at, 60., at, 0., false, &[]));
+            r.step_stall_cat();
+            let p = r.festive.cat.roam.unwrap();
+            assert_eq!(p.mode, Pounce);
+            let touch = p.start + p.turn + crate::ticks(0.56);
+            while r.tick + 1 < touch {
+                r.tick += 1;
+                r.step_stall_cat();
+                assert_eq!(r.physics.bodies[body].linvel(), Vector::ZERO);
+            }
+            match case {
+                "moved" => r.physics.bodies[body].set_translation(spot + frame.right, true),
+                "raised" => r.physics.bodies[body].set_translation(spot + Vector::Y * 0.4, true),
+                "fast" => r.physics.bodies[body].set_linvel(frame.right, true),
+                "packed" => r.snow.lumps[i].state = LumpState::Packed,
+                "oversized" => r.snow_size(i, 0.32),
+                "held" => r.players.get_mut(&1).unwrap().grab = Some(Grab {
+                    prop: r.snow.lumps[i].prop, local_point: Vector::ZERO, surface: Vector::ZERO,
+                    distance: 1., yaw: 0., rotation: *r.physics.bodies[body].rotation(),
+                    force: Vector::ZERO, torque: Vector::ZERO, pulled: None,
+                }),
+                "interrupted" => {
+                    r.physics.bodies[r.players[&1].body].set_translation(spot + Vector::Y * 0.7, true);
+                    r.visit_cat(1, CatVisit::Pet).unwrap();
+                    r.tick += StallCat::PET;
+                }
+                _ => {}
+            }
+            let before = r.physics.bodies[body].linvel();
+            r.tick += 1;
+            r.step_stall_cat();
+            if case == "roll" {
+                assert!(r.physics.bodies[body].linvel().dot(frame.forward) > 1.);
+                assert!(r.physics.bodies[body].angvel().length() > 5.);
+                assert!(!r.snow.lumps[i].flung && !r.snow.lumps[i].released);
+                assert_eq!(r.snow.lumps[i].holder, 0);
+            } else {
+                assert_eq!(r.physics.bodies[body].linvel(), before, "{case}");
+            }
+            r.physics.bodies[body].set_linvel(Vector::ZERO, true);
+            r.tick += crate::ticks(0.15);
+            r.step_stall_cat();
+            assert_eq!(r.physics.bodies[body].linvel(), Vector::ZERO, "{case}");
+        }
+    }
+
+    #[test]
     fn ignores_snowmen_dormant_balls_and_unreachable_visitors() {
         let mut r = room();
         let frame = CatFrame::for_room(&r).unwrap();
@@ -634,8 +738,8 @@ mod stall_cat_tests_motion {
         r.tick = crate::ticks(21.);
         r.festive.cat.roam = Some(CatPath::new(Explore, r.tick - 10, start, 75., start + Vector::X, 0.7, false, &[]));
         let accepted = r.festive.cat.reachable(r.tick, false).unwrap();
-        assert_eq!(r.visit_cat(1, true).unwrap_err(), "out_of_reach");
-        r.visit_cat(1, false).unwrap();
+        assert_eq!(r.visit_cat(1, CatVisit::Play).unwrap_err(), "out_of_reach");
+        r.visit_cat(1, CatVisit::Pet).unwrap();
         for _ in 0..StallCat::PET {
             r.tick += 1;
             r.step_stall_cat();

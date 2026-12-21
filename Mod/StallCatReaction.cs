@@ -8,7 +8,7 @@ namespace StarlightCabaret
     // age of direct interactions, so joining halfway through play works too.
     internal readonly struct StallCatReaction
     {
-        internal enum Kind { None, Play, Stroke, Visitor, Rush, Snow, Listen, Scent, Track, Gift, Flakes, Pop, Spark, Steam, Stir, Nuzzle }
+        internal enum Kind { None, Play, Stroke, Treat, Visitor, Rush, Snow, Listen, Scent, Track, Gift, Flakes, Pop, Spark, Steam, Stir, Nuzzle }
         internal readonly Kind Event;
         internal readonly float Age;
         internal readonly bool Familiar;

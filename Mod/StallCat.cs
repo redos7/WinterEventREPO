@@ -35,7 +35,8 @@ namespace StarlightCabaret
         float presentedAge, approach, actionAge, eventTime, nextRush, nextProp, propDistance, lastSeen = -10;
         Vector3 propPoint;
         Reaction propReaction, reaction;
-        bool playing, familiar, canPlay, localPlay;
+        bool playing, feeding, familiar, canPlay, localPlay;
+        Reaction Visit => playing ? Reaction.Play : feeding ? Reaction.Treat : Reaction.Stroke;
         internal StallCatReaction Response { get; private set; }
         bool paused, cooling, ready, tapping, watching;
 
@@ -184,7 +185,7 @@ namespace StarlightCabaret
         {
             if (paused)
             {
-                Response = new StallCatReaction(playing ? Reaction.Play : Reaction.Stroke,presentedAge,familiar);
+                Response = new StallCatReaction(Visit,presentedAge,familiar);
                 return petter ?? guest;
             }
             // Direct attention follows the chosen guest even when another player
@@ -297,6 +298,7 @@ namespace StarlightCabaret
                 paused = now < until;
                 canPlay = cat["playing"] != null;
                 playing = paused && (bool?)cat["playing"] == true;
+                feeding = paused && (bool?)cat["feeding"] == true;
                 familiar = (bool?)cat["familiar"] == true;
                 if (paused) actionAge = Mathf.Max(0,(playing ? StallCatReaction.Duration : 2.4f)
                     - (float)(until-now)/NativeCabaretClient.TickHz);
@@ -311,6 +313,7 @@ namespace StarlightCabaret
             paused = clock < localUntil;
             canPlay = true;
             playing = paused && localPlay;
+            feeding = false;
             if (paused) actionAge = (playing ? StallCatReaction.Duration : 2.4f) - (float)(localUntil-clock);
             cooling = paused || (localUntil > 0 && clock - localUntil < 1);
             return System.Math.Max(clock, localUntil) - localDelay;
@@ -351,7 +354,7 @@ namespace StarlightCabaret
             if (paused)
             {
                 float step = Mathf.Clamp(t-lastFrame,0,dt);
-                if (!ready || Response.Event!=(playing ? Reaction.Play : Reaction.Stroke)
+                if (!ready || Response.Event!=Visit
                     || Mathf.Abs(presentedAge-actionAge)>.08f) presentedAge = actionAge;
                 else presentedAge = Mathf.Clamp(presentedAge+step,actionAge,actionAge+1f/NativeCabaretClient.TickHz);
             }
@@ -434,14 +437,20 @@ namespace StarlightCabaret
             bool room = roam.Outside ? roam.CanPlay && pose.PathAge>=.35f :
                 pose.Elapsed>=1 && pose.Remaining>=1 && (!pose.OnCounter || pose.AtCounterCentre);
             bool space = canPlay && playKey!=KeyCode.None && playKey!=key && room;
-            hint = cooling ? (playing ? L.T("Кот играет…") : L.T("Мур-р-р…")) : key + L.T("   Погладить кота")
-                + (space ? "    •    " + playKey + L.T("   Клубок") : "");
+            bool offer = RoomCat && FestiveShop.HasTreat;
+            hint = cooling ? (feeding ? L.T("Кот ест…") : playing ? L.T("Кот играет…") : L.T("Мур-р-р…")) : key + L.T("   Погладить кота")
+                + (space ? "    •    " + playKey + L.T("   Клубок") : "")
+                + (offer ? "    •    " + L.T("5  Угостить кота") : "");
             bool play = space && playPressed && !pressed;
-            if ((pressed || play) && !waiting)
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            bool feed = offer && !pressed && !play && (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)
+                || keyboard != null && (keyboard.digit5Key.wasPressedThisFrame || keyboard.numpad5Key.wasPressedThisFrame));
+            if ((pressed || play || feed) && !waiting)
             {
                 if (NativeCabaretClient.Festive?["cat"] is JObject)
                 {
-                    NativeCabaretClient.FestiveAction("festive_use", 0, play ? "cat_play" : "pet");
+                    if (feed) NativeCabaretClient.FestiveAction("festive_use", FestiveShop.CatTreat, "use");
+                    else NativeCabaretClient.FestiveAction("festive_use", 0, play ? "cat_play" : "pet");
                     requestUntil = Time.unscaledTime + .45f;
                 }
                 else

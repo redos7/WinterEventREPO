@@ -60,6 +60,7 @@ namespace StarlightCabaret
                     if (Passed(StallCatReaction.Release)) Play?.Invoke(Sound.Brush,.17f);
                 }
                 Heart=(stroke && reaction.Event==StallCatReaction.Kind.Stroke && Passed(.39f))
+                    || (reaction.Event==StallCatReaction.Kind.Treat && Passed(1.68f))
                     || (reaction.Event==StallCatReaction.Kind.Nuzzle && Passed(.42f));
                 if (reaction.Event==StallCatReaction.Kind.Snow && Passed(.42f)) Play?.Invoke(Sound.Brush,.28f);
                 if (reaction.Event==StallCatReaction.Kind.Flakes && Passed(1.13f) && p.Rest>.7f)

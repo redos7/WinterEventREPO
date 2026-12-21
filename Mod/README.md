@@ -2,6 +2,14 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.14 · Угощение для кота
+
+Купите на рынке кошачье печенье в форме рыбки за 1 монету. Освободите руки, подойдите к коту, посмотрите на него и нажмите **5**. Кот съест печенье за три укуса и замурлычет. Покатите рядом небольшой снежок или положите его на снег. Кот может догнать снежок и отбить его лапой. Обновите мод и сервер вместе.
+
+### English
+
+Buy a fish-shaped cat biscuit at the market for 1 coin. Approach the cat with empty hands, look at it and press **5**. The cat takes three bites and purrs. Roll a small snowball nearby or set one down for the cat to chase and bat away. Update the mod and native server together.
+
 ## 2.34.13 · Походный костёр
 
 Выберите **Русский** или **English** перед подключением. Купите на рынке набор для костра за 5 монет. Выйдите на открытое место и нажмите **0**. Костёр горит пять минут. На нём можно поджарить маршмеллоу и зажечь бенгальский огонь. В помещении или под навесом набор останется в сумке. Обновите мод и сервер вместе.

@@ -12,9 +12,9 @@ namespace StarlightCabaret
         // Dimensions in the menu's native 720 × 405 canvas.
         const int Drinks = CabaretDrinks.Stock, DrinkColumns = 3;
         int kinds, festiveColumns;
-        // Five festive goods (2.25 firecrackers) are narrower cards, to keep the row inside the native 720 canvas.
-        int kitCard = -1;
-        float FestiveCard => festiveColumns == 6 ? 105f : festiveColumns > 4 ? 128f : CardWidth;
+        // The two bag items are advertised separately from the physical stock.
+        int kitCard = -1, treatCard = -1;
+        float FestiveCard => festiveColumns > 4 ? Mathf.Floor((680f - (festiveColumns-1)*Gap) / festiveColumns) : CardWidth;
         const float CardWidth = 150f, CardHeight = 86f, Gap = 6f, GridTop = 126f, Picture = 43f;
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage, MenuPage> Under = HarmonyLib.AccessTools.FieldRefAccess<MenuPage, MenuPage>("pageUnderThisPage");
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager, MenuPage> Current = HarmonyLib.AccessTools.FieldRefAccess<MenuManager, MenuPage>("currentMenuPage");
@@ -43,6 +43,8 @@ namespace StarlightCabaret
             festiveColumns = FestiveShop.StockKinds;
             kitCard = FestiveShop.KitPrice > 0 ? Drinks + festiveColumns : -1;
             if (kitCard >= 0) festiveColumns++;
+            treatCard = FestiveShop.TreatPrice > 0 ? Drinks + festiveColumns : -1;
+            if (treatCard >= 0) festiveColumns++;
             kinds = Drinks + festiveColumns;
             cards = new MenuButton[kinds]; notes = new TextMeshProUGUI[kinds];
             var page = popup.GetComponent<MenuPage>();
@@ -89,9 +91,9 @@ namespace StarlightCabaret
             float w = kind < Drinks ? CardWidth : FestiveCard;
             float total = columns * w + (columns - 1) * Gap;
             Place((RectTransform)card.transform, -total / 2 + column * (w + Gap), GridTop - CardHeight - row * (CardHeight + Gap), w, CardHeight);
-            CabaretPauseMenu.SetAction(card, (kind < Drinks ? CabaretDrinks.Russian[kind] : kind == kitCard ? L.T("Набор для костра") : FestiveShop.Names[kind-Drinks]), () => Buy(kind));
+            CabaretPauseMenu.SetAction(card, (kind < Drinks ? CabaretDrinks.Russian[kind] : kind == treatCard ? L.T("Кошачье печенье") : kind == kitCard ? L.T("Набор для костра") : FestiveShop.Names[kind-Drinks]), () => Buy(kind));
 
-            var picture = kind < Drinks ? drinks.Picture(kind) : kind == kitCard ? FestiveShop.KitIcon : FestiveShop.Picture(kind-Drinks);
+            var picture = kind < Drinks ? drinks.Picture(kind) : kind == treatCard ? FestiveShop.TreatIcon : kind == kitCard ? FestiveShop.KitIcon : FestiveShop.Picture(kind-Drinks);
             if (picture)
             {
                 var image = new GameObject("Picture", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
@@ -103,7 +105,7 @@ namespace StarlightCabaret
 
             // The button's own label is the name; the game keeps a button's text at the foot of the button.
             var label = card.GetComponentInChildren<TextMeshProUGUI>();
-            label.enableAutoSizing = true; label.fontSizeMin = 10; label.fontSizeMax = 16;
+            label.enableAutoSizing = true; label.fontSizeMin = w < 100 ? 8 : 10; label.fontSizeMax = 16;
             label.alignment = TextAlignmentOptions.Center;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.raycastTarget = false;
@@ -129,14 +131,14 @@ namespace StarlightCabaret
         {
             refreshed = Time.unscaledTime;
             int tokens = NativeCabaretClient.Tokens;
-            purse.text = L.T("В кошельке: ") + MapCoins.Count(tokens) + (FestiveShop.PhysicalStock ? L.T("   •   покупки ждут на прилавке") : festiveColumns==4 ? L.T("   •   6 / 7 / 9 — взять или убрать, 8 — рассыпать конфетти") : festiveColumns==3 ? L.T("   •   праздничные вещи: клавиши 6 / 7 / 8") : "");
+            purse.text = L.T("В кошельке: ") + MapCoins.Count(tokens) + (treatCard >= 0 && kitCard >= 0 ? L.T("   •   Печенье и набор для костра попадут в сумку") : FestiveShop.PhysicalStock ? L.T("   •   покупки ждут на прилавке") : festiveColumns==4 ? L.T("   •   6 / 7 / 9 — взять или убрать, 8 — рассыпать конфетти") : festiveColumns==3 ? L.T("   •   праздничные вещи: клавиши 6 / 7 / 8") : "");
             bool physical=FestiveShop.PhysicalStock,full = !physical && FestiveShop.BagFull;
             for (int kind = 0; kind < kinds; kind++)
             {
-                if (kitCard >= 0 && kind == kitCard)
+                if (kind == kitCard || kind == treatCard)
                 {
-                    int cost = FestiveShop.KitPrice;
-                    notes[kind].text = FestiveShop.BagFull ? L.T("сумка полна (6 / 6)") : cost + L.T(" мон. • 5 мин");
+                    int cost = kind == treatCard ? FestiveShop.TreatPrice : FestiveShop.KitPrice;
+                    notes[kind].text = FestiveShop.BagFull ? L.T("сумка полна (6 / 6)") : kind == treatCard ? MapCoins.Count(cost) : cost + L.T(" мон. • 5 мин");
                     notes[kind].color = FestiveShop.BagFull || tokens < cost ? new Color(.72f,.76f,.8f) : new Color(1,.86f,.4f);
                     continue;
                 }
@@ -156,10 +158,11 @@ namespace StarlightCabaret
         void Buy(int kind)
         {
             if(Time.unscaledTime<nextBuy)return;nextBuy=Time.unscaledTime+.4f;
-            if (kitCard >= 0 && kind == kitCard)
+            if (kind == kitCard || kind == treatCard)
             {
-                if (FestiveShop.KitPrice <= 0 || NativeCabaretClient.Tokens < FestiveShop.KitPrice || FestiveShop.BagFull) { Refresh(); return; }
-                NativeCabaretClient.FestiveAction("festive_buy", FestiveShop.Bonfire);
+                int price = kind == treatCard ? FestiveShop.TreatPrice : FestiveShop.KitPrice;
+                if (price <= 0 || NativeCabaretClient.Tokens < price || FestiveShop.BagFull) { Refresh(); return; }
+                NativeCabaretClient.FestiveAction("festive_buy", kind == treatCard ? FestiveShop.CatTreat : FestiveShop.Bonfire);
                 Leave();
                 return;
             }

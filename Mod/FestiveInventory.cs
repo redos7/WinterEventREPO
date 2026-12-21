@@ -8,6 +8,11 @@ namespace StarlightCabaret
 {
     internal sealed partial class FestiveShop
     {
+        internal const int CatTreat = 7;
+        internal static int TreatPrice => (int?)NativeCabaretClient.Festive?["cat_treat_price"] ?? 0;
+        internal static Texture2D TreatIcon => Picture(Names.Length+1);
+        static int Treats(JToken bag) => (int?)bag?["treats"] ?? 0;
+        internal static bool HasTreat => Treats(MyBag(NativeCabaretClient.Festive)) > 0;
         const int Confetti=2, Marshmallow=3;
         const float FireReach=2.22f, RoastSeconds=3f;
 
@@ -21,7 +26,7 @@ namespace StarlightCabaret
             get
             {
                 var bag=MyBag(NativeCabaretClient.Festive);
-                return Kits(bag)+(bag?["counts"] is JArray a ? a.Sum(x=>(int)x) : 0)>=6;
+                return Kits(bag)+Treats(bag)+(bag?["counts"] is JArray a ? a.Sum(x=>(int)x) : 0)>=6;
             }
         }
         static int Held(JToken bag)=>(int?)bag?["held"]??-1;
@@ -57,6 +62,7 @@ namespace StarlightCabaret
                 if(k==Marshmallow&&Cooked(bag)>0&&Cooked(bag)<count&&!Toasted(bag))
                     text.Append(L.T("Shift+9  Взять поджаренный\n"));
             }
+            if(Treats(bag)>0)text.Append(L.T("5  Угостить кота")).Append(" ×").Append(Treats(bag)).Append('\n');
             if(Kits(bag)>0)text.Append(L.T("0  Развести костёр (5 мин)")).Append(" ×").Append(Kits(bag)).Append('\n');
             if(Time.unscaledTime<noticeUntil)text.Append(bagNotice);
             return text.ToString();

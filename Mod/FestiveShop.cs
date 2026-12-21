@@ -214,7 +214,7 @@ namespace StarlightCabaret
         }
         void BuildIcons()
         {
-            icons=new Texture2D[Names.Length+1];
+            icons=new Texture2D[Names.Length+2];
             var stage=new GameObject("Shop icon studio");stage.transform.position=Vector3.down*350;
             var camera=stage.AddComponent<Camera>();camera.enabled=false;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=Color.clear;camera.orthographic=true;camera.nearClipPlane=.01f;camera.farClipPlane=3;camera.cullingMask=1<<30;camera.allowHDR=false;
             // A point lamp alone can be culled by the game's lighting budget, leaving just the violet venue ambient.
@@ -233,14 +233,14 @@ namespace StarlightCabaret
             var probe=new MaterialPropertyBlock();probe.CopySHCoefficientArraysFrom(new[]{ambient});
             var rt=RenderTexture.GetTemporary(128,128,16,RenderTextureFormat.ARGB32);var previous=RenderTexture.active;camera.targetTexture=rt;
             try {RenderSettings.sun=key;for(int k=0;k<icons.Length;k++){
-                bool kit=k==Names.Length;
-                var body=kit?Pit.Model(stage.transform):art.Model(k,stage.transform);body.layer=30;
+                bool kit=k==Names.Length, treat=k==Names.Length+1;
+                var body=treat?CatTreatArt.Model(stage.transform,owned):kit?Pit.Model(stage.transform):art.Model(k,stage.transform);body.layer=30;
                 try{
-                    body.transform.localRotation=kit?Quaternion.Euler(-35,25,0):Quaternion.Euler(12,-14,-28);
+                    body.transform.localRotation=treat?Quaternion.Euler(12,-14,22):kit?Quaternion.Euler(-35,25,0):Quaternion.Euler(12,-14,-28);
                     var renderer=body.GetComponent<Renderer>();renderer.lightProbeUsage=LightProbeUsage.CustomProvided;renderer.SetPropertyBlock(probe);var bounds=renderer.bounds;
                     body.transform.position+=stage.transform.position+Vector3.forward-bounds.center;
                     camera.orthographicSize=Mathf.Max(bounds.extents.x,bounds.extents.y)*1.13f;
-                    camera.Render();RenderTexture.active=rt;var tex=new Texture2D(128,128,TextureFormat.RGBA32,false){name=kit?"Bonfire":Names[k],wrapMode=TextureWrapMode.Clamp};tex.ReadPixels(new Rect(0,0,128,128),0,0);tex.Apply(false);icons[k]=tex;
+                    camera.Render();RenderTexture.active=rt;var tex=new Texture2D(128,128,TextureFormat.RGBA32,false){name=treat?"Fish biscuit":kit?"Bonfire":Names[k],wrapMode=TextureWrapMode.Clamp};tex.ReadPixels(new Rect(0,0,128,128),0,0);tex.Apply(false);icons[k]=tex;
                 }finally{DestroyImmediate(body);}
             }} finally {RenderSettings.sun=previousSun;key.enabled=fill.enabled=false;RenderTexture.active=previous;camera.targetTexture=null;RenderTexture.ReleaseTemporary(rt);Destroy(stage);}
         }

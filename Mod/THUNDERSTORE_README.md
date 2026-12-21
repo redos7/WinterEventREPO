@@ -11,6 +11,10 @@ hosts the server you want to join, or you host your own.
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
+## Cat biscuits and snowballs in 2.34.14
+
+Buy a fish-shaped cat biscuit at the market for 1 coin. Approach the cat with empty hands, look at it and press **5**. The cat takes three bites and purrs. Roll a small snowball nearby or set one down for the cat to chase and bat away. Update the mod and native server together.
+
 ## Bonfires in 2.34.13
 
 Choose **English** or **Русский** before joining. At the market, buy a bonfire kit for 5 coins. Press **0** outdoors to place it nearby. If there is no clear, level spot under open sky, you keep the kit. The fire lasts five minutes. Update both the mod and native server for bonfires and cat visits to the photo booth.

@@ -1497,7 +1497,9 @@ impl Room {
             Action::FestiveBuy { kind, physical: true } => return self.festive_order(actor, kind),
             Action::FestiveBuy { kind, physical: false } => return self.festive_buy(actor, kind),
             Action::FestiveUse { kind: 0, mode: Some(mode @ (FestiveMode::Pet | FestiveMode::CatPlay)), prop: None, slot: None } =>
-                return self.visit_cat(actor, matches!(mode, FestiveMode::CatPlay)),
+                return self.visit_cat(actor, if matches!(mode, FestiveMode::CatPlay) { CatVisit::Play } else { CatVisit::Pet }),
+            Action::FestiveUse { kind: CAT_TREAT, mode: Some(FestiveMode::Use), prop: None, slot: None } =>
+                return self.visit_cat(actor, CatVisit::Feed),
             Action::FestiveUse { kind: 4, mode: Some(mode @ (FestiveMode::Enable | FestiveMode::Disable)), .. } =>
                 return self.petards_allow(actor, matches!(mode, FestiveMode::Enable)),
             Action::FestiveUse { kind, mode: Some(mode @ (FestiveMode::Store | FestiveMode::Take | FestiveMode::Activate)), prop, slot } =>

@@ -833,6 +833,42 @@ namespace StarlightCabaret
             Limit($"stroke during an indoor walk, resuming step {skim*1000:F0} mm near the floor against {usual*1000:F0} mm",pops);
         }
 
+        static void CheckTreat(Transform scene,List<Object> owned,StallCatRoute route)
+        {
+            var rig=new StallCatRig(scene,owned);
+            var biscuit=rig.Head.Find("Fish biscuit");
+            var jaw=rig.Head.Find("Jaw");
+            var pose=route.Sample(17.2);
+            foreach (int fps in new[]{30,60,120})
+            {
+                var cues=new StallCatCues();
+                int bites=0, hearts=0;
+                bool open=false;
+                float remaining=1;
+                for (int frame=0; frame<=2.4f*fps; frame++)
+                {
+                    float age=frame/(float)fps;
+                    var response=new StallCatReaction(Reaction.Treat,age,true);
+                    rig.Animate(pose,17.2f+age,1f/fps,null,1,0,true,response:response);
+                    cues.Step(pose,17.2,17.2f+age,true,true,true,false,false,response);
+                    if (cues.Heart) hearts++;
+                    bool eating=biscuit.gameObject.activeSelf;
+                    if (eating!=(age<1.68f)) throw new Exception("Biscuit visibility at "+age);
+                    if (age>.2f && eating)
+                    {
+                        if (biscuit.localScale.x>remaining+.001f) throw new Exception("Biscuit grew during a bite");
+                        remaining=biscuit.localScale.x;
+                    }
+                    bool next=Quaternion.Angle(jaw.localRotation,Quaternion.identity)>7;
+                    if (next && !open) bites++;
+                    open=next;
+                }
+                if (bites!=3 || hearts!=1 || remaining>.01f)
+                    throw new Exception($"Treat at {fps} fps: {bites} bites, {hearts} hearts, {remaining} left");
+            }
+            Debug.Log("PASS three bites, one heart and no biscuit left at 30, 60 and 120 fps");
+        }
+
         static void CheckGestures(Transform scene,List<Object> owned,StallCatRoute route)
         {
             var rig=new StallCatRig(scene,owned);
@@ -1420,6 +1456,7 @@ namespace StarlightCabaret
                 }
                 if (!reachedBoot) throw new Exception("Camera tracking kept switching the target leg");
                 Debug.Log("PASS stationary visitor turns to watch without restarting approach");
+                CheckTreat(scene.transform,owned,route);
                 CheckGestures(scene.transform,owned,route);
                 CheckNap(scene.transform,owned,route);
                 CheckScarf(scene.transform,owned,route);
