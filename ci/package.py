@@ -33,6 +33,15 @@ if not args.build and parts:
     dll.write_bytes(b''.join(p.read_bytes() for p in parts))
 # Verify the embedded renderer was baked from the shaders in this checkout, even on CI hosts
 # without Unity. Rebuilding only the C# DLL must not bless a stale GPU program.
+fire_src = Path('Authoring/Bonfire')
+fire_bundle = mod / 'Bonfire/bonfire-d3d11'
+fire_record = fire_bundle.with_name('build.json')
+fire = json.loads(fire_record.read_text())
+if (fire.get('editor') != '6000.3.28f1' or fire.get('target') != 'Windows/D3D11' or
+    fire['bundle'] != hashlib.sha256(fire_bundle.read_bytes()).hexdigest() or
+    fire['sources'] != {p.relative_to(fire_src).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+                        for p in (fire_src/'Assets').rglob('*') if p.is_file()}):
+    raise SystemExit('Rebuild the bonfire shader with Authoring/Bonfire/build.py.')
 shader_src = Path('Authoring/FestiveShaders')
 bundle = mod / 'FestiveShaders/starlight-festive-d3d11'
 bake_record = bundle.with_name('build.json')
@@ -70,7 +79,7 @@ join_art = [*mod.joinpath("StageProps").glob("*.glb"), *mod.joinpath("Drinks").g
 loading_sprites = ('Foreground', 'Midground', 'Background', 'Engine', 'Wagon', 'Wheel', 'CarryingWheel', 'SideRod', 'Steam', 'Track', 'DepotDoor', 'DepotInterior', 'Forest',
                    'ClockHand', 'HallDoor', 'SashLight', 'Glow', 'Firework')
 loading_art = [mod / 'LoadingArt' / (name + '.png') for name in loading_sprites]
-inputs = sorted([project, dll, sky_bundle, sky_record, bundle, bake_record, letter_bundle, letter_bundle.with_name("build.json"), *mod.joinpath("FestiveSurfaces").glob("*.png"), *mod.joinpath("FireArt").glob("*.png"), *mod.joinpath("FestiveFonts").glob("*.ttf"), mod / "FestiveFonts/LICENSES.txt", *join_art, *loading_art, Path('Map/StarlightCabaret.glb'), Path('Map/QuestWing.glb'), *Path('Map').glob('QuestWing2.glb'), Path('Mod/Quest/wing.json'), Path('Mod/Quest/stationmaster.bin'), mod / 'Lang/strings.json', *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
+inputs = sorted([project, dll, fire_bundle, fire_record, sky_bundle, sky_record, bundle, bake_record, letter_bundle, letter_bundle.with_name("build.json"), *mod.joinpath("FestiveSurfaces").glob("*.png"), *mod.joinpath("FireArt").glob("*.png"), *mod.joinpath("FestiveFonts").glob("*.ttf"), mod / "FestiveFonts/LICENSES.txt", *join_art, *loading_art, Path('Map/StarlightCabaret.glb'), Path('Map/QuestWing.glb'), *Path('Map').glob('QuestWing2.glb'), Path('Mod/Quest/wing.json'), Path('Mod/Quest/stationmaster.bin'), mod / 'Lang/strings.json', *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
 inputs.extend(mod / 'Grounds' / name for name in ('terrain.json', 'crawlway.json', 'snowmask.png'))
 inputs.extend(mod / 'Places' / name for name in ('places.json','songbird.bin','winterplaces.bin','moondoor.bin'))
 inputs.append(Path('Server/data/snow_roofs.json'))

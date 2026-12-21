@@ -8,7 +8,8 @@ namespace StarlightCabaret
     {
         readonly int window;
         readonly float bass, dc;
-        float low, smooth, floor, energy, broadband, sideEnergy, average, previous;
+        float low, smooth, floor, sideLow, sideSmooth, sideFloor, energy, broadband;
+        float meanFlux, deviation, peakPower, meanPower, previousFlux;
         int count, lockout;
         internal volatile float Rms;
         internal volatile int Hits;
@@ -26,7 +27,7 @@ namespace StarlightCabaret
         // Each biquad keeps its own delay state across arbitrary DSP block boundaries.
         struct Band
         {
-            float b, a1, a2, z1, z2, sum;
+            float b, a1, a2, z1, z2, side1, side2, sum;
 
             internal Band(int rate, int hz) : this()
             {
@@ -37,12 +38,15 @@ namespace StarlightCabaret
                 a2 = (float)((1 - alpha) / (1 + alpha));
             }
 
-            internal void Sample(float x)
+            internal void Sample(float x, float side)
             {
                 float y = b * x + z1;
                 z1 = a1 * y + z2;
                 z2 = -b * x - a2 * y;
-                sum += y * y;
+                float s = b * side + side1;
+                side1 = a1 * s + side2;
+                side2 = -b * s - a2 * side1;
+                sum += y * y + s * s;
             }
 
             internal float Power(int samples) => sum / samples;
@@ -71,54 +75,61 @@ namespace StarlightCabaret
             if (channels < 1) return;
             for (int i = 0; i + channels <= samples.Length; i += channels)
             {
-                float x = channels == 1 ? samples[i] : (samples[i] + samples[i + 1]) * .5f;
-                x *= gain;
-                // Mid² + side² is mean stereo power. Opposite-phase channels
-                // must still register on a level meter even if the mono mix cancels.
-                if (channels > 1)
-                {
-                    float side = (samples[i] - samples[i + 1]) * .5f * gain;
-                    sideEnergy += side * side;
-                }
-                for (int k = 0; k < bands.Length; k++) bands[k].Sample(x);
-                broadband += x * x;
+                // Mid and side have independent filter histories. Adding their powers preserves
+                // panned and phase-inverted notes without double-counting centred instruments.
+                float left = samples[i] * gain, right = channels == 1 ? left : samples[i + 1] * gain;
+                if (!float.IsFinite(left) || !float.IsFinite(right)) left = right = 0;
+                float x = (left + right) * .5f, side = (left - right) * .5f;
+                for (int k = 0; k < bands.Length; k++) bands[k].Sample(x, side);
+                broadband += x*x + side*side;
                 low += bass * (x - low);
                 smooth += bass * (low - smooth);
                 floor += dc * (smooth - floor);
-                float band = smooth - floor;
-                energy += band * band;
+                sideLow += bass * (side - sideLow);
+                sideSmooth += bass * (sideLow - sideSmooth);
+                sideFloor += dc * (sideSmooth - sideFloor);
+                float midBass = smooth - floor, sideBass = sideSmooth - sideFloor;
+                energy += midBass*midBass + sideBass*sideBass;
                 if (++count < window) continue;
 
-                // Compare 20 ms of bass to both the previous window and the
-                // trailing programme. A sustained note only has one attack.
-                // 2.30: the onset strength of the window, a weighted rise of the log energy band by band (a "spectral flux"),
-                // so a snare or a break's ghost notes count as well as a kick. Read before Level() empties the bands.
+                // Move the log floor with the recent programme, without changing the actual
+                // volume, spectrum meter or playback. Keep a floor for near-silent inputs.
+                float wide = broadband / count;
+                peakPower = Math.Max(wide, peakPower * .98f);
+                float scale = Math.Min(256, Math.Max(1, .0004f / (peakPower + 1e-9f)));
                 float flux = 0;
                 for (int k = 0; k < bands.Length; k++)
                 {
-                    float lv = (float)Math.Log(1 + 2e4 * bands[k].Power(count));
+                    float lv = (float)Math.Log(1 + 2e4 * scale * bands[k].Power(count));
                     flux += BandWeight[k] * Math.Max(0, lv - logBand[k]);
                     logBand[k] = lv;
                 }
                 int spectrum = 0;
                 for (int k = 0; k < bands.Length; k++) spectrum |= bands[k].Level(count) << (4 * k);
-                Rms = (float)Math.Sqrt((broadband + sideEnergy) / count);
+                Rms = (float)Math.Sqrt(wide);
                 Spectrum = spectrum;
                 float power = energy / count;
-                float lb = (float)Math.Log(1 + 4000 * power), lw = (float)Math.Log(1 + 400 * broadband / count);
-                OnsetRing[Windows & 255] = .3f * Math.Max(0, lb - logBass) + .2f * Math.Max(0, lw - logWide) + .4f * flux;
+                float lb = (float)Math.Log(1 + 4000 * scale * power), lw = (float)Math.Log(1 + 400 * scale * wide);
+                float onset = .3f * Math.Max(0, lb - logBass) + .2f * Math.Max(0, lw - logWide) + .4f * flux;
+                OnsetRing[Windows & 255] = onset;
                 LevelRing[Windows & 255] = Rms;
                 logBass = lb; logWide = lw;
                 ++Windows;
                 if (lockout > 0) --lockout;
-                if (lockout == 0 && energy > .015f * broadband && power > .000045f && power > average * 2.1f && power > previous * 1.45f)
+                // The desk and wearable lamps use individual attacks, even before a
+                // tempo locks. A rise must stand out from recent flux across the whole mix.
+                float threshold = Math.Max(.075f, meanFlux + 2.4f * deviation);
+                if (lockout == 0 && wide > 1e-7f && wide > peakPower * .065f && wide > meanPower * 1.22f &&
+                    onset > threshold && onset > previousFlux * 1.15f)
                 {
                     ++Hits;
-                    lockout = 10;
+                    lockout = 9;
                 }
-                average += .055f * (power - average);
-                previous = power;
-                energy = broadband = sideEnergy = 0;
+                deviation += .055f * (Math.Abs(onset - meanFlux) - deviation);
+                meanFlux += .055f * (onset - meanFlux);
+                meanPower += .09f * (wide - meanPower);
+                previousFlux = onset;
+                energy = broadband = 0;
                 count = 0;
             }
         }

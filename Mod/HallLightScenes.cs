@@ -73,7 +73,8 @@ namespace StarlightCabaret
         int brightnessShown = 100;
         readonly List<Lamp> lamps = new List<Lamp>();
         Material velvet; Color velvetGlow; float washShown = 1;
-        Material stageStar; Color starGlow; float starShown = 1; bool settled;
+        Material stageStar; Color starGlow; float starShown = 1; bool settled, lastVisible;
+        float nextRigWarning;
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
 
         sealed class Lamp
@@ -96,7 +97,16 @@ namespace StarlightCabaret
 
         internal void Bind(VenueModel venue) { hall = venue; }
         void Awake() { instance = this; for (int c = 0; c < Channels; c++) level[c] = from[c] = target[c] = Looks[0][c]; }
-        void OnDestroy() { if (instance == this) instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); Scene = Shown = "evening"; Supported = Film = Fading = false; Brightness = 100; pending.Clear(); }
+        void OnDestroy()
+        {
+            foreach (var o in owned) if (o) Destroy(o);
+            owned.Clear();
+            if (instance != this) return;
+            instance = null;
+            Scene = Shown = "evening"; Supported = Film = Fading = ScreenAuto = false;
+            Brightness = 100;
+            ClearRequests();
+        }
 
         void Start()
         {
@@ -147,7 +157,10 @@ namespace StarlightCabaret
             // Settled in the evening's light at full brightness, there is nothing to scale: after one pass that put every
             // lamp back to its own, the lamps and the fixtures are left alone.
             bool idle = !Fading && Shown == "evening" && brightnessShown == 100;
-            if (idle && settled) { ambient = 1; return; }
+            // SetVisible changes every fixture's enabled flag, including the ones
+            // that should stay dark. Reconcile the rig even when the look is idle.
+            if (idle && settled && visible == lastVisible) { ambient = 1; return; }
+            lastVisible = visible;
             settled = idle;
             // The star over the stage (its own paint, see Start) goes down with its glow.
             if (stageStar) { float star = Mathf.Lerp(.12f, 1, Mathf.Clamp01(level[Star])); if (star != starShown) { starShown = star; stageStar.SetColor("_EmissionColor", starGlow * star); } }
@@ -167,7 +180,12 @@ namespace StarlightCabaret
             }
             ambient = Mathf.Lerp(1, level[Ambient], inHall);
             try { Drive(visible, cam); }
-            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Hall light fixtures stopped: " + e.GetType().Name + " " + e.Message); rigs = null; }
+            catch (Exception e)
+            {
+                // A partial roster during a join must not disable every subsequent scene.
+                settled = false;
+                if (now >= nextRigWarning) { nextRigWarning = now + 5; Debug.LogWarning("[Starlight Cabaret] Hall light frame skipped: " + e); }
+            }
         }
         internal static bool InHall(Vector3 p) => Mathf.Abs(p.x) < 8.6f && p.z > -7.6f && p.z < 8.6f && p.y > -1.5f && p.y < 8.5f;
 
@@ -178,10 +196,12 @@ namespace StarlightCabaret
             // reconnect) changes nothing.
             if (world == null)
             {
+                if (!NativeCabaretClient.Active) ClearRequests();
                 if (missing < 0) missing = Time.unscaledTime;
-                if (Time.unscaledTime - missing > 3) { seeded = false; Supported = Film = filmShown = false; if (Shown != "evening" || Brightness != 100) { Brightness = 100; Begin("evening", 0); } }
+                if (Time.unscaledTime - missing > 3) { seeded = false; Scene = "evening"; Supported = ScreenAuto = Film = filmShown = false; if (Shown != "evening" || Brightness != 100) { Brightness = 100; Begin("evening", 0); } }
                 return;
             }
+            if (requestRoom != NativeCabaretClient.Client?.CurrentRoom) ClearRequests();
             missing = -1;
             var lights = world["hall_lights"] as JObject;
             Supported = lights != null;
@@ -247,10 +267,23 @@ namespace StarlightCabaret
         // ---- the host's page
         static readonly Dictionary<string, JToken> pending = new Dictionary<string, JToken>();
         static JObject lastChange;
+        static object requestRoom;
         static float lastSent = -100;
+        static bool retried;
+        static void ClearRequests()
+        {
+            requestRoom = NativeCabaretClient.Client?.CurrentRoom;
+            lastChange = null; pending.Clear(); lastSent = -100; retried = false;
+        }
         /// A change the host asked for. The world takes one a second: quicker presses wait and go together, a little more
         /// than a second apart; one the world still found too quick (the network bunched them) is sent once more.
-        internal static void Request(string key, JToken value) { pending[key] = value; Flush(); }
+        internal static void Request(string key, JToken value)
+        {
+            if (requestRoom != NativeCabaretClient.Client?.CurrentRoom) ClearRequests();
+            pending[key] = value;
+            retried = false;
+            Flush();
+        }
 
         // ---- the DJ's scenes (2.30): the DJ chooses the hall's scene too, on a world that says so (`hall_lights_dj`); the screen
         // switch and the brightness stay the host's. Host and DJ: the last change wins, both desks show Scene.
@@ -269,20 +302,37 @@ namespace StarlightCabaret
         internal static string AskedScene => pending.TryGetValue("scene", out var s) ? (string)s : lastChange?["scene"] != null && Time.unscaledTime - lastSent < 3 && (string)lastChange["scene"] != Scene ? (string)lastChange["scene"] : null;
         static void Flush()
         {
-            if (lastChange != null && NativeCabaretClient.LastError == "hall_lights_too_fast" && NativeCabaretClient.LastErrorAt >= lastSent)
+            if (!NativeCabaretClient.Viewing || !Supported || NativeCabaretClient.World == null) return;
+            if (lastChange != null)
             {
-                foreach (var p in lastChange.Properties()) if (p.Name != "action" && !pending.ContainsKey(p.Name)) pending[p.Name] = p.Value;
-                lastChange = null;
+                // Acknowledgement is the actual published value. Never replay an accepted
+                // field after a different desk takes over or a music-mode request fails.
+                if ((string)lastChange["scene"] == Scene) lastChange.Remove("scene");
+                if ((int?)lastChange["brightness"] == Brightness) lastChange.Remove("brightness");
+                if ((bool?)lastChange["screen_auto"] == ScreenAuto) lastChange.Remove("screen_auto");
+                if (lastChange.Count <= 1 || Time.unscaledTime - lastSent > 3) lastChange = null;
             }
-            if (pending.Count == 0 || Time.unscaledTime - lastSent < 1.25f) return;
+            if (Time.unscaledTime - lastSent < 1.25f) return;
+            if (lastChange != null && !retried)
+            {
+                // A lost or rate-limited update gets one bounded retry. A later
+                // button press for the same field always wins.
+                foreach (var p in lastChange.Properties())
+                    if (p.Name != "action" && !pending.ContainsKey(p.Name)) pending[p.Name] = p.Value;
+                retried = pending.Count > 0 && pending.All(kv => JToken.DeepEquals(lastChange[kv.Key], kv.Value));
+            }
+            if (pending.Count == 0) return;
+            if (HallMusic.Role != "host") { pending.Remove("brightness"); pending.Remove("screen_auto"); }
+            if (!CanSetScene) pending.Remove("scene");
+            if (pending.Count == 0) { lastChange = null; return; }
             var change = new JObject { { "action", "hall_lights" } };
             foreach (var kv in pending) change[kv.Key] = kv.Value;
-            pending.Clear(); lastSent = Time.unscaledTime; lastChange = change;
-            NativeCabaretClient.QuestAction(change);
+            pending.Clear(); lastSent = Time.unscaledTime; lastChange = (JObject)change.DeepClone();
+            NativeCabaretClient.AnyAction(change);
         }
         // What the host asked for last, until the world says it (a press counts from it, not from the world's older value).
         static int WantedBrightness => pending.TryGetValue("brightness", out var b) ? (int)b : lastChange?["brightness"] != null && Time.unscaledTime - lastSent < 3 && (int)lastChange["brightness"] != Brightness ? (int)lastChange["brightness"] : Brightness;
-        internal static string Signature => Scene + "|" + HallMusic.Mode + "|" + HallMusic.AskedMode + "|" + ScreenAuto + "|" + Brightness + "|" + Film + "|" + string.Join(",", pending.Select(kv => kv.Key + "=" + kv.Value));
+        internal static string Signature => Scene + "|" + HallMusic.Mode + "|" + HallMusic.AskedMode + "|" + ScreenAuto + "|" + Brightness + "|" + Film + "|" + AskedScene + "|" + string.Join(",", pending.Select(kv => kv.Key + "=" + kv.Value));
         /// The «Свет» page of the host's console: the six scenes (the one on now marked), the screen switch, the brightness.
         internal static string Page(List<(string text, (string label, UnityAction action)[] buttons)> lines, Action refresh)
         {
@@ -295,7 +345,7 @@ namespace StarlightCabaret
             {
                 int pick = i; bool on = Ids[i] == Scene, can = Available(Ids[i]);
                 string text = (on ? "▶ " : "") + Names[i] + " — " + (can ? Hints[i] : MoreUnavailable) + (asked == Ids[i] ? " …" : "");
-                lines.Add((text, on || !can ? none : new (string, UnityAction)[] { (L.T("Включить"), () => { RequestScene(Ids[pick]); refresh(); }) }));
+                lines.Add((text, (asked == null ? on : asked == Ids[i]) || !can ? none : new (string, UnityAction)[] { (L.T("Включить"), () => { RequestScene(Ids[pick]); refresh(); }) }));
             }
             // «Свет под музыку»: calm, lively, off (HallMusic), on a world that keeps it.
             if (HallMusic.ModeSupported)
@@ -304,7 +354,7 @@ namespace StarlightCabaret
                 var modes = new List<(string, UnityAction)>();
                 for (int i = 0; i < HallMusic.ModeIds.Length; i++)
                 {
-                    int pick = i; if (HallMusic.ModeIds[i] == HallMusic.Mode) continue;
+                    int pick = i; if (HallMusic.ModeIds[i] == (askedMode ?? HallMusic.Mode)) continue;
                     modes.Add((HallMusic.ModeNames[i], () => { HallMusic.RequestMode(HallMusic.ModeIds[pick]); refresh(); }));
                 }
                 lines.Add((HallMusic.ModeLabel + ": " + HallMusic.ModeNames[HallMusic.ModeIndex] + (askedMode != null ? " …" : ""), modes.ToArray()));
@@ -475,8 +525,8 @@ namespace StarlightCabaret
             Vector3 aim = transform.TransformPoint(Microphone); FollowActor = 0;
             if (level[Follow] > .003f)
             {
-                var world = NativeCabaretClient.World; int mic = (int?)world?["stage_roles"]?["microphone"] ?? 0;
-                int dj = mic > 0 ? 0 : (int?)(world?["players"] as JArray)?.FirstOrDefault(p => (string)p["role"]?["kind"] == "dj" && (bool?)p["role"]?["at_desk"] == true)?["actor"] ?? 0;
+                var world = NativeCabaretClient.World; int mic = (int?)(world?["stage_roles"] as JObject)?["microphone"] ?? 0;
+                int dj = mic > 0 ? 0 : (int?)(world?["players"] as JArray)?.OfType<JObject>().FirstOrDefault(p => p["role"] is JObject role && (string)role["kind"] == "dj" && (bool?)role["at_desk"] == true)?["actor"] ?? 0;
                 int who = Shown == "karaoke" && KaraokeFx.Singer > 0 ? KaraokeFx.Singer : mic > 0 ? mic : dj; var body = Body(who);
                 if (body.HasValue) { aim = body.Value + Vector3.up * 1.05f; FollowActor = who; }
             }
@@ -534,7 +584,7 @@ namespace StarlightCabaret
             if (actor == CabaretNetwork.Actor) return PlayerAvatar.instance ? PlayerAvatar.instance.transform.position : (Vector3?)null;
             var guest = NativeCabaretClient.FindGuest(actor);
             if (guest) return guest.position;
-            var p = StageRoles.Player(actor); return p == null ? (Vector3?)null : StageRoles.V(p["position"]) - Vector3.up * .85f;
+            var p = StageRoles.Player(actor); return p?["position"] is JArray {Count: 3} pos ? StageRoles.V(pos) - Vector3.up * .85f : (Vector3?)null;
         }
         // The facets catch the follow spot's and the movers' light toward the eye; the rest show the dark room.
         Vector3[] moverDirs; Color[] moverColours;

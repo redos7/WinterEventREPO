@@ -110,7 +110,7 @@ impl FestiveBag {
     fn cooked_gifts(&self) -> u8 { self.cooked.min(self.gifted[MARSHMALLOW]) }
     fn refund(&self) -> u32 {
         let cost: u32 = self.counts.iter().zip(self.gifted).zip(FESTIVE_PRICES).map(|((n, g), p)| u32::from(n.saturating_sub(g)) * p).sum();
-        cost.saturating_sub(u32::from(self.cooked - self.cooked_gifts()) * FESTIVE_PRICES[MARSHMALLOW])
+        u32::from(self.kits) * BONFIRE_PRICE + cost.saturating_sub(u32::from(self.cooked - self.cooked_gifts()) * FESTIVE_PRICES[MARSHMALLOW])
     }
     fn unused_gifts(&self) -> [u8; 4] {
         // (2.25 int: the bag has a 5th kind since red/225-petards; firecrackers are never gifted, and the saved gifts
@@ -188,7 +188,7 @@ impl Room {
         let Some(kept) = self.festive.gift.kept.remove(&name) else { return };
         let bag = self.festive.bags.entry(actor).or_default();
         for k in 0..4 {
-            let room = 6u8.saturating_sub(bag.counts.iter().sum::<u8>());
+            let room = 6u8.saturating_sub(bag.kits + bag.counts.iter().sum::<u8>());
             let n = kept[k].min(room);
             bag.counts[k] += n;
             bag.gifted[k] += n;

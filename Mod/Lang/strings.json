@@ -1,5 +1,25 @@
 {
  "strings": {
+  "bonfire.kit": {
+   "ru": "Набор для костра",
+   "en": "Bonfire kit"
+  },
+  "bonfire.price": {
+   "ru": " мон. • 5 мин",
+   "en": " coins • 5 min"
+  },
+  "bonfire.place": {
+   "ru": "0  Развести костёр (5 мин)",
+   "en": "0  Place bonfire (5 min)"
+  },
+  "bonfire.outdoors": {
+   "ru": "Костёр можно развести только на улице",
+   "en": "Bonfires can only be placed outdoors"
+  },
+  "bonfire.space": {
+   "ru": "Найдите ровное свободное место на улице",
+   "en": "Find a clear, level spot outdoors"
+  },
   "aurorabells.1aa5bb33": {
    "ru": "Часы на крыше",
    "en": "Rooftop clock"

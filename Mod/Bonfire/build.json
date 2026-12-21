@@ -1,0 +1,9 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "Windows/D3D11",
+  "bundle": "04c938473232bcccf237c766111af36c3ae51f0b71aab7098903f0d0c01511de",
+  "sources": {
+    "Assets/Bonfire.shader": "e4f6643e6cb3444e5e6a963e45b7a0371feaa060ef96d698f8f089c9c38303f3",
+    "Assets/Editor/BuildBonfire.cs": "3bf0b3f40c8f086d9878701bfed5d610e59aabb9c35b5c5889322aec8dab631f"
+  }
+}

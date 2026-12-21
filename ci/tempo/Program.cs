@@ -10,7 +10,7 @@ namespace StarlightCabaret
     //         .8 + .35 * music. DjBeat's Hits (the desk lamps, the staff's glow) are reported too.
     //   2.30: DjBeat's onset windows -> HallTempo -> HallMoves (the code the game runs).
     // Exit code 1 when a check fails. `--table` prints only the before/after table.
-    static class Program
+    static partial class Program
     {
         const int Rate = 48000;
         static int Seed = 0; static double Vib = .006;
@@ -295,6 +295,8 @@ namespace StarlightCabaret
         static int Main(string[] args)
         {
             bool table = args.Contains("--table");
+            if (!table && !args.Contains("--cost")) ProgrammeChecks();
+            if (args.Contains("--programme")) return failures;
             if (args.Contains("--cost"))
             {
                 // 10 minutes of windows (a 124 BPM onset pattern) through HallTempo, and 36000 frames of HallMoves.
@@ -337,6 +339,7 @@ namespace StarlightCabaret
                 Check(r.StepErr < 80, name + $": changes {r.StepErr:F0} ms off the beat");
                 Check(r.Steps > 0, name + ": no changes with music");
             }
+            Check(results.First(x => x.Name == "noise").HitsPerSec < .05, "steady noise caused repeated attacks");
             var ch = results.First(x => x.Name == "change100>128"); Check(ch.Bpm > 122 && ch.Bpm < 134, "tempo change: ends at " + ch.Bpm);
             foreach (var name in new[] { "talking", "noise", "silence", "ambient" })
             {

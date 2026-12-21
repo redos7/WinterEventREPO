@@ -16,7 +16,14 @@ namespace StarlightCabaret
         static JToken MyBag(JObject state)=>state?["bags"]?.FirstOrDefault(b=>(int)b["actor"]==CabaretNetwork.Actor);
         static int Units(JToken bag,int kind)=>bag?["counts"] is JArray a && kind>=0 && kind<a.Count ? (int)a[kind] : 0;
         internal static int Count(int kind)=>Units(MyBag(NativeCabaretClient.Festive),kind);
-        internal static bool BagFull=>MyBag(NativeCabaretClient.Festive)?["counts"] is JArray a && a.Sum(x=>(int)x)>=6;
+        internal static bool BagFull
+        {
+            get
+            {
+                var bag=MyBag(NativeCabaretClient.Festive);
+                return Kits(bag)+(bag?["counts"] is JArray a ? a.Sum(x=>(int)x) : 0)>=6;
+            }
+        }
         static int Held(JToken bag)=>(int?)bag?["held"]??-1;
         static bool Toasted(JToken bag)=>(bool?)bag?["toasted"]??false;
         static int Cooked(JToken bag)=>(int?)bag?["cooked"]??0;
@@ -50,6 +57,7 @@ namespace StarlightCabaret
                 if(k==Marshmallow&&Cooked(bag)>0&&Cooked(bag)<count&&!Toasted(bag))
                     text.Append(L.T("Shift+9  Взять поджаренный\n"));
             }
+            if(Kits(bag)>0)text.Append(L.T("0  Развести костёр (5 мин)")).Append(" ×").Append(Kits(bag)).Append('\n');
             if(Time.unscaledTime<noticeUntil)text.Append(bagNotice);
             return text.ToString();
         }
@@ -60,6 +68,21 @@ namespace StarlightCabaret
             if(Cursor.lockState!=CursorLockMode.Locked||Cursor.visible||MenuManager.instance&&Current(MenuManager.instance)||
                !PlayerController.instance||!PlayerController.instance.isActiveAndEnabled||!PlayerAvatar.instance||SemiFunc.IsSpectating()||Time.unscaledTime<nextKey)return;
             var bag=MyBag(state);int stock=StockKinds;
+            var keyboard=UnityEngine.InputSystem.Keyboard.current;
+            if(Kits(bag)>0 && (Input.GetKeyDown(KeyCode.Alpha0)||Input.GetKeyDown(KeyCode.Keypad0)||
+                keyboard!=null&&(keyboard.digit0Key.wasPressedThisFrame||keyboard.numpad0Key.wasPressedThisFrame)))
+            {
+                if(StageRoles.Flying)Notice(L.T("Сначала завершите полёт"));
+                else if(Held(bag)>=0 || NativeProps.InHand>=0 || PhysGrabber.instance&&PhysGrabber.instance.grabbed)
+                    Notice(L.T("Сначала освободите руку"));
+                else
+                {
+                    nextKey=Time.unscaledTime+.55f;
+                    placementAt=Time.unscaledTime;
+                    NativeCabaretClient.FestiveAction("festive_use",Bonfire,"use");
+                }
+                return;
+            }
             for(int k=0;k<stock;k++)
             {
                 if(!Input.GetKeyDown(KeyCode.Alpha6+k)||Units(bag,k)==0)continue;
@@ -94,6 +117,12 @@ namespace StarlightCabaret
             {
                 if(!(entry is JArray xyz)||xyz.Count!=3)continue;
                 var p=Vec(xyz);float d=(p-at).sqrMagnitude;
+                if(d<best){best=d;fire=p;}
+            }
+            if(state?["bonfires"] is JArray pits)foreach(var pit in pits.OfType<JObject>())
+            {
+                if(!(pit["at"] is JArray xyz)||xyz.Count!=3)continue;
+                var p=Vec(xyz)+Vector3.up*.5f;float d=(p-at).sqrMagnitude;
                 if(d<best){best=d;fire=p;}
             }
             return best<=FireReach*FireReach;

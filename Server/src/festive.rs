@@ -1,6 +1,7 @@
 // Coin purchases and their hand state live with the authoritative room. Counts include
 // the selected unit: putting it away cannot add a second copy or evade the six-item cap.
 // The fifth, firecrackers (petards.rs), are sold as a packet of three, at a sparkler's price. Physical only.
+include!("bonfire.rs");
 const FESTIVE_PRICES: [u32; 5] = [1, 2, 1, 1, 2];
 const SPARKLER: usize = 1;
 const CONFETTI: usize = 2;
@@ -16,6 +17,7 @@ pub enum FestiveMode { Equip, EquipCooked, Stow, Use, Store, Take, Activate, Ena
 
 #[derive(Default)]
 struct FestiveBag {
+    kits: u8,
     counts: [u8; FESTIVE_PRICES.len()],
     held: Option<usize>,
     // Cooked units are included in counts[MARSHMALLOW]; toasted describes only the one in hand.
@@ -35,6 +37,7 @@ impl FestiveBag {
 
 #[derive(Default)]
 struct FestiveShop {
+    bonfires: Vec<Bonfire>,
     bags: BTreeMap<i32, FestiveBag>,
     cooldown: BTreeMap<i32, u64>,
     events: Vec<FestiveEvent>,
@@ -67,19 +70,21 @@ impl Map {
 
 impl Room {
     fn festive_buy(&mut self, actor: i32, kind: usize) -> Result<()> {
-        let price = *FESTIVE_PRICES.get(kind).filter(|_| kind != PETARD).ok_or("invalid_festive")?;
+        let price = if kind == BONFIRE { BONFIRE_PRICE } else { *FESTIVE_PRICES.get(kind).filter(|_| kind != PETARD).ok_or("invalid_festive")? };
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let stall = self.map.stall.as_ref().ok_or("no_stall")?;
         if p.seat.is_some() || p.tumble.is_some() || self.physics.bodies[p.body].translation().distance(self.map.point(stall.counter)) > STALL_REACH { return Err("out_of_reach".into()); }
-        if self.festive.bags.get(&actor).is_some_and(|b| b.counts.iter().sum::<u8>() >= 6) { return Err("bag_full".into()); }
+        if self.festive.bags.get(&actor).is_some_and(|b| b.kits + b.counts.iter().sum::<u8>() >= 6) { return Err("bag_full".into()); }
         if self.tokens(actor) < price { return Err("no_tokens".into()); }
         for _ in 0..price { self.token_spend(actor)?; }
-        self.festive.bags.entry(actor).or_default().counts[kind] += 1;
+        let bag = self.festive.bags.entry(actor).or_default();
+        if kind == BONFIRE { bag.kits += 1; } else { bag.counts[kind] += 1; }
         self.revision += 1;
         Ok(())
     }
 
     fn festive_action(&mut self, actor: i32, kind: usize, mode: Option<FestiveMode>) -> Result<()> {
+        if kind == BONFIRE && matches!(mode, Some(FestiveMode::Use)) { return self.place_bonfire(actor); }
         if kind >= FESTIVE_PRICES.len() || kind == PETARD { return Err("invalid_festive".into()); }
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let equipping = matches!(mode, Some(FestiveMode::Equip | FestiveMode::EquipCooked));
@@ -115,7 +120,7 @@ impl Room {
                     b.spend_gift(kind);
                     b.select(None, false);
                 } else if kind == MARSHMALLOW {
-                    if !self.map.near_fire(at) { return Err("out_of_reach".into()); }
+                    if !self.map.near_fire(at) && !FestiveShop::near_bonfire(&self.festive.bonfires, at, self.tick) { return Err("out_of_reach".into()); }
                     if b.roast_start.is_some() { return Ok(()); }
                     b.roast_start = Some(self.tick);
                 } else {
@@ -138,14 +143,18 @@ impl Room {
     }
 
     fn festive_step(&mut self) {
+        let count = self.festive.bonfires.len();
+        self.festive.bonfires.retain(|f| self.tick < f.until);
+        if self.festive.bonfires.len() != count { self.revision += 1; }
         self.festive_props_step();
         self.petard_step();
         self.festive.events.retain(|e| e.until > self.tick);
         for (actor, bag) in &mut self.festive.bags {
             let Some(start) = bag.roast_start else { continue };
             let near = self.players.get(actor).is_some_and(|p| {
+                let at = self.physics.bodies[p.body].translation();
                 !p.role.flying && p.tumble.is_none() && p.grab.is_none() &&
-                    self.map.near_fire(self.physics.bodies[p.body].translation())
+                    (self.map.near_fire(at) || FestiveShop::near_bonfire(&self.festive.bonfires, at, self.tick))
             });
             if !near {
                 bag.roast_start = None;
@@ -173,11 +182,11 @@ impl Room {
     }
     fn festive_snapshot(&self) -> Value {
         let bags: Vec<_> = self.festive.bags.iter().map(|(a,b)| json!({
-            "actor":a, "counts":b.counts, "held":b.held.map_or(-1,|k| k as i32),
+            "actor":a, "kits":b.kits, "counts":b.counts, "held":b.held.map_or(-1,|k| k as i32),
             "roast_start":b.roast_start, "toasted":b.toasted, "cooked":b.cooked
         })).collect();
         let fires: Vec<_> = self.map.fires.iter().map(|f| self.map.point(*f).to_array()).collect();
-        json!({"cat":&self.festive.cat,"ticket_at":self.festive.ticket_at,"items":self.festive.items.values().collect::<Vec<_>>(),"bags":bags,"events":self.festive.events,"prices":FESTIVE_PRICES,"fires":fires,"gifts":self.festive_gift_notes(),"gift_slots":self.gift_slots_snapshot(),"handed":self.gift_handed(),"petards":self.petard_snapshot(),"heat":self.fire_snapshot()})
+        json!({"bonfire_price":BONFIRE_PRICE,"bonfires":&self.festive.bonfires,"cat":&self.festive.cat,"ticket_at":self.festive.ticket_at,"items":self.festive.items.values().collect::<Vec<_>>(),"bags":bags,"events":self.festive.events,"prices":FESTIVE_PRICES,"fires":fires,"gifts":self.festive_gift_notes(),"gift_slots":self.gift_slots_snapshot(),"handed":self.gift_handed(),"petards":self.petard_snapshot(),"heat":self.fire_snapshot()})
     }
 }
 
@@ -189,6 +198,112 @@ mod festive_tests {
         let mut r = Room::new("shop".into(), map, 1).unwrap(); r.open=true; r.join(1,"Buyer".into()).unwrap();
         let at = r.map.point(r.map.stall.as_ref().unwrap().counter);
         let b = r.players[&1].body; r.physics.bodies[b].set_translation(at, true); r
+    }
+    #[test] fn bonfire_kit_respects_capacity_and_refund() {
+        let mut r = room();
+        r.quest.scores.entry(1).or_insert(Score{name:"Buyer".into(),..Default::default()}).coins = 12;
+        r.festive_buy(1, BONFIRE).unwrap();
+        for _ in 0..5 { r.festive_buy(1, 0).unwrap(); }
+        assert_eq!(r.festive_buy(1, BONFIRE).unwrap_err(), "bag_full");
+        assert_eq!(r.festive_buy(1, 0).unwrap_err(), "bag_full");
+        assert!(act(&mut r, BONFIRE, "equip").is_err());
+        assert_eq!(r.festive_snapshot()["bags"][0]["kits"], 1);
+        assert_eq!(r.tokens(1), 5);
+        r.festive_leave(1);
+        assert_eq!(r.tokens(1), 15);
+    }
+    #[test] fn bonfire_rejects_interiors_and_keeps_the_kit() {
+        let mut r = room();
+        r.festive.bags.entry(1).or_default().kits = 1;
+        r.players.get_mut(&1).unwrap().grounded = true;
+        let body = r.players[&1].body;
+        let revision = r.revision;
+        for feet in [
+            [0., 0., 0.], [0., 0., -13.8], [17., 0., -10.75], [-23., 0.92, -12.8],
+            [-9., 0., -31.5], [17.2, 0., -31.6], [26.88, 0., -17.1],
+            [-18.5, -0.31, 3.5], [-39.3, -0.31, 18.6], [38.85, 5.05, -20.4],
+        ] {
+            r.physics.bodies[body].set_translation(r.map.point(feet) + Vector::Y * 0.85, true);
+            assert_eq!(act(&mut r, BONFIRE, "use").unwrap_err(), "bonfire_outdoors_only", "{feet:?}");
+        }
+        let outside = r.map.point([17., 0.85, -25.]);
+        r.physics.bodies[body].set_translation(outside, true);
+        r.players.get_mut(&1).unwrap().wing = Some(0);
+        assert_eq!(act(&mut r, BONFIRE, "use").unwrap_err(), "bonfire_outdoors_only");
+        r.players.get_mut(&1).unwrap().wing = None;
+        r.players.get_mut(&1).unwrap().set_doorway(&mut r.physics, true);
+        assert_eq!(act(&mut r, BONFIRE, "use").unwrap_err(), "bonfire_outdoors_only");
+        assert_eq!(r.revision, revision);
+        assert_eq!(r.festive.bags[&1].kits, 1);
+        assert!(r.festive.bonfires.is_empty());
+    }
+
+    #[test] fn bonfire_entire_hall_and_wing_floors_are_covered() {
+        let r = room();
+        for floor in &r.map.colliders {
+            // The express yard's open apron shares the wing floors' name.
+            if !matches!(floor.name.as_str(), "Floor" | "Wing floor") || floor.center[0] > 21. { continue; }
+            let [cx, _, cz] = floor.center;
+            for x in -5..=5 {
+                for z in -5..=5 {
+                    let at = r.map.point([cx + x as f32 * (floor.size[0] - 1.) / 10., 0.,
+                                          cz + z as f32 * (floor.size[2] - 1.) / 10.]);
+                    assert!(r.bonfire_covered(at, PIT_RADIUS), "gap at {at:?}");
+                }
+            }
+        }
+    }
+
+    #[test] fn bonfire_never_extends_through_a_doorway() {
+        let mut r = room();
+        r.festive.bags.entry(1).or_default().kits = 1;
+        let p = r.players.get_mut(&1).unwrap();
+        p.grounded = true;
+        p.camera_yaw = 0.;
+        let feet = r.map.point([0., 0., -15.1]);
+        r.physics.bodies[p.body].set_translation(feet + Vector::Y * 0.85, true);
+        // Facing through the doorway, with room to place the pit outside instead.
+        assert!(r.bonfire_covered(feet + Vector::Z * 1.45, PIT_RADIUS));
+        let edge = r.map.point([0., 0., -14.4]);
+        assert!(r.bonfire_covered(edge, PIT_RADIUS));
+        act(&mut r, BONFIRE, "use").unwrap();
+        let pit = Vector::from_array(r.festive.bonfires[0].at);
+        assert!(pit.z + PIT_RADIUS < r.map.origin[2] - 14.);
+        assert!(!r.bonfire_covered(pit, PIT_RADIUS));
+    }
+
+    #[test] fn portable_bonfire() {
+        let mut r = room();
+        let buy = |r: &mut Room| r.action(1, Action::FestiveBuy { kind: BONFIRE, physical: false });
+        assert_eq!(buy(&mut r).unwrap_err(), "no_tokens");
+        r.quest.scores.entry(1).or_insert(Score{name:"Buyer".into(),..Default::default()}).coins = 2;
+        buy(&mut r).unwrap();
+        assert_eq!(r.tokens(1), 0);
+        assert_eq!(r.festive.bags[&1].refund(), 5);
+        assert!(r.festive.bonfires.is_empty());
+        let b = r.players[&1].body;
+        r.players.get_mut(&1).unwrap().grounded = true;
+        let open = r.map.point([17., 0.85, -25.]);
+        r.physics.bodies[b].set_translation(open + Vector::Y * 100., true);
+        assert!(act(&mut r, BONFIRE, "use").is_err());
+        assert_eq!(r.festive.bags[&1].kits, 1);
+        r.physics.bodies[b].set_translation(open, true);
+        act(&mut r, BONFIRE, "use").unwrap();
+        assert!(act(&mut r, BONFIRE, "use").is_err());
+        assert_eq!(r.festive.bags[&1].refund(), 0);
+        let core = r.festive.bonfires[0].core();
+        assert!(core.distance(open) < 2.);
+        r.festive_leave(1);
+        r.tick += crate::ticks(300.) - 1;
+        r.festive_step();
+        assert_eq!(r.festive_snapshot()["bonfires"][0]["until"], r.tick + 1);
+        assert!(r.fire_heat_at(core).1);
+        assert!(r.fire_flame_at(core, 0., None).is_some());
+        r.tick += 1;
+        r.festive_step();
+        assert!(r.festive.bonfires.is_empty());
+        assert!(!r.fire_heat_at(core).1);
+        assert!(r.fire_flame_at(core, 0., None).is_none());
     }
     #[test] fn prices_inventory_and_atomic_failure() {
         let mut r=room(); assert_eq!(r.tokens(1),3);
@@ -244,7 +359,7 @@ mod festive_tests {
         act(&mut r, 1, "equip").unwrap();
         act(&mut r, 1, "stow").unwrap();
         assert_eq!(r.festive_snapshot()["bags"][0], json!({
-            "actor":1,"counts":[1,1,0,0,0],"held":-1,"cooked":0,"toasted":false,"roast_start":null
+            "actor":1,"kits":0,"counts":[1,1,0,0,0],"held":-1,"cooked":0,"toasted":false,"roast_start":null
         }));
         act(&mut r, 1, "equip").unwrap();
         act(&mut r, 1, "use").unwrap();

@@ -29,7 +29,7 @@ namespace StarlightCabaret
     internal sealed class SnowHits : MonoBehaviour
     {
         static SnowHits instance;
-        Material snow; MaterialPropertyBlock bounce; SnowBurst burst; ParticleSystem flakes; Mesh[] domes; Texture2D[] splats; AudioClip pok; AudioSource pokVoice;
+        Material snow; SnowBurst burst; ParticleSystem flakes; Mesh[] domes; Texture2D[] splats; AudioClip pok; AudioSource pokVoice;
         Canvas canvas; RectTransform screen;
         /// For the checks: hits shown on oneself, on others, predicted by the thrower and taken back.
         internal static int Victims { get; private set; }
@@ -44,10 +44,10 @@ namespace StarlightCabaret
         internal static int Splats => instance ? instance.flying.Count : 0;
         static bool trace;
 
-        internal static void Prepare(Transform parent, Material snowMaterial, MaterialPropertyBlock bounce, SnowBurst burst, ParticleSystem flakes, List<UnityEngine.Object> owned)
+        internal static void Prepare(Transform parent, Material snowMaterial, SnowBurst burst, ParticleSystem flakes, List<UnityEngine.Object> owned)
         {
             var go = new GameObject("Snow hits"); go.transform.SetParent(parent, false);
-            var self = go.AddComponent<SnowHits>(); self.snow = snowMaterial; self.bounce = bounce; self.burst = burst; self.flakes = flakes;
+            var self = go.AddComponent<SnowHits>(); self.snow = snowMaterial; self.burst = burst; self.flakes = flakes;
             trace = Environment.GetCommandLineArgs().Contains("--red-native-view-probe");
             self.domes = Enumerable.Range(0, 3).Select(i => Dome(i)).ToArray(); owned.AddRange(self.domes);
             self.splats = Enumerable.Range(0, 3).Select(i => Splat(i)).ToArray(); owned.AddRange(self.splats);
@@ -273,7 +273,7 @@ namespace StarlightCabaret
             Flakes(at, v, size);
             // The body's own thud where it was hit (the stock land sound), under the snow's.
             try { var me = PlayerAvatar.instance; if (me && me.landSound != null) me.landSound.Play(at, .9f); } catch (Exception) { }
-            return Stick(actor, body, guest, at, size, way);
+            return Stick(actor, body, guest, at, size, v);
         }
 
         /// Bright flakes off the one hit (the unlit puff of Snowmen, which shows at night): a ring out of the body and a spray
@@ -289,29 +289,81 @@ namespace StarlightCabaret
             }
         }
 
-        Patch Stick(int actor, Body body, Transform guest, Vector3 at, float size, Vector3 way)
+        Patch Stick(int actor, Body body, Transform guest, Vector3 at, float size, Vector3 velocity)
         {
-            // On the part of the body nearest where it hit, at its surface, flat to it.
+            // The puff reports the ball centre. It can already be well inside
+            // the guest, where Bounds.ClosestPoint would just return that centre.
+            // Work in each moving part's own frame so a turned arm still fits.
             Renderer best = null; float near = float.MaxValue; Vector3 on = at;
+            Renderer jaw = null;
             foreach (var r in body.renderers)
             {
-                if (!r || !r.enabled || !r.gameObject.activeInHierarchy) continue;
-                var p = r.bounds.ClosestPoint(at); float d = (p - at).sqrMagnitude;
+                if (!r || !r.enabled || r.forceRenderingOff || !r.gameObject.activeInHierarchy ||
+                    r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) continue;
+                // Pupils scale with expressions and lids disappear after the flinch.
+                // Let the solid head carry the snow through both animations.
+                if (r.name.StartsWith("mesh_eye") || r.name.StartsWith("mesh_pupil")) continue;
+                if (r.name == "mesh_head_bot_sphere") jaw = r;
+                var p = r.transform.TransformPoint(r.localBounds.ClosestPoint(r.transform.InverseTransformPoint(at)));
+                float d = (p - at).sqrMagnitude;
                 if (d < near) { near = d; best = r; on = p; }
             }
             if (!best || near > 1f) return null;
+            // The top half swings up when talking. A hit in the mouth gap
+            // should stay on the round lower rim when it opens or closes.
+            bool lip = false;
+            if (jaw && (best == jaw || best.name == "mesh_head_top"))
+            {
+                var b = jaw.localBounds;
+                var p = jaw.transform.InverseTransformPoint(at) - b.center;
+                if (p.z > 0 && p.y >= b.extents.y - .045f &&
+                    (best == jaw || p.y <= b.extents.y + .04f))
+                {
+                    var radial = new Vector3(p.x, 0, p.z).normalized;
+                    on = jaw.transform.TransformPoint(b.center + radial * b.extents.z + Vector3.up * (b.extents.y - .018f));
+                    best = jaw;
+                    lip = true;
+                }
+            }
             var mine = patches.Where(p => p.actor == actor).ToList();
             if (mine.Count >= 4) mine[0].until = Mathf.Min(mine[0].until, Time.unscaledTime);
             if (patches.Count >= 24) patches[0].until = Mathf.Min(patches[0].until, Time.unscaledTime);
-            var normal = at - best.bounds.center; normal.y *= .5f; if (normal.sqrMagnitude < .0001f) normal = -way; normal.Normalize();
+            // Server puffs can carry the velocity *after* the collision. A
+            // rebound must not put the patch on the far side of the avatar.
+            var side = Vector3.ProjectOnPlane(at - guest.position, Vector3.up);
+            var incoming = velocity.sqrMagnitude > .01f ? -velocity.normalized : side.normalized;
+            if (side.sqrMagnitude > .01f && Vector3.Dot(incoming, side) < 0) incoming = side.normalized;
+            if (incoming == Vector3.zero) incoming = guest.forward;
+            var normal = at - best.bounds.center;
+            normal.y *= .5f;
+            if (normal.sqrMagnitude < .0025f) normal = incoming;
+            normal.Normalize();
+            // Project an embedded hit back out to the incoming face. Preserve
+            // the height and lateral offset instead of centring every hit.
+            var part = best.transform;
+            var bounds = best.localBounds;
+            if (lip)
+                normal = Vector3.ProjectOnPlane(on - best.bounds.center, part.up).normalized;
+            else if (bounds.Contains(part.InverseTransformPoint(at)))
+            {
+                var outward = part.InverseTransformVector(incoming).normalized;
+                var ray = new Ray(part.InverseTransformPoint(at) + outward * (bounds.size.magnitude + .01f), -outward);
+                if (bounds.IntersectRay(ray, out float distance))
+                {
+                    on = part.TransformPoint(ray.GetPoint(distance));
+                    normal = incoming;
+                }
+            }
             var go = new GameObject("Snow patch"); go.transform.SetParent(best.transform, true);
-            go.transform.position = on - normal * .015f; go.transform.rotation = Quaternion.LookRotation(normal, Vector3.up) * Quaternion.Euler(0, 0, UnityEngine.Random.Range(0, 360f));
+            go.transform.position = on - normal * .008f;
+            go.transform.rotation = Quaternion.FromToRotation(Vector3.forward, normal) * Quaternion.Euler(0, 0, UnityEngine.Random.Range(0, 360f));
             // (2.25: bigger than pass 1's .2-.32 m, so it reads beyond four metres.)
             float across = Mathf.Lerp(.3f, .44f, Mathf.InverseLerp(.1f, .4f, size)) * UnityEngine.Random.Range(.9f, 1.1f);
+            if (part.name.StartsWith("mesh_leg_") || part.name.StartsWith("mesh_arm_")) across *= .68f;
             var lossy = best.transform.lossyScale; float s = Mathf.Max(.0001f, (Mathf.Abs(lossy.x) + Mathf.Abs(lossy.y) + Mathf.Abs(lossy.z)) / 3);
             go.transform.localScale = new Vector3(across, across * UnityEngine.Random.Range(.8f, 1f), across * .6f) / s;
             go.AddComponent<MeshFilter>().sharedMesh = domes[UnityEngine.Random.Range(0, domes.Length)];
-            var draw = go.AddComponent<MeshRenderer>(); draw.sharedMaterial = snow; if (bounce != null) draw.SetPropertyBlock(bounce);
+            var draw = go.AddComponent<MeshRenderer>(); draw.sharedMaterial = snow;
             draw.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var patch = new Patch { go = go, until = Time.unscaledTime + UnityEngine.Random.Range(4.5f, 6.5f), actor = actor };
             patches.Add(patch); return patch;
@@ -426,26 +478,44 @@ namespace StarlightCabaret
             t.SetPixels32(pixels); t.Apply(false, true); return t;
         }
 
-        /// A low dome of snow (a patch stuck on somebody): its flat side at z 0 facing -z, its top at z +0.5, lumpy.
+        // One shared mesh per variation. A pressed centre and broken pieces
+        // around its rim move together, even when the guest turns or falls.
         static Mesh Dome(int seed)
         {
             var random = new System.Random(77 + seed * 13); float R() => (float)random.NextDouble();
-            const int rings = 3, sides = 9; var v = new List<Vector3>(); var t = new List<int>();
-            v.Add(new Vector3(0, 0, .5f));
-            for (int ring = 1; ring <= rings; ring++)
+            var v = new List<Vector3>(); var t = new List<int>();
+            void Clump(Vector3 centre, float radius, int sides)
             {
-                float a = ring / (float)rings * Mathf.PI / 2, r = Mathf.Sin(a) * .5f, z = Mathf.Cos(a) * .5f;
-                for (int s = 0; s < sides; s++) { float b = s / (float)sides * Mathf.PI * 2, j = 1 + (R() - .5f) * .35f; v.Add(new Vector3(Mathf.Cos(b) * r * j, Mathf.Sin(b) * r * j, z * (1 + (R() - .5f) * .3f))); }
-            }
-            for (int s = 0; s < sides; s++) t.AddRange(new[] { 0, 1 + (s + 1) % sides, 1 + s });
-            for (int ring = 1; ring < rings; ring++)
+                int tip = v.Count;
+                v.Add(centre + Vector3.forward * radius);
+                for (int ring = 1; ring <= 2; ring++)
+                {
+                    for (int s = 0; s < sides; s++)
+                    {
+                        float a = s * 2 * Mathf.PI / sides;
+                        float r = radius * (ring == 1 ? .69f : 1f) * (.82f + R() * .36f);
+                        float z = radius * (ring == 1 ? .48f + .29f * R() : -.22f);
+                        v.Add(centre + new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, z));
+                    }
+                }
+                // +Z faces out from the guest. Close the back too, so pieces
+                // on a narrow limb are still solid when viewed from the side.
+                int back = v.Count;
+                v.Add(centre - Vector3.forward * radius * .45f);
                 for (int s = 0; s < sides; s++)
                 {
-                    int a = 1 + (ring - 1) * sides + s, b = 1 + (ring - 1) * sides + (s + 1) % sides, c = a + sides, d = b + sides;
-                    t.AddRange(new[] { a, b, d, a, d, c });
+                    int a = tip + 1 + s, b = tip + 1 + (s + 1) % sides;
+                    int c = a + sides, d = b + sides;
+                    t.AddRange(new[] { tip, a, b, a, d, b, a, c, d, back, d, c });
                 }
-            // (Pressed into the body a little: the lowest ring sits below z 0.)
-            for (int i = 0; i < v.Count; i++) v[i] = new Vector3(v[i].x, v[i].y, v[i].z - .1f);
+            }
+            Clump(Vector3.zero, .35f, 11);
+            for (int i = 0; i < 10; i++)
+            {
+                float a = (i + R() * .55f) * Mathf.PI / 5;
+                float offset = .25f + .23f * R();
+                Clump(new Vector3(Mathf.Cos(a) * offset, Mathf.Sin(a) * offset, .035f), .06f + .105f * R(), 6);
+            }
             var m = new Mesh { name = "Snow patch " + seed }; m.SetVertices(v); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
         }
 
