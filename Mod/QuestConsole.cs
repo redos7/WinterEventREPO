@@ -122,7 +122,8 @@ namespace StarlightCabaret
             }
             return r;
         }
-        static readonly Dictionary<Section,string> Names=new Dictionary<Section,string>{{Section.People,L.T("Люди")},{Section.Stage,L.T("Сцена")},{Section.Scores,L.T("Очки")},{Section.Shop,L.T("Лавка")},{Section.Camera,L.T("Камеры")},{Section.Karaoke,L.T("Караоке")},{Section.History,L.T("История очков")},{Section.Rooms,L.T("Комнаты")},{Section.Party,L.T("Прятки и салки")}};
+        /// Section names in Russian; translated when shown (the language can change while the game runs).
+        static readonly Dictionary<Section,string> Names=new Dictionary<Section,string>{{Section.People,"Люди"},{Section.Stage,"Сцена"},{Section.Scores,"Очки"},{Section.Shop,"Лавка"},{Section.Camera,"Камеры"},{Section.Karaoke,"Караоке"},{Section.History,"История очков"},{Section.Rooms,"Комнаты"},{Section.Party,"Прятки и салки"}}; // loc:keep (L.T in Show)
         internal void Show(Section s)
         {
             if(DeskField.Typing!=null)DeskField.Typing.Focus(false);
@@ -133,7 +134,7 @@ namespace StarlightCabaret
             var lit=s==Section.History||s==Section.Party?Section.Scores:s;foreach(var (t,b) in tabs)DeskKit.Colour(b,t==lit?DeskKit.Gold:new Color(.7f,.76f,.82f));
             // The section's name underlined in gold: which one is open, read at a glance.
             if(tabX.TryGetValue(lit,out var at)&&tabs.Count>1){if(!tabMark)tabMark=DeskKit.Box("Tab mark",layer,0,27,10,2,DeskKit.Gold);DeskKit.Put(tabMark.rectTransform,at.x,27.5f,at.w,2);}
-            page.menuHeader.text=(host?L.T("ВЕДУЩИЙ · "):L.T("ОПЕРАТОР · "))+Names[s];
+            page.menuHeader.text=(host?L.T("ВЕДУЩИЙ · "):L.T("ОПЕРАТОР · "))+L.T(Names[s]);
             Refresh(true);Wire();
         }
         void Wire()
