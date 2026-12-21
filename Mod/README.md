@@ -2,6 +2,14 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.19 · Ники над головами
+
+Ники над головами теперь выглядят как остальная R.E.P.O.: они рисуются в собственной картинке игры с низким разрешением и получают такие же мягкие пиксели, как мир вокруг, а не резкий текст поверх. Вблизи ник крупнее, вдали мельче. Дальше примерно 17 м ник больше не уменьшается и остаётся читаемым, а после 34 м плавно исчезает. Значок и цвет роли остались, стены по-прежнему скрывают ники, при открытом меню ников нет. Достаточно обновить мод.
+
+### English
+
+Player nicknames above heads now look like the rest of R.E.P.O.: they are drawn in the game's own low-resolution picture, so they get the same soft pixels as the world instead of sharp text pasted on top. They grow when a player is close and shrink when they are far away. Past about 17 m they stay at a readable size, and they fade out past 34 m. The role icon and colour stay, walls still hide nicknames, and they stay hidden while the menu is open. Only the mod needs updating.
+
 ## 2.34.18 · Снежки
 
 После попадания снежка снег держится на лице, туловище или конечностях игрока. При поворотах и разговоре кусочки снега больше не висят в воздухе.

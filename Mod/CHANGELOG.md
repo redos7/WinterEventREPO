@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.19
+
+- Player nicknames above heads now look like the rest of R.E.P.O.: they are drawn in the game's own low-resolution picture, so they get the same soft pixels as the world instead of sharp text pasted on top. They grow when a player is close and shrink when they are far away. Past about 17 m they stay at a readable size, and they fade out past 34 m. The role icon and colour stay, walls still hide nicknames, and they stay hidden while the menu is open. Only the mod needs updating.
+- Ники над головами теперь выглядят как остальная R.E.P.O.: они рисуются в собственной картинке игры с низким разрешением и получают такие же мягкие пиксели, как мир вокруг, а не резкий текст поверх. Вблизи ник крупнее, вдали мельче. Дальше примерно 17 м ник больше не уменьшается и остаётся читаемым, а после 34 м плавно исчезает. Значок и цвет роли остались, стены по-прежнему скрывают ники, при открытом меню ников нет. Достаточно обновить мод.
+
 ## 2.34.18
 
 - Snowball hits leave a single patch that follows the player’s face, body or limbs. Loose pieces no longer hover beside the avatar when it turns or talks.
