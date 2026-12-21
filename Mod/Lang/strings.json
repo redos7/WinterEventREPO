@@ -476,6 +476,10 @@
    "ru": " мон.",
    "en": " coins"
   },
+  "cabaretstallmenu.8b5903b9": {
+   "ru": " мон.  • в сумку",
+   "en": " coins  • into the bag"
+  },
   "cabaretstallmenu.8db8d2ab": {
    "ru": "нет в продаже",
    "en": "not for sale"
@@ -711,6 +715,110 @@
   "christmaswardrobe.fb3e3ea8": {
    "ru": "Ведущая · джаз",
    "en": "Host · jazz"
+  },
+  "deskcoins.04c91be4": {
+   "ru": "Ещё раз — ",
+   "en": "Press again — "
+  },
+  "deskcoins.13494166": {
+   "ru": "игроков",
+   "en": "players"
+  },
+  "deskcoins.1cce88fb": {
+   "ru": " · всем",
+   "en": " · everyone"
+  },
+  "deskcoins.32d652d8": {
+   "ru": " чел. · до 10 каждому",
+   "en": " people · up to 10 each"
+  },
+  "deskcoins.361357e7": {
+   "ru": "Ведущий забрал у вас ",
+   "en": "The host took back "
+  },
+  "deskcoins.36cc9e17": {
+   "ru": "дать всем в зале: +",
+   "en": "give everyone in the hall: +"
+  },
+  "deskcoins.44be76e9": {
+   "ru": "забрать у всех в зале: −",
+   "en": "take from everyone in the hall: −"
+  },
+  "deskcoins.50653f63": {
+   "ru": " у каждого",
+   "en": " each"
+  },
+  "deskcoins.5bbbe174": {
+   "ru": "Забрано ",
+   "en": "Taken "
+  },
+  "deskcoins.625082a3": {
+   "ru": "МОНЕТЫ · в кошельке ",
+   "en": "COINS · wallet "
+  },
+  "deskcoins.7468ad74": {
+   "ru": "забрал монеты ",
+   "en": "took back coins "
+  },
+  "deskcoins.76f0633b": {
+   "ru": "Выдано всем: ",
+   "en": "Given to everyone: "
+  },
+  "deskcoins.77d204b7": {
+   "ru": "всем в зале",
+   "en": "everyone in the hall"
+  },
+  "deskcoins.7df92c8e": {
+   "ru": "монеты ",
+   "en": "coins "
+  },
+  "deskcoins.83951479": {
+   "ru": "игрок",
+   "en": "player"
+  },
+  "deskcoins.842de9a8": {
+   "ru": "У игрока нет монет — забирать нечего",
+   "en": "This player has no coins to take back"
+  },
+  "deskcoins.a7e91696": {
+   "ru": " каждому",
+   "en": " each"
+  },
+  "deskcoins.a9b26c73": {
+   "ru": "Дать",
+   "en": "Give"
+  },
+  "deskcoins.af81eaec": {
+   "ru": "игрока",
+   "en": "players"
+  },
+  "deskcoins.bbecfb1b": {
+   "ru": "Забрано у всех: ",
+   "en": "Taken from everyone: "
+  },
+  "deskcoins.bd82a615": {
+   "ru": "Выдано ",
+   "en": "Given "
+  },
+  "deskcoins.c9ec4774": {
+   "ru": "МОНЕТЫ ВСЕМ · ",
+   "en": "COINS TO EVERYONE · "
+  },
+  "deskcoins.de9831a7": {
+   "ru": "Монеты — не так часто: подождите пару секунд",
+   "en": "Coins: not so fast, wait a couple of seconds"
+  },
+  "deskcoins.e1c8b64f": {
+   "ru": "Монет за раз: до 100 игроку, до 10 каждому всем",
+   "en": "Coins per press: up to 100 to one player, up to 10 each to everyone"
+  },
+  "deskcoins.e682f81e": {
+   "ru": "Кошелёк полон (999 монет)",
+   "en": "The wallet is full (999 coins)"
+  },
+  "deskcoins.edc3407e": {
+   "ru": "Ведущий подарил вам ",
+   "en": "The host gave you "
   },
   "deskevening.0048b795": {
    "ru": " очк.",
@@ -2940,6 +3048,10 @@
    "ru": "  •  в руке",
    "en": "  •  in hand"
   },
+  "festiveinventory.117bcc3a": {
+   "ru": "Ваш бенгальский огонь ещё горит",
+   "en": "Your sparkler is still burning"
+  },
   "festiveinventory.1f1dc74c": {
    "ru": "  •  поднесите к огню",
    "en": "  •  hold it to the fire"
@@ -2951,6 +3063,10 @@
   "festiveinventory.4710b3f1": {
    "ru": "   Поджарить маршмеллоу   •   9  Убрать",
    "en": "   Toast a marshmallow   •   9  Put away"
+  },
+  "festiveinventory.64b903ef": {
+   "ru": "   Зажечь от огня",
+   "en": "   Light from the flame"
   },
   "festiveinventory.6a7ebcc1": {
    "ru": "  Убрать",
@@ -2976,9 +3092,17 @@
    "ru": "Shift+9  Взять поджаренный\n",
    "en": "Shift+9  Take the toasted one\n"
   },
+  "festiveinventory.caa301be": {
+   "ru": "   Зажечь (поднесите к огню)",
+   "en": "   Light (hold it to a flame)"
+  },
   "festiveinventory.d9ea6fa3": {
    "ru": " (готово: ",
    "en": " (done: "
+  },
+  "festiveinventory.e3a5a951": {
+   "ru": "7  Потушить бенгальский огонь\n",
+   "en": "7  Put out the sparkler\n"
   },
   "festiveinventory.e404af09": {
    "ru": "Зажечь бенгальский огонь",
@@ -2988,6 +3112,10 @@
    "ru": "Дождитесь, пока догорит огонь",
    "en": "Wait for the fire to burn out"
   },
+  "festiveinventory.f7ce1baa": {
+   "ru": "Ваш бенгальский огонь ещё горит: следующий — когда он погаснет",
+   "en": "Your sparkler is still burning: light the next one when it goes out"
+  },
   "festiveinventory.fe5389b5": {
    "ru": "Дёрнуть хлопушку",
    "en": "Pull the cracker"
@@ -2995,6 +3123,10 @@
   "festivephysicalprops.04b9e911": {
    "ru": "Рассыпать конфетти",
    "en": "Scatter confetti"
+  },
+  "festivephysicalprops.1277539f": {
+   "ru": "Бенгальский огонь в сумке  •  7  взять в руку",
+   "en": "Sparkler in the bag  •  7  take it in hand"
   },
   "festivephysicalprops.1885ab07": {
    "ru": "Горит",
@@ -3135,6 +3267,10 @@
   "festivephysicalprops.c21432f4": {
    "ru": "Посмотрите на свободное место перед собой",
    "en": "Look at a free spot in front of you"
+  },
+  "festivephysicalprops.cd4a3aa1": {
+   "ru": "Поднесите к огню или к горящему бенгальскому огню",
+   "en": "Hold it to a flame or to a burning sparkler"
   },
   "festivephysicalprops.ce64eb0b": {
    "ru": "Поднесите маршмеллоу к огню",
@@ -8899,110 +9035,6 @@
   "world.facf51ca": {
    "ru": "   Слепить снежок",
    "en": "   Make a snowball"
-  },
-  "deskcoins.04c91be4": {
-   "ru": "Ещё раз — ",
-   "en": "Press again — "
-  },
-  "deskcoins.13494166": {
-   "ru": "игроков",
-   "en": "players"
-  },
-  "deskcoins.1cce88fb": {
-   "ru": " · всем",
-   "en": " · everyone"
-  },
-  "deskcoins.32d652d8": {
-   "ru": " чел. · до 10 каждому",
-   "en": " people · up to 10 each"
-  },
-  "deskcoins.361357e7": {
-   "ru": "Ведущий забрал у вас ",
-   "en": "The host took back "
-  },
-  "deskcoins.5bbbe174": {
-   "ru": "Забрано ",
-   "en": "Taken "
-  },
-  "deskcoins.625082a3": {
-   "ru": "МОНЕТЫ · в кошельке ",
-   "en": "COINS · wallet "
-  },
-  "deskcoins.7468ad74": {
-   "ru": "забрал монеты ",
-   "en": "took back coins "
-  },
-  "deskcoins.76f0633b": {
-   "ru": "Выдано всем: ",
-   "en": "Given to everyone: "
-  },
-  "deskcoins.77d204b7": {
-   "ru": "всем в зале",
-   "en": "everyone in the hall"
-  },
-  "deskcoins.7df92c8e": {
-   "ru": "монеты ",
-   "en": "coins "
-  },
-  "deskcoins.83951479": {
-   "ru": "игрок",
-   "en": "player"
-  },
-  "deskcoins.842de9a8": {
-   "ru": "У игрока нет монет — забирать нечего",
-   "en": "This player has no coins to take back"
-  },
-  "deskcoins.a9b26c73": {
-   "ru": "Дать",
-   "en": "Give"
-  },
-  "deskcoins.af81eaec": {
-   "ru": "игрока",
-   "en": "players"
-  },
-  "deskcoins.bbecfb1b": {
-   "ru": "Забрано у всех: ",
-   "en": "Taken from everyone: "
-  },
-  "deskcoins.bd82a615": {
-   "ru": "Выдано ",
-   "en": "Given "
-  },
-  "deskcoins.c9ec4774": {
-   "ru": "МОНЕТЫ ВСЕМ · ",
-   "en": "COINS TO EVERYONE · "
-  },
-  "deskcoins.de9831a7": {
-   "ru": "Монеты — не так часто: подождите пару секунд",
-   "en": "Coins: not so fast, wait a couple of seconds"
-  },
-  "deskcoins.e1c8b64f": {
-   "ru": "Монет за раз: до 100 игроку, до 10 каждому всем",
-   "en": "Coins per press: up to 100 to one player, up to 10 each to everyone"
-  },
-  "deskcoins.e682f81e": {
-   "ru": "Кошелёк полон (999 монет)",
-   "en": "The wallet is full (999 coins)"
-  },
-  "deskcoins.edc3407e": {
-   "ru": "Ведущий подарил вам ",
-   "en": "The host gave you "
-  },
-  "deskcoins.36cc9e17": {
-   "ru": "дать всем в зале: +",
-   "en": "give everyone in the hall: +"
-  },
-  "deskcoins.44be76e9": {
-   "ru": "забрать у всех в зале: −",
-   "en": "take from everyone in the hall: −"
-  },
-  "deskcoins.50653f63": {
-   "ru": " у каждого",
-   "en": " each"
-  },
-  "deskcoins.a7e91696": {
-   "ru": " каждому",
-   "en": " each"
   }
  }
 }
