@@ -23,6 +23,10 @@ namespace StarlightCabaret
         static bool running;
         static double begunMs, lastMs, generatedMs = -1, hallMs = -1, endAfterMs = -1, builtMs = -1;
         static string why = "";
+        static bool vanilla;
+        static int gcAtFrame;
+        /// How long the trace goes on after the guest stands in the hall (the first seconds must not hitch either).
+        const double TailMs = 10000;
         static readonly Dictionary<string, double> frameMarks = new Dictionary<string, double>();
         static readonly List<(double at, double ms, string marks)> frames = new List<(double, double, string)>();
         static readonly List<string> phases = new List<string>();
@@ -39,6 +43,12 @@ namespace StarlightCabaret
             var args = Environment.GetCommandLineArgs();
             Deep = args.Any(a => a == "--red-load-trace");
             if (Deep) PatchBehaviours(harmony);
+            HallHash.On = args.Any(a => a == "--red-load-hash");
+            if (args.Any(a => a == "--red-load-api")) { try { LoadApi.Install(harmony); } catch (Exception ex) { Debug.LogWarning("[Load trace] api: " + ex.Message); } }
+            if (args.Any(a => a == "--red-load-loop")) { try { LoadLoop.Install(); } catch (Exception ex) { Debug.LogWarning("[Load trace] loop: " + ex.Message); } }
+            // (2.34.30) --red-load-vanilla: the reference. A stock single-player game is started from the main menu and
+            // its level load traced the same way; then the test probe's result file is written and the game quits.
+            if (args.Any(a => a == "--red-load-vanilla")) { vanilla = true; instance.StartCoroutine(instance.Vanilla(args)); }
             var frames = args.FirstOrDefault(a => a.StartsWith("--red-load-frames="));
             if (frames != null) { shots = frames.Substring("--red-load-frames=".Length); instance.StartCoroutine(instance.Shots()); }
         }
@@ -46,7 +56,7 @@ namespace StarlightCabaret
         internal static void Begin(string reason)
         {
             running = true; why = reason; begunMs = lastMs = NowMs; generatedMs = hallMs = endAfterMs = builtMs = -1;
-            frameMarks.Clear(); frames.Clear(); phases.Clear(); lock (notes) notes.Clear();
+            frameMarks.Clear(); frames.Clear(); phases.Clear(); lock (notes) notes.Clear(); gcAtFrame = GC.CollectionCount(0); LoadLoop.Take(false);
             Phase("click");
             Debug.Log("LOAD BEGIN " + reason + (Deep ? " (deep)" : ""));
         }
@@ -83,19 +93,25 @@ namespace StarlightCabaret
             if (!running) return;
             double now = NowMs, ms = now - lastMs; lastMs = now;
             string marks = "";
+            bool slow = ms >= 33;
+            int gc = GC.CollectionCount(0);
             if (frameMarks.Count > 0)
             {
-                if (ms >= 40) marks = string.Join(", ", frameMarks.OrderByDescending(p => p.Value).Take(8).Select(p => p.Key + " " + p.Value.ToString("F0")));
+                if (slow) marks = "ours: " + string.Join(", ", frameMarks.OrderByDescending(p => p.Value).Take(14).Select(p => p.Key + " " + p.Value.ToString("F0")));
                 frameMarks.Clear();
             }
+            string loop = LoadLoop.Take(slow);
+            if (slow && loop.Length > 0) marks += (marks.Length > 0 ? " | " : "") + "loop: " + loop;
+            else if (slow && gc != gcAtFrame) marks += (marks.Length > 0 ? " | " : "") + "GCx" + (gc - gcAtFrame);
+            gcAtFrame = gc;
             frames.Add((now - begunMs, ms, marks));
             var generator = LevelGenerator.Instance;
-            if (generatedMs < 0 && builtMs >= 0 && generator && generator.Generated && CabaretLevel.Selected) { generatedMs = now; Phase("generated"); }
+            if (generatedMs < 0 && (builtMs >= 0 || vanilla) && generator && generator.Generated && (vanilla ? why == "vanilla" && SafeRunIsLevel() : CabaretLevel.Selected)) { generatedMs = now; Phase("generated"); }
             if (generatedMs >= 0 && hallMs < 0)
             {
                 // In the hall: the loading screen is gone (or its level animation is over) and the player is spawned.
                 var loading = LoadingUI.instance;
-                if (!loading || !loading.gameObject.activeInHierarchy || AnimationDone(loading)) { hallMs = now; Phase("in hall"); endAfterMs = now + 4000; }
+                if (!loading || !loading.gameObject.activeInHierarchy || AnimationDone(loading)) { hallMs = now; Phase("in hall"); endAfterMs = now + TailMs; }
             }
             if (endAfterMs >= 0 && now >= endAfterMs) { Report(); running = false; }
             else if (now - begunMs > 240000) { Phase("timeout"); Report(); running = false; }
@@ -104,22 +120,62 @@ namespace StarlightCabaret
         {
             if (frames.Count == 0) return;
             double max = frames.Max(f => f.ms);
-            int over100 = frames.Count(f => f.ms > 100), over50 = frames.Count(f => f.ms > 50), over250 = frames.Count(f => f.ms > 250);
+            int over100 = frames.Count(f => f.ms > 100), over50 = frames.Count(f => f.ms > 50), over250 = frames.Count(f => f.ms > 250), over33 = frames.Count(f => f.ms > 33);
+            // After arrival (the first seconds in the hall): its own count.
+            double hallAt = hallMs >= 0 ? hallMs - begunMs : double.MaxValue;
+            var after = frames.Where(f => f.at >= hallAt).ToList();
             double total = (hallMs >= 0 ? hallMs : NowMs) - begunMs;
             // The loading span: from the scene's reload until generated (what the loading screen covers).
             var sb = new StringBuilder();
             sb.Append("LOAD TRACE ").Append(why).Append(": in hall after ").Append((total / 1000).ToString("F2")).Append(" s, ")
-              .Append(frames.Count).Append(" frames, max ").Append(max.ToString("F0")).Append(" ms, >50 ms ").Append(over50)
+              .Append(frames.Count).Append(" frames, max ").Append(max.ToString("F0")).Append(" ms, >33 ms ").Append(over33).Append(", >50 ms ").Append(over50)
               .Append(", >100 ms ").Append(over100).Append(", >250 ms ").Append(over250)
               .Append(", over 100 ms in all ").Append((frames.Where(f => f.ms > 100).Sum(f => f.ms) / 1000).ToString("F2")).Append(" s")
-              .Append(Deep ? " (deep)" : "").Append("; phases ").Append(string.Join(" ", phases));
+              .Append("; after arrival ").Append(after.Count).Append(" frames, max ").Append(after.Count > 0 ? after.Max(f => f.ms).ToString("F0") : "-")
+              .Append(" ms, >33 ms ").Append(after.Count(f => f.ms > 33))
+              .Append(Deep ? " (deep)" : "").Append(LoadLoop.On ? " (loop)" : "").Append("; phases ").Append(string.Join(" ", phases));
             Debug.Log(sb.ToString());
-            foreach (var f in frames.OrderByDescending(f => f.ms).Take(Deep ? 25 : 10))
+            foreach (var f in (LoadLoop.On ? frames.Where(f => f.ms > 33).OrderBy(f => f.at) : frames.OrderByDescending(f => f.ms).Take(Deep ? 25 : 10)))
                 Debug.Log("LOAD FRAME t=" + (f.at / 1000).ToString("F2") + " s " + f.ms.ToString("F0") + " ms: " + (f.marks.Length > 0 ? f.marks : "-"));
             // A compact histogram over time: the longest frame of every second.
             var bySecond = frames.GroupBy(f => (int)(f.at / 1000)).Select(g => g.Key + ":" + g.Max(f => f.ms).ToString("F0") + "/" + g.Count());
             lock (notes) if (notes.Count > 0) Debug.Log("LOAD NOTES " + string.Join("; ", notes));
             Debug.Log("LOAD SECONDS (s:max ms/frames) " + string.Join(" ", bySecond));
+            if (vanilla && why == "vanilla") VanillaDone(max, over33, over50, over100, total);
+        }
+
+        // ---- --red-load-vanilla: a stock level load as the reference ----
+        static string vanillaResult;
+        System.Collections.IEnumerator Vanilla(string[] args)
+        {
+            int flag = Array.IndexOf(args, "--red-native-view-probe");
+            if (flag >= 0 && flag + 1 < args.Length) vanillaResult = args[flag + 1];
+            // (SemiFunc.IsMainMenu throws until the RunManager exists: a throw here means «not yet»)
+            while (!AtMainMenu()) yield return null;
+            Begin("vanilla");
+            SemiFunc.MainMenuSetSingleplayer();
+            MenuManager.instance.PageCloseAll();
+            SemiFunc.MenuActionSingleplayerGame();
+        }
+        static bool SafeRunIsLevel() { try { return SemiFunc.RunIsLevel(); } catch (Exception) { return false; } }
+        static bool AtMainMenu()
+        {
+            try { return RunManager.instance && SemiFunc.IsMainMenu() && FindObjectOfType<MenuPageMain>() && Time.realtimeSinceStartup > 2; }
+            catch (Exception) { return false; }
+        }
+        static void VanillaDone(double max, int over33, int over50, int over100, double total)
+        {
+            vanilla = false;
+            Debug.Log("NATIVE VIEW PASS vanilla level load traced");
+            try
+            {
+                if (vanillaResult != null)
+                {
+                    System.IO.File.WriteAllText(vanillaResult, "{\"ok\":true,\"detail\":\"vanilla level load traced: max " + max.ToString("F0") + " ms, >33 " + over33 + ", >50 " + over50 + ", >100 " + over100 + ", in level after " + (total / 1000).ToString("F2") + " s\"}");
+                }
+            }
+            catch (Exception ex) { Debug.LogWarning("[Load trace] vanilla result: " + ex.Message); }
+            Application.Quit();
         }
 
         // ---- --red-load-frames=<dir>: what the screen showed, at most every 100 ms, while the trace runs (a diagnostic) ----
