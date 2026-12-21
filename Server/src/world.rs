@@ -563,7 +563,7 @@ pub(crate) struct Player {
     // Numbered movement can replay older yaw values between the reliable camera sample
     // and a catch. Keep the newest accepted heading paired with the pitch in input.
     camera_yaw: f32,
-    // (2.34.19) Vertical aim as others see it: whole degrees in LOOK_STEP steps, refreshed five times a second and
+    // (2.34.19) Vertical aim as others see it: whole degrees (LOOK_STEP), refreshed five times a second and
     // carried by the adapter's once-a-second state (never a revision of its own).
     // Camera pitch is a moving key the transport leaves out of state patches, so it reached other players only
     // with the rare whole state and stayed wherever it last was (heads "always looking down").
@@ -4085,9 +4085,10 @@ mod score_ledger_tests;
 #[path = "estate_save_tests.rs"]
 mod estate_save_tests;
 
-/// Degrees of vertical aim per published step: fine enough for a head and eyes that ease toward it, coarse enough
-/// that a hand's tremor on the mouse does not change the room's state.
-pub(crate) const LOOK_STEP: f32 = 3.;
+/// Degrees of vertical aim per published step. Not a revision, so a fine step costs only a few bytes in the adapter's
+/// once-a-second patch; at one degree a head at rest sits where the stock game puts it (2.34.24 believes it over the
+/// 6-degree pitch an adapter packs into motion frames while the two agree).
+pub(crate) const LOOK_STEP: f32 = 1.;
 /// A camera pitch (degrees, + looks down, as Unity has it) as the whole degrees others are told.
 pub(crate) fn look_of(pitch: f32) -> i32 {
     if !pitch.is_finite() {
@@ -4111,7 +4112,7 @@ mod look_published {
         assert_eq!(look(&r, 1), 0, "level before any input");
         let mut seq = 0;
         let mut aim = |r: &mut Room, pitch: f32| { seq += 1; r.input(1, Input { seq, pitch, ..Default::default() }).unwrap(); };
-        for (pitch, want) in [(44.2, 45), (-45., -45), (0.4, 0), (89.9, 90), (-90., -90), (1.4, 0), (1.6, 3)] {
+        for (pitch, want) in [(44.2, 44), (-45., -45), (0.4, 0), (89.9, 90), (-90., -90), (1.4, 1), (1.6, 2)] {
             aim(&mut r, pitch);
             let revision = r.revision;
             for _ in 0..crate::ticks(0.2) { r.step(); }

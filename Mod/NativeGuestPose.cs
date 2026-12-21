@@ -67,7 +67,7 @@ namespace StarlightCabaret
     // and input scripts are stripped. Pose only the stock steering pivots.
     internal sealed class NativeGuestPose
     {
-        readonly Transform headUp, headSide, bodyUp, bodySide, lean, legs, left, right, root;
+        readonly Transform headUp, headSide, bodyUp, bodySide, lean, legs, left, right, root, lookAt;
         readonly SpringQuaternion sideSpring, leanSpring, legSpring, eyeL, eyeR;
         readonly SpringFloat pitchSpring;
         float pitch, steer, previousYaw, hopAt = -1;
@@ -82,6 +82,7 @@ namespace StarlightCabaret
             bodyUp = rig.bodyTopUpTransform;
             bodySide = rig.bodyTopSideTransform;
             lean = rig.leanTransform;
+            lookAt = rig.headLookAtTransform;
             legs = rig.legTwistTransform;
             pitchSpring = rig.lookUpSpring;
             sideSpring = rig.lookSideSpring;
@@ -123,18 +124,34 @@ namespace StarlightCabaret
             bool focused = held || attention.Focus(actor, eye, forward, out grip);
             Vector3 target = focused ? grip : eye + forward * 4;
             var ray = target - eye;
-            if (focused && ray.sqrMagnitude > .001f)
+            // (2.34.24) As the stock PlayerAvatarVisuals: a held prop or a speaker (PlayerEyes.lookAtActive) turns the
+            // head's look-at bone toward it, kept within 40 degrees of the camera, eased at 15 a second; without one it
+            // eases back. Its pitch adds to the camera's, its yaw to the head's side turn and the lean.
+            float lookUp = 0, lookSide = 0;
+            if (lookAt)
+            {
+                float blend = Mathf.Clamp01(dt * 15f);
+                if (focused && ray.sqrMagnitude > .001f)
+                    lookAt.rotation = Quaternion.Slerp(lookAt.rotation, Quaternion.LookRotation(SemiFunc.ClampDirection(ray, forward, 40f), axes * Vector3.up), blend);
+                else
+                    lookAt.localRotation = Quaternion.Slerp(lookAt.localRotation, Quaternion.identity, blend);
+                var local = lookAt.localEulerAngles;
+                lookUp = Mathf.DeltaAngle(0, local.x);
+                lookSide = Mathf.DeltaAngle(0, local.y);
+            }
+            else if (focused && ray.sqrMagnitude > .001f)
             {
                 var look = Quaternion.LookRotation(Quaternion.Inverse(axes)*SemiFunc.ClampDirection(ray, forward, 40f)).eulerAngles;
-                side = Mathf.Clamp(side + Mathf.DeltaAngle(yaw, look.y), -85f, 85f);
+                lookSide = Mathf.DeltaAngle(yaw, look.y);
             }
-            // A speaker or a held prop may draw the eyes and turn the head
-            // sideways. The vertical pose still follows the player's own aim.
-            float rise = aimPitch * (crawl ? .4f : crouched ? .75f : 1);
+            side = Mathf.Clamp(side + lookSide, -85f, 85f);
+            // The stock vertical pose: camera pitch x0.4 crawling / x0.75 crouched (0 while down), plus the look-at's,
+            // clamped to 40 either way crouched, else 75 up / 85 down.
+            float rise = (fallen ? 0 : aimPitch * (crawl ? .4f : crouched ? .75f : 1)) + lookUp;
             rise = crouched ? Mathf.Clamp(rise, -40, 40) : Mathf.Clamp(rise, -75, 85);
             float hop = Mathf.Clamp01((Time.unscaledTime - hopAt) / .28f);
             float recoil = crawl ? -18f * Mathf.Sin(hop * Mathf.PI * 2) * (1 - hop) : 0;
-            pitch = SemiFunc.SpringFloatGet(pitchSpring, fallen ? 0 : rise + recoil, dt);
+            pitch = SemiFunc.SpringFloatGet(pitchSpring, rise + recoil, dt);
             steer = Mathf.Lerp(steer, Mathf.Clamp(turn / dt * .045f, -28, 28), 20 * dt);
             var twist = SemiFunc.SpringQuaternionGet(sideSpring, Quaternion.Euler(0, fallen ? 0 : (side + steer) * .5f, 0), dt);
             if (headUp) headUp.localRotation = Quaternion.Euler(pitch * .5f, 0, 0);
@@ -147,7 +164,7 @@ namespace StarlightCabaret
             if (fallen || pace.sqrMagnitude < .0225f) pace = Vector3.zero;
             var step = pace.normalized;
             if (lean) lean.localRotation = SemiFunc.SpringQuaternionGet(leanSpring,
-                Quaternion.Euler(step.z * 3 + pitch * .05f + recoil * .3f, 0, -step.x * 3), dt);
+                Quaternion.Euler(step.z * 3 + rise * .05f + recoil * .3f, 0, -step.x * 3 + lookSide * .03f), dt);
             if (legs) legs.localRotation = SemiFunc.SpringQuaternionGet(legSpring,
                 step == Vector3.zero || Mathf.Abs(Vector3.Dot(velocity,axes*Vector3.up)) > 1.2f ? Quaternion.identity : Quaternion.LookRotation(step), dt);
 
