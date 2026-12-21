@@ -180,10 +180,10 @@ fn broadcaster_camera_input_is_not_a_world_revision() {
         r.input(2, Input { seq, ..Default::default() }).unwrap();
         r.step();
     }
-    // (2.34.19) Others' heads follow vertical aim through the published "look": at most one revision a fifth of a
-    // second (the transport's own cap on state), never one per camera sample.
-    let most = 90 / red_native_world::ticks(0.2) + 1;
-    assert!(r.revision - before <= most, "camera motion must not force state resends at input rate: {} revisions in 90 samples", r.revision - before);
+    // Not a single revision: the adapter answers each with the whole room to clients of the first protocol. The
+    // published "look" (2.34.19, others' heads) changes on the row and rides the adapter's once-a-second state.
+    assert_eq!(r.revision, before, "camera motion must not force state resends");
+    assert_eq!(r.snapshot()["players"][0]["look"], 30, "the operator's look is on the row all the same");
     // The pose itself is still canonical for the periodic snapshot and the
     // transport's small pose event.
     let s = r.snapshot();
