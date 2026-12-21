@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.17
+
+- The cavern sky now fits the spiral staircase below the library. A brass rim frames the opening, and the sky covers the full gear tunnel. Only the client needs updating.
+- Небо в бездне больше не растягивает проём над винтовой лестницей под библиотекой. Круглый проём обрамляет латунное кольцо. Звёздное небо видно на всём пути через туннель шестерёнок. Достаточно обновить мод.
+
 ## 2.34.16
 
 - Outdoors the hall's music, DJ, microphone and stage screen sound as they did in 2.32 again. The hall's echo across the courtyard, the station and the far estate is no longer louder and wider than in 2.32, and it now comes from the right side as you turn. Inside the hall nothing changes. Client only; the server needs no update.

@@ -86,8 +86,6 @@ namespace StarlightCabaret
                 var go = new GameObject(mesh.name);
                 go.transform.SetParent(shell.parent,false);
                 go.transform.localPosition = shell.localPosition;
-                // Leave the moving dust in well space and enclose both runs.
-                shell.localScale = new Vector3(1,1,4);
                 go.AddComponent<MeshFilter>().sharedMesh=mesh;
                 var draw = go.AddComponent<MeshRenderer>();
                 draw.sharedMaterial=light;

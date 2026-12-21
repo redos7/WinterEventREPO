@@ -2,6 +2,14 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.17 · Винтовая лестница в бездне
+
+Небо в бездне больше не растягивает проём над винтовой лестницей под библиотекой. Круглый проём обрамляет латунное кольцо. Звёздное небо видно на всём пути через туннель шестерёнок. Достаточно обновить мод.
+
+### English
+
+The cavern sky now fits the spiral staircase below the library. A brass rim frames the opening, and the sky covers the full gear tunnel. Only the client needs updating.
+
 ## 2.34.16 · Звук зала на улице как в 2.32
 
 На улице музыка, диджей, микрофон и экран зала снова звучат как в 2.32. Эхо зала во дворе, у станции и в дальней части усадьбы больше не громче и не шире, чем в 2.32, и приходит с нужной стороны, когда вы поворачиваетесь. В самом зале ничего не меняется. Обновите мод; сервер прежний.
