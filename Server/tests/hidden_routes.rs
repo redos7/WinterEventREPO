@@ -545,6 +545,7 @@ fn walk_the_full_abyss_and_its_side_galleries_then_return_to_the_snow() {
     );
     let mut wall = false;
     let mut ceiling = false;
+    let mut clock = false;
     for &point in path.iter().chain(path.iter().rev().skip(1)) {
         visit(&mut room, point);
         let q = Vector::from_array(point) - well();
@@ -552,13 +553,19 @@ fn walk_the_full_abyss_and_its_side_galleries_then_return_to_the_snow() {
             tour_wall(&mut room);
             visit(&mut room, point);
             wall = true;
+        } else if !clock && q.distance(Vector::new(4.5, -27., 13.)) < 0.01 {
+            for z in [21., 30., 39., 48., 57., 48., 39., 30., 21.] {
+                visit(&mut room, (well() + Vector::new(4.5, -27., z)).to_array());
+            }
+            visit(&mut room, point);
+            clock = true;
         } else if !ceiling && q.distance(Vector::new(0., -45., -11.6)) < 0.01 {
             tour_ceiling(&mut room);
             visit(&mut room, point);
             ceiling = true;
         }
     }
-    assert!(wall && ceiling);
+    assert!(wall && clock && ceiling);
     walk(&mut room, entrance);
     assert_eq!(room.snapshot()["players"][0]["doorway"], false);
     assert_eq!(room.envelope_trips, [0, 0]);

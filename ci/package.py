@@ -43,6 +43,14 @@ shader_inputs = sorted(p for p in (shader_src/'Assets').rglob('*') if p.suffix i
 if (bake['bundle'] != hashlib.sha256(bundle.read_bytes()).hexdigest() or
     bake['sources'] != {p.relative_to(shader_src).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in shader_inputs}):
     raise SystemExit('Shader build is stale. Run python3 Authoring/FestiveShaders/build.py before packaging.')
+sky_src = Path('Authoring/LibrarySky')
+sky_bundle = mod / 'LibrarySky/library-sky'
+sky_record = sky_bundle.with_name('build.json')
+sky = json.loads(sky_record.read_text())
+sky_inputs = [p for p in (sky_src/'Assets').rglob('*') if p.suffix in ('.shader', '.cginc', '.cs')]
+if (sky.get('editor') != '6000.3.28f1' or sky.get('target') != 'Windows/D3D11' or sky['bundle'] != hashlib.sha256(sky_bundle.read_bytes()).hexdigest() or
+    sky['sources'] != {p.relative_to(sky_src).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in sky_inputs}):
+    raise SystemExit('Library sky is stale. Run python3 Authoring/LibrarySky/build.py before packaging.')
 # The lettering's shaders (2.25 signs): the same rule for their own bundle (Authoring/LetteringShaders/build.py).
 letter_src = Path('Authoring/LetteringShaders'); letter_bundle = mod / 'LetteringShaders/starlight-lettering-d3d11'
 letter_bake = json.loads(letter_bundle.with_name('build.json').read_text())
@@ -62,12 +70,13 @@ join_art = [*mod.joinpath("StageProps").glob("*.glb"), *mod.joinpath("Drinks").g
 loading_sprites = ('Foreground', 'Midground', 'Background', 'Engine', 'Wagon', 'Wheel', 'CarryingWheel', 'SideRod', 'Steam', 'Track', 'DepotDoor', 'DepotInterior', 'Forest',
                    'ClockHand', 'HallDoor', 'SashLight', 'Glow', 'Firework')
 loading_art = [mod / 'LoadingArt' / (name + '.png') for name in loading_sprites]
-inputs = sorted([project, dll, bundle, bake_record, letter_bundle, letter_bundle.with_name("build.json"), *mod.joinpath("FestiveSurfaces").glob("*.png"), *mod.joinpath("FireArt").glob("*.png"), *mod.joinpath("FestiveFonts").glob("*.ttf"), mod / "FestiveFonts/LICENSES.txt", *join_art, *loading_art, Path('Map/StarlightCabaret.glb'), Path('Map/QuestWing.glb'), *Path('Map').glob('QuestWing2.glb'), Path('Mod/Quest/wing.json'), Path('Mod/Quest/stationmaster.bin'), mod / 'Lang/strings.json', *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
+inputs = sorted([project, dll, sky_bundle, sky_record, bundle, bake_record, letter_bundle, letter_bundle.with_name("build.json"), *mod.joinpath("FestiveSurfaces").glob("*.png"), *mod.joinpath("FireArt").glob("*.png"), *mod.joinpath("FestiveFonts").glob("*.ttf"), mod / "FestiveFonts/LICENSES.txt", *join_art, *loading_art, Path('Map/StarlightCabaret.glb'), Path('Map/QuestWing.glb'), *Path('Map').glob('QuestWing2.glb'), Path('Mod/Quest/wing.json'), Path('Mod/Quest/stationmaster.bin'), mod / 'Lang/strings.json', *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
 inputs.extend(mod / 'Grounds' / name for name in ('terrain.json', 'crawlway.json', 'snowmask.png'))
 inputs.extend(mod / 'Places' / name for name in ('places.json','songbird.bin','winterplaces.bin','moondoor.bin'))
 inputs.append(Path('Server/data/snow_roofs.json'))
 inputs.append(Path('Server/data/library.json'))
 inputs.append(Path('Server/data/library_stairs.json'))
+inputs.append(Path('Server/data/clock_tunnel.json'))
 hashes = {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(inputs)}
 if args.build:
     record.write_text(json.dumps(hashes, indent=2) + '\n')

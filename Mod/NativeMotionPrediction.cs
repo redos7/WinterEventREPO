@@ -213,6 +213,8 @@ namespace StarlightCabaret
             // Idle material's grip stops it on the ground within the step.
             if(walk.S[8]<=0||ice){Velocity.x=walk.S[4];Velocity.z=walk.S[5];}
             else if(grounded){Velocity.x=0;Velocity.z=0;}
+            bool clock=InLibrary && LibraryGravity.InClock(Position,Velocity.y,feet) &&
+                       (!NativeCabaretClient.Active || NativeCabaretClient.Implements("clock_gravity"));
             jumpCooldown=Mathf.Max(0,jumpCooldown-Step);
             coyote=grounded&&launch?.25f:grounded?0:Mathf.Max(0,coyote-Step);
             if(jumpBuffer>0&&coyote>0&&jumpCooldown<=0&&(!Crawling||CrawlHop))
@@ -225,14 +227,15 @@ namespace StarlightCabaret
                 {
                     // A full jump at the inner bend could cross its axis.
                     if(InLibrary&&LibraryGravity.InStudy(Position))speed=Mathf.Min(speed,5.5f);
+                    if(clock)speed=Mathf.Min(speed,LibraryGravity.ClockLaunch);
                     Velocity.y=speed;coyote=0;grounded=false;groundHold=0;groundOff=.1f;
                 }
-                else if(!grounded)Velocity.y-=CustomGravity*Step/BodyMass;
+                else if(!grounded&&!clock)Velocity.y-=CustomGravity*Step/BodyMass;
                 if(live)Jumped=true;
             }
-            else if(!grounded)Velocity.y-=CustomGravity*Step/BodyMass;
+            else if(!grounded&&!clock)Velocity.y-=CustomGravity*Step/BodyMass;
             jumpBuffer=Mathf.Max(0,jumpBuffer-Step);
-            Velocity.y-=Gravity*Step;
+            Velocity.y-=(clock&&!grounded ? LibraryGravity.ClockGravity : Gravity)*Step;
             if(turn.x==0)RiderContact(walk.S[8]>0&&!ice&&grounded);
             FloorContact();
             Velocity=turn*Velocity;

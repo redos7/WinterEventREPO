@@ -9,6 +9,24 @@ namespace StarlightCabaret
     internal static class LibraryGravity
     {
         internal static Vector3 Well => CabaretPlugin.Origin + MoonDoor.Local + new Vector3(0,-6.48f,6.92f);
+        internal const float ClockGravity = 4.25f, ClockLaunch = 3.65f;
+        internal static bool TunnelEnabled => !NativeCabaretClient.Active || NativeCabaretClient.Implements("clock_tunnel");
+        internal static bool Wheel(Vector3 q) => q.z >= 16.5f && Mathf.Abs(q.x-4.5f)<=5.6f
+            && q.y>=-28 && q.y<=-16 && TunnelEnabled;
+
+        internal static bool InClock(Vector3 world, float rise, float half)
+        {
+            var q = world - Well;
+            // Entering a slow strip during a normal jump must not convert
+            // the remaining upward speed into a flight through the axle.
+            float lift = 5 - Mathf.Abs(q.y+22) - half;
+            if (rise>0 && lift+rise*rise/(2*ClockGravity)>1.85f) return false;
+            if (Wheel(q) && q.z>=34)
+                return q.y<=-22 ? q.z>=56 && q.z<=70 : q.z>=75 && q.z<=89;
+            return Mathf.Abs(q.x - 4.5f) <= 2.55f && q.y >= -27.35f && q.y <= -22.8f
+                && q.z >= 6 && q.z <= 16.8f;
+        }
+
         static bool Study(Vector3 q) => q.x>=11.4f && q.x<=16.9f && q.y>=-13 && q.y<=-6 && q.z<=-2;
         internal static bool InStudy(Vector3 world) => Study(world-Well);
 
@@ -17,6 +35,15 @@ namespace StarlightCabaret
         internal static Quaternion Frame(Vector3 world)
         {
             var q=world-Well;
+            if(Wheel(q) && q.z>=34)
+            {
+                // Two parallel runs share a single centre plane. At the fork
+                // the centre lane continues level back through the clock.
+                float below=-22-q.y;
+                if(q.z>93) return Bend(93-q.z,below);
+                if(q.z<40 && Mathf.Abs(q.x-4.5f)>2) return Bend(40-q.z,below);
+                if(below<0) return new Quaternion(1,0,0,0);
+            }
             if(Study(q) && q.z< -6.9f)
                 return Bend(-6.9f-q.z,Mathf.Max(0,-9.66f-q.y));
             if(q.y>=-46 && q.y<=-36 && (Mathf.Abs(q.x)>7.7f || Mathf.Abs(q.z)>7.9f))

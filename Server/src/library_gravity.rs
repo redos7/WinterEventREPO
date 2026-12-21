@@ -8,7 +8,12 @@ struct WalkFrame {
     // measures the rise of a jump, even if the floor is a wall or a ceiling.
     level: f32,
     study: bool,
+    clock: bool,
     bend_floor: Option<f32>,
+}
+
+fn in_hour_wheel(q: Vector) -> bool {
+    (q.x - 4.5).abs() <= 5.6 && (-28. ..=-16.).contains(&q.y) && q.z >= 16.5
 }
 
 impl WalkFrame {
@@ -17,6 +22,7 @@ impl WalkFrame {
             rotation: Rotation::IDENTITY,
             level: at.y,
             study: false,
+            clock: false,
             bend_floor: None,
         }
     }
@@ -39,6 +45,28 @@ impl WalkFrame {
         use std::f32::consts::{FRAC_PI_2, PI};
         let q = at - well;
         let mut frame = Self::upright(at);
+        frame.clock = (q.x - 4.5).abs() <= 2.55
+            && (-27.35..=-22.8).contains(&q.y)
+            && (6.0..=16.8).contains(&q.z);
+        if in_hour_wheel(q) && q.z >= 34. {
+            let below = -22. - q.y;
+            let offset = if q.z > 93. {
+                93. - q.z
+            } else if q.z < 40. && (q.x - 4.5).abs() > 2. {
+                40. - q.z
+            } else {
+                0.
+            };
+            frame.clock = if below >= 0. { (56. ..=70.).contains(&q.z) } else { (75. ..=89.).contains(&q.z) };
+            if offset != 0. {
+                frame.rotation = Rotation::from_rotation_x(offset.atan2(below));
+                frame.bend_floor = Some(well.y - 27.);
+            } else if below < 0. {
+                frame.rotation = Rotation::from_rotation_x(PI);
+            }
+            frame.level = well.y - 22. - offset.hypot(below);
+            return frame;
+        }
         frame.study = (11.4..=16.9).contains(&q.x) && (-13. ..=-6.).contains(&q.y) && q.z <= -2.;
         if frame.study && q.z < -6.9 {
             let south = -6.9 - q.z;
@@ -118,6 +146,74 @@ mod gravity_tests {
 
     fn up(room: &Room) -> Vector {
         room.physics.bodies[room.players[&1].body].rotation() * Vector::Y
+    }
+
+    #[test]
+    fn hour_wheel_runs_both_returns_without_a_warp() {
+        fn walk(room: &mut Room, direction: [f32; 2], done: impl Fn(Vector) -> bool) {
+            for _ in 0..crate::ticks(55.) {
+                let prev = at(room);
+                if done(prev) { return; }
+                tick(room, Input { direction, ..Default::default() });
+                assert!(at(room).distance(prev) < 0.18, "jump from {prev:?} to {:?}", at(room));
+            }
+            panic!("blocked at {:?}, up {:?}", at(room), up(room));
+        }
+        let mut room = arrive(Vector::new(4.5, -26.15, 14.));
+        let forward = [0., 1.];
+        for side in [-1., 1.] {
+            walk(&mut room, forward, |q| q.z > 96. && q.y >= -22.);
+            assert!(up(&room).z < -0.98);
+            walk(&mut room, forward, |q| q.z <= 44.);
+            assert!(up(&room).y < -0.99);
+            walk(&mut room, [side, 0.], |q| side * (q.x - 4.5) > 3.65);
+            walk(&mut room, forward, |q| q.z < 37. && q.y <= -22.);
+            assert!(up(&room).z > 0.98);
+            walk(&mut room, forward, |q| q.z >= 43.);
+            assert!(up(&room).y > 0.99);
+            walk(&mut room, [-side, 0.], |q| side * (q.x - 4.5) < 0.15);
+        }
+        walk(&mut room, [0., -1.], |q| q.z <= 13.);
+        assert!(room.players[&1].grounded);
+    }
+
+    #[test]
+    fn jumps_crossing_a_slow_strip_land_on_the_same_run() {
+        for (y, z, side) in [(-26.15, 55.94, 1.), (-17.85, 89.06, -1.)] {
+            let mut room = arrive(Vector::new(4.5, y, z));
+            let mut height = 0f32;
+            for i in 0..crate::ticks(2.5) {
+                tick(&mut room, Input { jump: i == 0, direction: [0., 1.], ..Default::default() });
+                height = height.max((at(&room).y - y)*side);
+            }
+            assert!((1.3..1.9).contains(&height), "height {height}");
+            assert!(room.players[&1].grounded && (at(&room).y-y).abs()<0.02);
+            assert!((at(&room).z-z)*side>4.);
+        }
+    }
+
+    #[test]
+    fn clock_gallery_stretches_a_jump_without_raising_the_ceiling() {
+        for (z, clock) in [(14.1, true), (5.2, false), (63., true), (80., false)] {
+            let mut room = arrive(Vector::new(4.5, -26.15, z));
+            assert!(room.players[&1].grounded);
+            let start = at(&room).y;
+            let mut peak = start;
+            let mut flight = 0;
+            for i in 0..crate::ticks(2.1) {
+                tick(&mut room, Input { jump: i == 0, ..Default::default() });
+                peak = peak.max(at(&room).y);
+                if room.players[&1].grounded { break; }
+                flight += 1;
+            }
+            let height = peak - start;
+            assert!((1.3..1.8).contains(&height), "{z}: {height}m");
+            assert_eq!(flight > crate::ticks(1.4), clock, "{z}: {flight} ticks");
+            // The foot probe finds the floor slightly before contact.
+            for _ in 0..12 { tick(&mut room, Input::default()); }
+            assert!(room.players[&1].grounded && (at(&room).y - start).abs() < 0.03,
+                "z={z} start={start} end={:?}", at(&room));
+        }
     }
 
     #[test]
@@ -315,12 +411,15 @@ mod gravity_tests {
                 1.47,
             ),
             (Vector::new(0., -38.224, -13.4), Vector::NEG_Y, 1.47),
+            (Vector::new(4.5, -22., 97.15), Vector::NEG_Z, 1.47),
+            (Vector::new(0.7, -22., 35.85), Vector::Z, 1.47),
+            (Vector::new(4.5, -17.85, 82.), Vector::NEG_Y, 1.53),
         ] {
             let mut room = arrive(centre);
             let start = at(&room);
             assert!(up(&room).distance(orientation) < 0.01);
             let mut high = 0f32;
-            for i in 0..55 {
+            for i in 0..crate::ticks(2.1) {
                 tick(
                     &mut room,
                     Input {
@@ -332,7 +431,7 @@ mod gravity_tests {
                 high = high.max(height);
                 if i == 0 {
                     assert!(!room.players[&1].grounded);
-                    assert!(height > 0.1);
+                    assert!(height > 0.06);
                 }
             }
             assert!((high - apex).abs() < 0.09);

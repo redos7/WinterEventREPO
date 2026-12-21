@@ -10,7 +10,8 @@ namespace StarlightCabaret
     {
         const float ArchiveFloor = -6.48f;
         const float WellZ = 6.92f, AbyssDepth = 45f;
-        GameObject stairFloor;
+        GameObject stairFloor, wheelFloor;
+        BoxCollider clockStop;
         BoxCollider snowFloor;
         MeshCollider bank;
         MeshFilter drift;
@@ -21,7 +22,15 @@ namespace StarlightCabaret
         {
             var p = local - MoonDoor.Local;
             return UnderLibraryRoof && p.y > ArchiveFloor - AbyssDepth - 2 && p.y < 0 &&
-                Mathf.Abs(p.x) < 18 && p.z-WellZ < 18 && p.z-WellZ > -19.5f;
+                Mathf.Abs(p.x) < 18 && p.z-WellZ > -19.5f && (p.z-WellZ < 18 ||
+                    (p.z-WellZ < 99 && LibraryGravity.Wheel(p-new Vector3(0,ArchiveFloor,WellZ))));
+        }
+
+        static float[][] Plates(string id)
+        {
+            using var stream = typeof(Places).Assembly.GetManifestResourceStream("MoonDoor."+id);
+            using var file = new StreamReader(stream);
+            return JsonConvert.DeserializeObject<float[][]>(file.ReadToEnd());
         }
 
         void BuildStairs()
@@ -29,16 +38,22 @@ namespace StarlightCabaret
             stairFloor = new GameObject("Archive footing");
             stairFloor.SetActive(false);
             stairFloor.transform.SetParent(doorFrame, false);
-            using var stream = typeof(Places).Assembly.GetManifestResourceStream("MoonDoor.stairs");
-            using var file = new StreamReader(stream);
-            foreach (var row in JsonConvert.DeserializeObject<float[][]>(file.ReadToEnd()))
+            wheelFloor = new GameObject("Hour wheel footing");
+            wheelFloor.SetActive(false);
+            wheelFloor.transform.SetParent(stairFloor.transform,false);
+            wheelFloor.transform.localPosition = new Vector3(0,ArchiveFloor,WellZ);
+            foreach (var row in Plates("stairs")) Add(row,stairFloor.transform);
+            foreach (var row in Plates("wheel")) Add(row,wheelFloor.transform);
+
+            void Add(float[] row, Transform parent)
             {
                 var part = new GameObject("Archive stair and gallery");
-                part.transform.SetParent(stairFloor.transform, false);
+                part.transform.SetParent(parent, false);
                 part.transform.localPosition = new Vector3(row[0], row[1], row[2]);
                 part.transform.localRotation = Quaternion.Euler(row[7], row[6], 0);
                 var box = part.AddComponent<BoxCollider>();
                 box.size = new Vector3(row[3], row[4], row[5]);
+                if (row[0]==4.5f && row[1]==-32.32f && row[2]==23.42f) clockStop = box;
                 if (row[4] <= .35f) CabaretGround.Mark(box, transform, global::Materials.Type.Wood);
             }
             snowLid = GetComponent<Grounds>()?.LibrarySnow;
@@ -98,7 +113,13 @@ namespace StarlightCabaret
 
         void SetStairFloor(bool inside)
         {
-            if (!stairFloor || stairFloor.activeSelf == inside) return;
+            if (!stairFloor) return;
+            if (inside && wheelFloor.activeSelf != LibraryGravity.TunnelEnabled)
+            {
+                wheelFloor.SetActive(LibraryGravity.TunnelEnabled);
+                clockStop.enabled = !wheelFloor.activeSelf;
+            }
+            if (stairFloor.activeSelf == inside) return;
             stairFloor.SetActive(inside);
             if (snowFloor) snowFloor.enabled = !inside;
             if (cutBank && bank) bank.sharedMesh = inside ? cutBank : fullBank;

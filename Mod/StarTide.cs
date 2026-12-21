@@ -198,7 +198,7 @@ namespace StarlightCabaret
             }
             float t = Time.time - revealStarted;
             PoseVault(t);
-            if (eye.y < -1) DrawAbyss(t);
+            if (eye.y < -1) DrawAbyss(cam, t, eye - new Vector3(0, ArchiveFloor, WellZ));
             if (eye.y < ArchiveFloor) return;
             lowerGallery.localRotation = Quaternion.Euler(0, 3.2f * t, 0);
             upperGallery.localRotation = Quaternion.Euler(0, 15 - 2.4f * t, 180);

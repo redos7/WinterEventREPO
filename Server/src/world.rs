@@ -753,6 +753,8 @@ pub(crate) const BODY_MASS: f32 = 2.;
 pub(crate) const GATE_SHUT: [f32; 3] = [0., 1.39, -35.49];
 pub(crate) const GATE_HALF: [f32; 3] = [1.38, 1.39, 0.355];
 const GRAVITY: f32 = 9.81;
+const CLOCK_GRAVITY: f32 = 4.25;
+const CLOCK_LAUNCH: f32 = 3.65;
 const CUSTOM_GRAVITY: f32 = 30.;
 const AIR_GRAVITY: f32 = GRAVITY + CUSTOM_GRAVITY / BODY_MASS;
 /// The stock player's body (the PlayerController's Collision): a capsule 1.7 m tall of radius 0.2, standing on its
@@ -2244,6 +2246,12 @@ impl Room {
             let keys = [direction[0] * cos - direction[1] * sin, direction[0] * sin + direction[1] * cos];
             let keys = if self.quest.party.boost(*actor) { keys.map(|v| v * 1.08) } else { keys };
             let velocity = frame.local(self.physics.bodies[p.body].linvel());
+            // Preserve a normal jump's ascent across a slow strip boundary
+            // if changing gravity now would carry it through the axle.
+            let clock = frame.clock && (velocity.y <= 0. || self.library_door.is_some_and(|door| {
+                let lift = frame.level - p.half() - (well_origin(door).y - 27.);
+                lift + velocity.y * velocity.y / (2. * CLOCK_GRAVITY) <= 1.85
+            }));
             let at = self.physics.bodies[p.body].translation();
             let ice = p.grounded && self.map.icy(at.x, at.y - p.half(), at.z);
             // On the express the legs go over its floor (the stock PlayerController's platformVelocity): what they
@@ -2293,7 +2301,7 @@ impl Room {
                 } else {
                     let speed = rise + (JUMP_IMPULSE - rise) / BODY_MASS;
                     // A full hop would reach the axis of the smaller bend.
-                    if frame.study { speed.min(5.5) } else { speed }
+                    if frame.study { speed.min(5.5) } else if clock { speed.min(CLOCK_LAUNCH) } else { speed }
                 };
                 p.jump_buffer = 0.;
                 p.jump_cooldown = if p.crawling { 0.3 } else { 0.1 };
@@ -2306,15 +2314,20 @@ impl Room {
                     // Whatever a jump is taken from is footing (the top of a rail is under the
                     // feet for one step only, too briefly for the probe after the solver to see it).
                     p.footing = Some((frame.level - p.half(), p.warp));
-                } else if !p.grounded {
+                } else if !p.grounded && !clock {
                     impulse.y = -CUSTOM_GRAVITY * crate::physics::STEP;
                 }
-            } else if !p.grounded {
+            } else if !p.grounded && !clock {
                 impulse.y = -CUSTOM_GRAVITY * crate::physics::STEP;
             }
             let _ = jump;
             p.jump_buffer = (p.jump_buffer - dt).max(0.);
             p.gravity = if p.grounded { GRAVITY } else { AIR_GRAVITY };
+            if clock && !p.grounded {
+                // PhysX still applies world gravity to every dynamic body.
+                impulse.y += (GRAVITY - CLOCK_GRAVITY) * BODY_MASS * crate::physics::STEP;
+                p.gravity = CLOCK_GRAVITY;
+            }
             if frame.rotation != Rotation::IDENTITY {
                 impulse = frame.rotation * impulse + frame.gravity_impulse(GRAVITY);
             }
@@ -2563,7 +2576,8 @@ impl Room {
                 let local = pos - centre;
                 let south = if (-46. ..=-36.).contains(&local.y) && local.x.abs() < 1.45 { 19.5 } else { ABYSS_LIMIT };
                 pos.x = pos.x.clamp(centre.x - ABYSS_LIMIT, centre.x + ABYSS_LIMIT);
-                pos.z = pos.z.clamp(centre.z - south, centre.z + ABYSS_LIMIT);
+                let north = if in_hour_wheel(local) { 99. } else { ABYSS_LIMIT };
+                pos.z = pos.z.clamp(centre.z - south, centre.z + north);
             } else {
                 let bounds = wing.map_or(self.map.bounds, |(quest, _)| quest.bounds);
                 pos.x = pos.x.clamp(origin[0] + bounds[0] + 0.3, origin[0] + bounds[2] - 0.3);
@@ -2693,6 +2707,9 @@ impl Room {
             row
         }).collect();
         let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"hall_music":self.hall_music_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","train_ticket","ice","outdoor_seats","third_chairs","stall","festive","festive_props","festive_petards","stall_gifts","gift_slots","snow","snow_shatter","snow_impact","throw","throw_aim","colors","screen","tick_input","deck","crawl","ping","packet_loss","kick","hall_lights_dj","hall_scenes_more","ledger"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
+        if self.library_door.is_some() {
+            state["implemented"].as_array_mut().unwrap().extend([json!("clock_gravity"), json!("clock_tunnel")]);
+        }
         state["players"] = Value::Array(players);
         if let Some(archive) = self.photos.snapshot() {
             state["photo_archive"] = archive;

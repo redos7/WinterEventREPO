@@ -56,6 +56,37 @@ namespace StarlightCabaret
                         uv[i]=new Vector2(file.ReadSingle(),file.ReadSingle());
                         indices[i]=i;
                     }
+                    // Separate the dial, stop rail and the hanging tracery
+                    // crossing the new bridge from the baked triangle soup.
+                    if (name=="paradox" || name=="flights" || name=="abyss")
+                    {
+                        var rest=new List<int>(size);
+                        var moving=new List<int>();
+                        for(int i=0;i<size;i+=3)
+                        {
+                            var v=(p[i]+p[i+1]+p[i+2])/3;
+                            bool cut=name=="paradox" ? v.z>16.7f || (v.z>16.3f && Mathf.Abs(v.x-4.5f)<.4f)
+                                : name=="flights" ? v.z>16.41f && v.y>-27 && v.y< -25 && Mathf.Abs(v.x-4.5f)<2.48f
+                                : v.z>17.65f && v.y> -29 && v.y< -22.3f && Mathf.Abs(v.x-4.5f)<4;
+                            var list=cut ? moving : rest;
+                            list.Add(i); list.Add(i+1); list.Add(i+2);
+                        }
+                        var extra=new Mesh { name=name+" clockwork", indexFormat=mesh.indexFormat };
+                        owned.Add(extra);
+                        var points=new Vector3[moving.Count];
+                        var coords=new Vector2[moving.Count];
+                        for(int i=0;i<moving.Count;i++)
+                        {
+                            points[i]=p[moving[i]];
+                            coords[i]=uv[moving[i]];
+                            moving[i]=i;
+                        }
+                        extra.vertices=points; extra.uv=coords; extra.SetTriangles(moving,0);
+                        if (!unlit) extra.RecalculateNormals();
+                        extra.UploadMeshData(true);
+                        packedPieces.Add(name+"Gate",(extra,paint));
+                        indices=rest.ToArray();
+                    }
                     mesh.vertices=p;mesh.uv=uv;mesh.triangles=indices;
                     if (!unlit) mesh.RecalculateNormals();
                     if (!swimming) mesh.UploadMeshData(true);

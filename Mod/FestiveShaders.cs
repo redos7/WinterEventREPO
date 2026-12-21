@@ -21,10 +21,15 @@ namespace StarlightCabaret
         {
             if (Application.platform!=RuntimePlatform.WindowsPlayer || GraphicsSettings.currentRenderPipeline ||
                 SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Direct3D11) return;
+            LoadBundle("CabaretShaders.festive");
+            LoadBundle("CabaretShaders.librarySky");
+        }
+        static void LoadBundle(string resource)
+        {
             AssetBundle bundle=null;
             try
             {
-                using var stream=typeof(FestiveShaders).Assembly.GetManifestResourceStream("CabaretShaders.festive");
+                using var stream=typeof(FestiveShaders).Assembly.GetManifestResourceStream(resource);
                 if (stream==null) return;
                 using var copy=new MemoryStream();stream.CopyTo(copy);
                 bundle=AssetBundle.LoadFromMemory(copy.ToArray());

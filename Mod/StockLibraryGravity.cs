@@ -13,7 +13,7 @@ namespace StarlightCabaret
             internal Rigidbody Body;
             internal Quaternion Frame;
             internal Vector3 Before;
-            internal bool ShortJump;
+            internal bool ShortJump, Clock;
         }
 
         static Rigidbody banked;
@@ -57,8 +57,9 @@ namespace StarlightCabaret
             if (banked) Release();
             var frame = LibraryGravity.Frame(body.position);
             bool shortJump = jump && LibraryGravity.InStudy(body.position);
-            if (frame.x == 0 && !shortJump) return default;
-            var state = new Step { Body = body, Frame = frame, ShortJump = shortJump,
+            bool clock = LibraryGravity.InClock(body.position,Vector3.Dot(body.linearVelocity,frame*Vector3.up),0);
+            if (frame.x == 0 && !shortJump && !clock) return default;
+            var state = new Step { Body = body, Frame = frame, ShortJump = shortJump, Clock = clock,
                                    Before = body.GetAccumulatedForce() };
 
             // The stock controller works in an upright frame. Keep its own
@@ -86,6 +87,11 @@ namespace StarlightCabaret
                 local.y = Mathf.Min(local.y, limit);
             }
             if (body.useGravity) local += Physics.gravity * body.mass;
+            if (__state.Clock)
+            {
+                float limit = (LibraryGravity.ClockLaunch - body.linearVelocity.y) * body.mass / Time.fixedDeltaTime;
+                local.y = Mathf.Clamp(stock.y, 0, Mathf.Max(0, limit)) - LibraryGravity.ClockGravity * body.mass;
+            }
             var world = frame * local - stock;
             if (body.useGravity) world -= Physics.gravity * body.mass;
             body.AddForce(world, ForceMode.Force);
