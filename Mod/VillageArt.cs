@@ -87,6 +87,23 @@ namespace StarlightCabaret
                         packedPieces.Add(name+"Gate",(extra,paint));
                         indices=rest.ToArray();
                     }
+                    if (name=="abyssSky")
+                    {
+                        // Keep the original vault within the old clock lens's
+                        // 52 m far plane. Only the walkable cavern needs extra depth.
+                        var lens=new Mesh { name="Clock sky", vertices=p, uv=uv, triangles=indices };
+                        owned.Add(lens);
+                        if (!unlit) lens.RecalculateNormals();
+                        lens.UploadMeshData(true);
+                        packedPieces.Add("clockSky",(lens,paint));
+
+                        // moon_abyss.vault shares the 29 m perimeter between
+                        // its ceiling, wall and base. Leave the 1.406 m opening
+                        // concentric with the spiral and extend only the far wall.
+                        for (int i=0;i<p.Length;i++)
+                            if (p[i].z>0 && p[i].x*p[i].x+p[i].z*p[i].z>28*28)
+                                p[i].z*=4;
+                    }
                     mesh.vertices=p;mesh.uv=uv;mesh.triangles=indices;
                     if (!unlit) mesh.RecalculateNormals();
                     if (!swimming) mesh.UploadMeshData(true);
