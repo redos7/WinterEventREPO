@@ -11,6 +11,27 @@ pub(crate) fn on_rug(pos: Vector) -> bool {
     p.x.abs() <= 1.58 && (0.1..=2.35).contains(&p.y) && (-1.06..=0.85).contains(&p.z)
 }
 
+/// Anyone the booth's lens can see: the whole room between its side walls,
+/// from the back wall to the near plane, not only the embroidered rug. Body
+/// centres, as for `on_rug`; Mod/PhotoBooth.cs `Inside` is the client's twin.
+pub(crate) fn in_frame(pos: Vector) -> bool {
+    let p = pos - CENTRE;
+    p.x.abs() <= 1.94 && (-0.45..=2.78).contains(&p.y) && (-1.35..=1.39).contains(&p.z)
+}
+
+/// The portrait lens (Mod/PhotoBooth.cs Bind): orthographic, half-height
+/// 1.334 m over 600 px, at (0, 1.405, 2.04) from the booth, turned to look
+/// along -Z and pitched 5 degrees down. Returns print pixels, y from the top.
+pub(crate) fn project(pos: Vector) -> [f32; 2] {
+    const SCALE: f32 = 600. / 1.334;
+    let p = pos - CENTRE - Vector::new(0., 1.405, 2.04);
+    let (sin, cos) = 5f32.to_radians().sin_cos();
+    [
+        800. - p.x * SCALE,
+        600. - (p.y * cos - p.z * sin) * SCALE,
+    ]
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct PhotoBooth(Option<u64>);
 

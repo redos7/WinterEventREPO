@@ -40,38 +40,75 @@ pub(super) struct Exposure {
 struct Guest {
     actor: i32,
     name: String,
-    head: [i32; 2],
+    /// Body centre relative to the map origin, as `photobooth::on_rug` takes it.
+    pos: super::Vector,
+    pose: Pose,
     left: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Pose {
+    Standing,
+    Crouched,
+    Tumbling,
+}
+
+/// Hint [0,0,0]: the client listed every guest it can see in the print, and
+/// a guest without a hint of their own is not in the picture. Photon actors
+/// start at 1, and older worlds ignore a hint for an unknown actor.
+const ROSTER: [i32; 3] = [0, 0, 0];
+
 impl Guest {
-    fn new(actor: i32, name: &str, x: f32, crouched: bool) -> Self {
-        // Match the booth's orthographic lens, looking towards -Z. The
-        // server knows the pose but only the client sees hat and hair meshes.
-        let px = 800. - (x - photobooth::CENTRE.x) * (600. / 1.334);
+    fn new(actor: i32, name: &str, pos: super::Vector, pose: Pose) -> Self {
         Self {
             actor,
             name: display_name(name),
-            head: [
-                px.round().clamp(0., 1599.) as i32,
-                if crouched { 560 } else { 280 },
-            ],
+            pos,
+            pose,
             left: false,
         }
     }
 
+    /// The stock body stands 0.85 m over its feet (0.5 m crouched); a bare
+    /// robot's crown is 1.7 m up standing, ~1.2 m crouched (stand, 2.34.24). The
+    /// server knows the pose but not the costume, so it assumes a bare
+    /// head; the far edge of the head projects highest under the pitch.
+    fn estimate(&self) -> [i32; 2] {
+        let top = match self.pose {
+            Pose::Standing => 0.85,
+            Pose::Crouched => 0.7,
+            Pose::Tumbling => 0.5,
+        };
+        let [x, y] = photobooth::project(self.pos + super::Vector::new(0., top, -0.12));
+        [
+            x.round().clamp(0., 1599.) as i32,
+            y.round().clamp(0., 1199.) as i32,
+        ]
+    }
+
+    // The client projects the drawn costume (hats, hair, crouches) through
+    // the same lens. Take that point when it plausibly belongs to this body:
+    // inside the picture, within a broad arm's reach left or right of it and
+    // above its feet. A client draws others slightly behind their bodies.
     fn position(&self, hints: &[[i32; 3]]) -> [i32; 2] {
         let mut found = hints.iter().filter(|h| h[0] == self.actor);
         if let Some(&[_, x, y]) = found.next()
             && found.next().is_none()
             && (0..1600).contains(&x)
             && (0..1200).contains(&y)
-            && x.abs_diff(self.head[0]) <= 180
-            && y.abs_diff(self.head[1]) <= 300
         {
-            return [x, y];
+            let feet = self.pos
+                - super::Vector::Y
+                    * match self.pose {
+                        Pose::Standing => 0.85,
+                        _ => 0.5,
+                    };
+            let [px, ground] = photobooth::project(feet);
+            if (x as f32 - px).abs() <= 360. && (y as f32) <= ground + 40. {
+                return [x, y];
+            }
         }
-        self.head
+        self.estimate()
     }
 }
 
@@ -81,9 +118,11 @@ impl Exposure {
             .iter()
             .filter_map(|h| <[i32; 3]>::deserialize(h).ok())
             .collect();
+        let roster = hints.contains(&ROSTER);
         let (names, heads) = self
             .guests
             .iter()
+            .filter(|g| !roster || hints.iter().any(|h| h[0] == g.actor))
             .map(|g| (g.name.clone(), g.position(&hints)))
             .unzip();
         Arc::new(Caption {
@@ -271,12 +310,18 @@ fn display_name(name: &str) -> String {
 
 impl Room {
     pub(super) fn portrait_position(&self, p: &super::Player) -> Option<super::Vector> {
+        self.in_portrait(p).filter(|&pos| photobooth::on_rug(pos))
+    }
+
+    // Everyone the lens sees, wherever they stand in the booth: the rug
+    // only decides who may press the shutter and save.
+    fn in_portrait(&self, p: &super::Player) -> Option<super::Vector> {
         if p.removed || p.role.hidden || p.role.flying || p.wing.is_some() {
             return None;
         }
         let pos = self.physics.bodies[p.body].translation()
             - super::Vector::from_array(self.map.origin);
-        photobooth::on_rug(pos).then_some(pos)
+        photobooth::in_frame(pos).then_some(pos)
     }
 
     // Sample after physics on the shutter tick, not when a save request
@@ -287,8 +332,15 @@ impl Room {
         }
         let mut guests = Vec::new();
         for (&id, p) in &self.players {
-            if let Some(pos) = self.portrait_position(p) {
-                guests.push((pos.x, Guest::new(id, &p.name, pos.x, p.crouched)));
+            if let Some(pos) = self.in_portrait(p) {
+                let pose = if p.tumble.is_some() {
+                    Pose::Tumbling
+                } else if p.crouched {
+                    Pose::Crouched
+                } else {
+                    Pose::Standing
+                };
+                guests.push((pos.x, Guest::new(id, &p.name, pos, pose)));
             }
         }
         guests.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -729,21 +781,25 @@ mod tests {
         let exposure = Exposure {
             stamp: 1,
             guests: vec![
-                Guest::new(5, "standing", CENTRE.x + 1., false),
-                Guest::new(2, "crouching", CENTRE.x - 1., true),
+                Guest::new(5, "standing", CENTRE + Vector::new(1., 0.85, 0.), Pose::Standing),
+                Guest::new(2, "crouching", CENTRE + Vector::new(-1., 0.5, 0.), Pose::Crouched),
             ],
             taken_at: 1,
         };
         let mut value = json!({"part":0,"parts":2,"data":"AAAA",
-            "heads":[[2,1212,501],[9,330,210],[5,396,270]]});
+            "heads":[[2,1212,701],[9,330,210],[5,396,270]]});
         let caption = |v: &Value| exposure.caption(Packet::parse(v).unwrap().heads);
         let saved = caption(&value);
         assert_eq!(saved.names, ["standing", "crouching"]);
-        assert_eq!(saved.heads, [[396, 270], [1212, 501]]);
-        let fallback = [[350, 280], [1250, 560]];
+        assert_eq!(saved.heads, [[396, 270], [1212, 701]]);
+        let fallback = [exposure.guests[0].estimate(), exposure.guests[1].estimate()];
+        // Bodies project to x 350 and 1250 with feet near y 1145. A bare head
+        // sits well above the feet; a crouch puts it lower.
+        assert!((330..370).contains(&fallback[0][0]) && (1230..1270).contains(&fallback[1][0]));
+        assert!(fallback[0][1] < fallback[1][1] && fallback[1][1] < 1000, "{fallback:?}");
         for invalid in [
-            json!([[2, 1250, 20], [5, 599, 211]]),
-            json!([[2, 1250, -1], [5, 350, 1199]]),
+            json!([[2, 1250, 1199], [5, 799, 211]]),
+            json!([[2, 1250, -1], [5, 350, 1200]]),
             json!([[2, 1212, 501], [2, 1180, 502], [5, 342, 210, "forged"]]),
             json!([[2, 1212, 600.0], [5, "350", 242]]),
             json!([[2, -2147483648, 440], [5, 350, 2147483647]]),
@@ -753,6 +809,15 @@ mod tests {
             value["heads"] = invalid;
             assert_eq!(caption(&value).heads, fallback);
         }
+        // A tall hat or a costume far above the stock head is believed.
+        value["heads"] = json!([[5, 352, 3], [2, 1290, 980]]);
+        assert_eq!(caption(&value).heads, [[352, 3], [1290, 980]]);
+        // With the roster mark, a guest the client did not see is not named.
+        value["heads"] = json!([[0, 0, 0], [2, 1212, 701]]);
+        let seen = caption(&value);
+        assert_eq!((seen.names.as_slice(), seen.heads.as_slice()), (&["crouching".to_owned()][..], &[[1212, 701]][..]));
+        value["heads"] = json!([[0, 0, 0], [2, 1212, 701], [5, 1500, 100]]);
+        assert_eq!(caption(&value).heads, [fallback[0], [1212, 701]]);
         value["part"] = json!(1);
         assert!(Packet::parse(&value).is_none());
         value.as_object_mut().unwrap().remove("heads");
@@ -760,6 +825,30 @@ mod tests {
         value["part"] = json!(0);
         value["names"] = json!(["forged"]);
         assert!(Packet::parse(&value).is_none());
+    }
+
+    #[test]
+    fn the_lens_sees_the_whole_booth_and_projects_like_the_client() {
+        // Lens centre and frame corners (Mod/PhotoBooth.cs: 1.334 m half-height).
+        let at = |x: f32, y: f32, z: f32| photobooth::project(CENTRE + Vector::new(x, y, z));
+        let (sin, cos) = 5f32.to_radians().sin_cos();
+        let [x, y] = at(0., 1.405 - sin, 2.04 - cos);
+        assert!((x - 800.).abs() < 0.01 && (y - 600.).abs() < 0.01, "{x} {y}");
+        assert!((at(-1.778, 1.405 - sin + 1.334 * cos, 2.04 - cos - 1.334 * sin)[0] - 1600.).abs() < 1.);
+        assert!(at(-1.778, 1.405 - sin + 1.334 * cos, 2.04 - cos - 1.334 * sin)[1].abs() < 1.);
+        // Farther from the lens projects higher under the downward pitch.
+        assert!(at(0., 1., -1.)[1] < at(0., 1., 1.)[1]);
+        for (pos, seen) in [
+            (Vector::new(1.8, 0.85, 0.), true),
+            (Vector::new(0., 0.85, 1.2), true),
+            (Vector::new(-1.7, 0.5, -1.3), true),
+            (Vector::new(2.1, 0.85, 0.), false),
+            (Vector::new(0., 0.85, 1.6), false),
+            (Vector::new(0., 0.85, -1.6), false),
+        ] {
+            assert_eq!(photobooth::in_frame(CENTRE + pos), seen, "{pos:?}");
+            assert!(!photobooth::on_rug(CENTRE + pos) || seen);
+        }
     }
 
     #[test]
@@ -773,7 +862,7 @@ mod tests {
             Some(Exposure {
                 stamp,
                 guests: (1..=15)
-                    .map(|id| Guest::new(id, "guest", CENTRE.x, false))
+                    .map(|id| Guest::new(id, "guest", CENTRE + Vector::Y * 0.85, Pose::Standing))
                     .collect(),
                 taken_at: 1,
             })

@@ -2,6 +2,10 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.27 · Ники на фото над головой
+
+В фотобудке у каждого гостя на снимке есть ник, прямо над макушкой или шляпой, и только над тем, что видно в кадре. Таблички не налезают друг на друга. Снимок в игре, альбом и сайт подписаны одинаково. Обновите мод и сервер.
+
 ## 2.34.26 · Ведущий даёт монеты
 
 На пульте ведущего, страница «Люди»: выберите игрока — кнопки +1, +5, +10, своё число и «Дать», а −1 и −5 забирают монеты (не ниже нуля). «всем в зале» — те же кнопки для всех, кроме ведущего (с подтверждением, до 10 каждому). Сервер проверяет роль и ограничения (до 100 за нажатие, не больше 12 нажатий за 10 секунд). Каждое изменение видно в «Истории очков» и «Моих очках» с именем ведущего; игрок видит «Ведущий подарил вам 5 монет», кошелёк обновляется. Нужен обновлённый сервер.
