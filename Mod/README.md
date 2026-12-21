@@ -2,6 +2,14 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.24 · Взгляд как в игре
+
+Взгляд других игроков вверх и вниз показывается ровно как в R.E.P.O. без мода: те же углы головы, корпуса и наклона и то же сглаживание; голова, повёрнутая к предмету в руках или к говорящему, наклоняется к нему, как в игре. С обновлённым сервером наклон приходит с каждым кадром движения (около 20 раз в секунду, без лишнего трафика), и голова следует плавно.
+
+### English
+
+Other players' vertical look is shown exactly as in stock R.E.P.O.: the same head, upper body and lean angles and the same easing; a head turned toward a held object or a speaker tilts toward it as in the game. With the updated server the pitch comes with every motion frame (about 20 a second, no extra traffic), so heads follow smoothly.
+
 ## 2.34.23 · Взгляд вверх и вниз
 
 Головы и глаза других игроков следят за тем, куда игрок смотрит вверх или вниз, а когда он смотрит прямо, смотрят прямо. Раньше голова могла до двадцати секунд оставаться опущенной. Обновите мод и сервер.

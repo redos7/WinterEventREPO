@@ -992,9 +992,18 @@ namespace StarlightCabaret
         // that packs pitch into the motion frame is newer still; with neither, a guest looks level, not stale.
         internal static float LookOf(JObject row)
         {
-            if (Active && Instance.motionHasPitch) return (float?)row["pitch"] ?? 0;
+            // (2.34.24) An adapter that packs pitch into the motion frame gives it at motion rate in 6-degree steps; the
+            // world's "look" (once a second) is finer. The finer one is believed while the two agree within a step, so a
+            // head at rest sits where the stock game would put it, and a moving one follows the motion frames.
             var look = row["look"];
-            return look != null && (look.Type == JTokenType.Integer || look.Type == JTokenType.Float) ? (float)look : 0;
+            bool known = look != null && (look.Type == JTokenType.Integer || look.Type == JTokenType.Float);
+            float fine = known ? (float)look : 0;
+            if (Active && Instance.motionHasPitch)
+            {
+                float fast = (float?)row["pitch"] ?? 0;
+                return known && Mathf.Abs(fine - fast) <= 3.01f ? fine : fast;
+            }
+            return fine;
         }
 
         internal static bool TrySpin(JArray spin, out Quaternion rotation)
@@ -1353,7 +1362,7 @@ namespace StarlightCabaret
         NativeGuestGrabber grabber;
         NativeAttention attention;
         int actor,prop=-1;
-        float viewYaw,viewPitch;
+        float viewYaw,viewPitch,shownPitch;bool pitchShown;
         Vector3 pace;
         bool lowPose,flying;
         // (2.30) Seated on a chair, a bench or a log: the stock crouch the seated were drawn in hung 0.36 m over the seat (the
@@ -1497,8 +1506,10 @@ namespace StarlightCabaret
             MoveRoot(dt);
             if(actor<=0)return; // Static portraits have no player or attention targets.
             bool held=TryGrip(out var grip);
-            pose.Apply(actor,viewYaw,viewPitch,pace,lowPose,crawl,fallen,held,grip,attention,Time.unscaledTime<stillUntil?0:dt);
-            grabber.Draw(held?prop:-1,grip,Head,LibraryGravity.Frame(transform.position)*Quaternion.Euler(viewPitch,viewYaw,0)*Vector3.forward,Time.frameCount-festiveGripFrame<=1,dt,VisualScale);
+            // (2.34.24) The stock remote camera (PlayerLocalCamera.Update): eased toward each sample at 20 a second.
+            if(!pitchShown){shownPitch=viewPitch;pitchShown=true;}else shownPitch=Mathf.Lerp(shownPitch,viewPitch,Mathf.Clamp01(20*dt));
+            pose.Apply(actor,viewYaw,shownPitch,pace,lowPose,crawl,fallen,held,grip,attention,Time.unscaledTime<stillUntil?0:dt);
+            grabber.Draw(held?prop:-1,grip,Head,LibraryGravity.Frame(transform.position)*Quaternion.Euler(shownPitch,viewYaw,0)*Vector3.forward,Time.frameCount-festiveGripFrame<=1,dt,VisualScale);
         }
         void MoveRoot(float dt)
         {

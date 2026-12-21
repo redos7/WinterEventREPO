@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.24
+
+- Where other players look up or down is now shown exactly as in the stock game: the same head, upper body and lean angles, the same easing (the stock remote camera's 20 per second, then the avatar's own spring), and a head turned toward a held object or a speaker adds that tilt as the stock look-at does. With the updated server the pitch arrives with every motion frame (about 20 a second, no extra traffic), so heads follow smoothly instead of catching up once a second. Update the mod; the server is updated separately.
+- Взгляд других игроков вверх и вниз теперь показывается ровно как в игре без мода: те же углы головы, корпуса и наклона, то же сглаживание (20 раз в секунду, как у удалённой камеры в игре, затем пружина самого аватара), а голова, повёрнутая к предмету в руках или к говорящему, наклоняется к нему, как в игре. С обновлённым сервером наклон приходит с каждым кадром движения (около 20 раз в секунду, без лишнего трафика), и голова следует плавно, а не догоняет раз в секунду. Обновите мод; сервер обновляется отдельно.
+
 ## 2.34.23
 
 - Other players' heads and eyes follow where they really look, up or down, and look level when they look level. Before this fix a head could stay tilted down for up to twenty seconds after its player looked down. Update both the client and native server.
