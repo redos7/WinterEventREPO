@@ -1,4 +1,1228 @@
-  "ru": "ÑˆÑƒĞ¼Ğ¸Ñ‚ Ğ² Ğ¼Ğ¸ĞºÑ€Ğ¾Ñ„Ğ¾Ğ½",
+ĞºĞ¸",
+   "en": "remove the singer without a rating"
+  },
+  "karaoke.f5793299": {
+   "ru": "ĞĞĞ¢Ğ« Ğ”Ğ›Ğ¯: ",
+   "en": "NOTES FOR: "
+  },
+  "karaoke.f5aa0812": {
+   "ru": "ĞĞ° ÑÑ†ĞµĞ½Ñƒ",
+   "en": "Call singer"
+  },
+  "karaoke.f6cb28ed": {
+   "ru": "ĞšĞ°Ñ€Ğ°Ğ¾ĞºĞµ: Ğ·Ğ°Ğ» Ñ‚Ğ¸ÑˆĞµ, Ğ³Ğ¾Ğ»Ğ¾ÑĞ° {0}%",
+   "en": "Karaoke: the hall is quieter, voices at {0}%"
+  },
+  "karaoke.f82a8219": {
+   "ru": "ĞĞµÑ‚",
+   "en": "No"
+  },
+  "karaoke.f909c7e1": {
+   "ru": "Ğ—Ğ°Ğ³Ñ€ÑƒĞ·Ğ¸Ñ‚ÑŒ",
+   "en": "Upload"
+  },
+  "karaoke.fb745e79": {
+   "ru": "Ğ±ĞµĞ· Ğ½Ğ¾Ñ‚",
+   "en": "no notes"
+  },
+  "karaoke.fd799117": {
+   "ru": "Ğ·Ğ°Ğ²ĞµÑ€ÑˆĞ¸Ñ‚ÑŒ Ğ²Ñ‹ÑÑ‚ÑƒĞ¿Ğ»ĞµĞ½Ğ¸Ğµ",
+   "en": "end the performance"
+  },
+  "karaoke.fffd9d99": {
+   "ru": " Ğ¸Ğ· 16 Â· ÑÑ‚Ñ€Ğ¾ĞºĞ° â€” Ğ²Ñ‹Ğ±Ñ€Ğ°Ñ‚ÑŒ",
+   "en": " of 16 Â· click a row to pick"
+  },
+  "loomribbon.00a2f5f6": {
+   "ru": "ĞĞ¸Ñ‚ÑŒ Ğ¿Ğ¾Ğ¹Ğ¼Ğ°Ğ½Ğ°",
+   "en": "Thread caught"
+  },
+  "loomribbon.0dc90fa8": {
+   "ru": "Ğ¡ĞµÑ€Ğ¸Ñ",
+   "en": "Streak"
+  },
+  "loomribbon.100e0e54": {
+   "ru": "Ğ’ Ğ·Ğ¾Ğ»Ğ¾Ñ‚Ğ¾Ğ¹ Ğ·Ğ¾Ğ½Ğµ",
+   "en": "In the gold band"
+  },
+  "loomribbon.11688c16": {
+   "ru": "Ğ’Ğ¼ĞµÑÑ‚Ğµ",
+   "en": "Together"
+  },
+  "loomribbon.12bd3bba": {
+   "ru": "Ğ¥Ğ¾Ğ´",
+   "en": "Turn"
+  },
+  "loomribbon.1b48b19f": {
+   "ru": "ĞŸĞ¾Ğ´Ğ¾Ğ¹Ğ´Ğ¸Ñ‚Ğµ Ğº ÑÑ‚Ğ°Ğ½ĞºÑƒ",
+   "en": "Move to your loom"
+  },
+  "loomribbon.22457aaf": {
+   "ru": "Ğ£Ğ·Ğ¾Ñ€",
+   "en": "Pattern"
+  },
+  "loomribbon.2fe7c2b0": {
+   "ru": "Ğ¡ĞµĞ¹Ñ‡Ğ°Ñ!",
+   "en": "Now!"
+  },
+  "loomribbon.46e191dd": {
+   "ru": "Ğ¡Ñ‚Ğ°Ğ½Ğ¾Ğº",
+   "en": "Loom"
+  },
+  "loomribbon.894330b3": {
+   "ru": "Ğ¢Ğ¾Ñ‡Ğ½Ğ¾",
+   "en": "Perfect"
+  },
+  "loomribbon.ae4435a0": {
+   "ru": "Ğ˜Ğ”Ğ•ĞĞ›Ğ¬ĞĞ",
+   "en": "PERFECT"
+  },
+  "loomribbon.d9b4ae88": {
+   "ru": "ĞŸĞ¾Ğ¹Ğ¼Ğ°Ñ‚ÑŒ Ğ½Ğ¸Ñ‚ÑŒ",
+   "en": "Catch thread"
+  },
+  "menus.00c7470b": {
+   "ru": "Ğ¡Ğ»Ğ¸ÑˆĞºĞ¾Ğ¼ Ğ¼Ğ½Ğ¾Ğ³Ğ¾ Ğ¿Ğ¾Ğ¿Ñ‹Ñ‚Ğ¾Ğº. ĞŸĞ¾Ğ´Ğ¾Ğ¶Ğ´Ğ¸Ñ‚Ğµ {0} Ñ Ğ¸ Ğ¿Ğ¾Ğ¿Ñ€Ğ¾Ğ±ÑƒĞ¹Ñ‚Ğµ ÑĞ½Ğ¾Ğ²Ğ°.",
+   "en": "Too many attempts. Wait {0} s and try again."
+  },
+  "menus.08586b33": {
+   "ru": "ĞŸĞ°Ñ€Ğ¾Ğ»ÑŒ ĞºĞ¾Ğ¼Ğ½Ğ°Ñ‚Ñ‹",
+   "en": "Room password"
+  },
+  "menus.10729118": {
+   "ru": "Ğ¡ĞºÑ€Ñ‹Ñ‚ÑŒ",
+   "en": "Hide"
+  },
+  "menus.185c65f5": {
+   "ru": "ĞĞµÑ‚ Ğ¾Ñ‚Ğ²ĞµÑ‚Ğ° Ğ¾Ñ‚ {0}. Ğ¡ĞµÑ€Ğ²ĞµÑ€ Ğ·Ğ°Ğ¿ÑƒÑ‰ĞµĞ½? Ğ’ĞµÑ€Ğ½Ñ‹ Ğ»Ğ¸ Host/Port?",
+   "en": "No answer from {0}. Is the server up, and are Host/Port right?"
+  },
+  "menus.28fced56": {
+   "ru": "Ğ­Ñ‚Ğ° ĞºĞ¾Ğ¼Ğ½Ğ°Ñ‚Ğ° Ğ·Ğ°ĞºÑ€Ñ‹Ñ‚Ğ° Ğ¿Ğ°Ñ€Ğ¾Ğ»ĞµĞ¼.",
+   "en": "This room is password protected."
+  },
+  "menus.329390eb": {
+   "ru": "Ğ’Ğ²ĞµĞ´Ğ¸Ñ‚Ğµ Ğ¿Ğ°Ñ€Ğ¾Ğ»ÑŒ.",
+   "en": "Type the password."
+  },
+  "menus.35cb4f5b": {
+   "ru": "Ğ½Ğµ Ñ‡Ğ¸Ñ‚Ğ°ĞµÑ‚ÑÑ (",
+   "en": "cannot read it ("
+  },
+  "menus.38caad45": {
+   "ru": ": IPv6 Ğ½Ğµ Ğ¿Ğ¾Ğ´Ğ´ĞµÑ€Ğ¶Ğ¸Ğ²Ğ°ĞµÑ‚ÑÑ; ÑƒĞºĞ°Ğ¶Ğ¸Ñ‚Ğµ Ğ¸Ğ¼Ñ Ğ¸Ğ»Ğ¸ IPv4.",
+   "en": ": IPv6 addresses are not supported; use a host name or IPv4."
+  },
+  "menus.4ee4ea08": {
+   "ru": ": ÑƒĞºĞ°Ğ¶Ğ¸Ñ‚Ğµ Ñ‚Ğ¾Ğ»ÑŒĞºĞ¾ Ğ¸Ğ¼Ñ Ğ¸Ğ»Ğ¸ IP ÑĞµÑ€Ğ²ĞµÑ€Ğ°, Ğ±ĞµĞ· http:// Ğ¸ Ğ¿ÑƒÑ‚Ğ¸.",
+   "en": ": write only the server's name or IP, without http:// or a path."
+  },
+  "menus.5602f27d": {
+   "ru": "ĞŸÑ€Ğ¾Ğ²ĞµÑ€ÑĞµĞ¼ ÑĞµÑ€Ğ²ĞµÑ€â€¦",
+   "en": "Checking the serverâ€¦"
+  },
+  "menus.6597cf60": {
+   "ru": "Ğ¡ĞµÑ€Ğ²ĞµÑ€ ĞµÑ‰Ñ‘ Ğ½Ğµ Ğ·Ğ°Ğ´Ğ°Ğ½. Starlight Cabaret Ğ¸Ğ³Ñ€Ğ°ĞµÑ‚ÑÑ Ğ½Ğ° Ğ¾Ñ‚Ğ´ĞµĞ»ÑŒĞ½Ğ¾Ğ¼ ÑĞµÑ€Ğ²ĞµÑ€Ğµ ÑĞ¾Ğ±Ñ‹Ñ‚Ğ¸Ğ¹.\nĞ£ĞºĞ°Ğ¶Ğ¸Ñ‚Ğµ ĞµĞ³Ğ¾ Ğ°Ğ´Ñ€ĞµÑ Ğ² {0}:\n[{1}] Host = Ğ°Ğ´Ñ€ĞµÑ.ÑĞµÑ€Ğ²ĞµÑ€Ğ°\nĞ¸Ğ»Ğ¸ Ğ¿Ğ¾Ğ»Ğ¾Ğ¶Ğ¸Ñ‚Ğµ {2} Ğ¾Ñ‚ Ğ²Ğ»Ğ°Ğ´ĞµĞ»ÑŒÑ†Ğ° ÑĞµÑ€Ğ²ĞµÑ€Ğ° Ñ€ÑĞ´Ğ¾Ğ¼ Ñ DLL Ğ¼Ğ¾Ğ´Ğ°.\nĞŸĞµÑ€ĞµĞ·Ğ°Ğ¿ÑƒÑĞº Ğ½Ğµ Ğ½ÑƒĞ¶ĞµĞ½.",
+   "en": "No server is set yet. Starlight Cabaret is played on a dedicated event server.\nSet its address in {0}:\n[{1}] Host = your.server.address\nor put the {2} from your server's host next to the mod's DLL.\nNo restart needed."
+  },
+  "menus.6a01f794": {
+   "ru": "Ğ¿ÑƒÑÑ‚Ğ¾Ğ¹ \"host\".",
+   "en": "\"host\" is empty."
+  },
+  "menus.77bf2582": {
+   "ru": "ĞŸĞ¾Ñ€Ñ‚ {0} Ğ²Ğ½Ğµ Ğ´Ğ¸Ğ°Ğ¿Ğ°Ğ·Ğ¾Ğ½Ğ° (1-65533).",
+   "en": "Port {0} is out of range (1-65533)."
+  },
+  "menus.8be44ad7": {
+   "ru": "ĞĞµĞ²ĞµÑ€Ğ½Ñ‹Ğ¹ Ğ¿Ğ°Ñ€Ğ¾Ğ»ÑŒ. ĞŸĞ¾Ğ¿Ñ€Ğ¾Ğ±ÑƒĞ¹Ñ‚Ğµ ĞµÑ‰Ñ‘ Ñ€Ğ°Ğ·.",
+   "en": "Wrong password. Try again."
+  },
+  "menus.939e95a1": {
+   "ru": "Ğ’Ğ¾Ğ¹Ñ‚Ğ¸",
+   "en": "Enter"
+  },
+  "menus.94a93eef": {
+   "ru": "Ğ˜ÑĞ¿Ñ€Ğ°Ğ²ÑŒÑ‚Ğµ Ğ² {0} Ğ¸ Ğ½Ğ°Ğ¶Ğ¼Ğ¸Ñ‚Ğµ ÑĞ½Ğ¾Ğ²Ğ°.",
+   "en": "Fix it in {0} and press again."
+  },
+  "menus.99f5cd32": {
+   "ru": "Ğ½Ğ¾Ğ²Ğ¾Ğ³Ğ¾Ğ´Ğ½Ğ¸Ğ¹ ÑĞºÑĞ¿Ñ€ĞµÑÑ",
+   "en": "New Year express"
+  },
+  "menus.9adb2098": {
+   "ru": "Ğ¡ĞµÑ€Ğ²ĞµÑ€ ÑĞ¾Ğ±Ñ‹Ñ‚Ğ¸Ğ¹",
+   "en": "Event server"
+  },
+  "menus.9bb1959e": {
+   "ru": "Ğ¡Ğ¾Ñ…Ñ€Ğ°Ğ½ÑĞµÑ‚ÑÑ Ğ² ĞºĞ¾Ğ½Ñ„Ğ¸Ğ³Ğµ Ğ¼Ğ¾Ğ´Ğ° Ğ¾Ñ‚ĞºÑ€Ñ‹Ñ‚Ñ‹Ğ¼ Ñ‚ĞµĞºÑÑ‚Ğ¾Ğ¼. Ğ‘ĞµĞ· Ğ³Ğ°Ğ»Ğ¾Ñ‡ĞºĞ¸ Ğ½Ğµ ÑĞ¾Ñ…Ñ€Ğ°Ğ½ÑĞµÑ‚ÑÑ.",
+   "en": "Kept in the mod's config file as plain text. Not kept unless ticked."
+  },
+  "menus.a4ccb32f": {
+   "ru": "{0}: Â«{1}Â» â€” Ğ½Ğµ Ğ¸Ğ¼Ñ ÑĞµÑ€Ğ²ĞµÑ€Ğ° Ğ¸ Ğ½Ğµ IP-Ğ°Ğ´Ñ€ĞµÑ (Ğ¿Ğ¾Ñ€Ñ‚ Ğ¿Ğ¸ÑˆĞµÑ‚ÑÑ Ğ² Port).",
+   "en": "{0}: \"{1}\" is not a host name or IP address (the port goes in Port)."
+  },
+  "menus.d37de3ad": {
+   "ru": "Ğ—Ğ°Ğ¿Ğ¾Ğ¼Ğ½Ğ¸Ñ‚ÑŒ",
+   "en": "Remember"
+  },
+  "menus.d4a72aad": {
+   "ru": "Ğ²Ğ²ĞµĞ´Ğ¸Ñ‚Ğµ Ğ¿Ğ°Ñ€Ğ¾Ğ»ÑŒ",
+   "en": "type the password"
+  },
+  "menus.e0b9dd35": {
+   "ru": "Ğ¡ĞµÑ€Ğ²ĞµÑ€ Â«{0}Â» Ğ½Ğµ Ğ½Ğ°Ğ¹Ğ´ĞµĞ½ (DNS). ĞŸÑ€Ğ¾Ğ²ĞµÑ€ÑŒÑ‚Ğµ Host Ğ² {1}.",
+   "en": "Server \"{0}\" was not found (DNS). Check Host in {1}."
+  },
+  "menus.f3638527": {
+   "ru": "ĞŸĞĞ ĞĞ›Ğ¬ ĞšĞĞœĞĞĞ¢Ğ«",
+   "en": "ROOM PASSWORD"
+  },
+  "menus.f6dab074": {
+   "ru": "ĞĞ°Ğ·Ğ°Ğ´",
+   "en": "Back"
+  },
+  "midnightpost.0fa3f7dd": {
+   "ru": "ĞµĞ»ÑŒ",
+   "en": "fir"
+  },
+  "midnightpost.10bf0bf2": {
+   "ru": "Ğ¿Ğ¾Ğ»Ğ½Ğ¾Ñ‡ÑŒ",
+   "en": "midnight"
+  },
+  "midnightpost.154e8523": {
+   "ru": "ĞĞ° Ğ±Ğ¸Ñ€ĞºĞµ ÑĞ°Ğ½ĞµĞ¹ Ğ¾Ñ‚Ğ¼ĞµÑ‡ĞµĞ½Ğ° Ğ¿ĞµÑ‡Ğ°Ñ‚ÑŒ Ñ ĞºĞ¾Ğ»Ğ¾ĞºĞ¾Ğ»Ğ¾Ğ¼ â€” Ğ¿ĞµÑ€Ğ²Ğ°Ñ Ğ´Ğ¾ÑÑ‚Ğ°Ğ²ĞºĞ°, Ğ½Ğ° Ñ€Ğ°ÑÑĞ²ĞµÑ‚Ğµ.",
+   "en": "The sleigh tag shows the bell seal â€” the first delivery, at dawn."
+  },
+  "midnightpost.1f75b02c": {
+   "ru": "Ğ¿Ğ¾Ğ»Ğ´ĞµĞ½ÑŒ",
+   "en": "noon"
+  },
+  "midnightpost.33e1d4c5": {
+   "ru": "ĞšĞ¾Ğ¼ĞµÑ‚Ğ°",
+   "en": "the Comet"
+  },
+  "midnightpost.411c93c8": {
+   "ru": "ĞÑĞ¼Ğ¾Ñ‚Ñ€ĞµÑ‚ÑŒ Ğ±Ğ¸Ñ€ĞºÑƒ Ğ½Ğ° ÑĞ°Ğ½ÑÑ…",
+   "en": "Check the tag on the sleigh"
+  },
+  "midnightpost.509d7b02": {
+   "ru": "Ğ¢Ñ€Ğ¸ Ğ¿Ñ€Ğ¾Ğ¿Ğ°Ğ²ÑˆĞ¸Ğµ Ğ´ĞµĞ¿ĞµÑˆĞ¸   â€¢   Ğ˜Ñ‰Ğ¸Ñ‚Ğµ Ğ² Ğ°Ñ€Ñ…Ğ¸Ğ²Ğµ, Ğ½Ğ° ÑĞ°Ğ½ÑÑ… Ğ¸ Ğ² Ğ·Ğ²Ñ‘Ğ·Ğ´Ğ½Ğ¾Ğ¼ Ğ°Ñ‚Ğ»Ğ°ÑĞµ",
+   "en": "Three missing dispatches   â€¢   Look in the archive, on the sleigh and in the star atlas"
+  },
+  "midnightpost.53e26945": {
+   "ru": "ĞÑ‡Ğ°Ğ³",
+   "en": "the Hearth"
+  },
+  "midnightpost.5aa5ce6b": {
+   "ru": "ĞŸĞ¾ÑĞ»ĞµĞ´Ğ½ÑÑ Ğ·Ğ°Ñ‰Ñ‘Ğ»ĞºĞ° Ğ¾Ñ‚ĞºÑ€Ñ‹Ñ‚Ğ°.",
+   "en": "The last latch is open."
+  },
+  "midnightpost.5d5a688b": {
+   "ru": "ĞŸÑ€Ğ¾Ñ‡ĞµÑÑ‚ÑŒ Ğ¿Ğ¸ÑÑŒĞ¼Ğ¾ Ğ°Ñ€Ñ…Ğ¸Ğ²Ğ°Ñ€Ğ¸ÑƒÑĞ°",
+   "en": "Read the archivist's letter"
+  },
+  "midnightpost.6768be72": {
+   "ru": "Ñ€Ğ°ÑÑĞ²ĞµÑ‚",
+   "en": "dawn"
+  },
+  "midnightpost.699ebb7c": {
+   "ru": "Ğ»ÑƒĞ½Ğ°",
+   "en": "moon"
+  },
+  "midnightpost.755896bf": {
+   "ru": "Ğ˜Ğ·ÑƒÑ‡Ğ¸Ñ‚ÑŒ Ğ°Ñ‚Ğ»Ğ°Ñ Ğ°ÑÑ‚Ñ€Ğ¾Ğ½Ğ¾Ğ¼Ğ°",
+   "en": "Study the astronomer's atlas"
+  },
+  "midnightpost.7d94be8d": {
+   "ru": "Ğ—Ğ°Ğ²Ğ¾Ğ´Ğ½Ğ°Ñ ĞºĞ°Ñ€ÑƒÑĞµĞ»ÑŒ Ğ¸Ğ³Ñ€Ğ°ĞµÑ‚",
+   "en": "The wind-up carousel plays"
+  },
+  "midnightpost.950a03fe": {
+   "ru": "   Ğ—Ğ°ĞºÑ€Ñ‹Ñ‚ÑŒ Ğ¶ÑƒÑ€Ğ½Ğ°Ğ»",
+   "en": "   Close the log"
+  },
+  "midnightpost.a303d725": {
+   "ru": "ĞšĞ¾Ğ¼ĞµÑ‚Ñƒ",
+   "en": "the Comet"
+  },
+  "midnightpost.ac4d3aed": {
+   "ru": "   ĞĞ°Ğ²ĞµÑÑ‚Ğ¸ Ñ‚ĞµĞ»ĞµÑĞºĞ¾Ğ¿ Ğ½Ğ° ",
+   "en": "   Aim the telescope at "
+  },
+  "midnightpost.ac6a682c": {
+   "ru": "ĞŸÑ€Ğ¾Ğ¿Ğ°Ğ²ÑˆĞ°Ñ Ğ¼ÑƒĞ·Ñ‹ĞºĞ°Ğ»ÑŒĞ½Ğ°Ñ ÑˆĞºĞ°Ñ‚ÑƒĞ»ĞºĞ° Ğ½Ğ°Ğ¹Ğ´ĞµĞ½Ğ°.",
+   "en": "The missing music box is found."
+  },
+  "midnightpost.aec0f688": {
+   "ru": "   Ğ—Ğ°Ğ²ĞµÑÑ‚Ğ¸ Ğ¼ÑƒĞ·Ñ‹ĞºĞ°Ğ»ÑŒĞ½ÑƒÑ ÑˆĞºĞ°Ñ‚ÑƒĞ»ĞºÑƒ ĞµÑ‰Ñ‘ Ñ€Ğ°Ğ·",
+   "en": "   Wind the music box again"
+  },
+  "midnightpost.af9c81e4": {
+   "ru": "ĞŸĞµÑ‡Ğ°Ñ‚ÑŒ Ğ¿Ğ¾Ğ´Ğ¾ÑˆĞ»Ğ°. Ğ¡Ğ»ĞµĞ´ÑƒÑÑ‰Ğ°Ñ Ğ·Ğ°Ñ‰Ñ‘Ğ»ĞºĞ° Ğ³Ğ¾Ñ‚Ğ¾Ğ²Ğ°.",
+   "en": "The seal fits. The next latch is ready."
+  },
+  "midnightpost.b0b50340": {
+   "ru": "ĞŸĞĞ›Ğ£ĞĞĞ§ĞĞĞ¯ ĞŸĞĞ§Ğ¢Ğ   â€¢   Ğ–ÑƒÑ€Ğ½Ğ°Ğ» Ğ´ĞµĞ¿ĞµÑˆ",
+   "en": "MIDNIGHT POST   â€¢   Dispatch log"
+  },
+  "midnightpost.b33a8010": {
+   "ru": "   â€¢   Ğ´ĞµĞ¿ĞµÑˆĞ°: ",
+   "en": "   â€¢   dispatch: "
+  },
+  "midnightpost.b9940bef": {
+   "ru": "ĞĞµ Ğ½Ğ°Ğ¹Ğ´ĞµĞ½Ğ¾: Ğ±Ğ¸Ñ€ĞºĞ° Ñ ÑĞ°Ğ½ĞµĞ¹",
+   "en": "Not found: the sleigh tag"
+  },
+  "midnightpost.bdd42980": {
+   "ru": "ĞšĞ¾Ñ€Ğ¾Ğ½Ñƒ",
+   "en": "the Crown"
+  },
+  "midnightpost.c10d232c": {
+   "ru": "ĞŸĞĞ›ĞĞĞ§ĞĞĞ¯ ĞŸĞĞ§Ğ¢Ğ",
+   "en": "MIDNIGHT POST"
+  },
+  "midnightpost.c2807849": {
+   "ru": "ĞŸĞ¾Ğ»ÑƒĞ½Ğ¾Ñ‡Ğ½ÑƒÑ Ğ´ĞµĞ¿ĞµÑˆÑƒ Ğ°ÑÑ‚Ñ€Ğ¾Ğ½Ğ¾Ğ¼ ÑĞºÑ€ĞµĞ¿Ğ¸Ğ» Ğ¿ĞµÑ‡Ğ°Ñ‚ÑŒÑ Ñ Ğ»ÑƒĞ½Ğ¾Ğ¹.",
+   "en": "The astronomer sealed the midnight dispatch with the moon."
+  },
+  "midnightpost.c2bd0a5e": {
+   "ru": "ĞŸĞ¾Ñ€ÑĞ´Ğ¾Ğº Ğ½Ğ° Ğ·Ğ°Ğ¼ĞºĞµ Ğ°Ñ€Ñ…Ğ¸Ğ²Ğ°: Ñ€Ğ°ÑÑĞ²ĞµÑ‚, Ğ¿Ğ¾Ğ»Ğ´ĞµĞ½ÑŒ, Ğ¿Ğ¾Ğ»Ğ½Ğ¾Ñ‡ÑŒ.",
+   "en": "The order on the archive lock: dawn, noon, midnight."
+  },
+  "midnightpost.c6dbf291": {
+   "ru": "   ĞŸĞµÑ‡Ğ°Ñ‚ÑŒ: ",
+   "en": "   Seal: "
+  },
+  "midnightpost.d3d057c0": {
+   "ru": "ĞšĞ¾Ñ€Ğ¾Ğ½Ğ°",
+   "en": "the Crown"
+  },
+  "midnightpost.d58fa794": {
+   "ru": "   ĞŸÑ€Ğ¾Ñ‡ĞµÑÑ‚ÑŒ ĞºĞ¾Ğ¿Ğ¸Ñ ĞºĞ½Ğ¸Ğ³Ğ¸ Ğ½Ğ¾Ñ‡Ğ½Ğ¾Ğ³Ğ¾ Ğ¿Ğ¸ÑĞ°Ñ€Ñ",
+   "en": "   Read the copy of the night clerk's book"
+  },
+  "midnightpost.d65b70e6": {
+   "ru": "ĞšĞ¾Ğ¼ĞµÑ‚Ğ°! ĞĞ°Ğ´ ÑĞµĞ²ĞµÑ€Ğ½Ñ‹Ğ¼ Ğ½ĞµĞ±Ğ¾Ğ¼ Ğ¸Ğ´Ñ‘Ñ‚ Ğ·Ğ²ĞµĞ·Ğ´Ğ¾Ğ¿Ğ°Ğ´.",
+   "en": "A comet! Stars are falling over the northern sky."
+  },
+  "midnightpost.d8223d1e": {
+   "ru": "ĞºĞ¾Ğ»Ğ¾ĞºĞ¾Ğ»",
+   "en": "bell"
+  },
+  "midnightpost.dacb7bbe": {
+   "ru": "Ğ—Ğ²ĞµĞ·Ğ´Ğ¾Ğ¿Ğ°Ğ´   â€¢   Ğ¡Ğ¼Ğ¾Ñ‚Ñ€Ğ¸Ñ‚Ğµ Ğ½Ğ° ÑĞµĞ²ĞµÑ€ ÑĞºĞ²Ğ¾Ğ·ÑŒ ÑÑ‚ĞµĞºĞ»Ğ¾ Ğ¸Ğ»Ğ¸ Ğ¸Ğ· ÑĞ°Ğ´Ğ°",
+   "en": "Starfall   â€¢   Look north through the glass or from the garden"
+  },
+  "midnightpost.e027cd8d": {
+   "ru": "ĞŸĞ¾Ğ»ÑƒĞ´ĞµĞ½Ğ½Ğ°Ñ Ğ²ĞµĞ´Ğ¾Ğ¼Ğ¾ÑÑ‚ÑŒ â€¢ Ğ ÑĞ´Ğ¾Ğ¼ Ñ Ğ¿Ğ¾Ğ´Ğ¿Ğ¸ÑÑŒÑ Ğ°Ñ€Ñ…Ğ¸Ğ²Ğ°Ñ€Ğ¸ÑƒÑĞ° Ğ¿Ğ¸ÑĞ°Ñ€ÑŒ Ğ¾Ñ‚Ñ‚Ğ¸ÑĞ½ÑƒĞ» Ğ¿ĞµÑ‡Ğ°Ñ‚ÑŒ Ñ ĞµĞ»ÑŒÑ.",
+   "en": "Noon ledger â€¢ Next to the archivist's signature the clerk pressed the fir seal."
+  },
+  "midnightpost.ec1c4e23": {
+   "ru": "ĞĞµ Ğ½Ğ°Ğ¹Ğ´ĞµĞ½Ğ¾: Ğ·Ğ²Ñ‘Ğ·Ğ´Ğ½Ñ‹Ğ¹ Ğ°Ñ‚Ğ»Ğ°Ñ",
+   "en": "Not found: the star atlas"
+  },
+  "midnightpost.ee39f481": {
+   "ru": "Ğ›Ğ°Ñ‚ÑƒĞ½Ğ½Ğ°Ñ Ñ‚Ñ€ÑƒĞ±Ğ° Ğ¿Ğ¾Ğ²Ğ¾Ñ€Ğ°Ñ‡Ğ¸Ğ²Ğ°ĞµÑ‚ÑÑ: Ñ‚ĞµĞ¿ĞµÑ€ÑŒ Ğ² Ğ½ĞµĞ¹ ",
+   "en": "The brass tube turns: now it shows "
+  },
+  "midnightpost.f5100075": {
+   "ru": "Ğ—Ğ°Ñ‰Ñ‘Ğ»ĞºĞ° ÑĞ¾ÑĞºĞ¾Ñ‡Ğ¸Ğ»Ğ°. ĞĞ°Ñ‡Ğ½Ğ¸Ñ‚Ğµ ÑĞ½Ğ¾Ğ²Ğ° Ñ Ñ€Ğ°ÑÑĞ²ĞµÑ‚Ğ½Ğ¾Ğ¹ Ğ´ĞµĞ¿ĞµÑˆĞ¸.",
+   "en": "The latch slipped. Start again with the dawn dispatch."
+  },
+  "midnightpost.fb75ba4f": {
+   "ru": "Ğ’ Ğ¿Ğ¸ÑÑŒĞ¼Ğµ Ğ°Ñ€Ñ…Ğ¸Ğ²Ğ°Ñ€Ğ¸ÑƒÑĞ° ÑĞºĞ°Ğ·Ğ°Ğ½Ğ¾: Ğ¿Ğ¾Ğ»ÑƒĞ´ĞµĞ½Ğ½Ñ‹Ğ¹ Ğ¼ĞµÑˆĞ¾Ğº ÑˆÑ‘Ğ» Ğ¿Ğ¾Ğ´ Ğ¿ĞµÑ‡Ğ°Ñ‚ÑŒÑ Ñ ĞµĞ»ÑŒÑ.",
+   "en": "The archivist's letter says: the noon sack went out under the fir seal."
+  },
+  "midnightpost.fb8a17d5": {
+   "ru": "ĞĞµ Ğ½Ğ°Ğ¹Ğ´ĞµĞ½Ğ¾: Ğ¿Ğ¸ÑÑŒĞ¼Ğ¾ Ğ¸Ğ· Ğ°Ñ€Ñ…Ğ¸Ğ²Ğ°",
+   "en": "Not found: the letter from the archive"
+  },
+  "nativecabaretclient.09ea53a4": {
+   "ru": "ĞĞµÑĞ¾Ğ²Ğ¼ĞµÑÑ‚Ğ¸Ğ¼Ğ°Ñ Ñ„Ğ¸Ğ·Ğ¸ĞºĞ° ÑĞµÑ€Ğ²ĞµÑ€Ğ°: Ğ½ÑƒĞ¶ĞµĞ½ Ğ¿Ñ€Ğ¾Ñ„Ğ¸Ğ»ÑŒ PhysX 50 Ğ“Ñ† Ğ²ĞµÑ€ÑĞ¸Ğ¸ 2.20 Ğ¸Ğ»Ğ¸ Ğ½Ğ¾Ğ²ĞµĞµ. ĞĞ±Ğ½Ğ¾Ğ²Ğ¸Ñ‚Ğµ Ğ¼Ğ¾Ğ´ Ğ¸ ÑĞµÑ€Ğ²ĞµÑ€ Ğ²Ğ¼ĞµÑÑ‚Ğµ.",
+   "en": "Incompatible server physics: needs the PhysX 50 Hz profile, version 2.20 or newer. Update the mod and the server together."
+  },
+  "nativecabaretclient.0e1a2a17": {
+   "ru": "Ğ‘Ğ¸Ğ±Ğ»Ğ¸Ğ¾Ñ‚ĞµĞºĞ° Ğ·Ğ°ĞºÑ€Ñ‹Ñ‚Ğ°. ĞĞ±Ğ½Ğ¾Ğ²Ğ¸Ñ‚Ğµ ÑĞµÑ€Ğ²ĞµÑ€ Ğ¸ ĞºĞ°Ñ€Ñ‚Ñƒ.",
+   "en": "Library unavailable. The server and map need an update."
+  },
+  "nativecabaretclient.143ae5c3": {
+   "ru": " Ñ)",
+   "en": " s)"
+  },
+  "nativecabaretclient.1489bd54": {
+   "ru": "Ğ—Ğ°Ğ» ĞµÑ‰Ñ‘ Ğ½Ğµ Ğ¾Ñ‚ĞºÑ€Ñ‹Ñ‚ â€” Ğ²Ñ…Ğ¾Ğ´ Ğ¾Ñ‚ĞºÑ€Ñ‹Ğ²Ğ°ĞµÑ‚ Ğ°Ğ´Ğ¼Ğ¸Ğ½Ğ¸ÑÑ‚Ñ€Ğ°Ñ‚Ğ¾Ñ€.",
+   "en": "The hall isn't open yet â€” the administrator opens entry."
+  },
+  "nativecabaretclient.31f673e0": {
+   "ru": "Ğ’Ñ…Ğ¾Ğ´ Ğ² ĞºĞ¾Ğ¼Ğ½Ğ°Ñ‚Ñƒâ€¦",
+   "en": "Entering the roomâ€¦"
+  },
+  "nativecabaretclient.3ade66e0": {
+   "ru": "ĞŸĞ¾Ğ´ĞºĞ»ÑÑ‡ĞµĞ½Ğ¸Ğµ Ğº ÑĞµÑ€Ğ²ĞµÑ€Ñƒâ€¦",
+   "en": "Connecting to the serverâ€¦"
+  },
+  "nativecabaretclient.631e9669": {
+   "ru": "Ğ’ÑĞµ Ğ¼ĞµÑÑ‚Ğ° Ğ² Ğ·Ğ°Ğ»Ğµ Ğ·Ğ°Ğ½ÑÑ‚Ñ‹.",
+   "en": "Every place in the hall is taken."
+  },
+  "nativecabaretclient.651e5305": {
+   "ru": "ĞœĞµÑÑ‚ Ğ½ĞµÑ‚ â€” Ğ¿Ğ¾Ğ¿Ñ€Ğ¾Ğ±ÑƒĞ¹Ñ‚Ğµ Ğ¿Ğ¾Ğ·Ğ¶Ğµ",
+   "en": "Full â€” try again later"
+  },
+  "nativecabaretclient.676530e8": {
+   "ru": "Ğ—Ğ°Ğ³Ñ€ÑƒĞ·ĞºĞ° Ğ¼Ğ¸Ñ€Ğ°â€¦",
+   "en": "Loading the worldâ€¦"
+  },
+  "nativecabaretclient.7cf8ad91": {
+   "ru": "Ğ¡ĞµÑ€Ğ²ĞµÑ€ Ğ½Ğµ Ğ¾Ñ‚Ğ²ĞµÑ‡Ğ°ĞµÑ‚",
+   "en": "The server isn't answering"
+  },
+  "nativecabaretclient.82e1317e": {
+   "ru": "Ğ¡ĞµÑ€Ğ²ĞµÑ€ Ğ½Ğµ Ğ½Ğ°Ğ¹Ğ´ĞµĞ½",
+   "en": "Server not found"
+  },
+  "nativecabaretclient.84dc709f": {
+   "ru": "Ğ¡ĞµÑ€Ğ²ĞµÑ€ Ğ½Ğµ Ğ·Ğ½Ğ°ĞµÑ‚ Ñ‚Ğ°ĞºĞ¾Ğ³Ğ¾ Ğ´ĞµĞ¹ÑÑ‚Ğ²Ğ¸Ñ",
+   "en": "The server doesn't know that action"
+  },
+  "nativecabaretclient.9cc5725b": {
+   "ru": "ĞĞµ ÑƒĞ´Ğ°Ğ»Ğ¾ÑÑŒ Ğ²Ğ¾Ğ¹Ñ‚Ğ¸",
+   "en": "Couldn't get in"
+  },
+  "nativecabaretclient.a19a8a7a": {
+   "ru": "Ğ—Ğ²Ñ‘Ğ·Ğ´Ğ½Ğ¾Ğµ ĞºĞ°Ğ±Ğ°Ñ€Ğµ â€¢ Ğ¼Ğ¸Ñ€Ğ¾Ğ¼ ÑƒĞ¿Ñ€Ğ°Ğ²Ğ»ÑĞµÑ‚ ÑĞµÑ€Ğ²ĞµÑ€",
+   "en": "Starlight Cabaret â€¢ the server runs the world"
+  },
+  "nativecabaretclient.a2c3461a": {
+   "ru": "ĞŸĞ°Ñ€Ğ¾Ğ»ÑŒ ĞºĞ¾Ğ¼Ğ½Ğ°Ñ‚Ñ‹â€¦",
+   "en": "Room passwordâ€¦"
+  },
+  "nativecabaretclient.c78c6cf8": {
+   "ru": "Ğ¡Ğ•Ğ Ğ’Ğ•Ğ  Ğ¡ĞĞ‘Ğ«Ğ¢Ğ˜Ğ™",
+   "en": "EVENT SERVER"
+  },
+  "nativecabaretclient.cf27c8e7": {
+   "ru": "Ğ¡Ğ²ÑĞ·ÑŒ Ñ ÑĞµÑ€Ğ²ĞµÑ€Ğ¾Ğ¼ Ğ¿Ñ€ĞµÑ€Ğ²Ğ°Ğ»Ğ°ÑÑŒ â€” Ğ¶Ğ´Ñ‘Ğ¼ (",
+   "en": "Lost the connection to the server â€” waiting ("
+  },
+  "owldelivery.01e4705e": {
+   "ru": "   ĞŸĞ¾ÑÑ‚Ğ°Ğ²Ğ¸Ñ‚ÑŒ ÑĞ¾Ğ²Ğ¸Ğ½ÑƒÑ Ğ¿ĞµÑ‡Ğ°Ñ‚ÑŒ",
+   "en": "   Press the owl stamp"
+  },
+  "owldelivery.070b318d": {
+   "ru": "ĞšÑƒĞ·ÑŒĞ¼Ğ°,\nĞ’ÑĞµ Ñ‚Ñ€Ğ¸ Ğ¿Ğ¸ÑÑŒĞ¼Ğ° Ğ´Ğ¾ÑˆĞ»Ğ¸. ĞĞ° Ñ‚Ğ²Ğ¾Ñ‘Ğ¼ Ñ Ğ½Ğ°Ğ¿Ğ¸ÑĞ°Ğ»Ğ° Â«Ğ”Ğ¾Ğ¼Ğ¾Ğ¹Â». Ğ’ Ğ¿Ğ¾Ğ´Ğ·Ğ¾Ñ€Ğ½ÑƒÑ Ñ‚Ñ€ÑƒĞ±Ñƒ Ğ½Ğ° ĞºÑ€Ñ‹ÑˆĞµ Ğ¿Ğ¾ÑĞ¼Ğ¾Ñ‚Ñ€Ğ¸ Ğ²Ñ‹ÑˆĞµ Ğ¸ Ğ¿Ñ€Ğ°Ğ²ĞµĞµ Ğ¿Ğ»Ğ°Ğ½ĞµÑ‚. ĞĞ°Ñ‡Ğ½Ğ¸ Ñ Ğ·Ğ¾Ğ»Ğ¾Ñ‚Ğ¾Ğ³Ğ¾ Ñ…Ğ²Ğ¾ÑÑ‚Ğ° ÑĞ¾Ğ²Ñ‹. ĞĞ±Ğ²ĞµĞ´Ğ¸ Ğ»ĞµĞ²Ğ¾Ğµ ĞºÑ€Ñ‹Ğ»Ğ¾, Ğ¾Ğ±Ğ° ÑƒÑˆĞºĞ°, Ğ¿Ñ€Ğ°Ğ²Ğ¾Ğµ ĞºÑ€Ñ‹Ğ»Ğ¾ Ğ¸ Ğ²ĞµÑ€Ğ½Ğ¸ÑÑŒ Ğº Ñ…Ğ²Ğ¾ÑÑ‚Ñƒ. ĞŸĞ¾Ğ²ĞµÑ€Ğ½Ğ¸ ĞºĞ»ÑÑ‡ Ñƒ Ñ‚Ñ€ÑƒĞ±Ñ‹.\nĞ’Ğ°Ñ€Ñ",
+   "en": "Kuzma,\nAll three letters arrived. I marked yours â€œHomeâ€. Through the rooftop telescope, look up and right from the planets. Start at the golden tail. Trace the left wing, both ears, then the right wing and back to the tail. Turn the key beside the telescope.\nVarya"
+  },
+  "owldelivery.078974cb": {
+   "ru": "ĞĞ° Ğ·Ğ°Ğ¼ĞºĞµ Ğ·Ğ½Ğ°Ğº Ğ¡Ğ¾Ğ²Ğ¸Ğ½Ğ¾Ğ¹ Ğ¿Ğ¾Ñ‡Ñ‚Ñ‹. ĞĞ°Ğ¹Ğ´Ğ¸Ñ‚Ğµ Ğ¾Ñ‚Ğ²ĞµÑ‚ Ğ’Ğ°Ñ€Ğ¸.",
+   "en": "The lock bears the Owl Post seal. Find Varyaâ€™s reply."
+  },
+  "owldelivery.0ece20bb": {
+   "ru": " â€” ÑĞ¾ĞµĞ´Ğ¸Ğ½Ğ¸Ñ‚ÑŒ",
+   "en": " â€” connect"
+  },
+  "owldelivery.108aa219": {
+   "ru": "ĞŸĞ¾Ñ‡Ñ‚Ğ°",
+   "en": "Post office"
+  },
+  "owldelivery.19aa517e": {
+   "ru": "Ğ’ Ğ¿Ğ¾Ğ´Ğ·Ğ¾Ñ€Ğ½Ğ¾Ğ¹ Ñ‚Ñ€ÑƒĞ±Ğµ Ğ¸Ñ‰Ğ¸Ñ‚Ğµ ÑĞ¾Ğ²Ñƒ Ğ²Ñ‹ÑˆĞµ Ğ¸ Ğ¿Ñ€Ğ°Ğ²ĞµĞµ Ğ¿Ğ»Ğ°Ğ½ĞµÑ‚",
+   "en": "Look up and right from the planets in the telescope"
+  },
+  "owldelivery.1e14e8c2": {
+   "ru": "Ğ—Ğ°Ğ¼ĞºĞ½Ğ¸Ñ‚Ğµ ĞºĞ¾Ğ½Ñ‚ÑƒÑ€",
+   "en": "Return to the tail"
+  },
+  "owldelivery.20d622a1": {
+   "ru": "   ĞÑ‚ĞºÑ€Ñ‹Ñ‚ÑŒ Ğ·Ğ²Ñ‘Ğ·Ğ´Ğ½Ñ‹Ğ¹ ÑÑ‰Ğ¸Ğº",
+   "en": "   Open the star postbox"
+  },
+  "owldelivery.27225406": {
+   "ru": "   ĞŸĞ¾Ñ‚ÑĞ½ÑƒÑ‚ÑŒ Ğ·Ğ° Ğ»ĞµĞ½Ñ‚Ñƒ ĞºĞ¾Ğ»Ğ¾ĞºĞ¾Ğ»ÑŒÑ‡Ğ¸ĞºĞ°",
+   "en": "   Pull the bell ribbon"
+  },
+  "owldelivery.2957d732": {
+   "ru": "ĞĞ°Ğ²ĞµĞ´Ğ¸Ñ‚Ğµ Ğ¿ĞµÑ€ĞµĞºÑ€ĞµÑÑ‚Ğ¸Ğµ Ğ½Ğ° Ğ·Ğ²ĞµĞ·Ğ´Ñƒ",
+   "en": "Aim the crosshairs at a star"
+  },
+  "owldelivery.40bef9e0": {
+   "ru": "Ğ’Ğ°Ñ€Ñ   â€¢   ĞÑ‚ Ğ¿Ğ»Ğ°Ğ½ĞµÑ‚ Ğ²Ñ‹ÑˆĞµ Ğ¸ Ğ¿Ñ€Ğ°Ğ²ĞµĞµ",
+   "en": "Varya   â€¢   Up and right from the planets"
+  },
+  "owldelivery.55a0ee37": {
+   "ru": "Ğ¥Ñ€Ğ°Ğ½Ğ¸Ñ‚ĞµĞ»ÑŒĞ½Ğ¸Ñ†Ğ° Ğ¿Ğ¸ÑĞµĞ¼   â€¢   Ğ’ÑĞµ Ğ¿Ğ¸ÑÑŒĞ¼Ğ° Ğ´Ğ¾ÑÑ‚Ğ°Ğ²Ğ»ĞµĞ½Ñ‹",
+   "en": "The Keeper of Letters   â€¢   All letters delivered"
+  },
+  "owldelivery.55d9c0d5": {
+   "ru": "Ğ—Ğ¾Ğ»Ğ¾Ñ‚Ğ¾Ğ¹ Ñ…Ğ²Ğ¾ÑÑ‚",
+   "en": "Golden tail"
+  },
+  "owldelivery.5fcf0860": {
+   "ru": "ĞŸĞ¾Ğ¿Ñ€Ğ¾Ğ±ÑƒĞ¹Ñ‚Ğµ ÑĞ½Ğ¾Ğ²Ğ°",
+   "en": "Try again"
+  },
+  "owldelivery.6678ae4c": {
+   "ru": "   ĞĞ¿ÑƒÑÑ‚Ğ¸Ñ‚ÑŒ Ğ¿Ğ¸ÑÑŒĞ¼Ğ¾",
+   "en": "   Post letter"
+  },
+  "owldelivery.6b05e74f": {
+   "ru": "     Esc â€” Ğ¾Ñ‚Ğ¾Ğ¹Ñ‚Ğ¸",
+   "en": "     Esc â€” leave"
+  },
+  "owldelivery.6c946033": {
+   "ru": "ĞŸÑ€Ğ°Ğ²Ğ¾Ğµ ĞºÑ€Ñ‹Ğ»Ğ¾",
+   "en": "Right wing"
+  },
+  "owldelivery.70f251b8": {
+   "ru": "ĞŸĞµĞºĞ°Ñ€Ğ½Ñ",
+   "en": "Bakery"
+  },
+  "owldelivery.79da947b": {
+   "ru": "ĞÑ‚Ğ²ĞµÑ‚ Ğ² ÑÑ‰Ğ¸ĞºĞµ ÑĞ¿Ñ€Ğ°Ğ²Ğ° Ğ¾Ñ‚ Ğ¿ĞµÑ€Ñ€Ğ¾Ğ½Ğ° Ğ² ÑĞ½ĞµĞ¶Ğ½Ğ¾Ğ¹ Ğ´ĞµÑ€ĞµĞ²Ğ½Ğµ",
+   "en": "Village reply   â€¢   Face the tracks and look right"
+  },
+  "owldelivery.88fbba80": {
+   "ru": "   Ğ—Ğ°ĞºÑ€ÑƒÑ‚Ğ¸Ñ‚ÑŒ Ğ·Ğ²Ñ‘Ğ·Ğ´Ğ½ÑƒÑ ÑĞ¾Ğ²Ñƒ",
+   "en": "   Spin the star owl"
+  },
+  "owldelivery.895fbf81": {
+   "ru": "Ğ’Ğ¾Ğ·ÑŒĞ¼Ğ¸Ñ‚Ğµ Ğ¿Ğ¸ÑÑŒĞ¼Ğ¾ Ñ Ğ¿Ğ¾Ğ´ÑÑ‚Ğ°Ğ²ĞºĞ¸ Ğ¿Ğ¾Ğ´ ÑÑ‡ĞµĞ¹ĞºĞ°Ğ¼Ğ¸",
+   "en": "Take a letter from the stands below"
+  },
+  "owldelivery.89b1afc9": {
+   "ru": "Ğ¢Ğ°Ğ¹Ğ½Ğ° Ğ¾Ñ‚ĞºÑ€Ñ‹Ñ‚Ğ°   â€¢   Ğ¥Ñ€Ğ°Ğ½Ğ¸Ñ‚ĞµĞ»ÑŒĞ½Ğ¸Ñ†Ğ° Ğ¿Ğ¸ÑĞµĞ¼",
+   "en": "Secret unlocked   â€¢   The Keeper of Letters"
+  },
+  "owldelivery.8d292088": {
+   "ru": "ĞœĞ°ĞºÑƒÑˆĞºĞ°",
+   "en": "Crown"
+  },
+  "owldelivery.8fd0b13d": {
+   "ru": "   Ğ¡Ğ»ĞµĞ´Ğ¸Ñ‚ÑŒ Ğ·Ğ° ÑĞ¾Ğ²Ğ¾Ğ¹",
+   "en": "   Follow the owl"
+  },
+  "owldelivery.9db44858": {
+   "ru": "Ğ¡Ğ¾Ğ²Ğ° Ğ·Ğ°Ğ¶Ğ³Ğ»Ğ°ÑÑŒ! Ğ—Ğ°Ğ²ĞµĞ´Ğ¸Ñ‚Ğµ ĞºĞ»ÑÑ‡ Ñƒ Ñ‚Ñ€ÑƒĞ±Ñ‹",
+   "en": "Owl complete! Turn the key by the telescope"
+  },
+  "owldelivery.a2934f10": {
+   "ru": "Ğ¡Ğ¾Ğ²Ğ° ÑƒĞ¶Ğµ Ğ² Ğ¿ÑƒÑ‚Ğ¸",
+   "en": "The owl is on the way"
+  },
+  "owldelivery.a3b70524": {
+   "ru": "   Ğ¡Ğ½Ğ¾Ğ²Ğ° Ğ·Ğ°Ğ¶ĞµÑ‡ÑŒ ÑĞ¾Ğ·Ğ²ĞµĞ·Ğ´Ğ¸Ğµ",
+   "en": "   Light the constellation again"
+  },
+  "owldelivery.a50f454d": {
+   "ru": "Ğ§Ğ°ÑĞ¾Ğ²Ñ‰Ğ¸Ğº",
+   "en": "Clockmaker"
+  },
+  "owldelivery.b09df82b": {
+   "ru": "Ğ›ĞµĞ²Ğ¾Ğµ ĞºÑ€Ñ‹Ğ»Ğ¾",
+   "en": "Left wing"
+  },
+  "owldelivery.b1610334": {
+   "ru": "   ĞŸĞ¾Ğ»Ğ¾Ğ¶Ğ¸Ñ‚ÑŒ Ğ¾Ğ±Ñ€Ğ°Ñ‚Ğ½Ğ¾",
+   "en": "   Put back"
+  },
+  "owldelivery.b2860f9e": {
+   "ru": "ĞÑƒĞ¶Ğ½Ğ° Ğ´Ñ€ÑƒĞ³Ğ°Ñ ÑÑ‡ĞµĞ¹ĞºĞ°",
+   "en": "Try another slot"
+  },
+  "owldelivery.b59f271d": {
+   "ru": "ĞŸÑ€Ğ°Ğ²Ğ¾Ğµ ÑƒÑˆĞºĞ¾",
+   "en": "Right ear"
+  },
+  "owldelivery.ba0e5bb6": {
+   "ru": "ĞŸÑƒÑÑ‚Ğ¾. ĞÑ‚Ğ¿Ñ€Ğ°Ğ²ÑŒÑ‚Ğµ Ñ‚Ñ€Ğ¸ Ğ¿Ğ¸ÑÑŒĞ¼Ğ° Ñ Ğ¡Ğ¾Ğ²Ğ¸Ğ½Ğ¾Ğ¹ Ğ¿Ğ¾Ñ‡Ñ‚Ñ‹.",
+   "en": "Empty. Send three letters from Owl Post."
+  },
+  "owldelivery.c037222d": {
+   "ru": "Ğ›ĞµĞ²Ğ¾Ğµ ÑƒÑˆĞºĞ¾",
+   "en": "Left ear"
+  },
+  "owldelivery.c4406d7e": {
+   "ru": "Ğ’ÑĞµ Ğ¿Ğ¸ÑÑŒĞ¼Ğ° Ğ½Ğ° Ğ¼ĞµÑÑ‚Ğµ   â€¢   ĞŸĞ¾ÑĞ¼Ğ¾Ñ‚Ñ€Ğ¸Ñ‚Ğµ Ğ½Ğ° ÑĞ¾Ğ²Ñƒ",
+   "en": "All letters sorted   â€¢   Look at the owl"
+  },
+  "owldelivery.caaafea4": {
+   "ru": "   ĞÑ‚Ğ¿Ñ€Ğ°Ğ²Ğ¸Ñ‚ÑŒ ÑĞ¾Ğ²Ñƒ Ğ² Ğ´ĞµÑ€ĞµĞ²Ğ½Ñ",
+   "en": "   Send the owl to the village"
+  },
+  "owldelivery.ced35a16": {
+   "ru": "Ğ¡Ğ¾Ğ²Ğ° Ğ»ĞµÑ‚Ğ¸Ñ‚ Ğ² ÑĞ½ĞµĞ¶Ğ½ÑƒÑ Ğ´ĞµÑ€ĞµĞ²Ğ½Ñ",
+   "en": "Flying to the snowy village"
+  },
+  "owldelivery.d329331f": {
+   "ru": "Ğ¢Ğ°Ğ¹Ğ½Ğ° Ğ¾Ñ‚ĞºÑ€Ñ‹Ñ‚Ğ°   â€¢   Ğ¡Ğ¾Ğ²Ğ° Ñ€Ğ°ÑÑĞ²ĞµÑ‚Ğ°",
+   "en": "Secret unlocked   â€¢   The Dawn Owl"
+  },
+  "owldelivery.d4bbd18c": {
+   "ru": "   Ğ—Ğ°Ğ²ĞµÑÑ‚Ğ¸ ĞºĞ»ÑÑ‡ Ğ½Ğ° Ğ·Ğ²Ñ‘Ğ·Ğ´Ğ½Ğ¾Ğ¹ ĞºĞ°Ñ€Ñ‚Ğµ",
+   "en": "   Wind the key on the star chart"
+  },
+  "owldelivery.d6defdd0": {
+   "ru": "ĞŸÑ€Ğ°Ğ²Ğ¾Ğµ Ğ¿Ğ»ĞµÑ‡Ğ¾",
+   "en": "Right shoulder"
+  },
+  "owldelivery.e0aac596": {
+   "ru": "   Ğ’Ğ·ÑÑ‚ÑŒ Ğ¿Ğ¸ÑÑŒĞ¼Ğ¾",
+   "en": "   Pick up letter"
+  },
+  "owldelivery.e0d1afc7": {
+   "ru": "Ğ Ğ°Ğ·Ğ»Ğ¾Ğ¶Ğ¸Ñ‚Ğµ Ğ¿Ğ¸ÑÑŒĞ¼Ğ° Ğ¿Ğ¾ Ğ·Ğ½Ğ°ĞºĞ°Ğ¼ Ğ½Ğ° ÑÑ‡ĞµĞ¹ĞºĞ°Ñ… ÑĞ¿Ñ€Ğ°Ğ²Ğ°",
+   "en": "Match each seal to the slots on the right"
+  },
+  "owldelivery.e27571ba": {
+   "ru": "   Ğ¡Ğ½Ğ¾Ğ²Ğ° Ğ·Ğ°Ğ²ĞµÑÑ‚Ğ¸ Ğ¡Ğ¾Ğ²Ñƒ Ñ€Ğ°ÑÑĞ²ĞµÑ‚Ğ°",
+   "en": "   Wind the Dawn Owl again"
+  },
+  "owldelivery.ee332bed": {
+   "ru": "Ğ›ĞµĞ²Ğ¾Ğµ Ğ¿Ğ»ĞµÑ‡Ğ¾",
+   "en": "Left shoulder"
+  },
+  "parlours.1c3464a1": {
+   "ru": "Ğ—Ğ°Ğ¶ĞµÑ‡ÑŒ ÑĞ¾Ğ·Ğ²ĞµĞ·Ğ´Ğ¸Ğµ ĞµĞ»Ğ¸",
+   "en": "Light the Fir constellation"
+  },
+  "parlours.225403d6": {
+   "ru": "ĞŸÑƒÑÑ‚Ğ¸Ñ‚ÑŒ ĞºĞ¾Ğ»ĞµÑĞ¾ Ğ½Ğ°Ğ·Ğ°Ğ´",
+   "en": "Reverse the wheel"
+  },
+  "parlours.2943aff4": {
+   "ru": "Ğ—Ğ°Ğ²ÑĞ·Ğ°Ñ‚ÑŒ Ğ·Ğ¾Ğ»Ğ¾Ñ‚Ğ¾Ğ¹ Ğ±Ğ°Ğ½Ñ‚",
+   "en": "Tie a gold bow"
+  },
+  "parlours.54a92564": {
+   "ru": "Ğ’Ñ‹Ğ±Ñ€Ğ°Ñ‚ÑŒ Ğ»Ğ°Ğ·ÑƒÑ€Ğ½Ñ‹Ğ¹ Ğ¿ĞµÑ€ĞµĞ·Ğ²Ğ¾Ğ½",
+   "en": "Choose the azure chime"
+  },
+  "parlours.597a422c": {
+   "ru": "Ğ’Ñ‹Ğ±Ñ€Ğ°Ñ‚ÑŒ Ğ·Ğ¾Ğ»Ğ¾Ñ‚Ğ¾Ğ¹ Ğ¿ĞµÑ€ĞµĞ·Ğ²Ğ¾Ğ½",
+   "en": "Choose the golden chime"
+  },
+  "parlours.5b1d8a6f": {
+   "ru": "ĞĞ°Ğ¿ĞµÑ‡Ğ°Ñ‚Ğ°Ñ‚ÑŒ Ğ·Ğ¸Ğ¼Ğ½ÑÑ Ğ¾Ñ‚ĞºÑ€Ñ‹Ñ‚ĞºÑƒ",
+   "en": "Print a winter postcard"
+  },
+  "parlours.5da53628": {
+   "ru": "ĞÑ‚Ğ¿Ñ€Ğ°Ğ²Ğ¸Ñ‚ÑŒ ĞºÑ€Ñ‹Ğ»Ğ°Ñ‚Ğ¾Ğµ Ğ¿Ğ¸ÑÑŒĞ¼Ğ¾",
+   "en": "Send a winged letter"
+  },
+  "parlours.6139bce5": {
+   "ru": "Ğ—Ğ°Ğ²ÑĞ·Ğ°Ñ‚ÑŒ Ğ°Ğ»Ñ‹Ğ¹ Ğ±Ğ°Ğ½Ñ‚",
+   "en": "Tie a scarlet bow"
+  },
+  "parlours.6d414362": {
+   "ru": "Ğ’Ñ‹Ğ±Ñ€Ğ°Ñ‚ÑŒ Ñ€ÑƒĞ±Ğ¸Ğ½Ğ¾Ğ²Ñ‹Ğ¹ Ğ¿ĞµÑ€ĞµĞ·Ğ²Ğ¾Ğ½",
+   "en": "Choose the ruby chime"
+  },
+  "parlours.74c69ba5": {
+   "ru": "Ğ¡Ñ‹Ğ³Ñ€Ğ°Ñ‚ÑŒ Ğ±Ğ°Ñ€Ğ°Ğ±Ğ°Ğ½Ğ½ÑƒÑ Ğ´Ñ€Ğ¾Ğ±ÑŒ",
+   "en": "Play a drum roll"
+  },
+  "parlours.765ace12": {
+   "ru": "Ğ Ğ°Ğ·Ğ±ÑƒĞ´Ğ¸Ñ‚ÑŒ ĞºÑƒĞºÑƒÑˆĞºÑƒ",
+   "en": "Wake the cuckoo"
+  },
+  "parlours.813d6866": {
+   "ru": "Ğ›ĞµĞ´ÑĞ½Ğ¾Ğ¹ Ğ¾Ñ€Ğ³Ğ°Ğ½",
+   "en": "Ice organ"
+  },
+  "parlours.8695ad1a": {
+   "ru": "Ğ—Ğ°Ğ²ÑĞ·Ğ°Ñ‚ÑŒ Ğ¼ÑÑ‚Ğ½Ñ‹Ğ¹ Ğ±Ğ°Ğ½Ñ‚",
+   "en": "Tie a mint bow"
+  },
+  "parlours.8bce526a": {
+   "ru": "Ğ—Ğ°Ğ²ĞµÑÑ‚Ğ¸ ĞºĞ°Ğ¼Ğ¸Ğ½Ğ½Ñ‹Ğµ Ñ‡Ğ°ÑÑ‹",
+   "en": "Wind the mantel clock"
+  },
+  "parlours.ada992b8": {
+   "ru": "Ğ¡Ñ‹Ğ³Ñ€Ğ°Ñ‚ÑŒ Ğ¼Ğ°Ñ€Ñˆ Ñ‰ĞµĞ»ĞºÑƒĞ½Ñ‡Ğ¸ĞºĞ¾Ğ²",
+   "en": "Play the nutcracker march"
+  },
+  "parlours.b3db99db": {
+   "ru": "Ğ—Ğ°Ğ¶ĞµÑ‡ÑŒ ÑĞ¾Ğ·Ğ²ĞµĞ·Ğ´Ğ¸Ğµ Ğ·Ğ°Ğ¹Ñ†Ğ°",
+   "en": "Light the Hare constellation"
+  },
+  "parlours.bf71cb75": {
+   "ru": "   Ğ’ÑÑ‚Ñ€ÑÑ…Ğ½ÑƒÑ‚ÑŒ ÑĞ½ĞµĞ³",
+   "en": "   Shake the snow"
+  },
+  "parlours.c58e2a6a": {
+   "ru": "Ğ—Ğ°Ğ²ĞµÑÑ‚Ğ¸ ÑĞ½ĞµĞ¶Ğ½Ğ¾Ğµ ĞºĞ¾Ğ»ĞµÑĞ¾",
+   "en": "Wind the snow wheel"
+  },
+  "parlours.cc9e3e2f": {
+   "ru": "Ğ£ÑĞºĞ¾Ñ€Ğ¸Ñ‚ÑŒ ĞºĞ¾Ğ»ĞµÑĞ¾",
+   "en": "Speed up the wheel"
+  },
+  "parlours.e8f5f5fd": {
+   "ru": "Ğ—Ğ°Ğ¶ĞµÑ‡ÑŒ ÑĞ¾Ğ·Ğ²ĞµĞ·Ğ´Ğ¸Ğµ Ğ¾Ğ»ĞµĞ½Ñ",
+   "en": "Light the Stag constellation"
+  },
+  "partygame.03841913": {
+   "ru": "Ğ’ÑĞµ Ğ¸Ğ³Ñ€Ğ¾ĞºĞ¸ Ğ·Ğ°Ğ¼Ğ¾Ñ€Ğ¾Ğ¶ĞµĞ½Ñ‹",
+   "en": "All runners are frozen"
+  },
+  "partygame.10774c48": {
+   "ru": "ĞšĞ¾ÑĞ½Ğ¸Ñ‚ĞµÑÑŒ Ğ²ÑĞµÑ…, Ñ‡Ñ‚Ğ¾Ğ±Ñ‹ Ğ·Ğ°Ğ¼Ğ¾Ñ€Ğ¾Ğ·Ğ¸Ñ‚ÑŒ Ğ¸Ñ…",
+   "en": "Touch every runner to freeze them"
+  },
+  "partygame.12ae9765": {
+   "ru": "Ğ—Ğ²ĞµĞ·Ğ´Ğ° Ğ² ĞºĞ¾Ğ½Ñ†Ğµ Ğ¼Ğ°Ñ‚Ñ‡Ğ° Ñƒ {0}",
+   "en": "{0} finished with the star"
+  },
+  "partygame.1f076635": {
+   "ru": " Â· Ğ—Ğ°Ğ¼Ğ¾Ñ€Ğ¾Ğ¶ĞµĞ½Ğ¾ {0}/{1}",
+   "en": " Â· Frozen {0}/{1}"
+  },
+  "partygame.200569b3": {
+   "ru": "ĞŸĞ¾Ğ±ĞµĞ´Ğ°!",
+   "en": "Victory!"
+  },
+  "partygame.21762df6": {
+   "ru": "+2 Ğ¾Ñ‡ĞºĞ° Â· Ğ—Ğ²ĞµĞ·Ğ´Ğ° Ğ¾ÑÑ‚Ğ°Ğ»Ğ°ÑÑŒ Ñƒ {0}",
+   "en": "+2 points Â· {0} finished with the star"
+  },
+  "partygame.2413fa21": {
+   "ru": " Â· ĞÑÑ‚Ğ°Ğ»Ğ¾ÑÑŒ Ğ½Ğ°Ğ¹Ñ‚Ğ¸ {0}",
+   "en": " Â· Left to find {0}"
+  },
+  "partygame.272093e5": {
+   "ru": "Ğ£ Ğ²Ğ°Ñ Ğ·Ğ°Ñ‰Ğ¸Ñ‚Ğ°",
+   "en": "You're protected"
+  },
+  "partygame.2adb3128": {
+   "ru": "Ğ˜ÑĞºĞ°Ñ‚ĞµĞ»Ğ¸ Ğ½Ğ°ÑˆĞ»Ğ¸ Ğ²ÑĞµÑ…",
+   "en": "The seekers found everyone"
+  },
+  "partygame.2d719ab0": {
+   "ru": "Ğ’Ñ‹ Ğ·Ğ°Ğ¼Ğ¾Ñ€Ğ¾Ğ¶ĞµĞ½Ñ‹",
+   "en": "You're frozen"
+  },
+  "partygame.361f54c8": {
+   "ru": "Ğ˜Ğ³Ñ€Ğ° Ğ¾ĞºĞ¾Ğ½Ñ‡ĞµĞ½Ğ°",
+   "en": "Game over"
+  },
+  "partygame.3e75546b": {
+   "ru": "ĞŸÑ€ÑÑ‡ÑŒÑ‚ĞµÑÑŒ!",
+   "en": "Hide!"
+  },
+  "partygame.4dcc58ac": {
+   "ru": "ĞĞµ Ğ´Ğ°Ğ¹Ñ‚Ğµ Ğ²Ğ¾Ğ´ÑÑ‰ĞµĞ¼Ñƒ Ğ¿ĞµÑ€ĞµĞ´Ğ°Ñ‚ÑŒ Ğ²Ğ°Ğ¼ Ğ·Ğ²ĞµĞ·Ğ´Ñƒ",
+   "en": "Dodge the player with the star"
+  },
+  "partygame.5c80b956": {
+   "ru": "+2 Ğ¾Ñ‡ĞºĞ° Â· Ğ’Ğ¾Ğ´ÑÑ‰Ğ¸Ğ¹ Ğ¿Ğ¾ĞºĞ¸Ğ½ÑƒĞ» Ğ¸Ğ³Ñ€Ñƒ",
+   "en": "+2 points Â· The last chaser left the game"
+  },
+  "partygame.6b2562d1": {
+   "ru": "Ğ’Ğ°Ñ Ñ€Ğ°Ğ·Ğ¼Ğ¾Ñ€Ğ¾Ğ·Ğ¸Ñ‚ ĞºĞ°ÑĞ°Ğ½Ğ¸Ğµ Ñ‚Ğ¾Ğ²Ğ°Ñ€Ğ¸Ñ‰Ğ°",
+   "en": "A teammate can touch you to thaw you"
+  },
+  "partygame.6e04af16": {
+   "ru": "Ğ£ĞºÑ€Ğ¾Ğ¹Ñ‚ĞµÑÑŒ Ğ² ÑƒÑĞ°Ğ´ÑŒĞ±Ğµ Ğ´Ğ¾ Ğ½Ğ°Ñ‡Ğ°Ğ»Ğ° Ğ¿Ğ¾Ğ¸ÑĞºĞ°",
+   "en": "Find a hiding spot on the estate"
+  },
+  "partygame.71382329": {
+   "ru": "ĞÑÑ‚Ğ°Ğ²Ğ°Ğ¹Ñ‚ĞµÑÑŒ Ğ²Ğ½ÑƒÑ‚Ñ€Ğ¸ Ğ¾Ğ³Ğ½ĞµĞ¹ Ñƒ Ğ¿Ñ€ÑƒĞ´Ğ°",
+   "en": "Stay inside the lights around the pond"
+  },
+  "partygame.7aabedea": {
+   "ru": "Ğ’Ğ°Ñ Ğ²Ñ‹Ğ´Ğ°Ñ‘Ñ‚ Ğ·Ğ²Ğ¾Ğ½ ĞºĞ¾Ğ»Ğ¾ĞºĞ¾Ğ»ÑŒÑ‡Ğ¸ĞºĞ¾Ğ²!",
+   "en": "Your bells are giving you away!"
+  },
+  "partygame.8080ba2d": {
+   "ru": "ĞÑÑ‚Ğ°Ğ»Ğ¸ÑÑŒ Ğ½ĞµĞ·Ğ°Ğ¼ĞµÑ‡ĞµĞ½Ğ½Ñ‹Ğ¼Ğ¸ Â· {0}",
+   "en": "Still hidden Â· {0}"
+  },
+  "partygame.9cf18a21": {
+   "ru": "Ğ¡Ğ»ĞµĞ´Ñ‹ Ğ½Ğ° ÑĞ½ĞµĞ³Ñƒ Ğ¼Ğ¾Ğ³ÑƒÑ‚ Ğ²Ğ°Ñ Ğ²Ñ‹Ğ´Ğ°Ñ‚ÑŒ",
+   "en": "Watch your tracks in the snow"
+  },
+  "partygame.9dfbd7c1": {
+   "ru": "Ğ’Ñ‹ Ğ¿Ñ€Ğ¾Ğ¸Ğ³Ñ€Ğ°Ğ»Ğ¸ Ñ€Ğ°ÑƒĞ½Ğ´. ĞŸÑ€Ğ¸Ğ³Ğ¾Ñ‚Ğ¾Ğ²ÑŒÑ‚ĞµÑÑŒ!",
+   "en": "You lost the round. Get ready!"
+  },
+  "partygame.abe959e0": {
+   "ru": "ĞšĞ¾ÑĞ½Ğ¸Ñ‚ĞµÑÑŒ Ğ¸Ğ³Ñ€Ğ¾ĞºĞ°, Ñ‡Ñ‚Ğ¾Ğ±Ñ‹ Ğ¿ĞµÑ€ĞµĞ´Ğ°Ñ‚ÑŒ Ğ·Ğ²ĞµĞ·Ğ´Ñƒ",
+   "en": "Touch a player to pass the star"
+  },
+  "partygame.b247847a": {
+   "ru": "ĞŸĞ¾Ğ´Ğ¾Ğ¶Ğ´Ğ¸Ñ‚Ğµ, Ğ¿Ğ¾ĞºĞ° Ğ²ÑĞµ ÑĞ¿Ñ€ÑÑ‡ÑƒÑ‚ÑÑ",
+   "en": "Wait for everyone to hide"
+  },
+  "partygame.b32b9d65": {
+   "ru": "Ğ’Ğ¾Ğ´ÑÑ‰Ğ¸Ğ¹ Ğ¿Ğ¾ĞºĞ¸Ğ½ÑƒĞ» Ğ¸Ğ³Ñ€Ñƒ",
+   "en": "The last chaser left the game"
+  },
+  "partygame.b559c4f2": {
+   "ru": "ĞÑ‚ĞºÑ€Ñ‹Ñ‚Ğ° Ğ·Ğ°Ğ¿Ğ¸ÑÑŒ",
+   "en": "Signups open"
+  },
+  "partygame.c4c3b835": {
+   "ru": "ĞĞ°Ğ²ĞµĞ´Ğ¸Ñ‚Ğµ Ğ¿Ñ€Ğ¸Ñ†ĞµĞ» Ğ½Ğ° Ğ¸Ğ³Ñ€Ğ¾ĞºĞ° Ğ² Ğ¿Ñ€ĞµĞ´ĞµĞ»Ğ°Ñ… 4 Ğ¼",
+   "en": "Aim at a player within 4 m"
+  },
+  "partygame.c5035009": {
+   "ru": "Ğ£Ğ±ĞµĞ³Ğ°Ğ¹Ñ‚Ğµ!",
+   "en": "Run!"
+  },
+  "partygame.ca8e10c6": {
+   "ru": "ĞšĞ°ÑĞ°Ğ¹Ñ‚ĞµÑÑŒ Ğ·Ğ°Ğ¼Ğ¾Ñ€Ğ¾Ğ¶ĞµĞ½Ğ½Ñ‹Ñ…, Ñ‡Ñ‚Ğ¾Ğ±Ñ‹ ÑĞ¿Ğ°ÑÑ‚Ğ¸ Ğ¸Ñ…",
+   "en": "Touch frozen teammates to thaw them"
+  },
+  "partygame.d19b6f66": {
+   "ru": "[P] ĞÑ‚ĞºĞ°Ğ·Ğ°Ñ‚ÑŒÑÑ Ğ¾Ñ‚ ÑƒÑ‡Ğ°ÑÑ‚Ğ¸Ñ",
+   "en": "[P] Withdraw"
+  },
+  "partygame.d2293100": {
+   "ru": "Ğ’Ñ‹ Ğ²Ğ¾Ğ´Ğ¸Ñ‚Ğµ",
+   "en": "You're It"
+  },
+  "partygame.d6ee2a7a": {
+   "ru": "Ğ’Ğ°Ñ ĞµÑ‰Ñ‘ Ğ½Ğµ Ğ½Ğ°ÑˆĞ»Ğ¸",
+   "en": "You're still hidden"
+  },
+  "partygame.d76d9223": {
+   "ru": "Ğ’Ñ‹ Ğ·Ğ°Ğ¿Ğ¸ÑĞ°Ğ½Ñ‹",
+   "en": "You're signed up"
+  },
+  "partygame.d955bd11": {
+   "ru": "[{0}] ĞŸĞ¾Ğ¹Ğ¼Ğ°Ñ‚ÑŒ Ğ² Ğ¿Ñ€ĞµĞ´ĞµĞ»Ğ°Ñ… 4 Ğ¼",
+   "en": "[{0}] Catch a hider within 4 m"
+  },
+  "partygame.d9c95692": {
+   "ru": "ĞŸĞ¾Ğ±ĞµĞ¶Ğ´Ğ°ÑÑ‚ ÑƒĞ±ĞµĞ³Ğ°ÑÑ‰Ğ¸Ğµ",
+   "en": "The runners win"
+  },
+  "partygame.e25fe9bd": {
+   "ru": "Ğ’Ñ‹ Ğ¸Ñ‰ĞµÑ‚Ğµ",
+   "en": "You're seeking"
+  },
+  "partygame.e97a5bc7": {
+   "ru": " Â· Ğ Ğ°ÑƒĞ½Ğ´ {0}/3",
+   "en": " Â· Round {0}/3"
+  },
+  "partygame.f93d38a8": {
+   "ru": "[P] ĞŸÑ€Ğ¸ÑĞ¾ĞµĞ´Ğ¸Ğ½Ğ¸Ñ‚ÑŒÑÑ Ğº Ğ¸Ğ³Ñ€Ğµ",
+   "en": "[P] Join the game"
+  },
+  "photobooth.1a9b9729": {
+   "ru": "{0}   Ğ¤Ğ¾Ñ‚Ğ¾Ğ±ÑƒĞ´ĞºĞ° â€¢ Ğ¡Ğ´ĞµĞ»Ğ°Ñ‚ÑŒ ÑĞ½Ğ¸Ğ¼Ğ¾Ğº",
+   "en": "{0}   Photo booth â€¢ Take a photo"
+  },
+  "photobooth.1e1fb75f": {
+   "ru": "Ğ¤Ğ¾Ñ‚Ğ¾Ğ±ÑƒĞ´ĞºĞ° â€¢ Ğ’ÑÑ‚Ğ°Ğ½ÑŒÑ‚Ğµ, Ñ‡Ñ‚Ğ¾Ğ±Ñ‹ Ğ²Ğ¾ÑĞ¿Ğ¾Ğ»ÑŒĞ·Ğ¾Ğ²Ğ°Ñ‚ÑŒÑÑ ĞºĞ°Ğ¼ĞµÑ€Ğ¾Ğ¹",
+   "en": "Photo booth â€¢ Stand up to use the camera"
+  },
+  "photobooth.31fdf67d": {
+   "ru": "ĞĞµ ÑƒĞ´Ğ°Ğ»Ğ¾ÑÑŒ ÑĞ´ĞµĞ»Ğ°Ñ‚ÑŒ ÑĞ½Ğ¸Ğ¼Ğ¾Ğº",
+   "en": "Could not take the photo"
+  },
+  "photobooth.33b61eee": {
+   "ru": "Ğ¡Ğ½Ğ¸Ğ¼Ğ¾Ğº ÑĞ¾Ñ…Ñ€Ğ°Ğ½Ñ‘Ğ½ Ğ² StarlightCabaret/Photos",
+   "en": "Saved in StarlightCabaret/Photos"
+  },
+  "photobooth.3770c4a1": {
+   "ru": "{0}   Ğ¡Ğ¾Ñ…Ñ€Ğ°Ğ½Ğ¸Ñ‚ÑŒ ÑĞ½Ğ¸Ğ¼Ğ¾Ğº â€¢ PNG",
+   "en": "{0}   Save photo â€¢ PNG"
+  },
+  "photobooth.47b2d360": {
+   "ru": "{0}   ĞÑˆĞ¸Ğ±ĞºĞ° Ğ·Ğ°Ğ¿Ğ¸ÑĞ¸ â€¢ ĞŸĞ¾Ğ²Ñ‚Ğ¾Ñ€Ğ¸Ñ‚ÑŒ",
+   "en": "{0}   Save failed â€¢ Retry"
+  },
+  "photobooth.74820f1a": {
+   "ru": "Ğ’Ğ¸Ğ´Ğ¾Ğ¸ÑĞºĞ°Ñ‚ĞµĞ»ÑŒ",
+   "en": "Live preview"
+  },
+  "photobooth.77e20d9c": {
+   "ru": "Ğ¡Ğ¼Ğ¾Ñ‚Ñ€Ğ¸Ñ‚Ğµ Ğ½Ğ° Ğ²Ñ‹Ñ…Ğ¾Ğ´ â€¢ {0}",
+   "en": "Face the entrance â€¢ {0}"
+  },
+  "photobooth.808c3a89": {
+   "ru": "Ğ¡Ğ½Ğ¸Ğ¼Ğ¾Ğº Ğ³Ğ¾Ñ‚Ğ¾Ğ²",
+   "en": "Photo ready"
+  },
+  "photobooth.838f2d73": {
+   "ru": "Ğ”Ğ¾ ÑĞ½Ğ¸Ğ¼ĞºĞ°",
+   "en": "Shutter in"
+  },
+  "photobooth.852e1095": {
+   "ru": "Ğ¤Ğ¾Ñ‚Ğ¾Ğ±ÑƒĞ´ĞºĞ° â€¢ ĞŸÑ€Ğ¾ÑĞ²Ğ»ÑĞµĞ¼ ÑĞ½Ğ¸Ğ¼Ğ¾Ğº",
+   "en": "Photo booth â€¢ Developing photo"
+  },
+  "photobooth.9cc331af": {
+   "ru": "Ğ¤Ğ¾Ñ‚Ğ¾Ğ±ÑƒĞ´ĞºĞ°",
+   "en": "Photo booth"
+  },
+  "photobooth.9e66f686": {
+   "ru": "Ğ¡Ğ½Ğ¸Ğ¼Ğ¾Ğº ÑĞ¾Ñ…Ñ€Ğ°Ğ½Ñ‘Ğ½",
+   "en": "Photo saved"
+  },
+  "photobooth.b5d9751d": {
+   "ru": "{0}   Ğ¡Ğ¾Ñ…Ñ€Ğ°Ğ½Ğ¸Ñ‚ÑŒ PNG Ğ¸ Ğ¾Ñ‚Ğ¿Ñ€Ğ°Ğ²Ğ¸Ñ‚ÑŒ Ñ„Ğ¾Ñ‚Ğ¾ Ñ Ğ½Ğ¸ĞºĞ°Ğ¼Ğ¸ Ğ½Ğ° ÑĞ°Ğ¹Ñ‚",
+   "en": "{0}   Save PNG and share photo with nicknames on the site"
+  },
+  "photobooth.b7ec43f9": {
+   "ru": "Ğ¤Ğ¾Ñ‚Ğ¾Ğ±ÑƒĞ´ĞºĞ° â€¢ Ğ’ÑÑ‚Ğ°Ğ½ÑŒÑ‚Ğµ Ğ½Ğ° ĞºĞ¾Ğ²Ñ‘Ñ€",
+   "en": "Photo booth â€¢ Step onto the rug"
+  },
+  "photobooth.d4222ad8": {
+   "ru": "Ğ¤Ğ¾Ñ‚Ğ¾ Ğ¸ Ğ½Ğ¸ĞºĞ¸ Ğ¼Ğ¾Ğ³ÑƒÑ‚ Ğ¿Ğ¾ÑĞ²Ğ¸Ñ‚ÑŒÑÑ Ğ½Ğ° ÑĞ°Ğ¹Ñ‚Ğµ â€¢ {0}",
+   "en": "Photos and nicknames may appear on the site â€¢ {0}"
+  },
+  "photoupload.1595aa65": {
+   "ru": "ĞÑ‡ĞµÑ€ĞµĞ´ÑŒ ÑĞ½Ğ¸Ğ¼ĞºĞ¾Ğ² Ğ½Ğ° ÑĞµÑ€Ğ²ĞµÑ€ Ğ·Ğ°Ğ¿Ğ¾Ğ»Ğ½ĞµĞ½Ğ°",
+   "en": "Photo upload queue is full"
+  },
+  "photoupload.20680de8": {
+   "ru": "ĞÑ‚Ğ¿Ñ€Ğ°Ğ²ĞºĞ° ÑĞ½Ğ¸Ğ¼ĞºĞ° Ğ½Ğ° ÑĞµÑ€Ğ²ĞµÑ€ â€¢ {0}%",
+   "en": "Uploading photo â€¢ {0}%"
+  },
+  "photoupload.30f8f2fe": {
+   "ru": "Ğ–Ğ´Ñ‘Ğ¼ Ğ¿Ğ¾Ğ´Ñ‚Ğ²ĞµÑ€Ğ¶Ğ´ĞµĞ½Ğ¸Ñ ÑĞµÑ€Ğ²ĞµÑ€Ğ°â€¦",
+   "en": "Waiting for server confirmationâ€¦"
+  },
+  "photoupload.44e792cc": {
+   "ru": "ĞĞµ ÑƒĞ´Ğ°Ğ»Ğ¾ÑÑŒ Ğ¾Ñ‚Ğ¿Ñ€Ğ°Ğ²Ğ¸Ñ‚ÑŒ ÑĞ½Ğ¸Ğ¼Ğ¾Ğº Ğ½Ğ° ÑĞµÑ€Ğ²ĞµÑ€",
+   "en": "Could not upload the photo"
+  },
+  "photoupload.6db5d52b": {
+   "ru": "Ğ¡ĞµÑ€Ğ²ĞµÑ€ Ğ½Ğµ Ğ¿Ğ¾Ğ´Ñ‚Ğ²ĞµÑ€Ğ´Ğ¸Ğ» ÑĞ¾Ñ…Ñ€Ğ°Ğ½ĞµĞ½Ğ¸Ğµ ÑĞ½Ğ¸Ğ¼ĞºĞ°",
+   "en": "The server did not confirm the save"
+  },
+  "photoupload.cda0c2e9": {
+   "ru": "Ğ¡Ğ½Ğ¸Ğ¼Ğ¾Ğº ÑĞ¾Ñ…Ñ€Ğ°Ğ½Ñ‘Ğ½ Ğ½Ğ° ÑĞµÑ€Ğ²ĞµÑ€Ğµ",
+   "en": "Photo saved on the server"
+  },
+  "place.belfry.note1": {
+   "ru": "Ğ—Ğ²Ğ¾Ğ½Ğ¸Ñ‚ÑŒ, ĞºĞ¾Ğ³Ğ´Ğ° Ğ¿Ğ¾Ñ‡Ñ‚Ğ¾Ğ²Ñ‹Ğ¹ Ñƒ Ğ¿Ğ¾Ğ²Ğ¾Ñ€Ğ¾Ñ‚Ğ°.\nĞ¢Ñ€Ğ¸ ÑƒĞ´Ğ°Ñ€Ğ° â€” Ğ²ÑÑ‘ Ğ² Ğ¿Ğ¾Ñ€ÑĞ´ĞºĞµ.\nĞĞ´Ğ¸Ğ½ â€” Ğ±ĞµĞ´Ğ°, Ğ¸Ğ´Ğ¸Ñ‚Ğµ Ğº ÑÑ‚Ğ¾Ñ€Ğ¾Ğ¶ĞºĞµ.\n\nâ€” Ğš.",
+   "en": "Ring when the mail train is at the bend.\nThree strokes â€” all is well.\nOne â€” trouble, go to the hut.\n\nâ€” K."
+  },
+  "place.belfry.title": {
+   "ru": "Ğ—Ğ²Ğ¾Ğ½Ğ½Ğ¸Ñ†Ğ°",
+   "en": "Belfry"
+  },
+  "place.boiler.first": {
+   "ru": "   ĞŸĞ¾Ğ²ĞµÑ€Ğ½ÑƒÑ‚ÑŒ Ğ²ĞµĞ½Ñ‚Ğ¸Ğ»ÑŒ",
+   "en": "   Turn valve"
+  },
+  "place.boiler.next": {
+   "ru": "ĞŸĞµÑ€Ğ²Ñ‹Ğ¹ Ğ²ĞµĞ½Ñ‚Ğ¸Ğ»ÑŒ Ğ¾Ñ‚ĞºÑ€Ñ‹Ñ‚. ĞŸĞ¾Ğ²ĞµÑ€Ğ½Ğ¸Ñ‚Ğµ Ğ²Ñ‚Ğ¾Ñ€Ğ¾Ğ¹.",
+   "en": "One valve open. Turn the other one."
+  },
+  "place.boiler.note1": {
+   "ru": "Ğ’Ğ°Ñ€Ñ,\n\nĞ’ Ğ¿Ğ¾Ğ»Ğ½Ğ¾Ñ‡ÑŒ Ğ¸Ğ· Ñ‚Ñ€ÑƒĞ±Ñ‹ ÑĞ½Ğ¾Ğ²Ğ° Ğ¿Ğ¾ÑĞ»Ñ‹ÑˆĞ°Ğ»Ğ¸ÑÑŒ Ñ‚Ñ€Ğ¸ ÑƒĞ´Ğ°Ñ€Ğ°. Ğ¯ Ğ¿Ğ¾Ğ´Ğ½ÑĞ»ÑÑ Ğ¿Ğ¾ ĞºÑ€Ğ°ÑĞ½Ñ‹Ğ¼ Ğ¿ĞµÑ€Ğ¸Ğ»Ğ°Ğ¼ Ğ·Ğ° Ğ»ĞµĞ´Ğ½Ğ¸ĞºĞ¾Ğ¼. Ğ—Ğ° Ñ‡Ğ°ÑĞ°Ğ¼Ğ¸ Ğ½Ğ¸ĞºĞ¾Ğ³Ğ¾. Ğ Ğ½Ğ° ĞºÑ€Ñ‹ÑˆĞµ Ñƒ Ñ‚Ñ€ÑƒĞ±Ñ‹ ÑÑ‚Ğ¾ÑÑ‚ Ğ´Ğ²Ğµ ĞºÑ€ÑƒĞ¶ĞºĞ¸.\n\nĞšÑƒĞ·ÑŒĞ¼Ğ°",
+   "en": "Varya,\n\nThree knocks came up the pipe again at midnight. I followed the red railings up behind the icehouse. Nobody behind the clock. But there were two mugs by the chimney.\n\nKuzma"
+  },
+  "place.boiler.note2": {
+   "ru": "Ğ’Ğ°Ñ€Ñ,\n\nĞ¢ĞµĞ¿ĞµÑ€ÑŒ Ñƒ Ğ½Ğ°Ñ Ğ´Ğ²Ğµ Ğ»ÑƒĞ½Ñ‹. ĞĞ´Ğ½Ğ° Ñ…Ğ¾Ğ´Ğ¸Ñ‚ Ğ²Ğ¾ĞºÑ€ÑƒĞ³ Ğ»Ğ°Ğ¼Ğ¿Ñ‹, Ğ´Ñ€ÑƒĞ³Ğ°Ñ â€” Ğ½Ğ°Ğ´ ÑÑ‚Ğ°Ğ½Ñ†Ğ¸ĞµĞ¹. ĞŸĞ¾Ğ´Ğ½Ğ¸Ğ¼Ğ¸ÑÑŒ Ğº Ğ¿Ğ¾Ğ´Ğ·Ğ¾Ñ€Ğ½Ğ¾Ğ¹ Ñ‚Ñ€ÑƒĞ±Ğµ Ğ½Ğ°Ğ´ ĞºĞ°Ñ‚ĞºĞ¾Ğ¼. Ğ¯ Ğ¾ÑÑ‚Ğ°Ğ²Ğ¸Ğ» ĞµÑ‘ Ğ½Ğ°Ğ²ĞµĞ´Ñ‘Ğ½Ğ½Ğ¾Ğ¹ Ğ½Ğ° Ğ¼ĞµÑÑ‚Ğ¾, Ğ³Ğ´Ğµ ÑƒĞ¿Ğ°Ğ»Ğ° Ğ·Ğ²ĞµĞ·Ğ´Ğ°.\n\nĞšÑƒĞ·ÑŒĞ¼Ğ°",
+   "en": "Varya,\n\nNow we have two moons. One circles the lamp, the other crosses the sky above the station. Go up to the telescope above the rink. I left it pointing to the spot where the star fell.\n\nKuzma"
+  },
+  "place.boiler.open": {
+   "ru": "ĞŸĞ¾Ñ‚Ğ°Ğ¹Ğ½Ğ¾Ğ¹ Ñ…Ğ¾Ğ´ Ğ¾Ñ‚ĞºÑ€Ñ‹Ñ‚",
+   "en": "Secret passage open"
+  },
+  "place.boiler.second": {
+   "ru": "   ĞŸĞ¾Ğ²ĞµÑ€Ğ½ÑƒÑ‚ÑŒ Ğ²Ñ‚Ğ¾Ñ€Ğ¾Ğ¹ Ğ²ĞµĞ½Ñ‚Ğ¸Ğ»ÑŒ",
+   "en": "   Turn the second valve"
+  },
+  "place.boiler.title": {
+   "ru": "Ğ¡Ñ‚Ğ°Ñ€Ğ°Ñ ĞºĞ¾Ñ‚ĞµĞ»ÑŒĞ½Ğ°Ñ",
+   "en": "Old Boiler Room"
+  },
+  "place.greenhouse.note1": {
+   "ru": "Ğ’Ğ°Ñ€Ğµ.\n\nĞ›Ğ¸Ğ¼Ğ¾Ğ½ Ğ¿Ğ¾Ğ»Ğ¸Ğ²Ğ°Ğ¹ Ğ¿Ğ¾ Ñ‡ĞµÑ‚Ğ²ĞµÑ€Ğ³Ğ°Ğ¼, Ñ‚Ñ‘Ğ¿Ğ»Ğ¾Ğ¹ Ğ²Ğ¾Ğ´Ğ¾Ğ¹ Ğ¸Ğ· ÑĞ°Ğ¼Ğ¾Ğ²Ğ°Ñ€Ğ°, Ğ¸ Ğ»Ğ°Ğ¼Ğ¿Ñƒ Ğ½Ğ° Ğ½Ğ¾Ñ‡ÑŒ Ğ½Ğµ Ğ³Ğ°ÑĞ¸. Ğ•ÑĞ»Ğ¸ Ğ¿Ğ¾Ñ‡Ñ‚Ğ¾Ğ²Ñ‹Ğ¹ Ğ¾Ğ¿ÑÑ‚ÑŒ Ğ½Ğµ Ğ¿Ñ€Ğ¸Ğ´Ñ‘Ñ‚ â€” Ğ·Ğ°Ğ±ĞµÑ€Ğ¸ ĞµĞ³Ğ¾ Ğ² Ğ´Ğ¾Ğ¼, Ğ½Ğ° Ğ¾ĞºĞ½Ğ¾. ĞĞ½ Ğ²Ñ‹Ğ´ĞµÑ€Ğ¶Ğ¸Ñ‚, Ğ¾Ğ½ Ñƒ Ğ½Ğ°Ñ ÑƒĞ¿Ñ€ÑĞ¼Ñ‹Ğ¹.\n\nâ€” ĞÑ€Ñ…Ğ¸Ğ²Ğ°Ñ€Ğ¸ÑƒÑ",
+   "en": "To Varya.\n\nWater the lemon tree on Thursdays, with warm water from the samovar, and leave the lamp on at night. If the mail train fails to come again, take it inside, onto the windowsill. It'll pull through â€” it's a stubborn one.\n\nâ€” The Archivist"
+  },
+  "place.greenhouse.title": {
+   "ru": "ĞÑ€Ğ°Ğ½Ğ¶ĞµÑ€ĞµÑ",
+   "en": "Greenhouse"
+  },
+  "place.grotto.note1": {
+   "ru": "Ğ’Ğ°Ñ€Ñ â€” ĞšÑƒĞ·ÑŒĞ¼Ğµ.\n\nĞ”ĞµĞ¿ĞµÑˆÑƒ ÑĞ¾ Ğ·Ğ²ĞµĞ·Ğ´Ğ¾Ğ¹ Ñ ÑĞ¿Ñ€ÑÑ‚Ğ°Ğ»Ğ° Ğ²Ğ¾ Ğ»ÑŒĞ´Ñƒ, Ğ² Ğ³Ñ€Ğ¾Ñ‚Ğµ Ğ¿Ğ¾Ğ´ Ğ¼Ğ¾ÑÑ‚Ğ¾Ğ¼: Ñ‚ÑƒÑ‚ Ğ¾Ğ½Ğ° Ğ½Ğµ Ñ€Ğ°Ğ·Ğ¼Ğ¾ĞºĞ½ĞµÑ‚ Ğ¸ Ğ½Ğ¸ĞºÑ‚Ğ¾ ĞµÑ‘ Ğ½Ğµ Ñ‚Ñ€Ğ¾Ğ½ĞµÑ‚. ĞšĞ°Ğº Ğ·Ğ°Ğ·Ğ²Ğ¾Ğ½Ğ¸Ñ‚ ĞºĞ¾Ğ»Ğ¾ĞºĞ¾Ğ» Ğ½Ğ° Ğ³Ğ¾Ñ€ĞºĞµ â€” Ğ·Ğ½Ğ°Ñ‡Ğ¸Ñ‚, Ğ¿Ğ¾Ñ‡Ñ‚Ğ¾Ğ²Ñ‹Ğ¹ Ğ¿Ñ€Ğ¸ÑˆÑ‘Ğ», Ğ¸ Ñ ĞµÑ‘ Ğ´Ğ¾ÑÑ‚Ğ°Ğ½Ñƒ.\n\nâ€” Ğ’.",
+   "en": "Varya to Kuzma.\n\nI've hidden the star dispatch in the ice, in the grotto under the bridge: it won't get wet here and nobody will touch it. When the bell on the hill rings, the mail train has come, and I'll fetch it.\n\nâ€” V."
+  },
+  "place.grotto.title": {
+   "ru": "Ğ›ĞµĞ´ÑĞ½Ğ¾Ğ¹ Ğ³Ñ€Ğ¾Ñ‚",
+   "en": "The Ice Grotto"
+  },
+  "place.lodge.note1": {
+   "ru": "Ğ¡Ñ‚Ğ¾Ñ€Ğ¾Ğ¶ĞºĞ°, 23 Ğ´ĞµĞºĞ°Ğ±Ñ€Ñ.\n\nĞŸĞ¾ĞµĞ·Ğ´ Ğ¾Ğ¿ÑÑ‚ÑŒ Ğ¿Ñ€Ğ¾ÑˆÑ‘Ğ» Ğ±ĞµĞ· Ğ¾Ğ³Ğ½ĞµĞ¹. Ğ¯ Ğ¿Ğ¾Ğ¼Ğ°Ñ…Ğ°Ğ» Ñ„Ğ¾Ğ½Ğ°Ñ€Ñ‘Ğ¼ â€” Ğ½Ğµ Ğ¾Ñ‚Ğ²ĞµÑ‚Ğ¸Ğ»Ğ¸. ĞĞ¾Ñ‡Ğ½Ğ¾Ğ¹ Ğ¿Ğ¸ÑĞ°Ñ€ÑŒ ĞºĞ»ÑĞ½Ñ‘Ñ‚ÑÑ, Ñ‡Ñ‚Ğ¾ Ñ‡ĞµÑ‚Ğ²Ñ‘Ñ€Ñ‚Ğ¾Ğ¹ Ğ´ĞµĞ¿ĞµÑˆĞ¸ Ğ½Ğµ Ğ±Ñ‹Ğ»Ğ¾. Ğ Ñ ĞµÑ‘ Ğ²Ğ¸Ğ´ĞµĞ»: Ğ¿Ğ¾Ğ´ Ğ¿ĞµÑ‡Ğ°Ñ‚ÑŒÑ ÑĞ¾ Ğ·Ğ²ĞµĞ·Ğ´Ğ¾Ğ¹.",
+   "en": "The hut, 23 December.\n\nThe train went by without lights again. I waved my lantern â€” no answer. The night clerk swears there was no fourth dispatch. But I saw it: under the star seal."
+  },
+  "place.lodge.note2": {
+   "ru": "ĞšÑƒĞ·ÑŒĞ¼Ğµ, Ğ¾Ğ±Ñ…Ğ¾Ğ´Ñ‡Ğ¸ĞºÑƒ.\n\nĞ”ĞµÑ€Ğ¶Ğ¸ Ğ¾Ğ³Ğ¾Ğ½ÑŒ Ğ´Ğ¾ Ğ¿Ğ¾Ğ»ÑƒĞ½Ğ¾Ñ‡Ğ¸, Ğ¿Ğ¾ĞºĞ° Ğ½Ğµ Ğ¿Ñ€Ğ¾Ğ¹Ğ´Ñ‘Ñ‚ Ğ¿Ğ¾Ñ‡Ñ‚Ğ¾Ğ²Ñ‹Ğ¹. Ğ•ÑĞ»Ğ¸ Ğ½Ğµ Ğ¿Ñ€Ğ¸Ğ´Ñ‘Ñ‚ â€” Ñ„Ğ¾Ğ½Ğ°Ñ€ÑŒ Ğ½Ğ° ĞºÑ€ÑĞº, Ğ¸ ÑƒÑ…Ğ¾Ğ´Ğ¸ Ğ² Ğ´Ğ¾Ğ¼.\n\nâ€” ĞÑ€Ñ…Ğ¸Ğ²Ğ°Ñ€Ğ¸ÑƒÑ",
+   "en": "To Kuzma, the lineman.\n\nKeep the light burning till midnight, until the mail train has passed. If it doesn't come, hang the lantern on the hook and go inside.\n\nâ€” The Archivist"
+  },
+  "place.lodge.note3": {
+   "ru": "Ğ¡Ğ¿Ğ¸ÑĞ¾Ğº:\nâ€” ĞºĞµÑ€Ğ¾ÑĞ¸Ğ½Ñƒ Ğ´Ğ²Ğµ ÑĞºĞ»ÑĞ½ĞºĞ¸\nâ€” Ğ³Ğ²Ğ¾Ğ·Ğ´ĞµĞ¹\nâ€” Ğ¿Ğ¸ÑÑŒĞ¼Ğ¾ Ğ¾Ñ‚Ğ½ĞµÑÑ‚Ğ¸\n  Ğ½Ğ° ÑÑ‚Ğ°Ğ½Ñ†Ğ¸Ñ (!)",
+   "en": "List:\nâ€” two jars of kerosene\nâ€” nails\nâ€” take the letter\n  to the station (!)"
+  },
+  "place.lodge.note4": {
+   "ru": "Ğ•ÑĞ»Ğ¸ ĞºÑ‚Ğ¾-Ñ‚Ğ¾ Ğ½Ğ°ÑˆÑ‘Ğ» ÑÑ‚Ğ¾ â€” Ñ Ğ¿Ğ¾ÑˆÑ‘Ğ» Ğ½Ğ°Ğ²ÑÑ‚Ñ€ĞµÑ‡Ñƒ Ğ¿Ğ¾Ñ‡Ñ‚Ğ¾Ğ²Ğ¾Ğ¼Ñƒ Ğ²Ğ°Ğ³Ğ¾Ğ½Ñƒ, Ğ½Ğ° ÑĞ³, Ğº Ğ¿Ğ¾Ğ²Ğ¾Ñ€Ğ¾Ñ‚Ñƒ. ĞĞ³Ğ¾Ğ½ÑŒ Ğ½Ğµ Ğ³Ğ°ÑĞ¸Ñ‚Ğµ. ĞĞ½ Ğ²ÑÑ‘ Ñ€Ğ°Ğ²Ğ½Ğ¾ ĞµĞ³Ğ¾ ÑƒĞ²Ğ¸Ğ´Ğ¸Ñ‚.\n\nâ€” Ğš.",
+   "en": "If anyone finds this â€” I've gone to meet the mail wagon, south, to the bend. Don't put the light out. He'll see it all the same.\n\nâ€” K."
+  },
+  "place.lodge.title": {
+   "ru": "Ğ¡Ñ‚Ğ¾Ñ€Ğ¾Ğ¶ĞºĞ° Ğ¾Ğ±Ñ…Ğ¾Ğ´Ñ‡Ğ¸ĞºĞ°",
+   "en": "The Lineman's Hut"
+  },
+  "place.midnight.approach": {
+   "ru": "ĞŸĞ¾Ğ´Ñ…Ğ¾Ğ´Ğ¸Ñ‚ Ğ¿Ğ¾Ğ»ÑƒĞ½Ğ¾Ñ‡Ğ½Ñ‹Ğ¹ Ğ¿Ğ¾ĞµĞ·Ğ´",
+   "en": "The Midnight Special is arriving"
+  },
+  "place.midnight.away": {
+   "ru": "ĞŸĞ¾ĞµĞ·Ğ´ Ğ² Ğ¿ÑƒÑ‚Ğ¸. Ğ”Ğ¾Ğ¶Ğ´Ğ¸Ñ‚ĞµÑÑŒ Ğ²Ğ¾Ğ·Ğ²Ñ€Ğ°Ñ‰ĞµĞ½Ğ¸Ñ.",
+   "en": "Train en route. Wait for it to return."
+  },
+  "place.midnight.board": {
+   "ru": "   Ğ¡ĞµÑÑ‚ÑŒ Ğ½Ğ° Ğ¿Ğ¾Ğ»ÑƒĞ½Ğ¾Ñ‡Ğ½Ñ‹Ğ¹ Ğ¿Ğ¾ĞµĞ·Ğ´",
+   "en": "   Board the Midnight Special"
+  },
+  "place.midnight.clock": {
+   "ru": "Ğ‘Ğ¸Ğ»ĞµÑ‚Ñ‹ Ğ³Ğ¾Ñ‚Ğ¾Ğ²Ñ‹. ĞŸĞµÑ€ĞµĞ²ĞµĞ´Ğ¸Ñ‚Ğµ Ñ‡Ğ°ÑÑ‹ Ğ½Ğ° Ğ¿Ğ¾Ğ»Ğ½Ğ¾Ñ‡ÑŒ.",
+   "en": "Both tickets punched. Set the clock to midnight."
+  },
+  "place.midnight.exit": {
+   "ru": "   Ğ¡Ğ¾Ğ¹Ñ‚Ğ¸",
+   "en": "   Step off"
+  },
+  "place.midnight.first": {
+   "ru": "Ğ¡Ğ½Ğ°Ñ‡Ğ°Ğ»Ğ° Ğ¿Ñ€Ğ¾Ğ±ĞµĞ¹Ñ‚Ğµ Ğ¾Ğ±Ğ° Ğ±Ğ¸Ğ»ĞµÑ‚Ğ° Ğ½Ğ° ÑÑ‚Ğ¾Ğ¹ĞºĞµ",
+   "en": "Punch both tickets at the counter first"
+  },
+  "place.midnight.full": {
+   "ru": "ĞĞ±Ğ° Ğ¼ĞµÑÑ‚Ğ° Ğ·Ğ°Ğ½ÑÑ‚Ñ‹",
+   "en": "Both seats are taken"
+  },
+  "place.midnight.gate": {
+   "ru": "ĞÑƒĞ¶Ğ½Ñ‹ Ğ´Ğ²Ğ° Ğ±Ğ¸Ğ»ĞµÑ‚Ğ° Ğ¸ Ğ¿Ğ¾Ğ»Ğ½Ğ¾Ñ‡ÑŒ Ğ½Ğ° Ñ‡Ğ°ÑĞ°Ñ…",
+   "en": "Two punched tickets and a clock set to midnight"
+  },
+  "place.midnight.midnight": {
+   "ru": "ĞŸĞ¾Ğ»Ğ½Ğ¾Ñ‡ÑŒ. ĞŸĞ¾ÑĞ°Ğ´ĞºĞ° ÑĞ¿Ñ€Ğ°Ğ²Ğ° Ğ¾Ñ‚ Ñ‡Ğ°ÑĞ¾Ğ².",
+   "en": "Midnight. Board to the right of the clock."
+  },
+  "place.midnight.one": {
+   "ru": "   ĞŸÑ€Ğ¾Ğ±Ğ¸Ñ‚ÑŒ Ğ¿ĞµÑ€Ğ²Ñ‹Ğ¹ Ğ±Ğ¸Ğ»ĞµÑ‚",
+   "en": "   Punch the first ticket"
+  },
+  "place.midnight.trip": {
+   "ru": "ĞŸĞ¾Ğ»ÑƒĞ½Ğ¾Ñ‡Ğ½Ñ‹Ğ¹ Ğ¿Ğ¾ĞµĞ·Ğ´    â€¢    Ğ”Ğ¾ ÑÑ‚Ğ°Ğ½Ñ†Ğ¸Ğ¸, Ñ",
+   "en": "Midnight Special    â€¢    Seconds to station"
+  },
+  "place.midnight.turn": {
+   "ru": "   ĞŸĞµÑ€ĞµĞ²ĞµÑÑ‚Ğ¸ Ñ‡Ğ°ÑÑ‹ Ğ½Ğ° Ğ¿ÑÑ‚ÑŒ Ğ¼Ğ¸Ğ½ÑƒÑ‚",
+   "en": "   Advance the clock five minutes"
+  },
+  "place.midnight.two": {
+   "ru": "   ĞŸÑ€Ğ¾Ğ±Ğ¸Ñ‚ÑŒ Ğ²Ñ‚Ğ¾Ñ€Ğ¾Ğ¹ Ğ±Ğ¸Ğ»ĞµÑ‚",
+   "en": "   Punch the second ticket"
+  },
+  "place.midnight.wait": {
+   "ru": "Ğ”Ğ¾ Ğ¾Ñ‚Ğ¿Ñ€Ğ°Ğ²Ğ»ĞµĞ½Ğ¸Ñ, Ñ",
+   "en": "Seconds to departure"
+  },
+  "place.moonline.first": {
+   "ru": "Ğ¡Ğ½Ğ°Ñ‡Ğ°Ğ»Ğ° Ğ¿ĞµÑ€ĞµĞ²ĞµĞ´Ğ¸Ñ‚Ğµ ÑÑ‚Ñ€ĞµĞ»ĞºÑƒ ÑĞ»ĞµĞ²Ğ° Ğº Ğ›ÑƒĞ½Ğµ",
+   "en": "First pull the lever on the left for Moon Halt"
+  },
+  "place.moonline.loop": {
+   "ru": "   Ğ’ĞµÑ€Ğ½ÑƒÑ‚ÑŒ ÑÑ‚Ñ€ĞµĞ»ĞºÑƒ Ğ½Ğ° ĞºÑ€ÑƒĞ³    Ğ—Ğ²Ğ¾Ğ½Ğ¾Ğº ÑĞ¿Ñ€Ğ°Ğ²Ğ°",
+   "en": "   Switch back to loop    Bell on the right"
+  },
+  "place.moonline.open": {
+   "ru": "    ĞŸÑ€Ğ¾Ñ…Ğ¾Ğ´ Ñ Ğ»ÑƒĞ½Ğ¾Ğ¹ Ğ¾Ñ‚ĞºÑ€Ñ‹Ñ‚",
+   "en": "    Moon passage open"
+  },
+  "place.moonline.postcard": {
+   "ru": "ĞšÑƒĞ·ÑŒĞ¼Ğ°,\n\nĞ¢Ñ‹ Ğ³Ğ¾Ğ²Ğ¾Ñ€Ğ¸Ğ», Ñ‡Ñ‚Ğ¾ Ñƒ Ğ¸Ğ³Ñ€ÑƒÑˆĞµÑ‡Ğ½Ğ¾Ğ³Ğ¾ Ğ¿Ğ¾ĞµĞ·Ğ´Ğ° Ğ½Ğµ Ğ±Ñ‹Ğ²Ğ°ĞµÑ‚ Ğ½Ğ°ÑÑ‚Ğ¾ÑÑ‰Ğ¸Ñ… Ğ¿Ğ°ÑÑĞ°Ğ¶Ğ¸Ñ€Ğ¾Ğ². Ğ Ñ ÑĞ¾Ñ…Ñ€Ğ°Ğ½Ğ¸Ğ»Ğ° Ğ¾Ğ±Ğ° Ğ±Ğ¸Ğ»ĞµÑ‚Ğ° Ğ´Ğ¾ Ğ›ÑƒĞ½Ñ‹.\n\nĞĞ´Ğ¸Ğ½ Ñ‚Ğ²Ğ¾Ğ¹. Ğ’Ñ‚Ğ¾Ñ€Ğ¾Ğ¹ Ğ¾ÑÑ‚Ğ°Ğ²ÑŒ Ñƒ Ğ¾ĞºĞ½Ğ°. Ğ¯ Ğ¿Ñ€Ğ¸Ğ´Ñƒ, ĞºĞ¾Ğ³Ğ´Ğ° Ñ‡Ğ°ÑÑ‹ Ğ¿Ñ€Ğ¾Ğ±ÑŒÑÑ‚ Ğ´Ğ²ĞµĞ½Ğ°Ğ´Ñ†Ğ°Ñ‚ÑŒ.\n\nĞ’Ğ°Ñ€Ñ",
+   "en": "Kuzma,\n\nYou said a toy train could never carry real passengers. I kept both tickets to the Moon.\n\nOne is yours. Leave the other at the window. Iâ€™ll be there when the clock strikes twelve.\n\nVarya"
+  },
+  "place.moonline.ring": {
+   "ru": "   ĞŸĞ¾Ğ·Ğ²Ğ¾Ğ½Ğ¸Ñ‚ÑŒ Ğ¸ Ğ¾Ñ‚Ğ¿Ñ€Ğ°Ğ²Ğ¸Ñ‚ÑŒ Ğ¿Ğ¾ĞµĞ·Ğ´ Ğº Ğ›ÑƒĞ½Ğµ",
+   "en": "   Ring the bell for Moon Halt"
+  },
+  "place.moonline.secret": {
+   "ru": "Ğ—Ğ° Ğ¿Ğ°Ğ½Ğ½Ğ¾ Ñ Ğ»ÑƒĞ½Ğ¾Ğ¹ Ğ¾Ñ‚ĞºÑ€Ñ‹Ğ»ÑÑ Ñ‚Ğ°Ğ¹Ğ½Ñ‹Ğ¹ Ğ·Ğ°Ğ»",
+   "en": "A secret hall has opened behind the moon mural"
+  },
+  "place.moonline.switch": {
+   "ru": "   ĞŸĞµÑ€ĞµĞ²ĞµÑÑ‚Ğ¸ ÑÑ‚Ñ€ĞµĞ»ĞºÑƒ Ğº Ğ›ÑƒĞ½Ğµ",
+   "en": "   Switch tracks to Moon Halt"
+  },
+  "place.moonline.time": {
+   "ru": "Ğ”Ğ¾ ÑÑ‚Ñ€ĞµĞ»ĞºĞ¸, Ñ",
+   "en": "Seconds to the switch"
+  },
+  "place.moonline.travel": {
+   "ru": "ĞŸĞ¾ĞµĞ·Ğ´ Ğ¸Ğ´Ñ‘Ñ‚ Ğº Ğ›ÑƒĞ½Ğ½Ğ¾Ğ¹ ÑÑ‚Ğ°Ğ½Ñ†Ğ¸Ğ¸",
+   "en": "Next stop, Moon Halt"
+  },
+  "place.moonline.watch": {
+   "ru": "   Ğ¡Ğ»ĞµĞ´Ğ¸Ñ‚ÑŒ Ğ·Ğ° Ğ¿Ğ¾ĞµĞ·Ğ´Ğ¾Ğ¼",
+   "en": "   Follow the train"
+  },
+  "place.orrery.align": {
+   "ru": "Ğ¡Ğ¾Ğ²Ğ¼ĞµÑÑ‚Ğ¸Ñ‚Ğµ Ğ¿Ğ»Ğ°Ğ½ĞµÑ‚Ñ‹ Ñ ĞºĞ°Ñ€Ñ‚Ğ¾Ğ¹ Ğ½ĞµĞ±Ğ°",
+   "en": "Match the planets to the star chart"
+  },
+  "place.orrery.centre": {
+   "ru": "Ğ’ĞµÑ€Ğ½Ğ¸Ñ‚Ğµ Ğ¿Ğ»Ğ°Ğ½ĞµÑ‚Ñ‹ Ğ² Ñ†ĞµĞ½Ñ‚Ñ€ Ğ¸ ÑƒĞ¼ĞµĞ½ÑŒÑˆĞ¸Ñ‚Ğµ Ğ·ÑƒĞ¼",
+   "en": "Centre the planets and zoom out"
+  },
+  "place.orrery.chart": {
+   "ru": "ĞšĞ°Ñ€Ñ‚Ğ° Ğ½ĞµĞ±Ğ°     4 â€” Ğ²ĞµÑ€Ğ½ÑƒÑ‚ÑŒÑÑ Ğº Ğ¼Ğ¾Ğ´ĞµĞ»Ğ¸",
+   "en": "Star chart     4 â€” return to the orrery"
+  },
+  "place.orrery.charted": {
+   "ru": "ĞšĞ°Ñ€Ñ‚Ğ° Ğ½ĞµĞ±Ğ° ÑĞ¾Ñ…Ñ€Ğ°Ğ½ĞµĞ½Ğ° Ğ´Ğ»Ñ Ğ²ÑĞµÑ…",
+   "en": "Star chart saved for everyone"
+  },
+  "place.orrery.door": {
+   "ru": "Ğ—Ğ²Ñ‘Ğ·Ğ´Ğ½Ğ°Ñ Ğ´Ğ²ĞµÑ€ÑŒ Ğ¾Ñ‚ĞºÑ€Ñ‹Ñ‚Ğ°",
+   "en": "The star door is open"
+  },
+  "place.orrery.keys": {
+   "ru": "1 Ğ›Ñ‘Ğ´    2 ĞšĞ¾Ğ»ÑŒÑ†Ğ¾    3 Ğ›ÑƒĞ½Ğ°    4 ĞšĞ°Ñ€Ñ‚Ğ°    ",
+   "en": "1 Ice    2 Rings    3 Moon    4 Chart    "
+  },
+  "place.orrery.look": {
+   "ru": "Ğ—Ğ°Ñ€Ğ¸ÑÑƒĞ¹Ñ‚Ğµ Ğ½ĞµĞ±Ğ¾ Ğ² Ğ¿Ğ¾Ğ´Ğ·Ğ¾Ñ€Ğ½ÑƒÑ Ñ‚Ñ€ÑƒĞ±Ñƒ Ğ½Ğ° ĞºÑ€Ñ‹ÑˆĞµ",
+   "en": "Chart the sky through the rooftop telescope"
+  },
+  "place.orrery.note": {
+   "ru": "ĞšÑƒĞ·ÑŒĞ¼Ğ°,\n\nĞŸĞ¾Ğ¼Ğ½Ğ¸ÑˆÑŒ Ğ½Ğ°Ñˆ Ğ¿ĞµÑ€Ğ²Ñ‹Ğ¹ Ğ¿Ğ¾ĞµĞ·Ğ´ Ğ¸Ğ· ÑĞ¿Ğ¸Ñ‡ĞµÑ‡Ğ½Ñ‹Ñ… ĞºĞ¾Ñ€Ğ¾Ğ±ĞºĞ¾Ğ²? Ğ¢ĞµĞ¿ĞµÑ€ÑŒ Ğ¾Ğ½ Ğ¾Ğ±Ñ…Ğ¾Ğ´Ğ¸Ñ‚ Ğ²ĞµÑÑŒ Ğ³Ğ¾Ñ€Ğ¾Ğ´ Ğ·Ğ° Ğ´Ğ²ĞµĞ½Ğ°Ğ´Ñ†Ğ°Ñ‚ÑŒ ÑĞµĞºÑƒĞ½Ğ´. Ğ¯ Ğ·Ğ°Ğ¶Ğ³Ğ»Ğ° Ğ² Ğ½Ğ°ÑˆĞµĞ¼ Ğ´Ğ¾Ğ¼Ğµ ÑĞ²ĞµÑ‚. ĞšĞ¾Ğ³Ğ´Ğ° Ğ¿Ğ¾ĞµĞ·Ğ´ ÑĞºÑ€Ñ‹Ğ²Ğ°ĞµÑ‚ÑÑ Ğ·Ğ° Ñ‘Ğ»ĞºĞ¾Ğ¹, Ğ² Ğ¾ĞºĞ¾ÑˆĞºĞµ Ğ²Ğ¸Ğ´ĞµĞ½ Ñ‚Ğ²Ğ¾Ğ¹ Ğ¼Ğ°Ğ»ĞµĞ½ÑŒĞºĞ¸Ğ¹ Ğ¼ĞµÑÑÑ†.\n\nĞ’Ğ°Ñ€Ñ",
+   "en": "Kuzma,\n\nRemember our first train made of matchboxes? Now it circles the whole town in twelve seconds. I left the light on at home. When the train slips behind the fir tree, you can see your little crescent moon in the window.\n\nVarya"
+  },
+  "place.orrery.steady": {
+   "ru": "Ğ£Ğ´ĞµÑ€Ğ¶Ğ¸Ğ²Ğ°Ğ¹Ñ‚Ğµ Ğ¿Ğ»Ğ°Ğ½ĞµÑ‚Ñ‹ Ğ² Ğ¿Ğ¾Ğ»Ğµ Ğ·Ñ€ĞµĞ½Ğ¸Ñ",
+   "en": "Keep the planets in view"
+  },
+  "place.orrery.use": {
+   "ru": "   ĞĞ°ÑÑ‚Ñ€Ğ¾Ğ¸Ñ‚ÑŒ Ğ¿Ğ»Ğ°Ğ½ĞµÑ‚Ğ°Ñ€Ğ¸Ğ¹",
+   "en": "   Adjust the orrery"
+  },
+  "place.owlpost.note1": {
+   "ru": "ĞŸĞ¸ÑÑŒĞ¼Ğ° Ğ½Ğ°Ğ²ĞµÑ€Ñ…Ñƒ.\n\nĞĞµ Ğ±Ğ¾Ğ¹ÑÑ ÑĞºÑ€Ğ¸Ğ¿Ğ°. Ğ­Ñ‚Ğ¾ ÑĞ¾ÑĞ½Ñ‹ Ñ€Ğ°Ğ·Ğ³Ğ¾Ğ²Ğ°Ñ€Ğ¸Ğ²Ğ°ÑÑ‚.\n\nĞ’.",
+   "en": "Letters upstairs.\n\nDonâ€™t mind the creaking. Itâ€™s just the pines talking.\n\nV."
+  },
+  "place.owlpost.note2": {
+   "ru": "ĞšÑƒĞ·ÑŒĞ¼Ğ°,\n\nĞ¡Ğ¾Ğ²Ğ° Ğ²ÑÑ‘ ÑĞ´ĞµĞ»Ğ°Ğ»Ğ° Ğ¿Ñ€Ğ°Ğ²Ğ¸Ğ»ÑŒĞ½Ğ¾. Ğ¯ Ğ²ĞµÑ€Ğ½ÑƒĞ»Ğ°ÑÑŒ Ğ½Ğ¾Ñ‡Ğ½Ñ‹Ğ¼ Ğ¿Ğ¾ĞµĞ·Ğ´Ğ¾Ğ¼. ĞĞºĞ½Ğ¾ ÑĞ²ĞµÑ‚Ğ¸Ğ»Ğ¾ÑÑŒ Ğ´Ğ°Ğ¶Ğµ Ğ² Ğ¼ĞµÑ‚ĞµĞ»ÑŒ.\n\nĞšĞ»ÑÑ‡ Ğ¾ÑÑ‚Ğ°Ğ²Ğ¸Ğ»Ğ° Ñ‚ĞµĞ±Ğµ. ĞŸĞ¾ÑÑ‚ÑƒÑ‡Ğ¸ Ñ‚Ñ€Ğ¸ Ñ€Ğ°Ğ·Ğ°, ĞºĞ°Ğº Ñ€Ğ°Ğ½ÑŒÑˆĞµ.\n\nĞ’Ğ°Ñ€Ñ",
+   "en": "Kuzma,\n\nThe owl got it right. I came back on the night train. I could see the light in the window even through the blizzard.\n\nI left the key for you. Knock three times, like you used to.\n\nVarya"
+  },
+  "place.owlpost.note3": {
+   "ru": "Ğ’Ğ°Ñ€Ñ,\n\nĞšĞ»ÑÑ‡ Ğ² ÑĞ¸Ğ½ĞµĞ¹ ĞºĞ¾Ñ€Ğ¾Ğ±ĞºĞµ Ğ¿Ğ¾Ğ´ Ğ¼Ğ¾ÑÑ‚Ğ¾Ğ¼, Ñƒ Ğ»ĞµÑĞµĞ½ĞºĞ¸. Ğ¡Ğ¾Ğ²Ğ° Ğ¾Ğ¿ÑÑ‚ÑŒ Ğ¿Ñ€Ğ¸Ğ½ĞµÑĞ»Ğ° Ñ‚Ğ²Ğ¾Ñ‘ Ğ¿Ğ¸ÑÑŒĞ¼Ğ¾ Ğ¾Ğ±Ñ€Ğ°Ñ‚Ğ½Ğ¾. ĞĞ° ĞºĞ¾Ğ½Ğ²ĞµÑ€Ñ‚Ğµ ÑÑ‚Ğ¾Ğ¸Ñ‚ Â«Ğ”Ğ¾Ğ¼Ğ¾Ğ¹Â», Ğ¸, ĞºĞ°Ğ¶ĞµÑ‚ÑÑ, Ğ¾Ğ½Ğ° Ğ·Ğ½Ğ°ĞµÑ‚ Ğ´Ğ¾Ñ€Ğ¾Ğ³Ñƒ Ğ»ÑƒÑ‡ÑˆĞµ Ğ½Ğ°Ñ.\n\nĞ•ÑĞ»Ğ¸ Ğ¿Ğ¾ĞµĞ·Ğ´ Ğ·Ğ°Ğ´ĞµÑ€Ğ¶Ğ¸Ñ‚ÑÑ, Ğ·Ğ°Ğ¶Ğ³Ğ¸ Ğ»Ğ°Ğ¼Ğ¿Ñƒ Ñƒ Ğ¾ĞºĞ½Ğ°. Ğ¡ Ğ¼Ğ¾ÑÑ‚Ğ° Ñ ĞµÑ‘ ÑƒĞ²Ğ¸Ğ¶Ñƒ.\n\nĞšÑƒĞ·ÑŒĞ¼Ğ°",
+   "en": "Varya,\n\nThe key is in the blue box under the bridge, by the stairs. The owl brought your letter back again. You wrote â€œHomeâ€ on the envelope. I think she knows the way better than we do.\n\nIf the train runs late, light the lamp in the window. Iâ€™ll see it from the bridge.\n\nKuzma"
+  },
+  "place.owlpost.title": {
+   "ru": "Ğ¡Ğ¾Ğ²Ğ¸Ğ½Ğ°Ñ Ğ¿Ğ¾Ñ‡Ñ‚Ğ°",
+   "en": "Owl Post"
+  },
+  "place.rooftops.aim": {
+   "ru": "ĞœÑ‹ÑˆÑŒ â€” Ğ¾Ğ±Ğ·Ğ¾Ñ€     ĞšĞ¾Ğ»ĞµÑĞ¾ â€” Ğ·ÑƒĞ¼     ",
+   "en": "Mouse to pan     Scroll to zoom     "
+  },
+  "place.rooftops.exit": {
+   "ru": " â€” Ğ¾Ñ‚Ğ¾Ğ¹Ñ‚Ğ¸",
+   "en": " to step away"
+  },
+  "place.rooftops.note1": {
+   "ru": "ĞšÑƒĞ·ÑŒĞ¼Ğ°,\n\nĞŸĞ¾ Ğ·Ğ²ÑƒĞºÑƒ Ñ‚Ñ‹ Ğ¿Ğ¾Ñ‡Ñ‚Ğ¸ ÑƒĞ³Ğ°Ğ´Ğ°Ğ». ĞŸĞ¾Ğ¿Ñ€Ğ¾Ğ±ÑƒĞ¹ Ğ¿Ğ¾ÑÑ‚ÑƒÑ‡Ğ°Ñ‚ÑŒ Ğ¿Ğ¾ ÑÑ‚Ğ¾Ğ¹ Ñ‚Ñ€ÑƒĞ±Ğµ. Ğ’Ğ½Ğ¸Ğ·Ñƒ ÑĞ»Ñ‹ÑˆĞ½Ğ¾ Ğ´Ğ°Ğ¶Ğµ Ğ»Ğ¾Ğ¶ĞµÑ‡ĞºÑƒ! Ğ¯ Ñƒ Ğ¿Ğ¾Ğ´Ğ·Ğ¾Ñ€Ğ½Ğ¾Ğ¹ Ñ‚Ñ€ÑƒĞ±Ñ‹ Ğ½Ğ°Ğ´ ĞºĞ°Ñ‚ĞºĞ¾Ğ¼. Ğ§Ğ°Ğ¹ ĞµÑ‰Ñ‘ Ğ³Ğ¾Ñ€ÑÑ‡Ğ¸Ğ¹.\n\nĞ’Ğ°Ñ€Ñ",
+   "en": "Kuzma,\n\nYou almost guessed it from the sound. Tap this pipe. Downstairs you can even hear the little spoon! Iâ€™m by the telescope above the rink. The teaâ€™s still hot.\n\nVarya"
+  },
+  "place.rooftops.title": {
+   "ru": "ĞšÑ€Ñ‹ÑˆĞ¸ Ğ’Ğ¸Ğ½Ñ‚ĞµÑ€Ğ³Ğ»Ğ°ÑÑĞ°",
+   "en": "Winterglass Rooftops"
+  },
+  "place.rooftops.use": {
+   "ru": "   ĞŸĞ¾ÑĞ¼Ğ¾Ñ‚Ñ€ĞµÑ‚ÑŒ Ğ² Ğ¿Ğ¾Ğ´Ğ·Ğ¾Ñ€Ğ½ÑƒÑ Ñ‚Ñ€ÑƒĞ±Ñƒ",
+   "en": "   Look through the telescope"
+  },
+  "place.village.awake": {
+   "ru": "ĞŸÑ‚Ğ¸Ñ‡ĞºĞ° ÑƒĞ¶Ğµ Ğ¿Ğ¾Ñ‘Ñ‚",
+   "en": "This bird is singing"
+  },
+  "place.village.call": {
+   "ru": "   Ğ’Ñ‹Ğ·Ğ²Ğ°Ñ‚ÑŒ Ğ¿Ğ¾ĞµĞ·Ğ´ Ğº Ğ¿Ğ»Ğ°Ñ‚Ñ„Ğ¾Ñ€Ğ¼Ğµ",
+   "en": "   Call the train to this platform"
+  },
+  "place.village.clue": {
+   "ru": "Ğ—Ğ°Ğ²ĞµĞ´Ğ¸Ñ‚Ğµ Ğ¿Ğ¾ Ğ¾Ğ´Ğ½Ğ¾Ğ¹ Ğ¿Ñ‚Ğ¸Ñ‡ĞºĞµ Ğ² ĞºĞ°Ğ¶Ğ´Ğ¾Ğ¼ Ğ¸Ğ· Ñ‚Ñ€Ñ‘Ñ… Ğ´Ğ¾Ğ¼Ğ¸ĞºĞ¾Ğ²",
+   "en": "Wind the songbird in each of the three houses"
+  },
+  "place.village.found": {
+   "ru": "Ğ’ÑĞµ Ñ‚Ñ€Ğ¸ Ğ¿Ñ‚Ğ¸Ñ†Ñ‹ Ğ¿Ğ¾ÑÑ‚. ĞÑ‚ĞºÑ€Ğ¾Ğ¹Ñ‚Ğµ ÑˆĞºĞ°Ñ‚ÑƒĞ»ĞºÑƒ Ğ½Ğ° Ğ¿Ğ»Ğ¾Ñ‰Ğ°Ğ´Ğ¸!",
+   "en": "All three birds are singing. Open the music box in the square!"
+  },
+  "place.village.moving": {
+   "ru": "ĞŸĞ¾ĞµĞ·Ğ´ Ğ² Ğ¿ÑƒÑ‚Ğ¸. Ğ”Ğ¾Ğ¶Ğ´Ğ¸Ñ‚ĞµÑÑŒ Ğ¿Ñ€Ğ¸Ğ±Ñ‹Ñ‚Ğ¸Ñ.",
+   "en": "Train en route. Wait for it to arrive."
+  },
+  "place.village.open": {
+   "ru": "   ĞÑ‚ĞºÑ€Ñ‹Ñ‚ÑŒ Ğ¼ÑƒĞ·Ñ‹ĞºĞ°Ğ»ÑŒĞ½ÑƒÑ ÑˆĞºĞ°Ñ‚ÑƒĞ»ĞºÑƒ",
+   "en": "   Open the music box"
+  },
+  "place.village.play": {
+   "ru": "   Ğ¡Ñ‹Ğ³Ñ€Ğ°Ñ‚ÑŒ Ğ»Ğ¸ÑĞ¸Ğ¹ Ğ²Ğ°Ğ»ÑŒÑ",
+   "en": "   Play the Foxesâ€™ Waltz"
+  },
+  "place.village.return": {
+   "ru": "   Ğ’ĞµÑ€Ğ½ÑƒÑ‚ÑŒÑÑ Ğ½Ğ° ÑÑ‚Ğ°Ğ½Ñ†Ğ¸Ñ",
+   "en": "   Ride back to Moon Halt"
+  },
+  "place.village.ring": {
+   "ru": "   ĞŸĞ¾Ğ·Ğ²Ğ¾Ğ½Ğ¸Ñ‚ÑŒ Ğ´Ğ»Ñ Ğ¾ÑÑ‚Ğ°Ğ½Ğ¾Ğ²ĞºĞ¸ Ğ² Ğ´ĞµÑ€ĞµĞ²Ğ½Ğµ",
+   "en": "   Ring the bell to stop at the village"
+  },
+  "place.village.secret": {
+   "ru": "Ğ¡ĞµĞºÑ€ĞµÑ‚ Ğ¾Ñ‚ĞºÑ€Ñ‹Ñ‚   â€¢   Ğ›Ğ¸ÑĞ¸Ğ¹ Ğ²Ğ°Ğ»ÑŒÑ",
+   "en": "Secret unlocked   â€¢   The Foxesâ€™ Waltz"
+  },
+  "place.village.station": {
+   "ru": "Ğ”Ğ»Ñ Ğ¿Ğ¾ÑĞ°Ğ´ĞºĞ¸ Ğ¿Ğ¾Ğ²ĞµÑ€Ğ½Ğ¸Ñ‚ĞµÑÑŒ Ğº Ğ¿ÑƒÑ‚ÑĞ¼",
+   "en": "Face the tracks to board"
+  },
+  "place.village.stop": {
+   "ru": "ĞÑÑ‚Ğ°Ğ½Ğ¾Ğ²ĞºĞ° Ğ·Ğ°ĞºĞ°Ğ·Ğ°Ğ½Ğ°   â€¢   Ğ”Ğ¾ Ğ´ĞµÑ€ĞµĞ²Ğ½Ğ¸, Ñ",
+   "en": "Stop requested   â€¢   Seconds to village"
+  },
+  "place.village.wind": {
+   "ru": "   Ğ—Ğ°Ğ²ĞµÑÑ‚Ğ¸ Ğ¿ĞµĞ²Ñ‡ÑƒÑ Ğ¿Ñ‚Ğ¸Ñ‡ĞºÑƒ",
+   "en": "   Wind the songbird"
+  },
+  "place.wagon.note1": {
+   "ru": "ĞŸÑƒÑ‚ĞµĞ²Ğ¾Ğ¹ Ğ»Ğ¸ÑÑ‚.\nĞ’Ğ°Ğ³Ğ¾Ğ½ Ğ¿Ğ¾Ñ‡Ñ‚Ğ¾Ğ²Ñ‹Ğ¹ â„– 4, Ğ¿Ğ¾Ğ»ÑƒĞ½Ğ¾Ñ‡Ğ½Ñ‹Ğ¹ Ñ€ĞµĞ¹Ñ.\n\nĞ“Ñ€ÑƒĞ·: Ğ¼ĞµÑˆĞºĞ¾Ğ² â€” 3, Ğ¿Ğ¾ÑÑ‹Ğ»Ğ¾Ğº â€” 12, Ğ´ĞµĞ¿ĞµÑˆĞ° â€” 1 (Ğ¿Ğ¾Ğ´ Ğ¿ĞµÑ‡Ğ°Ñ‚ÑŒÑ ÑĞ¾ Ğ·Ğ²ĞµĞ·Ğ´Ğ¾Ğ¹).\n\nĞ”Ğ¾ ÑÑ‚Ğ°Ğ½Ñ†Ğ¸Ğ¸ Ğ½Ğµ Ğ´Ğ¾ÑˆÑ‘Ğ». Ğ¡Ñ‚Ñ€ĞµĞ»ĞºÑƒ Ğ¿ĞµÑ€ĞµĞ²ĞµĞ»Ğ¸ Ğ½Ğµ Ñ‚ÑƒĞ´Ğ°.",
+   "en": "Waybill.\nMail wagon no. 4, midnight run.\n\nCargo: sacks â€” 3, parcels â€” 12, dispatch â€” 1 (under the star seal).\n\nNever reached the station. The points were thrown the wrong way."
+  },
+  "place.wagon.title": {
+   "ru": "ĞŸĞ¾Ñ‡Ñ‚Ğ¾Ğ²Ñ‹Ğ¹ Ğ²Ğ°Ğ³Ğ¾Ğ½",
+   "en": "The Mail Wagon"
+  },
+  "playerlist.09be4c9f": {
+   "ru": ". ĞŸÑ€Ğ¸Ñ‡Ğ¸Ğ½Ğ°: ",
+   "en": ". Reason: "
+  },
+  "playerlist.1d89e230": {
+   "ru": "Ğ±ĞµĞ· Ğ¿Ñ€Ğ¸Ñ‡Ğ¸Ğ½Ñ‹",
+   "en": "no reason"
+  },
+  "playerlist.2190bd44": {
+   "ru": " Ğ¼Ğ¸Ğ½.",
+   "en": " min."
+  },
+  "playerlist.277ece03": {
+   "ru": ". Ğ’ĞµÑ€Ğ½ÑƒÑ‚ÑŒÑÑ Ğ¼Ğ¾Ğ¶Ğ½Ğ¾ Ñ‡ĞµÑ€ĞµĞ· 5 Ğ¼Ğ¸Ğ½ÑƒÑ‚.",
+   "en": ". You can come back in 5 minutes."
+  },
+  "playerlist.3bc783f3": {
+   "ru": "Ğ¾ÑĞºĞ¾Ñ€Ğ±Ğ»ĞµĞ½Ğ¸Ñ",
+   "en": "insults"
+  },
+  "playerlist.48d04cea": {
+   "ru": "ÑˆÑƒĞ¼Ğ¸Ñ‚ Ğ² Ğ¼Ğ¸ĞºÑ€Ğ¾Ñ„Ğ¾Ğ½",
    "en": "noise on the mic"
   },
   "playerlist.5160aea6": {
@@ -136946,174 +138170,4 @@ jÎfI$ìn/ÒÜîŸ±ø¾ÁcgQ’¶óøĞ¢1E‘×º€n?|ÀIEç¯Æ r`ÍŸĞ\¼õãº­‚äAU
 ñ€õ¹@»å¥íÿ0@»v¨€Çx^t^©Õyèé@w·àhƒSDÖˆ A‡]fI·ÑWwß†G(©ã@ˆAØ.à9#ÓÎûç}koµÃšv_ã@ööˆãSM<Èz2@–ä¼4/ÆÛo.ÚPÚuWS‚?4ÔØş‰$fF¬¹jt› RÑB´øBœöxè›ßV×Q-ã´	xYíIş¡_å'ZqXhyÓ˜µÿ¸ÏšôÊ$„ÒÏÉ‹c¾‚d~Fìc>\¼ìÕl	™«Ã{=í9i/WÙ¹×'xDîâ‹6S°$Zg¸ŞÌÛ¶™“İÌÉ›]İ…ÙÍœäİÍ×é0ôM¼ :û˜æƒ
 ïÉ%Pšå¯êº¬®lŠ3gÌ{²©ÊûğTSëìÀAn“şP¹}Á-J°…œápï>Œ•æ`[M¬ù¹İÒw‡îıq&Áÿ¸R°j¢Ÿ˜/ÛW¬v£ü5N< RøŠz›¦ô_sjn[ÀÙ ÿï&ñÁÑÇ½‚Š¾ãºî‹÷‰ÃØyşXwŞ©¿Éª½OÀOª{öL0üKš[Î*±ùî­|
 ş2İTs${.¥^kË&Z-û²¼v]ÿ’”GòÃ1¡áå{ĞUWG`&j’08P,şVñie$Œ`mìˆó-ë×'/é”\DdşPÚ–g¸³Šçòµj¥Ø‹¨‰Êö»Czƒ°4À;à§åQĞöº-Ğz	.5ˆù5R?Ã WgÊÀµã@¢~~:fÿ6ÖYHÆ_}ğ’‹«Õ¶åÑã@„÷œÜ8ï(fƒ¸u)jû%×äÚ‹`ípÒ~¸Ïoˆí†Ş#å;ûãA'Í®’:°*‘ÿ»İbv3¶FOvéßGHßõÈïÀ}àĞéò¡JE‡Ó}°w,ÂbsÖáË¯	j®!8E‘P£Iw<†İwÎ0\8¥¶hÉ€@®:`fYçÌ‡o1SR:¬”@}È,æL|>EK¦]éCÄOÀ·ŠÅÊm0`°ş|}e×w6Ú»@)Çşßkıdõ–C2ŸÏXêtğ8}Ÿş	´´kiŒıØ{-ª%iêh
-|vz®¢e¡g…üò‡ ƒQÈ9@~îÂÎù‡ïëD[ŒOçN‰WaÓJÁaÑ½®œÖ±Ìï`Õ;êË’-çŞú)AúÚ(Ğ<;Ô°şÃ srõ+, ¼Ö”¾+Æascø“=Øs‹İÿM;Húë"¸aÀ¯Ì÷fËNC¨2•…\¬3jÚö”/Åÿ‚ KâœÛ¥[?À3¥„¯˜4Ÿ—’]ÉOOû¹ğWdM%şÙéms{Xÿ€¬¬á’Ü)_I@c.@ñ»ˆ}ß~!/R|=uôï-2ıİ«'ğ:’Ua ğñ¤ûQŸK^&‚b_ğÁÙ´Aƒæ//_§5¼\Ëßú/œ+{ÿ¥$H¡îëgW}ÌL<ªåÙ‘³£_|K–¤@°!
-WMÌ“^AèPÂœçq óØ_6WÌÕjxÚÂÂQ#p®Æ‰ÿÈD„m•A|òôÑjï¬{¯b˜û”"­¡¡«ód‘7õ–£@‡’¨ÍÓ¼Ï°sŸŠ+!°yF˜µ`°ã˜Ñ y› qşW“çMØcLPïot;2J,¸
-4NŞ*øœPræ÷“ã‹:Lìw;Šo™¨tß»t¼‡¿U?´ã±X4ãî‚ÌÉD€ê,)›ŒmYbUğ·EÀä–‰çNRT8è>Ü¿0-öŸ^]Ÿ#D,$ö\€àÃ`F»¶¢ÿ|ìáÂ–ãÿ°¡u$SëLï qò_è!Å+/„mc÷±‡ºànº&VB·Ê™;Lp- ¨ÙNDµ—`f ÊçdØÃ1Ph0ÑÁü²„Ÿ`–%KNåßö7	F‘÷È0Ûá†ZĞê/{¢¯”y`.uUU%Ğ@Ë5«D™¨`náz€
-X‚mDZwûy6ŠëìaÄ6Şâ±msÔ)ßk1¯‹×¶ğÓŒ<8ø¼à½b¼}1„ñè=@uÔq„¬ûael×Â/%ÂR3dsÌüşW¼.Øû94F@Šû[~»bÎ_3‡¶‰:|$Œ=¯ûQ,ƒ+Š!,çBÂÆL#wÂ>#Iğœš@¿Ÿ
-3À¬Š‚wñÓN¶››ØdúÏ'ÀÆÙÁ0«¹à¼oÓÙÆ²)?¾Dû‰/ò‡gúmÒ·¨§¿j“Ú@	hùñ®ûPyR¼ÄÖñ’$9Xg°/6g¬PÎÌÿíÊgÿ#¿İèb Œi>™ Éa¢~²âO‰ñŸúäøÈD¨ş·½EÂ½k[CKµ‚Äã^“f&*â5Y–d²Î·Ê"½½®){±Æ~š¸té.ò¯Øµdé§S“îµ[*mı§xt€–:­Ğƒxæƒz´¬P‰#2k€8göfcD…œİÕQ3ˆì[]N²ıtıÓ¯}ÉE‘NÃ–e«È²1
-K«Ø˜…g2›«º`"YCH™èÎÙŞlÕ0Ğs`¿¿;l  ,õ<$lYÒLIm„Øà¯.Gbx)†ÁjıÔé¶v—ŒşædaEğŒocìúüÜm“~ ­6k?æ¢Ü8•< ½-wŒtiîŸ¸7?§A¶öHK,ÉÈné<RçÕ®R@ÁXu¸ü‚@ÆÛWÑŞúú"³]Â	=é·§¹ÛHi‰~p†}Ü§söc,«ô5CÄu}÷Èb±eğíÎ«t»"8^¹‡ğ„ş†0åà¡
-
-˜Ü?ù’4'ÜGĞÃ7ğA vı"%Õüİ$şeÉèúèÊ ,å ÿkı¾¾&LÓğ øiJò¹õ²aJ¶„YÁ÷ôPP™Çxîœ‰’9:TˆrÂ-k R,!	@x5û5¸XñS”špÔ¿Ì¢ü'ßJ
-¯}]b˜Œªşqlç€ÒËçQ +‰Prlu÷LÈëğÍÆ)K„_ÌØHø<Ò Ö.–ôßÄ’	€¼If ñ€pM <èFää¼—¨oTÌÂ¤É¾¤›-jò†¡f¸šW”ïœ7=àú¥I¯è2™‚RÇÛ…6Ê“‘`ÿğ4> „^ùš@8Jÿ¥À' ÉÿCòƒÑÌ Whø¿pÀu‚ˆC46ÿûRãN ğşx˜„,<E%baÿ¿«W—Ze•Wô›Ùqh®pk¿¹•ÀÃşã ô~´^™}Kşegt0!ÿóô$m!n–b9uÒSÔ½Gì4ÖØdßlŞàĞ×â××î¹ oî«®ÅCR„YOÃ|!"XZó&«ı/Øî*ì©Ÿ-šûˆšÜ<áÉôaGC0¬k0ƒ”×LÉ=Å_MÉw2¨°çä(êfÙPÆÄü¶héq¹úcÅúæË²·)Y3ÌÑ‘®ûÔXZ‡¸Ì;ƒwp  ¨ûÛÉÀÒÂôs^ş®i“ÚÑï¦ÃÀš²ÇŸHE3'ëµØ’­CTcÈ­„W›M½Ã³åÄ“s?{N³‹İşÈ¯ø€6‘ÏÚãnëW³^úh«(¢‹Âš(½·<×€ñú¿3ñ<¤IW}„ü®<9ÿ€ûHûÖ€­*R¼ ŸárykÉ‰áÌªyõÎºÉÓF½h|¤°Íƒ·-¾ğ…ãÜ%´ÑÂæòÏúaÑUoş‚BİVş/’‰’ˆ¹¥HY‰§™©GkÒµBÎIâ\İ—‹lt4ÌÙ¢CÃºä¬`Ø;YÖ’Û„¯5©Õİ-Û› TÔïßZşKµec¢C|–°OGä{"lƒ_ÜeÙsìÎ	ˆŞï¼tÖp˜À.XømC%O`ì`ËQ1ßqäiäVcÍĞjYÚ—ø¸øİTƒÔÌäêºœ.ªRÆ„WÊúærêâƒ—¯t#QjÚÉ
-¶şü¿ÈŠwPúeZ¿ê™”î	P.¹×–æ¯cq¦SwhË„aĞˆdù‘÷¼ºyÇ„Õñ>ñZØ®˜VËPBg´lMKğõ},Í°eÀwû¯M‡Í`dEOÖÇÚ×÷;Şïï›®i½LØ–•yë]Û•ÀVÉ0İæåÔšş“ı1GÇ&‚$=ÓsqQ&ïi¶,İ‹ÃöcG®Ğl:G‘ïRú·U¡Q'—Çšœ¯¤«åiÓı0À·°3Ì}õº”f¯î1ûë±%¬‚²ğ[×Ö eft;šOAŸÍK:/—[¬6–ÃÅá$ºoqˆßğO¥ñÇn"aERÛË!í—äãErèùJ$â—3n–‹mùÑ;~(}äm#ş>mC]wS»¥È”ñéWLW
-Ë{«J ª(±E×¨ƒ3rØz>'ueğY6ÄH'O[õÏ÷jÏjQ÷;©0,¤ ù¾KkZ~(41-uÜ:˜M“‹[%1#¹5œªŸ«’—ê–Í­ÚãQíöºÑÒá™¼¬).—ÛÉLVvã4¨‘±lŸŸÄÕ‰Ôs
-ÿãIéw’J¥õMÌjÍ€¥7_÷t=ªÕ<CÍ¡Õ•Æx^ôÙjQ¦¨Z9K:ÂÏA©îê¤bŠ.œ[0V¢$Ù²Ö,PŸ(ÇÛ–±¡²\Â™ŸSéY;¤«@7ÌF¤Y÷£Ó$o£¥XËQk¢Ód'ŞU—,®?¢0ÀŒG´ÿîuê5²ª°û7¶[‹µ}UÕ·à[I'pÛbNN“Véß¹lKìT›„a_Öwë(úd€ÏæÏ‘láÙªôÉªĞëµsÄOÈAÂZ&•¹ùZLíGÄT¯Gé²”ç‹ğÒnVˆ$#È-­Æyìë O5\ÖÑSÚáš÷xûièf¶±íÀªA£Ş—ÉXèXGßÍ¿Â¼'Ñİ]½×Ù›’#Ëo·:ŠòRÉ¶±gÿfìÊòÒ6°5gºdBËñe¬K?
-¹ŠV¦5Ù®€HhÎ" ü6„Ùi5ngÕ/ÿK.ó™£%ÆøYC
-®
-ßTìçÂÌ½©ZâQŸ¸ã6Òå*úmyëø
-\şÔRúè“H7YPŸ¯aíŸ;SZº¾ÿ€ïáVfNc£˜ƒJ‰NœYH†|G»ZÍ#\dírg;®é2!9“<Ğ4\$F_SîˆÌh1p0—™b¥¹èI8Â}U×NÖ"C‘Âcjâğ¾@ÂÎà¸ÉRŸÈ9øQ >!LÁÚÆIPmÖêwU¯öÉQ(BÌ®Õql¹¨]0¦¬u<=¡±.N` {ÑıÇQÃêUWJX±¥ÆoA1á&¦7;–˜Ë7ÓW\âùæâ32+QàÅî$"­F®ïÖxöSH—¼0H¸şWJN×Ş;AğŒeµGGŞ»Ì×uÔÖÀ{³šøÚÙÒ Â‹ã³Ë|ès*ª5ìG†ÊxRåèvv±KQUµl[£_¶/+§àïRÌ‰©]+%<‹iêŸ±£KxÓâé>	8v¹^˜lÈs‡G¯ƒŒ½N‘Ô4?ÃaŞQ(]5Ê«í5/öÂ ì/aV‚!‰|7«¿¾˜/ï_‡Ÿ¬˜ÓTe†Ö†R½`g
-²ıX-=»¾Îx^&Âm½Kä-ÉPÈÿp}Špáìy†5²¥ŞòÊà¨äÔD){¬Ä¹Å™ìÉï¹Mcöx—ìÎêÏ{r‹·ò¾Q?ãËk;ÏŸz£æÈEzÈRt¿c˜k¡'”«ûë¥SKo¿ö?BàÁ581ï«Èe˜uì°ÎËÛŞFCã>à]ñoŸ †ún8ÇŸÂQ—]4…¾^Çßù9¶wù+^ÙÌ„LŠì«Í*‡MÈÁ,+0²)/]Â!eßHãDŠÁy%ÿ‡Í£·»i_İÉÎJÃˆ÷â%÷q^¤s`ü°Ğ6nü]iE’«ø(¥0E¹ü!×ŞÛ	ƒıM‹b`¯‰Rıû58ğ¶ì ZS‚:Öâgá£ã:lOhqh5éŸ€fX^ŒüuJ‰´3)šiöÒxGñSÁè‰•&Ÿÿ§[A‘¡Ï•(øT ˆìÿŞğÁŞ5q¶D±…f±ëtÓ€Aê¡V8æ¦¤Åo= ¯SÃv‹Ş¬ÍÒş»{4íG·¶Ák>š€˜6…õA_Ï¬ìà<cÅ'İ†ßTŞn©Ô³‡¶ôFµx[jñz™¾“Ó•%ó2ØÖW“íÍÛÇ‰]µÕå–+;˜©â%O­uó Fd¹ünD§ÉŞpœyâ Â9Şq3†ú]wı‹Ù,õädğûCçt7=on®lÏ¬Ö’W·+ÈÇ÷P^3™>@J	ğ{·Vhæ Ï˜*æ.ÔA=œ*…6Œíôû.$?"_Úª.u9Ş°+5ßï;Ä/8ã´ÊqÎßëgåÛ¤¢­k_HùÖ
-!Õ;ÆJ·T	y¡Õ‚&£økN¯Rùëğ>c¥9?£1-ä=/ã–*òˆ)©#
-î^‡¯zÀ! Ô‡VzXdF’óößLšZš^ë¶bz³œ¬>^¥w$zW–!×œ-†gû×õ¨¤)4¯é ÏJüFÛ:ğlH{óŒÔ=R„9BËàÄøx6>êë°Ğ“~ÜÿÚ	™…,è¹»aVz`|BOúÒ$be¾rØ.s¡y>ë6÷Å–²‡vEÒ&îŠÊ]ÕÍœ¨ÌF‹‰që{	lƒÜÉ/uL4â@ïF©Z
-ôq[Ñ÷<¦ÉàŞ(ªÅØµä‰¼ª§»O/A63	?Su÷JúSHÖËTI„tyvv’ø×ìèZçn¾C¨'ßúÎ‘•ŞsWh]6AÒDä¡u2å…½«e1)^z*çèàa©$›j£òkjRtÇ·hh9¼ô’xèğ¾·áÙ['›Üw‡îÄ¾6à¥ÉÒ6ı1>$Ï²iüÓò¥‡C­kÚßæ¢G	cîCn«Ïuë¬Á)°eSğÕ:eE…Ã(B"-±òı ¶`	A şìÒû¿&ËãkM»]_è¹~*œX^:+ÿ–ìÔNkšM©H®í¨	İ^-M *Púš+{ò u"äV~LGq€Ñ;QrÑ.+ûu,éˆÙSS“t}Û›Qª‰‘“F/ß–(Ä:
-Z0sÔ!TŞ¨¸»ã@Ï"}~t™½<2¯rëïİà`ªñ×k,ğ»b}Ş+^Áw¦Œß ˜š(÷S|ÌòH×¥+õËV[VYäÔª/SÅ_mn©]®
-õºXáÂùfiğk/{C‚‘yM,@Ã£}îì2ÿÎß|køôX6ê˜W®üò¯¸Öª6Aëª4Ğx…^4¨/a{³ˆ¯4²Ïpjé*ş1§Üæ×FÜ«ˆén.ß¼vQ†:•zÆ7w8Ö–Ó§ˆ2(H4ˆ¦İomy•ìO[%$¿8å§”¾8Ñhá:´®RË®êÎ¥ïÀ—“—–-ç‘­(x0U»özò9–VÊPãlÕFM¹Dœò8ù¸â1X…P…´má„zËOHˆÉ‚s&”Ôd‰
-EÊSĞ<¹Ñk·L‹(õñ³¥)tïÓJºE!9GÜÌfşÓ•¾|›˜‹†áGEï-Á&ã„‚Ú­¡_€‘l)™R8ôé±ßêC‹AiæØ='L	P"´¯C¢«£—×…,¤2v­ÜjWw¨<iSgA¶-ŸfxÁ¿”;H™ÖèéÀ´÷‘ø´[ËÓbİ©ò¤W€uß[=óÖQôõ<;ş0oW§©nËî×rBé¹rvº:ã{®I\Dc2Ç“yåNñ¿ä$ÌzéaOê¿yV­¯p{˜_œxGŸÕ’õ5ñè·,å!['R¢¨ÜõÌÁ†JˆkúOYÑû†»£d¦´†»Úv„í‰MOÙ
-,´»ã=ò€Ş´WHb%Uô/>×™h‰I•uå‹33Pí”J‡âã}ÆÃ)üıì¬¬Éäùy­ø=‹àĞU:ÆÈäW->±*Sq£ç¥Ÿæ}¦(v5G¡ÑUC«¬2<ı_Åf}âÖU™¢O(6¸Ù”ÂTQ¶Et*ö/=íò—ßYE¿›·-Inò
-~`–¾JT\U“›ÊÉÔ°}„°4ÃÿG¹ÊµÙß-ÓKU6£NÖ1oB	éï¥÷ûö/%Ï“¿Eò—Qİ?Ö[œÚ»Eáh…ÿÒà¹.êf}„!….-}x'yõÑß¢¡»9'‹ÅÙÙ–¿ÄÊâÜ,&q ÒÑv6ÅÏšo«<¾/¿Ö•ìÈŸ˜¹l¥ıÙê0RÜ„2¸sG!‚ºšùg¬©òöÒĞbZŠNy²]ğee.ÊŸŸ2®ÇÄLöTusó2¨Q«å|«ïŒ^Œ{š™wñ÷óö²à¯ùÉ6	¿3øm¸T(G>ûŒó¥ŞxsC‘bC*?¹ø:Y€‘¦‡ˆ¥’5hG[Cş‰ø=·¹H¯ş,÷ûúÒiL®áòŠ@še×*ÍçÖÄfÔÃ×İS‚oÚM®ßZ"—m‰h*ğ}rq#f	¬em*ş!°=ºû½8 FğŞgË¤– Ù+2÷-Ã­æ/ı‘Öï2şcÉ±¥I;N«›ù\Ô´q	,fœÔ­}§îGÂ<Z½¦ÿ~Ğîøö}šYÂªk!¡òìƒü¿|ùx^£u—ÜÖï¶—2^HÕÔHıûÌáÆK®ÛÕ™‘?::jƒm³~ïRĞ¹Ú±ÔşæçÜP™§w:ÿ
-Ú¦<	Súu;ĞSÑÄ®% ••-“´>îêØµ–Ü˜Öû­)ºÑUñŒK’—Ş¿'3/VU|<é«¬wŸ˜håó…_ı°•Ùêi'»\²z±ÿ•½«Öúß”|IœÊËõ3ÏCe'Ú/¾ŒS±Ô3káæŸŞRâok„›xÚú‡şˆ)‘f
-«/~AüN²°=0^¦ö³<ëpVM$wšåEú.6e=¦¤’éJÔİØp²yT®êZ^P@¤‰Y [¢•„k™]ë"ˆÿKüÉ;)mÕt¡xIgéRé­İÔ7åo…r•>Ì¼öãÛÖKÃîŸÌîñ¶Å˜¾KÕŸnVÖ¤Ú{³28k®à™ğÓ$wbBÁ)àvÈmm}N=½¶ì>‘FÓ¥¥B}+Š²?VÅèˆRD'Ÿ¬­z;‰úû'+?>³	 \‰·6(¸$ ÜqÈ@äûà ·*ı›èf¸í^öÛ¿›ïÉêNwiÑ‚¹ˆÜnÏ¤|šè5^MUÇ0nZ’;~O¯ˆkN®
-/êİÉ’a¹É$4;ú¸aLõ'&ŸÅøÉ`F˜•Ó³/şw$â›Âydp¼#¥z»¤“Ìœİ?œÁë!©ÖRñÀ¨Áx9z´iø÷’‡2È²Õ¥×(}…Çîéı²ÏİTŠ*CT-…÷ºt‘¿Ş¹hPèI²~¸Àà!cqpsFÑ;×˜q&± )\?ÏåIí"2ıà²ÎÅû^bvYìG7¼&Üã/Ñì·ó•·Y“…n|µâ«§	az•s­…í™*›IÄ¶…‰AµÍ,——ş½É|ÃşR’®1’ôÄïû¤SÿD§f:®'«§Põş¸j¢õåı¢×åŸ]ô¶dÍ ¬G>¿ô'ï©3ïÿxÕ¯Î¾ëHÏìÁË(ş:v|¦æLó©Zr»÷¢òÇœéÈkUKñÏ0ßP0ö7NãÍ máN¢¿e“ƒzĞ*2´xTÕVÙs>¸—ùXÉ)Xü[® È©)¼rÖBÅBÊg2¶VîÍV¸~•ÔZ–¥[3WÿO‰påï©KE4âîMœ¤!ÕÉ¥ß¸³ïöË90‰)ß®aXıØ¥Ğq§ÿÍ€ğ ÷4z°èt—IiRû¬µJF‡XŠ¾h(ÃÛìéqUÖjõüwVàøßÒérŸCø„ã?ï¿ûHNşÆM&,ú2ó•Õ÷•)V²èâ)bÿp–ÔßÆ}Õôzehoºı,¾šù	Ä‘."áúIûmØ“ÖôRãwQYÉë2É\F;òS¯%8u»Ù¼e?ëİïìœ¸ô›ìÂP¨OoÉhp–ËL.pÀ¯™äŞ-™¸Ù‰ôûaáÅ ëwà¤u£r6¡èÙ¬<²xôÕçÎì¢Ïƒ=&•·”‰æÏ¬0võ8—ìÊ:¬Ú6Ù¥¾/Û²E¼V§o”ZïU‹ÿøá•I_RÇÄà_eÖÕR’Œ‚ßå¬)~³E"ó<’m*¾GëÊN–E`$ô…çĞîm²§eÛòbUÚ5>z×ÊİÜX|ÇË°LåUê½,¼˜[‰ŠÔk~ä!*^ã<,Ÿj7g(/fZ›¡´¯6AxÛt©ÄC„?šÕW¼V$9¦ı Óõ6il~OêÖl7j­:VÊäµXAK¿
-èÄ4]Ye•‘ÑïÌ¯¤<¿<Èi‡r¥KRioÿÌù[ß·ñTB~ÉhzëãÕ‰N'&"j!æáÒÜ{|eµ*™317e
-ßüÎÔrb8¾Ğk—ö«˜~îIÂ“„“mÍø©‚·xö~ò™E£ÅÈ9âÖÊp ›WÚĞ£‹^Æ‰T1·c58Üs–_4èëÁŸ@f~¸·[\²ĞÅLëîZ]£4^,½(ÊÒRfşhHŒ¬·¥€£],åµpœÒ·>‘^Ñ¬‹˜ÌÚàÕ2ãÔ½÷yÖ7÷(ŞLò®‰.¾´?ª¿J;@ŸZ*ÿRúŸWû£dåñ’Ò?ª£»!aŠ£I6—.^voºCe ¤™ÉEÏ<fEiß´ºL½­ÕëÁ©¸·iÇÁ¨mƒÌ|¾‘œlšî§ENºk8ë)wí`c<È7Üµ¥zuS“WÒÔÒ>}w;KJM]­¶ùûúáÍ{;Ÿ+T n³B"6¾ÙKŞ¦p<¶˜Í*‹ º³YVAÅkjj+;úÊ“îrò"¹õ§oK%WÁÃiM‹Öºr˜tYÛ[çwòŒë5ˆ&3¾Öë1½n¢¹'’T]ˆ3î¢wı\œÉº•‰Ø˜(OT31ºµ¸’t£3¶?íK!;*ñN¡İ^mBYÌ ~zİÏ-8uI¡ìP¾/õöZÎŒä$Å¡¤x`)pTçÂãHHüıªˆ ¡¿ş¨Q)İÕ}n•(V¤g…ÑÈg«ÖÏ5Õ2K\‚ü›9Z<ï`ë®M·ğmø7]”³\‰£VB 9Pw36`4ip «Vş1¾¢*·÷²İ8PI(jk¶lés/×ÔRñ»x‰¿b%è;Ò PVëì‰—ã£İ+QÎ¶Rõû_„»¦^d?ÿ$w•Yˆ>Í__ã¤+„Ÿj‹v-,=Ë,Û³‡Vd7ïcÛ±ÜÈÀè¯FS—,nJŞ¿àêëô†zCo¡$¹œ3©éåfÑr?L4œge¿dH³LŠío¸<P6£cR6Ç¼šòü£9,ŞWÜR?CkñÇÛÛ”§SeªrÃ3%´°­A)ß`MZûÄ'òUê{úJ5Ï"¯b²J²^€”År2¶LŒâÔlê¿ê5uô)ñQl†jr¯i»ü‘\ê ±ÊµuOáìÂk9èËŞ©!jì’ß«=p Êo+®ÙJ7+±§ˆù¯8ĞUY†ï°FÚ9öø÷Ë—îû˜¬?UÀ“Âl»!l:o_ƒ®eN©•ÃcvÆ©¹ÔÕì²îÕÉ!d§¨ÎëAîLõ*äşd
-V-ÄfY?añ~µPj}ıá“iNFëYãk>ÎÈÅº´rç-¯Õ#!ÒÎB˜ËÏóÔµŒq ÙUÿ6Õ»¯ÑÑ#Ø&8EÛbÔ¤g3xWÜßÑóû´ØÎäË,m½®ñ¾îÔ^Ö:(ğ±<5n•W8ĞºòÁ´hîªû’˜G6¦ÿ7,º.K• ÇškÜõ'­>LİŒVÚË1ù¥—f}x:¶V-f<Ô—3œR;=ó€[¶\K ³æ~)3Eœêjö	N:/ŒÂîªi–U&pÚÿ0¤h Í -íbe¯«¨%c¡9'NJ×= Ë>‰»úl/—¦P–ô¤+Ï,±Iœ~Q±µ+¿O°/NLß@»÷A×1;ƒõ"a÷›ao¾_a:›Ëºôû<Áèıë3Ğ¡hà.ğá$ã¬¿ƒ­8ÏÛ°ácxè›øM¡±%Çï¬$EYIuGoş^Ê¾z¦­³tßô@l-½ÀŸbó¾=ÌXà.ÿ¯%QòöIxq@‹ÿ<”ÁïryÊÎqœü%±µ´îOïYŒ7‚hvìÁP|LNĞè‰%½ÈÜ#ÒÙ¼vz‹üPš³Ë„Ù?,
-×¯à¬ ­İÎå]´UñüÒ	»]Fw…U’Õ³pBkíeïóŒÆJ%¬ÅK,ìT/ÑeõÑPã˜rádë=ÉCO>Ÿ¦«T´W:MàÃU,0“aUÑ´ğÑ©ä=òŒGC8*õMı…)Fk¸3{–ûûsÌOFÛ8Ù/Ü?(y>6Ä©:,Ï<>	— 4ÙhÎiYmTÚk:,mı¬¦p.2†XOK=o¸[ÙDj7àòúåæ»ò:‹Œ›Ëmyqìz›Rqı ¹.ã`r5Å£ÁÃ ˜ÍJ!Û¦§şö¤séõ›%ºR³GTi¡íóm™W`Ü±€ŞÚÔ>ÍÀ>[Û£@éÒúvQÉ%ÛU[z©R¦ë¨ßÚ÷­P:‰±]¦">ë5°fhAD0[İuzQ“ÖŞÔË&&)ÆİÙ8A¯™Daæ>Ÿló2E~ù0$C ;ÚeĞÿ£Ù‡65Q©?Då1.²&\Ë¦¨<ù¥µÇ0Ò:9£³B-Å!†C¹SİÆiŸ1é[2:]±×_´q<İø¼ê^ô³qevŠ‚¸×1ë„å
-;óúHL¥¾;üzúû5ƒÑ—Ó›¯2º,²™Õ²EúĞõ…VûªK¶Óvî{ëxã±¤~f÷´mJD´x±CB£_lVUœPUqòvZàÕÉÇCÊUË,W¼˜/Ë
-%ÏyŠ›‘8¦]F±¸Ë=4„¶‰ğ[r ^í
-f‹ı©¯8S˜9¿·|I}yCõû;z¡o3ØùúFŞõÈzÚş$‡_eŸòŞ1³0(‘?ØÈ&ºqŸ½¿e~äZ.¯Áïíæ1œŠ¥—ª5ÍG6‘š7”œ¾I<çøÌ©û¯Ò}ƒÆ5<:æŠrŸ¤’`Ù‹“¯ôÈÇX‹ ü¾iªxÒIùH•×TÖ&ï·Ş!a­ 2VX¾yö8İ'Šıc“Hƒ&¸¶]ŸªÓPø`ûîïıÍÔãƒL_ïñU:òÈîq‰[_ª?Ä0ŞÕšg§;ü,qñRÌ2{Ğ.7ÊÜzê·x5#îĞ
-jèuˆ½2È?9ŞíÆ¦÷Ü­v˜'`-ÊİWƒT­KwöÅšŠ½^OÔ¹FkÓ¡Ù$ŒÚSN.ai!Ö¾¯Ø tR³§ÀìÁšà#™`Ów¤¿™íEh3™±Ñ_ÕPËÒ<Oâê´KŒæÁ?8'g¹Pß¶Ä^›ŒÊí®j¨¿ıkÌºK¼HÒ:´÷YCHj‰($ağ¦Ä¸ËéÖ[RàMêsècèĞ‹Ñ1İXÆ¸=øà Œ÷& ‘+æµÜGè£ğ¦ä>ñ&–Æ×ì<Æ>şh~êüº&_xµéºEÜ{¸¯´X0a„Uµ×di_)å€ Ÿ¶Y¼ÅƒT˜AD=¥@é 4öLÅ»ƒ}sá
-lütYæZqSLæğ¿njY~ùP¾„A>¤(üEü~GS[Ğ$üå‚Cb9ÑšÀh£r;äë/P|p[z……a úŸ|__À/å’Ç'Šv¨àü‘Góy™'h
-”¶—7[şC82Ğ,vo{B°oâ±Ûì^â[ÿˆ@w¿­Wş¹?áºşøSÿ Ö¥õyÖâ/ü!w]|Ñÿ }õ©ı^Búä{¹ÇúåüÏøQõwÜ>¹ÂÜ“Äƒó?áGÕä\‰êß²6ƒ&—ñÃ@•ÀÊ}«{ÚÊ+èø^Ÿ&uEÿ ‹ÿ Ig•™âğÓù~hû*YÁ\f¿Yr>Nr35¥Jç™Í);œ–¾ê	UéØW[S§9u!W95ÊÙÔ¡r{³¡¥ÌW%Éôı_O†ş	5x'ÑfSuµÀŠI#ÈÜ¨ì®ˆÈU€';OBÔÒz‰ÓvĞ¦ú©Î7~µâtÁ5^q¿õ¥Îe*w-Ûk^­T0#RË[äeëXÔ9'D¹+‹¸šXP£ç t«nëC(Ş.Æ]Øæ²‘Ù	x –wkhÙ#.|µwÊ¹à É÷Àú
--s¦2ĞwöyaÂÕ(›Æ¡úv8+IÄé„î@Öæ>@íßš›•È¥M=)eK–*7dsÈÍD“15G³r#Á!¸2)ŠA(©†Ü
-íÉ$ìÁÜ1µ†àW–mXÕ6ZüeqÌ¥±2Ö,dV÷“ió5Ä	3E$dOn’®ŒŒ@p@l1!¾òH`— Ö¥	EfË!¨Ü±lÜV©êQr)èkDì2îµ¯^k×i{{¬n–°[ªÙØÅn…!‰"BR%U.Uyß#–w,ìÌiÉÉ‰+"•@¤Â4ù¸ †iÇöWµVİÅÀvódóc&(À‡%‹Û‡¶©+÷-ÚÅÒ´H™3cGÉf&ş^?)Âˆd
-wì;H<ÚHê@ NFÑK©Œ›5tÛ4Œ¯Zè„L¥+Ná„¸µiüøÃ¬Š«	¹K6à`’Ì08ì…£–u,u¾øEâkD¾ñ&•á‹û;JXÛT¿·³w†ÌHáÊàmŒ3£q$ÍuGÚ½¸˜ÅÚú—4Ÿ‡bêê+y¥İ$‘U§™X¤`œnm ¶S€O 5¼p·g\UïxÂz~²ĞøB[™l"µ¶G¸º}ÆkbâDıÚN%hÃ(q@Ù`I·†Q}ÿ ¯ëşÂñR–û˜•´Pœ¤hP2ªAİøëß©¬çŠŠ”÷3b[YÜ­Î½kfS¾nRR7GtOİ£|Ò0¯`Ä(¹qƒiu:#
-ëÄ†æOÖ°ultG™Z_i£Mš`¸kÖ3op·*"H‚¿˜­BY˜˜Ê°u
-ÁVŞ
-fë«¬6¦wü%,ÇgëSíVv44é(.?µ­nf/lËhmîÖ/.l®û‘÷ Ê¤ä|Ã7«¨ô.iºù.>Öµ…]H•°ğæ®d+óšô(Îç-Jªø/ÆZÕ¿†.¼Ò:şşÚöêi­Òt‰ƒ•Ş -ÌÀª­¸ª•ôè¤ä¥ÕÀé·O—MÙæVÃ­ìv:=µ­üA'AœpØ¯ZRZtá:nè›Pğ‚ªïDÈ=ª•¢†%½…áï,Ÿ’¹åHõ©V¹¤ù`åJÆP±èÓ©sSAkšz°…/h¾-ğÖ™§ŸøbóO¶Ô!7š\÷šsCö¸œ(ó#vPe‚	Q’F7óTrŠÕêFMÙœ•İÊ¹<æ¹¥#ª23ÚÎâùÚ;Kw•‚3²Æ…ˆURÌxìO`	íY5Ìo7väóavb˜ˆ«€²9##ã’xÁÆQ6Læ5«>¿/Zã©ÎGY²äœ~•çÕ¢f£glV/³A"°Œ‰ËÈ;î<¨
-6¥F	<‚sÎ,¢„¼Ê©dsÈ¨Q(µobOE­bì:yÇJÓM
-ödr&R#áúTr˜¶_Óc%Á­!¹Œ™İøN¶Õ5›-2÷X¶Ó ¹¹)µÕ•¡µV`²‘ä( î!Û íV8Ğ¢z’²ĞôO	­¤vf)m¥ûI’3¾h©†Ü
-mËJÛ€[†Ü
-û6<úÒg¢ø?û[]Ç©Ø\Í4–Êº{Áv±¬3y±’ò)Œ«å‰Wb”!qQıjM«?_ë¦¶ïÛÌòëÍ¦…¦F°yÒ(Æ8÷5êS‚µÏµFåd3U²ór@¢p¹µœ÷‰4°YnşÑ¼êÒI1ò[{¤m
- `*A’¥>§©Eyñ*ÔÇàíe¶ôÒ®OşBjó1q¶~ò=L2ıì}Wæ|Ï‡<WÈ&}"E¨~cŠµ¸ìYHA«‰Ú
- ‰0_ŞÙryçNyÀv&Ìi€Ôì*@«s¦H±™y+yB
-Å³°gœu=Hã§nqÔ×<¶µ3áµ¹Iü´}d‹•lààÖ-ÙÜVÿ Rîx%XBÛBbŒÇnˆÌ¥Ùòå@26\ÌIÚsµTÛĞFI­CcZÓµê×Z½¦\Y_XÜ=½í•ä-¶ò£xİŒ¬*@ ‚L¯ÓÜI©+¢ªËÏZ\ÌeÛx.­îe›R‚‚$QJ²¸o1ËMª@`¿ÎUvÆÜî*­i&è ªêÓ! '¶ÔDĞ®5¡,Ò³um¹±bİo)%¶‹­Ûè–Ş&ŸF»M6òîk[MAíØA4ğ¬O,I!YÑg…™AÊ‰£$ ëˆèÌ]¯cuuë­FÖÆÎâ+TM>ÔÛÀÖöQDì†Y%Ì®Šgİ+òp‘¢¯LŒ¡fiØê€s]1™“…Ëm©¶Ï½Ú´sĞffjZ›`üÕŒæZ¨êG'æ®YÌÚ13şŞY5—3/”½¨Şh÷7húÕ¼Ú’;»µ™ŒÂ%8e F”;*`”VT-!Ríw]Š}Jò®åÉ¦Ñ´B÷M‚].{ÿ íku;˜¢O)!šeu´ŠBÚ…X3&TÚ¬”ÆkK
-ıORœ¡88®9»£"m@£}êçu
-æo¨3¿šÇsVÙÔ¬l³+n\° å9##¯ã#wÈÅŒé¬#ğş¡mi¨’Æâ;YšşæöèËÄª]ĞD‘Ãº,¨HğÅÁ˜º)ÂuEEÛ ½íK6d`bµˆš4íå VÉËö× Mh¤A¯¢jRiº…¾§0Jöó,‹Ì,lTƒ†F]OpAq[ÂVwWV'b´HÔImøâ›ŠD‘PÑhæÚ%´K…»¤eh mè R’6à’@Á'ä9‚KhYJ'SÖõ+}EÓ§¼¼¼ ´´µ…¤–y]‚¢"¨%˜’  d’ ¬šmÙi+³™ÔÕ‚“´àO¿ùÇ17©…¬ßËs0È‘¶ˆÇBT»>X¨ÎXüÍ“€«œ*ÇQÜ‡¡‹4¤šÁ±–ÎÚßX‹]³–â{™à—LJf·EHÊÌå£òŠHduMÎ,¨<¶s¥Å}mb+‹›‹Èmà˜©[hLPí‰Tí.ÏÉ,w;rrqœ {…ç³‚->+ÅÔ!i$šD{EWó#UC±+°«`0Å³n
-
-–²¹-jU’MRİˆe›İÛéSh©¹†ââ)¤v´¦ÈªR¾b)6äV
-ä!`Æ4*s´¬e(ër{@’>jÖ3%¤Î5Û_RŸUºH[©ŞYRÚÙ!Y‰b8ÕR5ÉáTQÀ W\fäîÌ\,¬tpG}§Ê°_ÚKrªL…IG@èÀÌ¬¬BÁ®¸¶·1i=KK² æ·Œ‰q/C{÷«U!r‹ó½MJáÊCsvYx4¥"’(%ÉåØ\ÛÅ›i—uÔbœÆÃh[s…l|¬U²¸Ü0“ÔÒÚåéÎIô®W¹¬v)ËN±±E 3ã€Np3êp#Y³H”æûÔbŠ7u”Q™sÍc"‘‰f7:İíÃ]ZNd»‘Œö6Â$Ëº8Â'–‡¨]‹µqœ÷`´HÈ`â²ıêO`“Õ Éz~$ÚÅ{™šYZf
-1$*…€ ¨–án‡–kP×Çã7G±K©I~ğ®#W±£idní•U¶“Ÿ›ñ®ºTùà‘ìKÿ ü¤gífµXVú‹Ú.Àt	G[³Uõ7üÁíağiæÕX;ï'Ojªty:“))ú¿ü|÷k—üBé|$Ì ú×2ÜÕo‡ôˆµhT…f”€ıÇ]Ôi)ÂÆR•ÉÃùön»ı1ÿ Ö®…‚|¿›¨¯±ZMÚlk…kí¤S—D:{%ÆüœsQ*\…^æv³“ñLL$“;WKoSÕáµ¯‰ü3¦ˆ.E«XİG-”Ñìù’Ô/bOøgYW§‰Ÿòÿ ëU{Ü.ˆîgÙa@çÄA8éÿ Ö©t_rŠúå„ZCoj $v_âÆk·îó[Ëõ9±	;fQ´‹˜¦.c2[¼ˆ@‘2\ıá¹Yr;©A®ûÈåÑè†Åy(rChS’EØï5-kR†6–Q(O—|E,ß*/@YØŒœ³’j”äØ4’ç]·¹Ñ®4I¥š@Ë©É$şt@ùT	d|§ï!?1ç¦8ó)·šôüÑ×€_í‘wïù3Îµ°?´åÀã5ópøOJ¿ñXÛÃ–ù3C²%s¶¸ğçÛõŒAYA
-:ó^z©Ësèg„ö•#gcPx&ã¶¤ı}?úÕ‡·]•—Mı¢†±àù£–:‹œ<ôö­)×VzUËä¥xÎñ-ºA¤I€aÏõ>æº(;«œXø¨ÊË±ÇÆ?x¿Q]’Øğãñw…ôÔ¾µº„1U[®	ÍpÖŸ,“=üVKËõ:À7&ÁjÎ3ŞçÚ¹jbW;Ğôhåst×¾7\ğÔZdÌuvÿ h{S¥‰NkBkåu#IûÇ?qh- 0IT*ÌxÎvB\Îç•ZŸ³E”o>¹®Äîtÿ m!º×mc˜	“9ş®,lœiJßÖ§¹’ÓL\óü™Şhÿ nïo.® Öİä¨İ’Jò*c£¤â}U‚­Z“”jY7{}å³ğ®ü¿'~¸¬ÿ ´!ü¦ßêıoùúÎ2óÃÍ ©†{ƒ+9=8Çé^ŞÖi¥cç±X'ƒ¤âİŞ÷ùœ~¿ƒ©?éCá>f¿ñY¯à‹Dº»·I Ã]"òÚ®\T­nÇ©•SŒçúµùÔ¿cÔu´¸‹WXÜlCÏJòÖ1Âœn}ML•VÄsFvEõøIpßs^'==ÿ JÏûA)¢áÙ½ª¾ øs&—¨Gs6¢dTŒ1Rzò}«¦3$pâ2g‡ª¥)^Ç1âèã†	¢A ûW¡†mÅ3ÀÌRŒ¤——äsÚZï½A[Ôø7
-¯YÑàÏ /‹şØ[[kb”I$ à$q‡ÔÂ¾Wú®:mÆëOÉªe™/ö¦KJ0©Èîİúèä­±ÓÃ=jîbøÎfÆTnÿ Ùk“ûj•õ¦zêf&Jëßõèsş+ø/¨hÓYŞMâ“0FghÈ<í*qÓ½vaóHURJ<œw×ÂÎ•kÛ[z[ÈóßˆĞıš{˜8yÇû ÷¯{ù¨ÅúşgÄç‘PÄN>Ÿ’8°9ÀÜ|êZ—|9/ˆmíì!»ò•ÛÌSÈÁ5çâêª)É«ŸG”àåå§rï©Ú¯ÂÛè @uç8NÌxúW™õè7ğŸDòÑZÕ1üKàk»m2g³°xÿ jê£‰Œ¦—)çc2º¢ß=öüÎjÒÏìw¼ªà–ü+»››cÅö^ÍÙ³›Ôsöér?Šº£ğ]Oû9éšn£ñH·¿·GWó÷èqüWÏgõ*SÀÔq}¿ô¤}ïáğøŒó
-Šéóoş	âcuÕn¯<Akãï&;Ùá-•—+Á:vÎ?
-ù(qc¥Ò•+òé~öÒçêÕü+Xš³ÄÃÊ¦Ü”tÑ=mò½Š:ì„Ö'3xéØ1·ë]Tø£Ÿj_×Şyuü1twÄßúô<ÇÄ¿­üğëPCuö—ó‘Ä¬F^5Çéú×Ğá±²Åc¡¥–¿“>0Éiå™UÍÌîı\U#¿ÿ ·ú×Ñ­Íê|lè>Û-Á¸Ü3€;â¸±Ö=œ¦üÇ½ëÿ n¼Iâ8/m<C%ª¥¿–c·ˆ•$n9èyçô¯’¡šÆ…Búõù«ãx^xÜ\g
-®)+Y/_óß³¦®öøÎàcnw&	Î}½¿Z¯íº_óí>Ä¦ÿ ÚOëc*Ûá-Ç†<Ss>£­5Ò˜B˜œd„9è=+¢Y‚ÄaÒŒm¯ùœ´xz¦)T©Ì­m~OÈñpe£æ¾¦™ù–#tiøBÑ'I7Ù®\Dšg~_$Ïº¼kû ^|Iñ¥¦³¢|EşÅŠ+?!­¢•~fFß÷OPÀÀkñ¼C/ÂÊJ<í»ßîVßÈş¼Îü4­fPÄPÅû£ËÊšÕ§'}Ÿ{|ˆdÿ ‚}x±>sñš÷iF"MÉ† öù~µ²ã|/ı/ëæyïÁœÇş†2ü?Èåfı–î¾xºëQÖ¼s6¯Â°fU8fÛºHükµñ34cN—#½ï÷«T<<©f«_ê¦¹lÒİÙßo+|ÏˆõR!Îkö(Éº '€*™œO¶áı–¬ş.jV·:‹†öiÖ'%+æn`Cr¦¿"ÿ Y'–BJTùï¯õ©ı`ü:¡Äµ¡:uı+µ—[õÙ}—ü^êù˜'ÆK´ğqÁã×epKÔæ_3Ø‡2ŸüÇËúùOÿ Şº±¾±¿ŸâÄÂD >
-’§åà”¯ñ9EPJëé•åN½:ß+M§mlÖ›u<7öúğö—á‰¶zv‘
-Cøj)" Æâàg‚{_sÀ˜Š¸¬¢s¨îı£_ù,OÊüfÀaòŞ"¥J‚I:1zwç¨ºz;iÊéW¶êû	é~-†\ÕR>†øğÅüğ»PÑ¬o^ÚyµfT¸Šg]©œc€Æ¾C3ÆıSÉ](í÷£ú‚8f\AÂµğô¦á9TiI&Ú²§-:yÕ§ìmâe´…¦ø…|¿¹|Ø6¤W#â*ö¤®§àîgìãÍšÓª·O4bxãöVÕ´í=ş"ÎùFŞêOp+§Sœ¬©6sáf/A7oUÛ³òG“|l±·Óµ”‚ñ=[îcøßü+èr™JXfßÑ“qÕaóÆ+ì/ı*G–@™2¼n¯R[3óZvs^§Ò_²Ãí'ÇúO‰|9"¤º·¶¶Šås˜E™wßğ¯†âm\Z5:&İ»Û•Øşšğ—‡p|A‚Ì0rVs8)+š¨¯òßäz¾›ÿ í™4Äÿ ‹¥vØÏËå`u=Ê×øÎîêŠş¾gé4¾Ü”RyŒşïø5ã¯ØnëBğííôŞ>¹s¨
-‚¨şï½vá¸­U«û5¯ù;øS—U«,lŸ-ºy.Çˆ|Xğİ—†`³Ò¡!š)e#™
-×“ø×Öe¥ˆu&úÙı÷?ãL²U!«<[ïËÊ®y,¸ó[Ş5ìŸ”Ëâeİ1/š¹Áùp:™xhó6§ÃŞym.Î|Óü…c'f{ø<¥‹©¨¾”®æ¿"§™ë/ÌdÙiÎ72L\õö­ov>Rƒ»¹Ïx¨©ÔğúÖ§‰ş)SOÁ“$ö©–Æ4¾#×ôŸ‡Óø¿Ãzr[]µ¡Î'.ƒ—y3®©T•Õõ?SÂäU3L¾Š„¹-»®·HêWö~ÕÔí>)¸Çìá\ÿ _‡òŸD¸{{vP×ş_Ç`’7Š¤9—íô5QÇFÿ 	Ç‹àšê’o÷òó8ïºd\]¼Qa•&Wm n F3Åveòæs~Ÿ©ói††x¥­¤Ÿ¹O.n§ë^‘ù«Üµ¡€uH ıî¿îš™ü'V	_ŸäÏAğo‚§ÔÄÓ&°b±‚ÙÏ+uRè}®Y”OÍ%RÛ~7:ø]xT¯È23Ğ~•Ùv=…ÃÕWü½f6»áqáÿ ß$×&y<Ôe‘— .ƒ§ë]Ÿ5DyXÌ½`²zŠRæwNÿ 8£Ìoÿ ãå«¤øßÄc´ÈÄ—°äËeşb“Øª
-õcêßÃ^›RÔ^H¯`ÂNÑÛ
-Î[Q‚ÀJµg%+işFøø}tØ?ÚíŒã‘PzßÙ?œ¡sàïì};S{¿<´.ÉŸáÀoñı+XœsË¾¯J´¥.mÊ×<çSÿ \>•gÆ×Öc,@k•¥'°¨«Í‰¢xuu[EÇ’å˜ïú;{W,¥iŸq„À¬VWÅÙë¯Í§ÂÛÓcŸ¹÷p=«7U_cÙ§ÃÕ}Œ{ÑjoÉ¶ë²@<`ãŸ¥5Q_cÜ?YÒş+2¾!èi¢ø2Î(‘Òé¤ã'äsÍmIŞló³¼"ÂetâİÚ’Wù3Ì.?×7Öº‚–³5<!n·İ¼l8;³Çû²©±éeçÅÁzşLï¼?ğêçSÔxu7Œ<E‚…è2=«	TI_„É*W¬ä§k¯ò4ï¾İAhgmrFã¦ßşµO´]ê™HÓ¿´g!®xmôëùd’í¤hÁ_aZÆw‰ó˜¼¨VmÊû~G/­ »”vÿ :è[=‹Z¿S>?¾3ëLãÄz?Ã_®±e©Û,¡âU»‚ÁÆkƒ>YDûşÁ,]ğN×I}êGuáÏšœº4ğ–<a· 3şÑãîûW,ñpRøO­Ápv"XXËë^ÿ ›ò-_üÔÑ€ñtÍ¸*3éşÍ(âãÍğ¸*»¦ÿ ÚOëcŒøóáøü9§h6*ºÁ4rJHË•Çù×f|ò›şºŸ)Æx€¡…¦µiI7ŞÊNÿ |ık¸üÕîwÿ tèo<K2Oaıœä	ÿ –‰é\9„¹h¯_ÑŸuÁ4#[2’’ûÿ J‰é~øªê·³CãáÕ‚*å¸é^U\Âœ\—?DËx‰©VQÄµªÓÖşGMì¿¬…ó¥ñüè	R3ï÷}ë™æ´ÿ úxiŒ·4±}ÿ ü‰›}ğm¼	;^ê*:‚Ü9EIIù0s‘•Ç*êÑ¬bø=ä“u*â=¯6–}?|ÙªõZúóù»¶*¢†<ĞaÖü/ğÚ}ÄVé­$9¹@;#ó+b)·cõ»‡ªcqğŒj8ï·£gkÀm]ÇËâÙ‚ŒçşÄñĞ_dúØpF-íˆdÚ'ÁK½T“R½ñÚÒH¶Ÿi äöô?a[Ç•FÇnƒªàñµJÜé«YÛË_Ãñ>_¯§?›Â€>˜’£8¯ÓÜOÎâî5%òÏZ65Q¹fÛRJ®ñ«…`LlNz"*ÔcLp¾ÏF¦¤tBá¹T•%’”+crpÃĞàƒƒìAª¹º‰£áj>>ñD^Ğ›J´õÜÃı§¬ÛØZÆ³×’¤qŒ÷œ(%ˆ¡RVVûíø²›PßåÁ¾O)XÕÖÔrš$YÑ<!¨ø›Z´Ğtë‹§½8…õVŞÒ<ÿ ¬šwHâèyv^Ş£-Srv_¿3K¨«³òĞvŒ¢hg½¬&u[†dMÃ{"n w 2}²>µƒ¢jãµ}
-÷@½Kém$y--îYßÃr&…&@^&eÔ<dïÃFê®Œ¢\lõ3ÒH·aep·¿aTó%ùaaa fÎ0¥r'¡ÏjÖ	ŞÁd‘Ğin-‹™\JB Œ+ƒ¸–ÎAnryç²‡fÍËşPsú×TXš/¥Î1Íitc4Z‘.aÒ¡ÖZk*{‰aD[¸ÚPÑ¬lÅ¢½‰k²…r)%(İ•Îi=lZ×ì5¯ø’ÿ Â>$²k]GK½–ÏPµvÃ<NQĞH$2‘Á#Š¦å	8½ÑÌí(İlËšV£¹€İŞµ„ÎJ±;ÙÜëÚµ¦g5ºMwpÄ÷wqÛÄ¬ì–VTryweU$€	®ÚRĞñ1i$Ù¹{§-õ€‘FH^k®Pæ‰ãªÎ¥'ÄZ_”ÍòWŸV=j5nqÚ´	®	£Ñ„Œ+¸ğNsI1e65rÓ˜
-H T·©†[S/ARãr\¬$º/(û9wRŠI’0§vá€O äÜ p3€½Ìİ[Z/†™¤'JÖ's¾"Èêí`Æ~>õÛ¢¬yõ%vGrƒˆÜ‘´d²àç÷=ÿ ?n”IT©˜ZŒ»ÉÁ®y·qn&°’=hªÖ7šS¦;ÜFzSQ±ªE˜XÇÍh‹JÆ…ıŞ›icys=«&¡jn [{è¥tA,‘bUF-î‰É¹BÉš¯a­[3î',:ÔÉ•b§Šô«Ïk—¾Ô&µ’{©-æ’Æú+¨ÑŠ“Ğ³Ç2dI20ÁV ƒ\ó&-KS^µŒ·)±¾¶´¶¼‚}"Şåîm„pÏ;ÊÑ„¨şl{T±Thñ uÛ+¡‚:¤ÒOAµ{„Üã?!4G%Ï<RrAû¸4's9D³'Š¤c(—-ºñZ-ÎYÄÒ³¸òÈæµ‹±ÇV::òX-b½i#Ù$¨™KåB’J¹GÌ0H á€'kcxI¤yµ¨İw‚.®üC®ØxzÆöÒ¯îâ¶†mBş+X#gp¡¥šfXâ@NZGeU,@×\+[sÉÄa•›±{Ä.b¼¹Ònå·{‹YŞ^Öê9âfV ”’6d‘r8eb¬0A ƒ[NWÓ©ÉJ“¦ïĞã5œ™˜ä““\57=š/CBsX¶wÃaVá‹†f$à“Ø
-w6E¨nG­ZeX¹ms“‚x­bÊ5¢å€·veÚ¤³¦Ó»pÀ'€rîp3²³%²ı¥¾ìµ¬Q”¤iÙY’GË[F&2™Ğ.ƒ5ô¶3˜H%häh'IP•8;]	WpÊH#H®˜ÂÏS¥].léº+>OÒº#Ló«W.İKc¢é÷q\iv÷\[„ŠYš@Ö­½ÌM¬b“ç»dn7esJ(äƒ•YeâëíîÜ×•^W=¼5+#‚Õ§Ë“ï^lŞ§±J ÑtËÏjÑi3ZG,ä„kÛø­¢üÒÌÊ‰Óø˜sÇR*"œ¥cªÉ+,§¦h7ŒAc’îtµ‰4L’*($ã–bRH½…^kX–ÍeÜ±bå¥`CI¹¾ènÑÉ9 2 Êmt6Š}J–¯kq{wumn—.Í´/)KP\0XË¹b òçä–ù†R’mšÆ6H­oxUÃ+AÈ ô¤¥aµsFÎä©1‘ê­bÆ9¢iKÈ ãæ<ß°ï× ¡£&µ*Ì„ö¨h¤ŠóyÛ‹’sÀ¥C*Ã¥tæIã¶HVG,°ÄX¬`œí‰89$ú“GPJÆ¦©áİC@ŠÂkë‹£b·vâËT‚ä¤lÌe»$ÊÅ&Ù *Å@e'^W¯Ô”ÔšŸ…5MÃÚ_‰nî´×¶ÕÖci®³k=Ä~S„o:¤im²OËç*o2nÕ8µß_5ùtùI95Ûúù™…À8ÅAC–\Š´Ë@òPËL¯3“Ş¥”W¼A©o@L…—<–4ÈdARÂäûE@=Æ,¤š.Cd†àÖ‹öÓ®ÂwÙx#œóùT¶e!`ŸæÎi§r«§ÜàkhHÊHèôMQ-ßt$ £(W, %Hòr	Èí2È=Tçcšq74ıQ†oÆºa3–p:Ÿ_—`	®ÊR¹ÁZ™ßxuÄs^+Ex=¼Iå‚k±$yÓ†£¼Eo£Cp©¡ß\Ü@m¡g’êÑaq1‰L¨dpQd.ªùÕUÊ¡b‹Ÿ½mWõÓ·ü=Å3˜Õ1Î+hê…6`ß2¦IPx<şuÍ+P¦akĞ>;5ÓáIi®•ŸÌ‘X AmT©#
-26K ¡y¦Õ¬wR§©Êê²2§™¹pX€ñİG^¿_C\sg}:f³@Ò‘q+ªíl@Ä¶Ñ‚GàØpqƒÎÚ¹Ù„™4¨@xlµHê„l2»Ö”·:"ƒÃÔüeâ;_è÷:t77’l†][W¶°·S‚~{‹©#†!ÇWu³’+;6ìj»ÿ ?ÈÇ[–Ö³æbnÆ…œû±šÒ2£^Éws]$Ôµ´‰‘ŒŒÀ…ù \‚r8<ñÆyç ò6QD†ÌcŒÕr’A=¦8"³qW)\YŒğ+70OÏÒ§”µ¨£OœUrš¥r×‹<©xVkh59ôÙZêÑnb:n¯mx°Í¼#”æ7!ÀÁ**QpßóOò_2ÓúûÎzâÈ.x¬%Ø§4%3éY5a4EŒ÷ò46Û7,/!ß* ÚŠY¹b8©< I¥«ÕŒë“ÔÖR%¢”ÏÏšÉîCEBE‰¶ÎÚßı’Òs"Ÿİ/ÎIvÃ·ŞeÈÚÌËµ1´s]Oi·Zş±g¡ÙKl“^ÜÇ/{y´*îÁA’YYc‰2yweU,@ÖÔÓ”’1¨’‹fíœ‘\È¤p.È‹HP|Äœ±8É8 `¨jrN6:=à´¼†îæÆ+¤ŠUw¶œ$ÀJ1FV ô;H8<y®¸+3’pmhkXF8VñG<âlXÆ¼
-èŠ0”½>5†k¢ÊP6¬HP0tDÉÓ4\(­F©•5)ğ„æ¢oCztÎO^½*8÷®*²;©Ó9[P}Ç¸'#¶Ì[«âÄ€k#¢1(Ï6AÉ¬›¹¼bgİs’j$j¢fİ6Òkhj‘ByˆïY7bÒ±VIÏ­Cc.[Ãw2kwú	…î`c£ÛYNÂ9Œñœ1™Ş5‡ÍU‹n(Y›#”]î½Ô••ÌWl’k' ÇjQé‘\*é“Ï‚"ïsl±0”Æ¦U
-®àªÈ]U²*†*…Š,»' •ú‰
-õ¢ã>ªıŸ%?4+n×¸8Ÿøø›ükóüñÿ Â¥O—ş’S¤oın{ÇÂ`©ãËdV Ëò¸àşéıkó¼J½ıu>î:;Æ;óƒõ!v+8?z¸ öÇ§*±ĞùşLåÍ[–]?—æ”¾-?›yi*#`Ë1ù»ò½+íèésÁÃ?wî>˜ıš.^OÙÛÃÖÄ,—Göõ?ø×Æg+şgòü‘éaô•Ï%ı‚#ıªü*$ÃßdÇ…ÇcÅz<A®SSåÿ ¥#¿,vÆÅúşLûöÔh×öuñ#™6ô<@Àûd2°8¯‡ÊtÇÃçù3İÍo,º/Í|#ò“RÕœgæ#ÜšOjú<}íŸèy™FŠ_/ÔõÍ6i.tXm¶™X¸àr{ãŞ¼ıM+½Éÿ [!ßğG€Ëÿ øxÂ=Ë_;—ş¡µçq}ÿ Õúßöïş—¿şñŸä~¥ÁH%ÙÆ2HG#O;GÄÂØqÎ?>kóNÿ ‘õû{ÿ I‘êfWydş_š?(u¸Ğ¤’ÇŞrNÏášın¦­>à#•Ô&v:ô#¤•èáõ¢¯Mú~H½û *¿íeáHår7ü¹ãÂã¶	ı+—ˆ¿äOWşİÿ Ò‘ëäzftß¯ş’Ï¾¾+\­Ÿ‚õI”İ!öõ¨:dcò¯…É—ü)Ó~¿úK>£ˆİò*«ü?úTOƒÿ n³]xvAPÒ_Kg90t¯Òòÿ µòıOÍ“÷>øÀ»~"j*§“ÿ ¢R¿JÉÿ ä]ŸæÏÇÿ ½Ëåù#¯Q@ zgìŸÿ %÷şÀ²èèkj'økÔ÷?Š'?uïû]ÿ è—®‰üä§ñ¯Sãäé\'¤ÇP  ?Ş ¤}™ûÊ#øG Ùn¿ôªZöp/ÜÏó<É7V_/Èòø*V¯¦|©Wö 9÷û'øW6k55yş‡VMMÓç¿[~§Æ/÷ÏÖ¾B[³é–Ä¶½\#º·ç¯N&:j>%³Òî–ÒhØ³tÅDñƒ³‹z£F7I‘d¨·‹¹.ç?ã+qƒÿ <ó55´¦Ä¾#•¯ê4ü?ÿ !+oúùOıWUÑŒA·P®³]×±†v¥ãÍ+J¼{¢rÈpHÿ õVÄF2±j£sL¼P´ò5;d\€Eoó+’Ó9ß U·Áí'şËI-3ƒ¾~µäËâfëcGMÎÓô­©Ì÷{uQ"œu¯IKq¨CşNÒIEhïä>Xİœp(rvZcñ@cTLŸùsúVMŞ‹øÑÃ¯Q^bÜÙu=à cı£·ş˜gÿ ®ê=Läz™Ä'wMşÂºI#Òuë]VòâÎe6òmb}k55'b¹l;]‹ıÙù…ME ÖÇsãßé×²ÛZ^°ÈÈƒ 8ìĞÆâ)ÒŠ‹Ù#Ì«†¥*µÔWñÿ /-äÔ^y^]#’qW`ÅT·@HF wÚ}jóTµl˜áhÇDˆí|qâË¹LPê1©XŞBe™PaT±b8« 	 õìKêWÕé.„r|@ñ4Ã}ïĞÿ 'ÄIn5Bœzeñ^±pâInr@ÆqXËVníš(E+"{?øŸL“ÎÓµ) v‰ã/b¥I£+#¸$µKZ;1rEî3şı|ÿ ËÈü©}f¸ù"*ø¿]Où{ı(úÍn¬9"hXxŠ]SVcóØîh"š`î‹¸mÀ(bÁ!Fzàt®Æ¬ªQI÷ıË‰©¯S‰ÔğÚ¬ä¶xŠ¼øìtCàA}áùÖ‰	ê_ÑXÇtÌ
-Ÿİ÷¤40¬¯YnrÉ|Ö©œXx;ÇgÛÅ°¸P¸a^?úÔAäs}ğMÔBñ)ûŸù-V&ëlgw>_ÿ ^t~ğ+Gœ€@ÿ vjL±îVÇ‡ÿ ^›!±Æ	{Ü‘Ÿö:S³îÑì¼µÃm´[Ì9—a»"^¯åH.ØÃö2Ø8?AKİ+ßÈŒÇüyÜO"ĞŒ‚Ñd>iˆĞÀ9W½Eƒ™õÛ@Çvñÿ }Q ùš¶Ñ†3õj,.k÷±3Êcˆ§f.t„û(Só<?Ò‹0ï³Æ8ş‹0j9wÉõ#úŠ- Ó¸Å rIúuÛ"Âz?Ljâlµ=K ¥d;ÈFêHäü…CNOq~ æ
-Snqß"?QÁyâİOä/˜¼D>‡ÌôÙsV½Ğş;hZ¥¤¬ñ}«jİ[EpœÚÊ9@Èİ{ƒƒÈä^×ÊQÎi?ñé,åÇ(¼,•û~húëP—P»–öa¼Ò3°†'$* 
-£Ğ   +ôç+»³æç¢35{à¢Æ¤´"»¹Êjò–Î+Š¡Ûœíó…cÍrÈéŒLû‹²NN8 p1ÓéY6ËQ*Í{*‡ÈV{î~õKr\A~ÙëK’é›t×>½ñ`Ô!T²ÔmmÕ‹y’ã¸pëÆ6¯ÙÈ9 å× ó‹Nğr¿õ¯ùó‚æåşº¶Õş:¥3	Ò5´íi¢l†‚9ê1Ş·ŒÎ:”‹r8œ	ıESÔÎ7‹,Ø[ï#ŠÒ×Æµ¾›¹yZèŒ£.ôÀ£•¢P;)Ô35œª#*-v¨#$ò@äòy<ã Œ‘ÛNFUÒí$•‹V:âÌûØfKqpÑ0Ù•$*pX HÔe1ëYIEê`j9 °î{W-CtîzıpH®IêZ3¦ZÉ”T™}ªÑ±ogk¨Ü[i÷ßj·fX.DE<ä…}§•Èç‘š‰%}
-WkR“}ãYŒ’‚3VŠÜ´Æ3Ò´L.;szÓĞàr3AÙ`i­ÀĞ¶ŒuÅl–†lé<â{¯ø¦ËÅvz>—¨=”»¾Å­i‘^ZÎ¤d’AV3Ã)ù”« ÃzRtæ¥kúêaQsÅ«ıÁe$-ivD™ÕxrÇÍeÈï]´csš¤¬zWƒü6.
-|}«×¡Fç™^­Mğï€DÑ©òJõéanŠ±Ñ[X[}¢x€Ààc­u<2Š»<™b¥RV‰Èx¦4„°@ WecĞÃÓlàõ¡‚ßÒ¼Ú‡«N™Åø‚ãËÎyõ]B3×5xV ˆ%1w2¥p6€¸È †ÉÉÎGŸ>¤ìvB§=q­¶ãó×3¨n©¡±kLÇïPª1û4ii××7SGol$’0T–bN  u>Õ¬fÛ%ÂÆ¶•©¶ğ7×D'©.‡wá+òÌ¿6kÓÃÈæ©Hõoİd)Í{˜vyõh•áÛ¬ƒ^½&yu¨\ì4»¸¦ŒE(¦»`ÓG—R‹‹º«hºù±.A¥:IìkF»NÌä¼C¤yQ“·µqU…‘ìP«sÏ<P¦Àq^UmVœ´8mfñ•ˆ¼Ê“:á+™&ä»k+³¢2&HÌƒ¥h•Î˜H‚òË(r)81g7­Y`+–¤M9=^Ëæ ŠóêDw0.ìpİ+–QÔd1ØäÊ¥Dh»mbE­c®]‹Oã8­Tav’U³)ÈägR!Pä°PrØÜGÊ0	ÀÉ Ç1(èc#:X0Ø°kS	lÙîfY$T"§îâTU
-8Pp9=IÉ9$š¸ja&uŞp+¾‘ÍQØô¿ØÁ{qäÜêYªÁ,‚[…«2FÎ±-Xîr¡‘´3ÅW,=Z(ó+ÊÈô	ÅºEİÓ½zÔ7Ôò1Ğîì®‘£¡à
-ôâô8¡MŞå‰aWLÖ–Lï¥L=rÑ6“ŠÂ¤OJ”â&¯y£|=ñ=¥½“%Ş‡t“­6	İG“ Ìo"3D~cÊ=r<œmã†©şù3Ñ¡M:±~hùÉâ¾3è‹ö§kXz+Tì^é^şÑŠûG’bò[I-Y –ö³ˆ%ó0Êd·G3WR¾g—*œ„"µÕBúk÷éù~¤;JVí÷Ui¶9ô©`Êw˜Ç½Cµ„ö1¯úŸ¥sLFEÖs\ò §7z†4V—9ük7±A¯kZ·ˆõ‹¿ë—ò]__ÜÉsys3eæ•Ø³»ä±$ıje')6÷bIEYcÎyô¤2İ¿J´rÅi{,‰iñN/!fiMº£yˆ L3»J¶H 1 £d.AcÌ—©`x¢èVeˆHÚpÉ'+ÜŸéLF…«•8$pyÅkfÍ{®İ¯R0£ªI(CµY*¤ô…b}§ĞÖñ¾ærZ›ğx›[ŸAµğµÆ­púmä÷V–-)1E<ËK"¯@Î°B÷&z
-èŒ¬dâ¯~¦…ºİ[GÓÛÈ‹<{àgB‹¸©e'¨Ü¬2;©«xİÕÎÓá/„ôÿ x’çBÔü@šlPxwWÔ–âEÈy,ôÛ›Èáê9•àXìd•ÑÍ¡ÏQ¸Æöê¿cÜi•ÊQ¿ÚöÏ9º@Êê¢sXqŒ rAù†çMér¢µ9ëù±®IÜÑ"š³n¨[–‘zÑ° Ö±)"ÓF1ĞV½bŒ\ŒzV:"¬KY''é\J9ë¦püz×ÜZ;oÓ‹wµ¦ÉÓ5ÓZØè, vE—dkZI[&CFºÜ4t°¹‰Qä
-v«0$zB¶±ô­v1‘nÚ^œÕ¦I«c&@®ˆÜÖµ`zšè‰¡,€lµau*YI`#²£³¸*9”|ç*B’	UÁ},;jTÔ®$½”K*D¤DˆP¬c
-¡AÂ€	À·V9$’I1-K[·A,LÌS|mÃ’0r1‘9 çŒ¤3›Õ£98®*ˆ™Ö¤Ÿ{Ş¸¦fïs&`A¬€õÅ"e€RZ&µa®Iê+9´Wó2Øık6õ"Å»!†M\Y“'"ºé³9#¥Ó&;F+¶3hØµ•°9®ˆ¶C‰v)­h˜¹K¹=éÜ,$Îvõ¡°HÍ½åzÖRÜ¢ƒÜ%¼7½œR™â&s	Ş­¹pG8R¼äa›ŒàŒ^…$fÌ¸¬æÉeR:Š“h’x‡AşÀ±Ñµˆµİ2õµK¼û5¤¾kØ•¹š&å@Y’%óÑåŠ‰œyR×Ìqwmvÿ ‡Ğæn—“Šæ–æ¤š^½g¤húÖ—u¡[]¶©§¥½½ÌÈ¥ì¤[˜fó£%IR'ˆàŒ¬­’zRJ2Moøj'ÚwØçåëøÖ/r™}ãIì!)-€d‡9©µÚ,WL²*±D3Ôdƒî¨–ä½-Ö:¥|~3t{º”“ïW«ØÙÑ¿Ô'Ğÿ :ïÃü(Ê]‹7Ú‚XDĞœœWMJê”UÑ
-LM?TM@°HÈÛEê«vA(8›îŸ¡­$µØÄÕÿ ãà»^n/ø†´¾_õëõ®e¹©Üø0ÄµÛşş‚µéaİ¢a#^yÚ(‹•<Wg=‘¦dZ˜¾%DEpHÉ¬yùŠµŒıarÆk»"¢sšÇğVXÎƒ¦3J`%9ô®8–Ö§¹x6äØ©íc1şà®È5`±?¾+Xø-áK‹W—ÎOJsª ±«câ85½"AÁ2†
-{uªŒ”•Ç¯CşKßÅwo¨Çko¦+Iu4Ös"!É,ÆŞ	B ’_o¶pqÓ‚‹—6½¿S“5ø4Gär´±–t@ÀÂw0ÚÙ g 7ÊHÃs:Œ/{‘‚W¨Ç¾(ä™ rzsEÇdGtÑXsç\Yûœ¾_š:ğ+ı®??Éœ^¹ÿ !I~µóğøOB¿ñXºb†gÜ8Å9‚½ÏI²..â$õ‹Óë^Lµ‹>¾ŸÆ®m½Ó$›6‘’;f¹lw94ìG«Û+$@ÁõëÒŠrz•Zši3Œñ„rG¸0÷ ÷5éáİâ|ŞfœgòıYÄÄ?x xWt¶</xïü	2ÎJ’1+Ûïu¯/ö>§+‹j_/Ôí­æK]!dîÆAÂûšóÚæ©cè9•:°ÍH­ï‡¥¸XˆÉQÈŞáîÖHš–«„r·õsƒÖ«8¯^­så±ŠÏï8‡9#Ô×zØù÷¹Õü1Aı¿hì3&Iÿ q«ÏÇÿ _/Ìú‰/®S¿ŸäÏ^Ğå[X.'.ûU`(Æ 'Ö¾v¢ri¢P’§	Jåxú]K¤”¼äZºØ7F)¾§>8†2¤”U¬q>.Ÿ}ÀÉò†?ï£^Yÿ ]œÍçÍ¿eù®ÿ ÈMñ^Ô>âëÿ ›¿P›Ëg# ^Gÿ ¡
-áÆ?uú3ÙÉ—¿ıåùµc"ı­%,WÉô5àKcôµÍr¡ñŞÏ["ÂáÃŞ¤ó[CåKœà­œB–+Ø[Pñœ³<Ø,OîG\ÿ xÑ‡I#LÂro~Ÿ©æ¾5ëØñ½ÿ Ùîa¾|>güI|¿#ÑÆoĞVõ~y¸Eûä}1ğOšØ²Àà¦ùÑ[Ÿß·q_œÔQÅË^ß’?{àú2SI¥Ò[_ùÙÑ|Iø£cğêæÖÎîÎyí~VÉàgÏ—åóÇFRMhwgÙı¤!8¶çêAãCíú=„É2Û;†Ï*µxHòUšóÿ 2sJŞÛJInŸâ‘óïÅ…tÕ¯RAÈ1öÇü³^Õöùu¾¯Ÿæ~/ÄWXê—òÿ ÒQÂ/$W¢|ÂÜô¯‚ê¯ul€€L2óÿ 5ãæ—Tßª>Ó…õÄEy3¾ñwˆíü/§E4ñ´Î>Vî?ıuäá¨Ê¼¬}NgŒ†’”•îsš·ˆ`Ö|9-ÌHÊh ·£-vÓ¤éVI%|dq87%åù£™İ9'ó¯R™ó•]äÎKQ9½ŸïWdv<JŸ=öu›Éø¤H¼çóœË¯Ï•ğ5§ş”¾àirçxv¿½ÿ ¤HúŞÛÆé~3M’#³q2ÂzmÍ~f°®¥{.¯³îIK3X|4ºGºè½WÁ­¾$ŞİÛØÙKZã!œò:zœ×¯‹Ée—Â.N÷>O(ã:yıZ‘§œO*ø·vÒøş9·+Ÿúj•ô™\m‡ÏògçÜMUË%ªš×İÿ Ò‘à€ÅÛıkì–Çãµ¾Î‡áëL†ãÉ}¤k‹m.zùKšæåg×\×0_$¬‡?|sĞıkó™¨¸ŸĞÔ¥8TNÆÇÆ?şü!GMo?ÏT.‚GJîY\ş¥íï¥\OEg?Rä÷®ÿ N×—òM%£(.¸ÁÇğâ£”)¥s£1“«U·ß‘ò¶¶¸xÏô¯Ğ!±ø.!j u‘y<vú×&*ú¦X“½ÏÖ¯
-Aİ%Ìğ‰Š»ñí |½9ú×ófÔl´?Ò*0ŒŸ6şgßşØ~?GÀHt)Öê;¦¶‡ã9Ó†¾Š/ˆşÄşÑs\¶½Ï'âV_ş¹«Ê›çæå¿KıÅ?÷3O+·–S7‘s&1ş¨ú‘FM¤½æiÅÎNı=å½¿•ú—Ú«S>•ıü÷«Ğª¹ÏLÎ'éßÀ‹ˆVg1Ì¤%ô,G'¿¶=+ùß9NÊı™şp”ãïYı¨ÿ ]_¿m|øƒoà­KF¹šiDdKŒÛÛşëK)áLNoxˆI$¯§¡Ÿx£–ğ®ujr”µOMmÓæw—>1şÙ±ÓïÄØYâ0w~ŒóÛúW‡õoe9G¶:wrÄR§Q=$“ëÖÏĞøkş
-ÂŠö,ø¥á(Çü¼\Wí¾i“Tÿ ¯ÿ Iüã¥ÄÔšÿ Ÿÿ Òê7iK›ÄQıêûIüü;¯]a~Æ7ü Ww^J2®¹0*S,qC‘ë_ñ$­ŒŠ¿Ù_›?±<¦ÿ Õê²²¾—M‡OĞ÷ëíI!Ò"fÓ?Õg¼Å|å?z{Ÿ¹âj¨aSp{vòõ9_ˆñK Araƒç¹S‡Û¸e­wádãU­v>S>¥	àa6–²[Úû3ãïÚÄ ²Ğöÿ ’zWèÙ&¸Y‰şHş@ñ*k¿çÚíüÓ<ŠÜ93ıáüë×–Çå4ş5ê}ÿ õ-Ş¾!¤ÓFw0Ç3úWæœd“T¿íÿ ı´şÊú;JÓÇ+Ïÿ ô÷±ôÿ Å?‹z'Á‡røÏT³’â+yUPç$³}|~Y—ÕÌ±J„›?£x»Š°<‘Ï2ÄEÊ1iYo©æóüp‹â§Â[¯èÚ[AÌªJŒNVTî+Ùy\²üÁR›»_äÏÏ×Óâ¾?MÆikw´¢|û@Jój1Êñ*–šèğ1œ•õ¯Ñ2jrIôê$ø•)O	5oz§çÅ%ÿ Zßïúñ‡ñ3CÃËûÇÈ<•Æ?™Ø5«ùæ‹rm4Ù&uÈY	?/°®yn}nn•&¶eİ#WƒX«99 RjÇNUÒèeM!sŠ{ûV‹s‚pJ›ô8ïı  ÃŞ·>[­B®?yøTËc:?ô‡Ã[t—Âú~æ'ş%tPqòzùìKµWnìıÿ ‡éÆYmÿ $?$t¾'i?Œ]Y<Âã‘€;gŞ¹ğøybnÓØösŞ"Âä<ªqo˜²obñ/†-ux¢*³°p	ÿ xVR½:=úu!˜eÔëÅi-3Ç¿hØc‹û%Ó9´“ÿ ı«ÙÊ,}eTMÓöH€`‚ëâÁuq	îîîî®àîÁCĞÅİİİİuqw[>îïyÿÌ9uº{¦ºz¦úªîkª3ÿK3#ê<ËW¾ ë÷Zy9ÿ<p¬ÛôH»Ú´uæê½‡XÒx#Ÿvúµ‰í?²,yÃø²¾rYG…~uçûU2
-.™s_ïA£f›òELóÅºÌï§'¯^ıûË)^`‚ïF6= i!Åtr´JD+±ï!ö;lÅKÍñ`Dä¦<şZ,![tIEÆËjìş*_¼ë\³“U¡dÀiDÜßø~#Îÿ![ù/s:XfZ1Jû_{œaŸ»«³BŸ3ªò¡zÅ\(Ü
-V…Wƒ]@PŸğäµªSÑwÉŠdÇˆm_ëÓëÌ¡æ@NOŒÜ¢ÊMÊîÉl0ìr-?wÅ%òÌ;˜=´à~½µûôığ[vòş÷·gm¢ö‰iæô7€iÏşcMMŠBrd­Kd½‘ôo¾îJÉ+³Ù–ÜÀº½8zÅg¹¯¡’ Ëâ·/4ñµ¥–Å4³ 2£ğ‡1†`bbı×6¯˜3^çIßË«…o•è~ëz‰1„o íÍ#~Öìş±lØ‚Wß91½ì7€€eÉ½Æ±	R:Ú;‚2¹Ğ^êb<{íÂÙ™UÃO}òÕ:»9|J„\&çµÛ`ƒ¸¢a&4mQD÷ÉÆ©Ê/^šOœ|~aaŸe-ª&ŞñX#*'µv íqzÉ šDû:q
-—ê}çüªfbĞ*ß©}Da„U²$¤–HÄ@t 6ÎÀFö©]ê“|Ÿ„ªÜsÇ³ÃQ{…ÜGà¿¹¼ 	dYAœ[ÓËë\Õ²aß-ÆÜø=É™•[ë¥‹”(ºV½-ç¹²Ó5ÌÅr¤xw²åù’´¼ø5ì…i{Ã­*	ĞB¥g•qVR€O	£ßìÓ8¹Äé¥CéÚ#o·²ãşëÀš‡úø´PäËwÏËç¶wiÓıwÿ™zbõ}&¦#«à`uíùÇ˜÷àÏ³üeeÛåCgår_Ğ}Ø£LŠÖx<Ğ–»®d…ãßV¤”&æc®Bƒ‡-'Ek——(Œ‡;¡\Ş‚—øëøÕUYÔ¤ôPıwäUôBSõÑ L=”áÍÖ?ËòÒ¯.ioQÒrÑ{ ãOkjqÇ"®œ÷º>©|*Ÿ0ÍáD9.YcÙöQâ§·º~¨øRfXìò·Ÿ›HøRH¡k­¶’Ô×\4È‡_—[Úµ'eâ;SÌú®¥Î,¾Ì”óó[5Òÿ	‰Âcñà'Y8T¾h…€ÓKÑÈ m“Çôºxé.jI€µ¬ÀC]§æ¸;ºî2`úKLğñÚöÅ_´"Û€ÄÁŠÙ<_„#³ñE¶t®-t›Û1Í	•íÚ9zÒ¶ğM9Ì]§êáøàU *ªğ§}W§,j6ÚBğ6­º1Ú½ ç¸øëX<½ĞcŸyªH£“fâO0öó<ät?¤N§®Ñ½DÅ‡~_$éş`Á‚šy8$¯Taf2[fïiqP±ÉÀ·Ã±°Í2é+´ ³›™¹‘Š²Ü;µ!¯“²(¤8º¢ún­À	+>œ?œóÙÿÌ•&'Uy€’½X‚ŒôiU?¶.1®*ÉRO’8ì¿FËĞ’»¡sØP¹±¨3w!^-ÌJ¯²ãRUÅ@$+ gÏì¶]›<×’spgÁ¯¢ÊbVûä"b>CæEP:ÕaLú•7Å-•¨Õÿ³VóY_!ÆöVV{0@Ú;Ê¸b(w¯ğ¥æP[ğ®)=ZÈu®nYÕÑ]_ÜÍhõ¢Íf5×;±a‹U‹¼b<ÔD¦­'F{œ·Ò9âÙ±N™E…G‡øäÇ .ˆ¢xÊ[Œo“ç$ì¬PÑ›^ŸÖ.Ú$Eñ4"%}ëucú¸’akTK³%ÆGú©Q³YıšÎw2—»‚´Ô…w˜¥ÔR„ D×36±ò¡Ï´ò1Ov½B:V€m½6÷OqˆÊ­Z÷·‡b¼ˆæpë|w>‘§Nâ0ÑˆfÈÇj™¹óôKU­UhSÌcéi·€ËwJšàª'íOX^Y¤èUÈ‚Ôí)€”’Ä\éÊs)ÒÙk0ŸšÁ]ö°M÷J;»FáTù’Åú{²“¥¥xiÊèöË¬MÀ™¥ÕLæKOH5n¶FC¬ÄÏ0@*Yë¦úñş
-á˜Ö„!p„îÄ×¦n3
-.È–?\»?Ğ5gÍ>Ê†ön|¿ÉMœ"E„‘M2fqòœİŸâF–ØYNpÃæ w¤¥¶¤M4œ—Aß*§bíÍe–Ÿëögöèì8ÃN*±å(ª’æDF?,çıÕ†íå˜&‡xÈ«ë3m²€vöM)»
-•	YTÒ2¸ªãÆl¾RÿlÁR6­0Js Ğ¨©LMPigá]…”±‘¥9ŸY,#ÿEÔı·­bkŞWÁÓñ4_œ"Ò>rXGíX€ÀŸY3p4çß 
-S·Øl>¤OVZ-ÉVZ%’Èá‚jªÚ˜úÄÑ‚şÑ±ºˆN«š0ä„Ş¤ÖDÎÈöƒ¿—š˜î¬×ÎÊ¨ÔşÑ”vĞ±—ù#+&Q¸ˆ%ïºsQŞøs/q¬Œ[êGÏ^y¨ ¬8xôÂdæW¸!¶h`ÑZÕ®^™€MtÏ”UI
-¡€àÔL¨XÏ<ê)2Ç4>¶§Ãc3D·'µÔ¢÷X¨Ä<”(­ãA^­‚['”P„2Ü“Oj8ØöTãN'ó¢f!#ÙìÊ›
-ÌN}¦ÎEÑ¼ĞÖ¹ìdg¯2ö­šlµZ©Î³\«" ™J2cguüoF8cï<BwHš›“®š2Ş~¿G¹ĞX{âšĞ
-‘9t»‘»y¶°·şëˆİw{Vô@b²éz-¤ä]Gjå¶~ÕdR9É±¿è¤ ¼ØtÊ(´|uRi{*ìÅh…ªX{{G~¦ylmØHyMÌ<ìcÙØRK‹ó)K¥²ŒëÖ»„¼x6—¨%§€áêÁoq±@}¦Æ=·:kÛ°iô-rK¨í8î’™^£[$Óò( n5j,ğÌÇBgÑøëÚ –öTÖ&S'Mé×#šdòÍ‡ÄŠ„ùµ0kc5Äo‡´½Õ4•tx	uÁø_ì}BÙàÖzÈ´¢t0Ö©léâ›á{¹4˜¡‹êƒ%!ò¥«ìØú´PNØo«vïÁÖˆ»³vóò½Ôy`”®Ò—ĞtG/šâ"  õ#Å=‹ƒ”ámdïÁ®+õö¨L>§X'tSf51E¶¤14¹iâ‹¾¨º¾ôÑÜ<Y³vTåâaBÕP„¡GóßÁÜ#èÓyŠU£›3¶ûÿì'0ó,&;'…5ÍèìW–Ú!ÄŒÈ_w?·(¸¯j¤×'&‡«Ûº­ã¶Á¨eÍMÅAT]]±–ãìî
-Xl? —÷	ÙşP
-@PÔëÂ¯â•µj’kÚÎ×Z3$ªfkª‹lŠeÌ¦kEFoÀY	Ì¸™€Í0[öD¡È:)Ï~k¹-×<"CSjk@h—.Uºÿ• #+›‰9D†o|=.~D¯±à‚s³xcÁ†¸<¾îA0—OÁ¹§ 3çôîw"1@¤lğg‘ã2%Î‡Às£„9
-`ÚN:÷,DHiZáÊÁĞÑÓ{+Õqéåª{}}Mù¾°PS[£=z¢±·˜ìf
-LÆKPd³$´˜‰pRåÅã&¼{¤®\ôNÚx‹zë¸t×ÍûR 5iu Ä¥4ÂÌZ{Ÿ‡³uÆµdÀ\€c³Jg¯‚ÕA(ÏÄ¸+‰»ş0w»Ã¥¯À*»›¨0nİœŠJÌã8æÁU]ÅcĞ°ÄÅšhp×ù*Ê”PVDy‹m£º×¨\N„ßÂ·Î±eŠz½J)]Ë9°Kà?'ÊÍWÇ·4æb"•Å®QÜÚÕ™µ\r÷y—JCˆ.t }VœËmølÄ]ƒ£Şké+ızn_H ³÷jQø‚vEMKÇ_æWñàX—YÏàæiO«%J²¶ßñ'\>ã%›Äu‚ß	{Ÿ¤¨ ú÷Ú\øèÌÒhJ²’ĞÖv2;Í`çî1!4âÙ:›(:g£õŸ ÁR`@¿Êª·[<9<ÆÙ•Y“í·ÙptƒHöh”2#À¦EË’FÖH/Ğğä_yNÙñ×ƒIw[E·™S[Ó¦ºj‰pê|õdLÏO.Á_zŠ£­af¤;HåàƒùŒXägëhmÊì\!áÃ_Q2‡G+Euv©ü³“ÜZê?}Ú7šMë«¿1æÌ/&ÖøÖ_õã3z1¥l$ì8#£xçÄ¨£öÏ:'1YG„1+XêŸGŞ¼~KÛ­ç´a¿ş6Üü0¨Ì¹Ü¹'êW6fäM\c×^­lVˆÌoş7î¡Äqs*û±*~ªÔÀ‚ĞØ¥ùÔØ2§K Ö†fåHÑ1" ×Ş6tH’Ékk©®SÏÖjl|˜>%õíÓò¶˜kdz{ÀoŸ1ÿ<¦Uö ‰ĞÀt!JŸU”¿ÙùXb<tgÒÛ‚½eûKc¢#¹OåñbI1–›™Z‹CoJHÒÜnú½$PÍ"·×_Š“ÇlÜ¤6„Å‡íSJ/`·‡À—€~ˆWp™i£§äÏíàIY»ˆÅæ™«ÿVù1ök‘
-˜Õùu¹Ê¢!§XÂVÉ;.-Á<‡|Ş%ÔÙ+M°x5?hlTí;û;°2M#3ŒKàÖ˜2M¤EOÂhÄ^uÌÈ¦kÆ-*Ù ¹ƒˆU1&§{x$¶70İãWäf^D¶m„åÅk°<¥9*h4´ÎÍ®‘Å£yÇOëì™{w€óN‰ùVm!Ø¢¶FRÜİõc,æRç™ÌüÅ	Â–Yn“"šTësõµI­FÀ¹q$Ÿ¦Hı¹†(n?j'ã}7p]…%.i@ÖPM•=ÄÔ¨é,òÕŸËŸ)'™Î™'”rB¾Ç
-mpH­ªÁ
-e¿Qê”c†Úç%Ú/P<-<=AÏ´ŸÁ”Y¸©#<Ñ²RL<ñrÀ¬Út›µ(Z²Ã7ÀÒø©XW&.Å‡»˜”™WRÍäs¨¨ŸŞ“$¯4}b´/ğÁZúUŠ<üPúè¿ë{Zr½üè6[mÈi¸l?Lè\Nìs$»JŠf”¸NÈØ_ÏRïX1¸~IúÃ½irõ2uı½·%1ıè7#·=qO{¦›@Bš}úzg5÷¯şö_ä/í]Æ>´İ¤"vlÇ»Ûaˆ0“ÒØ~ãBn1ìµ¼ˆ5+í7s‰‡oöúÒÂÁô;İx¥&xtı³øò ğñyvc+å¯)Ç_iefX¬!Ü©òëßW„óol½krqõğ†ê¥ñ?¨¸³ÁlïÍ:Œˆ¿ß@xdXoàêUNşZø}0ŠJşÛö¡-ÚjÂÁ» î°|”½È2G­Ş ñœÛ5ì‘î†Ş ±¼§º;„o Û7À¡weùCĞ«3¿RÇfÁşk¸·5„mä=¢®Z#’{HÕÜÉ“v­mTxôŠA×ß Ó@OÎW{æ«HÌPK¼iÃ0,å û5§./`çP¦W®ºFh
-«Âräv{$X"õé¯|m¥êuê¦Bîsv¥Ş‚Rÿ(=û»Ùp³+•+O-¶@ˆ‰ †vuX[şƒïœåÖPº=¶÷1Uä•ÎYa¼}I½×ë_SĞ¿ÀÊ‹ ¾
-Ã¸Øa¡„Ûá/ó–•C{Püoáwz2dÉpñ_^à·»¡f­º‹•Ü¬[CÇ»^DÿñÇsêbBÚ™>ø’wıÀ›ÙO†IO²ro Ò#?ş±lî˜ê~	O_qÈñ§ÿgÀÍÄ?T’÷üõ—ñ`jr~–_îb|æ÷MìEKÇÚ©æ÷D~üÏ–óğÅjöá‘]›²à@ ÀûàwGyğ¸4wş6aUñJÜf÷º¬[­×–póCüÈTÏO½0"áç¿K½ô.Ë½‡©©şå
-š„‘[>®ÿè„WŠ©7H†V‚ø*Òçú‘ÉØ»jy‘©	Ûü(G¸Á)X—&8lš‘ûÜÿriÉ|p©0	d…`ïÊié¤×yw¤_ÿ£|Òï<¦¥ß,¦ô:ºìdŠ†4Íúïñßè(»‰2ób!Œ0*¶YµFrT<`<+Íå·†c¨LÀ©ajb$®ˆ†«Šiı=¬0*¶!½ŠÛ\0á¼ê£0İOx‹ê”Xİ¼?À$ç¤óúşyÿX÷g;…3]ÇQ¾œˆğŞæ‹…ÿ:Õq{Ê·	út6©QãÊ³Á2j¸Em)Ù”À¦õ€ş‹yiÒ‡²ÚÌªıi`×‘{ 
-@§Ş õåOHN Âü‚¨É/b—o A¸’8>‚ºé
-ÊVÿÖó¦"ª–OüÆäjDŒû˜˜¹A³j}¾ì¸6ÉQ¶—KÚ¬H¼õé›„ÙÍRÑ®~éªr*Ç…˜*„²yÀ}äSøJ{¿W˜¾Ë6ÇOU(ø¹~,~$(8º#Yöjä¢„0KIl¨z”æf`¯	IşßÿyÁø;4ÌƒÔ¶°F T‡…é ¢¬üKƒ
-ËdÕ{1Ç»*ø€i	7ì‹kBVÊ_ôÛ¹9	”çN’Bª"ó—óÍ¬¹ÿØ²"öüˆ;^È\u]×Zœ |¦'~„§Kû H6K]‡ cÿıÂ¹ÄT)!O@ë*·l²T3rİ`ãzâ{mË~ºvµï»î6o§¬è™ÌÃDÖç{ŠK›¼ ès4òûİ&ë­)›Öá”1K°¢œñ(ÉïîLÎQUjı÷fz1ÚxÉ)ñwäŸÂg„!«*}ÜT­RwSlñfˆBÇ†ÿæ±ÕQğĞ=ı‚²z	>“/Št¤œã¬\ AY›^z–Ê»}*	5V_Åß ¸ IG¤»ƒ³û~ª}ÁÁÓw?Ä³q¤ÂJ8²bÄ9Ìø"‚ Â¾m«ïg¯÷r¤¾ş™%ª5Ø¼—r ö0£¨Ó»Eßö”[k™¨r€²Î¾Ùë„Å¿|váëhÅÔ>‘‰~Öi¹’¸]®uêÕ×XÕŠVaº!{1‡„:Z´ü&jnõáïOa"á¯İ‘åùÍ¯öÍéïÌí×g´‹¿wÈTûÂwÖOdæÙ^©ŞÛH _ÇŞDñóCÛèÍ£G?éba·=íÈ¥ªƒìfSbfƒ{ˆvwÙ`n÷´.HS¸hãÂB‡{Vß{ì½5È°"ŸQ¥4 ¸ùĞÍ|¯1J~¢‡ÊÕ¼—Z:|¼†¶,Š©w øû£Ùd¢pCcÉ.¦ïÂĞ–êÉ,¹¡¯"„SğÕ•õb	W1ÏG)<ïê£ÆU¼Şğ÷‡ ùT=;ND.vú³ßİÅ9²7èÁak¶.Sì´Ã¨:Ú|rhoIöêĞMF(gy÷à´>nA×N·¬g’“·#’8(ÛhæËº	b;‡u”¿	s¾«­mY²¾ERÓ—fù¹G€¨(ØCM{ó(Òû:¤\›<@nÙM.·¨w¢äWÊ-2™Â¢J4ä,¬úÖZ/}ò&m‘PÄ8årUñø¨ù‹
-#4òÌÈüT3B=§Í'GÜã«K7ªÒÙíímAä@)ş w?ííı±Á¾@eQr•
-cÕLê˜ÛoSº¸…¾Ç‚ƒ€ÎÀOúh6óÙ,Ì‰è†ëÇÙIÅ³‘&_EÇO"õçãâÆ8	ĞB0v”šÙ+%>TwóVµó$UĞ3ıÍˆ±ºc‹Q!Ö4£0‡+f(êZJyS§p¿tºÊ‡-÷¿íÛà,.é‰ÀŸµr
-3W=:›ß]Ÿ@ğ*JÃ†Åıªç`Á2  ªö•ÎÌ±BÇy^hJ)Òä&ææ¬‰æ6MXªnša±z:çè‰Ìzª±Æ­ â¨Åí‰“VÅÍ}28ş"…ßABß"¾è(Êû ¸<Ö®CoÕß *—H£0“™®6ÏSN•ËÆQ4é*]2ÿ•øuLJ3ÒÕâïJÍrÊæ€q×äÙàCifâpWûâÑÈâ#êÕß!Ú™-‰¶ÈMJ
-®_g£Ğ,è–³@%ÑİÖSu{}–‘ëıåIä§«ªöµ–WƒEÁª¬pÈ5_ŠA»ñ€#ñ²å'”Fr2¡Éøª“¢Šfv[x6Óôb˜“a}šš„SûRÈr’Oø@zwÎádé{4„ƒúÊeDˆ<¦p»=<ˆ5×iI%ŸZ'‹uN$°"ïĞy@‹ÿsj*ğï½Y‚{ù­ÆÊ§VÉ+¾è Z }sï‘Ô'·>:œC¡Ô‡dí3HëÑèi!>VGkBíBŠòQ¤¬«ÅNÚn2¤˜ThíİpU®ù•C‚ÖO|™(zErüiGmÙënŸÌ{Uc\¨´oıà7‚>K´òDs%NˆLº°}îà°¼n‚E÷U
-,‹%å_y–keS$g·“~:Æ
-£z”ÉğN0—aeN)õy
-IØ^õ«Á¸9v›á{Şğ¾Òr]Ìk³©y±¼ØÕ6ÂŞTÀıºÃ;z{¬Š{yTèÔ19¼q½8¯ ™‰nš™_ù™E]LH·×ü›’@DIr@è¤9‹4Ôç¨":,FY*ÔıÑ^YD{ÿœL¦];^3ŠûK±Q>°TgÄ5®ˆ8m½Q{²^åy×T§ÕŞŞ“¦_Ì¡_LsJ=yxÁœÛ3#8:´¾÷{ÉLJ/YEØ	‘¥úbX½©æóÍa.î úµÆFh¡LèÇUÉlİ„ÀtFôïğ[’³,£×İè@©X@Úq!™¹;Y‡ÃÇ5ÅøªÙÔÔÒµşaû¹L	²ÉBØ1_ºÑÎå;ş—7À¿´Vo/=•ÿ¨7d–q·bCŒü<İ?ïdhÕ6U/qÙXÿè]ÑŠOc\3FñM1FÁr#ºš|†!ŞUˆv³!PÏ
-˜Á™…ù5‚äW±ÓuiQ
-aç¤+¶…wÃ‡g©D³g9‡Áùk¬	&Œ0P%>ä´´|–G9»™6íÒ˜LïcF™2«ZNø¬ ª0f
-Ì˜üØ¨^ùYàQôÓ7ÔÇı…2ÍEÄc)@ÌtH%ò¡<ÜEîäh“ızA«^}ó² E]d¨ùtM>Ê†ä<3K<—¢î aƒÉe—²#òY““óóÍŒO8Ñbb¢Ê¶‘]“şÈmb*Ô^ƒÃR¢QHã´î'¦S^p´:UŠW:/5†PÌMt–XÌÔ%Éÿı­â®£6¾ìiˆTÉ7œ®<~F(œœÿ$[ôgXÚ¼©sÀqPV£#Ãz¤§‡sánî"U3¢ß^$tb S¶9Ó…ĞàØY
-;çˆö-§ #-Äfñíà4U¹Ğ,R4Ûºêj“×tèöş¤§7néTõO3¢QıPW†wªR–.,G·¶ÚkÙü<õ•ôµ<×Í¹şBG<n<Çì§#– ‚>¶[àzUÌZj@•lS¸‹<×—Z£Ùï»T¶Ùo¥¹ŠŒŒ{!]9c {9DÀò¨¢ƒéŸ•`BZNOÌHƒP¹f¶6«¯oTÏèqm™|CÍÂ|§/PU4‚0Ö	7nªı¸ûê:¾Y•¥ÃYxrëbA×úº/FâVm¯PwjÿeqyX–9ª¡vx‹i¨ˆM©R+B¿Cn™ú¹O«¢Æã³¢ËwRìNùF<qëİ„kc}#Ø„,æ¤Èµa_ıÏFLåpü ÷›}şÂùjàdMSØ)im^ù©#Òy,£ü—€û	lÀŞ
-0*Ç%br|9}™Ë§|ØJQ“+Š¥öK«š5:*¥ˆC®Î!éÆ©¢ÿ²M¼;tÌãÛ¢ê8¬‡õ
-Ñr[gy´jKµQ®¼díï)·1Âºôºl*™H9ˆÃ°MjûØ† Cì’õÔ¢Ã»Š8¿úÍÍÍCz;OáC¢–é:şØ	…\¿$^W5DeÙ¥Ö´5í³%Iùd7N§è+}¸¸+÷ø¦œhc¨Ò7è 8U*ù½jÓ¹(îŸ¨Ìûe‰à¸9ñÌc,~fšĞó6_Æü-ô+ÃîL_ “gç1Zbc­Ó¹¾º_±EôçTŠL|ÉÌG x8›³®]­‘NÜX—åqÚüsB9nÎ¯½ååŠ˜~ÛÍÅxŸ£-6ÓõPøØÅ7 ‹Îƒ_Îøù\íR…Jhä>[¾¥"Ôğ¤ßüÉz¢íİ‰ËxS(Ñò{9ÎrçŒè^ÆEÊ‰µ–ÑÅïáèl!=JRÇğ;xÖÔ…ğv¸Õ“à< ïÓT÷¼ÅúÇTÙ…É5/óİ8—
-A¥ˆ°–¦tòßªş¡bªcNœT-dRkØË“‡—iİåƒEóU/˜É,IgÂ00xi£¹ÓÚ&/úÎSş.¡ôDp†@¹h-Í¼%/²ÀÛtér&¯“$ii±(GÎ@G®åÙöÊ­â˜UÇcÚ>s«{/RÉt/–7€äa·CÜX¨ZU&F\2Ûj´ÙâaG·Ù%¾ŸñnA¦«_‡×©ª•”WÓ•ÿ½SR¼ö' h™¸¿lØrtŒJiá=à#CœÕì?dÅı®úã/"ğİ¥¯Gfkyå(´ïlF” ~”öB+³‡péï]½L-ù«õì?²Ä,XCpór	;µóuÑ–«–m«Î~pEÓ˜ upm“
-!k¢£½%‘ôÜ¯VƒeX>QTºV³(‘È;±sC£rK‚IuIªøÄøø¹+ëÅémƒ˜gílõn†jd¯øö·lGD-×|flAG+·fèF?`£a>µä“uæË4nr«ÿvãTFõ½/óàs—i$ÍÈÈBõÀ+®C…i3ã"/›[‡ÀÙÂ’ñÎólm±İ`öË¸×-‰õbS÷1Ôi½¹	¾ÇÑ\@
-[…n ØĞşÊó8ñÒèt%Ò‹ÛÆhÜõúX½ËŠõçãä0ÆÁ‘}¢36‡C_ˆêÕËDîà¡Ü‹.ı!FVª_~$³?¬È*¡e˜¤‘d°	š|ÁÌ;¨á™wHºVƒìŞ¨ô)Åû v›¨[ÿÈø[æpéŒÓô¥oı=pq_(ô\{ÇôDtéıËô#×œ¼f2)ÊÎŠ¼ãV‹J’”s¹Ôsf"›¼\V´+*©Á¾K8›ÙçŸ7ûÆd™L½šdÁpo€T_3ğ
-eª{Ó²SV^ÖÜGÎ½*$N÷¸ó‰wüZFJÄíny‹YêÀF†*B ]¢ØQgµÎòb€Ç6%ŒÜ	Òw¸²
-y°uÚ™Û·#‹¾ärA*ã’*JµøÕ2iØÆÅ*4e6fäø4§d`Eš‹?¥ qĞTéSÜ5ß}ï]’Šø“×&jˆƒÉÅ½l„% !ò/h"ë°¥—µÏ–Ëã<}õ÷
-ÓÕ(™X-©µéèØFëöC{¸ÚßQiHÊk”v˜]`Gb®T”÷Ê|\@Ùt
-ëVIhu}•Å¥ª®®XW	›cşkÿfãIÍôsOÁÆmÄôAÎD2Ã¨Zv#$õú¾¯ŒşÌÆõ‡‚ÿ4mae¯&¼»ï	jı¢zqK™ª¢›ı$	Â³ûhÙÀyuw}®ß7¶53ìÀ²x£Ä‡Õ>• yL$=Wåëoìùú¹Ê’ûÀ'Z0y¾{œ\—qå^œ¥V¨çqP7)AğôOh‚,¦“¦Îv.œ™œOéC¸ËTqåB
-êP‹óíY Ó6¸5`v÷År|>…˜H4É_;cñôÂ}İRÜúÂQ•@GW×+ßæ†è÷Ìõ¤ù¼&9Bg“SM®7@Ğ}nækr.æ•÷hs=Â¨uÇ|käpz¯|¢š–¯Ùœı­‹ÿ˜ÒJï2B¬¦ë2÷gËî°X–x‰B=«$p¹]ÅsG)•¾ğğz{”\›¿ÆÑKãx×ŠxÙÔŠ	ÖY;8¤)ëìzl¾Î–¼­rÿ!Ëœ¡"2¼§1®“hH#tJ–}©×‹ÇÿåAò\FÈ{IãÃå_»«”_™ÈÊfSzWf)©fÎUK6’Rnv]Is¿gÖ9á\n+ÜRŞ?À’Jf*ÏÂãÌ•8°ğü’×—IJu1nÔ=²<|í37´MŠìUjãLhÂGV×ªáQg~¢3İÊ.ƒÃÍ_·.·Ï¤!uÎÚ<A0²:Lã´¯z‹…9‰ß•~Ëü:Vëk§«ùÛQ¨óÊÉœÉÚÇç¡èš“eÔJ2©;Œ‰`5½BÛaÍ³GãH}_•'®ªª÷Ï:´Gö`ù‚/ÆçÃ +	œCütã¥
--aFøÛ
-¿C¹ºêŠT	ŸÁ½OŸÃü‚Ñ!/™Qø¬ŸÉy0ÑE}şÃ¢ó¾Õ)ŸCÊ8Œ”óöÎ BwÔ=‚	:ªj·¶<_uyµ)KøPïh 5´û0ÜcócßT•).
-ÅQíx‡ÍfßªÆxyáZÊÕ¼Œº‡ÌqYñ.ØÉ±\Õ(×¥P	ŒùI‰äùeÜê÷kÜ»i0˜%]ÈĞ§{”ÁUOjJÂ¸Èñ"~ö+Ò_<«V÷ì¥ÇÀ)¾ûÏ[X(CÊíÕzcOÚS¹ÏÜŞl%;œ­2Ûx B/Õ(¸ül2 ãVˆ,ü¾†IÓ™Aòæ®œ˜oÿªpç#<:¤ªoûßj®‰çW]{z® …™•GÒgë˜ûÓKx<‡H×rN®:í¼ùŠ(âé¬º÷YWM:Ò²=+"2è²§É~¸·Í§`ÆÀ_1ì1¼—¯G¯v&ø|jœûvo ò°—­íz¬³ôîÏb	¿İk¹lçO‡4T[!OÛVD‘Õ–Ğ)	"}ßŞ'•×ˆš/Ó~v£Ê;Ğ?Â«û<rœ­Îv/%×fwê–³–eÉíËzO¶Ù£OŸ|>ëHÉ„H³Zİ:şv´çõ¼9Ô}G½äw,ûL¥ƒÙ1i']YZ<`\ªEïHqÌuU{ënaŒO,nØõŞÿ¢˜+‹íXhA¿–z©wÊTøîİò‰ëw,QÇïóY'=ù
-Ònîn\óõéRÉ[BèŞ ¿Ş ß&ª§í(E¢±ø9FÎug!¹ß®$±5çh€)Ê>Ïrªõôßl¼$®˜?ÍÒ^ëş¨ø®¸ô¹ã÷OU¥É¸Œ×dXmÈ}f¦ŞÄô2s¡õfhñ³½Ò’ rS¢$åªĞ­»RGv±F%Q)8™zEéÍ`óß¶ÎRÿai‹RpºwÍSÒË3Ù÷jºØ9)Àšªn¶%¬® o·=©/®‚Ş ƒ/D=¨8[C›±Şác>»1)¾˜^ƒw9ÚRNåÜe¾¿â
-‡øÅ¡…W¡(’m¼\³/Ûî³ÇZ¯;º[píæ^ç-sób®hnWÜ¯Ÿ¦i3y§Å«‘óğù+Ë-xå*»•"j”´Ä&OYÇ “øJYsôÒ7Œ’î^WØ÷q5Gm®„…¼%êÇäNcåé¯8½îÿ¦õNa¸Å,Íw,…ó-®Gè§5ÆòÂzó|.¥Õ½ÉjãàÇÓí²¾îÅ(é±„eŸçMd"$ÉÛè­†Øíé,M¹÷léí€lÆsMĞaì‡Y6Òör#3á5Î!«Lã&hVm(ˆ/ßšåBÊÊ~H!éWEqvİ–êøzÔOHo¨t	}ƒbÖ—Œ^¢-ûâè|“8t	Œ›xª¼¯6Íæ¹åÇ¿dÇèŞ€f¹B÷z7Î‰Ê¼ÌväïƒıvAŸü–ß “2fjÖç#~ëÿíëœv Y´Ïìöá§uûÔZ_Ã¯3TÔ_ãã;º|qÈº¤=B¡Çˆ¶ÑîiXàb¢`éÉù#-y6!`u¿ò[BWJUÌ`¾şû-–Ç9/ÊîŞÂf‰³R~nïhTW,|CsĞ6­öÊ²v÷ˆÙ†°ß®¡kæ“Ëñí·¬ş?ÌwS·z©G„¨Îq€*@¥N¢uÌßkS÷Ú¤Å¬Ï¾E‡9µs£q9Ò×CãV,«Qœ]kdh}ÜäÓı‚üfé8o çù)/BU^İ =	_é+ÑiÕ˜C-¢Ìù|J¦eßLÆFÕ‰ùü:Ã"ù´4^¥.…?/Ô–x”6bvì,·K^D}£û—lØkÚ+Ö}øfå¾‹'àxß®ª±Ø<ã²nq1Bt¾ïJ8t,9 >ÿ…‰¼dØ9‹N¬-nñ±ş<ß2gÄã_FÚˆ´o¾8ßàãÿ»®CtY1,#aF¦ÿ´ µø25ã¹ÿu³J—AÕ¹±ğÚ_JÓáµ.’² ÿêGáÅPöï†ò81Ú}Hıà«ğ€¶l»Ùàû-h”ãò,wwodÜëk^ZUt
-’daCô>ÑU¬®LÒu—¶B¸ÃùqtQ9eäŠç S;øĞ\Ëw»FD„èè[à­ª˜
-_õm} h!¹_ñ_³Úëá)ËìæWzSAÄ˜”áë—óÔ§Øjµ¶²y^ÑëÅÖÑ“ùµ¯= º.¢û³èlz&ãÁ·î\ÜDvk»y-]ÎZLiúÌõ˜Å¿ Ûb@£H(MLÆ—Øo¨ûy<\&5xcCñ•¶“†59ıøøÀ}ÿÔËÂ2{ñÃ”šÃ³^jäíëDÅî¸âÊ~GÊ‘¯Üv&ÃS!å+OTÜVcX{g¾-ğÒÏø1Fé5µl¥I¦?Ré cXAËaaRq01ãÍV2SÁøÕùşşºøu#QGÇ¯.~/zQÄÉóExaH­(—ªæI˜ªKî«P­æTş=ëˆš/¼»V§æMùİ’i’kıË.ª;œ'Ô»´»"»&k@íBV-Î(?²§Úç|ÁwmLĞİNá3OaY ¿	È~9K¤zWNãB>ÛÇññvÁ.¢]z„–¾Ãƒ9º<rŠÙ˜Miöµğq[ñ˜²ª¼ï w/^bÉËb÷NÆKÑ£©UO/·’Qã®²3	eÛà&Ùµ©–“G(Ü 6å”TgkHa¥Ì^Saz×Nø¸ò…- Ø¸*.b¿í‰€/Ç|¬¸W
-™Ï×Çß­‚·6ÏÇD\ÖYÙOeKò¹æ!
-öØĞı¹ÿË-çm6ÖúêjŸ-±Xô4•€Àh§M˜2¡FS¿ÇæS™d|ÑÙD`¾(ë\Ü¨\¼Ü‘"C˜ÎEŞ:U2\[“È³
-~%6à¾Ì0Øz]ÛÜqÉâòËd¬õR£ÚÒqÂ½:ê	Œúii ˆÆş•„¯}ŸÔ&?\¢d5³ xw‘BaŒ"¸{,/4?ÌòOˆpHÓøg,íù$o‘´…MZ@ÇMÆ¯:Ã†‡MwVñƒ"œ{Pz>^
-]%‹ñÇ™òœşÆepÇ‘ñÅˆu²<5~3RíöÁ
-Á¶ü,·¦æ×^²Æ‘o’™aòğÀ„å´¶Ã×Ì	 ¤.Vvşm»l6ÌøÜ+iu5ÒTw¦Äà<àŠ›Pä¿½D:1‹´²õlÌ× ÕX9¸ ‹0‰ZT× 	Y¬ œ§bdéY¤É·©YwÚ>Íû[ã¦I¶‘zòºF/î”°ü eêÒÊQƒ’ÕYØ¤Íc}ã–•‘ÉE§<¾ßm5Ûh˜yZÒ»iŠÿcºFM:ò$DñT3M.´ñrÊO0/O°Æv9OÑK|!ã¢5ú˜(Cì.·©tÿÏ¾Ÿşëäæí)!:	ËÊà;¥QĞ#hp—P›·Åc|ä™Hsà˜’L%3;ÔV,˜bSĞôCùYÏ¸N Ipµ*Ÿœ¼&QAøuuB³²(Õbªßü¶^ãEÁÔÿŞ;ú¤ütÂ%2²¸¢İgçäYÉNm¢Ë¹td¦O“·÷[VÔ5C®&©ÂàÙ8³lR›	|0ÒŸ¦OÇšX®ÈÒîùÁM|•«2€µaüí\‘×.‘‘ŞSY;Î±“˜Rÿ2ÚH0T–ƒº¢9 Xp¸œœKv¸N8mkG=oFZû+Ï%;M#DƒÕ§™&—©n~AAŒˆ,¡Ô&¦H­Õf@­}C­PÍ|Æv`EIÖœIšÙ7YŸJG(ÌÜêğ!i	Ë6Ğ>;ñFÖ7 #’^Æ3£®2sˆöÇ’¯iî›p¨^Ö/ÑØ# 3uáÀ_Âá¢Ïa¯% S»¤¨²Ø:G;Tãx
-zugg—g­Ñ–>Á$‹ú†åfJü/ş¡œºÁØ"OeQgEù‹æ‹ëdJ<ç\×¯†ê›ak*»ÄÊh§&ag:
-•¦Úˆ“0Ç‡šÖè2[X;±½;¶¨ÛŸùI‰¨AC˜ppú³€ƒ“y5jòîŸX>Å2Áù‹ë%~…·şïğQ-…BS=¯@i^(N¡»›æÂÙzàÔY…Yô¼W*ImƒA0eš…¸¼¸øvÔ®ëAQd¯?bé#'l¼”bV›_ÑñSÛzKÉ*Nù¹­®8Ü_WÌpt /±©<~eÓ6.¡³àª$HÛÅó#:Rejá£øÂ©Fc¢b2l†a9R;ŞÅ]Ó¶ãD.îTy”Bsô‚ÜÌ‰Í²Å™Y\€Ø7‡¿?ÎF…‚ŞP¢—”)*Xï½ó÷g¦Uş½­Œ”š/Nì&®ä=Z,åöqUü€ƒ92kõÖÊGäKk{A^¿<.%SšS"J†ÆêƒWŸfÖ/­Wañ´ù´uJÕ‰åÒT|p€uÙ˜{Ã`6sv’'ŠÉÙPAÙñSFùg9G¸Ê‡¢¦ˆ)‚ıÀG¥’Î©Z'Ò ‡8Í¾?’ì&qù=ÔczÄ4-ñ+îfòM5É?"%¸Æ¡“Õ5¼T5ÊÈJñ0·µyÉÏ¦ój;Xƒ2™UrÛÀñÙ‰éğçÑœø	kZ“à•oÒÆg±’G½à(Ìv\ëÏ‡Q¬Ñs‹SšbÕ?Ğ”4¯©Ri˜Ógçêò‰_nÑ$VîãlÓÉh¥5ÒŒŞMUsêø;Xã^·dåÓ¸Š1¸A&8ƒáÌÜô1•ã=¼Váš5ÕèØwi}ãálµSùXXÕey)—Ëq_’^†0	˜ ˜jÄ_ã«2ìë¸–ï&—€™Í	š‡)¸w­½Éó6ÖY]QX™ºãTñœèF{ÍÁ?‚:‚YÉcàæ€»§DÇ·‹sš4çO'f#ŒH]`;a¼o$-ñã2BÜ¸»ê»H¨¢»ÂÁ¼0$ø¿6,nØ"ÓëF´ş¸9z|jÚíÊFSa µ‡«&“^‰á62f´à9úË~ãV7 ­æX“ƒ}»miÕ«ãÙË–¤¥bÎÂµ¾b9>—S”3•-ŞåÕ`ÚBqA"Û«OJâ®†éŞ¨‰êŞçÒ%è£v-IiVbWV¿ôVÛtŸvS°álI8°h…l°TŸ-Ì’Ÿ½ÿ²tX,-ÔŸ˜­p‚gŠn«d5.×ó«’öïKWıù-çrÇñNŞ‚!Hq¼ƒ·`G¤8Ö•–ÙUaAø8É³MÌŸRØ&îE^¡êÌØ>½©¸O¤K>È™½•+¬ÅôäèdÿŒmM„†±ÅÃ˜À]ÆÍ×•—› çû²dÊ¶M€Ö‹»_hÿ}bÓØzÖº¯öQå¦N[ÆÉ·J
-ı3-†:ÔüÉ ÿ7ìÂâU}Ò©SÚ?µªEsÏèNæ¹ÅÌh®Ä3»¾RtB5EpÎø¡¥0{>êÄôQdÛ içÿ¥×\õ’÷ÈsjN®eöõÜËvŸf²½õYzìàÚOzhÔ–ÓPC¤š¤:êåö7êúÒx«¬£”ô—½»ÇÚåmtR½ó;»Ïvöíd·Ö+“•åCÄæ\,("$fléÓğ<(Sm¶Ì˜zÃ5võaº‹¤8l^dÿØµRíhÊ·§?.3ÃLŒbãûò<©Ú,„“¥ÈY3×ĞOÅ4d GFîšuèr)L¹GÚ0vYâG‰7®»96ÑÅ„qÄš¯öåIş"T‚¨wé#G£~3wR	ÈØ!„/ã5[õ×¡-ÅÖpU&&4	Œ+;Eâ8">Š"ìó2bˆ–•ÀjèÛ)iI\@ÛÊµÖV–É×v5}šÛãç—ò´ÌC$ò®ôâxÑŸÄËM€'õ$C´ÃQX[`¦X+è˜p¨zÈÉĞJ¸v~¡(¨ĞÈü_Û´ƒ¤xá« ESá_ì†ÓÚíiC/¥¡¡Rà µvæÚ1E'˜Æ–"ç.y[Çì­VRóœİ~sI8fò¶á	Y4[4+\¼k1Í¿è_Ê0ş€¼;EâbòÔn]
-î¼Z:¨l‡ŒZÒ]Í¡öÓÔ€*İÓ7¯Û×êS"½†Îiu<L²½¨à‹à˜s¿(=ÂRU'Çt3%¬â{HÔ§EıuP+F~ç\5\x—¤­mõwr>5®(hÌĞ¾ss@ÌÉ]t€	üE}g¾±ÀÓ0ÿµ¼æ¯.‚íiyiaüœöĞ©aVÁ¤J{I‰oşSq]»¸C`‘;Ö¨ÔT’îY¼Ş{û:f6-73P©±JäÈ¯„´~‘Ä|Î1ãNc™’QNx­^ªUM&ˆ1PQ¹7_Qè¸Ââ”…+NÎn‡¬Ù4ˆ³qAS?·Ú"—¢vÁP³ÎÔ`X•Ô#²a|ò¢ìŞ Ğ6ÏF­=¦Û¤Á ÒĞ~h>d¬#B¾úfÇójµer•ŞpªüXËÜp¿²M×ƒ;8J^Ø}jdşé-›)ãºu½šBq¾SÑ]¨45E:LÈzEŞ–1m¡eïK{ÕV»z™º
-pO}‘ 3ôµw:UT+ìñhó'Ø?<¤r¿|7Ë‡ïşiÜÏ38öjq¢qëzò?ÏËØ áêXd?d=_éNùÑ%ôÚòàªl$œ5{ú?b!rÃë?ÿP¶²_—X«ÜÜâ ·WuÀ…ß:Gt•@tÑé°ë0ëöÒƒœíÇx†ßM²WjióR‡Ü¼ï˜ ‹Û/‰$J3™ÍñB{xMuÕX¡7yuq5Ô^ÿ*Ãë´•Ÿÿ"Üq1ø¡,GT)òJ‘åPƒ;ÎéşªÊÆıèb©PTGú§ÏÛE˜ã$ºPìÃ ‹yÜpe»ÎĞ+DU{4øİ4f•7ëÍê½`Yõ^»kA÷.Éz“İ0éÆcË’ñ.^@Ği–Ü¡^º½¿Mï,ÉFö@<î ï\:<R‰ì$¤i½tMups•""…ÿ(êš¢Jy8İ¡7Ğ¥”&5zÍ\°÷iCË·æÒn€åÿ+;-ÂïÀ?F|ĞºC}ğ"'ÔúŠ…À	q`æJ,ß·×*»!hı°[ôãÙş2*ÿd97!m·ŞEŠâú–şQ¢íÍç—À7øZÈÖ;í‹tÌU—qş'ye„³“xµ—eòéØËµ"vhs/õ¿S#ğ/W(Áÿ¥=ˆ»(ìçÇ‘Ø¾›™vj\Nvx=Í~‘ñ
-¡»p”|Hjg¦ğ%=âVƒºßİôÑŞüÈ†ŠL>B­G½ê™õ†ğÑb­f9k¿ïC·ş²~ıïªI˜û\Ñ–»$}4ü]íMÜô[0·²ü|º¤Ÿ{Îº¼T“˜ıºİA¦É¨ğw-^®0şv†³]ÔQ)Ñçßø²8„¨G¾€^ï¹öÓ¯”“Z4ÁÏ ĞŠ ELU‡Ñ“Ğ¿ÏKÇé`§¸P(GÈª°`HÙõ{Á$ıQÀtXìwšo’Jo>°ÿ„·Ç=±÷”ÃJéñ´04Ìš-âƒxj¤†i!Ô,}ÂPG;Æ®¬åõ)İ=·@<¼«ÁØ§Y‰íLx²¶Wñï¡ªøoË(j`	»|ô¾rum^Ht†ÛY#|&÷¡:×lSœ×JÆ‰ÑÒ‚	Qs»ÏÜ™ø£³'Ü.ZÚÙ1o !Ì)IvóqUn©^Ïä¤"Ÿ¬‹Y*’Y—‰-ÙÚZ ¤D™z×N™³ßh	Ãã‹%oë ±\e5™ŸğxäÀœ×Æë÷t+…Î¿÷5üLì’„ĞË
-±õ_~nlõNšh9p}ôÒÛÔÉëC;ïfz$òÊÅ ˆ½Óf#ÃN¶È#µ=¦Õ“b/f°ußŠÊ‘İ-x8«¦],ÉğX®ü*Û®yş`úQé6ì@õ(OÙƒ±¾
-üêNcŞÓ¨jÃ9±^e!uÖ÷^±_ŠV;JşÂúû@ØsYy¡Ú•¤ÃƒĞ Éhè\W±\vâö@À•’òQ5ÆÏûI%…ËPÓaNEYK»óûö"ƒlLPh—"‚ÎÉÕg6)XòGdÑ]“É=ù]*{y¸Ñ°zsì¬Yõ>MßÊ!KX¡õ«ÆMºä(;¹šÓÑŸ‹&±€ÿÕ±”¬vóÿÆâYhÊÌùnuCßš VŸ[gÃŒ¤C!ş€|et_fÙÍ”@š‘Oéíğ÷3K#îÎ}¿‡Aè>çİ¿./\M¶ºZ98%ö‘`ÅNã˜àiTåÌQAxuÎÕäõÁ&ó> q0ac¹Œ®òñ¤½CŠ
-É3'šfÅ,cæˆ)ÂÌÆÒâé,ºI|[æÁg<—ìÓnÈ¯lh4U-ŠÜbDé5ëv@ôÔñçnJ]¨£ñÎ³æz¾ªW8|ğ9«‚ªxşĞ`ëuLÖÎN!°Œ7uÚ3ki›“é1ï…íÚnÚ;E‡vgÓïšŞ«ØèAŸÀu²}ŠgUNÍß ™XàEµÛ·#Ü®7@
-Gî}Ànşª\ÃÑT‡0fİUR§çYøİfKP½n¾7c¸K®zğÅˆÇ§ØC§çáùã³ÿ'ÌÍÉ=(¶	Ü9·„½æßÕXúµà'¶D¼–0|˜:xİ×/ŠxÍ/{V+<O¾‹¡.tzPŸüüÿ/„³Éèû”f'}/&qà¯­‹u¯KÎ>÷‚''Üz-,}L”Övx-j'zıå
-®õÔ’zœy=x¤ºòiÑ|WÓÃK¯è½îİ©Ô]êIéõÀQÆï¿vˆ~\üïÊêY¡Ü—¿úŞ¼÷ü‹îQO~.4ñàñŸ!ğnã¦§%ù½e¿µ„Ü×½wö]Ï)Ç©3Ê•ÛìÇ»”ëÜûÜ½ÜUÑöy4-~.å¾w#>½›%ÅìõVúğ¬JÆoìô¨ğ<Ş5$ÕØa7÷¬ÁKÔzB/©3QÔ±KDô"øÌü>	´z»ÌğP~*sùçgåáisR†ïø¸,³×4BÔ—T÷*ªğ©”0­-šk€´•fÅÙû´ú`KÑ1m³Ÿ¯Å²kÕ"É.½zß Xûcqa.-™²;rUñbá8±ƒÿª¯‹ê»T%Dr¤DºFEZ@ºeéf‘’n$FDr@:GºAéîf@``êü}ß}îı—}öÙï~÷z×Zïyæp°¶)«)e+ñçïÍnóİ`–}0ü[…oïkU‚ÓÏƒÅ¥£×Qt–¦«ntµ½}ÎZ©²Ò(¥‡NMgó˜.‡¼hò>]j`í‹ÈNí;²w¹nBÊ“d¬¬Õ£9Øßó&]y§ºşü¨™ƒ,æÚ”s»¼„w]æ»†ñ¥Ë¡wóYMÊÅáZ5‰—$›â;µ:„]{å:ŸYÀaŠpklàÄ÷›"Ó[X}jÅ°[OnFW£òçM[!Í*Œ¨½&šUîv}ã<ˆ(n|ôƒİáBï7‡‡Ù-Ñ®…J¹o+_'m{+…p˜ĞOİ—Û–0~ÅéPùÚT˜¬iû¹Áñ›6*RÌ4FUmKBá™µ¡Î&³6—s9”¥9“A§ø×ÒÕû…5S1´ës{.ŞHp(SöÛxá?¦¹Z©äš=anG#ÿÕØTù¦&R×ÔŒóÑgAyCÄmĞL€ÛÎ¸«ö¿"œ²ÚÃìzX9†İ
-·"ÑYW¥~Má_»É B!,ødÛë³‡MÖSÛÂô¹bOO^5Úòúk¹Ôj5ë¾‘ğÍ k|¿K•ÏHN…^Í>[Ş«ìı‰Á#ÿ¤«ŞwîÑÜMè{¯¯rA!¡o…^Á€ÎxĞ-Ò”6³¾g±Ì¦/¬dÊêo•+š3Øœy&°36ù\û™¾¦ĞÔÓ…l>òÀïŠ,İ–—%Yn;®‹!ŞlO¾Éê.Qišz<»«Øÿ}3ˆV\™ó•kœœNÜU2†EgÑç5ïŞ‡÷Í­«-¥÷ğÑÏ~›4®²ª‘x*]W~í²ã3‡œ†'Û”òuï½c¦ŒÿÛ»lG®„•o?j¶ü¡$îZßçÊ‚9X¾~Ú=0ãzç“ÆjÕ^–Xûxğt‹¾ø:Ó°ÂÎï³*ş>¦ÛI“ÙÕ·¯n_ŒJ¾ó)j™*>8¸ï€XD/„­ù‡ó¶2ûHöë×åXæ»_i¢Ÿpq¸sy¿‡<§:'5-œ9TëW,?¢GééİÍÅìS!ÖfåæïôµMÄ+ÂØ?¦ôZÑ..Yê%”’+ÿt®áø> ô#üÏûA.[ñœØ÷f·Â‚V<3)*@,¬­ÌZõº/MXÚ¢Ô¨X4¥şÊf/Œ4s_ú‚Êjyí·+n’™á¾d¸í†q`N¹ç½Şè³û#âWÅwéD©Ô6lš™÷ÎJõ·Ñ·9ÿ_–ıÎF}k|Ä@ÛS]&+×ô2&·µ¿E)éÕÍÆP¾Prcw5n¥ä?¾mZ(ÏN¾ns!æ»sYÂ®¶üMçD¦u1š®¹Jò‰uwÆOJ5³MfÅFkÂÖmå%‚û£áI¼‘¬œ7ë­\h)™3túS&˜TåIÉ%S%õÌYcÊ.úå¾uQ¼Ìüòå:wl”·™ˆn(uóû%•Ç?F+óÍ+¿†ıöâV‹ÃéÅ‘ı=íÙ8qy3²76õˆzN‰Ÿ%'‚A—çõòÌó8^Eê§Kâséî\v] ‚Iºñf#nìZ²4-gYÑâ|ãÙ"×~î‰
-¼,½`JqÑû¥4Å	J#C><çfìVk±™ùÖ™GbŞFRË‹VÊz‡˜`Ék·2’”ÇÎŒ?çŞİ«>".äkL‰h·ÇÌhÄ5ÛÓ•ŞVüxÏ†-ñq.ÑÄV¶Î ¯xĞªW¶>šU'–fÓ¡lË¡±ÕÊtş¹)9 µ³7Tçÿ5áÍ ÔğÛŒßë¢ï-ÂÊ®¯ç‡$…¤Ù']î	0>àmÕ	
-eßøâ(Úë,‡Ì0»dLS0ış®Š¶ÀVÉdÃÃÂo}´„r2s0õtıÑQVS'ÓAê Ë¥Ö«¢¼ïß2å(éÒZ‰MI´"˜Ô~r)bEÿ·Æ±DĞğ^Iâ‹Caåu¼bÜTóåƒî}\ÊmäÛ´2\Ì<\â=4•ï,rM˜ŒTV
-¶#³E¢FwÉ K5¼Ê¿•×Q6LQ|qšÚ	á½.>KÙ)¹ìmô_àk…ÚOÜlŸxË7â¬O1Ë¾õ³ôS‡üµÿÏÂ‹Æ4§$™}/°k“.:yßi¦º¦m¥È®4h×]Ÿ¢ò™ñ™IË–²€†wO'b‘\¡Ê ¿S˜Nåh?’ÅT>ˆ’áo ÿRÎV“è:?×Ø'û0ïcXqql½lYdyTâÈ­^[ÔÉ6şN»vb´bújãƒ¹ÜËwª0
-+-û®‡"Û^J.;5}í
-Ö—V)>ì¸ÕNkdTˆ<„è]|âJQõ¶oøµ§ÍÕK&>;/o¼RÅ7³ÔÌVkgM’o¿Eß›Tj®INvQ%&â;Š9’îé_,¨•|Ú±tŒ¬µâ¤¿ª›Ô´×¯¡Â5uFÅE}CwJ^ÕdÉE)ØT§”ª€¤xÛ•_RÉRAnUÿÉ©4‰â{Õ^ëøJüö”@»êîødß¿dõ(R¤e®·Œ­˜Ê8’Yäà)¥V–©íÚê<ı[”v?«¶¹İrEŞƒé»İ£Yy'Zc·[¢¶ã”S{5¦SÏ_;'‡% rÍĞ-ÂÃÅÙCmÕİÌ"“®¯©•UgÕí\dÜ¼Ä´•f&»7ÙJãS¨ù|WrYÓãc7¹Ù¥[¬åÔ&“ùÚÖÆº²^[úñÚÊAC†3å!Ò™ÿ»ÅÓ~Ñ{ä.ïêD,¯Î\0)k{D¬Z•&îä«;9	XdŞ°¯…«¥àëƒ¢^şÎ`Êwá$xU¿y™—êŸL…×ıôßÍª²>Š7Yœüÿ÷Õ+–WŸ0\aƒ@2YİXÙjB	aıŒMŠjk®¨ò»µÜº{‡/æi•qgÒT¸ÁP›ü¢°ÊöewÃàªñm‡ú;oà	ƒ"…A}¼eÁÓ!—W˜<™#@R”äI·…Êãğ*ôÉ´ùL|Yİ/Ûní¾:`.½ÌÃ{íJ²€„}Ì	ÿ$ÌEj©""ÌF`¤«xËÑeô2´Ì°Yêúê·Òq^+Ÿ·‚Jú¦¤Õ…N.˜UôåÖæ³^ë¦æk®q©{Ë§n‘Çy=ùo?<"¦2íıWŞÁ[ğ»ùq¢ÊYÎ\×Š2ƒ‹F-(Xq¸YšË7Ä\qí6­¯rÌ`‹›[²©±˜·ÛiÉñÃ×J	Æ¦¯°ì%.k›uíˆÚ–¼ÊôšbøJ­ÌYóŒ“^·å*[m/UâIŠ‰©¢Ç_ÌªDİ¶¦ù^ó/%·V¹ŠU.«‹ş€4—ü:õ
-Tÿâ0‹|>A%KªV¸ï@Ö»føÃ-êjH×Ó¾ÍgA= )­G.×º{)IÉĞY¬8‚Ö*&ÂØ­Ò2+L[
-m‡-BÕRW¼:ï®CÍç2\ÛRD4zÖßùa,TÕ/¸š(*Ğ ßìƒJñë³ŸI‡³‡°­ÁaÚaü÷Ë}ÉU¸”Ô¾Ùrèİ¼br›ÉYU³k~a(Zkûj^çá®ÅÏC#•¤+sIÇÄ ´õ)'±ëbƒœL©É·)Æ(éf¹\QÿdùÍˆ¶?<ég'›ÍLÙÇŠ‡>Ë+'[Ø1şş¯7šßT»'©Ç„Z&=ŠèÍ¼öBY'êgºOfeZå_Û†-ãÇif'~²yØ3é›ÈBÚ¸ÍE¶ß«MŒ[ù£…Ù	_¾îÀ'úú9Dx/„j[Â&èXÖçz©å¹U#Æİ%?„5>L}ˆôÚ£Q¹\ÌTA“ó]5îæøS½Nfá8òj¾ì¤¾ñg¿ÛÉß§Î6üüÉÄ¤ÜÜÍa^`^9êçTãëk©IÍ,öàüøÄ|É‚ò
-¹šYêMûªœC«{šoK`Ïçt1
-ÕcÍqo©dÉ­	œ\~o¨l‰Zì÷m5¶Ãp˜îGxúÜ'æ‰ê«øí–Ú	Ø½²]tâ}–ÀÅi”ƒ_á»ªm Á ÀS™·îĞ½¦èC¥F~kıúü0ÒU«¾ú†-‡qššXJ·$˜]nƒÆ‚¦Ù¹æû
-‡[QvÏ«ƒmÎó(…«e3ùßÂ˜nû» /¶â´§!ÓºlÃlQ»¦âËu°Ÿq“ª.Át™*—¦uÏÈ®FRùÙ,ù—›ë—f¹²´BÃ>Ì´êË¸pq¹ñƒ`É§«Ò½kw<­…ƒŸ†ßb¿5Ø°'˜r„)ûÂ+Ì;$jrMÔ‹¡òÚW—µé£wÜ¾ó[d.®„÷Œæ™ä[<{miãR É4™v)‰›«<M}®í¾¥7WÍª$*ªCa–µ‘Û²ÇşrZH¯©iœè›ÑRœ©øk‡eŠ™ı€oõ<¼±?ØÕ%ò¡ÓbğíO§c3GSiÏl›ÆtNæ¯·yÜ4úÕï.êpœÒ’ùájÕ‡üû{×&ßXÛa ™’;¦^5½ôê…·¦»¬µÉ|Ö´<6=ÍéÔj*¤r*#Dáeš®•öMÑÂß¦fúwŸŸ…Dèy”$¥ âhAá§ªØûô3yîşKñ'WÀëFª^!¿*¾Ú˜©|ïAgéF	mõè1Äl×İıÜ¦yà¬É@ŸE›~ü*ö´Dìİä4ÒfØ­ŞğÍ£İ2Şºøáë¼{œôÊ/±eK¬c±DÁNj}ÂS>º]óVO½zN z=ÜNÇÂå¡‘}dq°méõ—‹J®çlå¯&7HVmé	ş¼Ëš8[(…²°ı:y‹›Å¶ûµd£ò¨ÅƒŸGù|#	Ó±ww,ÑçoàO'Õ/Ãñ©=[
-ú	B|äeÃÇ‹Ô¼—YxTÄ%Õ9İ=«ÊYj†v´Ÿ48ò“‘±7i0£RNò`·cU×*|Ö#~¿Mé‚G!	vÍC­'2á}qCä¨‚­ ›wš9œ»’;¾:!rU…a}i‘‹YjíÔJœáÚô= 8ÿ­¼ëŸ£û–ú¦ˆ°BÉ^}½—Ov…Ú=+üğ,©£^6æj|2Ã·txB½í”ô/”B¥Q
-Zµ»eá‰ÒIsókv¢íLépvó 'i·y'Z|İŒ˜1¿ğYˆ	&$l^=F	v$v¨ì
-¼ìTíu¤O3…†lÛisĞö[W¼Ï¯¬PÕ)¯Õİ»©"WlcüÙÉ—9”—Ûš-Y2^á)­yyóÎØÙNyïtÀ[è„Xë§ ®ä£üU½Vz2Ah
+|vz®¢e¡g…üò‡ ƒQÈ9@~îÂÎù‡ïëD[ŒOçN‰WaÓJÁaÑ½®œÖ±Ìï`Õ;êË’-çŞú)AúÚ(Ğ<;Ô°şÃ srõ+, ¼Ö”¾+Æascø“=Øs‹İÿM;Húë"¸aÀ¯Ì÷fËNC¨2•…\¬3jÚö”/Åÿ‚ KâœÛ¥[?À3¥„¯˜4Ÿ—’]ÉOOû¹ğWdM%şÙéms{Xÿ€¬
