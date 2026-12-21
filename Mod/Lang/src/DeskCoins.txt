@@ -1,0 +1,52 @@
+= всем в зале
+> everyone in the hall
+= Дать
+> Give
+= дать всем в зале: +
+> give everyone in the hall: +
+= забрать у всех в зале: −
+> take from everyone in the hall: −
+=  каждому
+>  each
+=  у каждого
+>  each
+= Выдано всем: 
+> Given to everyone: 
+= Забрано у всех: 
+> Taken from everyone: 
+= игрок
+> player
+= игрока
+> players
+= игроков
+> players
+= Выдано 
+> Given 
+= Забрано 
+> Taken 
+= Ещё раз — 
+> Press again — 
+= МОНЕТЫ ВСЕМ · 
+> COINS TO EVERYONE · 
+=  чел. · до 10 каждому
+>  people · up to 10 each
+= МОНЕТЫ · в кошельке 
+> COINS · wallet 
+= Ведущий подарил вам 
+> The host gave you 
+= Ведущий забрал у вас 
+> The host took back 
+= У игрока нет монет — забирать нечего
+> This player has no coins to take back
+= Кошелёк полон (999 монет)
+> The wallet is full (999 coins)
+= Монеты — не так часто: подождите пару секунд
+> Coins: not so fast, wait a couple of seconds
+= Монет за раз: до 100 игроку, до 10 каждому всем
+> Coins per press: up to 100 to one player, up to 10 each to everyone
+= монеты 
+> coins 
+= забрал монеты 
+> took back coins 
+=  · всем
+>  · everyone

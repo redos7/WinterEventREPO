@@ -15,7 +15,8 @@ pub(crate) const LEDGER_TAIL: usize = 24;
 pub(crate) const LEDGER_PAGE: usize = 60;
 const LEDGER_PAGE_TICKS: u64 = 8 * TICK_HZ as u64;
 
-/// Where a change of points came from: `kind` quest | hunt | karaoke | host | reset | restore.
+/// Where a change of points came from: `kind` quest | hunt | karaoke | host | reset | restore; and (2.34) `coins`, a
+/// change of the wallet by the host's hand (delta and total in coins, never part of anybody's points).
 #[derive(Clone, Debug)]
 pub(crate) struct PointSource {
     pub kind: &'static str,
@@ -104,7 +105,8 @@ impl Ledger {
         Self { seq: self.seq, entries: self.entries.clone(), page: None }
     }
     fn last_total(&self, name: &str) -> Option<i32> {
-        self.entries.iter().rev().find(|e| e.name == name).map(|e| e.total)
+        // (2.34) A coin line's total is the wallet, not points (host_coins.rs).
+        self.entries.iter().rev().find(|e| e.name == name && e.kind != "coins").map(|e| e.total)
     }
     pub fn saved(&self) -> SavedLedger {
         SavedLedger { seq: self.seq, entries: self.entries().cloned().collect() }
@@ -216,7 +218,7 @@ impl Room {
         let now = self.ledger_points_now();
         let mut names: Vec<String> = now.keys().cloned().collect();
         for e in &self.ledger.entries {
-            if !names.contains(&e.name) {
+            if e.kind != "coins" && !names.contains(&e.name) {
                 names.push(e.name.clone());
             }
         }

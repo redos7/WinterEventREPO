@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.26
+
+- Hosts can give coins: on the host desk's «People» page, pick a player and press +1, +5, +10 or type an amount and «Give»; −1 and −5 take coins back (never below zero). «everyone in the hall» switches the same buttons to everybody but the host (asked twice, up to 10 each). The server checks the host role and the limits (up to 100 a press for one player, at most 12 presses in 10 seconds); every change is a line in «Score history» and «My points» with the host's name, and the player sees «The host gave you 5 coins» while their wallet updates. Coins given are kept across reconnects and server restarts. Needs the updated server; without it the buttons do not show.
+- Ведущие могут давать монеты: на пульте, страница «Люди», выберите игрока и нажмите +1, +5, +10 или впишите число и «Дать»; −1 и −5 забирают монеты (не ниже нуля). «всем в зале» переключает те же кнопки на всех, кроме ведущего (с подтверждением, до 10 каждому). Сервер проверяет роль ведущего и ограничения (до 100 за нажатие одному игроку, не больше 12 нажатий за 10 секунд); каждое изменение — строка в «Истории очков» и «Моих очках» с именем ведущего, а игрок видит «Ведущий подарил вам 5 монет», и его кошелёк обновляется. Выданные монеты сохраняются при переподключении и перезапуске сервера. Нужен обновлённый сервер; без него кнопки не показываются.
+
 ## 2.34.25
 
 - Host desk: «Evening» and «Rooms» were two pages of the same quest rooms; they are now one «Rooms» page. The room cards show each room's live picture, with its state, time left, team, hint and the Start / Hint / Skip / Rival buttons as before; the teams column beside them still picks, renames, sends to the hall or the train, splits guests, sets difficulty and ends the evening. Click a card to enlarge the room: a big live picture, time, mistakes, hint, level, who is inside, a strip of teams to choose who goes in, Start / Hint / Skip / Rival and «Go there». The desk opens on «Rooms» (key 1). Nothing was removed; the server is unchanged.

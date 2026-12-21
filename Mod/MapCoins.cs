@@ -187,6 +187,30 @@ namespace StarlightCabaret
             if (mine) SemiFunc.UIFocusText(L.T("Монета! +1 в кошелёк"), Color.white, new Color(1f, .85f, .3f), 3f);
         }
 
+        // ---- (2.34) coins by the host's hand (the world's host_coins.rs, quest.coin_gifts): a word to whoever got them
+        readonly HashSet<ulong> hostCoinsSeen = new HashSet<ulong>();
+        internal static string LastHostCoins; internal static float LastHostCoinsAt = -100;
+        void HostCoinNotices(JObject quest)
+        {
+            if (!(quest?["coin_gifts"] is JArray notes)) return;
+            ulong tick = NativeCabaretClient.FestiveTick; int me = CabaretNetwork.Actor;
+            foreach (var note in notes)
+            {
+                ulong id = (ulong?)note["id"] ?? 0; if (!hostCoinsSeen.Add(id)) continue;
+                // A note seen late (the hall just loaded) is not news any more.
+                if (tick > ((ulong?)note["tick"] ?? 0) + (ulong)(NativeCabaretClient.TickHz * 3)) continue;
+                if ((int?)note["by"] == me || !(note["given"] is JArray given)) continue;
+                var mine = given.FirstOrDefault(g => g is JArray pair && pair.Count == 2 && (int)pair[0] == me);
+                if (mine == null) continue;
+                int moved = (int)mine[1];
+                string text = moved > 0 ? L.T("Ведущий подарил вам ") + Coins(moved) : L.T("Ведущий забрал у вас ") + Coins(-moved);
+                LastHostCoins = text; LastHostCoinsAt = Time.unscaledTime;
+                Debug.Log("[Native Cabaret] HOST COINS notice: " + moved + " (note " + id + ")");
+                try { SemiFunc.UIFocusText(text, Color.white, new Color(1f, .85f, .3f), 4f); } catch (Exception) { }
+            }
+            if (hostCoinsSeen.Count > 256) hostCoinsSeen.Clear();
+        }
+
         // ---- what one has, as the game shows its money
         internal static string Count(int n) => Coins(n);
         static string Coins(int n)
@@ -227,6 +251,7 @@ namespace StarlightCabaret
         void Update()
         {
             var quest = NativeCabaretClient.Active && CabaretLevel.Selected ? NativeCabaretClient.Quest : null;
+            HostCoinNotices(quest);
             // A server that lays no coins says nothing of them.
             bool laid = quest != null && quest["coin_taken"] is JObject;
             Counter(laid);

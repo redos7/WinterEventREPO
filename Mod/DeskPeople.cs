@@ -42,8 +42,9 @@ namespace StarlightCabaret
             pickName=kit.Text("Pick name",root,px+8,Main+12,pw-70,15,15,DeskKit.Ink);pickName.fontStyle=FontStyles.Bold;
             pickClose=kit.Button(root,L.T("Весь зал"),()=>{picked=0;Refresh(true);},.46f);kit.Place(pickClose,px+pw-8-CabaretPauseMenu.Fit(pickClose,kit.Type)*.46f,Main+12);
             pickLine=kit.Text("Pick line",root,px+8,Main+29,pw-16,11,11,DeskKit.Dim);
-            kit.Text("Team caption",root,px+8,Main+46,pw-16,11,10,DeskKit.Dim).text=L.T("КОМАНДА — нажмите или перетащите строку");
+            pickTeamCaption=kit.Text("Team caption",root,px+8,Main+46,pw-16,11,10,DeskKit.Dim);pickTeamCaption.text=L.T("КОМАНДА — нажмите или перетащите строку");
             pickHint=kit.Text("Pick hint",root,px+8,Main+130,pw-16,11,10,DeskKit.Dim);
+            BuildCoins(root,px,pw);
             pickGain=new DeskFader(kit,root,"Voice gain",L.T("Голос"),px+8,Main+150,pw-16,12,44,20,()=>Gain(picked)/100f,f=>{if(picked!=0)Do(new JObject{{"do","gain"},{"actor",picked},{"gain",Mathf.RoundToInt(f*100)}});},f=>{int g=Mathf.RoundToInt(f*100);return g==0?L.T("заглушён"):g==100?"100%":g+"%";},null,70);
             pickGain.Live=()=>picked!=0&&Players.Any(p=>(int)p["actor"]==picked)&&picked!=CabaretNetwork.Actor;
             pickHome=kit.Button(root,L.T("В зал"),()=>{if(picked!=0)Do(new JObject{{"do","home"},{"actor",picked}});},.5f);
@@ -59,7 +60,7 @@ namespace StarlightCabaret
         static int Gain(int actor)=>(int?)StageRoles.Player(actor)?["gain"]??100;
         void FramePeople()
         {
-            peopleSearch.Frame();peopleRows.Frame();rosterRows.Frame();mateRows.Frame();pickGain.Frame();
+            peopleSearch.Frame();peopleRows.Frame();rosterRows.Frame();mateRows.Frame();pickGain.Frame();FrameCoins();
             // The first letter typed anywhere on the section starts the search (digits stay the section keys).
             if(DeskField.Typing==null&&SemiFunc.NoTextInputsActive())
             {
@@ -149,6 +150,7 @@ namespace StarlightCabaret
                 DeskKit.Say(pickHint,teams.Length>0?L.T("или тяните строку на команду"):L.T("Команд пока нет — раздайте гостей в «Комнатах»"));
                 foreach(var c in assignChips)DeskKit.Colour(c.Button,new Color(.7f,.76f,.82f));
             }
+            RefreshCoins(me);
             bool grid=me==null;DeskKit.Show(pickRoot,!grid);DeskKit.Show(rosterRows.Area,grid);DeskKit.Show(rosterCaption,grid);
             pickGain.Visible(me!=null&&picked!=CabaretNetwork.Actor);DeskKit.Enable(pickHome,me!=null);DeskKit.Show(pickGift,me!=null&&host&&ShopSupported);DeskKit.Enable(pickRemove,me!=null&&picked!=CabaretNetwork.Actor);
             DeskKit.Relabel(pickRemove,Sure("remove"+picked,L.T("Выгнать")));kit.Place(pickRemove,px+pw-8-CabaretPauseMenu.Fit(pickRemove,kit.Type)*.5f,Main+176);

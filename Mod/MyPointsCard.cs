@@ -52,11 +52,11 @@ namespace StarlightCabaret
             if(!ScoreLedger.Supported){DeskKit.Say(now,L.T("Этот сервер не ведёт историю очков"));rows.Set(new List<DeskRows.Item>());DeskKit.Say(note,"");return;}
             if(version==ScoreLedger.Version)return;version=ScoreLedger.Version;
             var mine=ScoreLedger.Newest(l=>l.Name==me).ToList();
-            var items=mine.Select(l=>new DeskRows.Item{Key=l.Seq.ToString(),Text=ScoreLedger.When(l.At)+"   "+ScoreLedger.Delta(l.Delta)+"   "+L.T("стало ")+l.Total,
+            var items=mine.Select(l=>new DeskRows.Item{Key=l.Seq.ToString(),Text=ScoreLedger.When(l.At)+"   "+ScoreLedger.Change(l)+"   "+L.T("стало ")+ScoreLedger.Made(l),
                 Tag=ScoreLedger.Source(l),Colour=ScoreLedger.DeltaColour(l.Delta),Swatch=ScoreLedger.KindColour(l.Kind)}).ToList();
             rows.Set(items);
             var own=(NativeCabaretClient.Quest?["scores"] as Newtonsoft.Json.Linq.JArray)?.FirstOrDefault(e=>(int?)e["actor"]==Karaoke.Me);
-            int points=(int?)own?["points"]??(mine.Count>0?mine[0].Total:0);
+            int points=(int?)own?["points"]??(mine.FirstOrDefault(l=>!ScoreLedger.IsCoins(l)).Total);
             DeskKit.Say(now,L.T("Сейчас у вас ")+points+L.T(" очк.")+L.T(" · начислений ")+items.Count);
             DeskKit.Say(note,ScoreLedger.Waiting(me)?L.T("загружаю старые записи…"):ScoreLedger.MoreOf(me)?L.T("есть старые записи — прокрутите вниз"):L.T("видны только ваши начисления"));
         }

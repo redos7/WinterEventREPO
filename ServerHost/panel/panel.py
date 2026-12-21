@@ -153,7 +153,7 @@ def checkpoint_age():
 # ---------------------------------------------------------------- score history (2.31, the world's score ledger)
 # The world keeps every change of points with its source in a side file next to its save (world/worlds.ledger.json,
 # written with the checkpoint every few seconds; see Server/src/score_ledger.rs). Read here only, never written.
-LEDGER_KINDS = ("quest", "hunt", "karaoke", "host", "reset", "restore")
+LEDGER_KINDS = ("quest", "hunt", "karaoke", "host", "coins", "reset", "restore")  # coins (2.34): the wallet by the host's hand, delta/total in coins
 LEDGER_FIELDS = ("seq", "at", "solved", "room", "name", "actor", "team", "delta", "total", "kind", "detail", "by")
 
 
@@ -843,7 +843,7 @@ const T={ru:{
  lgH:'История очков',lgNote:'Каждое начисление и списание очков в мире и откуда оно: комнаты, находки, караоке, ведущий, сбросы. Новые сверху; файл обновляется вместе с сохранением.',
  lgName:'Игрок',lgTeam:'Команда (номер)',lgKind:'Источник',lgAll:'все',lgCsv:'Скачать CSV',lgNone:'Истории пока нет (на этом сервере старый мир или ещё никто не получал очков).',lgEmpty:'Под этот фильтр ничего не подходит.',
  lgCount:(n,t)=>'Показано '+n+' из '+t,lgCols:['Время','Решено','Игрок','Ком.','±','Итог','Источник','Подробно','Кто'],lgSolvedT:'Сколько комнат вечера было решено к этому моменту (часы до полуночи)',
- lgKinds:{quest:'комната',hunt:'находка',karaoke:'караоке',host:'ведущий',reset:'сброс',restore:'из сохранения'},lgReset:{scores:'очки',scores_records:'очки и рекорды',room_reset:'мир заново',checkpoint:'сохранение'},lgVotes:'голосов: '
+ lgKinds:{quest:'комната',hunt:'находка',karaoke:'караоке',host:'ведущий',coins:'монеты (ведущий)',reset:'сброс',restore:'из сохранения'},lgReset:{scores:'очки',scores_records:'очки и рекорды',room_reset:'мир заново',checkpoint:'сохранение'},lgVotes:'голосов: '
 },en:{
  title:'Starlight Cabaret · server control',live:'live',stale:'stale',offline:'offline',
  staleText:s=>'No fresh data from the server for '+s+' s. Showing the last known state; actions are disabled.',
@@ -870,7 +870,7 @@ const T={ru:{
  lgH:'Score history',lgNote:'Every point given or taken in the world and where it came from: rooms, finds, karaoke, the host, resets. Newest first; the file is updated with the save.',
  lgName:'Player',lgTeam:'Team (number)',lgKind:'Source',lgAll:'all',lgCsv:'Download CSV',lgNone:'No history yet (an older world on this server, or nobody has scored yet).',lgEmpty:'Nothing matches this filter.',
  lgCount:(n,t)=>'Showing '+n+' of '+t,lgCols:['Time','Solved','Player','Team','±','Total','Source','Detail','By'],lgSolvedT:'How many rooms of the evening were solved by then (the clock to midnight)',
- lgKinds:{quest:'room',hunt:'find',karaoke:'karaoke',host:'host',reset:'reset',restore:'from save'},lgReset:{scores:'points',scores_records:'points and records',room_reset:'world restarted',checkpoint:'save'},lgVotes:'votes: '
+ lgKinds:{quest:'room',hunt:'find',karaoke:'karaoke',host:'host',coins:'coins (host)',reset:'reset',restore:'from save'},lgReset:{scores:'points',scores_records:'points and records',room_reset:'world restarted',checkpoint:'save'},lgVotes:'votes: '
 }};
 let lang=localStorage.getItem('panel-lang')||'ru';let L=T[lang]||T.ru;
 const $=id=>document.getElementById(id);
@@ -956,9 +956,9 @@ function render(){texts();renderConn();ledgerTexts();if(!data)return;renderCards
 let ledgerData=null,ledgerKey='',ledgerBusy=false;
 function ledgerQuery(){const p=new URLSearchParams();if(selected)p.set('room',selected);const n=$('lg-name').value.trim(),t=$('lg-team').value.trim(),k=$('lg-kind').value;if(n)p.set('name',n);if(/^[0-9]+$/.test(t))p.set('team',t);if(k)p.set('kind',k);return p}
 function ledgerTexts(){$('ledger-h').textContent=L.lgH;$('ledger-note').textContent=L.lgNote;$('lg-name-l').textContent=L.lgName;$('lg-team-l').textContent=L.lgTeam;$('lg-kind-l').textContent=L.lgKind;$('lg-csv').textContent=L.lgCsv;
- const sel=$('lg-kind'),v=sel.value;sel.replaceChildren(h('option',{value:''},L.lgAll),...['quest','hunt','karaoke','host','reset'].map(k=>h('option',{value:k},L.lgKinds[k])));sel.value=v;
+ const sel=$('lg-kind'),v=sel.value;sel.replaceChildren(h('option',{value:''},L.lgAll),...['quest','hunt','karaoke','host','coins','reset'].map(k=>h('option',{value:k},L.lgKinds[k])));sel.value=v;
  const q=ledgerQuery();$('lg-csv').href=BASE+'/api/ledger.csv?'+q.toString();$('lg-csv').setAttribute('download','');renderLedger()}
-function ledgerDetail(e){if(e.kind==='host')return e.detail.startsWith('=')?'= '+e.detail.slice(1):e.detail;if(e.kind==='reset'||e.kind==='restore')return L.lgReset[e.detail]||e.detail;if(e.kind==='karaoke')return e.detail;return e.detail}
+function ledgerDetail(e){if(e.kind==='coins')return e.detail.replace(/ all$/,lang==='ru'?' всем':' to everyone');if(e.kind==='host')return e.detail.startsWith('=')?'= '+e.detail.slice(1):e.detail;if(e.kind==='reset'||e.kind==='restore')return L.lgReset[e.detail]||e.detail;if(e.kind==='karaoke')return e.detail;return e.detail}
 function ledgerBy(e){if(e.kind==='karaoke')return e.by?L.lgVotes+e.by:'';if(e.kind==='reset'&&e.detail==='room_reset')return '';return e.by}
 function renderLedger(){const box=$('ledger'),cnt=$('ledger-count');const d=ledgerData;if(!d){box.replaceChildren();cnt.textContent='';return}
  $('lg-names').replaceChildren(...(d.names||[]).map(n=>h('option',{value:n})));
