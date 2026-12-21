@@ -11,6 +11,10 @@ hosts the server you want to join, or you host your own.
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
+## Nicknames in 2.34.19
+
+Player nicknames above heads now look like the rest of R.E.P.O.: they are drawn in the game's own low-resolution picture, so they get the same soft pixels as the world instead of sharp text pasted on top. They grow when a player is close and shrink when they are far away. Past about 17 m they stay at a readable size, and they fade out past 34 m. The role icon and colour stay, walls still hide nicknames, and they stay hidden while the menu is open. Only the mod needs updating.
+
 ## Snowball hits in 2.34.18
 
 Snowball hits leave a single patch that follows the player’s face, body or limbs. Loose pieces no longer hover beside the avatar when it turns or talks.

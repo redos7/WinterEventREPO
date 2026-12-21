@@ -5,12 +5,20 @@ using UnityEngine.UI;
 
 namespace StarlightCabaret
 {
-    // Project after the guest rigs and camera have moved. Only the player's HUD
-    // sees these labels, so the projector and the booth's clean print stay clean.
+    // Project after the guest rigs and camera have moved. The labels live inside the
+    // game's own world-space HUD (WorldSpaceUIParent, where WorldSpaceUIPlayerName
+    // lives), which the UI camera draws into the low-resolution frame texture. So they
+    // get the same pixel softness as the world, sit beneath the mod's overlay panels,
+    // fade with the game's HUD, and the projector and booth's clean print never see them.
     [DefaultExecutionOrder(16200)]
     internal sealed class GuestNames : MonoBehaviour
     {
         const float Height = 26, Gap = 3, IconSpace = 20;
+        // Size by distance like the game's own names (font 20 - metres), but with a floor
+        // so a far guest stays readable, a cap so a near one is never huge, and a fade-out.
+        internal const float Near = 6, MinScale = .62f, MaxScale = 1.15f, FadeFrom = 34, FadeTo = 48;
+        internal static float ScaleAt(float metres) => Mathf.Clamp(Mathf.Sqrt(Near / Mathf.Max(metres, .1f)), MinScale, MaxScale);
+        internal static float AlphaAt(float metres) => 1 - Mathf.Clamp01((metres - FadeFrom) / (FadeTo - FadeFrom));
         sealed class Plate
         {
             internal RectTransform box;
@@ -19,6 +27,7 @@ namespace StarlightCabaret
             internal int actor;
             internal string name, role;
             internal Rect bounds;
+            internal CanvasGroup fade;
         }
 
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager, MenuPage> Menu =
@@ -28,6 +37,7 @@ namespace StarlightCabaret
         TextMeshProUGUI playerName;
         RectTransform screen;
         int used;
+        bool logged;
 
         // The same crown, notes and camera as the earlier badges, on a 16-unit grid.
         static bool Symbol(string role, float x, float y)
@@ -95,27 +105,51 @@ namespace StarlightCabaret
             return ItemInfoUI.instance ? ItemInfoUI.instance.GetComponent<TextMeshProUGUI>() : null;
         }
 
+        // The game's world-space HUD layer, rebuilt with each level's UI.
+        RectTransform Container()
+        {
+            var parent = WorldSpaceUIParent.instance ? WorldSpaceUIParent.instance.transform as RectTransform : null;
+            if (screen && screen.parent == parent) { Fit(); return screen; }
+            if (screen) Destroy(screen.gameObject);
+            screen = null;
+            plates.Clear();
+            if (!parent) return null;
+            var layer = new GameObject("Guest names", typeof(RectTransform));
+            layer.layer = parent.gameObject.layer;
+            screen = (RectTransform)layer.transform;
+            screen.SetParent(parent, false);
+            // Behind the game's own floating texts (value lost, TTS), like its player names.
+            screen.SetAsFirstSibling();
+            screen.anchorMin = screen.anchorMax = screen.pivot = Vector2.one * .5f;
+            screen.anchoredPosition = Vector2.zero;
+            Fit();
+            playerName = NameTemplate();
+            if (!logged)
+            {
+                logged = true;
+                var canvas = parent.GetComponentInParent<Canvas>();
+                var root = canvas ? canvas.rootCanvas : null;
+                var eye = root ? root.worldCamera : null;
+                var target = eye ? eye.targetTexture : null;
+                Debug.Log($"[Starlight Cabaret] Guest names: in {parent.name} (layer {parent.gameObject.layer}) on canvas {(root ? root.name : "-")} mode {(root ? root.renderMode.ToString() : "-")} " +
+                    $"camera {(eye ? eye.name : "-")} target {(target ? target.width + "x" + target.height : "screen")} size {screen.rect.size}");
+            }
+            return screen;
+        }
+
+        // WorldSpaceUIParent is a small box at the HUD's centre; the game places its
+        // floating texts across the whole HUD canvas (SemiFunc.UIWorldToCanvasPosition).
+        void Fit()
+        {
+            var hud = HUDCanvas.instance ? HUDCanvas.instance.transform as RectTransform : null;
+            if (hud && screen.sizeDelta != hud.sizeDelta) screen.sizeDelta = hud.sizeDelta;
+        }
+
         Plate CreatePlate()
         {
-            if (!screen)
-            {
-                var hud = new GameObject("Guest names", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
-                hud.layer = 5;
-                hud.transform.SetParent(transform, false);
-                screen = (RectTransform)hud.transform;
-                var canvas = hud.GetComponent<Canvas>();
-                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-                // The game presents its whole frame on its own overlay canvas at order 1
-                // (UI/Canvas, Render Texture Main), so the labels sort above that. The game's
-                // menus are drawn inside that frame, so LateUpdate hides labels while one is open.
-                canvas.sortingOrder = 2;
-                var scaler = hud.GetComponent<CanvasScaler>();
-                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-                scaler.referenceResolution = new Vector2(1280, 720);
-                scaler.matchWidthOrHeight = 1;
-                playerName = NameTemplate();
-            }
             var box = DeskKit.Node("Nickname", screen, 0, 0, 0, Height);
+            var fade = box.gameObject.AddComponent<CanvasGroup>();
+            fade.interactable = fade.blocksRaycasts = false;
             box.anchorMin = box.anchorMax = box.pivot = Vector2.zero;
             var text = DeskKit.Node("Name", box, 0, 0, 0, 0).gameObject.AddComponent<TextMeshProUGUI>();
             var rect = text.rectTransform;
@@ -144,7 +178,8 @@ namespace StarlightCabaret
             text.richText = text.parseCtrlCharacters = text.raycastTarget = false;
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Ellipsis;
-            return new Plate { box = box, text = text };
+            foreach (var part in box.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = screen.gameObject.layer;
+            return new Plate { box = box, text = text, fade = fade };
         }
 
         void LateUpdate()
@@ -153,6 +188,7 @@ namespace StarlightCabaret
             var camera = Camera.main;
             // Labels sit above the game's frame, so keep them off an open menu.
             if (MenuManager.instance && Menu(MenuManager.instance)) camera = null;
+            if (!Container()) camera = null;
             if (camera && NativeCabaretClient.Active)
             {
                 if (NativeCabaretClient.Viewing && !PartyGame.Blind)
@@ -187,7 +223,7 @@ namespace StarlightCabaret
                         rig.headUpTransform ? rig.headUpTransform.position : head);
                 }
             }
-            for (int i = used; i < plates.Count; i++) DeskKit.Show(plates[i].box, false);
+            for (int i = used; i < plates.Count; i++) if (plates[i].box) DeskKit.Show(plates[i].box, false);
         }
 
         static float Top(Camera camera, Vector3 head, NativeGuestView guest)
@@ -216,6 +252,9 @@ namespace StarlightCabaret
                 eye.x < 0 || eye.x > 1 || eye.y < 0 || eye.y > 1) return;
             // Venue walls block a label, but other guests and hand-held props do not.
             if (Physics.Linecast(camera.transform.position, head, 1 << gameObject.layer, QueryTriggerInteraction.Ignore)) return;
+            float metres = Vector3.Distance(camera.transform.position, head);
+            float alpha = AlphaAt(metres);
+            if (alpha <= .01f) return;
 
             if (used == plates.Count) plates.Add(CreatePlate());
             var plate = plates[used];
@@ -242,22 +281,26 @@ namespace StarlightCabaret
                 float width = Mathf.Clamp(Mathf.Ceil(plate.text.preferredWidth) + 8, 22, 260);
                 plate.box.sizeDelta = new Vector2(width + inset, Height);
             }
+            // The HUD's units follow the frame texture, so size against a 720-line screen.
+            float scale = ScaleAt(metres) * screen.rect.height / 720;
+            plate.box.localScale = new Vector3(scale, scale, 1);
+            plate.fade.alpha = alpha;
             float top = Top(camera, head, guest);
             // Use the centre of the head for alignment, even when the eyes turn sideways.
             var centre = camera.WorldToViewportPoint(pivot);
             float anchorX = centre.z > camera.nearClipPlane ? Mathf.Clamp01(centre.x) : eye.x;
             var size = screen.rect.size;
-            float w = plate.box.sizeDelta.x;
-            float x = Mathf.Clamp(anchorX * size.x - w * .5f, Gap, size.x - w - Gap);
-            float y = Mathf.Min(top * size.y + Gap, size.y - Height - Gap);
-            var bounds = new Rect(x, y, w, Height);
+            float w = plate.box.sizeDelta.x * scale, h = Height * scale, gap = Gap * scale;
+            float x = Mathf.Clamp(anchorX * size.x - w * .5f, gap, size.x - w - gap);
+            float y = Mathf.Min(top * size.y + gap, size.y - h - gap);
+            var bounds = new Rect(x, y, w, h);
             // Stack only guests whose labels would cover one another.
             bool below = false;
             for (int i = 0; i < used; i++)
             {
                 var other = plates[i].bounds;
                 if (!bounds.Overlaps(other)) continue;
-                bounds.y = below ? other.yMin - Height - Gap : other.yMax + Gap;
+                bounds.y = below ? other.yMin - h - gap : other.yMax + gap;
                 if (bounds.yMax > size.y) { below = true; bounds.y = y; }
                 if (bounds.y < 0) { bounds.y = y; break; }
                 i = -1;
