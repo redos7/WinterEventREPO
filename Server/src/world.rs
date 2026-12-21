@@ -563,7 +563,8 @@ pub(crate) struct Player {
     // Numbered movement can replay older yaw values between the reliable camera sample
     // and a catch. Keep the newest accepted heading paired with the pitch in input.
     camera_yaw: f32,
-    // (2.34.19) Vertical aim as others see it: whole degrees in LOOK_STEP steps, refreshed five times a second.
+    // (2.34.19) Vertical aim as others see it: whole degrees in LOOK_STEP steps, refreshed five times a second and
+    // carried by the adapter's once-a-second state (never a revision of its own).
     // Camera pitch is a moving key the transport leaves out of state patches, so it reached other players only
     // with the rare whole state and stayed wherever it last was (heads "always looking down").
     look: i32,
@@ -2380,19 +2381,14 @@ impl Room {
         if self.tick % crate::ticks(0.2) == 0 && self.players.values().any(|p| p.tumble.is_some()) {
             self.revision += 1;
         }
-        // Where each player looks up or down, for the others' heads and eyes: published with the state five times a
-        // second when it has moved by a step, so a still crowd costs nothing and nobody's head stays where it was.
+        // Where each player looks up or down, for the others' heads and eyes: refreshed on the row five times a second
+        // in 3-degree steps. NOT a revision: the adapter answers every revision with the whole room to clients of the
+        // first protocol (~28 kB, five a second while the broadcast operator pans the camera, which counts as a look).
+        // "look" is not one of the adapter's moving keys, so its once-a-second state carries it as a few-byte patch
+        // delta to patch clients (whole to the others, who get that state anyway): heads catch up within a second.
         if self.tick % crate::ticks(0.2) == 0 {
-            let mut moved = false;
             for p in self.players.values_mut() {
-                let look = look_of(p.input.as_ref().map_or(0., |i| i.pitch));
-                if look != p.look {
-                    p.look = look;
-                    moved = true;
-                }
-            }
-            if moved {
-                self.revision += 1;
+                p.look = look_of(p.input.as_ref().map_or(0., |i| i.pitch));
             }
         }
         self.props_settle();
@@ -4119,15 +4115,10 @@ mod look_published {
             aim(&mut r, pitch);
             let revision = r.revision;
             for _ in 0..crate::ticks(0.2) { r.step(); }
-            assert_eq!(look(&r, 1), want, "pitch {pitch} is published within a fifth of a second");
-            assert!(r.revision > revision || want == 0 && pitch.abs() < 1., "a new look is a new revision ({pitch})");
+            assert_eq!(look(&r, 1), want, "pitch {pitch} is on the row within a fifth of a second");
+            // The adapter sends the whole room on every revision; a look rides its once-a-second state instead.
+            assert_eq!(r.revision, revision, "a new look is not a revision ({pitch})");
         }
-        // Held still: no new revision on its account (the transport resends the state when the revision changes).
-        aim(&mut r, 1.6);
-        for _ in 0..crate::ticks(0.2) { r.step(); }
-        let revision = r.revision;
-        for _ in 0..crate::ticks(1.) { r.step(); }
-        assert_eq!(r.revision, revision, "a still look does not churn the state");
         assert_eq!(look(&r, 2), 0, "the other player, who never looked, stays level");
         assert_eq!(look_of(f32::NAN), 0);
     }
