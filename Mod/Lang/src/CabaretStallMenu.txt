@@ -26,3 +26,5 @@
 > need 
 =  мон.
 >  coins
+=  мон.  • в сумку
+>  coins  • into the bag
