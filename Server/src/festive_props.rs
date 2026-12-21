@@ -98,7 +98,12 @@ impl Room {
             return Err("out_of_reach".into());
         }
         // The host's gift pool (festive_gifts.rs) is not for sale.
-        let prop = (0..self.props.len()).find(|&i| self.map.festive_kind(i) == Some(kind) && !self.festive.items.contains_key(&i) && !self.map.gift_pool.goods.contains(&i)).ok_or("festive_sold_out")?;
+        let free = (0..self.props.len()).find(|&i| self.map.festive_kind(i) == Some(kind) && !self.festive.items.contains_key(&i) && !self.map.gift_pool.goods.contains(&i));
+        // 2.34.28 (RED: a sparkler for everyone in a full room): the physical sparklers are few (prop ids are one byte on
+        // the wire), so once they are all out the stall sells hand sparklers at the same price: a unit in the bag,
+        // without a prop, lit at a flame and burnt in the hand (festive.rs). There is no end to those.
+        if free.is_none() && kind == SPARKLER { return self.festive_buy(actor, kind); }
+        let prop = free.ok_or("festive_sold_out")?;
         if kind == PETARD { self.petard_can_sell()?; }
         let spot = self.stall_serving_spot(at, None).ok_or("counter_full")?;
         if self.tokens(actor) < price { return Err("no_tokens".into()); }
@@ -161,12 +166,13 @@ impl Room {
                     let i = self.festive.items.get_mut(&prop).unwrap(); i.roast_start = Some(self.tick); i.cook = actor;
                 } else if kind == SPARKLER {
                     // 2.25: a sparkler is lit at a flame (fire.rs), and also by itself when its tip touches one.
-                    if self.festive.cooldown.get(&actor).is_some_and(|until| *until > self.tick) { return Err("festive_cooldown".into()); }
+                    // 2.34.28: one burning per guest (the next once it has burnt down or been put out); no cooldown after
+                    // it and no room cap.
+                    if self.festive.sparkler_burning(actor, self.tick) { return Err("sparkler_lit".into()); }
                     self.fire_try_light(prop, actor)?;
-                    if let Some(e) = self.festive.events.iter().find(|e| e.prop == Some(prop) && e.kind == SPARKLER) { self.festive.cooldown.insert(actor, e.until); }
                 } else {
                     if kind != MARSHMALLOW && self.festive.cooldown.get(&actor).is_some_and(|until| *until > self.tick) { return Err("festive_cooldown".into()); }
-                    if self.festive.events.len() >= 24 { return Err("festive_busy".into()); }
+                    if self.festive.short_events() >= FESTIVE_SHORT_CAP { return Err("festive_busy".into()); }
                     if kind == MARSHMALLOW {
                         // How well it was roasted goes with it (a golden one gets the nicer show; what it gives is the same).
                         let level = self.fires.roast.get(&prop).map_or(ROAST_GOLDEN, |r| r.level);
@@ -372,6 +378,128 @@ mod festive_prop_tests {
             } else {assert!(act(&mut r,1,kind,prop,"activate",0).is_err());assert_eq!(r.festive.events.len(),1);}
             assert!(r.festive.items.is_empty());assert!(r.physics.bodies[r.props[prop].body].is_fixed());
         }
+    }
+    /// Stand `actor` a metre from fire 2's foot (at `angle`) looking at its core: the hand sparkler's tip is at the flame.
+    fn at_fire(r:&mut Room, actor:i32, angle:f32) {
+        let foot=r.fire_foot(2); let core=r.fire_core(2);
+        let body=r.players[&actor].body;
+        r.physics.bodies[body].set_translation(foot+Vector::new(angle.cos(),0.,angle.sin())*0.95+Vector::Y*0.9,true);
+        aim_at(r,actor,core);
+    }
+    fn bag(r:&mut Room, actor:i32, kind:usize, mode:&str) -> Result<()> {
+        r.action(actor,serde_json::from_value(json!({"action":"festive_use","kind":kind,"mode":mode})).unwrap())
+    }
+    fn burning(r:&Room) -> usize { r.festive.events.iter().filter(|e| e.kind==SPARKLER && e.until>r.tick).count() }
+    #[test]
+    fn one_sparkler_burns_per_guest_whatever_kind_and_the_next_lights_once_it_is_out() {
+        // 2.34.28 (RED): one lit at a time per guest — a hand one or a physical one; no cooldown after it, and a popper
+        // or confetti is never held back by it.
+        let mut r=room(); r.quest.scores.entry(1).or_insert(Score { name:"guest 1".into(),..Default::default() }).coins=30;
+        for _ in 0..2 { r.action(1,Action::FestiveBuy{kind:SPARKLER,physical:false}).unwrap(); }
+        r.action(1,Action::FestiveBuy{kind:0,physical:false}).unwrap();
+        r.action(1,Action::FestiveBuy{kind:CONFETTI,physical:false}).unwrap();
+        let prop=order(&mut r,SPARKLER).unwrap();
+        // A hand sparkler lights only at a flame.
+        bag(&mut r,1,SPARKLER,"equip").unwrap();
+        assert_eq!(bag(&mut r,1,SPARKLER,"use").unwrap_err(),"needs_flame");
+        at_fire(&mut r,1,0.); bag(&mut r,1,SPARKLER,"use").unwrap();
+        assert_eq!(burning(&r),1);
+        // The second from the bag is in the hand but does not light, at the fire or from its own tip.
+        bag(&mut r,1,SPARKLER,"equip").unwrap();
+        assert_eq!(bag(&mut r,1,SPARKLER,"use").unwrap_err(),"sparkler_lit");
+        bag(&mut r,1,SPARKLER,"stow").unwrap();
+        assert_eq!(burning(&r),1,"stowing the unlit one leaves the lit one burning");
+        // Poppers and confetti are not held back by a burning sparkler (no cooldown, the lit one is in the other hand).
+        bag(&mut r,1,0,"equip").unwrap(); bag(&mut r,1,0,"use").unwrap();
+        r.tick+=crate::ticks(3.); bag(&mut r,1,CONFETTI,"use").unwrap();
+        // A physical one at the flame does not light either while the hand one burns, by the key or by touching.
+        let counter=r.map.stall.as_ref().unwrap().counter;
+        let body=r.players[&1].body; r.physics.bodies[body].set_translation(r.map.point([counter[0]-0.65,1.,counter[2]]),true);
+        for _ in 0..crate::ticks(0.2) {r.step();}
+        grab(&mut r,1,prop);
+        let pb=r.props[prop].body;let core=r.fire_core(2);let up=*r.physics.bodies[pb].rotation()*Vector::Y;
+        r.physics.bodies[pb].set_translation(core-up*FESTIVE_OUTLET[SPARKLER]+Vector::X*0.3,true);
+        assert_eq!(act(&mut r,1,SPARKLER,prop,"activate",0).unwrap_err(),"sparkler_lit");
+        r.fire_sparklers(); assert!(!r.sparkler_lit_prop(prop),"the holder's second one does not catch by touch");
+        // The stow key puts the hand one out: now the physical one lights.
+        bag(&mut r,1,SPARKLER,"stow").unwrap(); assert_eq!(burning(&r),0);
+        r.physics.bodies[pb].set_translation(core-up*FESTIVE_OUTLET[SPARKLER]+Vector::X*0.3,true);
+        act(&mut r,1,SPARKLER,prop,"activate",0).unwrap();
+        assert_eq!(burning(&r),1);
+        assert_eq!(r.festive.events.iter().find(|e| e.prop==Some(prop)).unwrap().until-r.tick,crate::ticks(12.));
+        // Released and burning on its own it still counts as theirs until it burns down.
+        r.action(1,Action::PropRelease).unwrap();
+        r.festive.bags.get_mut(&1).unwrap().counts[SPARKLER]=1;
+        at_fire(&mut r,1,0.5); bag(&mut r,1,SPARKLER,"equip").unwrap();
+        assert_eq!(bag(&mut r,1,SPARKLER,"use").unwrap_err(),"sparkler_lit");
+        // Twelve seconds later it is gone and the next one lights at once: no cooldown after it.
+        r.tick+=crate::ticks(12.); r.festive_step();
+        assert_eq!(burning(&r),0);
+        at_fire(&mut r,1,0.5); bag(&mut r,1,SPARKLER,"use").unwrap();
+        assert_eq!(burning(&r),1);
+    }
+    #[test]
+    fn a_hand_sparkler_lights_from_a_friends_tip_far_from_any_fire() {
+        let mut r=room();
+        for a in 1..=2 { r.festive.bags.entry(a).or_default().counts[SPARKLER]=1; bag(&mut r,a,SPARKLER,"equip").unwrap(); }
+        at_fire(&mut r,1,0.); bag(&mut r,1,SPARKLER,"use").unwrap();
+        // Both walk off into the hall; the friend holds theirs to the burning tip.
+        let far=r.map.point([0.,0.9,-5.]);
+        for a in 1..=2 { let b=r.players[&a].body; r.physics.bodies[b].set_translation(far,true); aim_at(&mut r,a,far+Vector::X*3.); }
+        bag(&mut r,2,SPARKLER,"use").unwrap();
+        assert_eq!(burning(&r),2);
+        // Far from both, a third guest's does not light.
+        r.join(3,"guest 3".into()).unwrap(); r.festive.bags.entry(3).or_default().counts[SPARKLER]=1; bag(&mut r,3,SPARKLER,"equip").unwrap();
+        let b=r.players[&3].body; r.physics.bodies[b].set_translation(far+Vector::Z*4.,true); aim_at(&mut r,3,far+Vector::Z*4.+Vector::X*3.);
+        assert_eq!(bag(&mut r,3,SPARKLER,"use").unwrap_err(),"needs_flame");
+    }
+    #[test]
+    fn a_full_room_of_thirty_each_holds_a_lit_sparkler_at_once() {
+        // 2.34.28 (RED): the stall has six physical sparklers; then it sells hand ones at the same price, without end.
+        let mut r=room();
+        for a in 3..=30 { r.join(a,format!("guest {a}")).unwrap(); }
+        let counter=r.map.stall.as_ref().unwrap().counter; let stall=r.map.point([counter[0]-0.65,1.,counter[2]]);
+        let mut physical=Vec::new();
+        for a in 1..=30 {
+            r.quest.scores.entry(a).or_insert(Score { name:format!("guest {a}"),..Default::default() }).coins=4;
+            let before=r.tokens(a);
+            let b=r.players[&a].body; r.physics.bodies[b].set_translation(stall,true);
+            let items:Vec<_>=r.festive.items.keys().copied().collect();
+            r.action(a,serde_json::from_value(json!({"action":"festive_buy","physical":true,"kind":SPARKLER})).unwrap()).unwrap();
+            assert_eq!(r.tokens(a),before-2,"the same price either way");
+            if let Some(&p)=r.festive.items.keys().find(|k| !items.contains(k)) {
+                // Taken off the counter, so the next buyer has room.
+                physical.push((a,p)); let pb=r.props[p].body; r.physics.bodies[pb].set_body_type(RigidBodyType::Fixed,true);
+                r.physics.bodies[pb].set_translation(r.map.point([0.,30.,0.])+Vector::X*physical.len() as f32,true);
+            } else { assert_eq!(r.festive.bags[&a].counts[SPARKLER],1); }
+        }
+        assert_eq!(physical.len(),6); assert_eq!(r.festive.bags.values().filter(|b| b.counts[SPARKLER]==1).count(),24);
+        // The six physical ones lit by their buyers; the others light their hand ones at the fire.
+        let core=r.fire_core(2);
+        for (n,&(a,p)) in physical.iter().enumerate() {
+            let pb=r.props[p].body; let up=*r.physics.bodies[pb].rotation()*Vector::Y;
+            r.physics.bodies[pb].set_translation(core-up*FESTIVE_OUTLET[SPARKLER]+Vector::new(0.3,0.,n as f32*0.03),true);
+            assert!(r.sparkler_light(p,a));
+        }
+        for a in 1..=30 {
+            if physical.iter().any(|&(b,_)| b==a) { continue; }
+            at_fire(&mut r,a,a as f32*0.21);
+            bag(&mut r,a,SPARKLER,"equip").unwrap(); bag(&mut r,a,SPARKLER,"use").unwrap();
+        }
+        assert_eq!(burning(&r),30);
+        let mut owners:Vec<_>=r.festive.events.iter().filter(|e| e.kind==SPARKLER).map(|e| e.actor).collect(); owners.sort(); owners.dedup();
+        assert_eq!(owners.len(),30,"one each");
+        // What the room snapshot spends on them.
+        let bytes=serde_json::to_string(&r.festive_snapshot()["events"]).unwrap().len();
+        eprintln!("thirty sparklers: {bytes} bytes of festive events");
+        assert!(bytes<6000);
+        // A popper still goes off among them (the paper cap counts paper only).
+        r.festive.bags.entry(1).or_default().counts[0]=1;
+        bag(&mut r,1,0,"equip").unwrap(); bag(&mut r,1,0,"use").unwrap();
+        // All burn their full twelve seconds; then the physical ones are back on sale.
+        r.tick+=crate::ticks(11.9); r.festive_step(); assert_eq!(burning(&r),30);
+        r.tick+=crate::ticks(0.2); r.festive_step(); assert_eq!(burning(&r),0);
+        assert!(physical.iter().all(|&(_,p)| !r.festive.items.contains_key(&p)));
     }
     #[test]
     fn physical_marshmallow_needs_continuous_heat_and_keeps_its_roast_through_storage() {

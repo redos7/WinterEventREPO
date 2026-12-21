@@ -9,7 +9,8 @@ using TMPro;
 using UnityEngine.UI;
 namespace StarlightCabaret
 {
-    // A bounded pool, driven exclusively by authoritative event ids and world ticks.
+    // A pool driven exclusively by authoritative event ids and world ticks. It starts with 24 effects and grows on
+    // demand (2.34.28: sparklers have no cap, RED); beyond SparkFull burning at once each one sheds sparks.
     internal sealed partial class FestiveShop : MonoBehaviour
     {
         // The fifth (2.25) is shown only by a world that sells it (prices has five): a packet of three firecrackers.
@@ -34,7 +35,12 @@ namespace StarlightCabaret
             internal int Actor,Kind,Physical;
             internal readonly FestiveEffects.BurnState Burn=new FestiveEffects.BurnState();
         }
-        readonly Slot[] slots=new Slot[24];
+        readonly List<Slot> slots=new List<Slot>();
+        // A safety ceiling only (the world's stock and bags bound the sparklers far below it).
+        const int SlotCeiling=160,SlotsAtStart=24;
+        // Up to this many burning at once every sparkler is drawn in full; past it they share the same spark budget,
+        // each keeping at least SparkFloor of its sparks so it still reads as a sparkler.
+        const int SparkFull=12;const float SparkFloor=.5f;
         readonly HashSet<ulong> seen=new HashSet<ulong>(), live=new HashSet<ulong>(), sounded=new HashSet<ulong>();
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         AudioClip pop,ignite,spark,paper;FestiveEffects effects;FestiveItemArt art;VenueModel hall;bool active;float nextKey;
@@ -52,7 +58,7 @@ namespace StarlightCabaret
             effects=new FestiveEffects(transform,owned);
             art=new FestiveItemArt(transform,Clip("fx_festive_marsh_toast")??Clip("shop-toast"),
                 Clip("fx_festive_marshmallow")??Clip("shop-bite"),effects);
-            for(int i=0;i<slots.Length;i++)slots[i]=MakeSlot(i);
+            for(int i=0;i<SlotsAtStart;i++)slots.Add(MakeSlot(i));
             BuildIcons();
             BuildDisplay();
         }
@@ -109,14 +115,15 @@ namespace StarlightCabaret
                 // A one-shot already in progress on the first room snapshot is history.
                 bool attack=fresh&&(!entering||tick<=start)&&sounded.Add(id);
                 if(kind==3){if(attack)art.CookSound(at,true);continue;}
-                var s=Array.Find(slots,v=>!v.Root.activeSelf);if(s==null)continue;
+                var s=slots.Find(v=>!v.Root.activeSelf);
+                if(s==null){if(slots.Count>=SlotCeiling)continue;slots.Add(s=MakeSlot(slots.Count));}
                 s.Id=id;s.Actor=actor;s.Kind=kind;s.Start=start;s.Until=until;s.Physical=physical;
                 if(kind==1)s.Burn.Reset(id);
                 var up=e["up"] is JArray axis?Vec(axis):Vector3.up;
                 var rot=up.sqrMagnitude>.001f?Quaternion.FromToRotation(Vector3.up,up.normalized):Quaternion.identity;
                 // A physical one-shot names the exact mouth of the consumed prop, independent of the actor's hand.
                 // Legacy events locate the player's body instead and need the original grip offset.
-                if(physical<0&&TryHandPose(actor,out var grip,out var facing)){at=grip;rot=facing;}
+                if(physical<0&&(kind==1?LitHandPose(actor,out var grip,out var facing):TryHandPose(actor,out grip,out facing))){at=grip;rot=facing;}
                 s.Root.transform.SetPositionAndRotation(at,rot);
                 s.Prop.SetActive(kind==1&&physical<0);s.Core.gameObject.SetActive(kind==1);s.Root.SetActive(true);
                 effects.Prepare(s.Fx,s.Accent,kind);
@@ -130,6 +137,10 @@ namespace StarlightCabaret
                         StallDressing.Instance.FestiveEffect(kind==0 ? StallCatReaction.Kind.Pop : StallCatReaction.Kind.Flakes,mouth,id);
                 }
             }
+            int burning=0;
+            foreach(var s in slots)if(s.Root.activeSelf&&s.Kind==1)burning++;
+            float density=burning<=SparkFull?1:Mathf.Max(SparkFloor,SparkFull/(float)burning);
+            var eye=Camera.main?Camera.main.transform.position:Vector3.zero;
             foreach(var s in slots)
             {
                 if(!s.Root.activeSelf||s.Kind!=1)continue;
@@ -144,7 +155,7 @@ namespace StarlightCabaret
                 }
                 else
                 {
-                    if(TryHandPose(s.Actor,out var grip,out var facing))s.Root.transform.SetPositionAndRotation(grip,facing);
+                    if(LitHandPose(s.Actor,out var grip,out var facing))s.Root.transform.SetPositionAndRotation(grip,facing);
                     wand=s.Prop;tip=s.Root.transform.TransformPoint(0,height,0);
                 }
                 // The coating and particle origin share the same burn front, even if the prop is thrown.
@@ -157,7 +168,9 @@ namespace StarlightCabaret
                 {
                     art.SparkHeat(wand,height,true);s.HeatY=height;
                 }
-                effects.Burn(s.Fx,s.Accent,s.Core,s.Burn,tip,burn);
+                // A crowd of them, or one far across the hall, sheds fewer sparks; the core and burn time are the same.
+                float far=eye==Vector3.zero?1:Mathf.Lerp(1,.5f,Mathf.InverseLerp(14,30,(tip-eye).magnitude));
+                effects.Burn(s.Fx,s.Accent,s.Core,s.Burn,tip,burn,density*far);
                 if(StallDressing.Instance)StallDressing.Instance.FestiveEffect(StallCatReaction.Kind.Spark,tip,s.Id);
                 s.Sound.transform.position=tip;
                 // Start quietly even when seeking into an active loop, and taper down with the last sparks.

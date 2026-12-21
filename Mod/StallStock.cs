@@ -26,6 +26,9 @@ namespace StarlightCabaret
             return start;
         }
         internal static bool SoldOut(int kind) => PhysicalStock && shop && shop.StockLeft(kind) == 0;
+        // 2.34.28: past its few physical sparklers a world with hand_sparklers sells them into the bag, without end.
+        internal static bool HandSparklers => NativeCabaretClient.Implements("hand_sparklers");
+        internal static bool SparklerToBag => PhysicalStock && HandSparklers && shop && shop.PhysicalLeft(1) == 0;
 
         internal void ShowStock()
         {
@@ -63,6 +66,8 @@ namespace StarlightCabaret
         }
         /// A sample on the counter's display (row 0 low, 1 high), for the stall to rock when the counter is hit.
         internal GameObject DisplayGoods(int row, int kind) => row >= 0 && row < 2 && kind >= 0 && kind < 4 ? displayGoods[row, kind] : null;
-        internal int StockLeft(int kind) => kind < 0 || kind >= PropKinds.Length || stockTotal[kind] == 0 ? -1 : Mathf.Max(0, stockTotal[kind] - stockUsed[kind]);
+        internal int PhysicalLeft(int kind) => kind < 0 || kind >= PropKinds.Length || stockTotal[kind] == 0 ? -1 : Mathf.Max(0, stockTotal[kind] - stockUsed[kind]);
+        // Hand sparklers never run out: the display keeps its two samples and the stall its card.
+        internal int StockLeft(int kind) { int left = PhysicalLeft(kind); return left == 0 && kind == 1 && HandSparklers ? 2 : left; }
     }
 }
