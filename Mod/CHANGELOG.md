@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.15
+
+- Player nicknames above heads now show everywhere, outdoors too. Before this fix the game's own screen image could cover them. They hide while the game menu is open. Client only; the server needs no update.
+- Ники игроков над головами теперь видны везде, в том числе на улице. Раньше их перекрывала картинка самой игры. Пока открыто меню игры, ники скрыты. Обновить нужно только мод, сервер прежний.
+
 ## 2.34.14
 
 - Cat biscuits cost 1 coin at the market. Look at the cat with empty hands and press **5** to feed it. The cat now chases and bats small snowballs. Update both the client and native server.
