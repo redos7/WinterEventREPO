@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.25
+
+- Host desk: «Evening» and «Rooms» were two pages of the same quest rooms; they are now one «Rooms» page. The room cards show each room's live picture, with its state, time left, team, hint and the Start / Hint / Skip / Rival buttons as before; the teams column beside them still picks, renames, sends to the hall or the train, splits guests, sets difficulty and ends the evening. Click a card to enlarge the room: a big live picture, time, mistakes, hint, level, who is inside, a strip of teams to choose who goes in, Start / Hint / Skip / Rival and «Go there». The desk opens on «Rooms» (key 1). Nothing was removed; the server is unchanged.
+- Пульт ведущего: «Вечер» и «Комнаты» были двумя страницами одних и тех же комнат — теперь это одна страница «Комнаты». На карточках комнат живая картинка, состояние, остаток времени, команда, подсказка и кнопки Старт / Подсказка / Пропуск / Соперник, как раньше; колонка команд рядом по-прежнему выбирает, переименовывает, отправляет в зал или на поезд, раздаёт гостей, ставит сложность и завершает вечер. Клик по карточке — комната крупно: большая живая картинка, время, ошибки, подсказка, уровень, кто внутри, полоска команд «кто идёт», Старт / Подсказка / Пропуск / Соперник и «Туда». Пульт открывается на «Комнатах» (клавиша 1). Ничего не убрано; сервер не менялся.
+
 ## 2.34.24
 
 - Where other players look up or down is now shown exactly as in the stock game: the same head, upper body and lean angles, the same easing (the stock remote camera's 20 per second, then the avatar's own spring), and a head turned toward a held object or a speaker adds that tilt as the stock look-at does. With the updated server the pitch arrives with every motion frame (about 20 a second, no extra traffic), so heads follow smoothly instead of catching up once a second. Update the mod; the server is updated separately.
