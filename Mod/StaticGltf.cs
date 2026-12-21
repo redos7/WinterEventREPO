@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Text;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -16,6 +18,15 @@ namespace StarlightCabaret
 
         internal StaticGltf(string resource)
         {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            bool early = Taken(resource, out var parsed);
+            if (!early) parsed = Parse(resource);
+            (Document, buffer) = parsed;
+            if (LoadTrace.Running) LoadTrace.Note("gltf " + resource + (early ? " (ready)" : "") + " " + watch.ElapsedMilliseconds + " ms");
+        }
+        /// The file as bytes and JSON: no Unity call, so it may run on a worker thread.
+        static (JObject, byte[]) Parse(string resource)
+        {
             using var stream = Packed.Open(resource)
                 ?? throw new FileNotFoundException("Missing model", resource);
             using var input = new BinaryReader(stream);
@@ -23,12 +34,78 @@ namespace StarlightCabaret
                 throw new InvalidDataException("Invalid GLB header in " + resource);
             int size = input.ReadInt32();
             if (input.ReadUInt32() != 0x4E4F534A) throw new InvalidDataException("Missing GLB JSON");
-            Document = JObject.Parse(Encoding.UTF8.GetString(input.ReadBytes(size)));
+            var document = JObject.Parse(Encoding.UTF8.GetString(input.ReadBytes(size)));
             size = input.ReadInt32();
             if (input.ReadUInt32() != 0x004E4942) throw new InvalidDataException("Missing GLB buffer");
-            buffer = input.ReadBytes(size);
+            var buffer = input.ReadBytes(size);
             if (buffer.Length != size) throw new EndOfStreamException(resource);
+            return (document, buffer);
         }
+
+        // (2.34.19) Models the hall will read are parsed ahead on worker threads (from the join's click on): the
+        // constructor takes a ready parse, waits for one under way, or parses itself as before (one not yet begun).
+        sealed class Ahead { internal bool Begun; internal readonly TaskCompletionSource<(JObject, byte[])> Done = new TaskCompletionSource<(JObject, byte[])>(); }
+        static readonly Dictionary<string, Ahead> ahead = new Dictionary<string, Ahead>();
+        static readonly Queue<string> waiting = new Queue<string>();
+        static int workers;
+        /// Queues a model for a worker thread; the task completes when it is parsed.
+        internal static Task Prefetch(string resource)
+        {
+            lock (ahead)
+            {
+                if (ahead.TryGetValue(resource, out var known)) return known.Done.Task;
+                if (!Packed.Has(resource)) return Task.CompletedTask;
+                var entry = new Ahead(); ahead[resource] = entry; waiting.Enqueue(resource);
+                if (workers < 2) { workers++; Task.Run(Work); }
+                return entry.Done.Task;
+            }
+        }
+        static void Work()
+        {
+            while (true)
+            {
+                string next; Ahead entry;
+                lock (ahead)
+                {
+                    do
+                    {
+                        if (waiting.Count == 0) { workers--; return; }
+                        next = waiting.Dequeue();
+                    } while (!ahead.TryGetValue(next, out entry) || entry.Begun);
+                    entry.Begun = true;
+                }
+                try { entry.Done.SetResult(Parse(next)); }
+                catch (Exception ex) { entry.Done.SetException(ex); }
+            }
+        }
+        /// The hall's own models, in about the order the build reads them.
+        static readonly string[] HallFirst = { "StarlightCabaret.glb" };
+        internal static void PrefetchHall()
+        {
+            var names = typeof(StaticGltf).Assembly.GetManifestResourceNames();
+            foreach (var name in HallFirst) Prefetch(name);
+            foreach (var raw in names)
+            {
+                var name = raw.EndsWith(".glb.gz") ? raw.Substring(0, raw.Length - 3) : raw;
+                if (!name.EndsWith(".glb") || name.StartsWith("Wardrobe.")) continue;
+                Prefetch(name);
+            }
+        }
+        static bool Taken(string resource, out (JObject, byte[]) parsed)
+        {
+            Ahead entry;
+            lock (ahead)
+            {
+                if (!ahead.TryGetValue(resource, out entry)) { parsed = default; return false; }
+                ahead.Remove(resource);
+                // Not begun on a worker: parsing here is no slower than waiting for one.
+                if (!entry.Begun) { entry.Begun = true; parsed = default; return false; }
+            }
+            try { parsed = entry.Done.Task.Result; return true; }
+            catch { parsed = default; return false; }
+        }
+        /// Drops parses nobody took (the load is over or failed).
+        internal static void ForgetAhead() { lock (ahead) { foreach (var e in ahead.Values) e.Begun = true; ahead.Clear(); waiting.Clear(); } }
 
         internal byte[] ImageBytes(JToken image)
         {

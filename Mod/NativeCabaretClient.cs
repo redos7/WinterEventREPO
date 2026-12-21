@@ -170,6 +170,7 @@ namespace StarlightCabaret
             NativeMotionPrediction.ForeseeRiders=plugin.Config.Bind("Motion","Foresee riders aboard",false,"Experimental: predict bumping into other riders on the express. Off by default (measured worse).").Value;
             ExcursionTrain.CarryDrawnTrain=plugin.Config.Bind("Motion","Carry the drawn express on",true,"Draw the express where the world has it now (2.25). Off: the 2.24 easing, about 26 cm behind at full speed.").Value;
             new Harmony("winterevent.native.client").PatchAll(typeof(NativeGameHooks));
+            _=MapHash;
         }
         internal static void AddButton(MenuPageMain menu)
         {
@@ -179,6 +180,10 @@ namespace StarlightCabaret
             var button = CabaretJoinButton.Create(menu);
             button.Bind(() => Instance.Begin(button));
         }
+        // (2.34.19) The map's hash (unzipping and hashing 32 MB, a second on a slow machine) is worked out on a worker
+        // thread once the plugin loads, not in the frame of the click on «Join».
+        static System.Threading.Tasks.Task<string> mapHashTask;
+        static System.Threading.Tasks.Task<string> MapHash=>mapHashTask??=System.Threading.Tasks.Task.Run(GetNativeMapHash);
         static string GetNativeMapHash()
         {
             using var sha=SHA256.Create();
@@ -207,7 +212,10 @@ namespace StarlightCabaret
             checkingButton.SetChecking(true);
             playersByActor.Clear();
             generation++;ResetFrame();inputCredit=2;creditAt=Time.unscaledTimeAsDouble;picking=repick=joiningPhase=false;rooms.Clear();roomOrder.Clear();refused.Clear();requested=true;hitsKnown=false;hitsSeen=0;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;sprintPresentationUntil=0;prediction.Reset();predictionSupported=false;predictionFrozen=false;crouchToggle=false;deadline=Time.unscaledTime+20;
-            mapHash=GetNativeMapHash();
+            LoadTrace.Begin("join");
+            // (2.34.19) The models the hall reads start parsing on worker threads now, while the connection is made.
+            StaticGltf.PrefetchHall();EventFoley.PrefetchAudio();
+            using(LoadTrace.Mark("map hash"))mapHash=MapHash.Result;
             client=new LoadBalancingClient(ConnectionProtocol.Udp);client.AddCallbackTarget(this);
             previousBackground=Application.runInBackground;backgroundOwned=true;Application.runInBackground=true;
             client.LoadBalancingPeer.DisconnectTimeout=30000;
@@ -711,11 +719,11 @@ namespace StarlightCabaret
             GameManager.instance.SetConnectRandom(false);GameManager.instance.SetGameMode(0);GameManager.instance.localTest=true;
             RunManager.instance.ResetProgress();StatsManager.instance.SaveFileCreate("NATIVE_VIEW",true);
             CabaretLevel.Register(RunManager.instance);RunManager.instance.levelCurrent=RunManager.instance.levels.First(l=>l&&l.name=="Level - Starlight Cabaret");
-            viewing=true;status=L.T("Загрузка мира…");SceneManager.LoadSceneAsync("Reload");
+            viewing=true;status=L.T("Загрузка мира…");LoadTrace.Phase("reload");SceneManager.LoadSceneAsync("Reload");
         }
         internal static bool LeaveRequested(){if(!Instance||!Instance.requested)return false;Instance.StartCoroutine(Instance.Leave(null));return true;}
         /// head: the join window's headline for a failure before the hall (null: «could not get in»).
-        void Fail(string error,string head=null){if(returning)return;status=error;Debug.LogWarning("[Native Cabaret] "+error);StartCoroutine(Leave(error,head));}
+        void Fail(string error,string head=null){if(returning)return;LoadTrace.Abort("fail");StaticGltf.ForgetAhead();EventFoley.ForgetAudio();status=error;Debug.LogWarning("[Native Cabaret] "+error);StartCoroutine(Leave(error,head));}
         IEnumerator Leave(string error,string head=null)
         {
             if(returning)yield break;

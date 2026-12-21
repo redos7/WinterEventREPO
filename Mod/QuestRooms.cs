@@ -146,7 +146,9 @@ namespace StarlightCabaret
             return mat;
         }
         AudioClip Bell(int index)=>EventFoley.Effect("belfry"+(index%BellHz.Length),owned);
-        void Build(JObject defs)
+        /// (2.34.19) Behind the loading screen the rooms are built a room a step (HallStaging); otherwise at once, as before.
+        void Build(JObject defs)=>HallStaging.Complete(BuildSteps(defs));
+        System.Collections.IEnumerator BuildSteps(JObject defs)
         {
             Clear();built=defs;
             // Everything this component shows lives under its own node: the component itself sits on the venue root.
@@ -183,6 +185,7 @@ namespace StarlightCabaret
             var list=new List<View>();
             foreach(JObject room in (JArray)defs["rooms"])
             {
+                yield return null;
                 var puzzle=(JObject)room["puzzle"];var b=(JArray)room["board"];float yaw=(float)b[3]*Mathf.Deg2Rad;var normal=new Vector3(Mathf.Sin(yaw),0,Mathf.Cos(yaw));
                 var view=new View{Id=(string)room["id"],Title=(string)room["title"],Type=(string)puzzle["type"],Def=room,Limit=(int)room["limit"],Index=list.Count};
                 view.BoardAt=new Vector3((float)b[0],(float)b[1],(float)b[2]);view.BoardNormal=normal;
@@ -739,6 +742,12 @@ namespace StarlightCabaret
         {
             var defs=NativeCabaretClient.QuestDefs;
             if(defs==null){CabaretPlugin.Active?.Foley?.QuestMix(false,false);NightRun=false;if(views.Length>0)Clear();return;}
+            if(!ReferenceEquals(defs,built)&&HallStaging.Loading)
+            {
+                // Built while the loading screen still holds: the hall's frames wait for it (HallStaging.Holding).
+                built=defs;HallStaging.Run(BuildSteps(defs),"quest rooms",e=>{Debug.LogWarning("[Native Cabaret] Quest rooms unavailable: "+e.GetType().Name+" "+e.Message);Clear();built=defs;RoomSound(null,null);});
+                return;
+            }
             if(!ReferenceEquals(defs,built)){try{Build(defs);}catch(Exception e){Debug.LogWarning("[Native Cabaret] Quest rooms unavailable: "+e.GetType().Name+" "+e.Message);Clear();built=defs;RoomSound(null,null);return;}}
             var quest=NativeCabaretClient.Quest;if(quest==null||!(quest["rooms"] is JArray runs)){keeper?.Hide();RoomSound(null,null);if(views.Length>0)Clear();return;}
             var mine=StageRoles.Mine;int here=mine?["wing"]!=null&&mine["wing"].Type==JTokenType.Integer?(int)mine["wing"]:-1;

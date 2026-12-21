@@ -76,12 +76,12 @@ namespace StarlightCabaret
         void Awake()
         {
             Props = Trees = MovedTrees = Lamps = RangeTriangles = TerrainTriangles = 0; LineLights.Clear(); snowSurfaces.Clear(); Instance = this;
-            try { Build(); }
-            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds unavailable: " + e.GetType().Name + " " + e.Message); }
+            // (2.34.19) Behind the loading screen the grounds are built in steps (HallStaging), right after this Awake.
+            HallStaging.Run(Build(), "grounds", e => Debug.LogWarning("[Starlight Cabaret] Grounds unavailable: " + e.GetType().Name + " " + e.Message));
         }
         void OnDestroy() { foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (Instance == this) Instance = null; }
 
-        void Build()
+        System.Collections.IEnumerator Build()
         {
             var part = transform.Find(Horizon); like = part ? part.GetComponent<MeshRenderer>() : null; var filter = part ? part.GetComponent<MeshFilter>() : null;
             if (!like || !filter || !filter.sharedMesh) throw new InvalidOperationException("horizon part not found");
@@ -93,12 +93,17 @@ namespace StarlightCabaret
             ground = (float)layout["ground"];
             if (layout["raised"] is JArray raisedAreas) foreach (var r in raisedAreas) raised.Add((new Vector2((float)r["min"][0], (float)r["min"][1]), new Vector2((float)r["max"][0], (float)r["max"][1]), (float)r["top"]));
             Range(filter.sharedMesh);
+            yield return null;
             Trestle(estate.ExpressPath);
+            yield return null;
             var lamps = layout["lamps"].Select(l => new Vector2((float)l[0], (float)l[1])).ToList();
             Vector2 pond = new Vector2((float)layout["pond"]["at"][0], (float)layout["pond"]["at"][1]); float rx = (float)layout["pond"]["rx"], rz = (float)layout["pond"]["rz"];
             Pond(pond, rx, rz, layout["pond"]["shore"].Select(f => (float)f).ToArray(), lamps.Where(l => Mathf.Pow((l.x - pond.x) / (rx + 2.2f), 2) + Mathf.Pow((l.y - pond.y) / (rz + 2.2f), 2) < 1).ToList());
+            yield return null;
             LampPosts(lamps);
+            yield return null;
             if (layout["line_lamps"] is JArray line) LineLanterns(line);
+            yield return null;
             var fronts = (JObject)layout["fronts"];
             foreach (var p in layout["props"])
             {
@@ -108,12 +113,17 @@ namespace StarlightCabaret
                     Place(file, new Vector3((float)p["at"][0], GroundAt((float)p["at"][0], (float)p["at"][1]), (float)p["at"][1]), (float)p["face"] + ((float?)fronts?[file] ?? 180), scale, (string)p["place"]); Props++;
                 }
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: " + p["model"] + " unavailable: " + e.Message); }
+                yield return null;
             }
             Spruces((JArray)layout["trees"]);
+            yield return null;
             if (layout["moved_trees"] is JArray moved) OffTheBank(moved);
+            yield return null;
             try { Terrain(); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: no drifts or embankment: " + e.GetType().Name + " " + e.Message); }
+            yield return null;
             SeatTrees();
+            yield return null;
             // (2.25 drifts-b: the snow's own shader on the paints of the lying snow, and the map's snow mask under it)
             SnowSurface.Apply(transform, new[] { "Ice blue", "Fresh snow", "Snow", "Frost tips", "Frosted creek ice" }.Select(n => palette.TryGetValue(n, out var m) ? m : null).ToArray(), snowMask, ground, EstateWind.Prevailing, crests, owned);
             Debug.Log("[Starlight Cabaret] Grounds: a range of " + RangeTriangles + " triangles, " + Props + " props, " + Lamps + " lamp posts, " + Trees + " more spruces, " + MovedTrees + " trees of the estate off the bank, " + TerrainTriangles + " triangles of drifts, embankment and gallery");
