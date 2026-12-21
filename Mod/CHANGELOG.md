@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.18
+
+- Snowball hits leave a single patch that follows the player’s face, body or limbs. Loose pieces no longer hover beside the avatar when it turns or talks.
+- После попадания снежка снег держится на лице, туловище или конечностях игрока. При поворотах и разговоре кусочки снега больше не висят в воздухе.
+
 ## 2.34.17
 
 - The cavern sky now fits the spiral staircase below the library. A brass rim frames the opening, and the sky covers the full gear tunnel. Only the client needs updating.

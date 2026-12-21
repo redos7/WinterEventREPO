@@ -11,6 +11,10 @@ hosts the server you want to join, or you host your own.
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
+## Snowball hits in 2.34.18
+
+Snowball hits leave a single patch that follows the player’s face, body or limbs. Loose pieces no longer hover beside the avatar when it turns or talks.
+
 ## Spiral staircase in 2.34.17
 
 The cavern sky now fits the spiral staircase below the library. A brass rim frames the opening, and the sky covers the full gear tunnel. Only the client needs updating.

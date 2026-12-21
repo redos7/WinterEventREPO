@@ -2,6 +2,10 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.18 · Снежки
+
+После попадания снежка снег держится на лице, туловище или конечностях игрока. При поворотах и разговоре кусочки снега больше не висят в воздухе.
+
 ## 2.34.17 · Винтовая лестница в бездне
 
 Небо в бездне больше не растягивает проём над винтовой лестницей под библиотекой. Круглый проём обрамляет латунное кольцо. Звёздное небо видно на всём пути через туннель шестерёнок. Достаточно обновить мод.
