@@ -116,21 +116,33 @@ namespace StarlightCabaret
         public VenuePracticalLights Practicals;
         readonly VenueSky sky;
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
-        readonly StaticGltf model;
+        StaticGltf model;
         JObject doc => model.Document;
-        readonly Material[] materials;
+        Material[] materials;
         // Every paint of the estate, also one that none of its parts wears any more (the creek wears a frosted copy of
         // the pond's ice): the grounds paint with these (Grounds.Bind).
         internal IReadOnlyList<Material> Paints => materials;
-        readonly Mesh[] meshes;
+        Mesh[] meshes;
         Material fireSurface, wickSurface;
-        readonly Material[][] palettes;
-        public VenueModel(GameObject root)
+        Material[][] palettes;
+        VenueModel(GameObject root)
         {
             Root = root;sky=new VenueSky(root.transform.position);
-            try
-            {
+        }
+        /// (2.34.19) The venue in steps (HallStaging): the model is parsed on a worker thread, then each texture, mesh and
+        /// part of the room is one step. made gets the finished venue; on a failure it is disposed and the error goes on.
+        internal static System.Collections.IEnumerator Build(GameObject root, Action<VenueModel> made)
+        {
+            var venue = new VenueModel(root); bool done = false;
+            try { yield return venue.Construct(); done = true; }
+            finally { if (!done) venue.Dispose(); }
+            made(venue);
+        }
+        System.Collections.IEnumerator Construct()
+        {
+                yield return StaticGltf.Prefetch("StarlightCabaret.glb");
                 model = new StaticGltf("StarlightCabaret.glb");
+                yield return LoadTextures();
                 materials = CreateMaterials();
                 meshes = new Mesh[doc["meshes"].Count()];
                 palettes = new Material[meshes.Length][];
@@ -147,15 +159,29 @@ namespace StarlightCabaret
                     parlours.Shell(meshes[i], palettes[i]);
                     if (palettes[i].Length == 1 && (palettes[i][0] == fireSurface || palettes[i][0] == wickSurface))
                         FlameSurface.ShapeVenueFlame(meshes[i], palettes[i][0] == wickSurface);
+                    yield return null;
                 }
-                BuildRoom();
+                yield return BuildRoom();
                 Practicals=new VenuePracticalLights(Root, materials, fireSurface);
-            }
-            catch { Dispose(); throw; }
         }
         static Vector3 V(JToken a) => new Vector3((float)a[0], (float)a[1], (float)a[2]);
         static Vector3 FromGltf(Vector3 v) => new Vector3(v.x, v.y, -v.z);
         static Color Rgb(JToken a) => new Color((float)a[0], (float)a[1], (float)a[2]);
+        // (2.34.19) The surface textures, one a step (HallStaging); CreateMaterials then paints with them.
+        Texture2D[] loaded;
+        System.Collections.IEnumerator LoadTextures()
+        {
+            var textures=loaded=new Texture2D[doc["images"].Count()];
+            int at=0;
+            foreach(var image in doc["images"])
+            {
+                var bytes=model.ImageBytes(image);
+                var tex=new Texture2D(2,2,TextureFormat.RGB24,true){name=(string)image["name"],wrapMode=TextureWrapMode.Repeat};
+                owned.Add(tex);if(!ImageConversion.LoadImage(tex,bytes,false))throw new InvalidDataException("Unreadable surface texture");
+                textures[at++]=tex;
+                yield return null;
+            }
+        }
         Material[] CreateMaterials()
         {
             var shader = GraphicsSettings.currentRenderPipeline ? Shader.Find("Universal Render Pipeline/Lit") : Shader.Find("Standard");
@@ -165,13 +191,8 @@ namespace StarlightCabaret
                 if (!candidate) throw new InvalidOperationException("No supported opaque game shader available");
                 shader = candidate.shader;
             }
-            var textures=doc["images"].Select(image =>
-            {
-                var bytes=model.ImageBytes(image);
-                var tex=new Texture2D(2,2,TextureFormat.RGB24,true){name=(string)image["name"],wrapMode=TextureWrapMode.Repeat};
-                owned.Add(tex);if(!ImageConversion.LoadImage(tex,bytes,false))throw new InvalidDataException("Unreadable surface texture");
-                return tex;
-            }).ToArray();
+            var textures=loaded;
+
             return doc["materials"].Select(m =>
             {
                 string name=(string)m["name"];
@@ -296,7 +317,7 @@ namespace StarlightCabaret
         {
             var go=new GameObject(name);go.transform.SetParent(Root.transform,false);return go;
         }
-        void BuildRoom()
+        System.Collections.IEnumerator BuildRoom()
         {
             var extra=doc["scenes"][0]["extras"];Exit=V(extra["exit"]);Mic=V(extra["microphone"]);
             Telescope=V(extra["telescope"]);
@@ -368,6 +389,7 @@ namespace StarlightCabaret
             }
             foreach(var n in doc["nodes"])
             {
+                yield return null;
                 string name=(string)n["name"];
                 if(name=="Toasting fork")continue; // Legacy fixed skewer. Purchased food now travels with its owner.
                 // Grounds draws the same drift mesh the server collides with. The GLB's
@@ -457,6 +479,7 @@ namespace StarlightCabaret
             var replaced = new HashSet<string>(beyond["replaced"].Values<string>());
             foreach(var g in extra["colliders"])
             {
+                yield return null;
                 if(replaced.Contains((string)g["name"])) continue;
                 var o=Child((string)g["name"]+" collision");o.transform.localPosition=V(g["center"]);
                 o.transform.localRotation=Quaternion.Euler(0,(float)g["yaw"],0);var collider=o.AddComponent<BoxCollider>();collider.size=V(g["size"]);

@@ -120,6 +120,29 @@ namespace StarlightCabaret
         {
             if(__state!=null)__instance.levels=__state;
         }
+        // (2.34.19) The generator's start-room step ends only when the hall built behind the loading screen is complete
+        // (HallStaging): until then the generator holds, so the guest is placed on, and the screen lifts over, the whole hall.
+        static readonly AccessTools.FieldRef<LevelGenerator,bool> WaitingForSub=AccessTools.FieldRefAccess<LevelGenerator,bool>("waitingForSubCoroutine");
+        static readonly AccessTools.FieldRef<NetworkManager,float> LoadingScreenTimer=AccessTools.FieldRefAccess<NetworkManager,float>("loadingScreenTimer");
+        [HarmonyPatch(typeof(LevelGenerator),"StartRoomGeneration"),HarmonyPostfix]
+        static void HoldForHall(LevelGenerator __instance,ref System.Collections.IEnumerator __result)=>__result=WaitForHall(__instance,__result);
+        static System.Collections.IEnumerator WaitForHall(LevelGenerator generator,System.Collections.IEnumerator stock)
+        {
+            while(stock.MoveNext())yield return stock.Current;
+            if(!Selected)yield break;
+            // The start room's Start (and so BuildEvent) runs in the frame after it is placed: give it a few frames to begin.
+            float since=Time.unscaledTime;int frames=0;
+            while(HallStaging.Loading||(frames<10&&!(CabaretPlugin.Active?.BuildBegun??true)))
+            {
+                if(generator)WaitingForSub(generator)=true;
+                // The loading screen's «stuck? press Back» hint counts the screen's time: a hall still being built is not stuck.
+                if(HallStaging.Loading&&NetworkManager.instance)LoadingScreenTimer(NetworkManager.instance)=Mathf.Min(LoadingScreenTimer(NetworkManager.instance),15f);
+                if(Time.unscaledTime-since>180f){Debug.LogWarning("[Starlight Cabaret] Hall staging: still building after 180 s, the level goes on");break;}
+                frames++;
+                yield return null;
+            }
+            if(generator)WaitingForSub(generator)=false;
+        }
         [HarmonyPatch(typeof(StartRoom),"Start"),HarmonyPostfix]
         static void Populate(StartRoom __instance)
         {

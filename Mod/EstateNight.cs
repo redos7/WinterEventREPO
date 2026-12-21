@@ -55,9 +55,11 @@ namespace StarlightCabaret
         readonly ParticleSystem.Particle[] flecks = new ParticleSystem.Particle[640];
         int used;
 
-        void Start()
+        // (2.34.19) Behind the loading screen a section a step (HallStaging); otherwise all at once, as before.
+        void Start() => HallStaging.Run(StartSteps(), "estate life");
+        System.Collections.IEnumerator StartSteps()
         {
-            if (hall == null) return;
+            if (hall == null) yield break;
             foreach (var light in GetComponentsInChildren<Light>(true))
             {
                 if (light.name == "Grounds lamp")
@@ -71,11 +73,15 @@ namespace StarlightCabaret
             }
             shore.Sort((a,b) => Bearing(a.At).CompareTo(Bearing(b.At)));
             MakeWinterScenes();
+            yield return null;
             BuildParlours();
+            yield return null;
             BuildPhotoBooth();
+            yield return null;
             MakeLanterns();
+            yield return null;
             var shader = Shader.Find("Sprites/Default");
-            if (!shader || !shader.isSupported) return;
+            if (!shader || !shader.isSupported) yield break;
             var mask = new Texture2D(48,48,TextureFormat.RGBA32,false) { name = "Winter glint", wrapMode = TextureWrapMode.Clamp };
             owned.Add(mask);
             for (int y=0; y<48; y++) for (int x=0; x<48; x++)

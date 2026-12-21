@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Linq;
 using BepInEx;
 using HarmonyLib;
@@ -65,7 +66,7 @@ namespace StarlightCabaret
             catPlay=Config.Bind("Controls","Play with cat",KeyCode.H,"Offer yarn to the stall cat or toss a snowball to the sleigh fox with empty hands.");
             journal=Config.Bind("Controls","Dispatch journal",KeyCode.J,"Read the clues found by your group.");
             L.Bind(Config);
-            Active=this;NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
+            Active=this;NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");LoadTrace.Install(gameObject,patches);HallStaging.Install(gameObject,patches);patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
             patches.PatchAll(typeof(SnowPrints));
             patches.PatchAll(typeof(LibraryGravity));
             patches.PatchAll(typeof(StockLibraryGravity));
@@ -90,6 +91,7 @@ namespace StarlightCabaret
             train?.Release();train=null;chairs?.Release();chairs=null;
             Foley?.Dispose();Foley=null;hall?.Dispose();hall=null;estate=null;post=null;encore=null;line=null;inside=false;failed=false;hint="";soloShow=true;soloFestival=0;lastFestival=-1;
             Array.Clear(soloGifts,0,soloGifts.Length);
+            if(staging){HallStaging.Cancel();staging=false;}
         }
         void OnDestroy()
         {
@@ -97,52 +99,100 @@ namespace StarlightCabaret
             patches?.UnpatchSelf();Active=null;
             Clear();
         }
-        void PrepareVenue()
+        /// (2.34.19) The hall is complete (or could not be built, or is not being built): the generator may go on.
+        internal bool HallReady=>!staging;
+        internal bool BuildBegun=>hall!=null||staging||failed;
+        bool staging,prepared;
+        /// (2.34.19) The hall, built in steps: behind the loading screen they are spread over frames (HallStaging), in
+        /// the order the one-frame build always had. The venue's parts first, on an inactive root.
+        IEnumerator PrepareVenue(GameObject root)
         {
-            if(hall==null)
-            {
-                var root=new GameObject("Starlight Cabaret");root.SetActive(false);root.transform.position=Origin;
-                try
-                {
-                    hall=new VenueModel(root);
-                    post=new MidnightPost(hall);encore=new CandlelightEncore(hall);line=new WinterglassLine(hall);
-                    train=new ExcursionTrain(hall,Travel);
-                    root.AddComponent<TrainVisuals>().Bind(train);
-                    root.AddComponent<TrainRoute>().Bind(train,hall);root.AddComponent<RouteSights>().Bind(train,hall);
-                    chairs=new CabaretSeats(hall,Travel);
-                    drinks=new CabaretDrinks(hall);
-                    root.AddComponent<DrinkPresentation>().Drinks=drinks;
-                    festivities=root.AddComponent<FestiveShop>();festivities.Bind(hall);root.AddComponent<FestiveStockSlots>();
-                    root.AddComponent<StageRoles>().Bind(hall);root.AddComponent<HostHallView>();root.AddComponent<OwnShadow>();root.AddComponent<KaraokeView>();
-                    root.AddComponent<FestiveLights>();
-                    root.AddComponent<ClockTower>();
-                    root.AddComponent<Signboards>();
-                    root.AddComponent<NightSky>().Bind(hall,post);
-                    root.AddComponent<MoonLight>();
-                    root.AddComponent<HallLightScenes>().Bind(hall);
-                    root.AddComponent<Grounds>().Bind(hall);
-                    root.AddComponent<Places>().Bind(hall);
-                    root.AddComponent<Snowfall>();
-                    root.AddComponent<NativeProps>();
-                    root.AddComponent<PropThrow>();
-                    root.AddComponent<Snowmen>().Bind(hall);
-                    root.AddComponent<QuestWing>();
-                    root.AddComponent<QuestRooms>();
-                    root.AddComponent<PartyGame>();
-                    root.AddComponent<GuestNames>();
-                    root.AddComponent<MapCoins>();
-                    estate=root.AddComponent<EstateLife>();estate.Bind(hall,line,post);
-                    giftHomes=hall.Gifts.Select(g=>g.localPosition).ToArray();
-                    giftRotations=hall.Gifts.Select(g=>g.localRotation).ToArray();
-                    root.SetActive(true);post.HangSign();hall.SetVisible(false); Physics.SyncTransforms();
-                }
-                catch(Exception ex) {Clear();Destroy(root);failed=true;Logger.LogError(ex);return;}
-            }
+                    yield return VenueModel.Build(root,made=>hall=made);
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"MidnightPost")){post=new MidnightPost(hall);encore=new CandlelightEncore(hall);line=new WinterglassLine(hall);}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"ExcursionTrain")){train=new ExcursionTrain(hall,Travel);}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"TrainVisuals")){root.AddComponent<TrainVisuals>().Bind(train);}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"TrainRoute")){root.AddComponent<TrainRoute>().Bind(train,hall);root.AddComponent<RouteSights>().Bind(train,hall);}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"CabaretSeats")){chairs=new CabaretSeats(hall,Travel);}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"CabaretDrinks")){drinks=new CabaretDrinks(hall);}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"DrinkPresentation")){root.AddComponent<DrinkPresentation>().Drinks=drinks;}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"FestiveShop")){festivities=root.AddComponent<FestiveShop>();festivities.Bind(hall);root.AddComponent<FestiveStockSlots>();}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"StageRoles")){root.AddComponent<StageRoles>().Bind(hall);root.AddComponent<HostHallView>();root.AddComponent<OwnShadow>();root.AddComponent<KaraokeView>();}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"FestiveLights")){root.AddComponent<FestiveLights>();}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"ClockTower")){root.AddComponent<ClockTower>();}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"Signboards")){root.AddComponent<Signboards>();}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"NightSky")){root.AddComponent<NightSky>().Bind(hall,post);}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"MoonLight")){root.AddComponent<MoonLight>();}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"HallLightScenes")){root.AddComponent<HallLightScenes>().Bind(hall);}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"Grounds")){root.AddComponent<Grounds>().Bind(hall);}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"Places")){root.AddComponent<Places>().Bind(hall);}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"Snowfall")){root.AddComponent<Snowfall>();}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"NativeProps")){root.AddComponent<NativeProps>();}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"PropThrow")){root.AddComponent<PropThrow>();}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"Snowmen")){root.AddComponent<Snowmen>().Bind(hall);}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"QuestWing")){root.AddComponent<QuestWing>();}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"QuestRooms")){root.AddComponent<QuestRooms>();}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"PartyGame")){root.AddComponent<PartyGame>();}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"GuestNames")){root.AddComponent<GuestNames>();}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"MapCoins")){root.AddComponent<MapCoins>();}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"EstateLife")){estate=root.AddComponent<EstateLife>();estate.Bind(hall,line,post);}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"giftHomes=hall.Gifts")){giftHomes=hall.Gifts.Select(g=>g.localPosition).ToArray();}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"giftRotations=hall.G")){giftRotations=hall.Gifts.Select(g=>g.localRotation).ToArray();}
+                    yield return null;
+                    // Every Awake and OnEnable of the hall's behaviours (Unity's order), each its own step.
+                    yield return HallStaging.Activate(root);
+                    using(LoadTrace.Mark("build sign"))post.HangSign();
+                    hall.SetVisible(false); Physics.SyncTransforms();
         }
         internal void BuildEvent(StartRoom room)
         {
-            if(hall!=null)return;
-            PrepareVenue();if(hall==null)return;
+            if(hall!=null||staging)return;
+            LoadTrace.Phase("build");
+            var root=new GameObject("Starlight Cabaret");root.SetActive(false);root.transform.position=Origin;
+            staging=true;prepared=false;
+            // Staged only where this machine runs the generator (native view, single player, PUN host): a PUN guest is
+            // placed when the host says so, so it builds in one go as before.
+            if(SemiFunc.IsMasterClientOrSingleplayer())HallStaging.Begin(root.transform);
+            HallStaging.Run(BuildSteps(root,room),"hall",ex=>
+            {
+                if(!prepared){Clear();if(root)Destroy(root);failed=true;}
+                HallStaging.Cancel();staging=false;Logger.LogError(ex);
+            });
+            if(!HallStaging.Loading)staging=false;
+        }
+        IEnumerator BuildSteps(GameObject root,StartRoom room)
+        {
+            yield return PrepareVenue(root);
+            prepared=true;
+            if(hall==null||!room){staging=false;yield break;}
             // Keep the level's native truck, network services and item sockets. The
             // generator uses event SpawnPoints for player placement before play opens.
             foreach(var renderer in room.GetComponentsInChildren<Renderer>(true))renderer.forceRenderingOff=true;
@@ -159,12 +209,17 @@ namespace StarlightCabaret
                 spawn.transform.SetParent(hall.Root.transform,false);spawn.transform.localPosition=slot;
                 spawn.AddComponent<SpawnPoint>();
             }
-            Wardrobe=new ChristmasWardrobe(Config,Logger);
-            Foley=new EventFoley(hall);
-            CabaretCartography.Install(hall,room);
+            yield return null;
+            using(LoadTrace.Mark("build Wardrobe"))Wardrobe=new ChristmasWardrobe(Config,Logger);
+            yield return null;
+            using(LoadTrace.Mark("build Foley"))Foley=new EventFoley(hall);
+            yield return null;
+            using(LoadTrace.Mark("build Cartography"))CabaretCartography.Install(hall,room);
             hall.SetVisible(true);inside=true;lastFestival=-1;
             arrivalHintUntil=Time.unscaledTime+10f;
             Physics.SyncTransforms();
+            LoadTrace.Phase("built");
+            staging=false;
         }
         void Recover()
         {
@@ -325,7 +380,7 @@ namespace StarlightCabaret
         /// towards the backrest's clearance, facing the way the seat faces, and the height of what one sits on.
         internal bool SeatPose(int seat,out Vector3 at,out Quaternion facing,out float surface){at=default;facing=default;surface=0;return hall!=null&&hall.SeatPose(seat,out at,out facing,out surface);}
         internal bool NativeRiderCenter(int actor,out Vector3 center){return Places.NightCenter(actor,out center) || train!=null&&train.NativeRiderCenter(actor,out center);}
-        void FixedUpdate(){train?.FixedStep();if(inside)Places.CarrySpecial();}
+        void FixedUpdate(){if(HallStaging.Holding)return;train?.FixedStep();if(inside)Places.CarrySpecial();}
         void Tick()
         {
             if (!inside) return;
@@ -334,6 +389,7 @@ namespace StarlightCabaret
         }
         void Update()
         {
+            if(HallStaging.Holding)return;
             MapAudio.RoutePending();
             hint="";var pc=PlayerController.instance;
             if(inside)
@@ -480,7 +536,7 @@ namespace StarlightCabaret
         // The prompt is shown where the game itself says what one is looking at, in its own type (ItemInfoUI): asked
         // for every frame, as the game asks, and gone a moment after. The plain box below is for when that is not there.
         bool promptShown;TMPro.TextMeshProUGUI promptType;string promptFrom,promptSet;
-        void LateUpdate(){Tick();ShowPrompt();}
+        void LateUpdate(){if(HallStaging.Holding)return;Tick();ShowPrompt();}
         void ShowPrompt()
         {
             // What a passenger can do along the line (2.25): said beside whatever else is said.
@@ -511,6 +567,7 @@ namespace StarlightCabaret
         }
         void OnGUI()
         {
+            if(HallStaging.Holding)return;
             if(inside)post?.Draw(journal.Value);
             if(hint.Length==0||promptShown)return;
             float width=Mathf.Min(590,Screen.width-24);

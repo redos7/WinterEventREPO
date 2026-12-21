@@ -7,6 +7,7 @@ namespace StarlightCabaret
     // gets the original bytes, whichever way this build carries them.
     internal static class Packed
     {
+        internal static int MainThread = -1;
         internal static bool Has(string resource)
         {
             var assembly = typeof(Packed).Assembly;
@@ -20,10 +21,12 @@ namespace StarlightCabaret
             if (plain != null) return plain;
             using var packed = assembly.GetManifestResourceStream(resource + ".gz");
             if (packed == null) return null;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             using var unpack = new GZipStream(packed, CompressionMode.Decompress);
             var whole = new MemoryStream();
             unpack.CopyTo(whole);
             whole.Position = 0;
+            LoadTrace.Note("unzip " + resource + " " + watch.ElapsedMilliseconds + " ms" + (System.Threading.Thread.CurrentThread.ManagedThreadId == MainThread ? " (main)" : ""));
             return whole;
         }
     }

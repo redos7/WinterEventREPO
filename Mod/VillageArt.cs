@@ -12,43 +12,42 @@ namespace StarlightCabaret
         // objects more texture space than buildings and landscapes.
         readonly Dictionary<string,(Mesh mesh,Material paint)> packedPieces = new();
 
-        void LoadPlaceArt(string resource)
+        // (2.34.19) The art packs are unzipped and read on a worker thread (pure data: positions, uvs, the gates cut out
+        // of the soup, the sky's lens); the textures and meshes are then made one a step (HallStaging).
+        sealed class ArtPiece
         {
-            var shader=Shader.Find("Unlit/Texture");
-            bool unlit=shader && shader.isSupported;
-            if (!unlit) shader=WardrobeModels.LitShader();
-            var prefix=resource=="songbird"?"Songbird":"Winter Places";
+            internal string Name; internal int Size; internal Vector3[] P; internal Vector2[] Uv; internal int[] Indices;
+            internal Vector3[] GateP; internal Vector2[] GateUv; internal List<int> GateTriangles;
+            internal Vector3[] LensP; internal int[] LensIndices;
+        }
+        sealed class ArtSheet { internal byte[] Image; internal readonly List<ArtPiece> Pieces = new List<ArtPiece>(); }
+        static readonly Dictionary<string, System.Threading.Tasks.Task<List<ArtSheet>>> artAhead = new Dictionary<string, System.Threading.Tasks.Task<List<ArtSheet>>>();
+        static System.Threading.Tasks.Task<List<ArtSheet>> PlaceArtAhead(string resource)
+        {
+            lock (artAhead)
+            {
+                if (!artAhead.TryGetValue(resource, out var task)) artAhead[resource] = task = System.Threading.Tasks.Task.Run(() => ReadPlaceArt(resource));
+                return task;
+            }
+        }
+        static List<ArtSheet> ReadPlaceArt(string resource)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var sheets = new List<ArtSheet>();
             using var packed=typeof(Places).Assembly.GetManifestResourceStream("Places."+resource);
             using var stream=new GZipStream(packed,CompressionMode.Decompress);
             using var file=new BinaryReader(new BufferedStream(stream,65536));
-            int sheets=file.ReadInt32();
-            for (int page=0; page<sheets; page++)
+            int pages=file.ReadInt32();
+            for (int page=0; page<pages; page++)
             {
-                var label=resource+" atlas "+page;
-                var tex=new Texture2D(2,2,TextureFormat.RGB24,false) {
-                    name=label, wrapMode=TextureWrapMode.Clamp, filterMode=FilterMode.Bilinear, ignoreMipmapLimit=true };
-                owned.Add(tex);
-                if (!ImageConversion.LoadImage(tex,file.ReadBytes(file.ReadInt32()),true)) throw new InvalidDataException(label);
-                var paint=new Material(shader){name=label};
-                owned.Add(paint);
-                paint.mainTexture=tex;
-                if (!unlit)
-                {
-                    paint.color=Color.black;
-                    paint.SetColor("_EmissionColor",Color.white);
-                    paint.SetTexture("_EmissionMap",tex);
-                    paint.EnableKeyword("_EMISSION");
-                    if (paint.HasProperty("_Glossiness")) paint.SetFloat("_Glossiness",0);
-                }
+                var sheet=new ArtSheet { Image=file.ReadBytes(file.ReadInt32()) };
+                sheets.Add(sheet);
                 int count=file.ReadInt32();
                 for(int j=0;j<count;j++)
                 {
-                    string name=file.ReadString();
-                    int size=file.ReadInt32();
-                    var mesh=new Mesh { name=prefix+" "+name, indexFormat=size>65535?IndexFormat.UInt32:IndexFormat.UInt16 };
-                    owned.Add(mesh);
-                    bool swimming = name=="whale";
-                    if (swimming) mesh.MarkDynamic();
+                    var piece=new ArtPiece { Name=file.ReadString() };
+                    string name=piece.Name;
+                    int size=piece.Size=file.ReadInt32();
                     var p=new Vector3[size]; var uv=new Vector2[size];var indices=new int[size];
                     for(int i=0;i<size;i++)
                     {
@@ -71,8 +70,6 @@ namespace StarlightCabaret
                             var list=cut ? moving : rest;
                             list.Add(i); list.Add(i+1); list.Add(i+2);
                         }
-                        var extra=new Mesh { name=name+" clockwork", indexFormat=mesh.indexFormat };
-                        owned.Add(extra);
                         var points=new Vector3[moving.Count];
                         var coords=new Vector2[moving.Count];
                         for(int i=0;i<moving.Count;i++)
@@ -81,21 +78,14 @@ namespace StarlightCabaret
                             coords[i]=uv[moving[i]];
                             moving[i]=i;
                         }
-                        extra.vertices=points; extra.uv=coords; extra.SetTriangles(moving,0);
-                        if (!unlit) extra.RecalculateNormals();
-                        extra.UploadMeshData(true);
-                        packedPieces.Add(name+"Gate",(extra,paint));
+                        piece.GateP=points; piece.GateUv=coords; piece.GateTriangles=moving;
                         indices=rest.ToArray();
                     }
                     if (name=="abyssSky")
                     {
                         // Keep the original vault within the old clock lens's
                         // 52 m far plane. Only the walkable cavern needs extra depth.
-                        var lens=new Mesh { name="Clock sky", vertices=p, uv=uv, triangles=indices };
-                        owned.Add(lens);
-                        if (!unlit) lens.RecalculateNormals();
-                        lens.UploadMeshData(true);
-                        packedPieces.Add("clockSky",(lens,paint));
+                        piece.LensP=(Vector3[])p.Clone(); piece.LensIndices=indices;
 
                         // moon_abyss.vault shares the 29 m perimeter between
                         // its ceiling, wall and base. Leave the 1.406 m opening
@@ -104,10 +94,74 @@ namespace StarlightCabaret
                             if (p[i].z>0 && p[i].x*p[i].x+p[i].z*p[i].z>28*28)
                                 p[i].z*=4;
                     }
-                    mesh.vertices=p;mesh.uv=uv;mesh.triangles=indices;
+                    piece.P=p; piece.Uv=uv; piece.Indices=indices;
+                    sheet.Pieces.Add(piece);
+                }
+            }
+            LoadTrace.Note("art " + resource + " read " + watch.ElapsedMilliseconds + " ms");
+            return sheets;
+        }
+
+        System.Collections.IEnumerator LoadPlaceArt(string resource)
+        {
+            var shader=Shader.Find("Unlit/Texture");
+            bool unlit=shader && shader.isSupported;
+            if (!unlit) shader=WardrobeModels.LitShader();
+            var prefix=resource=="songbird"?"Songbird":"Winter Places";
+            var reading=PlaceArtAhead(resource);
+            yield return reading;
+            lock (artAhead) artAhead.Remove(resource);
+            var sheets=reading.Result;
+            for (int page=0; page<sheets.Count; page++)
+            {
+                var sheet=sheets[page];
+                var label=resource+" atlas "+page;
+                var tex=new Texture2D(2,2,TextureFormat.RGB24,false) {
+                    name=label, wrapMode=TextureWrapMode.Clamp, filterMode=FilterMode.Bilinear, ignoreMipmapLimit=true };
+                owned.Add(tex);
+                if (!ImageConversion.LoadImage(tex,sheet.Image,true)) throw new InvalidDataException(label);
+                sheet.Image=null;
+                var paint=new Material(shader){name=label};
+                owned.Add(paint);
+                paint.mainTexture=tex;
+                if (!unlit)
+                {
+                    paint.color=Color.black;
+                    paint.SetColor("_EmissionColor",Color.white);
+                    paint.SetTexture("_EmissionMap",tex);
+                    paint.EnableKeyword("_EMISSION");
+                    if (paint.HasProperty("_Glossiness")) paint.SetFloat("_Glossiness",0);
+                }
+                yield return null;
+                foreach (var piece in sheet.Pieces)
+                {
+                    string name=piece.Name; int size=piece.Size;
+                    var mesh=new Mesh { name=prefix+" "+name, indexFormat=size>65535?IndexFormat.UInt32:IndexFormat.UInt16 };
+                    owned.Add(mesh);
+                    bool swimming = name=="whale";
+                    if (swimming) mesh.MarkDynamic();
+                    if (piece.GateP!=null)
+                    {
+                        var extra=new Mesh { name=name+" clockwork", indexFormat=mesh.indexFormat };
+                        owned.Add(extra);
+                        extra.vertices=piece.GateP; extra.uv=piece.GateUv; extra.SetTriangles(piece.GateTriangles,0);
+                        if (!unlit) extra.RecalculateNormals();
+                        extra.UploadMeshData(true);
+                        packedPieces.Add(name+"Gate",(extra,paint));
+                    }
+                    if (piece.LensP!=null)
+                    {
+                        var lens=new Mesh { name="Clock sky", vertices=piece.LensP, uv=piece.Uv, triangles=piece.LensIndices };
+                        owned.Add(lens);
+                        if (!unlit) lens.RecalculateNormals();
+                        lens.UploadMeshData(true);
+                        packedPieces.Add("clockSky",(lens,paint));
+                    }
+                    mesh.vertices=piece.P;mesh.uv=piece.Uv;mesh.triangles=piece.Indices;
                     if (!unlit) mesh.RecalculateNormals();
                     if (!swimming) mesh.UploadMeshData(true);
                     packedPieces.Add(name,(mesh,paint));
+                    yield return null;
                 }
             }
             Debug.Log("[Starlight Cabaret] "+resource+" loaded, "+packedPieces.Count+" total meshes, "+shader.name);

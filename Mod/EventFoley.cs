@@ -16,6 +16,7 @@ namespace StarlightCabaret
         public EventFoley(VenueModel hall)
         {
             var assembly=typeof(EventFoley).Assembly;
+            var clipWatch=System.Diagnostics.Stopwatch.StartNew();
             foreach(var name in assembly.GetManifestResourceNames().Where(n=>n.StartsWith("CabaretAudio.")))
             {
                 var key=Path.GetFileNameWithoutExtension(name.Substring("CabaretAudio.".Length));
@@ -27,7 +28,8 @@ namespace StarlightCabaret
                 var clip=ReadPcm(reader,key);
                 owned.Add(clip);clips.Add(key,clip);
             }
-            CabaretGround.Install(hall);
+            LoadTrace.Note("foley clips "+clips.Count+" in "+clipWatch.ElapsedMilliseconds+" ms");
+            using(LoadTrace.Mark("foley ground"))CabaretGround.Install(hall);
             chimes=hall.Root.AddMapSound();
             chimes.playOnAwake=false;chimes.spatialBlend=0;
             var visuals=hall.Root.GetComponent<TrainVisuals>();
@@ -135,6 +137,17 @@ namespace StarlightCabaret
         }
         internal static AudioClip ReadPcm(BinaryReader r,string label)
         {
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            bool early=TakePcm(label,r.BaseStream.Length,out var pcm);
+            if(!early)pcm=ParsePcm(r,label);
+            var clip=AudioClip.Create(label,pcm.samples.Length,1,pcm.rate,false);
+            clip.SetData(pcm.samples,0);
+            if(LoadTrace.Running&&watch.ElapsedMilliseconds>=20)LoadTrace.Note("pcm "+label+(early?" (ready)":"")+" "+watch.ElapsedMilliseconds+" ms");
+            return clip;
+        }
+        /// The samples of a 16-bit mono WAV, gain applied: no Unity call, so it may run on a worker thread.
+        static (int rate,float[] samples) ParsePcm(BinaryReader r,string label)
+        {
             string Four()=>Encoding.ASCII.GetString(r.ReadBytes(4));
             if(Four()!="RIFF")throw new InvalidDataException(label);
             r.ReadUInt32();if(Four()!="WAVE")throw new InvalidDataException(label);
@@ -155,13 +168,52 @@ namespace StarlightCabaret
                     if(samples.Length==0 || size%2!=0)throw new InvalidDataException(label);
                     float gain=EffectLevels.ClipGain(label);
                     for(int i=0;i<samples.Length;i++)samples[i]=r.ReadInt16()*(gain/32768f);
-                    var clip=AudioClip.Create(label,samples.Length,1,rate,false);
-                    clip.SetData(samples,0);return clip;
+                    return (rate,samples);
                 }
                 r.BaseStream.Position=next;
             }
             throw new InvalidDataException(label);
         }
+        // (2.34.19) The recordings are decoded ahead on a worker thread from the join's click on (by name and length:
+        // a clip read under the same name from a stream of the same length takes the decoded samples).
+        static readonly Dictionary<string,(long length,System.Threading.Tasks.Task<(int,float[])> task)> pcmAhead=new Dictionary<string,(long,System.Threading.Tasks.Task<(int,float[])>)>();
+        internal static void PrefetchAudio()
+        {
+            var assembly=typeof(EventFoley).Assembly;
+            var names=assembly.GetManifestResourceNames().Where(n=>n.StartsWith("CabaretAudio.",StringComparison.Ordinal)&&n.EndsWith(".wav",StringComparison.Ordinal)).ToArray();
+            var queue=new List<(string label,System.Threading.Tasks.TaskCompletionSource<(int,float[])> done,string resource)>();
+            lock(pcmAhead)foreach(var name in names)
+            {
+                var label=name.Substring("CabaretAudio.".Length,name.Length-"CabaretAudio.".Length-4);
+                if(pcmAhead.ContainsKey(label))continue;
+                long length;using(var s=assembly.GetManifestResourceStream(name))length=s.Length;
+                var done=new System.Threading.Tasks.TaskCompletionSource<(int,float[])>();
+                pcmAhead[label]=(length,done.Task);queue.Add((label,done,name));
+            }
+            if(queue.Count==0)return;
+            System.Threading.Tasks.Task.Run(()=>
+            {
+                foreach(var (label,done,resource) in queue)
+                {
+                    lock(pcmAhead)if(!pcmAhead.ContainsKey(label)){done.TrySetCanceled();continue;}
+                    try{using var s=assembly.GetManifestResourceStream(resource);using var r=new BinaryReader(s,Encoding.UTF8);done.TrySetResult(ParsePcm(r,label));}
+                    catch(Exception ex){done.TrySetException(ex);}
+                }
+            });
+        }
+        static bool TakePcm(string label,long length,out (int rate,float[] samples) pcm)
+        {
+            pcm=default;System.Threading.Tasks.Task<(int,float[])> task;
+            lock(pcmAhead)
+            {
+                if(!pcmAhead.TryGetValue(label,out var entry)||entry.length!=length)return false;
+                pcmAhead.Remove(label);task=entry.task;
+            }
+            // Not decoded yet: decoding here is no slower than waiting.
+            if(!task.IsCompleted||task.Status!=System.Threading.Tasks.TaskStatus.RanToCompletion)return false;
+            pcm=task.Result;return true;
+        }
+        internal static void ForgetAudio(){lock(pcmAhead)pcmAhead.Clear();}
         public MaterialPreset Footstep(Materials.Type kind)
         {
             if(presets.TryGetValue(kind,out var cached))return cached;

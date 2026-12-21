@@ -127,9 +127,9 @@ namespace StarlightCabaret
         readonly List<Renderer> branches = new List<Renderer>();
         readonly List<(Renderer piece, int layer, bool off, ShadowCastingMode shadows)> changedPieces = new();
 
-        void BuildDoor()
+        System.Collections.IEnumerator BuildDoor()
         {
-            LoadPlaceArt("moondoor");
+            yield return LoadPlaceArt("moondoor");
             doorFrame = new GameObject("Moon door").transform;
             doorFrame.SetParent(transform, false);
             doorFrame.localPosition = MoonDoor.Local;

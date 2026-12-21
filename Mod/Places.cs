@@ -97,16 +97,17 @@ namespace StarlightCabaret
         void Awake() { instance = this; }
         void Start()
         {
-            try { Build(); Built++; }
-            catch (Exception e) { Error = e.GetType().Name + ": " + e.Message; Debug.LogWarning("[Starlight Cabaret] Places: " + Error); }
+            // (2.34.19) Behind the loading screen the build is spread over frames (HallStaging); otherwise it runs here.
+            HallStaging.Run(BuildSteps(), "places", e => { Error = e.GetType().Name + ": " + e.Message; Debug.LogWarning("[Starlight Cabaret] Places: " + Error); });
             SnowBurst.Struck += Struck;
         }
+        System.Collections.IEnumerator BuildSteps() { yield return Build(); Built++; }
         void OnDestroy() { UnbindDoor(); UnbindFlight(); SnowBurst.Struck -= Struck; if (instance == this) instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (readingPanel) Destroy(readingPanel); }
 
         Material Paint(string name) => palette.TryGetValue(name, out var m) ? m : palette.TryGetValue("Oak", out m) ? m : null;
         static Vector3 V(JToken t) => new Vector3((float)t[0], (float)t[1], (float)t[2]);
 
-        void Build()
+        System.Collections.IEnumerator Build()
         {
             foreach (var renderer in GetComponentsInChildren<MeshRenderer>(true)) foreach (var m in renderer.sharedMaterials) if (m && !palette.ContainsKey(m.name)) palette[m.name] = m;
             if (estate != null) foreach (var m in estate.Paints) if (m && !palette.ContainsKey(m.name)) palette[m.name] = m;
@@ -120,10 +121,12 @@ namespace StarlightCabaret
             }
             font = Resources.FindObjectsOfTypeAll<TMPro.TextMeshProUGUI>().Select(t => t.font).FirstOrDefault(f => f);
             var meshes = ((JArray)doc["meshes"]).ToDictionary(m => (string)m["name"], m => (JObject)m);
-            LoadPlaceArt("songbird");
-            LoadPlaceArt("winterplaces");
-            BuildDoor();
-            foreach (JObject place in doc["places"]) sites.Add(Make(place, meshes));
+            PlaceArtAhead("songbird"); PlaceArtAhead("winterplaces"); PlaceArtAhead("moondoor");
+            yield return null;
+            yield return LoadPlaceArt("songbird");
+            yield return LoadPlaceArt("winterplaces");
+            yield return BuildDoor();
+            foreach (JObject place in doc["places"]) { sites.Add(Make(place, meshes)); yield return null; }
             if (mail!=null && special!=null)
             {
                 var site=doc["places"].First(place=>place["owl"]!=null);
