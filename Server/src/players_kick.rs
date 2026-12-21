@@ -45,6 +45,8 @@ impl Room {
         p.input = None;
         self.kicked.retain(|_, t| *t > self.tick);
         self.kicked.insert(kick_key(&name), until);
+        // (2.34.29) Shown the door, the pass to the stage goes too.
+        self.stage_pass_drop(&name);
         Ok(())
     }
     /// A kicked name coming back inside the block: `removed_recently:<minutes left>`.

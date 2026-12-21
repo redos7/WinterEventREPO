@@ -1716,6 +1716,10 @@
    "ru": " · полоска — цвет команды · нажмите имя, чтобы выбрать",
    "en": " · stripe = team colour · press a name to select"
   },
+  "deskpeople.74845d7f": {
+   "ru": "Пускать на сцену",
+   "en": "Allowed on stage"
+  },
   "deskpeople.78b4dd81": {
    "ru": "Без команды",
    "en": "No team"
@@ -3508,6 +3512,10 @@
    "ru": "Закрыть сцену",
    "en": "Close stage"
   },
+  "hosthall.3d0f1cdf": {
+   "ru": "Ведущий пустил вас на сцену",
+   "en": "The host has let you onto the stage"
+  },
   "hosthall.45ecf847": {
    "ru": "Голоса в зале снова как обычно",
    "en": "Voices in the hall are back to normal"
@@ -3532,13 +3540,33 @@
    "ru": "Открыть сцену",
    "en": "Open stage"
   },
+  "hosthall.79f9204f": {
+   "ru": "Ведущий забрал ваш пропуск — вас проводили в зал",
+   "en": "The host took back your stage pass — you were shown back into the hall"
+  },
+  "hosthall.89dab9d6": {
+   "ru": "Ведущий забрал ваш пропуск на сцену",
+   "en": "The host has taken back your stage pass"
+  },
   "hosthall.91acce23": {
    "ru": "Открыта — заходят все",
    "en": "Open — anyone may go up"
   },
+  "hosthall.9aac3145": {
+   "ru": "пропуск:",
+   "en": "pass:"
+  },
   "hosthall.b858f739": {
    "ru": "Сцена закрыта ведущим",
    "en": "The stage is closed by the host"
+  },
+  "hosthall.bd792dde": {
+   "ru": "Закрыта — ведущий, диджей и",
+   "en": "Closed — host, DJ and"
+  },
+  "hosthall.c0be11ef": {
+   "ru": "пропуск: никому · выберите гостя",
+   "en": "stage pass: nobody · pick a guest"
   },
   "hosthall.c3c1ba06": {
    "ru": "ЗАЛ",
@@ -3563,6 +3591,10 @@
   "hosthall.f40519a2": {
    "ru": "СЦЕНА ОТКРЫТА",
    "en": "STAGE OPEN"
+  },
+  "hosthall.f73bbc45": {
+   "ru": "по пропуску:",
+   "en": "pass holders:"
   },
   "hosthall.f7bef473": {
    "ru": "Ведущий сделал зал тише: голоса {0}%",

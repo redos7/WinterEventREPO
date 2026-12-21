@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.29
+
+- Stage pass: on the host desk «People» tab, pick a guest and press "Allowed on stage". While the stage is closed, the host, the DJ and guests with a pass may go up; everyone else still stops at the rope. The «Stage» line of the HALL plate lists who has a pass, and × takes it back. A guest whose pass is taken back while on the closed stage is walked down into the hall with a notice; the guest is told when a pass is given or taken. A pass survives the guest reconnecting during the evening and is cleared by an evening reset (it is not saved, like the lock). The karaoke singer called up by the host still goes on stage without one. Older mod versions show no pass controls; a guest on an older version who has a pass is held at the rope by their own game until they update.
+- Пропуск на сцену: на пульте ведущего во вкладке «Люди» выберите гостя и нажмите «Пускать на сцену». На закрытую сцену заходят ведущий, диджей и гости с пропуском, остальные по-прежнему останавливаются у каната. В строке «Сцена» плашки «ЗАЛ» видно, у кого пропуск, × его забирает. Если забрать пропуск у гостя, стоящего на закрытой сцене, его проводят в зал с подсказкой; гостю говорят, когда пропуск дали или забрали. Пропуск сохраняется, если гость переподключился в течение вечера, и снимается сбросом вечера (не сохраняется, как и закрытие сцены). Певца караоке, которого вызвал ведущий, по-прежнему пускают без пропуска. В старых версиях мода кнопок пропуска нет; гостя со старой версией и с пропуском его же игра держит у каната, пока он не обновится.
+
 ## 2.34.28
 
 - Sparklers for everyone: a whole room can hold lit sparklers at once (checked with 32 guests). Each guest still has one lit at a time; the next lights as soon as theirs burns out or is put out (key 7), with no extra wait, and it never holds back poppers or confetti. Once the stall's few sparklers on the counter are gone it sells more straight into the bag at the same price, without end; light one at a fire, a candle or a friend's burning sparkler. Past twelve burning at once each throws fewer sparks so the frame rate holds.

@@ -11,6 +11,10 @@ hosts the server you want to join, or you host your own.
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
+## Stage pass in 2.34.29
+
+The host can let individual guests onto a closed stage: on the host desk «People» tab, pick a guest and press "Allowed on stage". While the stage is closed, the host, the DJ and guests with a pass may go up; everyone else still stops at the rope. The "Stage" line of the HALL plate lists who has a pass, and × takes it back. A guest whose pass is taken back while on the closed stage is walked down into the hall. A pass survives the guest reconnecting and is cleared by an evening reset. The karaoke singer the host calls up still goes on stage without one. Hosts need this version for the buttons; guests given a pass need it too, because an older version holds them at the rope.
+
 ## Sparklers for everyone in 2.34.28
 
 A whole room can hold lit sparklers at once. Each guest has one lit at a time; the next lights as soon as theirs burns out or is put out (key 7). When the counter runs out, the stall sells more into the bag at the same price, without end; light them at a fire, a candle or a friend's sparkler. Update both the client and native server.

@@ -371,3 +371,146 @@ fn an_old_client_that_sends_only_its_latest_input_is_kept_out_and_props_still_la
     let p = h.r.physics.bodies[body].translation() - Vector::from_array(h.r.map.origin);
     assert!(on_stage([p.x, p.z]) && p.y < 1.2, "the prop came to rest on the stage: {p:?}");
 }
+
+// ---- (2.34.29) stage passes
+fn pass(h: &mut Hall, by: i32, cmd: Value) -> Result<()> {
+    let mut c = json!({"do": "stage_pass"});
+    c.as_object_mut().unwrap().extend(cmd.as_object().unwrap().clone());
+    h.r.quest_command(by, serde_json::from_value(c).unwrap())
+}
+/// Walks `actor` at the stage from where they stand for two seconds; whether they got on.
+fn walks_up(h: &mut Hall, actor: i32) -> bool {
+    let fwd = towards_stage(h, actor);
+    let mut up = false;
+    for _ in 0..crate::ticks(2.) {
+        h.tick(&[(actor, fwd, false, false)]);
+        up |= h.on_stage(actor);
+    }
+    up
+}
+
+#[test]
+fn only_the_host_gives_a_stage_pass_and_only_to_somebody_who_needs_one() {
+    let mut h = Hall::new();
+    h.join(2, StageRole::Guest);
+    h.join(3, StageRole::Dj);
+    h.join(4, StageRole::Operator);
+    for by in [2, 3, 4] {
+        assert_eq!(pass(&mut h, by, json!({"actor": 2, "on": true})).unwrap_err().to_string(), "host_required", "by {by}");
+    }
+    assert_eq!(pass(&mut h, 1, json!({"actor": 3, "on": true})).unwrap_err().to_string(), "already_allowed", "the DJ has the stage");
+    assert_eq!(pass(&mut h, 1, json!({"actor": 1, "on": true})).unwrap_err().to_string(), "already_allowed");
+    assert_eq!(pass(&mut h, 1, json!({"actor": 99, "on": true})).unwrap_err().to_string(), "not_joined");
+    assert_eq!(pass(&mut h, 1, json!({"on": true})).unwrap_err().to_string(), "invalid_target");
+    assert_eq!(pass(&mut h, 1, json!({"name": "p2", "on": true})).unwrap_err().to_string(), "invalid_target", "a name only takes back");
+    assert!(serde_json::from_value::<QuestCommand>(json!({"do":"stage_pass","actor":2,"on":true,"x":1})).is_err(), "unknown keys refused");
+    assert!(serde_json::from_value::<QuestCommand>(json!({"do":"stage_pass","actor":"2","on":true})).is_err(), "a typed actor");
+    let rev = h.r.revision;
+    pass(&mut h, 1, json!({"actor": 2, "on": true})).unwrap();
+    pass(&mut h, 1, json!({"actor": 4, "on": true})).unwrap();
+    pass(&mut h, 1, json!({"actor": 2, "on": true})).unwrap();
+    assert_eq!(h.r.host_hall.passes, vec!["p2".to_string(), "p4".to_string()], "once each, in order");
+    assert_eq!(h.r.revision, rev + 2);
+    let s = h.r.snapshot();
+    assert_eq!(s["host_hall"]["stage_passes"], json!([{"name": "p2", "actor": 2}, {"name": "p4", "actor": 4}]));
+    // Works with the stage open too; taking back by name.
+    assert!(!h.r.host_hall.locked);
+    pass(&mut h, 1, json!({"name": "p4", "on": false})).unwrap();
+    pass(&mut h, 1, json!({"name": "nobody", "on": false})).unwrap();
+    assert_eq!(h.r.host_hall.passes, vec!["p2".to_string()]);
+    // A cap.
+    for a in 10..(10 + STAGE_PASSES_MAX as i32) {
+        h.join(a, StageRole::Guest);
+        let r = pass(&mut h, 1, json!({"actor": a, "on": true}));
+        if a < 10 + STAGE_PASSES_MAX as i32 - 1 { r.unwrap() } else { assert_eq!(r.unwrap_err().to_string(), "too_many_passes") }
+    }
+}
+
+#[test]
+fn a_passed_guest_walks_onto_a_locked_stage_another_is_stopped_and_a_pass_taken_back_sets_one_down() {
+    let mut h = Hall::new();
+    h.join(2, StageRole::Guest); // A
+    h.join(3, StageRole::Guest); // B
+    h.put(1, -6., 0.9, -5.);
+    h.put(2, -1.0, 0.9, 1.8);
+    h.put(3, 1.0, 0.9, 1.8);
+    h.settle();
+    h.lock(true);
+    pass(&mut h, 1, json!({"actor": 2, "on": true})).unwrap();
+    assert!(walks_up(&mut h, 2), "A with a pass goes up: {:?}", h.at(2));
+    assert!(!walks_up(&mut h, 3), "B without one is stopped: {:?}", h.at(3));
+    // A stays up there.
+    h.settle();
+    assert!(h.on_stage(2));
+    let warp = h.r.players[&2].warp;
+    pass(&mut h, 1, json!({"actor": 2, "on": false})).unwrap();
+    assert!(!h.on_stage(2), "taken back: set down at once: {:?}", h.at(2));
+    assert_ne!(h.r.players[&2].warp, warp, "a warp, so the game says why");
+    let a = h.at(2);
+    assert!(a.z < 2.97 && a.z > -7., "in the hall, in front: {a:?}");
+    h.settle();
+    assert!(!walks_up(&mut h, 2), "and kept out again");
+    // On an open stage a pass taken back moves nobody.
+    pass(&mut h, 1, json!({"actor": 3, "on": true})).unwrap();
+    assert!(walks_up(&mut h, 3));
+    h.lock(false);
+    h.settle();
+    pass(&mut h, 1, json!({"actor": 3, "on": false})).unwrap();
+    h.settle();
+    assert!(h.on_stage(3), "open stage: stays");
+    // Locking with B up there now sets B down.
+    h.lock(true);
+    assert!(!h.on_stage(3));
+}
+
+#[test]
+fn a_stage_pass_outlives_a_dropped_connection_not_a_reset_a_kick_or_a_restart() {
+    let mut h = Hall::new();
+    h.join(2, StageRole::Guest);
+    h.join(3, StageRole::Guest);
+    h.lock(true);
+    pass(&mut h, 1, json!({"actor": 2, "on": true})).unwrap();
+    pass(&mut h, 1, json!({"actor": 3, "on": true})).unwrap();
+    // A drops out: the pass stays with the name; the list says nobody is in under it.
+    h.r.leave(2).unwrap();
+    assert_eq!(h.r.snapshot()["host_hall"]["stage_passes"][0], json!({"name": "p2", "actor": null}));
+    // Back under another actor number: still passed, and walks up.
+    h.r.join(7, "p2".into()).unwrap();
+    assert_eq!(h.r.snapshot()["host_hall"]["stage_passes"][0], json!({"name": "p2", "actor": 7}));
+    h.put(7, 0., 0.9, 1.8);
+    h.put(3, 2.5, 0.9, -3.);
+    h.put(1, -6., 0.9, -5.);
+    h.settle();
+    assert!(walks_up(&mut h, 7), "the pass came back with the name");
+    // Not in the save (nor is the lock).
+    let saved = serde_json::to_value(h.r.saved()).unwrap();
+    assert!(!saved.to_string().contains("stage_pass") && !saved.to_string().contains("passes"));
+    let back = Room::restore(serde_json::from_value(saved).unwrap(), h.r.map.clone(), 2).unwrap();
+    assert!(back.host_hall.passes.is_empty());
+    // A kick takes it.
+    h.r.quest_command(1, serde_json::from_value(json!({"do":"remove","actor":3})).unwrap()).unwrap();
+    assert_eq!(h.r.host_hall.passes, vec!["p2".to_string()]);
+    // The evening's reset takes the rest (the lock stays) and sets the passed one down.
+    assert!(h.on_stage(7));
+    h.r.quest_command(1, serde_json::from_value(json!({"do":"reset"})).unwrap()).unwrap();
+    assert!(h.r.host_hall.passes.is_empty() && h.r.host_hall.locked);
+    assert!(!h.on_stage(7), "after the reset off the locked stage: {:?}", h.at(7));
+}
+
+#[test]
+fn a_host_demoted_with_a_pass_stays_up_and_an_old_snapshot_reader_sees_the_same_keys() {
+    let mut h = Hall::new();
+    h.join(2, StageRole::Guest);
+    h.put(2, 1.0, 1.4, 5.5);
+    h.settle();
+    pass(&mut h, 1, json!({"actor": 2, "on": true})).unwrap();
+    h.r.set_role(2, StageRole::Dj).unwrap();
+    h.lock(true);
+    h.r.set_role(2, StageRole::Guest).unwrap();
+    h.tick(&[]);
+    assert!(h.on_stage(2), "a pass given before still counts after the role goes");
+    let s = h.r.snapshot();
+    for key in ["hush", "host_hush", "stage_locked", "stage_roles"] {
+        assert!(s["host_hall"].get(key).is_some(), "{key}");
+    }
+}
