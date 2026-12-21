@@ -7,6 +7,10 @@ namespace StarlightCabaret
     {
         // These are ordinary world meshes. The open shaft, both branches
         // and the village share one origin with the walkable staircase.
+        StarRays rays;
+        GearTunnel tunnel;
+        Transform clockDoor, clockRail;
+        MeshRenderer tracery;
         readonly List<MeshRenderer> below = new();
         readonly Transform[] tideWheels = new Transform[5];
         Transform flyingBooks, undertow, windRose, fastTide, slowTide;
@@ -34,9 +38,12 @@ namespace StarlightCabaret
             }
 
             Part("abyss");
-            Part("abyssSky");
+            wellSky = new SkyField(this, Part("abyssSky"));
             Part("flights");
             Part("paradox");
+            clockDoor = Part("paradoxGate");
+            clockRail = Part("flightsGate");
+            tracery = Part("abyssGate").GetComponent<MeshRenderer>();
             Part("inversion", Vector3.down * AbyssDepth);
             flyingBooks = Part("abyssOrbit");
             undertow = Part("undertow");
@@ -44,11 +51,15 @@ namespace StarlightCabaret
             // Visitors pass right through the first three rotating gears.
             // The other two turn on edge either side of the clock gallery.
             for (int i = 0; i < 3; i++)
-                tideWheels[i] = Part("gear", new Vector3(4.5f, -25.52f, 6.12f + i * 2.49f));
+                tideWheels[i] = Part("gear", ClockGate(i));
             for (int i = 3; i < 5; i++)
                 tideWheels[i] = Part("gear", new Vector3(4.5f + (i == 3 ? -2.68f : 2.68f), -25.3f, 14.19f));
 
-            var face = new Vector3(4.5f, -25.17f, 17.10f);
+            rays = new StarRays(this, lip, tideWheels[0].GetComponent<MeshRenderer>().sharedMaterial);
+            passage = new ClockPassage(this, lip);
+            tunnel = new GearTunnel(this,lip);
+            orrery = new PocketOrrery(this, lip);
+            var face = ClockFace;
             windRose = new GameObject("Compass escapement").transform;
             windRose.SetParent(doorFrame, false);
             windRose.localPosition = lip + face;
@@ -60,19 +71,39 @@ namespace StarlightCabaret
             fastTide = Part("tideHand", face + Vector3.back * .219f);
         }
 
-        void DrawAbyss(float seconds)
+        void DrawAbyss(Camera camera, float seconds, Vector3 eye)
         {
             foreach (var piece in below) piece.forceRenderingOff = false;
             flyingBooks.localRotation = Quaternion.Euler(0, 13 * seconds, 0);
             undertow.localRotation = Quaternion.Euler(0, -18 * seconds, 0);
+            // Phase is a function of distance along the gallery. Walking in
+            // winds time backwards, retracing the path unwinds it continuously.
+            float lateral = Mathf.InverseLerp(5, 2.55f, Mathf.Abs(eye.x - 4.5f));
+            float vertical = Mathf.InverseLerp(6, 3, Mathf.Abs(eye.y + 25.3f));
+            float progress = Mathf.Clamp(eye.z - 5.7f, 0, 10.8f);
+            float clock = seconds - 1.65f * progress * Mathf.SmoothStep(0, 1, lateral * vertical);
+            passage.Draw(this, camera, eye, seconds, clock);
+            bool enabled = LibraryGravity.TunnelEnabled;
+            float open = enabled ? Mathf.SmoothStep(0,1,passage.Open) : 0;
+            var lip = new Vector3(0,ArchiveFloor,WellZ);
+            clockDoor.localPosition = lip + Vector3.up*(6*open);
+            clockRail.localPosition = lip - Vector3.up*(1.22f*open);
+            tracery.forceRenderingOff = enabled;
+            windRose.localPosition = clockDoor.localPosition + ClockFace;
+            slowTide.localPosition = windRose.localPosition - Vector3.forward*.103f;
+            fastTide.localPosition = windRose.localPosition - Vector3.forward*.219f;
+            tunnel.Draw(eye,seconds,enabled);
+            rays.Swim(seconds,eye);
             for (int i = 0; i < tideWheels.Length; i++)
             {
-                float spin = (i % 2 == 0 ? 9 : -13) * seconds + i * 5;
+                float spin = (i % 2 == 0 ? 9 : -13) * clock + i * 5;
                 tideWheels[i].localRotation = Quaternion.Euler(0, i < 3 ? 0 : 90, spin);
             }
-            windRose.localRotation = Quaternion.Euler(-90, 0, 0) * Quaternion.Euler(0, seconds * 5, 0);
-            slowTide.localRotation = Quaternion.Euler(0, 0, 70 - seconds * 6);
-            fastTide.localRotation = Quaternion.Euler(0, 0, 42 * seconds);
+            windRose.localRotation = Quaternion.Euler(-90, 0, 0) * Quaternion.Euler(0, clock * 5, 0);
+            slowTide.localRotation = Quaternion.Euler(0, 0, 70 - clock * 6);
+            fastTide.localRotation = Quaternion.Euler(0, 0, 42 * clock);
+            orrery.Draw(this, eye, seconds);
+            wellSky.Draw(eye, seconds, clock, passage, rays, orrery);
         }
     }
 }

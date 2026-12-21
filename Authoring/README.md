@@ -302,6 +302,24 @@ furniture of the sideways study turn together in `moon_paradox.py`.
 sees all the way down through real openings. `Mod/MoonAbyss.cs` moves
 the books, whirlpool and clockwork independently of the walkable geometry.
 
+### Through the clock
+
+At 27 m, pass all three chimes to lift the dial. Cross the lower junction
+and walk straight up the far bend. From the ceiling follow either fork
+back down. The blue arrows lead around another lap. Follow the gold arrows
+through the middle opening on the lower deck to return to the stairs.
+The two turquoise stretches slow a jump on opposite sides of the loop.
+
+Run `python3 Authoring/clock_tunnel.py` to rebuild
+`Server/data/clock_tunnel.json`. This file uses the stair box format with
+its origin at the well lip. The floor and ceiling are 10 m apart. Each
+half turn uses 48 plates around a 5 m radius. Keep the axes at y = −22 m,
+z = 93 m and z = 40 m in sync with both gravity implementations. The
+middle lane at the near axle stays level. The clock rail in the original
+stair bake stays in place on older hosts. Offline and on hosts advertising
+`clock_tunnel`, the new plates replace it. `Mod/GearTunnel.cs` uses these
+same plates for the deck, arrows and rails. Rebuild both binaries.
+
 ### Walking on the wall and ceiling
 
 On the 12 m side branch, follow the gold arrows at the south edge of

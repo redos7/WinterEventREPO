@@ -29,6 +29,7 @@
     <EmbeddedResource Include="Places/moondoor.bin" LogicalName="Places.moondoor" />
     <EmbeddedResource Include="Places/songbird.bin" LogicalName="Places.songbird" />
     <EmbeddedResource Include="Places/places.json" LogicalName="Places.json" />
+    <EmbeddedResource Include="LibrarySky/library-sky" LogicalName="CabaretShaders.librarySky" />
     <EmbeddedResource Include="FestiveShaders/starlight-festive-d3d11" LogicalName="CabaretShaders.festive" />
     <EmbeddedResource Include="LetteringShaders/starlight-lettering-d3d11" LogicalName="CabaretShaders.lettering" />
     <EmbeddedResource Include="SnowShaders/starlight-snow-d3d11" LogicalName="CabaretShaders.snow" />
@@ -37,6 +38,7 @@
     <EmbeddedResource Include="../Server/data/snow_roofs.json" LogicalName="SnowRoofs.json" />
     <EmbeddedResource Include="../Server/data/library.json" LogicalName="MoonDoor.furniture" />
     <EmbeddedResource Include="../Server/data/library_stairs.json" LogicalName="MoonDoor.stairs" />
+    <EmbeddedResource Include="../Server/data/clock_tunnel.json" LogicalName="MoonDoor.wheel" />
     <EmbeddedResource Include="LiquidShaders/starlight-liquid-d3d11" LogicalName="CabaretShaders.liquid" />
     <EmbeddedResource Include="FestiveSurfaces/*.png" LogicalName="FestiveSurfaces.%(Filename)%(Extension)" />
     <EmbeddedResource Include="FestiveFonts/*.ttf" LogicalName="FestiveFonts.%(Filename)%(Extension)" />

@@ -56,7 +56,7 @@ namespace StarlightCabaret
             float side = Mathf.Max(Mathf.Abs(p.y+9.75f), Mathf.Abs(p.z+5.75f));
             float clock = Mathf.Max(Mathf.Abs(p.y+25.5f), Mathf.Abs(p.x-4.5f));
             mix = mix.Toward(Sideways, Ease(5.7f,11.7f,p.x)*Ease(5.7f,3.6f,side));
-            mix = mix.Toward(Clock, Ease(5.7f,11.7f,p.z)*Ease(4.8f,2.4f,clock));
+            mix = mix.Toward(Clock, LibraryGravity.Wheel(p) ? 1 : Ease(5.7f,11.7f,p.z)*Ease(4.8f,2.4f,clock));
             float ring = Ease(5.8f,8.4f,Mathf.Max(Mathf.Abs(p.x),Mathf.Abs(p.z)));
             return mix.Toward(Village, Mathf.Max(Ease(-39,-43,p.y), ring*Ease(-33,-38,p.y)));
         }
@@ -66,6 +66,9 @@ namespace StarlightCabaret
         readonly AudioReverbZone zone;
         readonly List<Object> clips = new();
         readonly List<Emitter> emitters = new();
+        readonly AudioSource[] chimes = new AudioSource[3];
+        readonly AudioClip glass;
+        readonly AudioSource air, choir;
         Room current;
         float presence, elapsed;
 
@@ -84,8 +87,24 @@ namespace StarlightCabaret
             zone.roomLF = -250;
             zone.diffusion = 89;
 
+            air = Atmosphere("tide-air");
+            choir = Atmosphere("tide-glass");
             var brass = Tone("Tide clock",110,4.8f);
-            var glass = Tone("Star glass",659.255f,2.4f);
+            glass = Tone("Star glass",659.255f,2.4f);
+            for (int i=0; i<chimes.Length; i++)
+            {
+                var gate = new GameObject("Glass chime");
+                gate.transform.SetParent(room.transform,false);
+                gate.transform.localPosition = Lip + Places.ClockGate(i);
+                var voice = gate.AddMapSound();
+                voice.spatialBlend = 1;
+                voice.reverbZoneMix = 1;
+                voice.dopplerLevel = 0;
+                voice.minDistance = 2;
+                voice.maxDistance = 12;
+                voice.pitch = i==0 ? .5f : i==1 ? .75f : 1;
+                chimes[i] = voice;
+            }
             var tick = EventFoley.Effect("clock",clips);
             var paper = EventFoley.Effect("page",clips);
             Add(tick,new Vector3(2.74f,1.41f,7.1f),.056f,4.7f,1,1);
@@ -94,6 +113,10 @@ namespace StarlightCabaret
             Add(paper,Lip+new Vector3(14.9f,-10.2f,-7.5f),.08f,6.4f,11.2f,.8f);
             Add(glass,Lip+new Vector3(0,-12,0),.084f,9,13.7f,.667f);
             Add(brass,Lip+new Vector3(4.5f,-25.17f,16.47f),.185f,14,12,1);
+            Add(brass,Lip+new Vector3(4.5f,-22,40),.128f,18,8,1.5f);
+            Add(tick,Lip+new Vector3(2,-25,62),.066f,15,1.5f,.75f);
+            Add(tick,Lip+new Vector3(7,-19,81),.06f,15,1.2f,1.25f);
+            Add(brass,Lip+new Vector3(4.5f,-22,93),.153f,16,6,.75f);
             Add(glass,Lip+new Vector3(0,-41.7f,-17.85f),.096f,8,10.2f,1.333f);
             Add(brass,Lip+new Vector3(0,-41,11.6f),.127f,10,17.1f,1.5f);
         }
@@ -166,12 +189,65 @@ namespace StarlightCabaret
             emitters.Add(new Emitter { Sound=sound, At=at, Interval=repeat, RangeSquared=.56f*reach*reach });
         }
 
+        AudioSource Atmosphere(string stem)
+        {
+            var source = room.AddMapSound();
+            source.clip = EventFoley.Effect(stem,clips);
+            source.loop = true;
+            source.volume = 0;
+            source.spatialBlend = 0;
+            source.reverbZoneMix = 0;
+            source.priority = 180;
+            return source;
+        }
+
+        void Soundscape(Vector3 p, Vector3 world, float dt)
+        {
+            // Keep the room tone in the listener's frame so it cannot leak
+            // out into the snow at the same world coordinates. The two loops
+            // have different lengths and drift past one another.
+            float depth = Ease(-.6f,-5.4f,p.y);
+            if (depth<=0)
+            {
+                if (air.isPlaying) air.Stop();
+                if (choir.isPlaying) choir.Stop();
+                air.volume = choir.volume = 0;
+                return;
+            }
+            if (!air.isPlaying) air.Play();
+            if (!choir.isPlaying) choir.Play();
+            float village = Ease(-33,-39,p.y);
+            float inverted = (1-(LibraryGravity.Frame(world)*Vector3.up).y)*.5f;
+            float bridge = Ease(4,7,p.z)*Ease(4.5f,2,Mathf.Max(Mathf.Abs(p.x-4.5f),Mathf.Abs(p.y+25.5f)));
+            float wheel = LibraryGravity.Wheel(p) ? Ease(16.5f,32,p.z) : 0;
+            choir.pitch = Mathf.Lerp(choir.pitch,1+wheel*(inverted*.5f-.125f),1-Mathf.Exp(-2*dt));
+            bridge *= 1-wheel;
+            float blend = 1-Mathf.Exp(-2.4f*dt);
+            air.volume = Mathf.Lerp(air.volume, depth*(.133f-.051f*village-.022f*bridge),blend);
+            choir.volume = Mathf.Lerp(choir.volume, depth*(.063f+.044f*village-.032f*bridge),blend);
+            air.pitch = Mathf.Lerp(air.pitch,1-.18f*inverted,blend);
+            float drift = .18f*Mathf.Sin(.23f*elapsed)+.28f*(1-2*inverted);
+            air.panStereo = Mathf.Lerp(air.panStereo,drift,blend);
+            choir.panStereo = -air.panStereo;
+        }
+
+        internal void Chime(int index)
+        {
+            var voice = chimes[index];
+            if (voice && voice.isActiveAndEnabled && !voice.isPlaying)
+                voice.PlayOneShot(glass,.16f);
+        }
+
         internal void Tick(bool inside, Transform listener)
         {
             if (!room) return;
             if (!inside || !listener)
             {
-                if (room.activeSelf) room.SetActive(false);
+                if (room.activeSelf)
+                {
+                    air.volume = choir.volume = 0;
+                    room.SetActive(false);
+                }
                 return;
             }
             var ear = frame.InverseTransformPoint(listener.position);
@@ -197,6 +273,7 @@ namespace StarlightCabaret
             if (!room.activeSelf) room.SetActive(true);
 
             elapsed += Time.deltaTime;
+            Soundscape(ear-Lip,listener.position,dt);
             foreach (var e in emitters)
             {
                 if (elapsed < e.Next || (ear-e.At).sqrMagnitude > e.RangeSquared) continue;

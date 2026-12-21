@@ -1,0 +1,10 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "Windows/D3D11",
+  "bundle": "3a4071b8f920349349f82d28b29a778ff69cd1bdfc85341fb8cc3df9bc6fc8ea",
+  "sources": {
+    "Assets/Editor/BuildSky.cs": "9122c33a4b9d1482f86ad8190ed24b15068044f873291abc5265d3a8ba4af30e",
+    "Assets/Sky.shader": "0772ca37b38ce63b62b9c6e1345ebec57cd5349749306845f10a457374215972",
+    "Assets/Starlight.shader": "e6ccb23ffc560818ac10b5ef38d36114b0eb11f342ff55f6874aa8b24e88828a"
+  }
+}

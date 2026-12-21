@@ -44,7 +44,18 @@ fn install_library(physics: &mut PhysicsWorld, map: &Map) -> Option<Vector> {
     // own +Z before turning about world Y to follow the curve of the stair.
     static SOLIDS: std::sync::OnceLock<Vec<[f32; 8]>> = std::sync::OnceLock::new();
     let solids = SOLIDS.get_or_init(|| {
-        serde_json::from_str(include_str!("../data/library_stairs.json")).expect("invalid library stairs")
+        let mut stairs: Vec<[f32; 8]> = serde_json::from_str(include_str!("../data/library_stairs.json"))
+            .expect("invalid library stairs");
+        // Replace the old clock stop with the two shoulders of the entrance.
+        stairs.retain(|r| r[..3] != [4.5, -32.32, 23.42]);
+        let wheel: Vec<[f32; 8]> = serde_json::from_str(include_str!("../data/clock_tunnel.json"))
+            .expect("invalid clock tunnel");
+        stairs.extend(wheel.into_iter().map(|mut row| {
+            row[1] -= 6.48;
+            row[2] += ABYSS_AXIS_Z;
+            row
+        }));
+        stairs
     });
     for &[x, y, z, w, h, d, yaw, pitch] in solids {
         let turn = Rotation::from_rotation_y(yaw.to_radians()) * Rotation::from_rotation_x(pitch.to_radians());

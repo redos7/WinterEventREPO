@@ -9,6 +9,12 @@
 
 This is the author's own statement about how the assets were made.
 
+## Cavern ambience
+
+`Authoring/Foley/cavern.py` synthesizes the two original 24 kHz PCM loops
+`Audio/foley-tide-air.wav` and `Audio/foley-tide-glass.wav` from filtered noise and
+tuned partials using the Python standard library. No external samples are used.
+
 ## Quest sound in 2.33.1
 
 The four `Audio/quest_*.wav` scores and the three `Audio/foley-choir-*.wav` cues are original synthesized recordings.
