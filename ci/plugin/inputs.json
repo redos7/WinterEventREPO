@@ -502,7 +502,7 @@
   "Mod/KaraokeUi.cs": "eaaba0a9d53693b521ce47dfcf1ca1f89a44fc6a46b1c5181ce80513fbc620cf",
   "Mod/KaraokeVoice.cs": "c055ba26edddc8eeda2915867043a42775bdb338133f16fc42a9aed2451879b4",
   "Mod/KitNodes.cs": "d94e161d883502ae61de94891734566f892cae331d47063639a6e4baaa4aaa21",
-  "Mod/Lang/strings.json": "fca333d7684bff033c4700e93cb6f60d5dfddb4879ec0cb732e32cde94046080",
+  "Mod/Lang/strings.json": "c95054a05bb456e178accca07d3fc30abf917bd0e39e6330a1470d297a908bf0",
   "Mod/LetteringFx.cs": "965c754d4f3f4c4f3088621c241d92f60adb5b6499abbd6df4e9cb8fddd86590",
   "Mod/LetteringShaders/build.json": "0b447159ace8ddbdd464463c8b7c0d15d9ec76d3323024b85945ba10b1f2973c",
   "Mod/LetteringShaders/starlight-lettering-d3d11": "486d591e917ecc5e88fed586b098dfb409ea56b122efd70d744fa48299c74639",
@@ -767,5 +767,5 @@
   "Server/data/library.json": "d1c70be32db2063fbb6c037ec8ed7de3331eaf75a64e887c9d9590a1a3a98c50",
   "Server/data/library_stairs.json": "596eb387c35c216452aeb210cf69e387c590f52730a7e6d671635e5780e0318b",
   "Server/data/snow_roofs.json": "abb7b395bbb281e1266f5c89b0415d5088e8c028d1040ddf8cc3b2555ef7c81f",
-  "ci/plugin/StarlightCabaret.dll": "d84de98517fffd712483a22ea9437203834ad25ca3a3ae39ef5047a0191804cc"
+  "ci/plugin/StarlightCabaret.dll": "9bc9c13b530bde74c0a7cc66a12a7e325ced6337977c162be835b396963f1e62"
 }
