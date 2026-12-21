@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.22
+
+- Joining the event server: the loading screen no longer freezes. The hall used to be built in one go inside a single frame (on a slow machine that frame lasted half a minute), so the loading animation and the join window stood still. Now the models are unpacked and read on background threads from the moment you press Join, and the hall is assembled a little each frame while the loading screen keeps moving. You are let into the hall only when it is complete, exactly as before. Total join time is the same or a little shorter.
+- Вход на сервер событий: экран загрузки больше не замирает. Раньше зал собирался целиком за один кадр (на медленной машине этот кадр длился полминуты), и анимация загрузки и окно входа стояли. Теперь модели распаковываются и читаются в фоне с момента нажатия «Войти», а зал собирается понемногу каждый кадр, пока экран загрузки продолжает двигаться. В зал пускает, только когда он готов целиком, как и раньше. Общее время входа то же или чуть меньше.
+
 ## 2.34.21
 
 - Main menu: the event server entry is now one more line of the game's own menu: at the top of the left column, above Private Game, in the game's letters, amber, with a small snowflake. RU/EN tags sit next to it. Hover, keyboard and gamepad focus work as on the game's own entries. Joining works exactly as before.
