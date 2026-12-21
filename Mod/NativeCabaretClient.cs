@@ -986,6 +986,17 @@ namespace StarlightCabaret
         }
         // The world rounds spin components independently. Restore unit length
         // before interpolation and reject invalid samples for both kinds of avatar.
+        // (2.34.19) Where another player looks up or down. The transport keeps camera pitch out of state patches, so
+        // the row's "pitch" is only as new as the last whole state (up to twenty seconds): a head left looking down
+        // stayed so. A world that publishes "look" (whole degrees, five times a second) is believed; a transport
+        // that packs pitch into the motion frame is newer still; with neither, a guest looks level, not stale.
+        internal static float LookOf(JObject row)
+        {
+            if (Active && Instance.motionHasPitch) return (float?)row["pitch"] ?? 0;
+            var look = row["look"];
+            return look != null && (look.Type == JTokenType.Integer || look.Type == JTokenType.Float) ? (float)look : 0;
+        }
+
         internal static bool TrySpin(JArray spin, out Quaternion rotation)
         {
             rotation = Quaternion.identity;
@@ -1364,7 +1375,7 @@ namespace StarlightCabaret
             actor=id;
             attention=nearby;
             flying=(bool?)row["role"]?["flying"]==true;
-            viewPitch=Mathf.Clamp((float?)row["pitch"]??0,-90,90);
+            viewPitch=Mathf.Clamp(NativeCabaretClient.LookOf(row),-90,90);
             prop=(int?)row["grab"]??-1;
             pose.Hop((ulong?)row["crawl_impulse"]??0,tick);
         }

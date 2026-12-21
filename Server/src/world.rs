@@ -563,6 +563,10 @@ pub(crate) struct Player {
     // Numbered movement can replay older yaw values between the reliable camera sample
     // and a catch. Keep the newest accepted heading paired with the pitch in input.
     camera_yaw: f32,
+    // (2.34.19) Vertical aim as others see it: whole degrees in LOOK_STEP steps, refreshed five times a second.
+    // Camera pitch is a moving key the transport leaves out of state patches, so it reached other players only
+    // with the rare whole state and stayed wherever it last was (heads "always looking down").
+    look: i32,
     input_tick: u64,
     spill_cadence: SpillCadence,
     // A press is latched until the next step: inputs are unreliable and more
@@ -1287,6 +1291,7 @@ impl Room {
                 motor: Default::default(),
                 input: None,
                 camera_yaw: 0.,
+                look: 0,
                 input_tick: self.tick,
                 spill_cadence: SpillCadence::default(),
                 jump_pending: false,
@@ -2375,6 +2380,21 @@ impl Room {
         if self.tick % crate::ticks(0.2) == 0 && self.players.values().any(|p| p.tumble.is_some()) {
             self.revision += 1;
         }
+        // Where each player looks up or down, for the others' heads and eyes: published with the state five times a
+        // second when it has moved by a step, so a still crowd costs nothing and nobody's head stays where it was.
+        if self.tick % crate::ticks(0.2) == 0 {
+            let mut moved = false;
+            for p in self.players.values_mut() {
+                let look = look_of(p.input.as_ref().map_or(0., |i| i.pitch));
+                if look != p.look {
+                    p.look = look;
+                    moved = true;
+                }
+            }
+            if moved {
+                self.revision += 1;
+            }
+        }
         self.props_settle();
         self.drinks_step();
         self.snow_step();
@@ -2651,7 +2671,7 @@ impl Room {
     pub fn snapshot(&self) -> Value {
         let props = self.props_snapshot();
         let players = self.players.iter().map(|(actor,p)| {
-            let mut row = json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":(self.physics.bodies[p.body].translation() + self.physics.bodies[p.body].rotation() * Vector::Y * p.lift()).to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.riding(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat});
+            let mut row = json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"look":p.look,"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":(self.physics.bodies[p.body].translation() + self.physics.bodies[p.body].rotation() * Vector::Y * p.lift()).to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.riding(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat});
             if let Some(clock) = self.floor_clock(*actor, p) {
                 row["role"]["floor_clock"] = clock;
             }
@@ -4068,3 +4088,47 @@ mod score_ledger_tests;
 #[cfg(test)]
 #[path = "estate_save_tests.rs"]
 mod estate_save_tests;
+
+/// Degrees of vertical aim per published step: fine enough for a head and eyes that ease toward it, coarse enough
+/// that a hand's tremor on the mouse does not change the room's state.
+pub(crate) const LOOK_STEP: f32 = 3.;
+/// A camera pitch (degrees, + looks down, as Unity has it) as the whole degrees others are told.
+pub(crate) fn look_of(pitch: f32) -> i32 {
+    if !pitch.is_finite() {
+        return 0;
+    }
+    ((pitch.clamp(-90., 90.) / LOOK_STEP).round() * LOOK_STEP) as i32
+}
+
+#[cfg(test)]
+mod look_published {
+    use super::*;
+    #[test]
+    fn where_a_player_looks_up_or_down_reaches_the_others_and_a_still_look_costs_nothing() {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let mut r = Room::new("look".into(), map, 1).unwrap();
+        r.open = true;
+        for actor in 1..=2 { r.join(actor, format!("guest {actor}")).unwrap(); }
+        for _ in 0..crate::ticks(1.) { r.step(); }
+        let look = |r: &Room, actor: i32| r.snapshot()["players"].as_array().unwrap().iter()
+            .find(|p| p["actor"] == actor).unwrap()["look"].as_i64().unwrap();
+        assert_eq!(look(&r, 1), 0, "level before any input");
+        let mut seq = 0;
+        let mut aim = |r: &mut Room, pitch: f32| { seq += 1; r.input(1, Input { seq, pitch, ..Default::default() }).unwrap(); };
+        for (pitch, want) in [(44.2, 45), (-45., -45), (0.4, 0), (89.9, 90), (-90., -90), (1.4, 0), (1.6, 3)] {
+            aim(&mut r, pitch);
+            let revision = r.revision;
+            for _ in 0..crate::ticks(0.2) { r.step(); }
+            assert_eq!(look(&r, 1), want, "pitch {pitch} is published within a fifth of a second");
+            assert!(r.revision > revision || want == 0 && pitch.abs() < 1., "a new look is a new revision ({pitch})");
+        }
+        // Held still: no new revision on its account (the transport resends the state when the revision changes).
+        aim(&mut r, 1.6);
+        for _ in 0..crate::ticks(0.2) { r.step(); }
+        let revision = r.revision;
+        for _ in 0..crate::ticks(1.) { r.step(); }
+        assert_eq!(r.revision, revision, "a still look does not churn the state");
+        assert_eq!(look(&r, 2), 0, "the other player, who never looked, stays level");
+        assert_eq!(look_of(f32::NAN), 0);
+    }
+}

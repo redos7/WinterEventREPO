@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.23
+
+- Other players' heads and eyes follow where they really look, up or down, and look level when they look level. Before this fix a head could stay tilted down for up to twenty seconds after its player looked down. Update both the client and native server.
+- Головы и глаза других игроков следят за тем, куда игрок смотрит вверх или вниз, а когда он смотрит прямо, смотрят прямо. Раньше голова могла до двадцати секунд оставаться опущенной после того, как игрок посмотрел вниз. Обновите мод и сервер.
+
 ## 2.34.22
 
 - Joining the event server: the loading screen no longer freezes. The hall used to be built in one go inside a single frame (on a slow machine that frame lasted half a minute), so the loading animation and the join window stood still. Now the models are unpacked and read on background threads from the moment you press Join, and the hall is assembled a little each frame while the loading screen keeps moving. You are let into the hall only when it is complete, exactly as before. Total join time is the same or a little shorter.
