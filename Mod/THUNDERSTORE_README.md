@@ -11,6 +11,10 @@ hosts the server you want to join, or you host your own.
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
+## Main menu entry in 2.34.21
+
+**Event Server** is now the first line of the main menu's left column, in the game's own letters with a small snowflake and RU/EN tags. Joining is unchanged. Only the mod needs updating.
+
 ## Hide and Seek blindfold in 2.34.20
 
 In Hide and Seek the seeker's screen is now fully black while the others hide. Before this fix the game's own screen image covered it. The Esc menu still opens over the black, and the round card with the timer now shows. Only the mod needs updating.
