@@ -1049,4 +1049,98 @@ mod drinks_regression {
         let b = &r.physics.bodies[body];
         assert!((*b.rotation() * Vector::Y).y > 0.99 && b.translation().distance(r.props[first].home.translation) < 0.05);
     }
+    /// Standing 0.9 m out behind a chair, away from its table.
+    fn behind_chair(r: &Room, seat: usize) -> Vector {
+        let mark = r.map.point(r.map.seats[seat].position);
+        let table = r.map.tables.iter().map(|t| r.map.point(*t)).min_by(|a, b| a.distance(mark).total_cmp(&b.distance(mark))).unwrap();
+        let mut out = mark - table;
+        out.y = 0.;
+        mark + out.normalize() * 0.9 + Vector::Y * 0.9
+    }
+    /// (server after 2.34.28) Seated at a hall table, a cup is had as standing: taken from the table, turned every way the stock
+    /// grabber turns it, drunk from and put back; a cup on another table stays out of reach; sitting down with a cup in
+    /// hand keeps it, and so does a bench out of doors. Before, the server refused the hold ("already_seated").
+    #[test]
+    fn seated_at_a_table_a_cup_is_taken_turned_drunk_from_and_put_back() {
+        let (mut r, _) = room(1);
+        let mut seq = 0;
+        let chairs: Vec<usize> = (0..r.map.seats.len()).filter(|&i| i < crate::MAP_SEATS || r.map.colliders.iter().any(|c| c.name == format!("Third chair seat {}", i + 1))).collect();
+        assert_eq!(chairs.len(), 36);
+        let cup_at = |r: &Room, d: usize| r.physics.bodies[r.props[r.drinks[d].prop].body].translation();
+        let up_of = |r: &Room, d: usize| (*r.physics.bodies[r.props[r.drinks[d].prop].body].rotation() * Vector::Y).y;
+        for &seat in &chairs {
+            let mark = r.map.point(r.map.seats[seat].position);
+            r.warp(1, behind_chair(&r, seat), None);
+            for _ in 0..crate::ticks(0.3) { r.step(); }
+            r.action(1, Action::Sit { seat }).unwrap_or_else(|e| panic!("seat {seat}: {e}"));
+            for _ in 0..crate::ticks(0.5) { r.step(); }
+            // The cup nearest the chair, on its own table.
+            let d = (0..r.map.drinks.len()).min_by(|&a, &b| cup_at(&r, a).distance(mark).total_cmp(&cup_at(&r, b).distance(mark))).unwrap();
+            let home = cup_at(&r, d);
+            assert!(home.distance(mark) < 1.8, "seat {seat}: nearest cup {:.2} m away", home.distance(mark));
+            let prop = r.drinks[d].prop;
+            take(&mut r, 1, &mut seq, prop);
+            let eye = r.eye(&r.players[&1]);
+            assert_eq!(r.players[&1].grab.as_ref().map(|g| g.prop), Some(r.drinks[d].prop), "seat {seat}: the cup is held a second on");
+            assert!(cup_at(&r, d).distance(home) > 0.15 && cup_at(&r, d).distance(eye) < 2.5, "seat {seat}: lifted off the table toward the eye");
+            // Turned on each axis with the grabber's turn, as standing: about the upright first, and drunk from;
+            // then tipped over either way, when it spills as it does standing.
+            for (axis, name) in [(Vector::Y, "y"), (Vector::X, "x"), (Vector::Z, "z")] {
+                let turn = Rotation::from_axis_angle(axis, 1.6);
+                for _ in 0..crate::ticks(1.2) {
+                    seq += 1;
+                    let to = home + Vector::Y * 0.5 - r.eye(&r.players[&1]);
+                    let (yaw, pitch) = (to.x.atan2(to.z).to_degrees(), (-to.y).atan2((to.x * to.x + to.z * to.z).sqrt()).to_degrees());
+                    r.input(1, Input { seq, yaw, pitch, turn: Some(turn.to_array()), ..Default::default() }).unwrap();
+                    r.step();
+                }
+                let q = *r.physics.bodies[r.props[r.drinks[d].prop].body].rotation();
+                assert!((q * turn.inverse()).to_axis_angle().1.abs() < 0.35, "seat {seat}: turned about {name} the cup is {:.2} rad off", (q * turn.inverse()).to_axis_angle().1);
+                assert!(r.players[&1].grab.is_some(), "seat {seat}: still held after the {name} turn");
+                if name == "y" {
+                    r.drinks[d].serial = 0;
+                    r.action(1, Action::DrinkSip { drink: d }).unwrap_or_else(|e| panic!("seat {seat}: sip: {e}"));
+                    assert_eq!(r.drinks[d].sips, CUP_SIPS - 1, "seat {seat}: one sip");
+                } else {
+                    assert!(up_of(&r, d) < 0.2 && r.drinks[d].sips == 0, "seat {seat}: tipped about {name}, it has spilt");
+                }
+            }
+            // Upright again and set down on the table where it was.
+            for _ in 0..crate::ticks(1.) {
+                seq += 1;
+                look(&mut r, 1, seq, home + Vector::Y * 0.12);
+                r.step();
+            }
+            r.action(1, Action::PropRelease).unwrap();
+            for _ in 0..crate::ticks(2.) { r.step(); }
+            assert!(up_of(&r, d) > 0.95 && cup_at(&r, d).distance(home) < 0.45 && (cup_at(&r, d).y - home.y).abs() < 0.08, "seat {seat}: put back on the table, {:?} against {home:?}", cup_at(&r, d));
+            // A cup at another table is not within a seated guest's reach.
+            let far = (0..r.map.drinks.len()).find(|&o| cup_at(&r, o).distance(mark) > 5.).unwrap();
+            let at = cup_at(&r, far);
+            seq += 1;
+            look(&mut r, 1, seq, at);
+            r.step();
+            let far_prop = r.drinks[far].prop;
+            let refused = r.action(1, Action::PropGrab { prop: far_prop, point: None }).unwrap_err();
+            assert!(refused == "out_of_reach" || refused == "prop_obstructed", "seat {seat}: {refused}");
+            r.drinks[d].sips = CUP_SIPS;
+            r.action(1, Action::Stand).unwrap_or_else(|e| panic!("standing from {seat}: {e}"));
+            for _ in 0..crate::ticks(0.5) { r.step(); }
+        }
+        // Taken standing, kept on sitting down.
+        let seat = chairs[0];
+        let mark = r.map.point(r.map.seats[seat].position);
+        r.warp(1, behind_chair(&r, seat), None);
+        for _ in 0..crate::ticks(0.5) { r.step(); }
+        let d = (0..r.map.drinks.len()).min_by(|&a, &b| cup_at(&r, a).distance(mark).total_cmp(&cup_at(&r, b).distance(mark))).unwrap();
+        let prop = r.drinks[d].prop;
+        take(&mut r, 1, &mut seq, prop);
+        r.action(1, Action::Sit { seat }).unwrap();
+        for _ in 0..crate::ticks(1.) {
+            seq += 1;
+            look(&mut r, 1, seq, mark + Vector::Y * 1.3);
+            r.step();
+        }
+        assert_eq!(r.players[&1].grab.as_ref().map(|g| g.prop), Some(r.drinks[d].prop), "sitting down, the cup stays in hand");
+    }
 }
