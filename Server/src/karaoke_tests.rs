@@ -350,3 +350,21 @@ fn karaoke_state_older_clients_can_ignore() {
     // The notes stay small for the state: under 3 kB for this song.
     assert!(s["karaoke_notes"].to_string().len() < 3000);
 }
+
+#[test]
+fn karaoke_singer_called_up_needs_no_pass_and_one_with_a_pass_stays_after_the_song() {
+    // (2.34.29) The called singer's own temporary pass (karaoke_on_stage) as in 2.31; a host's stage pass on top of it
+    // keeps them up there once the song is over.
+    let mut k = K::new();
+    k.r.quest_command(1, serde_json::from_value(json!({"do":"stage_lock","on":true})).unwrap()).unwrap();
+    k.singing();
+    k.put(2, 0., 1.2, 4.9);
+    k.ticks(5);
+    assert!(on_stage([k.at(2).x, k.at(2).z]), "the singer at the microphone without a pass");
+    k.r.quest_command(1, serde_json::from_value(json!({"do":"stage_pass","actor":2,"on":true})).unwrap()).unwrap();
+    k.k(1, json!({"op": "finish"})).unwrap();
+    k.ticks(3);
+    assert!(on_stage([k.at(2).x, k.at(2).z]), "with a pass the singer stays after the song");
+    k.r.quest_command(1, serde_json::from_value(json!({"do":"stage_pass","actor":2,"on":false})).unwrap()).unwrap();
+    assert!(!on_stage([k.at(2).x, k.at(2).z]), "the pass taken back: off");
+}

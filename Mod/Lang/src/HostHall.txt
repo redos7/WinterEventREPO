@@ -42,3 +42,17 @@
 > Closed — host and DJ only
 = Открыта — заходят все
 > Open — anyone may go up
+= Ведущий пустил вас на сцену
+> The host has let you onto the stage
+= Ведущий забрал ваш пропуск на сцену
+> The host has taken back your stage pass
+= Ведущий забрал ваш пропуск — вас проводили в зал
+> The host took back your stage pass — you were shown back into the hall
+= Закрыта — ведущий, диджей и
+> Closed — host, DJ and
+= пропуск: никому · выберите гостя
+> stage pass: nobody · pick a guest
+= по пропуску:
+> pass holders:
+= пропуск:
+> pass:

@@ -16,6 +16,8 @@ namespace StarlightCabaret
         DeskField peopleSearch;DeskRows peopleRows,rosterRows,mateRows;TextMeshProUGUI mateCaption;RectTransform pickRoot;TextMeshProUGUI rosterCaption;MenuButton pickClose;bool seekPicked;readonly MenuButton[] whoButtons=new MenuButton[4];
         TextMeshProUGUI pickName,pickLine,pickHint;readonly List<Chip> assignChips=new List<Chip>();string assignShape;
         MenuButton pickHome,pickGift,pickRemove,gather;DeskFader pickGain;RectTransform pickPanel;
+        // (2.34.29) «Пускать на сцену»: the picked guest's pass to the stage (HostHall.Pass), on the line under the name.
+        MenuButton pickPass;Image pickPassLamp,pickPassBack;
         const float PeopleW=420;
         void BuildPeople(RectTransform root)
         {
@@ -42,6 +44,9 @@ namespace StarlightCabaret
             pickName=kit.Text("Pick name",root,px+8,Main+12,pw-70,15,15,DeskKit.Ink);pickName.fontStyle=FontStyles.Bold;
             pickClose=kit.Button(root,L.T("Весь зал"),()=>{picked=0;Refresh(true);},.46f);kit.Place(pickClose,px+pw-8-CabaretPauseMenu.Fit(pickClose,kit.Type)*.46f,Main+12);
             pickLine=kit.Text("Pick line",root,px+8,Main+29,pw-16,11,11,DeskKit.Dim);
+            pickPass=kit.Button(root,L.T("Пускать на сцену"),()=>{if(picked!=0)HostHall.Pass(picked,!HostHall.Passed(picked));},.42f);
+            pickPassBack=DeskKit.Box("Pass toggle",root,0,Main+29-8,10,16,DeskKit.PanelHi);pickPassBack.transform.SetSiblingIndex(pickPass.transform.GetSiblingIndex());
+            pickPassLamp=DeskKit.Box("Pass lamp",root,0,Main+29-4,8,8,DeskKit.Dim);
             pickTeamCaption=kit.Text("Team caption",root,px+8,Main+46,pw-16,11,10,DeskKit.Dim);pickTeamCaption.text=L.T("КОМАНДА — нажмите или перетащите строку");
             pickHint=kit.Text("Pick hint",root,px+8,Main+130,pw-16,11,10,DeskKit.Dim);
             BuildCoins(root,px,pw);
@@ -151,6 +156,23 @@ namespace StarlightCabaret
                 foreach(var c in assignChips)DeskKit.Colour(c.Button,new Color(.7f,.76f,.82f));
             }
             RefreshCoins(me);
+            // The pass toggle: a guest (or the operator) picked, a world that has passes, my desk a host's.
+            {
+                string kind=(string)me?["role"]?["kind"]??"guest";
+                bool on=me!=null&&host&&HostHall.PassesSupported&&picked!=CabaretNetwork.Actor&&(kind=="guest"||kind=="operator");
+                DeskKit.Enable(pickPass,on);DeskKit.Show(pickPassBack,on);DeskKit.Show(pickPassLamp,on);
+                float lineW=pw-16;
+                if(on)
+                {
+                    bool has=HostHall.Passed(picked);
+                    DeskKit.Colour(pickPass,has?DeskKit.Gold:new Color(.7f,.76f,.82f));
+                    float bw=CabaretPauseMenu.Fit(pickPass,kit.Type)*.42f,bx=px+pw-8-6-bw;kit.Place(pickPass,bx,Main+29);
+                    DeskKit.Put(pickPassBack.rectTransform,bx-20,Main+29-8,bw+26,16);DeskKit.Tint(pickPassBack,has?new Color(1f,.84f,.42f,.26f):DeskKit.PanelHi);
+                    DeskKit.Put(pickPassLamp.rectTransform,bx-14,Main+29-4,8,8);DeskKit.Tint(pickPassLamp,has?DeskKit.Go:new Color(.35f,.38f,.42f));
+                    lineW=bx-20-6-(px+8);
+                }
+                DeskKit.Put(pickLine.rectTransform,px+8,Main+29-11/2f-6,lineW,23);
+            }
             bool grid=me==null;DeskKit.Show(pickRoot,!grid);DeskKit.Show(rosterRows.Area,grid);DeskKit.Show(rosterCaption,grid);
             pickGain.Visible(me!=null&&picked!=CabaretNetwork.Actor);DeskKit.Enable(pickHome,me!=null);DeskKit.Show(pickGift,me!=null&&host&&ShopSupported);DeskKit.Enable(pickRemove,me!=null&&picked!=CabaretNetwork.Actor);
             DeskKit.Relabel(pickRemove,Sure("remove"+picked,L.T("Выгнать")));kit.Place(pickRemove,px+pw-8-CabaretPauseMenu.Fit(pickRemove,kit.Type)*.5f,Main+176);

@@ -11,6 +11,15 @@
 // a ride, flight); the client predicts the same fence (Mod/HostHall.cs Fence, called from NativeMotionPrediction), so
 // a guest pushing against it is not pulled back. Somebody standing on the stage when it locks (or who loses the role
 // there) is set down at the nearest free place in front of it.
+//
+// (2.34.29) Stage passes (owner, 21 Dec: «let hosts specify who may be on the stage while it is closed»): the host gives
+// a guest a pass (`{"do":"stage_pass","actor":N,"on":true}` inside the `quest` action, which the installed adapter
+// relays) and while the stage is locked that guest may walk on as the host and the DJ do. Kept by name, the only
+// identity the adapter gives the world (as the kick block and the coins), so a dropped connection keeps it; a reset of
+// the evening, a kick or a world restart forgets it (not checkpointed, like the lock itself). Taking a pass back from
+// somebody standing on a locked stage sets them down in front of it, as for a host who loses the role there. The
+// karaoke singer the host calls up keeps the singer's own temporary pass (karaoke_on_stage), as in 2.31. The snapshot
+// lists the passes (`host_hall.stage_passes`: name and actor of whoever is in under it) for the desk and the guest.
 
 /// Who may be on a locked stage. One line to change (the operator, for instance, is kept out: owner, literally).
 pub(crate) const STAGE_ALLOWED: [StageRole; 2] = [StageRole::Host, StageRole::Dj];
@@ -30,15 +39,20 @@ const STAGE_BACK: f32 = 7.33;
 const HALL_HALF: f32 = 7.5;
 const HALL_TOP: f32 = 8.0;
 
-#[derive(Clone, Copy, Debug)]
+/// The most passes kept at once (a full house is 60; the desk shows a handful).
+pub(crate) const STAGE_PASSES_MAX: usize = 24;
+
+#[derive(Clone, Debug)]
 pub(crate) struct HostHall {
     /// How loud the hall's voices are heard, percent (100: as they are).
     pub hush: u8,
     pub locked: bool,
+    /// Who else may be on a locked stage, by name, in the order given.
+    pub passes: Vec<String>,
 }
 impl Default for HostHall {
     fn default() -> Self {
-        Self { hush: 100, locked: false }
+        Self { hush: 100, locked: false, passes: Vec::new() }
     }
 }
 
@@ -120,7 +134,49 @@ impl Room {
         (!on_stage([at.x, at.z])).then_some(hush)
     }
     fn kept_off_stage(&self, p: &Player) -> bool {
-        self.host_hall.locked && !STAGE_ALLOWED.contains(&p.role.kind)
+        self.host_hall.locked && !STAGE_ALLOWED.contains(&p.role.kind) && !self.stage_passed(&p.name)
+    }
+    /// This name has the host's pass to a locked stage.
+    pub(crate) fn stage_passed(&self, name: &str) -> bool {
+        self.host_hall.passes.iter().any(|n| n == name)
+    }
+    /// The host gives a pass (or takes it back): `actor` somebody in the room, or `name` a pass of somebody who has
+    /// left (to take it back). Taken back on a locked stage, they are set down in front of it at once.
+    pub(crate) fn stage_pass(&mut self, actor: i32, who: Option<i32>, name: Option<String>, on: bool) -> Result<()> {
+        if self.players.get(&actor).ok_or("not_joined")?.role.kind != StageRole::Host {
+            return Err("host_required".into());
+        }
+        let name = match (who, name) {
+            (Some(who), _) => {
+                let p = self.players.get(&who).ok_or("not_joined")?;
+                if on && STAGE_ALLOWED.contains(&p.role.kind) {
+                    return Err("already_allowed".into());
+                }
+                p.name.clone()
+            }
+            (None, Some(name)) if !on => name,
+            _ => return Err("invalid_target".into()),
+        };
+        let had = self.stage_passed(&name);
+        if on && !had {
+            if self.host_hall.passes.len() >= STAGE_PASSES_MAX {
+                return Err("too_many_passes".into());
+            }
+            self.host_hall.passes.push(name);
+            self.revision += 1;
+        } else if !on && had {
+            self.host_hall.passes.retain(|n| *n != name);
+            self.revision += 1;
+            self.stage_fence_step();
+        }
+        Ok(())
+    }
+    /// A name's pass goes (a kick).
+    pub(crate) fn stage_pass_drop(&mut self, name: &str) {
+        if self.stage_passed(name) {
+            self.host_hall.passes.retain(|n| n != name);
+            self.revision += 1;
+        }
     }
     /// The host turns the hall's voices down (or back up): percent, 100 as they are.
     pub(crate) fn hall_hush(&mut self, actor: i32, level: u8) -> Result<()> {
@@ -221,6 +277,15 @@ impl Room {
     }
     /// For clients: the two switches (their presence says this world has them) and the stage's allowed roles.
     fn host_hall_snapshot(&self) -> Value {
-        json!({"hush": self.effective_hush(), "host_hush": self.host_hall.hush, "stage_locked": self.host_hall.locked, "stage_roles": STAGE_ALLOWED})
+        let passes: Vec<Value> = self
+            .host_hall
+            .passes
+            .iter()
+            .map(|n| {
+                let actor = self.players.iter().find(|(_, p)| p.name == *n).map(|(a, _)| *a);
+                json!({"name": n, "actor": actor})
+            })
+            .collect();
+        json!({"hush": self.effective_hush(), "host_hush": self.host_hall.hush, "stage_locked": self.host_hall.locked, "stage_roles": STAGE_ALLOWED, "stage_passes": passes})
     }
 }

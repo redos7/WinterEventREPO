@@ -78,3 +78,5 @@
 >  from the server (can come back in 5 minutes)
 = Команд пока нет — раздайте гостей в «Комнатах»
 > No teams yet — split the guests under "Rooms"
+= Пускать на сцену
+> Allowed on stage

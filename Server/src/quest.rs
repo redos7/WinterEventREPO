@@ -521,6 +521,16 @@ pub enum QuestCommand {
     HallHush { level: u8 },
     /// (2.30) Only the host and the DJ on the stage (host_hall.rs STAGE_ALLOWED) while on.
     StageLock { on: bool },
+    /// (2.34.29) A guest's pass to the locked stage (host_hall.rs): `actor` in the room, or `name` (taking back the pass
+    /// of somebody who has left). A world without it refuses the unknown command; clients send it only when
+    /// `host_hall.stage_passes` is in the snapshot.
+    StagePass {
+        #[serde(default)]
+        actor: Option<i32>,
+        #[serde(default)]
+        name: Option<String>,
+        on: bool,
+    },
     /// (2.31) The karaoke evening (karaoke.rs): `{"do":"karaoke","k":{"op":...}}`, from anybody (each op checks its own role).
     Karaoke { k: KaraokeCommand },
 }
@@ -1393,6 +1403,11 @@ impl Room {
                 // A reset starts the rooms, teams, results and clock again. The settings of the evening, the points and
                 // the records outlive it (2.25, owner: only «Сбросить очки» clears those).
                 (self.quest.difficulty, self.quest.goal, self.quest.alltime, self.quest.records, self.quest.scores, self.quest.returning) = (difficulty, goal, alltime, records, scores, returning);
+                // (2.34.29) The evening's stage passes go with it (the lock itself stays, as the hush does).
+                if !self.host_hall.passes.is_empty() {
+                    self.host_hall.passes.clear();
+                    self.stage_fence_step();
+                }
             }
             QuestCommand::Fireworks { seconds } => {
                 if !(8..=60).contains(&seconds) {
@@ -1524,6 +1539,7 @@ impl Room {
             QuestCommand::SnowFight { level } => return self.snow_fight(actor, level),
             QuestCommand::HallHush { level } => return self.hall_hush(actor, level),
             QuestCommand::StageLock { on } => return self.stage_lock(actor, on),
+            QuestCommand::StagePass { actor: who, name, on } => return self.stage_pass(actor, who, name, on),
             QuestCommand::Karaoke { .. } => unreachable!("handled above"),
         }
         self.revision += 1;

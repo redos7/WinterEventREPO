@@ -20,7 +20,15 @@ namespace StarlightCabaret
         internal static bool Locked=>(bool?)State?["stage_locked"]==true;
         /// May I be on a locked stage (the world's STAGE_ALLOWED, sent along: host and DJ)?
         internal static bool Allowed(int actor){var roles=State?["stage_roles"] as JArray;string role=(string)StageRoles.Player(actor)?["role"]?["kind"]??"guest";return roles!=null&&roles.Any(r=>(string)r==role);}
-        internal static bool KeptOut=>Supported&&Locked&&!Allowed(CabaretNetwork.Actor)&&!Karaoke.OnStageMe;
+        internal static bool KeptOut=>Supported&&Locked&&!Allowed(CabaretNetwork.Actor)&&!Karaoke.OnStageMe&&!PassMe;
+        // (2.34.29) The host's stage passes (host_hall.rs stage_pass): host_hall.stage_passes, [{name, actor}] (actor null
+        // while that one is away); absent on an older world, which hides the desk's pass controls.
+        internal static JArray Passes=>State?["stage_passes"] as JArray;
+        internal static bool PassesSupported=>Passes!=null;
+        internal static bool Passed(int actor)=>actor!=0&&Passes?.Any(p=>p["actor"]!=null&&p["actor"].Type==JTokenType.Integer&&(int)p["actor"]==actor)==true;
+        internal static bool PassMe=>Passed(CabaretNetwork.Actor);
+        internal static void Pass(int actor,bool on){if(!PassesSupported||actor==0)return;NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",new JObject{{"do","stage_pass"},{"actor",actor},{"on",on}}}});}
+        internal static void Unpass(string name){if(!PassesSupported||string.IsNullOrEmpty(name))return;NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",new JObject{{"do","stage_pass"},{"name",name},{"on",false}}}});}
         // From the full row (snapshots and patches), not StageRoles.Mine: the adapter's own-state event 186 carries only a
         // fixed list of keys to compact clients, and `hushed` is not among them.
         // A row's `hushed` counts only while the hall is turned down: patches never remove a key, so a stale value stays
@@ -82,7 +90,7 @@ namespace StarlightCabaret
     {
         GameObject rope;readonly List<Object> owned=new List<Object>();float raised;Material brass,velvet;
         RectTransform badge;TextMeshProUGUI badgeText;CanvasGroup badgeFade;float badgeAlpha;int shownHush=100;
-        int lastWarp=-1;bool wasNear;float nextPushWord;
+        int lastWarp=-1;bool wasNear;float nextPushWord;int passSeen=-1;float passLostAt=-10;
         /// The last word said on the prompt line and when (the release probe reads them).
         internal static string LastNotice="";internal static float NoticeAt=-10;
         static readonly Color BrassGlow=new Color(.16f,.10f,.035f),VelvetGlow=new Color(.20f,.012f,.03f);
@@ -99,7 +107,10 @@ namespace StarlightCabaret
                 rope.transform.localScale=new Vector3(1,Mathf.Max(.001f,e),1);
                 if(brass)brass.SetColor("_EmissionColor",BrassGlow*e);if(velvet)velvet.SetColor("_EmissionColor",VelvetGlow*e);
             }
-            if(!live){if(badge)badge.gameObject.SetActive(false);shownHush=100;return;}
+            if(!live){if(badge)badge.gameObject.SetActive(false);shownHush=100;passSeen=-1;return;}
+            // (2.34.29) My pass to the stage given or taken back: said once (not on the first state after a join).
+            int pass=!HostHall.PassesSupported?-1:HostHall.PassMe?1:0;
+            if(pass!=passSeen){if(passSeen==1&&pass==0)passLostAt=Time.unscaledTime;if(passSeen>=0&&pass>=0)Notice(pass==1?L.T("Ведущий пустил вас на сцену"):L.T("Ведущий забрал ваш пропуск на сцену"),4);passSeen=pass;}
             if(!badge)BuildBadge();
             // The badge: only for somebody the world has turned down, so nobody thinks their microphone broke. A change is
             // also said once on the game's prompt line.
@@ -118,7 +129,7 @@ namespace StarlightCabaret
             // (Whatever my role was a frame ago: the role and the set-down can come in one state.)
             var me=StageRoles.Mine;var at=StageRoles.V(me?["position"])-CabaretPlugin.Origin;var flat=new Vector2(at.x,at.z);var probe=flat;var still=Vector2.zero;
             int warp=(int?)me?["warp"]??-1;
-            if(warp!=lastWarp){if(lastWarp>=0&&HostHall.KeptOut&&wasNear){Notice(L.T("Сцена закрыта ведущим — вас проводили в зал"),4);nextPushWord=Time.unscaledTime+4;}lastWarp=warp;}
+            if(warp!=lastWarp){if(lastWarp>=0&&HostHall.KeptOut&&wasNear){Notice(Time.unscaledTime-passLostAt<2?L.T("Ведущий забрал ваш пропуск — вас проводили в зал"):L.T("Сцена закрыта ведущим — вас проводили в зал"),4);nextPushWord=Time.unscaledTime+4;}lastWarp=warp;}
             wasNear=me!=null&&Mathf.Abs(at.x)<7.5f&&Mathf.Abs(at.z)<7.5f&&(HostHall.OnStage(flat)||HostHall.Fence(ref probe,ref still));
             if(HostHall.KeptOut&&Time.unscaledTime-HostHall.PushedAt<.3f&&Time.unscaledTime>nextPushWord){Notice(L.T("Сцена закрыта ведущим"),2);nextPushWord=Time.unscaledTime+1.6f;}
         }
