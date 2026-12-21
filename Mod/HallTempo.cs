@@ -63,6 +63,20 @@ namespace StarlightCabaret
         /// Onsets a second lately (a kick-snare ballad 3-4, a break or drum and bass with hats 6 and more).
         internal float Density => density;
 
+        // A new deck or room should not inherit a previous track's phase or confidence.
+        // Keep the absolute audio clock and step counter monotonic for HallMoves.
+        internal void ResetRhythm()
+        {
+            Array.Clear(onset, 0, onset.Length);
+            period = candidate = conf = regular = predicted = density = musicFor = 0;
+            votes = octaveVotes = agree = offBeat = 0;
+            paceX = 1;
+            phased = loud = periodic = Music = Busy = false;
+            fastDb = slowDb = peakDb = -90;
+            heard = -100;
+            Energy = Drive = 0;
+        }
+
         /// One 20 ms window: onset strength (>= 0) and RMS level (linear, full scale 1).
         internal void Window(float onsetStrength, float rms)
         {
@@ -74,10 +88,12 @@ namespace StarlightCabaret
             Energy = Clamp01((slowDb + 42f) / 28f);
             // The loudest window lately, falling 20 dB a second: the gaps between a kick's hits are not a pause.
             peakDb = Math.Max(db, peakDb - 20f / Hz);
-            if (db > -58f) heard = Clock;
+            if (db > -64f) heard = Clock;
             if (n % Every == 0) Look();
-            // Silence or a pause: no beat, at once.
-            if (Clock - heard > .4) { Music = false; loud = false; }
+            // A sparse arrangement can be silent between notes. Bridge only a known
+            // slow pulse, never a stopped deck or an unconfirmed rhythm.
+            double gap = Locked && period > 32 ? Math.Min(1.13, period / Hz + .06) : .4;
+            if (Clock - heard > gap) { Music = false; loud = false; }
             if (!Playing) { Music = false; periodic = false; }
             float target = Music ? 1 : 0;
             Activity = target > Activity ? Math.Min(target, Activity + 1 / (1.5f * Hz)) : Math.Max(target, Activity - 1 / (.6f * Hz));
@@ -310,7 +326,9 @@ namespace StarlightCabaret
 
         void Gate()
         {
-            if (peakDb > -45f) loud = true; else if (peakDb < -52f) loud = false;
+            bool strongPulse = Locked && conf > .4f && regular > 6 && predicted > 2.6f;
+            if (peakDb > -45f || strongPulse && peakDb > -61f) loud = true;
+            else if (peakDb < -52f && !strongPulse) loud = false;
             // Measured on synthetic tracks (ci/tempo): a beat gives conf .24-1 (an amen break .24) and regular 6-30; talking, noise and a pad with a
             // voice give conf .08-.14 and regular 2-5.
             // A groove held on the beat (locked, its onsets on the predicted beats) may have a modest autocorrelation (jungle .15).

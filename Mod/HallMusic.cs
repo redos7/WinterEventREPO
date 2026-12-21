@@ -34,22 +34,25 @@ namespace StarlightCabaret
         internal static float Energy => Tempo.Energy;
         /// The garlands' extra glow, 0..HallMoves.GlowMax (FestiveLights).
         internal static float Glow => Moves.Glow;
-        internal static string Role => (string)StageRoles.Mine?["role"]?["kind"] ?? "guest";
+        internal static string Role => (string)(StageRoles.Mine?["role"] as JObject)?["kind"] ?? "guest";
 
-        static string asked; static float askedAt = -100, lastSent = -100;
+        static object room;
+        static string asked; static int attempts; static float askedAt = -100, lastSent = -100;
         /// Ask the world for a mode (the host or the DJ). One a second; a quicker press is sent when the second is up.
         internal static void RequestMode(string id)
         {
             if (!CanSetMode || Array.IndexOf(ModeIds, id) < 0) return;
-            asked = id; askedAt = Time.unscaledTime;
+            asked = id; askedAt = Time.unscaledTime; attempts = 0;
         }
         static void Send()
         {
-            if (asked == null || asked == Mode || Time.unscaledTime - lastSent < 1.25f || Time.unscaledTime - askedAt > 3) return;
-            if (NativeCabaretClient.LastError == "hall_lights_too_fast" && NativeCabaretClient.LastErrorAt >= lastSent && Time.unscaledTime - lastSent < 2.5f) return;
-            lastSent = Time.unscaledTime;
+            if (asked == null) return;
+            if (!CanSetMode || Time.unscaledTime - askedAt > 3 || (asked == Mode && attempts > 0)) { asked = null; return; }
+            if (Time.unscaledTime - lastSent < 1.25f || attempts >= 2) return;
+            if (asked == Mode) { asked = null; return; }
+            lastSent = Time.unscaledTime; attempts++;
             // In the hall lights' action (the adapter passes only the actions it knows), on its own.
-            NativeCabaretClient.QuestAction(new JObject { { "action", "hall_lights" }, { "music", asked } });
+            NativeCabaretClient.AnyAction(new JObject { { "action", "hall_lights" }, { "music", asked } });
         }
 
         // ---- the stream
@@ -68,16 +71,31 @@ namespace StarlightCabaret
             if (tickFrame == Time.frameCount) return;
             tickFrame = Time.frameCount;
             var world = NativeCabaretClient.Viewing ? NativeCabaretClient.World : null;
+            var current = NativeCabaretClient.Client?.CurrentRoom;
+            if (room != current)
+            {
+                room = current; asked = null; lastSent = -100;
+                source = null; Tempo.ResetRhythm();
+            }
             string mode = (string)world?["hall_music"];
             Mode = Array.IndexOf(ModeIds, mode) >= 0 ? mode : "calm";
             Send();
             // The world says whether a deck plays (stage_roles.dj_track, 2.19); a world that does not say is not asked.
             var stage = world?["stage_roles"] as JObject;
-            Tempo.Playing = stage == null || !stage.ContainsKey("dj_track") || ((int?)(stage["dj_track"] as JObject)?["decks"] ?? 0) != 0;
+            bool playing = world != null && (stage == null || !stage.ContainsKey("dj_track") || ((int?)(stage["dj_track"] as JObject)?["decks"] ?? 0) != 0);
+            if (Tempo.Playing && !playing) Tempo.ResetRhythm();
+            Tempo.Playing = playing;
             float now = Time.unscaledTime;
             var heard = heardNow; heardNow = null; heardRank = 0;
-            if (heard != source) { source = heard; readWindow = heard?.Windows ?? 0; }
-            if (source != null)
+            // Keep the cursor over a missed frame. On a new stream include its first DSP
+            // block, without replaying a long backlog from an earlier visit to the desk.
+            if (!playing || (heard == null && now - lastFed > .15f)) source = null;
+            if (playing && heard != null && heard != source)
+            {
+                source = heard;
+                readWindow = Math.Max(0, source.Windows - 3);
+            }
+            if (source != null && heard != null)
             {
                 int have = source.Windows;
                 if (have - readWindow > 200) readWindow = have - 200;

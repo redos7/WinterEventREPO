@@ -2,6 +2,14 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.13 · Походный костёр
+
+Выберите **Русский** или **English** перед подключением. Купите на рынке набор для костра за 5 монет. Выйдите на открытое место и нажмите **0**. Костёр горит пять минут. На нём можно поджарить маршмеллоу и зажечь бенгальский огонь. В помещении или под навесом набор останется в сумке. Обновите мод и сервер вместе.
+
+### English
+
+Choose **Русский** or **English** before connecting. Buy a bonfire kit for 5 coins at the market and press **0** in the open air. The fire lasts five minutes and can toast marshmallows and light sparklers. Indoors or under cover, the kit stays in your bag. Update both the mod and native server.
+
 ## 2.34.12 · Туннель за часами
 
 На глубине 27 м пройдите через три кольца, чтобы поднять циферблат. Дорожка огибает стену и выходит на потолок. На бирюзовых участках гравитация слабее. Спуститесь по любой из боковых дорожек и следуйте золотым стрелкам к выходу. Для сетевой игры обновите мод и сервер. На старых серверах в часах останется окно.

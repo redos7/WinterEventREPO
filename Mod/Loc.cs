@@ -62,6 +62,11 @@ namespace StarlightCabaret
 
         internal static bool Ru { get { if (!ready) Refresh(); return russian; } }
         internal static string Code => Ru ? "ru" : "en";
+        internal static void ChooseLanguage(bool useRussian)
+        {
+            language.Value = useRussian ? "ru" : "en";
+            russian = useRussian;
+        }
         /// Quote marks around names in the interface: «…» in Russian, "…" in English.
         internal static string Open => Ru ? "«" : "\"";
         internal static string Close => Ru ? "»" : "\"";

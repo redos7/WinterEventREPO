@@ -402,6 +402,12 @@ impl Room {
             let heat = if dist <= best_at { 1. } else { ((reach - dist) / (reach - best_at)).clamp(0., 1.) };
             best = best.max(heat * level.min(1.3) * if candle { 0.3 } else { 1. });
         }
+        for fire in &self.festive.bonfires {
+            if self.tick >= fire.until { continue; }
+            let dist = at.distance(fire.core());
+            core |= dist < ROAST_CORE + 0.11;
+            best = best.max(((ROAST_REACH - dist) / (ROAST_REACH - ROAST_BEST)).clamp(0., 1.));
+        }
         (best, core)
     }
 
@@ -456,6 +462,9 @@ impl Room {
     /// Whether a point is at a flame that lights things: a fire's flame (not a stove's, closed), a lit candle's wick,
     /// a lit sparkler's tip (but `not` that one), a burning marshmallow.
     fn fire_flame_at(&self, at: Vector, margin: f32, not: Option<usize>) -> Option<Vector> {
+        for fire in &self.festive.bonfires {
+            if self.tick < fire.until && at.distance(fire.core()) < 0.30 + LIGHT_FROM_FIRE + margin { return Some(fire.core()); }
+        }
         for i in 0..self.fires.state.len() {
             let d = &self.fire_defs_cache()[i];
             if d.kind == FireKind::Stove || self.fire_level(i) < FIRE_OUT { continue; }

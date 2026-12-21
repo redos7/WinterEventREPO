@@ -204,7 +204,9 @@ namespace StarlightCabaret
                 }
                 try { burst = new SnowBurst(); burst.Prepare(transform, snow, bounce, owned); }
                 catch (Exception e) { burst = null; Debug.LogWarning("[Starlight Cabaret] Snow: no bursts of its own (" + e.GetType().Name + " " + e.Message + "): puffs only"); }
-                try { SnowHits.Prepare(transform, snow, bounce, burst, puffs, owned); }
+                // Moving clumps need light on their sides. The ground shader
+                // shades from the estate snow mask and washes out small facets.
+                try { SnowHits.Prepare(transform, Paint("packed snow", new Color(.82f, .89f, .98f), .16f), burst, puffs, owned); }
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Snow: hits on players show only the old dusting (" + e.GetType().Name + " " + e.Message + ")"); }
                 // The snowmen the grounds used to stand up as models: these are of lumps now, where the server has them so.
                 stood = new List<GameObject>(); foreach (Transform child in transform) if (child.name.StartsWith("Grounds Snowman", StringComparison.Ordinal)) stood.Add(child.gameObject);

@@ -28,28 +28,44 @@ namespace StarlightCabaret
         MenuButton nativeButton;
         MenuSelectableElement selectable;
         RectTransform hitArea, holder, canvas;
-        CanvasGroup fade;
+        CanvasGroup fade, languages;
+        MenuButton russian, english;
+        Image russianMark, englishMark;
         TextMeshProUGUI title;
         RawImage plate, snowflake, chevron;
         Sound chime;
         bool checking, revealed;
         float rotation, focus, sideCenter;
 
+        static GameObject CopyButton(MenuPageMain menu, Transform parent, string label)
+        {
+            // Instantiate under an inactive parent so the tutorial's bindings never run.
+            var copy = Instantiate(menu.tutorialButton.gameObject, parent, false);
+            copy.SetActive(false);
+            copy.name = label;
+            foreach (var localizer in copy.GetComponentsInChildren<LocalizationChangedEvent>(true))
+                DestroyImmediate(localizer);
+            var button = copy.GetComponent<MenuButton>();
+            button.buttonTextString = label;
+            button.rectTransformSelection = (RectTransform)copy.transform;
+            button.resizeButton = false;
+            button.customHoverArea = true;
+            button.holdLogic = false;
+            return copy;
+        }
+
         internal static CabaretJoinButton Create(MenuPageMain menu)
         {
             var template = menu.tutorialButton;
             var staging = new GameObject("Event button setup");
             staging.SetActive(false);
-            var copy = Instantiate(template.gameObject, staging.transform, false);
-            copy.SetActive(false);
-            copy.name = Title;
-            foreach (var localizer in copy.GetComponentsInChildren<LocalizationChangedEvent>(true))
-                DestroyImmediate(localizer);
+            var copy = CopyButton(menu, staging.transform, Title);
             copy.transform.SetParent(menu.transform, false);
             copy.transform.SetAsLastSibling();
 
             var view = copy.AddComponent<CabaretJoinButton>();
             view.Build(menu, template.GetComponentInParent<Canvas>().rootCanvas);
+            view.BuildLanguages(menu);
             view.LinkLeftColumn(template.transform.parent);
             Destroy(staging);
             return view;
@@ -60,7 +76,85 @@ namespace StarlightCabaret
             Control.onClick = new UnityEngine.UI.Button.ButtonClickedEvent();
             Control.onClick.AddListener(action);
             gameObject.SetActive(true);
+            languages.gameObject.SetActive(true);
             nativeButton.colorNormal = IdleText;
+        }
+
+        void BuildLanguages(MenuPageMain menu)
+        {
+            // Siblings of Join, so picking a language cannot also start a connection.
+            var row = Child("Event languages", (RectTransform)menu.transform, Vector2.zero, Vector2.zero);
+            row.gameObject.SetActive(false);
+            languages = row.gameObject.AddComponent<CanvasGroup>();
+            languages.alpha = 0;
+            MenuButton Choice(string label, bool ru, out Image mark)
+            {
+                var copy = CopyButton(menu, row, label);
+                var button = copy.GetComponent<MenuButton>();
+                var rect = (RectTransform)copy.transform;
+                rect.localScale = Vector3.one;
+                var text = copy.GetComponentInChildren<TextMeshProUGUI>(true);
+                text.text = label;
+                text.fontStyle = FontStyles.Normal;
+                text.raycastTarget = false;
+                CabaretPauseMenu.Fit(button, 18);
+                text.alignment = TextAlignmentOptions.Midline;
+                var size = new Vector2(90, 26);
+                SetRect(rect, size, new Vector2(ru ? -48 : 48, 0));
+                SetRect(text.rectTransform, size, Vector2.zero);
+                var background = DeskKit.Box("Language plate", rect, 0, 0, 90, 26, new Color32(16, 25, 34, 215));
+                background.raycastTarget = true;
+                SetRect(background.rectTransform, size, Vector2.zero);
+                background.transform.SetAsFirstSibling();
+                mark = DeskKit.Box("Selected language", rect, 0, 0, 90, 2, IdleAmber);
+                SetRect(mark.rectTransform, new Vector2(90, 2), Vector2.down * 12);
+                DeskKit.Rebind(button, () => SelectLanguage(ru));
+                copy.SetActive(true);
+                return button;
+            }
+            russian = Choice("Русский", true, out russianMark); // loc:keep Both languages use their own names.
+            english = Choice("English", false, out englishMark);
+            var left = russian.GetComponent<MenuSelectableElement>();
+            var right = english.GetComponent<MenuSelectableElement>();
+            var a = left.navigation;
+            a.selectOnUp = selectable;
+            a.selectOnRight = right;
+            left.navigation = a;
+            var b = right.navigation;
+            b.selectOnUp = selectable;
+            b.selectOnLeft = left;
+            right.navigation = b;
+            RefreshLanguages();
+        }
+
+        void SelectLanguage(bool ru)
+        {
+            if (checking || !Control.IsInteractable() || PageState(page) != MenuPage.PageState.Active) return;
+            L.ChooseLanguage(ru);
+            name = nativeButton.buttonTextString = title.text = Title;
+            FitTitle();
+            RefreshLanguages();
+        }
+
+        void FitTitle()
+        {
+            float width = Mathf.Max(title.GetPreferredValues(Title).x, title.GetPreferredValues(CheckingTitle).x);
+            // Keep the plate steady when switching between the two captions.
+            var size = new Vector2(Mathf.Max(350f, Mathf.Ceil(width) + SideWidth * 2f + 10f), title.fontSize * 1.64f);
+            hitArea.sizeDelta = plate.rectTransform.sizeDelta = ((RectTransform)fade.transform).sizeDelta = size;
+            title.rectTransform.sizeDelta = new Vector2(width + 2, size.y);
+            sideCenter = (size.x - SideWidth) * .5f;
+        }
+
+        void RefreshLanguages()
+        {
+            russianMark.enabled = L.Ru;
+            englishMark.enabled = !L.Ru;
+            DeskKit.Colour(russian, L.Ru ? FocusAmber : IdleText);
+            DeskKit.Colour(english, L.Ru ? IdleText : FocusAmber);
+            var nav = selectable.navigation;
+            nav.selectOnDown = (L.Ru ? russian : english).GetComponent<MenuSelectableElement>();
+            selectable.navigation = nav;
         }
 
         void Build(MenuPageMain menu, Canvas rootCanvas)
@@ -71,13 +165,8 @@ namespace StarlightCabaret
             hitArea = (RectTransform)transform;
 
             nativeButton = GetComponent<MenuButton>();
-            nativeButton.buttonTextString = Title;
-            nativeButton.rectTransformSelection = hitArea;
-            nativeButton.resizeButton = false;
-            nativeButton.customHoverArea = true;
             nativeButton.doButtonEffect = true;
             nativeButton.doHoverEffect = true;
-            nativeButton.holdLogic = false;
             nativeButton.customColors = false;
 
             Control = GetComponent<UnityEngine.UI.Button>();
@@ -95,19 +184,17 @@ namespace StarlightCabaret
             title.raycastTarget = false;
             title.color = IdleText;
 
-            float width = Mathf.Max(title.GetPreferredValues(Title).x, title.GetPreferredValues(CheckingTitle).x);
-            var size = new Vector2(Mathf.Ceil(width) + SideWidth * 2f + 10f, title.fontSize * 1.64f);
-            sideCenter = (size.x - SideWidth) * .5f;
-            SetRect(hitArea, size, Vector2.zero);
+            SetRect(hitArea, Vector2.zero, Vector2.zero);
             Center();
 
-            var content = Child("Join content", hitArea, size, Vector2.zero);
+            var content = Child("Join content", hitArea, Vector2.zero, Vector2.zero);
             fade = content.gameObject.AddComponent<CanvasGroup>();
             fade.alpha = 0f;
             fade.blocksRaycasts = false;
-            plate = CreateGraphic("Plate", content, size, Vector2.zero, Color.white);
+            plate = CreateGraphic("Plate", content, Vector2.zero, Vector2.zero, Color.white);
             title.rectTransform.SetParent(content, false);
-            SetRect(title.rectTransform, new Vector2(width + 2f, size.y), Vector2.zero);
+            SetRect(title.rectTransform, Vector2.zero, Vector2.zero);
+            FitTitle();
             snowflake = CreateGraphic("Snowflake", content, Vector2.one * 20f, Vector2.left * sideCenter, IdleAmber);
             chevron = CreateGraphic("Chevron", content, Vector2.one * 13f, Vector2.right * sideCenter, IdleChevron);
 
@@ -148,6 +235,7 @@ namespace StarlightCabaret
         internal void SetChecking(bool value)
         {
             checking = value;
+            languages.gameObject.SetActive(!value);
             Control.interactable = selectable.interactable = !value;
             title.text = value ? CheckingTitle : Title;
             chevron.enabled = !value;
@@ -163,6 +251,7 @@ namespace StarlightCabaret
 
             float dt = Time.unscaledDeltaTime;
             fade.alpha = Mathf.MoveTowards(fade.alpha, 1f, dt * 6f);
+            languages.alpha = fade.alpha;
             focus = Mathf.MoveTowards(focus, Hovering(nativeButton) ? 1f : 0f, dt * 11f);
             // Let the stock blue selection and yellow click flash show through the plate.
             plate.color = new Color(1f, 1f, 1f, 1f - focus);
@@ -181,6 +270,7 @@ namespace StarlightCabaret
             // Use the HUD midpoint in Menu Holder coordinates and let the page carry its own transitions.
             Vector3 center = holder.InverseTransformPoint(canvas.TransformPoint(canvas.rect.center));
             hitArea.localPosition = new Vector3(center.x, center.y, 0f);
+            if (languages) languages.transform.localPosition = hitArea.localPosition - Vector3.up * (hitArea.sizeDelta.y / 2 + 20);
         }
 
         RawImage CreateGraphic(string name, RectTransform parent, Vector2 size, Vector2 position, Color color)
@@ -225,6 +315,7 @@ namespace StarlightCabaret
 
         void OnDestroy()
         {
+            if (languages) Destroy(languages.gameObject);
             foreach (var texture in textures)
                 Destroy(texture);
             if (chime != null)

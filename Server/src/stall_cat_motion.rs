@@ -238,11 +238,12 @@ struct CatObstacle {
     radius: f32,
 }
 
+fn cat_can_pass(from: Vector, to: Vector, obstacles: &[CatObstacle]) -> bool {
+    obstacles.iter().all(|o| cat_gap(from, to, o.at) + 0.001 >= o.radius.min(from.distance(o.at)))
+}
+
 fn cat_around(from: Vector, goal: Vector, obstacles: &[CatObstacle]) -> Vector {
-    let clear = |a: Vector, b: Vector| {
-        obstacles.iter().all(|o| cat_gap(a, b, o.at) + 0.001 >= o.radius.min(a.distance(o.at)))
-    };
-    if clear(from, goal) {
+    if cat_can_pass(from, goal, obstacles) {
         return goal;
     }
     // Choose the shortest clear first step past the nearest obstruction. A
@@ -255,11 +256,11 @@ fn cat_around(from: Vector, goal: Vector, obstacles: &[CatObstacle]) -> Vector {
     for i in 0..24 {
         let (x, z) = (i as f32 * std::f32::consts::TAU / 24.).sin_cos();
         let via = hit.at + cat_point(x, z) * (hit.radius + 0.165);
-        if via.distance(from) < 0.08 || !cat_clear(from, via) || !clear(from, via) {
+        if via.distance(from) < 0.08 || !cat_clear(from, via) || !cat_can_pass(from, via, obstacles) {
             continue;
         }
         let mut length = from.distance(via) + via.distance(goal);
-        if !clear(via, goal) || !cat_clear(via, goal) {
+        if !cat_can_pass(via, goal, obstacles) || !cat_clear(via, goal) {
             length += 1.5 + (hit.radius - cat_gap(via, goal, hit.at)).max(0.) * 3.;
         }
         if length < cost {
@@ -365,7 +366,7 @@ impl Room {
         let mut nearby = Vec::new();
         let mut add = |at: Vector, radius| {
             let spot = frame.ground(at);
-            if spot.x.abs() < 4.1 && (-6.0..4.0).contains(&spot.z) && (0.0..1.65).contains(&(at.y - frame.centre.y)) {
+            if (-4.1..8.3).contains(&spot.x) && (-6.0..4.0).contains(&spot.z) && (0.0..1.65).contains(&(at.y - frame.centre.y)) {
                 nearby.push(CatObstacle { at: spot, radius });
             }
         };
@@ -435,6 +436,54 @@ impl Room {
 }
 
 impl StallCat {
+    // Only a portrait visit can extend the walk beyond the shop. In stall
+    // coordinates the open front of the studio faces -X. Keep the entire
+    // crossing inside the doorway, including the return after the last guest.
+    fn portrait_walk(&mut self, time: u64, centre: Vector, occupied: bool, obstacles: &[CatObstacle]) -> Option<CatPath> {
+        use CatIntent::*;
+        let old = self.roam?;
+        let (at, yaw) = old.sample(time);
+        if time < old.end() && (old.mode == Pounce || time < self.memory.startled_until) {
+            return None;
+        }
+        self.memory.approach = None;
+        self.memory.destination = None;
+        let clear = |&p: &Vector| cat_can_pass(at, p, obstacles)
+            && obstacles.iter().all(|o| p.distance(o.at) >= o.radius);
+        let in_lane = at.x >= 2.9 && (at.z - centre.z).abs() <= 1.3;
+        let gate = cat_point(3.15, centre.z);
+        let goal = if occupied && in_lane {
+            // Leave the embroidered stars to the players. Keep the chosen
+            // spot when another guest joins unless they step onto it.
+            let seat = centre - cat_point(0.62, 0.);
+            let previous = cat_flat(old.to);
+            let spots = [0.91, -0.91, 0., 1.28, -1.28, 0.46, -0.46].map(|z| seat + cat_point(0., z));
+            spots.into_iter().find(|p| p.distance(previous) < 0.01 && clear(p))
+                .or_else(|| spots.into_iter().find(clear))
+        } else if in_lane {
+            [0., 0.9, -0.9, 1.28, -1.28].into_iter().map(|z| gate + cat_point(0., z)).find(clear)
+        } else {
+            Some(cat_around(at, cat_waypoint(at, gate), obstacles))
+        };
+        let to = goal.unwrap_or(at);
+        if at.distance(to) < 0.01 {
+            if old.mode == Rest && old.from == old.to && time < old.end() {
+                return None;
+            }
+            let mut sit = CatPath::new(Rest, time, at, yaw, at, 0., false, obstacles);
+            if occupied && goal.is_some() && in_lane {
+                sit.heading = yaw + cat_angle(-90. - yaw);
+                sit.turn = crate::ticks((sit.heading - yaw).abs() as f64 / 300.);
+                sit.span = crate::ticks(120.);
+            }
+            return Some(sit);
+        }
+        if old.mode == Follow && time < old.end() && cat_flat(old.to).distance(to) < 0.01 {
+            return None;
+        }
+        Some(CatPath::new(Follow, time, at, yaw, to, 1.42, false, obstacles))
+    }
+
     fn decide(&mut self, time: u64, guest: Option<CatVisitor>, ball: Option<CatBall>, obstacles: &[CatObstacle]) -> Option<CatPath> {
         use CatIntent::*;
         let old = self.roam?;
@@ -717,6 +766,7 @@ impl Room {
             return;
         }
         let Some(frame) = CatFrame::for_room(self) else { return };
+        let occupied = self.players.values().any(|p| self.portrait_position(p).is_some());
         let time = self.tick - cat.delay;
         if cat.roam.is_none() {
             let phase = (time as i64 - cat.house) as u64 % cat_period();
@@ -725,7 +775,7 @@ impl Room {
             // a fast approach or a moving ball, leaving time to uncurl.
             if phase > crate::ticks(1.5) && phase < crate::ticks(6.5) {
                 let bed = cat_point(-1.90, -0.88);
-                let awake = self.cat_visitor(&frame, bed, 0, false).is_some_and(|g| {
+                let awake = occupied || self.cat_visitor(&frame, bed, 0, false).is_some_and(|g| {
                     let offset = bed - g.at;
                     let range = offset.length();
                     range < 0.85 || (range < 2.8 && g.velocity.dot(offset) > 1.6 * range)
@@ -740,7 +790,7 @@ impl Room {
             // the till. The new origin also drives reach and late joins.
             if (crate::ticks(26.50)..crate::ticks(26.68)).contains(&phase) {
                 let counter = cat_point(0., -1.105);
-                if self.cat_visitor(&frame, counter, 0, false).is_some_and(|g|
+                if occupied || self.cat_visitor(&frame, counter, 0, false).is_some_and(|g|
                     g.at.z < counter.z && g.at.distance(counter) < 1.55 && g.velocity.length() < 0.4)
                 {
                     self.festive.cat.house -= (crate::ticks(39.22) - phase) as i64;
@@ -763,12 +813,19 @@ impl Room {
         let path = cat.roam.unwrap();
         let (at, _) = path.sample(time);
         let m = &cat.memory;
-        let guest = self.cat_visitor(&frame, at, m.friend, time >= m.bored);
-        let ball = self.cat_ball(&frame, at, if path.mode == CatIntent::Chase { path.prop } else { -1 });
-        let obstacles = self.cat_obstacles(&frame, ball.map_or(-1, |b| b.index));
+        let plan = if occupied || !cat_safe(at) {
+            let centre = frame.ground(self.map.point(photobooth::CENTRE.to_array()));
+            let obstacles = self.cat_obstacles(&frame, -1);
+            self.festive.cat.portrait_walk(time, centre, occupied, &obstacles)
+        } else {
+            let guest = self.cat_visitor(&frame, at, m.friend, time >= m.bored);
+            let ball = self.cat_ball(&frame, at, if path.mode == CatIntent::Chase { path.prop } else { -1 });
+            let obstacles = self.cat_obstacles(&frame, ball.map_or(-1, |b| b.index));
+            self.festive.cat.decide(time, guest, ball, &obstacles)
+        };
         let cat = &mut self.festive.cat;
         cat.memory.next = self.tick + crate::ticks(0.1);
-        if let Some(plan) = cat.decide(time, guest, ball, &obstacles) {
+        if let Some(plan) = plan {
             cat.roam = Some(plan);
             cat.memory.next =
                 self.tick + crate::ticks(if plan.mode == CatIntent::Follow { 0.38 } else { 0.14 });

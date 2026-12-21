@@ -79,6 +79,7 @@ namespace StarlightCabaret
         void Update()
         {
             var state=NativeCabaretClient.Festive;
+            SyncBonfires(hall.Visible ? state : null,NativeCabaretClient.FestiveTick);
             Hud(state);
             if(state==null||!hall.Visible){
                 if(active){foreach(var s in slots)if(s!=null&&s.Root.activeSelf)Release(s);seen.Clear();ClearHands();effects.ClearFood();art.StopSounds();}
@@ -213,7 +214,7 @@ namespace StarlightCabaret
         }
         void BuildIcons()
         {
-            icons=new Texture2D[Names.Length];
+            icons=new Texture2D[Names.Length+1];
             var stage=new GameObject("Shop icon studio");stage.transform.position=Vector3.down*350;
             var camera=stage.AddComponent<Camera>();camera.enabled=false;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=Color.clear;camera.orthographic=true;camera.nearClipPlane=.01f;camera.farClipPlane=3;camera.cullingMask=1<<30;camera.allowHDR=false;
             // A point lamp alone can be culled by the game's lighting budget, leaving just the violet venue ambient.
@@ -231,14 +232,15 @@ namespace StarlightCabaret
             var ambient=new SphericalHarmonicsL2();ambient.AddAmbientLight(new Color(.32f,.32f,.32f));
             var probe=new MaterialPropertyBlock();probe.CopySHCoefficientArraysFrom(new[]{ambient});
             var rt=RenderTexture.GetTemporary(128,128,16,RenderTextureFormat.ARGB32);var previous=RenderTexture.active;camera.targetTexture=rt;
-            try {RenderSettings.sun=key;for(int k=0;k<Names.Length;k++){
-                var body=art.Model(k,stage.transform);body.layer=30;
+            try {RenderSettings.sun=key;for(int k=0;k<icons.Length;k++){
+                bool kit=k==Names.Length;
+                var body=kit?Pit.Model(stage.transform):art.Model(k,stage.transform);body.layer=30;
                 try{
-                    body.transform.localRotation=Quaternion.Euler(12,-14,-28);
+                    body.transform.localRotation=kit?Quaternion.Euler(-35,25,0):Quaternion.Euler(12,-14,-28);
                     var renderer=body.GetComponent<Renderer>();renderer.lightProbeUsage=LightProbeUsage.CustomProvided;renderer.SetPropertyBlock(probe);var bounds=renderer.bounds;
                     body.transform.position+=stage.transform.position+Vector3.forward-bounds.center;
                     camera.orthographicSize=Mathf.Max(bounds.extents.x,bounds.extents.y)*1.13f;
-                    camera.Render();RenderTexture.active=rt;var tex=new Texture2D(128,128,TextureFormat.RGBA32,false){name=Names[k],wrapMode=TextureWrapMode.Clamp};tex.ReadPixels(new Rect(0,0,128,128),0,0);tex.Apply(false);icons[k]=tex;
+                    camera.Render();RenderTexture.active=rt;var tex=new Texture2D(128,128,TextureFormat.RGBA32,false){name=kit?"Bonfire":Names[k],wrapMode=TextureWrapMode.Clamp};tex.ReadPixels(new Rect(0,0,128,128),0,0);tex.Apply(false);icons[k]=tex;
                 }finally{DestroyImmediate(body);}
             }} finally {RenderSettings.sun=previousSun;key.enabled=fill.enabled=false;RenderTexture.active=previous;camera.targetTexture=null;RenderTexture.ReleaseTemporary(rt);Destroy(stage);}
         }
@@ -340,6 +342,6 @@ namespace StarlightCabaret
             var go=new GameObject("Brass stick holders");go.transform.SetParent(rack,false);
             go.AddComponent<MeshFilter>().sharedMesh=mesh;go.AddComponent<MeshRenderer>().sharedMaterial=brass;
         }
-        void OnDestroy(){ClearPhysicalViews();if(display)Destroy(display);art?.Dispose();foreach(var o in owned)if(o)Destroy(o);if(icons!=null){foreach(var icon in icons)if(icon)Destroy(icon);icons=null;}}
+        void OnDestroy(){SyncBonfires(null,0);ClearPhysicalViews();if(display)Destroy(display);art?.Dispose();foreach(var o in owned)if(o)Destroy(o);if(icons!=null){foreach(var icon in icons)if(icon)Destroy(icon);icons=null;}}
     }
 }

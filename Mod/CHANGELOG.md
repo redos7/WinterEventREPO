@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.13
+
+- Buy a bonfire kit for 5 coins at the market. Press **0** outdoors to light a fire for five minutes. If placement fails, you keep the kit. The market cat can join group photos. Update the client and native server together.
+- Choose English or Russian before connecting. Snow now sticks where it hits, including on a moving jaw. Hall lighting handles rapid scene changes and follows quiet, sparse and stereo beats more reliably.
+- Купите на рынке набор для костра за 5 монет. Нажмите **0** на улице, чтобы развести костёр на пять минут. Если места нет, набор останется в сумке. Кот с рынка теперь может зайти в фотобудку вместе с гостями. Обновите мод и сервер.
+- Перед подключением можно выбрать русский или английский язык. Снег остаётся на месте попадания, даже когда персонаж открывает рот. Свет в зале лучше реагирует на быструю смену сцен и точнее следует ритму тихой музыки, редких ударов и стереозаписей.
+
 ## 2.34.12
 
 - Walk through the clock at 27 m and follow the gears up the wall, across the ceiling and back down either side. The cavern now has a moving star field, rays, a miniature model and ambient sound. Multiplayer needs the updated server for the walkable tunnel. Older servers keep the clock window.

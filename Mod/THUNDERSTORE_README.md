@@ -11,6 +11,10 @@ hosts the server you want to join, or you host your own.
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
+## Bonfires in 2.34.13
+
+Choose **English** or **Русский** before joining. At the market, buy a bonfire kit for 5 coins. Press **0** outdoors to place it nearby. If there is no clear, level spot under open sky, you keep the kit. The fire lasts five minutes. Update both the mod and native server for bonfires and cat visits to the photo booth.
+
 ## Aurora Loom in 2.34.1
 
 One to four players can weave an aurora together. Face your numbered station and press the use key when the needle crosses the gold band. The bright centre earns a perfect stitch. On the final pass, two operators have to catch the same sweep. Solo players finish with one needle.

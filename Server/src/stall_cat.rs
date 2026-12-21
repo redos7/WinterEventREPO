@@ -359,6 +359,112 @@ mod stall_cat_tests_motion {
     }
 
     #[test]
+    fn cat_poses_with_guests_until_the_last_one_leaves() {
+        let mut r = room();
+        r.join(2, "Friend".into()).unwrap();
+        let frame = CatFrame::for_room(&r).unwrap();
+        let centre = r.map.point(photobooth::CENTRE.to_array());
+        let rug = frame.ground(centre);
+        let first = r.players[&1].body;
+        let second = r.players[&2].body;
+        let guest = centre + Vector::Y * 0.85;
+        let away = guest + Vector::Z * 8.;
+        r.physics.bodies[first].set_translation(guest, true);
+        r.physics.bodies[second].set_translation(away, true);
+        let trace = std::env::var_os("CABARET_CAT_TRACE").is_some();
+        let mut last = None;
+        let mut pose = None;
+        let mut returned = false;
+        for tick in 1..crate::ticks(70.) {
+            r.tick = tick;
+            if tick == crate::ticks(16.) {
+                r.physics.bodies[second].set_translation(guest - Vector::X * 0.91, true);
+            }
+            if tick == crate::ticks(19.) {
+                r.physics.bodies[first].set_translation(away, true);
+            }
+            if tick == crate::ticks(23.) {
+                r.physics.bodies[second].set_translation(away, true);
+            }
+            r.step_stall_cat();
+            let Some(path) = r.festive.cat.roam else {
+                if last.is_some() {
+                    returned = true;
+                    break;
+                }
+                continue;
+            };
+            if trace && path.start == tick {
+                println!("portrait {}", serde_json::to_string(&path).unwrap());
+            }
+            let (at, yaw) = path.sample(tick);
+            if let Some(previous) = last {
+                assert!(at.distance(previous) < 0.04, "jump on tick {tick}");
+            }
+            last = Some(at);
+            assert!(cat_safe(at) || (at.x <= rug.x && (at.z - rug.z).abs() <= 1.3));
+            if (crate::ticks(14.)..crate::ticks(23.)).contains(&tick) {
+                assert_eq!(path.mode, Rest);
+                assert_eq!(path.start, *pose.get_or_insert(path.start));
+                let world = frame.centre + frame.right * at.x + frame.forward * at.z;
+                assert!(photobooth::on_rug(world - Vector::from_array(r.map.origin) + Vector::Y * 0.22));
+                assert!(cat_angle(yaw + 90.).abs() < 0.01);
+            }
+            if tick >= crate::ticks(27.) {
+                assert!(cat_safe(at));
+            }
+        }
+        assert!(pose.is_some() && returned);
+    }
+
+    #[test]
+    fn booth_ignores_hidden_visitors_and_keeps_a_clear_path_to_the_rug() {
+        let mut r = room();
+        let frame = CatFrame::for_room(&r).unwrap();
+        let centre = r.map.point(photobooth::CENTRE.to_array());
+        let rug = frame.ground(centre);
+        let body = r.players[&1].body;
+        let guest = centre + Vector::new(0.91, 0.85, 0.62);
+        r.physics.bodies[body].set_translation(guest, true);
+        r.players.get_mut(&1).unwrap().role.hidden = true;
+        for tick in 1..crate::ticks(30.) {
+            if tick == crate::ticks(13.) {
+                r.players.get_mut(&1).unwrap().role.hidden = false;
+            }
+            if tick == crate::ticks(23.) {
+                // Walk onto the cat's place, then make the original spot
+                // available again. The cat should settle at the new one.
+                r.physics.bodies[body].set_translation(guest - Vector::X * 1.82, true);
+            }
+            if tick == crate::ticks(27.) {
+                r.physics.bodies[body].set_translation(centre + Vector::Y * 0.85, true);
+            }
+            r.tick = tick;
+            r.step_stall_cat();
+            if tick >= crate::ticks(22.) {
+                assert!(r.festive.cat.roam.is_some());
+            }
+            if let Some(path) = r.festive.cat.roam {
+                let (at, _) = path.sample(tick);
+                if tick < crate::ticks(13.) {
+                    assert!(cat_safe(at) && cat_safe(cat_flat(path.to)));
+                }
+                if tick < crate::ticks(23.) {
+                    assert!(at.distance(frame.ground(guest)) >= 0.464);
+                }
+                if (crate::ticks(22.)..crate::ticks(23.)).contains(&tick) {
+                    assert_eq!(path.mode, Rest);
+                    assert!(at.x > rug.x - 0.85 && at.z < rug.z);
+                }
+                if tick >= crate::ticks(26.) {
+                    assert_eq!(path.mode, Rest);
+                    assert!(at.x > rug.x - 0.85 && at.z > rug.z);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn roaming_uses_clear_sides_and_returns_to_the_shop() {
         let trace = std::env::var_os("CABARET_CAT_TRACE").is_some();
         let mut r = room();

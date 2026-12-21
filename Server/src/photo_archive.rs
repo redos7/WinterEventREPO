@@ -270,6 +270,15 @@ fn display_name(name: &str) -> String {
 }
 
 impl Room {
+    pub(super) fn portrait_position(&self, p: &super::Player) -> Option<super::Vector> {
+        if p.removed || p.role.hidden || p.role.flying || p.wing.is_some() {
+            return None;
+        }
+        let pos = self.physics.bodies[p.body].translation()
+            - super::Vector::from_array(self.map.origin);
+        photobooth::on_rug(pos).then_some(pos)
+    }
+
     // Sample after physics on the shutter tick, not when a save request
     // arrives. Every copy of a shared portrait gets the same cast and time.
     pub(super) fn record_portrait(&mut self, stamp: i32) {
@@ -278,12 +287,7 @@ impl Room {
         }
         let mut guests = Vec::new();
         for (&id, p) in &self.players {
-            if p.removed || p.role.hidden || p.role.flying || p.wing.is_some() {
-                continue;
-            }
-            let pos = self.physics.bodies[p.body].translation()
-                - super::Vector::from_array(self.map.origin);
-            if photobooth::on_rug(pos) {
+            if let Some(pos) = self.portrait_position(p) {
                 guests.push((pos.x, Guest::new(id, &p.name, pos.x, p.crouched)));
             }
         }
