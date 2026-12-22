@@ -943,6 +943,8 @@ pub struct Room {
     gate_body: RigidBodyHandle,
     boiler_wall: Option<RigidBodyHandle>,
     library_door: Option<Vector>,
+    moon: MoonThreads,
+    owl: GladeOwl,
     star_door: Option<RigidBodyHandle>,
     station_door: Option<RigidBodyHandle>,
     engine_body: RigidBodyHandle,
@@ -1092,6 +1094,8 @@ impl Room {
             revision: 1,
             epoch,
             library_door: install_library(&mut physics, &map),
+            moon: MoonThreads::default(),
+            owl: GladeOwl::default(),
             map,
             physics,
             snow_surfaces,
@@ -1475,6 +1479,9 @@ impl Room {
             return Err("party_ineligible".into());
         }
         if let Action::Property {key,expected,value} = &action {
+            if key == MOON_TOUCH_KEY {
+                return self.moon_touch(actor);
+            }
             if let Some(k) = key.strip_prefix("StarlightCabaret.skyRide.") {
                 self.sky_intent(actor, k, expected, value)?;
                 self.revision += 1;
@@ -2358,6 +2365,8 @@ impl Room {
         }
         self.tumble_impacts();
         self.route_tick();
+        self.moon_tick();
+        self.owl_tick();
         self.props_hold();
         #[cfg(test)]
         if let Some(v) = self.envelope_shove.take() {
@@ -2679,6 +2688,9 @@ impl Room {
             // maps send an explicit false as well so reliable patches clear on exit.
             if self.library_door.is_some() {
                 row["doorway"] = json!(p.in_doorway());
+                if let Some(spot) = self.moon_light_of(p) {
+                    row["moon_light"] = json!(spot);
+                }
             }
             // A local contact is constant throughout a hold. Send it once per change,
             // including an explicit null on release for incremental player patches.
@@ -2732,6 +2744,7 @@ impl Room {
         if self.library_door.is_some() {
             state["implemented"].as_array_mut().unwrap().extend([json!("clock_gravity"), json!("clock_tunnel")]);
         }
+        self.moon_put(&mut state);
         state["players"] = Value::Array(players);
         if let Some(archive) = self.photos.snapshot() {
             state["photo_archive"] = archive;
@@ -3718,6 +3731,8 @@ mod envelope_regression {
 include!("stage_roles.rs");
 include!("doorway.rs");
 include!("library_gravity.rs");
+include!("moon_threads.rs");
+include!("glade_owl.rs");
 include!("hall_lights.rs");
 include!("host_hall.rs");
 include!("players_kick.rs");

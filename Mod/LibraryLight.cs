@@ -117,6 +117,52 @@ namespace StarlightCabaret
 
             /// A round glow or a star, for what else is lit down there.
             internal void Glow(Vector3 pos, float radius, Color tint, float alpha, bool star) => Spot(pos,radius,tint,alpha,star?Star:Halo);
+            /// Lying on the ground (or on the ceiling: the light has no back).
+            internal void Flat(Vector3 pos, float radius, Color tint, float alpha, int tile, float turn)
+            {
+                if((eye-pos).sqrMagnitude>32*32)return;
+                float a=turn*Mathf.Deg2Rad;
+                var x=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*radius;
+                var y=new Vector3(-x.z,0,x.x);
+                Quad(tile,pos-x-y,pos+x-y,pos+x+y,pos-x+y,tint,alpha);
+                Quad(tile,pos+x-y,pos-x-y,pos-x+y,pos+x+y,tint,alpha);
+            }
+            /// One straight piece of light, turned to the eye. Across the glow's middle only, so that pieces join without a seam.
+            internal void Ribbon(Vector3 p, Vector3 q, float width, Color tint, float alpha)
+            {
+                var w=Vector3.Cross(q-p,eye-p).normalized*width;
+                int start=points.Count;
+                Quad(Halo,p-w,p+w,q+w,q-w,tint,alpha);
+                if(points.Count>start)for(int k=0;k<4;k++)uv[start+k]=new Vector2(uv[start+k].x,.5f);
+            }
+            /// A ribbon turned to the eye, bright in its middle, with a few beads going along it both ways.
+            internal void Thread(Vector3 foot, float height, float grown, Color tint, float alpha, int seed, float t)
+            {
+                float far=(eye-foot).magnitude;
+                if(far>40 || alpha<.004f)return;
+                // As wide across the ring as from close by: it is meant to be seen from the next island and from the stairs.
+                float wide=Mathf.Clamp(far/4.5f,1,3.4f);
+                const int steps=16;
+                Vector3 At(float h)
+                {
+                    float free=Mathf.Sin(h*Mathf.PI);
+                    return foot+new Vector3(.13f*free*Mathf.Sin(t*.62f+h*5+seed),h*height,.13f*free*Mathf.Cos(t*.53f+h*4.3f+seed*2));
+                }
+                for(int half=0;half<2;half++)
+                    for(int i=0;i<steps/2;i++)
+                    {
+                        float a=i*grown/steps,b=(i+1)*grown/steps;
+                        if(half==1){a=1-a;b=1-b;}
+                        Ribbon(At(a),At(b),.2f*wide,tint,alpha*.6f);
+                        Ribbon(At(a),At(b),.05f*wide,Color.Lerp(tint,Color.white,.65f),Mathf.Min(1,alpha*1.5f));
+                    }
+                if(grown<.99f)return;
+                for(int i=0;i<5;i++)
+                {
+                    float h=Mathf.Repeat(i*.2f+t*(i%2==0?.07f:-.055f)+seed*.13f,1);
+                    Spot(At(h),.17f*Mathf.Sqrt(wide),Pearl,alpha*Mathf.Sin(h*Mathf.PI),Star);
+                }
+            }
 
             void Shaft(Vector3 from,Vector3 to,float width,Color color,float strength)
             {
@@ -275,6 +321,7 @@ namespace StarlightCabaret
                         Spot(gem,.36f,Pearl,pulse,Star);
                     }
                 if(places.orrery!=null && places.orrery.Reveal>.005f)places.orrery.Guests.Glow(this,places.orrery.Reveal);
+                places.threads?.Shine(this,eye,time);
                 if(eye.y>Floor.y+10)return;
                 var gate=Floor+new Vector3(0,3.331f,14.953f);
                 Spot(gate,2.24f,Candle,.39f);

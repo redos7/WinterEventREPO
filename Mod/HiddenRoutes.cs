@@ -244,6 +244,7 @@ namespace StarlightCabaret
                 else p.ControlScope(eye, body, pressed);
                 return true;
             }
+            if (p.threads != null && p.threads.Touch(body, eye, pressed, key, out hint)) return true;
             if (p.UseClockwork(at,body,eye,pressed,key,out hint)) return true;
             if (p.TryPost(at,body,eye,pressed,key,out hint)) return true;
             if (p.boiler != null && body.y < -.8f)

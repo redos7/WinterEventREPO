@@ -111,6 +111,47 @@ pub struct Activities {
     /// What passengers did along the line (2.25, route.rs): not saved.
     #[serde(skip)]
     pub route: crate::route::Route,
+    /// (2.35) The guests' lights on the tree (moon_threads.rs): saved beside the checkpoint, never in it.
+    #[serde(skip)]
+    pub tree: Vec<TreeLight>,
+}
+/// One guest's light. `who` is a hash: enough to know the same person again, nothing to read a name from.
+#[derive(Clone, Copy, Serialize, Deserialize, Debug, PartialEq)]
+pub struct TreeLight {
+    pub who: u64,
+    pub colour: u8,
+    pub spot: u16,
+}
+impl TreeLight {
+    /// As many as the tree has places for (Mod/StarThreads.cs). A full tree lets its oldest light go for a new one.
+    pub const MOST: usize = 240;
+    pub fn person(room: &str, name: &str) -> u64 {
+        // FNV-1a, written out: it has to stay the same from one build to the next.
+        let mut h = 0xcbf2_9ce4_8422_2325u64;
+        for b in room.bytes().chain([0]).chain(name.trim().bytes()) {
+            h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
+        }
+        h ^ (h >> 29)
+    }
+    /// False when this person already has one.
+    pub fn add(tree: &mut Vec<TreeLight>, who: u64, colour: u8) -> bool {
+        if tree.iter().any(|l| l.who == who) {
+            return false;
+        }
+        let spot = if tree.len() >= Self::MOST {
+            tree.remove(0).spot
+        } else {
+            // The free place furthest along a stride through all of them, so that a few lights are spread over the tree.
+            (0..Self::MOST).map(|i| (i * 89 % Self::MOST) as u16).find(|s| tree.iter().all(|l| l.spot != *s)).unwrap_or(0)
+        };
+        tree.push(TreeLight { who, colour, spot });
+        true
+    }
+    fn kept(mut saved: Vec<TreeLight>) -> Vec<TreeLight> {
+        let mut seen = std::collections::BTreeSet::new();
+        saved.retain(|l| (l.spot as usize) < Self::MOST && seen.insert(l.spot));
+        saved
+    }
 }
 /// (2.32) The estate's hidden-route progress: kept beside the checkpoint (`<state>.estate.json`, engine.rs), never in
 /// it, so a 2.31 world (which rejects unknown Activities fields) still reads the main save and a rollback stays simple.
@@ -151,12 +192,16 @@ pub struct EstateSave {
     pub mini_run: Option<u64>,
     #[serde(default)]
     pub first_run: Option<u64>,
+    /// (2.35) Left out while empty; an older world skips it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tree: Vec<TreeLight>,
 }
 impl Activities {
     pub fn estate(&self) -> EstateSave {
-        EstateSave { night: self.night.clone(), owl_sorted: self.owl_sorted.clone(), owl_sent: self.owl_sent.clone(), owl_reply: self.owl_reply.clone(), owl_trace: self.owl_trace.clone(), owl_wind: self.owl_wind.clone(), owl_notes: self.owl_notes.clone(), owl_carousel: self.owl_carousel.clone(), owl_deer: self.owl_deer.clone(), owl_sleigh: self.owl_sleigh.clone(), owl_parcels: self.owl_parcels.clone(), valves: self.valves.clone(), chart: self.chart.clone(), star_open: self.star_open.clone(), moon_points: self.moon_points.clone(), mini_run: self.mini_run.clone(), first_run: self.first_run.clone(), }
+        EstateSave { night: self.night.clone(), owl_sorted: self.owl_sorted.clone(), owl_sent: self.owl_sent.clone(), owl_reply: self.owl_reply.clone(), owl_trace: self.owl_trace.clone(), owl_wind: self.owl_wind.clone(), owl_notes: self.owl_notes.clone(), owl_carousel: self.owl_carousel.clone(), owl_deer: self.owl_deer.clone(), owl_sleigh: self.owl_sleigh.clone(), owl_parcels: self.owl_parcels.clone(), valves: self.valves.clone(), chart: self.chart.clone(), star_open: self.star_open.clone(), moon_points: self.moon_points.clone(), mini_run: self.mini_run.clone(), first_run: self.first_run.clone(), tree: self.tree.clone() }
     }
     pub fn set_estate(&mut self, e: EstateSave) {
+        self.tree = TreeLight::kept(e.tree);
         self.night = e.night; self.owl_sorted = e.owl_sorted; self.owl_sent = e.owl_sent; self.owl_reply = e.owl_reply; self.owl_trace = e.owl_trace; self.owl_wind = e.owl_wind; self.owl_notes = e.owl_notes; self.owl_carousel = e.owl_carousel; self.owl_deer = e.owl_deer; self.owl_sleigh = e.owl_sleigh; self.owl_parcels = e.owl_parcels; self.valves = e.valves; self.chart = e.chart; self.star_open = e.star_open; self.moon_points = e.moon_points; self.mini_run = e.mini_run; self.first_run = e.first_run; 
     }
 }

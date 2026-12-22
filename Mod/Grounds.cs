@@ -336,8 +336,12 @@ namespace StarlightCabaret
             return hit && best > flat;
         }
         static Grounds Instance; Vector4 snowMask = new Vector4(-46, -70, 49, 33); Vector3[] crests;
-        // Only the square over the private stairwell changes between spaces.
-        internal MeshRenderer LibrarySnow { get; private set; }
+        // The plain has a second version with an opening over the private stairwell, for the view from down there only.
+        // From outside it is one unbroken sheet: a patch over the opening, a piece of its own or even only with corners of
+        // its own, took other lamps than the snow round it and showed as a faint square (2.34.4 to 2.34.43).
+        internal MeshFilter Plain { get; private set; }
+        internal Mesh WholePlain { get; private set; }
+        internal Mesh OpenPlain { get; private set; }
         internal static void RegisterSnow(Collider collider, Transform root)
         {
             CabaretGround.Mark(collider, root, Materials.Type.Snow);
@@ -371,7 +375,7 @@ namespace StarlightCabaret
             {
                 int ice = Array.FindIndex(materials, m => m && m.name == "Ice blue");
                 if (ice < 0) throw new InvalidDataException("missing snowfield");
-                var field = new ClockTower.Shape();
+                var field = new ClockTower.Shape(); var open = new ClockTower.Shape(); bool stairs = false;
                 void Patch(ClockTower.Shape shape,float x,float z,float u,float v) =>
                     shape.Quad("Ice blue",new Vector3(x,ground,z),new Vector3(x,ground,v),
                                new Vector3(u,ground,v),new Vector3(u,ground,z));
@@ -381,17 +385,18 @@ namespace StarlightCabaret
                     float a=(float)rect[0], b=(float)rect[1], c=(float)rect[2], d=(float)rect[3];
                     if (a<opening.xMin && b<opening.yMin && c>opening.xMax && d>opening.yMax)
                     {
-                        Patch(field,a,b,c,opening.yMin);
-                        Patch(field,a,opening.yMax,c,d);
-                        Patch(field,a,opening.yMin,opening.xMin,opening.yMax);
-                        Patch(field,opening.xMax,opening.yMin,c,opening.yMax);
-                        var cap = new ClockTower.Shape();
-                        Patch(cap,opening.xMin,opening.yMin,opening.xMax,opening.yMax);
-                        LibrarySnow = Show("Moon clearing snow",cap,false);
+                        Patch(open,a,b,c,opening.yMin);
+                        Patch(open,a,opening.yMax,c,d);
+                        Patch(open,a,opening.yMin,opening.xMin,opening.yMax);
+                        Patch(open,opening.xMax,opening.yMin,c,opening.yMax);
+                        stairs = true;
                     }
-                    else Patch(field,a,b,c,d);
+                    else Patch(open,a,b,c,d);
+                    Patch(field,a,b,c,d);
                 }
-                Show("Grounds snowfield", field, false);
+                Plain = Show("Grounds snowfield", field, false).GetComponent<MeshFilter>();
+                WholePlain = Plain.sharedMesh;
+                if (stairs) owned.Add(OpenPlain = open.Bake("Grounds snowfield, open", open.T.Keys.ToList()));
                 horizon.SetTriangles(Array.Empty<int>(), ice, false);
             }
             if (cut == 0) throw new InvalidDataException("the horizon has no cones to replace");

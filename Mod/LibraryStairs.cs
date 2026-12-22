@@ -16,7 +16,7 @@ namespace StarlightCabaret
         MeshCollider bank;
         MeshFilter drift;
         Mesh fullBank, cutBank;
-        MeshRenderer snowLid;
+        Grounds plain;
 
         internal static bool InArchiveBounds(Vector3 local)
         {
@@ -56,8 +56,7 @@ namespace StarlightCabaret
                 if (row[0]==4.5f && row[1]==-32.32f && row[2]==23.42f) clockStop = box;
                 if (row[4] <= .35f) CabaretGround.Mark(box, transform, global::Materials.Type.Wood);
             }
-            snowLid = GetComponent<Grounds>()?.LibrarySnow;
-            if (snowLid) branches.Add(snowLid);
+            plain = GetComponent<Grounds>();
             var cut = MoonDoor.SnowCut;
             // Leave the rest of the grounds intact. Use a second version of
             // the flat snow box with a small square missing at the opening.
@@ -109,6 +108,14 @@ namespace StarlightCabaret
             cutBank = Instantiate(fullBank);
             owned.Add(cutBank);
             cutBank.SetTriangles(kept,0);
+        }
+
+        // The snow over the stairwell, for one view: open from inside the library, whole for everybody else.
+        void OpenPlain(bool open)
+        {
+            if (!plain || !plain.Plain || !plain.OpenPlain) return;
+            var mesh = open ? plain.OpenPlain : plain.WholePlain;
+            if (plain.Plain.sharedMesh != mesh) plain.Plain.sharedMesh = mesh;
         }
 
         void SetStairFloor(bool inside)

@@ -152,9 +152,10 @@ namespace StarlightCabaret
             yield return LoadPlaceArt("winterplaces");
             yield return BuildDoor();
             yield return null;
-            gladeCrane = new GladeCrane(this); yield return null;
             foreach (JObject place in doc["places"]) { HallStaging.Part = (string)place["id"]; yield return Make(place, meshes, sites.Add); yield return null; }
             HallStaging.Part = null;
+            // Once the post is there, whose owl it is.
+            if (mail != null) { yield return null; gladeOwl = new GladeOwl(this); yield return null; }
             if (mail!=null && special!=null)
             {
                 var site=doc["places"].First(place=>place["owl"]!=null);
@@ -772,7 +773,7 @@ namespace StarlightCabaret
             var eye = Camera.main ? Camera.main.transform : null; float t = Time.time;
             libraryAcoustics?.Tick(inLibrary, StagePA.Ears());
             UpdateClockwork();
-            if (estate != null && estate.Visible) gladeCrane?.Fly(WinterNight.Clock, eye);
+            if (estate != null && estate.Visible) gladeOwl?.Fly(WinterNight.Clock, eye);
             Note looked = null;
             foreach (var site in sites)
             {
