@@ -280,28 +280,31 @@ def observatory(r):
     x,z=17,-10.75
     corners=[(13,-12.12),(14.55,-14),(18.76,-14),(21,-12.4),
              (21,-9.12),(19.32,-7.50),(14.63,-7.50),(13,-9.38)]
-    # The orrery rotates inside the crown. Follow the eight unequal glass panes.
-    def dome(i,t):
+    # The lining of the one dome (midwinter_rooms.observatory): inside the bronze ribs and against them, its hoops at
+    # their courses. (To 2.34.43 it was a second cage a hand's breadth inside the first, and one saw between the two.)
+    def dome(i,t,k=.984):
         a,b=corners[i%8]
-        return x+(a-x)*.94*cos(t),3.2+2.09*sin(t),z+(b-z)*.94*cos(t)
+        return x+(a-x)*k*cos(t),3.25+2.32*k*sin(t),z+(b-z)*k*cos(t)
     for i in range(8):
         line(r,'brass',[dome(i,j*pi/18) for j in range(10)],.05)
-        for t in (.02,.27,.97):
-            r.rod('brass',dome(i,t),dome(i+1,t),.041)
-        r.panel('denim',dome(i,.02),dome(i,.27),dome(i+1,.27),dome(i+1,.02))
-        a,y,b=dome(i,.02)
-        c,_,d=dome(i+1,.02)
+        for j in (0,2,6):
+            r.rod('brass',dome(i,j*pi/18),dome(i+1,j*pi/18),.041)
+        # The star frieze closes the foot of it, bent with the ribs; the meteors pass over it.
+        for j in range(2):
+            r.panel('denim',dome(i,j*pi/18),dome(i,(j+1)*pi/18),dome(i+1,(j+1)*pi/18),dome(i+1,j*pi/18))
+        a,y,b=dome(i,0,.94)
+        c,_,d=dome(i+1,0,.94)
         if i!=7:
             r.panel('midnight',(a,.07,b),(c,.07,d),(c,.92,d),(a,.92,b))
             for h in (.15,.83):
                 r.rod('brass',(a,h,b),(c,h,d),.033)
-        # A chain of constellations across the lower rim.
+        # A chain of constellations across the frieze (EstateStarlight.DomeLight has their places too).
         pts=[]
         for j in range(7):
-            u=(j+.5)/7
-            p=(x*.022+.978*(a+(c-a)*u),3.48+.16*sin(i*3+j*5),z*.022+.978*(b+(d-b)*u))
-            pts.append(p)
-            r.disc('honey' if j==3 else 'ice',p[0],p[1]-.05,p[2],.048,.095,.016)
+            u=(j+.5)/7;t=.24+.10*sin(i*3+j*5)
+            p,q=dome(i,t,.958),dome(i+1,t,.958)
+            pts.append(tuple(m+(n-m)*u for m,n in zip(p,q)))
+            r.disc('honey' if j==3 else 'ice',pts[-1][0],pts[-1][1]-.05,pts[-1][2],.048,.095,.016)
         line(r,'polar',pts,.009,4)
     for j in range(32):
         t=j*tau/32

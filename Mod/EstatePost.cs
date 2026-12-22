@@ -7,6 +7,7 @@ namespace StarlightCabaret
     {
         void Observatory()
         {
+            Glaze();
             var root=Room("Orrery",V(17,3.79f,-10.75f));
             var frame=new Shape();
             Rod(frame,Gold,O,Y*1.78f,.042f);
