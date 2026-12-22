@@ -11,7 +11,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.40")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.41")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -232,6 +232,8 @@ namespace StarlightCabaret
             }
             yield return null;
             using(LoadTrace.Mark("build Wardrobe"))Wardrobe=new ChristmasWardrobe(Config,Logger);
+            yield return null;
+            try{using(LoadTrace.Mark("build outfit"))Wardrobe.Preload();}catch(System.Exception ex){Logger.LogWarning("Outfit ahead: "+ex.Message);}
             yield return null;
             using(LoadTrace.Mark("build Foley")){Foley=new EventFoley(hall);HallStaging.Run(Foley.Fill(hall),"foley",HallStaging.Rethrow);}
             yield return null;

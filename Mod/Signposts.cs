@@ -57,7 +57,8 @@ namespace StarlightCabaret
             mesh.name += " bare";
         }
 
-        internal static void Letter(Transform venue, JArray posts, Func<float, float, float> ground, Renderer like)
+        /// (2.34.41) a post a step
+        internal static System.Collections.IEnumerator Letter(Transform venue, JArray posts, Func<float, float, float> ground, Renderer like)
         {
             FestiveLettering.UseEstate(venue); int hung = 0, stood = 0;
             var painted = venue.GetComponent<PaintInTheDark>() ?? venue.gameObject.AddComponent<PaintInTheDark>();
@@ -92,7 +93,9 @@ namespace StarlightCabaret
                     }
                     hung++;
                 }
+                yield return null;
                 batch.Finish(like); stood++;
+                yield return null;
             }
             Debug.Log("[Starlight Cabaret] Signposts: " + stood + " posts, " + hung + " boards");
         }

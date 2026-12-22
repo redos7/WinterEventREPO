@@ -103,6 +103,10 @@ namespace StarlightCabaret
             for (int k = 0; k < 4; k++) { var r = Part("shelf_kind_" + k, detail.transform, false); if (r) kinds[k] = r.gameObject; }
             lantern = Hang("prop_lantern", 2.6f, .12f, 14f, 1.2f); mugs = Hang("hang_mugs", 3.4f, .10f, 10f, 2.5f); cord = Hang("hang_cord", 2.0f, .09f, 9f, 1.5f);
             yield return null;
+            // (2.34.41) The cat's rig is one method of sixteen thousand instructions: compiled on a worker now, not (0.1 s)
+            // in the first frame that sees the cat. Its type is set up here first.
+            global::System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(StallCatRig).TypeHandle);
+            HallWork.Post(HallWork.Early, () => { foreach (var m in typeof(StallCatRig).GetMethods(global::System.Reflection.BindingFlags.Instance | global::System.Reflection.BindingFlags.NonPublic | global::System.Reflection.BindingFlags.DeclaredOnly)) if (m.Name == "Animate") m.MethodHandle.GetFunctionPointer(); });
             try { cat = new StallCat(detail.transform, owned); }
             catch (Exception e)
             {

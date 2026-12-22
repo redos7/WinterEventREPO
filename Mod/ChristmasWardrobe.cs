@@ -111,6 +111,7 @@ namespace StarlightCabaret
             _forced = true;
         }
 
+        internal void Preload() => models.Preload(Effective);
         internal void Tick()
         {
             if (!CabaretLevel.Selected || !GameDirector.instance || !LevelGenerator.Instance || !LevelGenerator.Instance.Generated) return;

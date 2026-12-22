@@ -230,6 +230,12 @@ namespace StarlightCabaret
         static Vector3 SocketVector(JToken value) => value == null ? Vector3.zero :
             new Vector3(-(float)value[0], (float)value[1], (float)value[2]);
 
+        /// (2.34.41) An outfit's model read while the hall loads, not in the wearer's first frame there.
+        internal void Preload(int preset)
+        {
+            int index = preset - 1; if (index < 0 || index >= cache.Length) return;
+            cache[index] ??= Load(ChristmasWardrobe.Options[index].Model);
+        }
         internal GameObject[] Attach(int preset, PlayerCosmetics target)
         {
             var roots=Attach(preset,socket=>target.cosmeticParents.FirstOrDefault(p=>p.parent&&p.parent.name==socket)?.parent);
