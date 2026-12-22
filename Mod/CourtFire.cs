@@ -202,7 +202,8 @@ namespace StarlightCabaret
         static void Slush(Transform parent, List<UnityEngine.Object> owned)
         {
             if (!FireFx.Supported) return;
-            const float reach = 1.95f; const int rings = 5, sectors = 28;
+            // (The shader's bare earth ends at two fifths of the way out: past the stones, short of the logs.)
+            const float reach = 2.9f; const int rings = 7, sectors = 28;
             var v = new List<Vector3> { Vector3.zero }; var uv = new List<Vector2> { new Vector2(.5f, .5f) }; var tri = new List<int>();
             for (int k = 1; k <= rings; k++) for (int j = 0; j < sectors; j++)
             {
