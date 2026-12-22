@@ -352,12 +352,12 @@
   {"model": "Signpost", "at": [-19.700, -63.250], "face": 270, "scale": 1, "place": "belfry"}
  ],
  "signposts": [
-  {"at": [-2.6, -19.2], "ways": [["market", 94], ["booth", 94], ["pond", 94], ["station", 125], ["hall", 27]]},
-  {"at": [-8.5, -43.5], "ways": [["pond", 103], ["station", 85], ["market", 85], ["booth", 85], ["hall", 85]]},
-  {"at": [26.3, -49.4], "ways": [["booth", 340], ["market", 340], ["hall", 340], ["station", 316], ["pond", 277]]},
-  {"at": [-16.6, 22.9], "ways": [["hall", 105], ["market", 105], ["station", 105]]},
-  {"at": [-31.6, -57.6], "ways": [["hall", 100]]},
-  {"at": [-19.7, -63.25], "ways": [["hall", 70]]}
+  {"at": [-2.6, -19.2], "places": ["hall", "station", "market", "booth", "pond"]},
+  {"at": [-8.5, -43.5], "places": ["pond", "booth", "market", "station", "hall"]},
+  {"at": [26.3, -49.4], "places": ["station", "market", "booth", "hall", "pond"]},
+  {"at": [-16.6, 22.9], "places": ["station", "market", "hall"]},
+  {"at": [-31.6, -57.6], "places": ["hall"]},
+  {"at": [-19.7, -63.25], "places": ["hall"]}
  ],
  "lamps": [
   [

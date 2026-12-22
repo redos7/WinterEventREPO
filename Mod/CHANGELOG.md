@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.44
+
+- Every board on the signposts now points straight at its place: the hall's front door, the middle of the train's platform, the market stall, the photo booth's open side and the middle of the pond. The way on foot may go round a fence or a building.
+- The server is unchanged.
+- Каждая доска на указателях теперь смотрит прямо на своё место: на входную дверь зала, середину перрона, ярмарочный прилавок, вход в фотобудку и середину пруда. Пешком, возможно, придётся обойти забор или здание.
+- Сервер не изменился.
+
 ## 2.34.43
 
 - Small improvements to the estate, and nicknames sit right on their owners in more places.

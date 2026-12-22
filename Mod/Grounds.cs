@@ -116,9 +116,12 @@ namespace StarlightCabaret
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: " + p["model"] + " unavailable: " + e.Message); }
                 yield return null;
             }
+            List<(float x, float z, (string place, float bearing)[] ways)> aimed = null;
+            try { aimed = Signposts.Aim(transform, layout); }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: signposts not aimed: " + e.GetType().Name + " " + e.Message); }
             using (LoadTrace.Mark("grounds signposts"))
             {
-                if (layout["signposts"] is JArray posts) HallStaging.Run(Signposts.Letter(transform, posts, GroundAt, like), "signposts",
+                if (aimed != null) HallStaging.Run(Signposts.Letter(transform, aimed, GroundAt, like), "signposts",
                     e => Debug.LogWarning("[Starlight Cabaret] Grounds: signposts unlettered: " + e.GetType().Name + " " + e.Message));
             }
             yield return null;
@@ -127,9 +130,9 @@ namespace StarlightCabaret
                 // One small mesh for all the posts, in the paint of the snow lying about them.
                 try
                 {
-                    if (layout["signposts"] is JArray posts)
+                    if (aimed != null)
                     {
-                        var snow = Signposts.Snow(transform, posts, GroundAt); owned.Add(snow);
+                        var snow = Signposts.Snow(transform, aimed, GroundAt); owned.Add(snow);
                         var go = new GameObject(snow.name); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = snow;
                         var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = Paint("Fresh snow"); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = true;
                         r.lightProbeUsage = like.lightProbeUsage; r.reflectionProbeUsage = ReflectionProbeUsage.Off; if (!bounce.isEmpty) r.SetPropertyBlock(bounce);

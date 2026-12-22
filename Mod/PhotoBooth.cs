@@ -13,6 +13,8 @@ namespace StarlightCabaret
     {
         internal const string Key="StarlightCabaret.photobooth.market";
         internal static readonly Vector3 Centre=new Vector3(17.2f,0,-31.6f);
+        /// The middle of its open side, where one walks in (the lens looks back from there; see Inside).
+        internal static readonly Vector3 Entrance=Centre+Vector3.forward*1.45f;
         const float Shutter=3, End=9;
         static int Clock=>EstateCue.Clock;
         static bool OnRug(Vector3 pos){

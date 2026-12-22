@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json.Linq;
 using TMPro;
 using UnityEngine;
@@ -8,11 +9,11 @@ namespace StarlightCabaret
 {
     // The grounds' signposts. The model's own planks are short, blank and point nowhere in particular, so they
     // are taken off its pole and finger boards are hung there instead, one for each place, lettered on both
-    // sides and turned the way one really walks first (layout.json `signposts`: the place and its bearing in degrees, 0 north,
-    // 90 east; found on the map's foot paths, round the fences, not as the crow flies). Public places only: a post
-    // beside something hidden says no more than the way to the hall.
-    // Boards of one direction hang together at the top and those that swing away from them below, near the eye's height: higher
-    // up, the snowy board under a receding one hides the feet of its letters.
+    // sides and turned straight at the place itself: its door, its middle (Targets). The angles are written nowhere: layout.json
+    // `signposts` only says which places a post names, top board first, so a post or a place can be moved and the boards
+    // follow. Public places only: a post beside something hidden says no more than the way to the hall.
+    // The order: a board coming toward the usual reader hangs above one going away from him, whose snow would else hide the
+    // feet of the letters over it.
     internal static class Signposts
     {
         const float Lowest = 1.30f, Highest = 2.50f;          // the old planks, over the pole's foot
@@ -30,6 +31,47 @@ namespace StarlightCabaret
                 case "pond": return L.T("Пруд");
                 default: throw new ArgumentException("no such place on a signpost: " + place);
             }
+        }
+
+        /// Where each place is (map metres), out of the map's own things.
+        static Dictionary<string, Vector2> Targets(Transform venue, JObject layout)
+        {
+            var boxes = new Dictionary<string, List<Vector3>>();
+            foreach (Transform t in venue)
+                if (t.name == "Door lintel collision" || t.name == "Arrival lintel collision" || t.name == "Fixture platform canopy collision")
+                { if (!boxes.TryGetValue(t.name, out var l)) boxes[t.name] = l = new List<Vector3>(); l.Add(t.localPosition); }
+            Vector2 Flat(Vector3 v) => new Vector2(v.x, v.z);
+            Vector2 Middle(IEnumerable<Vector2> all) { var sum = Vector2.zero; int n = 0; foreach (var p in all) { sum += p; n++; } if (n == 0) throw new InvalidOperationException("nothing to point at"); return sum / n; }
+            // The hall: its front door on the courtyard, which is the doorway nearest to the inner one straight behind it.
+            var inner = Flat(boxes["Arrival lintel collision"][0]);
+            var door = boxes["Door lintel collision"].Select(Flat).Where(p => Mathf.Abs(p.x - inner.x) < .5f).OrderBy(p => (p - inner).sqrMagnitude).First();
+            // The market: the middle of its stalls. The pond: the middle of its ice (of the area inside the shore).
+            var stalls = layout["props"].Where(p => (string)p["model"] == "MarketStall").Select(p => new Vector2((float)p["at"][0], (float)p["at"][1]));
+            var pond = layout["pond"]; var shore = pond["shore"].Select(k => (float)k).ToArray(); var ice = Vector2.zero; float area = 0;
+            for (int i = 0; i < shore.Length; i++)
+            {
+                Vector2 At(int k) { float a = k * Mathf.PI * 2 / shore.Length, r = shore[k % shore.Length]; return new Vector2((float)pond["rx"] * r * Mathf.Cos(a), (float)pond["rz"] * r * Mathf.Sin(a)); }
+                Vector2 p = At(i), q = At(i + 1); float piece = p.x * q.y - q.x * p.y; area += piece; ice += (p + q) * piece;
+            }
+            return new Dictionary<string, Vector2>
+            {
+                ["hall"] = door,
+                ["station"] = Middle(boxes["Fixture platform canopy collision"].Select(Flat)),   // the platform where the train stops
+                ["market"] = Middle(stalls),
+                ["booth"] = Flat(PhotoBooth.Entrance),
+                ["pond"] = new Vector2((float)pond["at"][0], (float)pond["at"][1]) + ice / (3 * area),
+            };
+        }
+        /// The posts with their places and the bearing of each (degrees, 0 north, 90 east). Once the venue's boxes stand.
+        internal static List<(float x, float z, (string place, float bearing)[] ways)> Aim(Transform venue, JObject layout)
+        {
+            var at = Targets(venue, layout); var all = new List<(float, float, (string, float)[])>();
+            foreach (var post in layout["signposts"])
+            {
+                float x = (float)post["at"][0], z = (float)post["at"][1];
+                all.Add((x, z, post["places"].Select(p => { var to = at[(string)p]; return ((string)p, Mathf.Repeat(Mathf.Atan2(to.x - x, to.y - z) * Mathf.Rad2Deg, 360)); }).ToArray()));
+            }
+            return all;
         }
 
         /// Take the blank planks off the (shared) model, once.
@@ -58,21 +100,19 @@ namespace StarlightCabaret
         }
 
         /// (2.34.41) a post a step
-        internal static System.Collections.IEnumerator Letter(Transform venue, JArray posts, Func<float, float, float> ground, Renderer like)
+        internal static System.Collections.IEnumerator Letter(Transform venue, List<(float x, float z, (string place, float bearing)[] ways)> posts, Func<float, float, float> ground, Renderer like)
         {
             FestiveLettering.UseEstate(venue); int hung = 0, stood = 0;
             var painted = venue.GetComponent<PaintInTheDark>() ?? venue.gameObject.AddComponent<PaintInTheDark>();
-            foreach (var post in posts)
+            foreach (var (x, z, ways) in posts)
             {
-                var ways = (JArray)post["ways"];
-                float x = (float)post["at"][0], z = (float)post["at"][1];
                 var foot = new Vector3(x, ground(x, z), z);
                 // One batch a post, so that each is culled by itself.
                 var batch = new FestiveLettering.Batch(venue, "Signpost " + stood);
                 batch.Geometry.Bar("Walnut", foot + Vector3.up * (Lowest - .12f), foot + Vector3.up * (Highest + .12f), 2 * Pole, 2 * Pole);
-                for (int i = 0; i < ways.Count; i++)
+                for (int i = 0; i < ways.Length; i++)
                 {
-                    float bearing = (float)ways[i][1]; var along = Quaternion.Euler(0, bearing, 0) * Vector3.forward;
+                    float bearing = ways[i].bearing; var along = Quaternion.Euler(0, bearing, 0) * Vector3.forward;
                     // The tail is let into the pole and the rest stands clear of it, so the pole covers no letter.
                     var centre = Centre(foot, i, along);
                     foreach (float side in new[] { -1f, 1f })
@@ -80,7 +120,7 @@ namespace StarlightCabaret
                         var normal = Quaternion.Euler(0, bearing + 90 * side, 0) * Vector3.forward;
                         var text = batch.Sign(new FestiveLettering.SignSpec
                         {
-                            Id = "signpost " + stood + " " + i, T = Treatment.Waymark, Text = Says((string)ways[i][0]), At = centre + normal * (Depth / 2), Normal = normal,
+                            Id = "signpost " + stood + " " + i, T = Treatment.Waymark, Text = Says(ways[i].place), At = centre + normal * (Depth / 2), Normal = normal,
                             Width = Width, Height = Height, Depth = Depth, Outdoors = false, Deco = Ornament.None, BoardMaterial = "Chestnut", RimMaterial = "Honey", Lamp = false,
                             // Its point is on the reader's right when he looks along the normal's back with the way on that side.
                             Board = Vector3.Dot(Vector3.Cross(Vector3.up, -normal), along) > 0 ? FestiveLettering.Shape.Finger : FestiveLettering.Shape.FingerLeft,
@@ -139,23 +179,22 @@ namespace StarlightCabaret
             }
         }
 
-        internal static Mesh Snow(Transform venue, JArray posts, Func<float, float, float> ground)
+        internal static Mesh Snow(Transform venue, List<(float x, float z, (string place, float bearing)[] ways)> posts, Func<float, float, float> ground)
         {
             var bank = new Bank(); int n = 0; const int Pieces = 14;
-            foreach (var post in posts)
+            foreach (var (x, z, ways) in posts)
             {
-                float x = (float)post["at"][0], z = (float)post["at"][1]; var foot = new Vector3(x, ground(x, z), z); float seed = 11.3f * ++n;
-                var ways = (JArray)post["ways"];
-                for (int i = 0; i < ways.Count; i++)
+                var foot = new Vector3(x, ground(x, z), z); float seed = 11.3f * ++n;
+                for (int i = 0; i < ways.Length; i++)
                 {
-                    float bearing = (float)ways[i][1]; var along = Quaternion.Euler(0, bearing, 0) * Vector3.forward; var across = Quaternion.Euler(0, bearing + 90, 0) * Vector3.forward;
+                    float bearing = ways[i].bearing; var along = Quaternion.Euler(0, bearing, 0) * Vector3.forward; var across = Quaternion.Euler(0, bearing + 90, 0) * Vector3.forward;
                     float tip = Height * .55f, half = Depth + .012f; var middle = Centre(foot, i, along); var sections = new List<Vector3[]>();
                     for (int k = 0; k <= Pieces; k++)
                     {
                         // From the pole to a little way down the point's slope.
                         float u = Mathf.Lerp(2 * Pole - .03f + .004f, Width - tip * .55f, k / (float)Pieces), over = u - (Width - tip);
                         float top = Height / 2 - Mathf.Max(0, over) * (Height / 2 / tip) - .003f;
-                        float open = 1; for (int j = 0; j < i; j++) open = Mathf.Min(open, Mathf.InverseLerp(.08f, .30f, 2 * u * Mathf.Sin(Mathf.Abs(Mathf.DeltaAngle(bearing, (float)ways[j][1])) * Mathf.Deg2Rad / 2)));
+                        float open = 1; for (int j = 0; j < i; j++) open = Mathf.Min(open, Mathf.InverseLerp(.08f, .30f, 2 * u * Mathf.Sin(Mathf.Abs(Mathf.DeltaAngle(bearing, ways[j].bearing)) * Mathf.Deg2Rad / 2)));
                         float lump = Mathf.PerlinNoise(u * 4.7f + seed, i * 1.7f + seed), fine = Mathf.PerlinNoise(u * 11f + seed, i * 2.9f), ends = Mathf.Min(1, Mathf.Min(k + .15f, Pieces - k) / 2.2f);
                         float t = Mathf.Lerp(.013f + .006f * lump, i == 0 ? .062f + .062f * lump : .034f + .034f * lump, open) * Mathf.Lerp(.12f, 1, ends);
                         float lip = Mathf.Lerp(.014f, .020f + .020f * fine, open) * ends + .002f, hang = (.006f + Mathf.Lerp(.016f, .022f, open) * fine) * ends + .001f;
