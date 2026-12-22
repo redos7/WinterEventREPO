@@ -215,7 +215,7 @@ namespace StarlightCabaret
         }
 
         // ---- the card: what the layer does here and now, while it is held
-        GameObject card;RectTransform plate;TextMeshProUGUI names,says;string cardSaid;float heldSince=-1;
+        GameObject card;RectTransform plate;TextMeshProUGUI rows;string cardSaid;float heldSince=-1;
         /// A second action was offered by whatever is near (a bell to hear, the cat to play with): said on the card.
         static int secondFrame=-10;internal static void OfferSecond()=>secondFrame=Time.frameCount;
         static IEnumerable<(string name,string says)> Lines()
@@ -246,12 +246,13 @@ namespace StarlightCabaret
             // Only for one who holds and looks, not for a quick press of a known pair.
             if(Time.unscaledTime-heldSince<.18f)return;
             if(!card&&!BuildCard())return;
-            var lines=Lines().ToList();string a=string.Join("\n",lines.Select(l=>l.name)),b=string.Join("\n",lines.Select(l=>l.says));
-            if(a+b!=cardSaid)
+            var lines=Lines().ToList();string all=string.Join("\n",lines.Select(l=>l.name+"\t"+l.says));
+            if(all!=cardSaid)
             {
-                cardSaid=a+b;names.text=a;says.text=b;float nw=names.GetPreferredValues(a).x,sw=says.GetPreferredValues(b).x,h=lines.Count*25+16;
-                plate.sizeDelta=new Vector2(nw+sw+44,h);names.rectTransform.anchoredPosition=new Vector2(14,-8);names.rectTransform.sizeDelta=new Vector2(nw+2,h-16);
-                says.rectTransform.anchoredPosition=new Vector2(nw+28,-8);says.rectTransform.sizeDelta=new Vector2(sw+2,h-16);
+                // One text, the words at a tab stop: two columns of their own drifted apart where a fallback face lent letters.
+                cardSaid=all;float nw=lines.Max(l=>rows.GetPreferredValues(l.name).x),sw=lines.Max(l=>rows.GetPreferredValues(l.says).x);
+                rows.text=string.Join("\n",lines.Select(l=>"<color=#FFD66B>"+l.name+"</color><pos="+Mathf.CeilToInt(nw+16)+"px>"+l.says));
+                float h=rows.GetPreferredValues(rows.text).y;plate.sizeDelta=new Vector2(nw+sw+48,h+18);rows.rectTransform.anchoredPosition=new Vector2(15,-9);rows.rectTransform.sizeDelta=new Vector2(nw+sw+20,h);
             }
             if(!card.activeSelf)card.SetActive(true);
         }
@@ -266,13 +267,11 @@ namespace StarlightCabaret
             TextMeshProUGUI Text(string name,Color colour)
             {
                 var t=new GameObject(name,typeof(RectTransform),typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();t.transform.SetParent(plate,false);
-                t.font=font;t.fontSize=18;t.color=colour;t.richText=false;t.raycastTarget=false;t.textWrappingMode=TextWrappingModes.NoWrap;t.overflowMode=TextOverflowModes.Overflow;
+                t.font=font;t.fontSize=18;t.color=colour;t.richText=true;t.raycastTarget=false;t.textWrappingMode=TextWrappingModes.NoWrap;t.overflowMode=TextOverflowModes.Overflow;
                 t.alignment=TextAlignmentOptions.TopLeft;t.enableAutoSizing=false;t.margin=Vector4.zero;
-                // Rows of one height in both columns, whatever glyphs a fallback face lends.
-                float line=font.faceInfo.lineHeight/Mathf.Max(1,font.faceInfo.pointSize)*18;t.lineSpacing=(25-line)/18*100;
                 t.rectTransform.anchorMin=t.rectTransform.anchorMax=t.rectTransform.pivot=new Vector2(0,1);return t;
             }
-            names=Text("Buttons",DeskKit.Gold);says=Text("Says",DeskKit.Ink);card.SetActive(false);return true;
+            rows=Text("Buttons",DeskKit.Ink);card.SetActive(false);return true;
         }
         void OnDestroy(){if(card)Destroy(card);}
     }

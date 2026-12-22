@@ -2,6 +2,30 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.34 · Геймпад
+
+Весь мод теперь работает с одним геймпадом. В меню и на пультах: стик или крестовина ведут белую рамку, **A** нажимает, **B** закрывает верхний слой, **LB/RB** переключают разделы, **LT/RT** листают страницы, влево и вправо двигают ползунок. На поле ввода **A** открывает экранную клавиатуру.
+
+В мире **X** — действие (сесть, взять, бросить, если держать). Зажмите **крестовину вниз**: появится карточка с остальными действиями.
+
+| С зажатой крестовиной вниз | Что делает |
+|---|---|
+| A / B | аплодисменты / «браво!»; у диджея за пультом: пуск и пауза / следующий трек |
+| LB / RB | выбрать в сумке; во время оценки в караоке: звездой меньше / больше |
+| X | взять или убрать выбранное в сумке |
+| Y | второе действие рядом (кот, лисёнок, колокола, сани) |
+| RT | ведущий: микрофон; диджей: за пульт; оператор: скрыться |
+| LT | оператор: полёт; в поезде и санях: сойти |
+| R3 | гость: запись на прятки и салки; оператор: эфир; диджей: микрофон |
+| View / Menu | журнал депеш / хозяин: увести группу |
+| правый стик | диджей: кроссфейдер и музыка |
+
+Бег и наклон стика — как в обычной игре; настройка «переключать бег» действует и на клавиатуре.
+
+### English
+
+The whole mod now works with a gamepad alone. In menus and on the desks the stick or the D-pad moves a white frame, **A** presses, **B** closes the top layer, **LB/RB** switch sections, **LT/RT** turn pages, left/right move a slider, and **A** on a text field opens an on-screen keyboard. In the world **X** is the use button; hold **D-pad down** for the event's other actions and a card lists them. Sprint and stick tilt follow the stock game; its "toggle sprint" setting also works on the keyboard.
+
 ## 2.34.33 · Ещё три подвисания долой
 
 Гостиные строятся по комнате, сугробы по частям (столкновения готовятся в фоне), напитки готовятся в фоне с нажатия «Войти»: три самых долгих подвисания при входе убраны; зал тот же.

@@ -11,6 +11,10 @@ hosts the server you want to join, or you host your own.
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
+## Gamepad in 2.34.34
+
+Everything in the mod can be used with a gamepad alone. In menus and on the desks the stick or the D-pad moves a white frame, **A** presses, **B** closes the top layer, **LB/RB** switch sections, **LT/RT** turn pages, left/right move a slider, and **A** on a text field opens an on-screen keyboard. In the world **X** is the use button; hold **D-pad down** for the event's other actions, and a card shows which button does what. Sprint and stick tilt follow the stock game, and its "toggle sprint" setting also works on the keyboard.
+
 ## Buttons and menus in 2.34.30
 
 The Esc menu speaks one language, starts with "Continue" and ends with "Quit game", with "My points" among the other entries. On the host desk, "Show" and "Next" take Plex films and links alike, "Sure?" says in full what will happen and cannot be passed by a double click, and a double click on a toggle or on "+10" counts once. The desk asks before something is lost: the video that is playing, an approved singer, the DJ's queue, a pass of a guest on the closed stage. The mod's keys stay quiet while you type in the game chat. Update the mod and the server.

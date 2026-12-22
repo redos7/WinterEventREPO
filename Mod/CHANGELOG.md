@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.34.34
+
+- Full gamepad support. Every panel of the event (host desk, operator and DJ desks, players, wardrobe, stall, karaoke, my points, password and join windows) can be used with a gamepad alone: a white frame always shows where you are, A presses, B closes only the top layer, LB/RB switch sections, LT/RT turn pages, left/right move a slider, and an on-screen keyboard (English, Russian, symbols) opens on text fields. In the world X is the use button; hold D-pad down for the event's other actions: a card shows what each button does there (applause, bravo, the karaoke vote, the bag, the microphone, the DJ's transport, the operator's flight, the journal). Hints name the buttons of the pad in your hands (Xbox, PlayStation, Switch) and go back to keys when you touch the keyboard.
+- Running and walking on a gamepad follow the game's own rules: one press of the stick starts a sprint, letting the stick go ends it, and half a tilt is a slow walk. The game's "toggle sprint" setting now works on the keyboard as well.
+- Host desk: "People" no longer stops responding when teams are dealt after that page was opened without any.
+- The server is unchanged. Tested with a virtual gamepad.
+- Полная поддержка геймпада. Любой панелью события (пульты ведущего, оператора и диджея, игроки, костюмы, лавка, караоке, «Мои очки», окна пароля и входа) можно пользоваться с одним геймпадом: белая рамка всегда показывает, где вы, A нажимает, B закрывает только верхний слой, LB/RB переключают разделы, LT/RT листают страницы, влево и вправо двигают ползунок, а на полях ввода открывается экранная клавиатура (русская, английская, знаки). В мире X — кнопка действия; остальные действия события — при зажатой крестовине вниз: карточка показывает, что делает каждая кнопка (аплодисменты, браво, оценка в караоке, сумка, микрофон, пульт диджея, полёт оператора, журнал). Подсказки называют кнопки вашего геймпада (Xbox, PlayStation, Switch) и возвращаются к клавишам, как только вы тронете клавиатуру.
+- Бег и ходьба на геймпаде — по правилам самой игры: одно нажатие стика включает бег, отпущенный стик его выключает, половина наклона — медленный шаг. Настройка игры «переключать бег» теперь работает и на клавиатуре.
+- Пульт ведущего: «Люди» больше не перестают отвечать, если команды раздали после того, как эту страницу открыли без команд.
+- Сервер не менялся. Проверено виртуальным геймпадом.
+
 ## 2.34.33
 
 - Smoother join: three of the longest freezes while the hall loads are gone. The Christmas parlours are built a room at a time (was about 1.3 s in one go), the estate's snow drifts and embankment a piece at a time with their collision prepared in the background (about 1 s), and the six drinks are read, cut and textured in the background from the moment you press Join (about 0.7 s). Everything looks and collides exactly as before.
