@@ -42,7 +42,7 @@ def collision_mesh(doc,binary,node,omit=(),cut=None):
 
 # (2.30) Third chairs: (table index in the GLB's order, angle round it in degrees), see dress().
 THIRD_CHAIRS=[(1,13.0),(2,173.5),(4,55.0),(7,287.5),(9,29.0),(10,156.0)]
-# (2.34.45) Log seats round the courtyard's fire: degrees round it (0 = map +x, 90 = +z, towards the hall), their middles
+# (2.34.46) Log seats round the courtyard's fire: degrees round it (0 = map +x, 90 = +z, towards the hall), their middles
 # COURT_REACH from the fire. The south, where the paved walk passes, stays open. Then a small pile of firewood.
 COURT_LOGS=[28.0,92.0,148.0,204.0];COURT_REACH=2.25;COURT_LOG=[1.30,.46,.52];COURT_WOOD=dict(at=[-7.15,-15.55],face=18.0,size=[.92,.42,.46])
 
@@ -343,7 +343,7 @@ def dress(m):
   for box in (dict(name=f'Third chair seat {n}',center=[px,.25,pz],size=[.51,.5,.49],yaw=yaw),
               dict(name=f'Third chair back {n}',center=[round(x+1.24*ux,4),.68,round(z+1.24*uz,4)],size=[.48,.42,.105],yaw=yaw)):
    m['colliders'].append(box);added.append(box)
- # (2.34.45) The two logs that stood close by the courtyard's fire give way to four one sits on, after every seat a client
+ # (2.34.46) The two logs that stood close by the courtyard's fire give way to four one sits on, after every seat a client
  # knows. The client keeps the old two for a server without `court_logs` (Mod/CourtFire.cs) and leaves the new ones out there.
  m['colliders']=[c for c in m['colliders'] if c.get('name')!='Fireside log']
  fire=doc['scenes'][0]['extras']['firepit']
@@ -358,7 +358,7 @@ def dress(m):
   m['seats'].append(seat);outdoor.append(dict(seat,face=round(face,3),on='LogSeat',needs='court_logs'))
  box=dict(name='Grounds court firewood',center=[COURT_WOOD['at'][0],COURT_WOOD['size'][1]/2,COURT_WOOD['at'][1]],size=COURT_WOOD['size'],yaw=COURT_WOOD['face'])
  m['colliders'].append(box);added.append(dict(box,needs='court_logs'))
- # (2.34.45) And a cup before each third chair, as far from the table's middle and as high as the thirty others are.
+ # (2.34.46) And a cup before each third chair, as far from the table's middle and as high as the thirty others are.
  cups=[]
  for table,degrees in THIRD_CHAIRS:
   x,_,z=m['tables'][table];t=math.radians(degrees);cups.append([round(x+.445*math.cos(t),4),m['drinks'][0][1],round(z+.445*math.sin(t),4)])

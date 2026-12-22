@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.34.46
+
+- The fire in the courtyard has a proper stone ring, burning firewood and coals, with the snow melted round it. Four logs stand round it to sit on, with a small pile of firewood beside them.
+- The six third chairs in the hall have a drink of their own in front of them.
+- The three white balls by the courtyard gifts are gone.
+- F5 and its gamepad button no longer take the group to the cabaret or back. Come in with Join Event Server, leave with Esc. In a visit hosted by a player, E at the hall's exit still takes the group to the lobby.
+- Update both the mod and the Event Server. Without the new server the old logs stand by the fire and the six drinks are not there; without the new mod the new logs are not seen.
+- У костра во дворе теперь каменное кольцо, горящие поленья и угли, снег вокруг подтаял. Рядом четыре бревна, на которых можно сидеть, и небольшая поленница.
+- У шести третьих стульев в зале стоят свои напитки.
+- Три белых шара у подарков во дворе убраны.
+- F5 и кнопка геймпада больше не увозят группу в кабаре и обратно. Вход через «Сервер событий», выход через Esc. В гостях у игрока-хозяина E у выхода из зала по-прежнему уводит группу в лобби.
+- Обновить нужно и мод, и сервер. Без нового сервера у костра стоят прежние брёвна и нет шести напитков, без нового мода не видно новых брёвен.
+
 ## 2.34.45
 
 - Small improvements to the estate.

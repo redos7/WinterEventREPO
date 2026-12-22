@@ -50,7 +50,7 @@ namespace StarlightCabaret
             if(shown==thirdChairsShown)return;thirdChairsShown=shown;
             foreach(var o in thirdChairs)if(o)o.SetActive(shown);
         }
-        /// (2.34.45) The courtyard fire's logs and their boxes, and the two old ones an earlier server still has (CourtFire).
+        /// (2.34.46) The courtyard fire's logs and their boxes, and the two old ones an earlier server still has (CourtFire).
         internal readonly List<GameObject> CourtNew = new List<GameObject>(), CourtOld = new List<GameObject>();
         internal readonly List<(int index,Vector3 at,float face)> CourtSeats = new List<(int,Vector3,float)>();
         /// Where the little pile of firewood stands (x, -, z) and its turn.
