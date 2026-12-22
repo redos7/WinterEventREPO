@@ -13,9 +13,20 @@ namespace StarlightCabaret
             readonly MeshRenderer path;
             readonly List<(MeshRenderer hand, Quaternion axis)> hands = new();
             readonly List<(MeshRenderer draw, Vector3 centre, Quaternion axis, float size)> gears = new();
+            readonly Vector3 lip;
+            // The rings that have a note: which of the gears each is, and how brightly it still glows of it.
+            readonly int[,] rings = new int[2, HourTune.Rings];
+            readonly float[] lit = new float[2 * HourTune.Rings], glow = new float[2 * HourTune.Rings];
+            static readonly Color Struck = new(1f, .8f, .42f);
+            Color plain;
+            MaterialPropertyBlock shine;
+            static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+
+            internal void Strike(bool above, int ring) => lit[(above ? HourTune.Rings : 0) + ring] = 1;
 
             internal GearTunnel(Places room, Vector3 lip)
             {
+                this.lip = lip;
                 var deck = new Inlay();
                 foreach (var row in Plates("wheel")) deck.Plate(row);
                 var part = new GameObject("The hour wheel");
@@ -65,7 +76,9 @@ namespace StarlightCabaret
                 for (int i=0;i<15;i++)
                 {
                     float z=48+i*3.12f;
+                    rings[0,i]=gears.Count;
                     Ring(new Vector3(4.5f,-25,z),Quaternion.identity,1.1f);
+                    rings[1,i]=gears.Count;
                     Ring(new Vector3(4.5f,-19,z),Quaternion.Euler(180,0,0),1.1f);
                 }
                 // A pair of monumental flywheels rides either side of each turn.
@@ -91,6 +104,7 @@ namespace StarlightCabaret
                     if (visible) hand.transform.localRotation=axis*Quaternion.Euler(0,0,i*51+t*(i%2==0 ? 32 : -8));
                 }
                 path.forceRenderingOff = !visible;
+                Glow(visible);
                 for (int i=0;i<gears.Count;i++)
                 {
                     var (r,centre,axis,size) = gears[i];
@@ -104,6 +118,43 @@ namespace StarlightCabaret
                     // Give a jumping visitor clearance through the upper arc.
                     if(size<1.2f) pulse+=.18f*Mathf.InverseLerp(9,1,d)*Mathf.Clamp01(Mathf.Abs(eye.x-4.5f));
                     r.transform.localScale = Vector3.one*(pulse*size);
+                }
+            }
+
+            // A struck ring warms up and cools down again. Only while it does is it drawn apart from the others.
+            void Glow(bool visible)
+            {
+                float dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
+                for (int i = 0; i < lit.Length; i++)
+                {
+                    if (lit[i] <= 0 && glow[i] <= 0) continue;
+                    lit[i] = Mathf.MoveTowards(lit[i], 0, dt / 1.5f);
+                    float want = lit[i] * lit[i];
+                    float now = glow[i] = want > glow[i] ? Mathf.MoveTowards(glow[i], want, dt * 5) : want;
+                    var ring = gears[rings[i / HourTune.Rings, i % HourTune.Rings]].draw;
+                    if (now < .004f || !visible) { ring.SetPropertyBlock(null); if (now < .004f) glow[i] = 0; continue; }
+                    if (shine == null)
+                    {
+                        shine = new MaterialPropertyBlock();
+                        plain = ring.sharedMaterial.HasProperty(EmissionId) ? ring.sharedMaterial.GetColor(EmissionId) : Color.white;
+                    }
+                    shine.SetColor(EmissionId, plain * (1 + .55f * now));
+                    ring.SetPropertyBlock(shine);
+                }
+            }
+
+            internal void Shine(LibraryLight pen, Vector3 eye)
+            {
+                for (int i = 0; i < glow.Length; i++)
+                {
+                    if (glow[i] < .01f) continue;
+                    var middle = lip + gears[rings[i / HourTune.Rings, i % HourTune.Rings]].centre;
+                    if ((eye - middle).sqrMagnitude > 30 * 30) continue;
+                    for (int k = 0; k < 10; k++)
+                    {
+                        float a = k * Mathf.PI / 5;
+                        pen.Glow(middle + new Vector3(1.75f * Mathf.Sin(a), 1.75f * Mathf.Cos(a), 0), .62f, Struck, .2f * glow[i], false);
+                    }
                 }
             }
 

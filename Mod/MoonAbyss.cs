@@ -66,6 +66,7 @@ namespace StarlightCabaret
             yield return null;
             passage = new ClockPassage(this, lip); yield return null;
             tunnel = new GearTunnel(this,lip); yield return null;
+            hourBells = new HourBells(this,lip,tunnel);
             orrery = new PocketOrrery(this, lip); yield return null;
             threads = new StarThreads(this); yield return null;
             var face = ClockFace;
@@ -101,6 +102,7 @@ namespace StarlightCabaret
             windRose.localPosition = clockDoor.localPosition + ClockFace;
             slowTide.localPosition = windRose.localPosition - Vector3.forward*.103f;
             fastTide.localPosition = windRose.localPosition - Vector3.forward*.219f;
+            hourBells.Tick(eye);
             tunnel.Draw(eye,seconds,enabled);
             threads.Read(eye + lip);
             rays.Swim(seconds,eye,threads.Wheel);
