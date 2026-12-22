@@ -272,7 +272,7 @@ namespace StarlightCabaret
         {
             if (!isActiveAndEnabled || cam == throughDoor || doorViewer || !doorFrame) return;
             if (cam != Camera.main) { UnveilFor(cam); return; }
-            if (!opening.enabled || (estate != null && !estate.Visible)) { Unveil(); return; }
+            if (!opening.enabled || (estate != null && !estate.Visible)) { Unveil(); viewInside = false; return; }
             var eye = doorFrame.InverseTransformPoint(cam.transform.position);
             TrackVisitor(eye);
             if (!inLibrary && revealStarted >= 0) CloseVault();
@@ -281,6 +281,7 @@ namespace StarlightCabaret
             if (!NativeCabaretClient.LibraryAvailable)
             {
                 Unveil();
+                viewInside = false;
                 opening.forceRenderingOff = true;
                 return;
             }
