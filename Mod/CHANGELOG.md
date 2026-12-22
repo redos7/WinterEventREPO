@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.41
+
+- Smoother join, second part: the signposts, the hall's light scenes and the karaoke screen are made a piece at a time behind the loading screen, your outfit is read there too, and what the server sends during the load is taken in over several frames. Fewer short stops right after pressing Join and in the first moments in the hall.
+- The server is unchanged.
+- Плавнее вход, часть вторая: указатели, световые сцены зала и экран караоке делаются по частям за экраном загрузки, там же читается ваш наряд, а данные сервера во время загрузки разбираются за несколько кадров. Меньше коротких остановок сразу после «Войти» и в первые мгновения в зале.
+- Сервер не изменился.
+
 ## 2.34.40
 
 - Much smoother join. The time the game spends in frozen frames while the hall loads is less than half of what it was, and the longest freeze is about a third. Everything long in the hall's building is done in small pieces between frames; pictures, the painted pages of the places, floorboards, dials and room signs are prepared in the background; the finished hall wakes up gradually behind the loading screen instead of all at once.

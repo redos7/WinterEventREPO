@@ -118,8 +118,8 @@ namespace StarlightCabaret
             }
             using (LoadTrace.Mark("grounds signposts"))
             {
-                try { if (layout["signposts"] is JArray posts) Signposts.Letter(transform, posts, GroundAt, like); }
-                catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: signposts unlettered: " + e.GetType().Name + " " + e.Message); }
+                if (layout["signposts"] is JArray posts) HallStaging.Run(Signposts.Letter(transform, posts, GroundAt, like), "signposts",
+                    e => Debug.LogWarning("[Starlight Cabaret] Grounds: signposts unlettered: " + e.GetType().Name + " " + e.Message));
             }
             yield return null;
             using (LoadTrace.Mark("grounds signpost snow"))

@@ -258,7 +258,12 @@ namespace StarlightCabaret
         void Update()
         {
             // Only what has come: what goes, goes at the end of the frame (LateUpdate).
-            if(client!=null)using(LoadTrace.Mark("client dispatch"))while(client.LoadBalancingPeer.DispatchIncomingCommands()){}
+            if(client!=null)using(LoadTrace.Mark("client dispatch")){
+                // (2.34.41) While the level is being loaded what has come is taken in a few packets a frame, in the same order:
+                // the first snapshots together were 0.3 s of one frame. In play all of it at once, as ever.
+                bool loading=!viewing||HallStaging.Loading||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated;double from=loading?LoadTrace.NowMs:0;
+                while(client!=null&&client.LoadBalancingPeer.DispatchIncomingCommands())if(loading&&LoadTrace.NowMs-from>20)break;
+            }
             if(client!=null)PlayerList.Tick(client.LoadBalancingPeer.RoundTripTime);
             using(LoadTrace.Mark("client join window"))JoinWindow();
             if(requested&&!active&&!PasswordPending&&Time.unscaledTime>deadline){Fail(CabaretServerConfig.NoAnswer(server),L.T("Сервер не отвечает"));return;}

@@ -176,7 +176,13 @@ namespace StarlightCabaret
         static Sprite StarSprite=>starSprite?starSprite:(starSprite=Sprite.Create(StarTexture(),new Rect(0,0,48,48),new Vector2(.5f,.5f)));
         static void Scale(Component c,float s){if(!c)return;var tr=c.transform;if(Mathf.Abs(tr.localScale.x-s)>.001f)tr.localScale=Vector3.one*s;}
         static void Alpha(Graphic g,float a){var c=g.color;if(Mathf.Abs(c.a-a)>.002f){c.a=a;g.color=c;}}
-        void Start(){font=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);if(!GetComponent<KaraokeParticles>())gameObject.AddComponent<KaraokeParticles>();if(!GetComponent<KaraokeSpot>())gameObject.AddComponent<KaraokeSpot>();}
+        void Start(){font=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);if(!GetComponent<KaraokeParticles>())gameObject.AddComponent<KaraokeParticles>();if(!GetComponent<KaraokeSpot>())gameObject.AddComponent<KaraokeSpot>();
+            // (2.34.41) the view itself with the hall, not in the first frame that shows a karaoke (0.1 s); hidden till then
+            if(HallStaging.Loading&&NativeCabaretClient.Viewing)
+                HallStaging.Each("karaoke view",Sounds,()=>{KaraokeParticles.Atlas();MicTexture();GlowTexture();},()=>{_=Dot;_=Pill;_=Ring;_=StarSprite;},
+                    ()=>{if(!canvas&&Karaoke.State!=null){Build();canvas.gameObject.SetActive(false);}});
+        }
+        bool heard;void Sounds(){if(heard)return;heard=true;KaraokeSounds.Prepare(transform,sounds);}
         void LateUpdate()
         {
             QuestConsole.SendKaraokePart();
@@ -229,7 +235,7 @@ namespace StarlightCabaret
         void Build()
         {
             // (2.41) What the show draws and plays is made now (the karaoke has just appeared), not in the middle of a song.
-            KaraokeSounds.Prepare(transform,sounds);KaraokeParticles.Atlas();MicTexture();GlowTexture();_=Dot;_=Pill;_=Ring;_=StarSprite;
+            Sounds();KaraokeParticles.Atlas();MicTexture();GlowTexture();_=Dot;_=Pill;_=Ring;_=StarSprite;
             var go=new GameObject("Karaoke view",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));go.layer=5;go.transform.SetParent(transform,false);
             canvas=go.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=6;
             var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;

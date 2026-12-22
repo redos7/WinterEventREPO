@@ -134,11 +134,17 @@ namespace StarlightCabaret
                 }
                 renderer.sharedMaterials = paints;
             }
+            // (2.34.41) the fixtures and the rig, a step each while the hall is built
+            HallStaging.Each("light scenes", () =>
+            {
             try { Fixtures(); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Hall light fixtures unavailable: " + e.GetType().Name + " " + e.Message); }
+            }, () =>
+            {
             try { gameObject.AddComponent<HallShowRig>(); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Hall show rig unavailable: " + e.GetType().Name + " " + e.Message); }
             Debug.Log("[Starlight Cabaret] Hall light scenes: " + lamps.Count + " hall lamps (" + string.Join(", ", lamps.GroupBy(x => x.Channel).Select(g => g.Count() + " " + ChannelName(g.Key))) + "), " + Rigs + " scene fixtures");
+            });
         }
         static string ChannelName(int c) => new[] { "house", "amber", "candles", "wash", "key", "garland", "pools", "tree", "star", "ambient", "back", "follow", "movers", "ball", "colour", "flood", "breathe", "chase", "heads", "foot", "up", "blinder", "crowd" }[c];
 
