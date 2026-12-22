@@ -333,7 +333,8 @@ namespace StarlightCabaret
         }
 
         // ---- boards -------------------------------------------------------------------------------------------------------------
-        internal enum Shape { Plate, Rounded, Arch, Oval, Banner, Planks, Scallop, Cut }
+        /// Finger and FingerLeft: a signpost's board, its point to the reader's right or left.
+        internal enum Shape { Plate, Rounded, Arch, Oval, Banner, Planks, Scallop, Cut, Finger, FingerLeft }
 
         internal sealed class SignSpec
         {
@@ -481,6 +482,8 @@ namespace StarlightCabaret
             {
                 case Shape.Rounded: RoundRect(Mathf.Min(h * .32f, .12f), 5); break;
                 case Shape.Plate: case Shape.Planks: RoundRect(.012f, 1); break;
+                case Shape.Finger: { float tip = h * .55f; p.AddRange(new[] { new Vector2(-hw, -hh), new Vector2(hw - tip, -hh), new Vector2(hw, 0), new Vector2(hw - tip, hh), new Vector2(-hw, hh) }); break; }
+                case Shape.FingerLeft: { float tip = h * .55f; p.AddRange(new[] { new Vector2(-hw + tip, -hh), new Vector2(hw, -hh), new Vector2(hw, hh), new Vector2(-hw + tip, hh), new Vector2(-hw, 0) }); break; }
                 case Shape.Cut: { float c = Mathf.Min(h * .22f, .09f); p.AddRange(new[] { new Vector2(-hw + c, -hh), new Vector2(hw - c, -hh), new Vector2(hw, -hh + c), new Vector2(hw, hh - c), new Vector2(hw - c, hh), new Vector2(-hw + c, hh), new Vector2(-hw, hh - c), new Vector2(-hw, -hh + c) }); break; }
                 case Shape.Arch:
                     {
@@ -550,6 +553,7 @@ namespace StarlightCabaret
                 }
                 else textSize = new Vector2(w - 2 * t - .05f, h - 2 * t - Mathf.Min(.04f, h * .1f));
                 if (shape == Shape.Oval) textSize = new Vector2(textSize.x * .8f, textSize.y * .72f);
+                if (shape == Shape.Finger || shape == Shape.FingerLeft) { float tip = h * .45f; textSize.x -= tip; textCentre.x += shape == Shape.Finger ? -tip / 2 : tip / 2; }
                 if (shape == Shape.Arch) { textCentre.y -= Mathf.Min(h * .35f, w * .08f) * .15f; }
                 if (s.Outdoors && s.T != Treatment.Marquee) m.SnowCap(outline, d + .03f, seed, Mathf.Min(.075f, h * .15f));
                 front = d / 2 + .012f;

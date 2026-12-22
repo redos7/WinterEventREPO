@@ -43,6 +43,9 @@ def collision_mesh(doc,binary,node,omit=(),cut=None):
 # (2.30) Third chairs: (table index in the GLB's order, angle round it in degrees), see dress().
 THIRD_CHAIRS=[(1,13.0),(2,173.5),(4,55.0),(7,287.5),(9,29.0),(10,156.0)]
 
+# How far neighbouring slabs of the snowfield's floor reach into each other, metres.
+SEAM=.5
+
 def furniture():
  """Solid furniture and posts added by the client or missing from the original GLB."""
  def block(name,x,z,w,d,height,base=0):
@@ -91,30 +94,42 @@ def dress(m):
  cuts=offpath['cuts']
  replaced=['Canopy overhead','Trestle handrail']
  m['colliders']=[c for c in m['colliders'] if c.get('name') not in replaced]
- def subtract(rect):
+ def subtract(rect,over=0):
+  """The rectangle less the stairwells, in tiles; `over` widens each tile where it meets the one beside it."""
   tiles=[rect]
   for l,s,r,n in cuts:
    rest=[]
    for a,b,c,d in tiles:
     if c<=l or a>=r or d<=s or b>=n:
      rest.append((a,b,c,d));continue
-    for x,z,u,v in [(a,b,l,d),(r,b,c,d),(max(a,l),b,min(c,r),s),(max(a,l),n,min(c,r),d)]:
-     if x<u and z<v:rest.append((x,z,u,v))
+    for x,z,u,v,side in [(a,b,l,d,0),(r,b,c,d,0),(max(a,l),b,min(c,r),s,over),(max(a,l),n,min(c,r),d,over)]:
+     if x<u and z<v:rest.append((x-side,z,u+side,v))
    tiles=rest
   return tiles
  surface=subtract((-87.5,-100.5,87.5,82.5))
- ring=[c for c in m['colliders'] if c.get('name')=='Outer snowfield']
+ # The ring as the GLB has it: this map may already carry the widened one.
+ glb=(pathlib.Path(__file__).resolve().parents[1]/'Map/StarlightCabaret.glb').read_bytes()
+ size=struct.unpack_from('<I',glb,12)[0];doc=json.loads(glb[20:20+size])
+ ring=[c for c in doc['scenes'][0]['extras']['colliders'] if c['name']=='Outer snowfield']
  x0=max(c['center'][0]+c['size'][0]/2 for c in ring if c['center'][0]<-20 and c['size'][2]>50)
  x1=min(c['center'][0]-c['size'][0]/2 for c in ring if c['center'][0]>20 and c['size'][2]>50)
  z0=max(c['center'][2]+c['size'][2]/2 for c in ring if c['center'][2]<-40 and c['size'][0]>100)
  z1=min(c['center'][2]-c['size'][2]/2 for c in ring if c['center'][2]>10 and c['size'][0]>100)
  like=ring[0]
- for a,b,c,d in subtract((x0,z0,x1,z1)):
+ # Slabs that only touched let a body that landed on the seam at a run slip between them and out of the world
+ # (z 7.60, off the west gallery's deck). Each now reaches SEAM into its neighbour, at the same height. The snow one
+ # sees is `surface` above, which still has no overlap.
+ drawn={}
+ for c in m['colliders']:
+  if c.get('name')!='Outer snowfield':continue
+  own,=[r for r in ring if r['center']==c['center']];drawn[tuple(c['center'])]=own['size']
+  c['size']=[own['size'][0]+2*SEAM,own['size'][1],own['size'][2]+2*SEAM];added.append(dict(c,resize=True))
+ for a,b,c,d in subtract((x0,z0,x1,z1),SEAM):
   plain=dict(name='Inner snowfield',center=[(a+c)/2,like['center'][1],(b+d)/2],size=[c-a,like['size'][1],d-b],yaw=0.0)
   m['colliders'].append(plain);added.append(plain)
+  drawn[tuple(plain['center'])]=next(([z-x,plain['size'][1],n-s] for x,s,z,n in subtract((x0,z0,x1,z1)) if abs((x+z)-(a+c))<1e-6 and abs((s+n)-(b+d))<1e-6))
  # Trees one can walk up to stand in the way, like the five in the courtyard that always did.
- glb=(pathlib.Path(__file__).resolve().parents[1]/'Map/StarlightCabaret.glb').read_bytes()
- size=struct.unpack_from('<I',glb,12)[0];doc=json.loads(glb[20:20+size]);nodes=doc['nodes'];b=m['bounds']
+ nodes=doc['nodes'];b=m['bounds']
  # The inside edge turns back on itself just south of Frost Halt. Fair the
  # walkway between samples 39 and 48, keeping the rail bed and grade fixed.
  # The exported ribbon duplicates both ends of every span for flat shading.
@@ -336,7 +351,9 @@ def dress(m):
   if part.get('collide'):m['meshes'].append(dict(name=part['name'],vertices=part['vertices'],triangles=part['triangles'],snow=bool(part.get('snow'))))
  # Ground that is snow (one packs a snowball on it, and a lump rolled over it grows): the plain round the
  # buildings, the fields beyond it and the courtyard.
- m['snow']=[dict(min=[round(c['center'][0]-c['size'][0]/2,3),round(c['center'][2]-c['size'][2]/2,3)],max=[round(c['center'][0]+c['size'][0]/2,3),round(c['center'][2]+c['size'][2]/2,3)],top=round(c['center'][1]+c['size'][1]/2,3)) for c in m['colliders'] if c.get('name') in ('Inner snowfield','Outer snowfield','Courtyard floor') and not c.get('yaw')]
+ # (Each slab's own part, without what it reaches into its neighbours.)
+ field=lambda c:drawn.get(tuple(c['center']),c['size'])
+ m['snow']=[dict(min=[round(c['center'][0]-field(c)[0]/2,3),round(c['center'][2]-field(c)[2]/2,3)],max=[round(c['center'][0]+field(c)[0]/2,3),round(c['center'][2]+field(c)[2]/2,3)],top=round(c['center'][1]+c['size'][1]/2,3)) for c in m['colliders'] if c.get('name') in ('Inner snowfield','Outer snowfield','Courtyard floor') and not c.get('yaw')]
  out=pathlib.Path(__file__).resolve().parents[1]/'Mod/Venue/extras.json';out.parent.mkdir(exist_ok=True)
  out.write_text(json.dumps(dict(colliders=added,replaced=replaced,surface=surface,cuts=cuts,ice=m['ice'],seats=outdoor,stall=stall,snow=m['snow'],deck=edits,railCut=railCut),separators=(',',':'))+'\n')
  print(len(m['ice']),'sheet of ice,',len(outdoor),'seats out of doors,',len(snowmen),'snowmen on',len(m['snow']),'fields of snow')

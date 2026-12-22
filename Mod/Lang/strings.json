@@ -9100,6 +9100,10 @@
    "ru": "   Клубок",
    "en": "   Yarn ball"
   },
+  "world.3139819b": {
+   "ru": "Рынок",
+   "en": "Market"
+  },
   "world.3565c237": {
    "ru": "   Показать путь   •   ",
    "en": "   Show the way   •   "
@@ -9155,6 +9159,10 @@
   "world.6370a29b": {
    "ru": "Держать ",
    "en": "Hold "
+  },
+  "world.64faf496": {
+   "ru": "Пруд",
+   "en": "Pond"
   },
   "world.66f7e737": {
    "ru": "   Бросить",
@@ -9364,6 +9372,10 @@
    "ru": "Лисёнок играет…",
    "en": "The fox cub is playing…"
   },
+  "world.df096542": {
+   "ru": "Вокзал",
+   "en": "Station"
+  },
   "world.df6cd444": {
    "ru": "Не выдано: у всех получателей заняты все 3 слота инвентаря",
    "en": "Not given: every recipient's 3 inventory slots are full"
@@ -9371,6 +9383,10 @@
   "world.e60d5006": {
    "ru": "Кот играет…",
    "en": "The cat is playing…"
+  },
+  "world.e98a0fd5": {
+   "ru": "Зал",
+   "en": "Hall"
   },
   "world.ea063f50": {
    "ru": "КАКАО\n",

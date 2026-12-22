@@ -497,7 +497,13 @@ namespace StarlightCabaret
                 foreach(var g in beyond["colliders"])
                 {
                     string label=(string)g["name"];
-                    if((bool?)g["resize"]==true){var known=Root.transform.Find(label+" collision");var box=known?known.GetComponent<BoxCollider>():null;if(box)box.size=V(g["size"]);continue;}
+                    if((bool?)g["resize"]==true)
+                    {
+                        // By place as well as by name: the ring of snow is four slabs of one name.
+                        string known=label+" collision";var at=V(g["center"]);
+                        foreach(Transform child in Root.transform)if(child.name==known&&(child.localPosition-at).sqrMagnitude<.0001f&&child.TryGetComponent(out BoxCollider box))box.size=V(g["size"]);
+                        continue;
+                    }
                     var o=Child(label+" collision");o.transform.localPosition=V(g["center"]);o.transform.localRotation=Quaternion.Euler(0,(float)g["yaw"],0);var added=o.AddComponent<BoxCollider>();added.size=V(g["size"]);solid.Add((label,added));if((string)g["unless"]=="snow")snowmenAsBlocks.Add(added);
                 }
                 if(beyond["stall"] is JObject stall){Stall=V(stall["counter"]);var stock=V(stall["stock"]);StallHut=new Vector3(stock.x,Stall.Value.y,stock.z);}

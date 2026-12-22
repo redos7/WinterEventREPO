@@ -109,12 +109,19 @@ namespace StarlightCabaret
             {
                 try
                 {
+                    if ((string)p["model"] == "Signpost") Signposts.Bare(Model("Signpost").mesh);
                     string file = (string)p["model"]; float scale = (float?)p["scale"] ?? 1;
                     using (LoadTrace.Mark("grounds " + file)) Place(file, new Vector3((float)p["at"][0], GroundAt((float)p["at"][0], (float)p["at"][1]), (float)p["at"][1]), (float)p["face"] + ((float?)fronts?[file] ?? 180), scale, (string)p["place"]); Props++;
                 }
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: " + p["model"] + " unavailable: " + e.Message); }
                 yield return null;
             }
+            using (LoadTrace.Mark("grounds signposts"))
+            {
+                try { if (layout["signposts"] is JArray posts) Signposts.Letter(transform, posts, GroundAt, like); }
+                catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: signposts unlettered: " + e.GetType().Name + " " + e.Message); }
+            }
+            yield return null;
             using (LoadTrace.Mark("grounds spruces")) Spruces((JArray)layout["trees"]);
             yield return null;
             using (LoadTrace.Mark("grounds off the bank")) if (layout["moved_trees"] is JArray moved) OffTheBank(moved);
