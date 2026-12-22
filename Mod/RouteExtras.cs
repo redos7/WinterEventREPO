@@ -20,7 +20,7 @@ namespace StarlightCabaret
         const float CrossingS = 52, StreamS = 168, FoxFrom = 180, FoxTo = 214, FoxSide = 4.6f;
         EstateLife craft; Action<float,float> stride;
         RouteSights sights; ScenicTrack track; Transform root;
-        GameObject crossing, stream, fox; readonly Transform[] arms = new Transform[2]; Light[] lamps; Transform horseHead, driverArm, driverNeck;
+        GameObject crossing, stream, fox; readonly Transform[] arms = new Transform[2]; Light[] lamps; EstateLife.Team team;
         sealed class Skater
         {
             internal Transform body, left, right, sleeve, neck;
@@ -29,7 +29,7 @@ namespace StarlightCabaret
         readonly List<Skater> skaters = new List<Skater>();
         AudioSource bell, jingle; AudioClip bellClip, jingleClip; float nextBell, foxSeen = -1; readonly float[] foxGround = new float[48];
         readonly RaycastHit[] foxHits = new RaycastHit[12];
-        float nextSpray; ParticleSystem snow; AudioSource yip; AudioClip yipClip; bool foxYipped;
+        float nextSpray; ParticleSystem snow, breath; AudioSource yip; AudioClip yipClip; bool foxYipped;
 
         internal void Bind(RouteSights owner)
         {
@@ -131,6 +131,9 @@ namespace StarlightCabaret
                 var dot = new Texture2D(8, 8, TextureFormat.RGBA32, false) { name = "Route fox snow", wrapMode = TextureWrapMode.Clamp }; sights.owned.Add(dot);
                 for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) { float d = Mathf.Clamp01(1 - new Vector2(x - 3.5f, y - 3.5f).magnitude / 3.5f); dot.SetPixel(x, y, new Color(1, 1, 1, d)); }
                 dot.Apply(false, true); snow = sights.Particles("Route fox snow", dot, shader, 80, transform); var main = snow.main; main.gravityModifier = .7f;
+                breath = sights.Particles("Route horse breath", dot, shader, 16, transform); main = breath.main; main.gravityModifier = -.02f;
+                var grow = breath.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, .5f, 1, 1.9f));
+                var fade = breath.colorOverLifetime; fade.enabled = true; var thin = new Gradient(); thin.SetKeys(new[] { new GradientColorKey(Color.white, 0) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, .15f), new GradientAlphaKey(0, 1) }); fade.color = thin;
             }
         }
         float FoxGround(float s) { float i = Mathf.Clamp(s - (FoxFrom - 4), 0, foxGround.Length - 1.001f); int a = (int)i; return Mathf.Lerp(foxGround[a], foxGround[a + 1], i - a); }

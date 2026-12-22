@@ -27,11 +27,8 @@ namespace StarlightCabaret
         const float SleighCycle = 65.536f, Cruise = 2.6f, Accel = .7f;
         const float TrainHead = 3f, WarnEta = 14f, LowerEta = 8.5f, ArmSeconds = 2.3f;
         Transform sleighT;
-        Mesh sleighMesh;
-        Vector3[] legBase, legNow, legNormBase, legNorm;
-        readonly List<EstateLife.HorseLeg> legs = new List<EstateLife.HorseLeg>();
         float[] pathX, pathZ, pathY; float pathStep, pathLen, holdE, holdW, exitE, exitW, parkW, parkE, driveA, driveB, rest, timeA, timeB;
-        double sleighU, clockOffset = double.NaN; float standSince = -1, sleighV, committed = -1, armPhase = -1, gait, lastS = float.NaN, trainDir = 1, nextPeople, nextFleck; bool sleighPlaced, wasShut;
+        double sleighU, clockOffset = double.NaN; float standSince = -1, sleighV, committed = -1, armPhase = -1, lastS = float.NaN, farS, wentAt = -9, trainDir = 1, nextPeople, nextFleck, nextBreath, lastHeading; bool sleighPlaced, wasShut;
         readonly List<Vector3> people = new List<Vector3>();
         internal static string CrossingState = "";
 
@@ -58,15 +55,16 @@ namespace StarlightCabaret
 
         // The sleigh's way: a closed spline through these points (x, z), sampled every 0.2 m: the field loop, over the line
         // eastward, the yard loop, back over the line.
+        // (2.34.44) Two drops, their loops wide enough for a horse and a sleigh behind it (2.6 m), the field one short of the
+        // mountain's foot (it ran 3 m into it, horse and all), the yard one clear of the lamp at (-10.77, -1.29).
         static readonly Vector2[] Way =
         {
-            new Vector2(14, 0), new Vector2(10, 0), new Vector2(6, 0), new Vector2(3, 0), new Vector2(0, 0), new Vector2(-3.2f, 0),
-            // Leave room for the back of the sleigh to swing past the yard lamp at (-10.77, -1.29).
-            new Vector2(-5.0f, .9f), new Vector2(-6.6f, 2.6f), new Vector2(-8.1f, 2.9f), new Vector2(-9.2f, 1.5f), new Vector2(-9.1f, -.5f),
-            new Vector2(-7.7f, -1.9f), new Vector2(-6.2f, -1.6f), new Vector2(-4.8f, -.6f),
-            new Vector2(-3.2f, 0), new Vector2(0, 0), new Vector2(3, 0), new Vector2(6, 0), new Vector2(10, 0), new Vector2(14, 0),
-            new Vector2(15.8f, -.7f), new Vector2(17.5f, -2.5f), new Vector2(19.8f, -2.9f), new Vector2(21.4f, -1.4f), new Vector2(21.4f, .8f),
-            new Vector2(19.9f, 2.5f), new Vector2(17.6f, 2.5f), new Vector2(15.8f, .7f),
+            new Vector2(8.6f, 0), new Vector2(5.5f, 0), new Vector2(2.7f, 0), new Vector2(0, 0), new Vector2(-2.6f, 0),
+            new Vector2(-4.3f, .35f), new Vector2(-5.7f, 1.45f), new Vector2(-7.2f, 2.45f), new Vector2(-8.8f, 2.05f), new Vector2(-9.6f, .4f),
+            new Vector2(-9.1f, -1.4f), new Vector2(-7.6f, -2.3f), new Vector2(-5.8f, -1.5f), new Vector2(-4.3f, -.35f),
+            new Vector2(-2.6f, 0), new Vector2(0, 0), new Vector2(2.7f, 0), new Vector2(5.5f, 0), new Vector2(8.6f, 0),
+            new Vector2(10.6f, -.55f), new Vector2(12.3f, -1.95f), new Vector2(14.3f, -2.7f), new Vector2(16.3f, -1.95f), new Vector2(17.1f, 0),
+            new Vector2(16.3f, 1.95f), new Vector2(14.3f, 2.7f), new Vector2(12.3f, 1.95f), new Vector2(10.6f, .55f),
         };
         static Vector2 CatmullRom(Vector2 a, Vector2 b, Vector2 c, Vector2 d, float t) =>
             .5f * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
@@ -85,20 +83,21 @@ namespace StarlightCabaret
                 // Follow the embankment crest at the same spacing as the runners.
                 pathY[i] = RoadAt(holder, p.x, p.y);
             }
-            // Where the sleigh waits for the gates and where it is clear of them, each way; where it rests at the loops.
+            // Where the sleigh waits for the gates (at the foot of the embankment, on the level) and where it is clear of them,
+            // each way; where it rests at the loops.
             holdE = holdW = exitE = exitW = parkW = parkE = -1; float most = float.MinValue, least = float.MaxValue;
             for (int i = 0; i < m; i++)
             {
                 float u = i * pathStep; var at = Pos(u); var head = Heading(u);
                 float nose = at.x + head.x * NoseAhead;
-                if (head.x < -.9f && Mathf.Abs(at.z) < .3f) { if (holdE < 0 && nose < GateX + .6f) holdE = Wrap(u - pathStep); }
+                if (head.x < -.9f && Mathf.Abs(at.z) < .3f) { if (holdE < 0 && nose < GateX + 3.1f) holdE = Wrap(u - pathStep); }
                 if (at.x > most) { most = at.x; parkW = u; }
                 if (at.x < least) { least = at.x; parkE = u; }
             }
             // Walk on from each hold to where the sleigh's tail is past the far gate; the westward hold is the first place after the
             // yard loop's far end where the nose reaches the east gate.
             exitE = Walk(holdE, u => { var a = Pos(u); var h = Heading(u); return a.x - h.x * TailBehind < -GateX - .5f; });
-            holdW = Walk(parkE, u => { var a = Pos(u); var h = Heading(u); return h.x > .3f && a.x + h.x * NoseAhead > -GateX - .6f; });
+            holdW = Walk(parkE, u => { var a = Pos(u); var h = Heading(u); return h.x > .3f && a.x + h.x * NoseAhead > -GateX - 2.2f; });
             holdW = Wrap(holdW - pathStep);
             exitW = Walk(holdW, u => { var a = Pos(u); var h = Heading(u); return a.x - h.x * TailBehind > GateX + .5f; });
             driveA = Wrap(parkE - parkW); driveB = pathLen - driveA;
@@ -190,6 +189,10 @@ namespace StarlightCabaret
                 // The lamp board across the post, facing the road; the post's warning cross over it.
                 post.Box("Iron", new Vector3(face * .05f, 1.55f, 0), new Vector3(.04f, .2f, .62f));
                 post.Box("Cranberry", new Vector3(face * .07f, 2.05f, 0), new Vector3(.04f, .16f, .66f)); post.Box("Fresh snow", new Vector3(face * .08f, 2.05f, 0), new Vector3(.03f, .06f, .7f));
+                // Snow on what stands still of it: the sign, the warning board, the lamp board. The arm shakes its own off.
+                SoftSnow.Pillow(post, new Vector3(face * .09f, 2.645f, 0), Quaternion.identity, new Vector2(.05f, 1.0f), .060f, k * 5 + 1, 0, .4f, 24);
+                SoftSnow.Pillow(post, new Vector3(face * .07f, 2.128f, 0), Quaternion.identity, new Vector2(.05f, .64f), .040f, k * 5 + 2, 0, .4f, 18);
+                SoftSnow.Pillow(post, new Vector3(face * .05f, 1.65f, 0), Quaternion.identity, new Vector2(.045f, .60f), .040f, k * 5 + 3, 0, .4f, 18);
                 // The gate's housing and counterweight on the post at the arm's pivot.
                 post.Box("Iron", new Vector3(0, 1.0f, 0), new Vector3(.26f, .3f, .26f));
                 var p = sights.Show("Route crossing post", post, crossing.transform, at, Quaternion.identity);
@@ -213,26 +216,20 @@ namespace StarlightCabaret
             lamps = lampList.ToArray();
             // The sleigh, on its way; its lantern's light goes with it.
             var waits = new GameObject("Route sleigh"); waits.transform.SetParent(crossing.transform, false); sleighT = waits.transform;
-            horseHead = craft.Sleigh(waits.transform, legs, out sleighMesh);
-            legBase = sleighMesh.vertices; legNow = (Vector3[])legBase.Clone(); legNormBase = sleighMesh.normals; legNorm = (Vector3[])legNormBase.Clone();
+            team = craft.Sleigh(waits.transform);
             var lantern = new GameObject("Sleigh lantern light").AddComponent<Light>();
-            lantern.transform.SetParent(waits.transform, false); lantern.transform.localPosition = new Vector3(.95f, 1.92f, -.25f);
+            lantern.transform.SetParent(team.Sleigh, false); lantern.transform.localPosition = new Vector3(.95f, 1.92f, .95f);
             lantern.type = LightType.Point; lantern.color = new Color(1, .74f, .45f); lantern.intensity = 2.5f; lantern.range = 4.4f; lantern.shadows = LightShadows.None;
-            if (sights.models != null && sights.models.Has("route_villager"))
-            {
-                var driver = sights.models.Place("route_villager", waits.transform, new Vector3(0, .59f, -1.2f), Quaternion.identity, Vector3.one * .95f);
-                driverArm = craft.Sleeve(driver.transform, 2); driverNeck = driver.transform.Find("Neck");
-            }
             PlaceSleigh(Wrap(parkW));
             // A warm lamp on a post by the road, west of the line, and its light on the snow of the road.
             {
-                var lampAt = new Vector3(5.2f, 0, -2.6f); lampAt.y = Top(crossing, lampAt.x, lampAt.z); var lp = new Shape(); lp.Box("Iron", new Vector3(0, 1.3f, 0), new Vector3(.1f, 2.6f, .1f)); lp.Box("Iron", new Vector3(0, 2.62f, 0), new Vector3(.3f, .05f, .3f));
+                var lampAt = new Vector3(5.2f, 0, -2.6f); lampAt.y = Top(crossing, lampAt.x, lampAt.z); var lp = new Shape(); lp.Box("Iron", new Vector3(0, 1.3f, 0), new Vector3(.1f, 2.6f, .1f)); lp.Box("Iron", new Vector3(0, 2.62f, 0), new Vector3(.3f, .05f, .3f)); SoftSnow.Pillow(lp, new Vector3(0, 2.643f, 0), Quaternion.identity, new Vector2(.29f, .29f), .075f, 8.8f, .03f, .3f, 16);
                 var post = sights.Show("Route crossing lamp post", lp, crossing.transform, lampAt, Quaternion.identity);
                 var bulb = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(bulb.GetComponent<Collider>()); bulb.name = "Route crossing warm lamp"; bulb.transform.SetParent(post.transform, false);
                 bulb.transform.localPosition = new Vector3(0, 2.45f, 0); bulb.transform.localScale = new Vector3(.22f, .3f, .22f); bulb.GetComponent<MeshRenderer>().sharedMaterial = sights.Warm();
                 sights.Pools(crossing.transform, "Route crossing light on the snow", new List<(Vector3, float, float)> { (new Vector3(lampAt.x, 0, lampAt.z), 2.8f, .36f), (new Vector3(0, 0, 0), 2.6f, .18f) });
             }
-            Debug.Log("[Starlight Cabaret] Route: crossing road along the sleigh's way, " + pathLen.ToString("F1") + " m round, " + roadLow.ToString("F2") + " to " + roadHigh.ToString("F2") + " m over the rail; holds at " + holdE.ToString("F1") + "/" + holdW.ToString("F1") + ", clear at " + exitE.ToString("F1") + "/" + exitW.ToString("F1") + ", rests " + rest.ToString("F1") + " s at each loop; ground " + string.Join(" ", new[] { -9f, -6, -3, 0, 3, 6, 9, 14, 20 }.Select(q => q + ":" + Top(crossing, q, 0).ToString("F2"))) + "; laid in " + clock.ElapsedMilliseconds + " ms; the carriage's mesh " + (sleighMesh ? sleighMesh.vertexCount : 0) + " vertices, " + legs.Count + " legs");
+            Debug.Log("[Starlight Cabaret] Route: crossing road along the sleigh's way, " + pathLen.ToString("F1") + " m round, " + roadLow.ToString("F2") + " to " + roadHigh.ToString("F2") + " m over the rail; holds at " + holdE.ToString("F1") + "/" + holdW.ToString("F1") + ", clear at " + exitE.ToString("F1") + "/" + exitW.ToString("F1") + ", rests " + rest.ToString("F1") + " s at each loop; ground " + string.Join(" ", new[] { -9f, -6, -3, 0, 3, 6, 9, 14, 20 }.Select(q => q + ":" + Top(crossing, q, 0).ToString("F2"))) + "; laid in " + clock.ElapsedMilliseconds + " ms; the sleigh and its people " + (team.Skin.sharedMesh.GetIndexCount(0) / 3) + " triangles, a rest of " + rest.ToString("F1") + " s at each loop");
             bell = sights.Voice(crossing.transform, Vector3.up * 2, 4, 60, .5f);
             bellClip = sights.Clip("crossing");
             jingle = sights.Voice(waits.transform, Vector3.up * 1.5f, 3, 35, .45f);
@@ -241,26 +238,46 @@ namespace StarlightCabaret
             yipClip = sights.Clip("route-fox-bark");
         }
 
+        // The horse and the sleigh each stand on their own piece of the road; the harness between them gives (EstateLife.Team).
         void PlaceSleigh(float u)
         {
-            var at = Pos(u); var head = Heading(u);
-            float front = Pos(u + 1.1f).y, back = Pos(u - 1.2f).y, pitch = Mathf.Atan2(front - back, 2.3f) * Mathf.Rad2Deg;
-            sleighT.localPosition = at + Vector3.up * .005f;
-            sleighT.localRotation = Quaternion.LookRotation(head, Vector3.up) * Quaternion.Euler(-pitch, 0, 0);
+            sleighT.localPosition = Pos(u) + Vector3.up * .005f; sleighT.localRotation = Quaternion.LookRotation(Heading(u), Vector3.up);
+            void Stand(Transform body, Vector3 fore, Vector3 hind, float middle)
+            {
+                body.position = crossing.transform.TransformPoint(Vector3.Lerp(hind, fore, middle) + Vector3.up * .005f);
+                body.rotation = crossing.transform.rotation * Quaternion.LookRotation(fore - hind, Vector3.up);
+            }
+            Stand(team.Horse, Pos(u + 1.31f), Pos(u + .42f), .5f);
+            Stand(team.Sleigh, Pos(u - .35f), Pos(u - 2.0f), .485f);
+        }
+        // How fast it takes the bend it is in or comes to.
+        float Bend(float at)
+        {
+            float turn = Mathf.Max(Vector3.Angle(Heading(at - .6f), Heading(at + .6f)), Vector3.Angle(Heading(at + .9f), Heading(at + 2.1f))) * Mathf.Deg2Rad / 1.2f;
+            return Mathf.Clamp(Mathf.Sqrt(1.5f / Mathf.Max(.05f, turn)), 1.5f, 3.3f);
         }
 
         void CrossingUpdate(float t, float dt)
         {
             // The train: which way it goes (from how its distance moves), when its nose reaches the road, whether it is on it.
             float s = sights.train.TravelDistance, v = sights.Speed;
-            if (!float.IsNaN(lastS)) { float ds = track.Delta(lastS, s); if (Mathf.Abs(ds) > .001f && Mathf.Abs(ds) < 5) trainDir = Mathf.Sign(ds); }
+            // (2.34.44) One late word from the server sets the train back a hand's breadth for a frame; that turned its way about
+            // here, and the gates went up again before an engine twenty metres off. It has turned when it has gone half a metre back.
+            if (!float.IsNaN(lastS))
+            {
+                float ds = track.Delta(farS, s);
+                if (Mathf.Abs(ds) > 5) farS = s;
+                else if (ds * trainDir > .002f) { if (ds * trainDir > .02f) wentAt = t; farS = s; }
+                else if (ds * trainDir < -.5f) { trainDir = -trainDir; farS = s; wentAt = t; }
+            }
+            else farS = s;
             lastS = s;
             float d = track.Delta(s, CrossingS); // the crossing's distance ahead of the engine along the line
             // The event server pulls five coaches. A player-hosted trip has only one.
             float frontGap = d - TrainHead - RoadHalf;
             float rearGap = -sights.train.TailDistance - RoadHalf - d;
             bool onRoad = frontGap < .6f && rearGap < .6f;
-            bool moving = v > .05f;
+            bool moving = v > .05f || t - wentAt < .8f; v = Mathf.Max(v, .05f);
             float eta = float.PositiveInfinity;
             if (!onRoad && moving)
             {
@@ -295,12 +312,37 @@ namespace StarlightCabaret
             }
             Sleigh(t, dt, warning || armPhase > .001f);
             bool passing = moving && (onRoad || eta < 4);
-            if (driverNeck) driverNeck.localRotation = Quaternion.Euler(2 * Mathf.Sin(t * 1.52f), passing ? 29 : 9 * Mathf.Sin(t * .74f), 0);
-            if (driverArm) { float z = passing && sleighV < .2f ? 132 + 24 * Mathf.Sin(t * 7) : 8; var e = driverArm.localEulerAngles; driverArm.localRotation = Quaternion.Euler(0, 0, Mathf.LerpAngle(e.z, z, 1 - Mathf.Exp(-6 * dt))); }
-            if (horseHead) horseHead.localRotation = Quaternion.Euler(passing && sleighV < .2f ? -18 + 14 * Mathf.Sin(t * 5) : 4 * Mathf.Sin(t * .8f) + 5 * Mathf.Sin(gait * 2) * Mathf.Clamp01(sleighV / 1.5f), 0, 0);
+            Drive(dt, shut: warning || armPhase > .001f, passing);
             if ((passing && sleighV < .2f || sleighV > .6f) && jingle && jingleClip && !jingle.isPlaying)
                 jingle.PlayOneShot(jingleClip);
             CrossingState = "train d " + d.ToString("F1") + " eta " + (float.IsInfinity(eta) ? "-" : eta.ToString("F1")) + (onRoad ? " on the road" : "") + ", arms " + armPhase.ToString("F2") + (warning ? " warning" : "") + ", sleigh " + sleighAt.ToString("F1") + (sleighIn ? " in" : "") + " v " + sleighV.ToString("F2");
+        }
+
+        // The horse's legs, the coachman's eyes and hands, the horse's breath.
+        void Drive(float dt, bool shut, bool passing)
+        {
+            float heading = sleighT.localEulerAngles.y, turn = dt > 0 ? Mathf.Clamp(Mathf.DeltaAngle(lastHeading, heading) / dt, -90, 90) : 0; lastHeading = heading;
+            var cam = Camera.main; if (cam && (cam.transform.position - sleighT.position).sqrMagnitude > 90 * 90) return;
+            // The room's clock: he waves to the same guest on every screen.
+            float t = Mathf.Repeat((float)((Time.unscaledTimeAsDouble + (double.IsNaN(clockOffset) ? 0 : clockOffset)) % 3600), 3600);
+            var gaze = sleighT.TransformPoint(new Vector3(0, 1.6f, 9)); bool person = false; float near = 7.5f * 7.5f;
+            if (shut || passing)
+            {
+                // The gate ahead while it moves, then the engine.
+                gaze = crossing.transform.TransformPoint(passing ? new Vector3(0, 2, (float)Mathf.Clamp(track.Delta(CrossingS, lastS), -25, 25)) : new Vector3(Mathf.Sign(sleighT.localPosition.x) * GateX, 1.6f, 0));
+            }
+            else foreach (var p in people)
+                {
+                    var at = crossing.transform.TransformPoint(p); float d = (at - sleighT.position).sqrMagnitude; if (d > near || Mathf.Abs(at.y - sleighT.position.y) > 2.5f) continue;
+                    near = d; gaze = at + Vector3.up * .6f; person = true;
+                }
+            team.Move(t, dt, sleighV, turn, gaze, person, passing);
+            // Breath in the frost, now one puff, now the next, quicker at a trot.
+            if (breath && team.Seen && Time.time >= nextBreath)
+            {
+                nextBreath = Time.time + (sleighV > .6f ? 1.1f : 2.7f);
+                for (int k = 0; k < 3; k++) breath.Emit(new ParticleSystem.EmitParams { position = team.Head.TransformPoint(new Vector3((k - 1) * .06f, .40f, .80f)), velocity = team.Head.forward * (.35f + .12f * k) + sleighT.forward * sleighV * .55f + Vector3.up * .10f, startSize = .13f + .05f * k, startLifetime = .8f + .15f * k, startColor = new Color(.80f, .87f, .95f, .16f) }, 1);
+            }
         }
 
         void Sleigh(float t, float dt, bool shut)
@@ -318,7 +360,7 @@ namespace StarlightCabaret
                 // Arriving while the gates are shut: it waits at its line if the timetable has it on the crossing.
                 if (shut) { if (Ahead(holdE, at) < Ahead(holdE, exitE)) sleighU -= Ahead(holdE, at); else if (Ahead(holdW, at) < Ahead(holdW, exitW)) sleighU -= Ahead(holdW, at); sleighV = 0; }
             }
-            float goal = Mathf.Clamp(wantV + .8f * (float)(want - sleighU), 0, 3.3f), free = float.PositiveInfinity;
+            float goal = Mathf.Min(Bend(at), Mathf.Clamp(wantV + .8f * (float)(want - sleighU), 0, 3.3f)), free = float.PositiveInfinity;
             // Stop at the line while the crossing is shut. Whoever is already too close to stop gently when the lamps start
             // (or is past the line) is committed and clears: the arms wait for it (CrossingUpdate). The line is never passed
             // otherwise, however long a frame is.
@@ -341,24 +383,10 @@ namespace StarlightCabaret
             float step = sleighV * dt; if (step >= free) { step = Mathf.Max(0, free); sleighV = 0; }
             sleighU += step; at = (float)(sleighU % pathLen); if (at < 0) at += pathLen;
             PlaceSleigh(at);
-            // The horse's trot: diagonal pairs together, a stride of 1.5 m, the swing growing with the pace.
-            gait += sleighV * dt / 1.5f * 2 * Mathf.PI; float swing = 24 * Mathf.Clamp01(sleighV / 1.4f);
-            // (The legs are vertices of the carriage's 11k-vertex mesh, re-sent each frame they move: only within 45 m of the eye.)
-            var cam = Camera.main; bool close = !cam || (cam.transform.position - sleighT.position).sqrMagnitude < 45 * 45;
-            if (legs.Count > 0 && close && (swing > .1f || legNow[legs[0].From] != legBase[legs[0].From]))
-            {
-                foreach (var leg in legs)
-                {
-                    float a = swing * Mathf.Sin(gait + (leg.Front == leg.Left ? 0 : Mathf.PI)) * (leg.Front ? 1 : -.8f);
-                    var r = Quaternion.AngleAxis(a, Vector3.right);
-                    for (int i = leg.From; i < leg.To; i++) { legNow[i] = leg.Hip + r * (legBase[i] - leg.Hip); legNorm[i] = r * legNormBase[i]; }
-                }
-                sleighMesh.SetVertices(legNow); sleighMesh.SetNormals(legNorm);
-            }
             // Snow from the runners at a trot.
             if (snow && sleighV > 1 && t >= nextFleck)
             {
-                nextFleck = t + .12f; var back = sleighT.TransformPoint(new Vector3(UnityEngine.Random.Range(-.5f, .5f), .05f, -2.1f));
+                nextFleck = t + .12f; var back = team.Sleigh.TransformPoint(new Vector3(UnityEngine.Random.Range(-.5f, .5f), .05f, -.9f));
                 snow.Emit(new ParticleSystem.EmitParams { position = back, velocity = Vector3.up * .5f + UnityEngine.Random.insideUnitSphere * .3f - sleighT.forward * .3f, startSize = .09f, startLifetime = .5f, startColor = new Color(.93f, .96f, 1f, .8f) }, 1);
             }
         }

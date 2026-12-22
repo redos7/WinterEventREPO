@@ -10,10 +10,11 @@ namespace StarlightCabaret
         // their albedo and light into two tiny ramps so each part draws once.
         const string Inlay="Winter inlay", Down="Down", Coal="Jet", Slate="Slate", Rose="Rose",
             Velvet="Velvet", GlacierFace="Beryl", GlacierEdge="Rime",
-            GlacierShade="Cobalt", Moonstone="Moonstone";
+            GlacierShade="Cobalt", Moonstone="Moonstone", Hoar="Hoar", Bay="Bay", Fleece="Fleece", Skin="Skin";
         readonly Dictionary<string,float> swatches=new Dictionary<string,float>();
         void MakeEnamel()
         {
+            if(paints.ContainsKey(Inlay))return;
             var dye=new Texture2D(32,32,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
             var light=new Texture2D(32,32,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
             owned.Add(dye); owned.Add(light);
@@ -43,6 +44,8 @@ namespace StarlightCabaret
             Row("Fir shade",0x092a2f,0x156254,.16f); Row("Fir tips",0x0e5146,0x49ac79,.26f);
             Row("Caramel",0x632838,0xdd8342,.27f); Row("Marzipan",0xbc5b38,0xffc577,.37f);
             Row("Plum",0x170f39,0x683670,.17f); Row("Peacock",0x082041,0x22647b,.21f);
+            Row(Hoar,0x8fa9c6,0xdde9f6,.12f); Row(Bay,0x2c130d,0x9a4f2b,.13f);
+            Row(Fleece,0x4a2b1c,0xb07a4a,.13f); Row(Skin,0xa8583f,0xf0b48c,.17f); Row(Oak,0x3d1e14,0x84492f,.12f);
             dye.Apply(false,true); light.Apply(false,true);
             Paint(Inlay,0xffffff,.08f);
             var m=paints[Inlay];
