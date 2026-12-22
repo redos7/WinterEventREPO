@@ -119,6 +119,21 @@ namespace StarlightCabaret
             meshes[mesh] = h;
             return h;
         }
+        /// (2.34.30) Pixels by content: proves the snow-print atlas made on a worker is the one the main thread made.
+        internal static void Pixels(string label, params Color32[][] arrays)
+        {
+            if (!On) return;
+            using var sha = SHA256.Create();
+            foreach (var a in arrays)
+            {
+                if (a == null) { sha.TransformBlock(new byte[] { 0 }, 0, 1, null, 0); continue; }
+                var b = new byte[a.Length * 4];
+                for (int i = 0; i < a.Length; i++) { b[4 * i] = a[i].r; b[4 * i + 1] = a[i].g; b[4 * i + 2] = a[i].b; b[4 * i + 3] = a[i].a; }
+                sha.TransformBlock(b, 0, b.Length, null, 0);
+            }
+            sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+            Debug.Log("PIXELS HASH " + label + " " + Hex(sha.Hash).Substring(0, 16));
+        }
         static byte[] Floats(Vector3[] v) { var f = new float[v.Length * 3]; for (int i = 0; i < v.Length; i++) { f[3 * i] = v[i].x; f[3 * i + 1] = v[i].y; f[3 * i + 2] = v[i].z; } return Bytes(f); }
         static byte[] Bytes(float[] f) { var b = new byte[f.Length * 4]; Buffer.BlockCopy(f, 0, b, 0, b.Length); return b; }
         static string Hex(byte[] b) { var sb = new StringBuilder(b.Length * 2); foreach (var x in b) sb.Append(x.ToString("x2")); return sb.ToString(); }

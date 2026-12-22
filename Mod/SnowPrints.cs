@@ -450,6 +450,7 @@ namespace StarlightCabaret
             litAtlas = lit;
             var p = TakeAhead(lit) ?? ComputeAtlas(lit, NightLevels.PackedSnow.gamma);
             var colour = p.Colour; var bumps = p.Bumps; var shadePixels = p.Shade; var facts = p.Facts;
+            HallHash.Pixels("snow prints atlas " + (lit ? "lit" : "plain"), colour, bumps, shadePixels, facts);
             MakeTextures(w, hgt, colour, bumps, shadePixels, facts, out albedo, out relief, out data, out shading);
         }
         static Pixels ComputeAtlas(bool lit, Color snowGamma)
