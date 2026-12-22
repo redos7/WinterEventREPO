@@ -3,7 +3,7 @@
 //! writes, so that the two can be laid side by side:
 //!
 //!     cargo run --release --example feel_trace > native.csv
-use red_native_world::world::{Input, Map, Room};
+use red_native_world::{TICK_HZ, world::{Input, Map, Room}};
 use std::sync::Arc;
 fn main() {
     let mut map: serde_json::Value = serde_json::from_slice(include_bytes!("../data/cabaret.json")).unwrap();
@@ -30,8 +30,8 @@ fn main() {
     let tumbles = [20.0, 22.5, 24.2, 27.0, 31.0, 34.5];
     println!("t,x,y,z,vx,vy,vz,grounded,crouching,sliding,sprinting,tumbling,tx,ty,tz,tvx,tvy,tvz,tspin,camy");
     let mut seq = 0;
-    for tick in 0..(37 * 30) {
-        let t = tick as f32 / 30.;
+    for tick in 0..(37 * TICK_HZ) {
+        let t = tick as f32 / TICK_HZ as f32;
         let held = |presses: &[f32]| presses.iter().any(|p| t >= *p && t < *p + 0.1);
         let now = moves.iter().find(|m| t >= m.0 && t < m.1);
         seq += 1;
@@ -59,7 +59,7 @@ fn main() {
         let b = |on: bool| if on { 1 } else { 0 };
         println!(
             "{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{},{},{},{},{},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},0,0",
-            t + 1. / 30.,
+            t + 1. / TICK_HZ as f32,
             x,
             y - half,
             z,

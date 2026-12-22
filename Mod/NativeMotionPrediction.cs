@@ -614,7 +614,7 @@ namespace StarlightCabaret
             return true;
         }
         readonly Collider[] touching=new Collider[16];
-        // (Authoring/motion harness, with `query`: the footing ball against its own shapes; null in the game.)
+        // (Authoring/motion-audit, with `query`: the footing ball against its own shapes; null in the game.)
         internal Func<Vector3,float,bool> Ball;
         /// Anything within 0.15 of the feet (world.rs: the stock PlayerCollisionGrounded ball).
         bool Footing(Vector3 center,float half,float feet,out int under,out bool supported)
@@ -664,9 +664,28 @@ namespace StarlightCabaret
             }
             GroundFence();
         }
+        // Held at the estate's edge a body keeps its speed into it (EstateEdge), but has not come that way.
+        Vector3 Inside(Vector3 pace)
+        {
+            if(InLibrary||flyingTick)return pace;
+            const float At=.002f;
+            if(pace.x>0&&Mathf.Abs(Position.x-FlightMax.x)<At||pace.x<0&&Mathf.Abs(Position.x-FlightMin.x)<At)pace.x=0;
+            if(pace.z>0&&Mathf.Abs(Position.z-FlightMax.z)<At||pace.z<0&&Mathf.Abs(Position.z-FlightMin.z)<At)pace.z=0;
+            return pace;
+        }
+        // The estate (a quest room's wing, while in one) ends at a line the world holds everybody inside of (world.rs, after
+        // the step: the place is put back, the speed is left), with no wall there to meet. The library's galleries go
+        // beyond it and have an end of their own. A body far outside is somewhere these bounds do not speak of.
+        void EstateEdge()
+        {
+            if(InLibrary)return;
+            float x=Mathf.Clamp(Position.x,FlightMin.x,FlightMax.x),z=Mathf.Clamp(Position.z,FlightMin.z,FlightMax.z);
+            if(Mathf.Abs(x-Position.x)<1&&Mathf.Abs(z-Position.z)<1){Position.x=x;Position.z=z;}
+        }
         void GroundFence()
         {
             HostHall.Fence(ref Position,ref Velocity,false);
+            EstateEdge();
             if(!PartyGame.AtPond)return;
             var origin=CabaretPlugin.Origin;
             var bounds=PartyGame.Pond;
@@ -740,7 +759,7 @@ namespace StarlightCabaret
                 {
                     // The world has run the very tick the picture is in: its answer is where the body will be as that
                     // tick ends, so the picture goes on from where it is in it, and the tick's end is not taken twice.
-                    if(partial&&done==tickIndex){Position-=Velocity*(Step-present);phase=present;skipEnd=true;}
+                    if(partial&&done==tickIndex){Position-=Inside(Velocity)*(Step-present);phase=present;skipEnd=true;}
                 }
                 else for(int i=0;i<Commands.Count;i++)
                 {

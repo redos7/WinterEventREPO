@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.34.36
+
+- Other players on slopes: their feet stay on the ground. Running down they no longer float over the slope, running up they no longer sink into it, and they keep running instead of flickering into a jump.
+- Other players' jumps: the jump is held until the feet really touch the ground, as in the stock game; it used to land at the top of the jump.
+- The edge of the estate: your view stops at the invisible border together with you. It used to run past it, by up to 1.8 m on a slow connection, and slide back.
+- The server is unchanged.
+- Другие игроки на склонах: ноги на земле. Бегущие вниз больше не плывут над склоном, бегущие вверх не тонут в нём, и бег не срывается в прыжок.
+- Прыжок другого игрока держится, пока ноги не коснутся земли, как в обычной игре; раньше приземление включалось в верхней точке.
+- Край поместья: картинка останавливается у невидимой границы вместе с вами. Раньше она уезжала дальше, на медленной связи до 1,8 м, и возвращалась.
+- Сервер не менялся.
+
 ## 2.34.35
 
 - Signposts now speak: the five blank ones in the grounds are lettered, and a new one stands in the courtyard. Finger boards point the way you really walk to the hall, station, market, photo booth and pond, in English or Russian with the mod's language.

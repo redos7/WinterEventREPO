@@ -109,7 +109,7 @@ namespace StarlightCabaret
         }
 
         internal void Apply(int actor, float yaw, float aimPitch, Vector3 velocity,
-            bool crouched, bool crawl, bool fallen, bool held, Vector3 grip, NativeAttention attention, float dt)
+            bool crouched, bool crawl, bool fallen, bool air, bool held, Vector3 grip, NativeAttention attention, float dt)
         {
             if (dt <= 0) return;
             float turn = started ? Mathf.DeltaAngle(previousYaw, yaw) : 0;
@@ -166,7 +166,7 @@ namespace StarlightCabaret
             if (lean) lean.localRotation = SemiFunc.SpringQuaternionGet(leanSpring,
                 Quaternion.Euler(step.z * 3 + rise * .05f + recoil * .3f, 0, -step.x * 3 + lookSide * .03f), dt);
             if (legs) legs.localRotation = SemiFunc.SpringQuaternionGet(legSpring,
-                step == Vector3.zero || Mathf.Abs(Vector3.Dot(velocity,axes*Vector3.up)) > 1.2f ? Quaternion.identity : Quaternion.LookRotation(step), dt);
+                step == Vector3.zero || air ? Quaternion.identity : Quaternion.LookRotation(step), dt);
 
             // Rotate the eyeballs independently. Pupil size, lid and expression
             // offsets belong to NativeGuestExpression and remain additive.

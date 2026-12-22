@@ -1362,7 +1362,7 @@ namespace StarlightCabaret
             {
                 // Set's target can already include extrapolation. Afoot
                 // retains the original sample that carried the room flag.
-                var sample=afoot&&sentDeck<0?sent:target;
+                var sample=afoot&&motion.Deck<0?motion.Sent:target;
                 if(p.z<0)inside=false;
                 else if(sample.z<sill.z && (shownInside || pace.z>0 && MoonDoor.Enters(sample,transform.position,sill)))
                     inside=true;
@@ -1467,7 +1467,7 @@ namespace StarlightCabaret
             // across the estate from where it was: a fifth of a second, seen by everybody at every arrival.
             if(!placed||(transform.position-pos).sqrMagnitude>9f){transform.position=pos;transform.rotation=rotation;placed=true;middleShown=pos;}
             velocity=Quaternion.Inverse(axes)*velocity;
-            float pace=carried?0:new Vector2(velocity.x,velocity.z).magnitude;bool air=!carried&&!seated&&!fallen&&Mathf.Abs(velocity.y)>1.2f,sliding=seated&&!carried&&pace>2.6f;
+            float pace=carried?0:new Vector2(velocity.x,velocity.z).magnitude;bool air=!carried&&!seated&&!fallen&&InAir(velocity.y),sliding=seated&&!carried&&pace>2.6f;
             if(fallen)
             {
                 if(!wasFallen)
@@ -1503,7 +1503,7 @@ namespace StarlightCabaret
                 if(sprinting&&!animSprinting&&!wasSliding)a.SetTrigger("SprintingImpulse");
                 a.SetBool("Moving",pace>.15f&&!fallen&&!air);a.SetBool("Crouching",seated||fallen);a.SetBool("Crawling",fallen||crawl);a.SetBool("Sprinting",sprinting);
                 a.SetBool("Sliding",sliding);if(sliding&&!wasSliding)a.SetTrigger("SlidingImpulse");
-                a.SetBool("Jumping",air);a.SetBool("Falling",air&&velocity.y<-1.2f);if(air&&!wasAir&&velocity.y>0)a.SetTrigger("JumpingImpulse");
+                a.SetBool("Jumping",air);a.SetBool("Falling",air&&(afoot?motion.Rise<-.5f:velocity.y<-1.2f));if(air&&!wasAir)a.SetTrigger(afoot?motion.Leapt?"JumpingImpulse":"FallingImpulse":velocity.y>0?"JumpingImpulse":"FallingImpulse");
                 a.SetBool("Tumbling",fallen);a.SetBool("TumblingMove",moving);if(impulse)a.SetTrigger("TumblingImpulse");
                 a.speed=speed;
             }
@@ -1520,7 +1520,7 @@ namespace StarlightCabaret
             bool held=TryGrip(out var grip);
             // (2.34.24) The stock remote camera (PlayerLocalCamera.Update): eased toward each sample at 20 a second.
             if(!pitchShown){shownPitch=viewPitch;pitchShown=true;}else shownPitch=Mathf.Lerp(shownPitch,viewPitch,Mathf.Clamp01(20*dt));
-            pose.Apply(actor,viewYaw,shownPitch,pace,lowPose,crawl,fallen,held,grip,attention,Time.unscaledTime<stillUntil?0:dt);
+            pose.Apply(actor,viewYaw,shownPitch,pace,lowPose,crawl,fallen,wasAir,held,grip,attention,Time.unscaledTime<stillUntil?0:dt);
             grabber.Draw(held?prop:-1,grip,Head,LibraryGravity.Frame(transform.position)*Quaternion.Euler(shownPitch,viewYaw,0)*Vector3.forward,Time.frameCount-festiveGripFrame<=1,dt,VisualScale);
         }
         void MoveRoot(float dt)
@@ -1538,7 +1538,7 @@ namespace StarlightCabaret
             }
             if(afoot)
             {
-                var at=World(sentDeck,Ahead(sent,sentSpeed,sentTick,sentBrake));
+                var at=World(motion.Deck,motion.Now());
                 // Just on their feet (got up, got off): from where they were drawn. Put somewhere by Set (come in, sent elsewhere): there.
                 if(!carried)offset=transform.position-at;else if((transform.position-shown).sqrMagnitude>1e-6f)offset=Vector3.zero;
                 offset*=Mathf.Exp(-dt/Fade);if(offset.sqrMagnitude>4)offset=Vector3.zero;
@@ -1572,22 +1572,37 @@ namespace StarlightCabaret
                 }
             }
         }
-        // On foot (2.18): drawn where the world has them by now, all but the last 20 ms. Eased toward the newest place the
-        // server sent (as before, and as everybody in a chair, flying or fallen still is), a walker was drawn that
-        // word's age (the world's step, the transport, the way here, this frame: 50-140 ms) and the easing's 55 ms behind
-        // the world, 0.5-0.7 m behind a sprinting player, and jerkily (the word's age differs by a frame or two from one to
-        // the next). Now the newest place is carried on by the speed sent with it for as long as it is old by now (the
-        // server's clock as NativeProps keeps it, at the frame's start) less 20 ms, at most a fifth of a second (a path
-        // gone quiet leaves them standing). Carried on for all of it, a sprint turned square went half a metre wide of the
-        // corner before the next word told of the turn; 20 ms short, a third of a metre at the most. A word younger than
-        // that is drawn back along its speed (held at the place sent, a walker on a quick path stood until the word was
-        // old enough and then jumped on, every word). Slowing down (0.6 m/s less than the word before, which no step of a
-        // steady walk is), they are carried on slowing at the rate seen, no further than they would stop, for as long as
-        // each word is slower than the last: carried on at full speed, a sprint's stop went 0.2 m past where it ended. Up
-        // and down by the fall of a jump, never below the ground they left nor, going down, below the place sent. A new
-        // word is a new place to carry on from: the step from where the old one had got to is faded out (60 ms).
-        bool afoot,carried;ulong sentTick;Vector3 sent,sentSpeed,offset,shown;float sentBrake,ground=float.NaN;
-        const float MostAhead=.2f,Behind=.02f,Fade=.06f,AirGravity=9.81f+30f/2;
+        // On foot (2.18): where and how is NativeGuestMotion's; here the step from where the old word had got to is faded
+        // out (60 ms), and the ground is looked for among this client's colliders.
+        bool afoot,carried;Vector3 offset,shown;float airFor;
+        const float Fade=.06f;
+        NativeGuestMotion motionOf;
+        NativeGuestMotion motion=>motionOf??=new NativeGuestMotion{Ground=GroundUnder,Age=NativeProps.Age,Frame=LibraryGravity.Frame,TickHz=NativeCabaretClient.TickHz};
+        // The stock avatar goes into its jump at the leap, and into its fall a quarter of a second after the ground is gone.
+        bool InAir(float rise)
+        {
+            if(!afoot){airFor=0;return Mathf.Abs(rise)>1.2f;}
+            airFor=motion.Air?airFor+Time.unscaledDeltaTime:0;
+            return motion.Air&&(motion.Leapt||airFor>.25f);
+        }
+        static readonly RaycastHit[] under=new RaycastHit[16];
+        static bool GroundUnder(int deck,Vector3 from,Vector3 up,float length,out float distance,out Vector3 normal)
+        {
+            distance=length;normal=up;var rb=deck>=0?ExcursionTrain.DeckBody(deck):null;var turn=rb?rb.transform.rotation:Quaternion.identity;
+            if(rb){from=rb.transform.position+turn*from;up=turn*up;}
+            int n=Physics.RaycastNonAlloc(from,-up,under,length,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            var own=PlayerController.instance?PlayerController.instance.transform:null;var avatar=PlayerAvatar.instance?PlayerAvatar.instance.transform:null;bool found=false;
+            for(int i=0;i<n;i++)
+            {
+                if(under[i].distance>=distance)continue;
+                var c=under[i].collider;var t=c.transform;
+                // Not a player's body, nor a thing in somebody's hands.
+                if(own&&t.IsChildOf(own)||avatar&&t.IsChildOf(avatar)||!NativeProps.SupportsJump(c)||c.GetComponentInParent<NativeGuestView>())continue;
+                found=true;distance=under[i].distance;normal=under[i].normal;
+            }
+            if(found&&rb)normal=Quaternion.Inverse(turn)*normal;
+            return found;
+        }
         // (2.25) The stock check of room to stand (PlayerCollisionStand: a capsule of radius 0.19, 0.10-1.80 m over the feet),
         // made here for somebody else as the stock game makes it for its own player and sends the Crawling it gives; five
         // times a second, as the stock crawl trigger looks.
@@ -1606,42 +1621,19 @@ namespace StarlightCabaret
         }
         internal void Afoot(bool on,Vector3 at,Vector3 speed,ulong tick)
         {
-            if(!on){afoot=false;return;}
-            if(afoot&&tick==sentTick)return;
-            var was=afoot?World(sentDeck,Ahead(sent,sentSpeed,sentTick,sentBrake)):(Vector3?)null;
+            if(!on){afoot=false;motion.Stop();return;}
+            if(!afoot)motion.Stop();
+            var was=afoot?World(motion.Deck,motion.Now()):(Vector3?)null;
             // (2.25) In one of the express's carriages: carried on in the carriage's own frame (where in it the world has
             // them, at the express's place in the same word) and drawn on the carriage as drawn. Carried on in the
             // estate's frame they were drawn where the carriage had gone by the word's age, and the carriage as drawn is
             // smoothed on its own clock: a rider standing still slid about in it and stepped at each word.
             int deck=ExcursionTrain.ToDeck(at,speed,out var inDeck,out var overDeck);
             if(deck>=0){at=inDeck;speed=overDeck;}
-            if(deck!=sentDeck){ground=float.NaN;sentBrake=0;afoot=afoot&&deck==sentDeck;sentDeck=deck;}
-            float before=new Vector2(sentSpeed.x,sentSpeed.z).magnitude,pace=new Vector2(speed.x,speed.z).magnitude,rate=(pace-before)/Mathf.Max(1,tick-sentTick)*NativeCabaretClient.TickHz;
-            // (Once slowing, slowing on at the rate seen while each word is slower than the last: a word late by a fifth of a
-            // second near the end of a stop carried a slowing dash on at its last speed and 0.2 m past where it stopped.)
-            sentBrake=afoot&&tick>sentTick&&before-pace>=.6f&&rate<-2?rate:afoot&&sentBrake<0&&pace<before?sentBrake:0;
-            sent=at;sentSpeed=speed;sentTick=tick;if(Mathf.Abs(speed.y)<1.2f)ground=at.y;
-            if(was is Vector3 w)offset+=w-World(sentDeck,Ahead(sent,sentSpeed,sentTick,sentBrake));
+            if(motion.Word(deck,at,speed,tick)&&was is Vector3 w)offset+=w-World(motion.Deck,motion.Now());
             afoot=true;
         }
-        int sentDeck=-1;
         static Vector3 World(int deck,Vector3 p){var rb=deck>=0?ExcursionTrain.DeckBody(deck):null;return rb?rb.transform.position+rb.transform.rotation*p:p;}
-        Vector3 Ahead(Vector3 at,Vector3 speed,ulong tick,float brake)
-        {
-            float t=Mathf.Min(NativeProps.Age(tick)-Behind,MostAhead),up=Mathf.Max(t,0),y=at.y+speed.y*up-(Mathf.Abs(speed.y)>1.2f?AirGravity*up*up/2:0);
-            var frame=sentDeck>=0?Quaternion.identity:LibraryGravity.Frame(at);
-            if(frame.x!=0)
-            {
-                var normal=frame*Vector3.up;
-                float rise=Vector3.Dot(speed,normal);
-                float height=Mathf.Abs(rise)>1.2f?rise*up-AirGravity*up*up*.5f:0;
-                return at+Vector3.ProjectOnPlane(speed,normal)*t+normal*height;
-            }
-            var flat=new Vector2(speed.x,speed.z);float pace=flat.magnitude,run=pace*t;
-            if(brake<0&&pace>.05f&&t>0)run=t<pace/-brake?pace*t+brake*t*t/2:pace*pace/(-2*brake);
-            var way=pace>.05f?flat/pace:Vector2.zero;
-            return new Vector3(at.x+way.x*run,Mathf.Max(y,float.IsNaN(ground)?at.y:Mathf.Min(at.y,ground)),at.z+way.y*run);
-        }
     }
     [HarmonyPatch]
     internal static class NativeGameHooks
