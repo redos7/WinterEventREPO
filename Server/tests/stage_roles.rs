@@ -135,3 +135,30 @@ fn fireworks_duration_is_bounded_and_locked_for_the_entire_show() {
     assert_eq!(state["stage_roles"]["fireworks_seconds"], 60);
     assert_eq!(state["stage_roles"]["fireworks_until"], first + red_native_world::ticks(60.));
 }
+
+/// (2.34.30, button audit R-3) A switch sent as a state holds when it is sent twice; the flips of older clients still flip.
+#[test] fn role_set_is_a_state_and_the_old_flips_still_flip(){
+    let mut r=room();
+    let set=|r:&mut Room,actor:i32,what:&str,on:bool|r.action(actor,serde_json::from_value::<Action>(serde_json::json!({"action":"quest","command":{"do":"role_set","what":what,"on":on}})).unwrap());
+    let role=|r:&Room,i:usize|r.snapshot()["players"][i]["role"].clone();
+    assert!(r.snapshot()["implemented"].as_array().unwrap().contains(&serde_json::json!("role_set")));
+    for what in ["primary","flight","broadcast"]{for on in [true,false]{assert!(set(&mut r,1,what,on).is_err(),"a guest has no switches");}}
+    r.set_role(1,StageRole::Operator).unwrap();
+    for on in [true,true,false,false,true]{
+        set(&mut r,1,"primary",on).unwrap();assert_eq!(role(&r,0)["hidden"],on);
+        set(&mut r,1,"flight",on).unwrap();assert_eq!(role(&r,0)["flying"],on);
+        set(&mut r,1,"broadcast",on).unwrap();assert_eq!(r.snapshot()["stage_roles"]["broadcast"],if on{1}else{0});
+    }
+    // An older client's flips.
+    r.action(1,Action::RoleFlight).unwrap();assert_eq!(role(&r,0)["flying"],false);
+    r.action(1,Action::RolePrimary).unwrap();assert_eq!(role(&r,0)["hidden"],false);
+    r.action(1,Action::RoleBroadcast).unwrap();assert_eq!(r.snapshot()["stage_roles"]["broadcast"],0);
+    // Somebody else's picture is not taken off by asking for mine to be off.
+    r.set_role(2,StageRole::Operator).unwrap();set(&mut r,2,"broadcast",true).unwrap();
+    set(&mut r,1,"broadcast",false).unwrap();assert_eq!(r.snapshot()["stage_roles"]["broadcast"],2);
+    assert!(set(&mut r,1,"broadcast",true).is_err());
+    // The DJ: to the desk twice is at the desk.
+    r.set_role(3,StageRole::Dj).unwrap();for _ in 0..2{set(&mut r,3,"primary",true).unwrap();}assert_eq!(role(&r,2)["at_desk"],true);
+    assert!(set(&mut r,3,"flight",true).is_err());
+    for _ in 0..2{set(&mut r,3,"primary",false).unwrap();}assert_eq!(role(&r,2)["at_desk"],false);
+}

@@ -44,7 +44,7 @@ namespace StarlightCabaret
             pickName=kit.Text("Pick name",root,px+8,Main+12,pw-70,15,15,DeskKit.Ink);pickName.fontStyle=FontStyles.Bold;
             pickClose=kit.Button(root,L.T("Весь зал"),()=>{picked=0;Refresh(true);},.46f);kit.Place(pickClose,px+pw-8-CabaretPauseMenu.Fit(pickClose,kit.Type)*.46f,Main+12);
             pickLine=kit.Text("Pick line",root,px+8,Main+29,pw-16,11,11,DeskKit.Dim);
-            pickPass=kit.Button(root,L.T("Пускать на сцену"),()=>{if(picked!=0)HostHall.Pass(picked,!HostHall.Passed(picked));},.42f);
+            pickPass=kit.Button(root,L.T("Пускать на сцену"),()=>{if(picked==0)return;int a=picked;bool has=HostHall.Passed(a);if(has&&HostHall.HeldByPass(a))Confirmed("passof"+a,L.T("забрать пропуск: ")+Name(a)+L.T(" сейчас на закрытой сцене и сразу окажется в зале"),()=>HostHall.Pass(a,false));else HostHall.Pass(a,Wanted.Not("pass "+a,has));},.42f);
             pickPassBack=DeskKit.Box("Pass toggle",root,0,Main+29-8,10,16,DeskKit.PanelHi);pickPassBack.transform.SetSiblingIndex(pickPass.transform.GetSiblingIndex());
             pickPassLamp=DeskKit.Box("Pass lamp",root,0,Main+29-4,8,8,DeskKit.Dim);
             pickTeamCaption=kit.Text("Team caption",root,px+8,Main+46,pw-16,11,10,DeskKit.Dim);pickTeamCaption.text=L.T("КОМАНДА — нажмите или перетащите строку");
@@ -164,7 +164,7 @@ namespace StarlightCabaret
                 float lineW=pw-16;
                 if(on)
                 {
-                    bool has=HostHall.Passed(picked);
+                    bool has=HostHall.Passed(picked);DeskKit.Relabel(pickPass,Sure("passof"+picked,L.T("Пускать на сцену")));
                     DeskKit.Colour(pickPass,has?DeskKit.Gold:new Color(.7f,.76f,.82f));
                     float bw=CabaretPauseMenu.Fit(pickPass,kit.Type)*.42f,bx=px+pw-8-6-bw;kit.Place(pickPass,bx,Main+29);
                     DeskKit.Put(pickPassBack.rectTransform,bx-20,Main+29-8,bw+26,16);DeskKit.Tint(pickPassBack,has?new Color(1f,.84f,.42f,.26f):DeskKit.PanelHi);

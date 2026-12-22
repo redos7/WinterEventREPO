@@ -489,9 +489,9 @@ namespace StarlightCabaret
                 if(QuestRooms.NightRun){pendingThrottle=false;hint=L.T("Ночной рейс   •   знаки над путями вводятся на замке");return true;}
                 if(input)
                 {
-                    if(Input.GetKeyDown(KeyCode.Space))Request(0);
-                    else if(Input.GetKeyDown(KeyCode.W))Request(-1);
-                    else if(Input.GetKeyDown(KeyCode.S))Request(1);
+                    if(WorldKeys.Down(KeyCode.Space))Request(0);
+                    else if(WorldKeys.Down(KeyCode.W))Request(-1);
+                    else if(WorldKeys.Down(KeyCode.S))Request(1);
                 }
                 bool moving=ControlSpeed>.10f;
                 int departure=Departure;
@@ -503,7 +503,7 @@ namespace StarlightCabaret
                     if(moving)Request(0);
                     else {pendingThrottle=true;throttlePressed=Time.unscaledTime;}
                 }
-                bool dismount=input && Input.GetKeyDown(KeyCode.Q);
+                bool dismount=input && WorldKeys.Down(KeyCode.Q);
                 if(pendingThrottle)
                 {
                     if(Input.GetKey(key) && Time.unscaledTime-throttlePressed>=.65f)

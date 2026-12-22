@@ -573,11 +573,22 @@ namespace StarlightCabaret
             libraryKeys.Add(L.T("Поиск"),Search);libraryKeys.Add(L.T("Сброс"),()=>{DjDeck.Filter="";libraryFrom=0;});libraryKeys.Add(L.T("Обновить"),()=>DjDeck.Scan(true));libraryKeys.Add(L.T("Папка"),DjDeck.OpenFolder);
             queueTitle=Text("Queue",right,top,120,15,13.5f,Amber,TextAlignmentOptions.MidlineLeft);
             queueKeys=Line("queue header",right+Col,top,.54f,Strip.Align.Right);queueKeys.PlateHeight=16;queueKeys.Gap=5;queueKeys.Fixed=SectionW;queueKeys.MinScale=.6f;queueKeys.Texts.Add(queueTitle);
-            queueKeys.Add("",()=>{DjDeck.Shuffle=!DjDeck.Shuffle;DjDeck.Changed();});queueKeys.Add("",()=>{DjDeck.Repeat=(DjDeck.Repeat+1)%3;DjDeck.Changed();});queueKeys.Add(L.T("Очистить"),DjDeck.ClearQueue);
+            queueKeys.Add("",()=>{DjDeck.Shuffle=!DjDeck.Shuffle;DjDeck.Changed();});queueKeys.Add("",()=>{DjDeck.Repeat=(DjDeck.Repeat+1)%3;DjDeck.Changed();});queueKeys.Add(L.T("Очистить"),ClearQueue);
             queueKeys.Plate(0).On=()=>DjDeck.Shuffle;queueKeys.Plate(1).On=()=>DjDeck.Repeat!=0;
             libraryArea=Area("Library rows",left,top-11,Col);queueArea=Area("Queue rows",right,top-11,Col);
             libraryTrack=Box("Library scroll",left+Col+3,top-11-Rows*RowH,3,Rows*RowH,new Color(.20f,.23f,.30f,1));libraryThumb=Box("Library scroll thumb",left+Col+3,top-11-Rows*RowH,3,10,Amber);
             queueTrack=Box("Queue scroll",right+Col+3,top-11-Rows*RowH,3,Rows*RowH,new Color(.20f,.23f,.30f,1));queueThumb=Box("Queue scroll thumb",right+Col+3,top-11-Rows*RowH,3,10,Amber);
+        }
+        // (2.34.30) The queue is kept between evenings and there is no way back: asked once more, the header saying what goes
+        // (the other two keys make room for it).
+        readonly TwoPress ask=new TwoPress();
+        void ClearQueue(){if(DjDeck.Queue.Count==0)return;if(ask.Press("queue"))DjDeck.ClearQueue();listsAt=0;AskFrame();}
+        void AskFrame()
+        {
+            if(ask.Lapsed||DjDeck.Queue.Count==0)ask.Clear();bool asking=ask.Asked!=null;
+            queueKeys.Show(0,!asking);queueKeys.Show(1,!asking);queueKeys.Say(2,asking?L.T("Точно?"):L.T("Очистить"));
+            queueTitle.rectTransform.sizeDelta=new Vector2(asking?Col-SectionW-8:120,queueTitle.rectTransform.sizeDelta.y);
+            Set(queueTitle,asking?L.T("УБРАТЬ ВСЮ ОЧЕРЕДЬ · ")+L.N(DjDeck.Queue.Count,L.T("трек|трека|треков")):L.T("ОЧЕРЕДЬ · ")+DjDeck.Queue.Count);
         }
         RectTransform Area(string name,float x,float top,float width)
         {
@@ -618,7 +629,7 @@ namespace StarlightCabaret
                 Row(libraryArea,i,t.Title+(t.Seconds>0?" · "+Clock(t.Seconds):""),deck>=0,deck,new (string,UnityAction)[]{("A",()=>DjDeck.Load(0,t)),("B",()=>DjDeck.Load(1,t)),(L.T("В очередь"),()=>DjDeck.Enqueue(t))});
             }
             if(libraryFrom+Rows<shown.Count||libraryFrom>0)libraryTitle.text+="  ("+(libraryFrom+1)+"–"+Mathf.Min(shown.Count,libraryFrom+Rows)+")";libraryKeys.Snap();
-            queueTitle.text=L.T("ОЧЕРЕДЬ · ")+queue.Count;queueKeys.Snap();
+            AskFrame();queueKeys.Snap();
             if(queue.Count==0)Empty(queueArea,1.5f,DjDeck.Tracks.Count>0?L.T("Пусто: «В очередь» у трека в библиотеке"):L.T("Пусто"));
             for(int i=0;i<Rows&&queueFrom+i<queue.Count;i++)
             {
@@ -701,7 +712,7 @@ namespace StarlightCabaret
             foreach(var v in decks)v.Seek.Frame(eye);
             // The mixer line's words change as it plays: their baseline is checked twice a second.
             if(Time.unscaledTime>=snapAt){snapAt=Time.unscaledTime+.5f;mixKeys.Snap();}
-            Wheel();
+            Wheel();if(ask.Lapsed)AskFrame();
             if(Time.unscaledTime>=listsAt){listsAt=Time.unscaledTime+.25f;DjDeck.Scan();Lists();}
         }
         void LateUpdate()

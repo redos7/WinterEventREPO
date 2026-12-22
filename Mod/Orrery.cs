@@ -204,16 +204,16 @@ namespace StarlightCabaret
 
         void ControlOrrery(Vector3 body, bool pressed)
         {
-            if (pressed || Input.GetKeyDown(KeyCode.Escape) || (body-puzzle.Model.localPosition).sqrMagnitude>2.42f*2.42f ||
+            if (pressed || WorldKeys.Down(KeyCode.Escape) || (body-puzzle.Model.localPosition).sqrMagnitude>2.42f*2.42f ||
                 Observed==0 || (Observed==puzzle.Target && TurnAge(WinterNight.Clock,Opened)>.74f))
             {
                 CloseScope();
                 return;
             }
             scope.Frame = Time.frameCount;
-            if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) scope.Reference = !scope.Reference;
+            if (WorldKeys.Down(KeyCode.Alpha4) || WorldKeys.Down(KeyCode.Keypad4)) scope.Reference = !scope.Reference;
             for (int i=0; i<3; ++i)
-                if (Input.GetKeyDown(KeyCode.Alpha1+i) || Input.GetKeyDown(KeyCode.Keypad1+i)) { AdvancePlanet(i); break; }
+                if (WorldKeys.Down(KeyCode.Alpha1+i) || WorldKeys.Down(KeyCode.Keypad1+i)) { AdvancePlanet(i); break; }
             ChartCaption();
         }
     }

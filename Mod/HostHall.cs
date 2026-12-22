@@ -26,6 +26,13 @@ namespace StarlightCabaret
         internal static JArray Passes=>State?["stage_passes"] as JArray;
         internal static bool PassesSupported=>Passes!=null;
         internal static bool Passed(int actor)=>actor!=0&&Passes?.Any(p=>p["actor"]!=null&&p["actor"].Type==JTokenType.Integer&&(int)p["actor"]==actor)==true;
+        /// On the closed stage by a pass alone (not by a role, not as the singer): the pass taken back sets them down in the hall.
+        internal static bool HeldByPass(int actor)
+        {
+            if(!Locked||!Passed(actor)||Allowed(actor)||(int?)Karaoke.Run?["actor"]==actor)return false;
+            var p=StageRoles.Player(actor);if(p==null||p["wing"]!=null&&p["wing"].Type==JTokenType.Integer)return false;
+            var at=StageRoles.V(p["position"])-CabaretPlugin.Origin;return at.y>-1&&at.y<HallTop&&OnStage(new Vector2(at.x,at.z));
+        }
         internal static bool PassMe=>Passed(CabaretNetwork.Actor);
         internal static void Pass(int actor,bool on){if(!PassesSupported||actor==0)return;NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",new JObject{{"do","stage_pass"},{"actor",actor},{"on",on}}}});}
         internal static void Unpass(string name){if(!PassesSupported||string.IsNullOrEmpty(name))return;NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",new JObject{{"do","stage_pass"},{"name",name},{"on",false}}}});}

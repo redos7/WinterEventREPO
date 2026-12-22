@@ -142,6 +142,85 @@ class RateLimits(unittest.TestCase):
         self.assertFalse(r.allow("a", 101.2))
 
 
+class CommandOutcome(unittest.TestCase):
+    """What a command that gets no answer is called: withdrawn, or not known. Never «failed» and then carried out."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.control = Path(self.tmp.name)
+        for name in ("inbox", "outbox"):
+            (self.control / name).mkdir()
+        for target, value in (("CONTROL", self.control), ("TAKE_SECONDS", .3), ("REPLY_SECONDS", .5)):
+            patcher = patch.object(panel, target, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def adapter(self, after=0., reply=None, reply_after=0.):
+        """Takes the first command the way native_control.hpp does: renamed to .pending, answered in the outbox."""
+        self.taken = []
+
+        def run():
+            until = time.monotonic() + 3
+            time.sleep(after)
+            while time.monotonic() < until:
+                for path in (self.control / "inbox").glob("*.json"):
+                    path.rename(path.with_suffix(".pending"))
+                    self.taken.append(path.name)
+                    time.sleep(reply_after)
+                    if reply is not None:
+                        temp = self.control / "outbox" / (path.name + ".tmp")
+                        temp.write_text(json.dumps(reply))
+                        temp.rename(self.control / "outbox" / path.name)
+                    return
+                time.sleep(.01)
+        import threading
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        return thread
+
+    def test_answered(self):
+        self.adapter(reply={"ok": True})
+        self.assertEqual(panel.rpc({"action": "create"}), {"ok": True})
+        self.adapter(reply={"ok": False, "error": "Room already exists"})
+        self.assertEqual(panel.rpc({"action": "create"})["error"], "Room already exists")
+
+    def test_not_taken_is_withdrawn_and_never_runs(self):
+        with self.assertRaises(panel.NotTaken):
+            panel.rpc({"action": "delete"})
+        self.assertEqual(list((self.control / "inbox").iterdir()), [])
+        # The adapter back a moment later finds nothing to do.
+        thread = self.adapter(reply={"ok": True})
+        time.sleep(.3)
+        self.assertEqual(self.taken, [])
+        thread.join(4)
+
+    def test_taken_without_an_answer_is_unknown(self):
+        self.adapter()
+        with self.assertRaises(panel.ResultUnknown):
+            panel.rpc({"action": "reset"})
+
+    def test_a_late_answer_still_counts(self):
+        self.adapter(after=.1, reply={"ok": True}, reply_after=.4)
+        self.assertEqual(panel.rpc({"action": "kick"}), {"ok": True})
+
+    def test_the_adapters_own_timeouts_are_unknown_too(self):
+        for text in ("Native command timed out; refresh state, do not blindly repeat",
+                     "Previous command interrupted; refresh state before deciding whether to repeat"):
+            self.adapter(reply={"ok": False, "error": text})
+            with self.assertRaises(panel.ResultUnknown):
+                panel.rpc({"action": "role"})
+
+
+class PageControls(unittest.TestCase):
+    def test_every_command_control_is_gated(self):
+        """A control that sends a command is made with cmd() (or carries data-cmd), so busy and stale switch it off."""
+        script = panel.PAGE[panel.PAGE.index("<script"):]
+        self.assertNotIn("disabled:!live", script)
+        self.assertIn('id="create-btn" data-cmd="1" disabled', panel.PAGE)
+        room = script[script.index("function renderRoom"):script.index("function renderConn")]
+        self.assertEqual(len(re.findall(r"h\('(?:button|select)',", room)), len(re.findall(r"h\('(?:button|select)',cmd\(", room)))
+
+
 class PublicStatus(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

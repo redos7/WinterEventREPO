@@ -115,7 +115,7 @@ enum ScreenSource { Youtube, Vk, Plex }
 impl ScreenSource {
     fn role(self) -> StageRole { StageRole::Host }
     fn refusal(self) -> &'static str { "host_required" }
-    /// «Следующее» and the end of a video go on within one lane: links (YouTube and VK together) or films.
+    /// The end of a video goes on within one lane: links (YouTube and VK together) or films.
     fn film(self) -> bool { self == ScreenSource::Plex }
 }
 #[derive(Clone, Debug)]
@@ -386,7 +386,9 @@ impl Room {
             }
             ScreenCommand::Next => {
                 let from = self.screen.current.and_then(|c| self.screen.queue.iter().position(|i| i.item == c.item));
-                let next = self.screen.queue.iter().enumerate().skip(from.map_or(0, |f| f + 1)).find(|(_, i)| i.state != ScreenState::Error && i.source.film() == source.film()).map(|(n, _)| n);
+                // (2.34.30) The next row of the queue, a link or a film, of those this role may show: one role runs both
+                // now, and keeping to links on a free screen refused a queue of films only.
+                let next = self.screen.queue.iter().enumerate().skip(from.map_or(0, |f| f + 1)).find(|(_, i)| i.state != ScreenState::Error && i.source.role() == kind).map(|(n, _)| n);
                 match next {
                     Some(n) => self.screen_put(n)?,
                     None => return Err("no_next_video".into()),

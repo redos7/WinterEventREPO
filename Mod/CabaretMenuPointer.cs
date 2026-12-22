@@ -26,7 +26,8 @@ namespace StarlightCabaret
             var page=rect.GetComponentInParent<MenuPage>();
             return rect.InverseTransformPoint(page.transform.position+new Vector3(pointer.x,pointer.y,0));
         }
-        internal static bool Ours(RectTransform rect)=>rect&&(rect.GetComponentInParent<DjDesk>()||rect.GetComponentInParent<QuestConsole>()||rect.GetComponentInParent<KaraokeCard>());
+        internal static bool Ours(RectTransform rect)=>rect&&(rect.GetComponentInParent<DjDesk>()||rect.GetComponentInParent<QuestConsole>()||rect.GetComponentInParent<KaraokeCard>()||
+            rect.GetComponentInParent<MyPointsCard>()||rect.GetComponentInParent<RoomPasswordPrompt>()||rect.GetComponentInParent<CabaretJoinOverlay>());
         [HarmonyPrefix]
         static bool Position(RectTransform rectTransform, ref Vector2 __result)
         {
@@ -34,6 +35,24 @@ namespace StarlightCabaret
             var page=rectTransform.GetComponentInParent<MenuPage>();if(!page)return true;
             rectTransform.GetWorldCorners(Corners);
             __result=Corners[0]-page.transform.position;return false;
+        }
+    }
+    /// (2.34.30) The painted plate of a button (DeskPlate): what takes the press.
+    internal sealed class PlateTarget:MonoBehaviour{internal RectTransform Area;}
+    // The stock button is pressed on its word and 10 units beside it: the ends of a wide plate, its state chip and its key took
+    // nothing. A plated button is pressed anywhere on its plate, and nowhere else.
+    [HarmonyPatch(typeof(MenuButton),"RegisterHover")]
+    internal static class CabaretPlatePointer
+    {
+        static readonly AccessTools.FieldRef<MenuManager,bool> KeysNavigate=AccessTools.FieldRefAccess<MenuManager,bool>("isKeyboardNavigating");
+        [HarmonyPrefix]
+        static bool Plate(MenuButton __instance,MenuPage ___parentPage,RectTransform ___rectTransformSelection,MenuScrollBox ___menuScrollBox,UnityEngine.UI.ScrollRect ___scrollRect)
+        {
+            var target=__instance.GetComponent<PlateTarget>();if(!target||!target.Area||!CabaretMenuPointer.Ours(target.Area))return true;
+            var element=___rectTransformSelection?___rectTransformSelection.GetComponent<MenuSelectableElement>():null;
+            if(SemiFunc.InputMode()==InputModes.MouseAndKeyboard&&!KeysNavigate(MenuManager.instance)&&(!element||element.IsInteractable()))
+                SemiFunc.UIMouseHover(___parentPage,target.Area,__instance.MenuID,0,0,___menuScrollBox,___scrollRect);
+            return false;
         }
     }
     [HarmonyPatch(typeof(SemiFunc),nameof(SemiFunc.UIMouseGetLocalPositionWithinRectTransform),new[]{typeof(RectTransform),typeof(Vector2)})]

@@ -47,6 +47,21 @@ PANEL_KDF_ROUNDS = 200_000                # the panel's own login: checked here,
 
 
 # ---------------------------------------------------------------- adapter RPC and state
+TAKE_SECONDS, REPLY_SECONDS = 5, 5     # the adapter takes a command within one tick and answers within 4 s of taking it
+
+
+class NotTaken(RuntimeError):
+    """The adapter never took the command; it has been withdrawn and will not run later."""
+
+
+class ResultUnknown(RuntimeError):
+    """The adapter took the command and what came of it is not known: it may have been carried out."""
+
+
+# The adapter's own «I do not know»: it stopped waiting for the world, or was restarted in the middle.
+UNKNOWN_REPLIES = ("Native command timed out", "Previous command interrupted")
+
+
 def rpc(request):
     # One mutation at a time; transport timeout never blindly resubmits an action.
     with LOCK:
@@ -61,13 +76,33 @@ def rpc(request):
             f.write(json.dumps(request))
         temp.replace(target)
         response = outbox / target.name
-        for _ in range(100):
-            if response.exists():
-                result = json.loads(response.read_text())
-                response.unlink()
-                return result
-            time.sleep(.05)
-        raise TimeoutError("Luxon did not acknowledge the command. Refresh state before retrying.")
+
+        def answer(seconds):
+            until = time.monotonic() + seconds
+            while True:
+                if response.exists():
+                    result = json.loads(response.read_text())
+                    response.unlink()
+                    if not result.get("ok") and str(result.get("error", "")).startswith(UNKNOWN_REPLIES):
+                        raise ResultUnknown(result["error"])
+                    return result
+                if time.monotonic() >= until:
+                    return None
+                time.sleep(.05)
+
+        result = answer(TAKE_SECONDS)
+        if result is None:
+            # The adapter takes a request by renaming it, so exactly one of the two gets the file. Withdrawn here, it can
+            # never run later; already gone, it was taken and its answer is still on the way, or lost.
+            try:
+                target.unlink()
+            except FileNotFoundError:
+                result = answer(REPLY_SECONDS)
+                if result is None:
+                    raise ResultUnknown("The server took the command and did not answer") from None
+            else:
+                raise NotTaken("The server is not taking commands now; the command was withdrawn")
+        return result
 
 
 def snapshot(compact=False):
@@ -762,7 +797,7 @@ input[type=checkbox]{width:24px;height:24px;min-height:0;padding:0;margin:0;acce
 label.check{display:inline-flex;gap:10px;align-items:center;min-height:44px;margin:4px 0 0;cursor:pointer;color:var(--text)}
 input{width:100%;min-width:0;background:#101a21}label{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
 .field{flex:1 1 220px;min-width:0}
-.status{min-height:1.4em;font-size:14px;margin-top:6px}.status.ok{color:var(--ok)}.status.bad{color:var(--bad)}.status.busy{color:var(--muted)}
+.status{min-height:1.4em;font-size:14px;margin-top:6px}.status.ok{color:var(--ok)}.status.bad{color:var(--bad)}.status.busy{color:var(--muted)}.status.unknown{color:var(--warn)}
 .muted{color:var(--muted)}.small{font-size:14px}
 .players{display:grid;gap:0}
 .prow{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) 150px auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
@@ -811,7 +846,7 @@ __LOGOUT__</div></header>
 <a id="lg-csv" class="lg-csv" href="#"></a></form><div class="status" id="ledger-count" role="status" aria-live="polite"></div><div id="ledger" class="lg-wrap"></div></section>
 <section class="box" id="create-box"><h3 id="create-h"></h3><p class="muted small" id="create-note"></p>
 <form id="create" class="row" autocomplete="off"><div class="field"><label for="create-name" id="create-label"></label><input id="create-name" name="room" maxlength="80" required></div>
-<button class="primary" id="create-btn"></button></form><div class="status" id="create-status" role="status" aria-live="polite"></div></section>
+<button class="primary" id="create-btn" data-cmd="1" disabled></button></form><div class="status" id="create-status" role="status" aria-live="polite"></div></section>
 <footer id="foot"></footer></main>
 <dialog id="confirm"><h3 id="confirm-h"></h3><p id="confirm-t"></p><div class="row"><button type="button" id="confirm-no"></button><button type="button" class="danger" id="confirm-yes"></button></div></dialog>
 <script nonce="__NONCE__">
@@ -837,7 +872,10 @@ const T={ru:{
  danger:'Опасные действия',resetBtn:'Начать мир заново',resetQ:'Начать мир комнаты заново?',resetT:r=>'Всё, что накоплено в «'+r+'» (вечер, результаты, предметы), будет стёрто, все игроки комнаты отключатся. Отменить нельзя.',
  deleteBtn:'Удалить комнату',deleteQ:'Удалить комнату?',deleteT:r=>'«'+r+'» будет удалена вместе с её сохранением, все её игроки отключатся. Отменить нельзя.',
  create:'Новая комната',createNote:'Комната создаётся закрытой и сохраняется после выхода всех игроков. Откройте вход, когда будете готовы.',createLabel:'Название',createBtn:'Создать комнату',
- cancel:'Отмена',yes:'Да, выполнить',done:'Готово',busy:'Выполняется…',failed:'Не выполнено: ',session:'Сессия истекла — войдите снова.',
+ cancel:'Отмена',yes:'Да, выполнить',done:'Готово',busy:'Выполняется…',failed:'Не выполнено: ',
+ unknown:'Результат неизвестен: команда ушла, но ответа нет. Проверьте состояние на странице, прежде чем повторять.',
+ notTaken:'сервер сейчас не принимает команды. Команда отменена и позже не выполнится.',notSent:'нет свежих данных от сервера, команда не отправлена.',
+ grantQ:r=>'Дать роль «'+r+'»?',grantT:{host:n=>'«'+n+'» получит пульт ведущего: комнаты, очки, монеты, экран и право выгонять игроков.',operator:n=>'«'+n+'» получит пульт оператора: полёт, невидимость и вывод своей камеры на экран сцены.'},grantBtn:'Дать роль',session:'Сессия истекла — войдите снова.',
  foot:'Панель видна только из локальной сети, через проброс порта по SSH или через прокси с паролем. Photon ID гостей не подтверждают личность Steam — постоянный бан по ним не предлагается.',
  sec:'с',min:'мин',h:'ч',d:'д',capacity:'мест',logout:'Выйти',
  lgH:'История очков',lgNote:'Каждое начисление и списание очков в мире и откуда оно: комнаты, находки, караоке, ведущий, сбросы. Новые сверху; файл обновляется вместе с сохранением.',
@@ -864,7 +902,10 @@ const T={ru:{
  danger:'Dangerous actions',resetBtn:'Start the world over',resetQ:'Start this room’s world over?',resetT:r=>'Everything kept in “'+r+'” (evening, results, items) is wiped and every player in the room is disconnected. This cannot be undone.',
  deleteBtn:'Delete room',deleteQ:'Delete room?',deleteT:r=>'“'+r+'” is deleted with its save and every player in it is disconnected. This cannot be undone.',
  create:'New room',createNote:'A room starts closed and is kept after everyone leaves. Open entry when you are ready.',createLabel:'Name',createBtn:'Create room',
- cancel:'Cancel',yes:'Yes, do it',done:'Done',busy:'Working…',failed:'Failed: ',session:'Session expired — log in again.',
+ cancel:'Cancel',yes:'Yes, do it',done:'Done',busy:'Working…',failed:'Failed: ',
+ unknown:'Result unknown: the command was sent but no answer came back. Check the state on this page before repeating it.',
+ notTaken:'the server is not taking commands now. The command was withdrawn and will not run later.',notSent:'no fresh data from the server, the command was not sent.',
+ grantQ:r=>'Give the role “'+r+'”?',grantT:{host:n=>'“'+n+'” gets the host desk: rooms, points, coins, the screen and the right to remove players.',operator:n=>'“'+n+'” gets the operator desk: flight, invisibility and their camera on the stage screen.'},grantBtn:'Give the role',session:'Session expired — log in again.',
  foot:'The panel is reachable only from the local network, through SSH port forwarding or a password-protected proxy. Guest Photon IDs do not prove a Steam identity, so no permanent ban is offered.',
  sec:'s',min:'min',h:'h',d:'d',capacity:'places',logout:'Log out',
  lgH:'Score history',lgNote:'Every point given or taken in the world and where it came from: rooms, finds, karaoke, the host, resets. Newest first; the file is updated with the save.',
@@ -878,9 +919,24 @@ function h(tag,attrs,...kids){const e=document.createElement(tag);for(const [k,v
 function dur(s){if(s==null)return '—';if(s<90)return s+' '+L.sec;if(s<5400)return Math.round(s/60)+' '+L.min;if(s<172800)return Math.round(s/3600)+' '+L.h;return Math.round(s/86400)+' '+L.d}
 let data=null,selected=localStorage.getItem('panel-room'),failures=0,lastOk=0,keys={};
 const STAT={};
-function status(el,kind,text){el.className='status '+kind;el.textContent=text;if(el.dataset.key)STAT[el.dataset.key]={kind,text,at:Date.now()}}
+// (A refresh may have drawn the section again while a command ran: the line now on the page is the one to write.)
+function status(el,kind,text){const key=el.dataset.key;if(key){STAT[key]={kind,text,at:Date.now()};el=[...document.querySelectorAll('[data-key]')].find(e=>e.dataset.key===key)||el}el.className='status '+(el.classList.contains('rs')?'rs ':'')+kind;el.textContent=text}
 function sbox(key,extra){const e=h('div',{class:'status'+(extra?' '+extra:''),role:'status','aria-live':'polite','data-key':key});const s=STAT[key];if(s&&(s.kind!=='ok'||Date.now()-s.at<15000)&&Date.now()-s.at<60000){e.className+=' '+s.kind;e.textContent=s.text}return e}
-async function post(body,el){if(el)status(el,'busy',L.busy);try{const r=await fetch(BASE+'/api/command',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Token':CSRF},body:JSON.stringify(body)});if(r.status===401){location.reload();return false}let j={};try{j=await r.json()}catch(e){}if(!r.ok||!j.ok)throw Error(j.error||('HTTP '+r.status));if(el)status(el,'ok','✓ '+L.done);refresh(true);return true}catch(e){if(el)status(el,'bad',L.failed+e.message);return false}}
+// Every control that sends a command carries data-cmd; data-no marks one that its room's state forbids. One command at a
+// time, and none on data the page can no longer vouch for.
+let busy=false;
+function age(){return data?data.age+Math.floor((Date.now()-lastOk)/1000):null}
+function usable(){return !!data&&failures===0&&age()<=10}
+function gate(){const off=busy||!usable();for(const e of document.querySelectorAll('[data-cmd]')){const d=off||e.dataset.no==='1';if(e.disabled!==d)e.disabled=d}}
+function cmd(off,attrs){return {...attrs,'data-cmd':'1','data-no':off?'1':'0',disabled:off||busy||!usable()}}
+async function post(body,el){if(busy)return false;if(!usable()){if(el)status(el,'bad',L.failed+L.notSent);return false}
+ busy=true;gate();if(el)status(el,'busy',L.busy);let kind='unknown',text=L.unknown;
+ try{const r=await fetch(BASE+'/api/command',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Token':CSRF},body:JSON.stringify(body)});if(r.status===401){location.reload();return false}
+  let j=null;try{j=await r.json()}catch(e){}
+  if(j&&j.ok){kind='ok';text='✓ '+L.done}else if(j&&j.code==='not_taken'){kind='bad';text=L.failed+L.notTaken}else if(j&&j.code!=='unknown'&&j.error){kind='bad';text=L.failed+j.error}
+ }catch(e){/* the connection broke after the command was sent: nobody can say */}
+ finally{busy=false}
+ if(el)status(el,kind,text);await refresh(true);return kind==='ok'}
 function ask(title,text,yes){return new Promise(res=>{const d=$('confirm');$('confirm-h').textContent=title;$('confirm-t').textContent=text;$('confirm-yes').textContent=yes||L.yes;$('confirm-no').textContent=L.cancel;const done=v=>{d.close();$('confirm-yes').onclick=$('confirm-no').onclick=null;res(v)};$('confirm-yes').onclick=()=>done(true);$('confirm-no').onclick=()=>done(false);d.oncancel=()=>done(false);d.showModal();$('confirm-no').focus()})}
 function ident(r){return {app:r.app,version:r.version,room:r.room}}
 function swap(id,key,make){const box=$(id);if(keys[id]===key)return;const a=document.activeElement;if(a&&box.contains(a)&&(a.tagName==='SELECT'||a.tagName==='INPUT'))return;keys[id]=key;box.replaceChildren(...[].concat(make()))}
@@ -896,8 +952,7 @@ function renderCards(){const d=data;const rooms=d.rooms;const live=d.age<=10;con
   card(L.version,ver||'—',mc?L.map+' '+String(mc).slice(0,10):null)])}
 function renderTabs(){const rooms=data.rooms;if(!rooms.find(r=>r.room===selected))selected=rooms[0]?.room;swap('tabs',JSON.stringify([lang,selected,rooms.map(r=>[r.room,r.open,r.password,r.count,r.capacity,r.ready])]),()=>rooms.length?rooms.map(r=>h('button',{type:'button',class:'tab',role:'tab','aria-selected':String(r.room===selected),onclick:()=>{selected=r.room;localStorage.setItem('panel-room',selected);render()}},h('span',{text:r.room}),h('small',{text:(r.ready?(r.open?L.open:L.closed):L.notReady)+(r.password?' · 🔒 '+L.locked:'')+' · '+r.count+'/'+(r.capacity||'—')}))):[h('p',{class:'empty',text:L.noRooms})])}
 function renderRoom(){const r=data.rooms.find(x=>x.room===selected);const box=$('room');if(!r){box.replaceChildren();keys.room=null;return}
- const live=data.age<=10;
- swap('room',JSON.stringify([lang,live,r]),()=>{
+ swap('room',JSON.stringify([lang,r]),()=>{
   const out=[];
   // entry + password
   if(r.tick_status==='paused')out.push(h('p',{class:'muted',text:L.tick+' · '+L.paused}));
@@ -906,8 +961,8 @@ function renderRoom(){const r=data.rooms.find(x=>x.room===selected);const box=$(
   const access=h('section',{class:'box'},h('h3',{text:L.access}),h('div',{class:'row'},
     h('span',{class:'badge '+(r.open?'ok':'bad'),text:r.open?L.open:L.closed}),r.password?h('span',{class:'badge warn',text:'🔒 '+L.locked}):null,
     h('p',{class:'muted small',text:r.open?L.openNote:L.closedNote}),
-    r.open?h('button',{type:'button',disabled:!live,onclick:async()=>{if(await ask(L.closeQ,L.closeT(r.room),L.closeBtn))post({action:'close',...ident(r)},st)}},L.closeBtn)
-          :h('button',{type:'button',class:'primary',disabled:!live||!r.ready,onclick:()=>post({action:'open',...ident(r)},st)},L.openBtn)),st);
+    r.open?h('button',cmd(false,{type:'button',onclick:async()=>{if(await ask(L.closeQ,L.closeT(r.room),L.closeBtn))post({action:'close',...ident(r)},st)}}),L.closeBtn)
+          :h('button',cmd(!r.ready,{type:'button',class:'primary',onclick:()=>post({action:'open',...ident(r)},st)}),L.openBtn)),st);
   const pst=sbox('pw:'+r.room);
   let pw;
   if(r.password==null)pw=h('section',{class:'box'},h('h3',{text:L.password}),h('p',{class:'muted',text:L.pwOld}));
@@ -916,18 +971,19 @@ function renderRoom(){const r=data.rooms.find(x=>x.room===selected);const box=$(
    pw=h('section',{class:'box'},h('h3',{text:L.password}),h('p',{class:r.password?'':'muted',text:r.password?L.pwSet:L.pwNone}),
     h('form',{class:'row',autocomplete:'off',onsubmit:async e=>{e.preventDefault();if(inp.value.length<4)return status(pst,'bad',L.failed+L.pwNew);const v=inp.value;if(await post({action:'password',password:v,...ident(r)},pst))inp.value=''}},
       h('div',{class:'field'},h('label',{for:'pw-new',text:L.pwNew}),inp,h('label',{class:'check small'},show,L.pwShow)),
-      h('button',{class:'primary',disabled:!live},r.password?L.pwChange:L.pwSave),
-      r.password?h('button',{type:'button',class:'danger',disabled:!live,onclick:async()=>{if(await ask(L.pwClearQ,L.pwClearT(r.room),L.pwClear))post({action:'password_clear',...ident(r)},pst)}},L.pwClear):null),
+      h('button',cmd(false,{class:'primary'}),r.password?L.pwChange:L.pwSave),
+      r.password?h('button',cmd(false,{type:'button',class:'danger',onclick:async()=>{if(await ask(L.pwClearQ,L.pwClearT(r.room),L.pwClear))post({action:'password_clear',...ident(r)},pst)}}),L.pwClear):null),
     pst,h('p',{class:'muted small',text:L.pwNote}))}
   out.push(h('div',{class:'grid2'},access,pw));
   // players
   const rows=[h('div',{class:'prow head'},h('span',{text:L.name}),h('span',{text:L.team}),h('span',{text:L.place}),h('span',{text:L.role}),h('span'))];
   const ps=sbox('players:'+r.room);
   for(const p of r.players.filter(p=>!p.server)){const rs=sbox('row:'+r.room+':'+p.actor,'rs');const nm=p.name||('#'+p.actor);
-   const sel=h('select',{'aria-label':L.role+': '+nm,disabled:!live||p.role==null},...['guest','dj','operator','host'].map(v=>{const o=h('option',{value:v,text:L.roles[v]});if(v===(p.role||'guest'))o.selected=true;return o}));
-   sel.addEventListener('change',async()=>{const v=sel.value;if(await post({action:'role',actor:p.actor,role:v,...ident(r)},rs))status(rs,'ok','✓ '+L.roleOk(nm,L.roles[v]));sel.blur()});
+   const sel=h('select',cmd(p.role==null,{'aria-label':L.role+': '+nm}),...['guest','dj','operator','host'].map(v=>{const o=h('option',{value:v,text:L.roles[v]});if(v===(p.role||'guest'))o.selected=true;return o}));
+   sel.addEventListener('change',async()=>{const v=sel.value,grant=L.grantT[v];if(grant&&!await ask(L.grantQ(L.roles[v]),grant(nm),L.grantBtn)){sel.value=p.role||'guest';sel.blur();return}
+    if(await post({action:'role',actor:p.actor,role:v,...ident(r)},rs))status(rs,'ok','✓ '+L.roleOk(nm,L.roles[v]));else sel.value=p.role||'guest';sel.blur()});
    rows.push(h('div',{class:'prow'},h('span',{class:'name',text:nm}),h('span',{class:'meta',text:p.team||'—'}),h('span',{class:'meta',text:p.place||L.hall}),sel,
-     h('span',{class:'act'},h('button',{type:'button',class:'danger',disabled:!live,onclick:async()=>{if(await ask(L.kickQ,L.kickT(nm),L.kick)){if(await post({action:'kick',actor:p.actor,...ident(r)},ps))status(ps,'ok','✓ '+L.kick+': '+nm)}}},L.kick)),rs))}
+     h('span',{class:'act'},h('button',cmd(false,{type:'button',class:'danger',onclick:async()=>{if(await ask(L.kickQ,L.kickT(nm),L.kick)){if(await post({action:'kick',actor:p.actor,...ident(r)},ps))status(ps,'ok','✓ '+L.kick+': '+nm)}}}),L.kick)),rs))}
   out.push(h('section',{class:'box'},h('h3',{text:L.playersH+' · '+r.count+' / '+(r.capacity||'—')}),ps,rows.length>1?h('div',{class:'players'},rows):h('p',{class:'empty',text:L.noPlayers})));
   // evening + stage
   const e=r.evening||{};const s=r.stage||{};
@@ -944,15 +1000,15 @@ function renderRoom(){const r=data.rooms.find(x=>x.room===selected);const box=$(
   // danger zone
   const dst=sbox('danger:'+r.room);
   out.push(h('details',{class:'box danger'},h('summary',{text:L.danger}),h('div',{class:'row'},
-    r.backend==='rust_native'?h('button',{type:'button',class:'danger',disabled:!live||!r.ready,onclick:async()=>{if(await ask(L.resetQ,L.resetT(r.room),L.resetBtn))post({action:'reset',...ident(r)},dst)}},L.resetBtn):null,
-    h('button',{type:'button',class:'danger',disabled:!live,onclick:async()=>{if(await ask(L.deleteQ,L.deleteT(r.room),L.deleteBtn))post({action:'delete',...ident(r)},dst)}},L.deleteBtn)),dst));
+    r.backend==='rust_native'?h('button',cmd(!r.ready,{type:'button',class:'danger',onclick:async()=>{if(await ask(L.resetQ,L.resetT(r.room),L.resetBtn))post({action:'reset',...ident(r)},dst)}}),L.resetBtn):null,
+    h('button',cmd(false,{type:'button',class:'danger',onclick:async()=>{if(await ask(L.deleteQ,L.deleteT(r.room),L.deleteBtn))post({action:'delete',...ident(r)},dst)}}),L.deleteBtn)),dst));
   return out})}
-function renderConn(){const c=$('conn'),b=$('stale');const age=data?data.age:null;let cls='ok',txt=L.live,ban='';
- if(failures>0){cls='bad';txt=L.offline;ban=L.offlineText}else if(age>10){cls='warn';txt=L.stale;ban=L.staleText(age)}
+function renderConn(){const c=$('conn'),b=$('stale');const old=age();let cls='ok',txt=L.live,ban='';
+ if(failures>0){cls='bad';txt=L.offline;ban=L.offlineText}else if(old>10){cls='warn';txt=L.stale;ban=L.staleText(old)}
  c.className='pill '+cls;c.textContent=txt;b.hidden=!ban;b.textContent=ban}
 function texts(){document.documentElement.lang=lang;document.title=L.title;$('title').textContent=L.title;$('rooms-h').textContent=L.rooms;$('create-h').textContent=L.create;$('create-note').textContent=L.createNote;$('create-label').textContent=L.createLabel;$('create-btn').textContent=L.createBtn;$('foot').textContent=L.foot;
  for(const b of document.querySelectorAll('[data-lang]'))b.setAttribute('aria-pressed',String(b.dataset.lang===lang));const lo=$('logout');if(lo)lo.textContent=L.logout}
-function render(){texts();renderConn();ledgerTexts();if(!data)return;renderCards();renderTabs();renderRoom()}
+function render(){texts();renderConn();ledgerTexts();if(data){renderCards();renderTabs();renderRoom()}gate()}
 let ledgerData=null,ledgerKey='',ledgerBusy=false;
 function ledgerQuery(){const p=new URLSearchParams();if(selected)p.set('room',selected);const n=$('lg-name').value.trim(),t=$('lg-team').value.trim(),k=$('lg-kind').value;if(n)p.set('name',n);if(/^[0-9]+$/.test(t))p.set('team',t);if(k)p.set('kind',k);return p}
 function ledgerTexts(){$('ledger-h').textContent=L.lgH;$('ledger-note').textContent=L.lgNote;$('lg-name-l').textContent=L.lgName;$('lg-team-l').textContent=L.lgTeam;$('lg-kind-l').textContent=L.lgKind;$('lg-csv').textContent=L.lgCsv;
@@ -977,7 +1033,7 @@ async function refresh(force){if(inflight&&!force)return;inflight=true;try{const
 for(const b of document.querySelectorAll('[data-lang]'))b.onclick=()=>{lang=b.dataset.lang;L=T[lang];localStorage.setItem('panel-lang',lang);keys={};render()};
 $('create').onsubmit=async e=>{e.preventDefault();const n=$('create-name').value.trim();if(!n)return;if(await post({action:'create',room:n,app:'__APP__',version:'__VERSION__'},$('create-status'))){$('create-name').value='';selected=n;localStorage.setItem('panel-room',n)}};
 const lo=$('logout');if(lo)lo.onclick=async()=>{await fetch(BASE+'/logout',{method:'POST',headers:{'X-Admin-Token':CSRF}});location.reload()};
-render();refresh();setInterval(refresh,2500);refreshLedger(true);setInterval(()=>refreshLedger(false),5000);
+render();refresh();setInterval(refresh,2500);setInterval(()=>{renderConn();gate()},1000);refreshLedger(true);setInterval(()=>refreshLedger(false),5000);
 </script></body></html>'''
 
 # The login page alone is styled like the public landing (ServerHost/web: --night-0/2/3, --gold/--gold-2, --ink).
@@ -1316,6 +1372,11 @@ def main(argv=None):
                     del password
                 result = rpc(req)
                 self.respond(200 if result.get("ok") else 409, {"ok": bool(result.get("ok")), "error": result.get("error", "")})
+            except NotTaken as exc:
+                self.respond(503, {"ok": False, "code": "not_taken", "error": str(exc)})
+            except ResultUnknown as exc:
+                # 200: a proxy in front must not put its own error page in place of the answer.
+                self.respond(200, {"ok": False, "code": "unknown", "error": str(exc)})
             except (ValueError, KeyError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
                 self.respond(400, {"ok": False, "error": str(exc)})
 

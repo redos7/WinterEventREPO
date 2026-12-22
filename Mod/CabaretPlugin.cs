@@ -11,7 +11,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.29")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.30")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -73,7 +73,7 @@ namespace StarlightCabaret
             if(L.Debug)patches.PatchAll(typeof(LocTextWatch));
             patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(NativePropImpacts));patches.PatchAll(typeof(FestiveStockSlots));patches.PatchAll(typeof(CabaretSocialMode));
             patches.PatchAll(typeof(CabaretPauseMenu));patches.PatchAll(typeof(CabaretUiAudio));patches.PatchAll(typeof(NativeVoicePresentation));patches.PatchAll(typeof(NativeExpressionSync));
-            patches.PatchAll(typeof(ChristmasWardrobe));patches.PatchAll(typeof(CabaretMenuPointer));patches.PatchAll(typeof(CabaretMenuSliderPointer));
+            patches.PatchAll(typeof(ChristmasWardrobe));patches.PatchAll(typeof(CabaretMenuPointer));patches.PatchAll(typeof(CabaretMenuSliderPointer));patches.PatchAll(typeof(CabaretPlatePointer));
             CabaretLevel.Register(RunManager.instance);
             SceneManager.activeSceneChanged+=SceneChanged;
             Logger.LogInfo(NativeCabaretClient.Enabled?"Starlight Cabaret ready. Use Join Event Server for the native server.":"Starlight Cabaret ready. Visit with "+visit.Value+" from the lobby as host.");
@@ -419,7 +419,7 @@ namespace StarlightCabaret
                 train?.Release();chairs?.Release();return;
             }
             line?.RefreshGate();
-            bool input=Cursor.lockState==CursorLockMode.Locked && !Cursor.visible;
+            bool input=WorldKeys.Live;
             if(!inside)
             {
                 if(!input || !RunManager.instance || !LevelGenerator.Instance || !LevelGenerator.Instance.Generated || !CabaretLevel.Host)return;
@@ -459,7 +459,7 @@ namespace StarlightCabaret
             if(PartyGame.Use(pressed))return;
             // The server checks the capsule centre. The stock controller pivot is down at the feet.
             var roomPos=pc.col && pc.col.enabled?pc.col.bounds.center-Origin:pos;
-            if(input && Input.GetKeyDown(visit.Value) && CabaretLevel.Host){CabaretLevel.Switch(false);return;}
+            if(input && Input.GetKeyDown(visit.Value) && CabaretLevel.Host){if(leave.Press(visit.Value.ToString()))CabaretLevel.Switch(false);return;}
             hall.ShowThirdChairs(!NativeCabaretClient.Active||NativeCabaretClient.Implements("third_chairs"));
             if(Places.RideSpecial(pc,pressed,use.Value,Travel,out var specialHint)){hint=specialHint;return;}
             if(input && carried<0 && Places.UseRoute(pos,pressed,use.Value,out var routeHint)){hint=routeHint;return;}
@@ -484,7 +484,7 @@ namespace StarlightCabaret
             if(chairs.Tick(pc,pressed,use.Value,out var seatHint)){hint=seatHint+(drinkHint.Length>0?"  •  "+drinkHint:"");return;}
             if(drinkHint.Length>0)hint=drinkHint;
             if(train.Use(pc,input,pressed,use.Value,out var trainHint)){hint=trainHint;return;}
-            if(Vector3.Distance(pos,hall.Exit)<2.0f){hint=CabaretLevel.Host?use.Value+L.T("   Вернуть группу в лобби"):(NativeCabaretClient.Active?L.T("Миром управляют с панели сервера"):L.T("Вернуть группу в лобби может хозяин"));if(pressed && CabaretLevel.Host)CabaretLevel.Switch(false);return;}
+            if(Vector3.Distance(pos,hall.Exit)<2.0f){hint=CabaretLevel.Host?use.Value+L.T("   Вернуть группу в лобби"):(NativeCabaretClient.Active?L.T("Миром управляют с панели сервера"):L.T("Вернуть группу в лобби может хозяин"));if(pressed && CabaretLevel.Host && leave.Press(use.Value.ToString()))CabaretLevel.Switch(false);return;}
             if(DjBooth(pc,pressed,out var boothHint)){hint=boothHint;return;}
             if(input && carried<0 && estate.Booth && estate.Booth.Use(boothPos,pressed,use.Value,out var photoHint)){hint=photoHint;return;}
             if(Vector3.Distance(pos,hall.Mic)<1.75f){hint=use.Value+(Show?L.T("   Погасить сцену"):L.T("   Осветить сцену"));if(pressed)Cue();return;}
@@ -525,7 +525,7 @@ namespace StarlightCabaret
             {
                 if(to.magnitude>2.4f)return false;
                 say=use.Value+L.T("   Пульт диджея");
-                if(pressed&&!DjDesk.Shown){if((bool?)StageRoles.Mine?["role"]?["at_desk"]!=true)NativeCabaretClient.RoleAction("role_primary");DjDesk.Show(true);}
+                if(pressed&&!DjDesk.Shown){if((bool?)StageRoles.Mine?["role"]?["at_desk"]!=true)StageRoles.Flip("primary");DjDesk.Show(true);}
                 return true;
             }
             string title=(string)(NativeCabaretClient.World?["stage_roles"]?["dj_track"] as Newtonsoft.Json.Linq.JObject)?["title"];
@@ -536,7 +536,10 @@ namespace StarlightCabaret
         // The prompt is shown where the game itself says what one is looking at, in its own type (ItemInfoUI): asked
         // for every frame, as the game asks, and gone a moment after. The plain box below is for when that is not there.
         bool promptShown;TMPro.TextMeshProUGUI promptType;string promptFrom,promptSet;
-        void LateUpdate(){if(HallStaging.Holding)return;Tick();ShowPrompt();}
+        void LateUpdate(){WorldKeys.Watch();if(HallStaging.Holding)return;Tick();if(leave.Asked!=null)hint=leave.Asked+L.T(" ещё раз — вся группа уйдёт из кабаре в лобби   •   ")+Mathf.CeilToInt(leave.Left)+L.T(" с");ShowPrompt();}
+        // (2.34.30) F5 and the use key at the hall's exit take everybody to the lobby (a player-hosted visit; on the
+        // Event Server nobody moves the group): asked once more, on the prompt line.
+        readonly TwoPress leave=new TwoPress();
         void ShowPrompt()
         {
             // What a passenger can do along the line (2.25): said beside whatever else is said.

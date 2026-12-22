@@ -69,7 +69,7 @@ namespace StarlightCabaret
             }
             brightness=new DeskFader(kit,root,"Hall brightness",L.T("ярко"),x+4,ly-6,150,12,34,8,()=>(HallLightScenes.Brightness-20)/80f,f=>HallLightScenes.Request("brightness",20+Mathf.RoundToInt(f*8)*10),f=>(20+Mathf.RoundToInt(f*8)*10)+"%",null,46);
             brightness.Live=()=>HallLightScenes.Supported;
-            auto=kit.Button(root,L.T("Авто: вкл"),()=>HallLightScenes.Request("screen_auto",!HallLightScenes.ScreenAuto),.46f);kit.Place(auto,x+166,ly);
+            auto=kit.Button(root,L.T("Авто: вкл"),()=>HallLightScenes.Request("screen_auto",Wanted.Not("screen auto",HallLightScenes.ScreenAuto)),.46f);kit.Place(auto,x+166,ly);
         }
         void TurnFilms(int step){int pages=FilmPages();if(pages<2)return;filmAt=(filmAt+step+pages)%pages;Refresh(true);}
         static KeyValuePair<string,string>[] Films()
@@ -129,13 +129,13 @@ namespace StarlightCabaret
             else
             {
                 DeskKit.Say(nowTitle,shown>0?L.T("Трансляция оператора"):L.T("Экран свободен"));DeskKit.Tint(nowTitle,shown>0?DeskKit.Hot:DeskKit.Dim);
-                DeskKit.Say(nowState,shown>0?L.T("снимает ")+Name(shown)+L.T(" — её снимает оператор"):ScreenConsole.HasShowable(false)||ScreenConsole.HasShowable(true)?L.T("«Показать» у видео в очереди — или «Следующее»"):ScreenConsole.TakesVk?L.T("добавьте ссылку YouTube, VK Video или фильм справа"):L.T("добавьте ссылку YouTube или фильм справа"));
+                DeskKit.Say(nowState,shown>0?L.T("снимает ")+Name(shown)+L.T(" — её снимает оператор"):ScreenConsole.NextItem!=0?L.T("«Показать» у видео в очереди — или «Следующее»"):ScreenConsole.TakesVk?L.T("добавьте ссылку YouTube, VK Video или фильм справа"):L.T("добавьте ссылку YouTube или фильм справа"));
             }
             bool playing=play!=null&&(bool?)play["playing"]==true;
             DeskKit.Relabel(pause,play==null?L.T("Пуск"):playing?L.T("Пауза"):L.T("Продолжить"));
             DeskKit.Relabel(takeOff,Sure("screenoff",L.T("Снять с экрана")));
             foreach(var b in new[]{backTen,pause,forwardTen,toTime,takeOff})DeskKit.Enable(b,own&&play!=null);
-            DeskKit.Enable(next,own&&shown==0&&(play!=null||ScreenConsole.HasShowable(false)||ScreenConsole.HasShowable(true)));
+            DeskKit.Enable(next,own&&shown==0&&ScreenConsole.NextItem!=0);
             float x=20;foreach(var b in new[]{backTen,pause,forwardTen,toTime,next,takeOff})if(b.gameObject.activeSelf)x+=kit.Place(b,x,Main+77)+12;
             DeskKit.Enable(paste,own&&screen!=null);
             if(pasteVk!=ScreenConsole.TakesVk){pasteVk=!pasteVk;DeskKit.Relabel(paste,pasteVk?L.T("Вставить ссылку YouTube / VK"):L.T("Вставить ссылку YouTube"));kit.Place(paste,12+LeftW-CabaretPauseMenu.Fit(paste,kit.Type)*.46f-2,Main+124);}
@@ -149,8 +149,10 @@ namespace StarlightCabaret
                 double duration=(double?)q["duration"]??0;int made=(int?)q["made"]??0;
                 string tag=ScreenConsole.SourceTag((string)q["source"])+" · "+(state=="error"?L.T("нельзя"):state=="preparing"?L.T("узнаю…"):film?L.T("поток"):made>=100?L.T("готово"):made+"%");
                 var buttons=new List<(string,UnityAction)>();
-                if(own&&state!="error"&&item!=current&&shown==0)buttons.Add((L.T("Показать"),()=>ScreenDo(new JObject{{"do","show"},{"item",item}})));
-                if(own)buttons.Add((L.T("Убрать"),()=>ScreenDo(new JObject{{"do","remove"},{"item",item}})));
+                if(own&&state!="error"&&item!=current&&shown==0)buttons.Add((L.T("Показать"),()=>ScreenConsole.Show(item)));
+                // (2.34.30) The one playing leaves the screen and the queue: asked first.
+                Action drop=()=>ScreenDo(new JObject{{"do","remove"},{"item",item}});string whole=title;
+                if(own)buttons.Add(item==current?(Sure("qrm"+item,L.T("Убрать")),()=>Confirmed("qrm"+item,L.T("снять с экрана и убрать из очереди «")+Short(whole,40)+L.Close,drop)):(L.T("Убрать"),()=>drop()));
                 items.Add(new DeskRows.Item{Key=item.ToString(),Text=(item==current?"▶ ":(i+1)+". ")+title+(duration>0?" · "+ScreenConsole.Clock(duration):"")+(state=="error"?" — "+ScreenConsole.Why((string)q["error"]):""),
                     Tag=tag,Colour=item==current?DeskKit.Gold:state=="error"?new Color(1f,.6f,.5f,1):(Color?)null,Buttons=buttons.ToArray(),Poster=film?PosterFor((string)q["id"])??"":null});
             }

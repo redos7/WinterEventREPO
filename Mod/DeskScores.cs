@@ -48,7 +48,7 @@ namespace StarlightCabaret
             float bx=x+8;bx+=kit.Place(huntHint,bx,Main+41)+14;kit.Place(huntStop,bx,Main+41);
             DeskKit.Box("Split",root,x+8,Main+56,w-16,1,DeskKit.Line);
             boardLine=kit.Text("Board line",root,x+8,Main+68,w-90,12,11,DeskKit.Ink);
-            board=kit.Button(root,L.T("Показать"),()=>Do(new JObject{{"do","board"},{"show",!((bool?)NativeCabaretClient.Quest?["board"]==true)}}),.5f);
+            board=kit.Button(root,L.T("Показать"),()=>Do(new JObject{{"do","board"},{"show",Wanted.Not("board",(bool?)NativeCabaretClient.Quest?["board"]==true)}}),.5f);
             DeskKit.Box("Split",root,x+8,Main+82,w-16,1,DeskKit.Line);
             kit.Text("Results caption",root,x+8,Main+92,w-16,11,10.5f,DeskKit.Dim).text=L.T("РЕКОРДЫ И ПОСЛЕДНИЕ КОМНАТЫ");
             resultRows=new DeskRows(kit,root,"Results",x+4,Main+101,w-8,4,16,10.5f);
@@ -63,7 +63,7 @@ namespace StarlightCabaret
             float fx=x+100;string[] levels={L.T("нет"),L.T("редко"),L.T("обычно"),L.T("часто")};
             for(int i=0;i<4;i++){int level=i;var b=kit.Button(root,levels[i],()=>SnowFight.Set(level),.44f);fx+=kit.Place(b,fx,Main+200)+10;fightButtons.Add(b);}
             petardLine=kit.Text("Petard line",root,x+8,Main+214,w-100,12,11,DeskKit.Ink);
-            petards=kit.Button(root,L.T("Запретить"),()=>{bool off=(bool?)NativeCabaretClient.Festive?["petards"]?["off"]==true;FestiveShop.PetardsAllow(off);},.44f);
+            petards=kit.Button(root,L.T("Запретить"),()=>{bool off=(bool?)NativeCabaretClient.Festive?["petards"]?["off"]==true;FestiveShop.PetardsAllow(!Wanted.Not("petards",!off));},.44f);
             DeskKit.Box("Danger",root,x+6,Foot-40,w-12,28,new Color(1f,.35f,.3f,.08f));
             // Three scopes (2.25, owner): points only; points and every record; only the all-time records (points and the evening's records stay).
             zero=kit.Button(root,L.T("Сбросить очки"),()=>Confirmed("scores",L.T("обнулить очки всех игроков (рекорды останутся)"),()=>Do(new JObject{{"do","scores_reset"}})),.44f);

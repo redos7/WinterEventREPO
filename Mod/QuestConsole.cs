@@ -26,7 +26,7 @@ namespace StarlightCabaret
         Section section;static Section lastHost=Section.Rooms;
         readonly Dictionary<Section,RectTransform> roots=new Dictionary<Section,RectTransform>();
         readonly List<(Section section,MenuButton button)> tabs=new List<(Section,MenuButton)>();
-        TextMeshProUGUI title,hall,notice;MenuButton back,fireworks;
+        TextMeshProUGUI title,hall,notice,question;MenuButton back,fireworks;
         DeskFader duration;
         static int showSeconds=HallFireworks.DefaultSeconds;
         const int DurationSteps=HallFireworks.MaxSeconds-HallFireworks.MinSeconds;
@@ -79,6 +79,9 @@ namespace StarlightCabaret
                 }
             }
             notice=kit.Text("Desk notice",layer,left,Foot+14,W-left-16,15,12.5f,DeskKit.Dim,TextAlignmentOptions.Right);
+            // (2.34.30) What a «Точно?» will do has the whole footer beside «Назад», two lines of it (Notice).
+            question=kit.Text("Desk question",layer,110,Foot+14,W-110-16,28,12,DeskKit.Gold);question.textWrappingMode=TextWrappingModes.Normal;
+            question.enableAutoSizing=true;question.fontSizeMin=9.5f;question.fontSizeMax=12;question.lineSpacing=-12;DeskKit.Show(question,false);
             opened=Time.unscaledTime;
             var under=Under(page);beneath=under?under.GetComponent<CanvasGroup>():null;if(beneath){beneathAlpha=beneath.alpha;beneath.alpha=0;}
         }
@@ -127,7 +130,7 @@ namespace StarlightCabaret
         internal void Show(Section s)
         {
             if(DeskField.Typing!=null)DeskField.Typing.Focus(false);
-            section=s;if(host)lastHost=s;confirming=null;Hint="";
+            section=s;if(host)lastHost=s;ask.Clear();Hint="";
             if(s!=Section.Rooms)StopPreviews();
             foreach(var kv in roots)if(kv.Value)DeskKit.Show(kv.Value,kv.Key==s);
             var root=Root(s);DeskKit.Show(root,true);
@@ -170,7 +173,7 @@ namespace StarlightCabaret
                 default:FrameCamera();break;
             }
             FrameDrag();
-            if(confirming!=null&&Time.unscaledTime>=confirmUntil&&!DeskKit.Held){confirming=null;Refresh(true);}
+            if(ask.Lapsed&&!DeskKit.Held){ask.Clear();Refresh(true);}
             // The words are rewritten a few times a second; while the mouse is held nothing is rebuilt under it.
             if(!DeskKit.Held&&Time.unscaledTime>=nextRefresh){nextRefresh=Time.unscaledTime+.25f;clock.Restart();Refresh(false);clock.Stop();
                 float ms=(float)clock.Elapsed.TotalMilliseconds;RefreshCount++;RefreshTotalMs+=ms;if(ms>RefreshMaxMs)RefreshMaxMs=ms;}
@@ -231,35 +234,38 @@ namespace StarlightCabaret
             }
         }
         // ---- the line at the bottom: why a command did nothing, what a «Точно?» will do, or a hint
-        string confirming,confirmWhat;float confirmUntil;internal string Hint="";
+        readonly TwoPress ask=new TwoPress();string confirming=>ask.Asked;string confirmWhat;internal string Hint="";
         /// A destructive command asks once more on the same button; the line at the bottom spells out what it will do.
         void Confirmed(string key,string what,Action action)
         {
-            if(confirming==key&&Time.unscaledTime<confirmUntil){confirming=null;action();}
-            else{confirming=key;confirmWhat=what;confirmUntil=Time.unscaledTime+4;}
+            bool again=ask.Asking(key);if(ask.Press(key))action();else if(!again)confirmWhat=what;
             Refresh(true);
         }
-        string Sure(string key,string label)=>confirming==key?L.T("Точно?"):label;
+        bool Asking(string key)=>ask.Asking(key);
+        string Sure(string key,string label)=>ask.Asking(key)?L.T("Точно?"):label;
         void Notice()
         {
+            // The question comes before anything else said here: it is what the next press will do.
+            bool asking=confirming!=null;DeskKit.Show(question,asking);DeskKit.Show(notice,!asking);
+            if(fireworks)DeskKit.Show(fireworks,!asking);duration?.Visible(!asking);
+            if(asking){DeskKit.Say(question,L.T("Ещё раз «Точно?» — ")+confirmWhat+" ("+Mathf.CeilToInt(ask.Left)+L.T(" с)"));return;}
             float since=Time.unscaledTime-NativeCabaretClient.LastErrorAt;
             string say=NativeCabaretClient.LastErrorAt>opened&&since<5?(section==Section.Karaoke?Karaoke.Refusal(NativeCabaretClient.LastError):null)??Refusal(NativeCabaretClient.LastError):"";
             if(say.Length==0&&Time.unscaledTime<ScreenConsole.InputErrorUntil)say=ScreenConsole.InputError;
-            if(say.Length==0&&confirming==null&&duration!=null&&(duration.Dragging||DeskKit.Over(duration.Area)))
+            if(say.Length==0&&duration!=null&&(duration.Dragging||DeskKit.Over(duration.Area)))
             {
                 DeskKit.Say(notice,L.T("Длительность следующего салюта · 8–60 с"));
                 DeskKit.Tint(notice,DeskKit.Gold);
                 return;
             }
-            if(say.Length==0&&confirming==null&&fireworks&&(HallFireworks.Remaining>0||DeskKit.Over((RectTransform)fireworks.transform)))
+            if(say.Length==0&&fireworks&&(HallFireworks.Remaining>0||DeskKit.Over((RectTransform)fireworks.transform)))
             {
                 DeskKit.Say(notice,HallFireworks.Remaining>0?L.T("Смотрите вверх над сценой · Esc — закрыть"):L.T("Салют над сценой · ")+(duration!=null?showSeconds:HallFireworks.DefaultSeconds)+L.T(" с"));
                 DeskKit.Tint(notice,DeskKit.Gold);
                 return;
             }
             Color tone=DeskKit.Hot;
-            if(say.Length==0&&confirming!=null&&Time.unscaledTime<confirmUntil){say=L.T("Ещё раз «Точно?» — ")+confirmWhat+" ("+Mathf.CeilToInt(confirmUntil-Time.unscaledTime)+L.T(" с)");tone=DeskKit.Gold;}
-            else if(say.Length==0){say=Hint.Length>0?Hint:Idle();tone=DeskKit.Dim;}
+            if(say.Length==0){say=Hint.Length>0?Hint:Idle();tone=DeskKit.Dim;}
             DeskKit.Say(notice,say);DeskKit.Tint(notice,tone);
         }
         string Idle()=>duration!=null&&!dragLive?L.T("Tab — разделы · PgUp/PgDn — страницы · Esc — закрыть"):dragLive?L.T("Отпустите над карточкой комнаты или командой"):tabs.Count>1?"1–"+tabs.Count+L.T(" или Tab — разделы · колесо, PgUp/PgDn — страницы · Esc — закрыть"):L.T("колесо, PgUp/PgDn — список · Esc — закрыть");

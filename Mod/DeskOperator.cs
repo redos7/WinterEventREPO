@@ -19,7 +19,7 @@ namespace StarlightCabaret
             airBack=DeskKit.Box("Air",layer,12,Top,250,Bar,DeskKit.Panel);
             airState=kit.Text("Air state",layer,22,Top+16,150,18,19,DeskKit.Dim);airState.font=page.menuHeader.font;
             airLine=kit.Text("Air line",layer,22,Top+37,236,10,9.5f,DeskKit.Dim);
-            air=kit.Button(layer,L.T("В эфир"),()=>NativeCabaretClient.RoleAction("role_broadcast"),.56f);
+            air=kit.Button(layer,L.T("В эфир"),()=>StageRoles.Flip("broadcast"),.56f);
             DeskKit.Box("Follow",layer,270,Top,230,Bar,DeskKit.Panel);
             kit.Text("Caption",layer,280,Top+9,200,9,8,DeskKit.Dim).text=L.T("КАМЕРА");
             followLine=kit.Text("Follow",layer,280,Top+25,210,13,12,DeskKit.Ink);
@@ -27,7 +27,7 @@ namespace StarlightCabaret
             DeskKit.Box("Flight",layer,508,Top,W-12-508,Bar,DeskKit.Panel);
             kit.Text("Caption",layer,518,Top+9,160,9,8,DeskKit.Dim).text=L.T("ОПЕРАТОР");
             flightLine=kit.Text("Flight line",layer,518,Top+39,165,10,9,DeskKit.Dim);
-            fly=kit.Button(layer,L.T("Взлететь"),()=>NativeCabaretClient.RoleAction("role_flight"),.5f);hideMe=kit.Button(layer,L.T("Скрыться"),()=>NativeCabaretClient.RoleAction("role_primary"),.5f);
+            fly=kit.Button(layer,L.T("Взлететь"),()=>StageRoles.Flip("flight"),.5f);hideMe=kit.Button(layer,L.T("Скрыться"),()=>StageRoles.Flip("primary"),.5f);
         }
         void FrameOperatorBar(){}
         void RefreshOperatorBar()

@@ -69,11 +69,23 @@ namespace StarlightCabaret
         /// A button whose left edge is at x and whose middle is y below its parent's top-left corner (the parent's pivot).
         internal float Place(MenuButton b,float x,float y)
         {
+            // (2.34.30) The word it is to say, before it is measured: the stock pop-up writes its button's new name into the
+            // label a frame later, so «Назад» was given the width of the «OK» still standing there.
+            var word=b.GetComponentInChildren<TextMeshProUGUI>(true);if(word.text!=b.buttonTextString)word.text=b.buttonTextString;
             var r=(RectTransform)b.transform;float s=r.localScale.x;float w=CabaretPauseMenu.Fit(b,Type)*s;
-            CabaretPauseMenu.Pin(r,new Vector3(x+r.pivot.x*w,-y+(r.pivot.y-.5f)*r.sizeDelta.y*s,0));return w;
+            CabaretPauseMenu.Pin(r,new Vector3(x+r.pivot.x*w,-y+(r.pivot.y-.5f)*r.sizeDelta.y*s,0));b.GetComponent<MenuPin>().Word=Type;return w;
         }
         internal static string Label(MenuButton b)=>b?b.buttonTextString:"";
-        internal static void Relabel(MenuButton b,string label){if(!b||b.buttonTextString==label)return;b.buttonTextString=label;b.GetComponentInChildren<TextMeshProUGUI>(true).text=label;}
+        /// Another word on a button laid here: its box follows the word and its left edge stays (2.34.30: the box kept the
+        /// old word's width, and the end of a longer one took no click). What is laid by
+        /// something else (a plate, a menu row) is left to it.
+        internal static void Relabel(MenuButton b,string label)
+        {
+            if(!b||b.buttonTextString==label)return;b.buttonTextString=label;var word=b.GetComponentInChildren<TextMeshProUGUI>(true);word.text=label;
+            var pin=b.GetComponent<MenuPin>();if(!pin||pin.Word<=0)return;float type=pin.Word;
+            var r=(RectTransform)b.transform;float was=r.sizeDelta.x,now=CabaretPauseMenu.Fit(b,type);
+            CabaretPauseMenu.Pin(r,pin.Local+Vector3.right*((now-was)*r.localScale.x*r.pivot.x));pin.Word=type;
+        }
         internal static void Rebind(MenuButton b,UnityAction action){var ui=b.GetComponent<Button>();ui.onClick=new Button.ButtonClickedEvent();ui.onClick.AddListener(action);}
         internal static void Enable(MenuButton b,bool on)
         {
@@ -127,6 +139,7 @@ namespace StarlightCabaret
             edge=DeskKit.Box("Plate edge",parent,0,0,1,1,Edge);fill=DeskKit.Box("Plate",edge.transform,0,0,1,1,Fill);
             foreach(var r in new[]{edge.rectTransform,fill.rectTransform}){r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.pivot=new Vector2(.5f,.5f);}
             edge.transform.SetAsFirstSibling();
+            var target=button.GetComponent<PlateTarget>();if(!target)target=button.gameObject.AddComponent<PlateTarget>();target.Area=edge.rectTransform;
             if(!string.IsNullOrEmpty(key))
             {
                 Key=new GameObject("Key "+key,typeof(RectTransform),typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();Key.transform.SetParent(parent.parent,false);

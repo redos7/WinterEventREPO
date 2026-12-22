@@ -80,6 +80,86 @@
    "ru": "Найдите ровное свободное место на улице",
    "en": "Find a clear, level spot outdoors"
   },
+  "buttonfixes.026abb1e": {
+   "ru": "Выйти",
+   "en": "Leave"
+  },
+  "buttonfixes.065ea3f1": {
+   "ru": "трек|трека|треков",
+   "en": "track|tracks"
+  },
+  "buttonfixes.23140a0d": {
+   "ru": "Луны",
+   "en": "Moons"
+  },
+  "buttonfixes.27f62b72": {
+   "ru": "МЕНЮ",
+   "en": "MENU"
+  },
+  "buttonfixes.30ae6fea": {
+   "ru": "Главное меню",
+   "en": "Main menu"
+  },
+  "buttonfixes.384f5af9": {
+   "ru": " ещё раз — вся группа уйдёт из кабаре в лобби   •   ",
+   "en": " again — the whole group leaves the cabaret for the lobby   •   "
+  },
+  "buttonfixes.3af33810": {
+   "ru": "убрать из очереди: ",
+   "en": "remove from the queue: "
+  },
+  "buttonfixes.3d946ca0": {
+   "ru": "забрать пропуск: ",
+   "en": "take back the pass: "
+  },
+  "buttonfixes.40212363": {
+   "ru": " — место уже одобрено, записываться придётся заново",
+   "en": " — the place is approved already; they would have to sign up again"
+  },
+  "buttonfixes.46d2c0cf": {
+   "ru": "Ещё раз «Точно?» — место уже одобрено, записываться придётся заново, в конец очереди",
+   "en": "“Sure?” again — your place is approved; asking again puts you at the end of the queue"
+  },
+  "buttonfixes.52a4da71": {
+   "ru": "Выйти из игры?",
+   "en": "Quit the game?"
+  },
+  "buttonfixes.5c713c24": {
+   "ru": "В главное меню?",
+   "en": "To the main menu?"
+  },
+  "buttonfixes.6ea8bade": {
+   "ru": " сейчас на закрытой сцене и сразу окажется в зале",
+   "en": " is on the closed stage now and lands in the hall at once"
+  },
+  "buttonfixes.7f17c7c6": {
+   "ru": "Настройки",
+   "en": "Settings"
+  },
+  "buttonfixes.82dfe5a8": {
+   "ru": "Вы выйдете из кабаре, и игра закроется.",
+   "en": "You leave the cabaret and the game closes."
+  },
+  "buttonfixes.8db3e455": {
+   "ru": "Выйти из игры",
+   "en": "Quit game"
+  },
+  "buttonfixes.a05e47ab": {
+   "ru": "Вы выйдете из кабаре. Игра останется открытой.",
+   "en": "You leave the cabaret. The game stays open."
+  },
+  "buttonfixes.b057f120": {
+   "ru": "снять с экрана и убрать из очереди «",
+   "en": "take off the screen and remove from the queue “"
+  },
+  "buttonfixes.d1a34378": {
+   "ru": "УБРАТЬ ВСЮ ОЧЕРЕДЬ · ",
+   "en": "CLEAR THE QUEUE · "
+  },
+  "buttonfixes.f42c85cd": {
+   "ru": "Остаться",
+   "en": "Stay"
+  },
   "cabaretdrinks.09560f27": {
    "ru": "Глинтвейн",
    "en": "Mulled wine"
@@ -5183,6 +5263,10 @@
   "partygame.f93d38a8": {
    "ru": "[P] Присоединиться к игре",
    "en": "[P] Join the game"
+  },
+  "pausemenu.continue": {
+   "ru": "Продолжить",
+   "en": "Continue"
   },
   "photobooth.1a9b9729": {
    "ru": "{0}   Фотобудка • Сделать снимок",

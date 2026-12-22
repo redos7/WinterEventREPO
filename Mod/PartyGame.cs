@@ -127,7 +127,7 @@ namespace StarlightCabaret
         {
             if (!Playing) return false;
             var p=State;
-            if (pressed && Application.isFocused && SemiFunc.NoTextInputsActive() && (string)p["mode"]=="hide" &&
+            if (pressed && Application.isFocused && !WorldKeys.Typing && (string)p["mode"]=="hide" &&
                 (string)p["phase"]=="play" && Has(p,"chasers",Me))
             {
                 var camera=Camera.main;
@@ -284,7 +284,7 @@ namespace StarlightCabaret
             DeskKit.Show(card,focused);
             int seconds=Remaining(p);
             if (!focused) return;
-            if (signup && Time.unscaledTime>nextJoin && SemiFunc.NoTextInputsActive() &&
+            if (signup && Time.unscaledTime>nextJoin && !WorldKeys.Typing &&
                 (Input.GetKeyDown(KeyCode.P) || UnityEngine.InputSystem.Keyboard.current?.pKey.wasPressedThisFrame==true))
             {
                 nextJoin=Time.unscaledTime+.45f;

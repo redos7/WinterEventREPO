@@ -64,7 +64,7 @@ namespace StarlightCabaret
             KUi.Framed("My request",layer,Right-4,9,QueueW+8,49,KUi.Card,KUi.CardEdge);
             mine=new KBadge(kit,layer,"Card mine",16,12);
             request=kit.Text("Requested song",layer,Right+4,45,QueueW-8,14,12,DeskKit.Ink);
-            withdraw=new KPlate(kit,layer,L.T("Отозвать"),()=>Send(new JObject{{"op","withdraw"}}),76,KUi.SectionScale,17,DeskPlate.Kind.Danger);
+            withdraw=new KPlate(kit,layer,L.T("Отозвать"),Withdraw,76,KUi.SectionScale,17,DeskPlate.Kind.Danger);
             withdraw.At(W-96,23);
 
             DeskKit.Box("Header rule",layer,Left,64,W-32,1,DeskKit.Faded(KUi.PanelEdge,.45f));
@@ -98,6 +98,9 @@ namespace StarlightCabaret
             back.Fit(10f,-337);
         }
 
+        // (2.34.30) A place the host has approved is lost for good (asking again starts at the end): asked once more.
+        readonly TwoPress ask=new TwoPress();bool approved;
+        void Withdraw(){if(!approved||ask.Press("withdraw")){ask.Clear();Send(new JObject{{"op","withdraw"}});}Refresh();}
         void Send(JObject command)
         {
             requestAt=Time.unscaledTime;
@@ -145,7 +148,8 @@ namespace StarlightCabaret
                 admitted||Karaoke.OnStageMe?KUi.Ready:my==null?KUi.Muted:KUi.Wait,Right+4,23);
             DeskKit.Say(request,my!=null?Karaoke.Title(Karaoke.Song(picked)):
                 Karaoke.OnStageMe?Karaoke.Amplified(Karaoke.Me)?L.T("Микрофон активен"):L.T("Подойдите к микрофону"):L.T("Ваша песня появится здесь"));
-            withdraw.Show(my!=null);
+            approved=my!=null&&admitted;if(!approved)ask.Clear();bool asking=ask.Asked!=null;
+            withdraw.Show(my!=null);withdraw.Say(asking?L.T("Точно?"):L.T("Отозвать"));
             string filter=search.Value.Trim();
             clear.Show(search.Value.Length>0);
             songs.Empty=list.Count==0?L.T("Ведущий ещё не составил список песен"):L.T("По вашему запросу песен нет");
@@ -189,7 +193,8 @@ namespace StarlightCabaret
             feedback.rectTransform.sizeDelta=new Vector2((voting?Right-10:W-16)-110,28);
             string error=NativeCabaretClient.LastErrorAt>=requestAt&&Time.unscaledTime-requestAt<4?
                 Karaoke.Refusal(NativeCabaretClient.LastError):null;
-            DeskKit.Tint(feedback,error!=null?KUi.Bad:voting?KUi.Gold:DeskKit.Dim);
+            DeskKit.Tint(feedback,asking?KUi.Gold:error!=null?KUi.Bad:voting?KUi.Gold:DeskKit.Dim);
+            if(asking){DeskKit.Say(feedback,L.T("Ещё раз «Точно?» — место уже одобрено, записываться придётся заново, в конец очереди"));return;}
             DeskKit.Say(feedback,error??(voting?L.T("Оцените выступление")+"  ·  "+Karaoke.VoteSeconds()+L.T(" с"):
                 Karaoke.OnStageMe?L.T("Закройте меню, чтобы видеть слова песни"):
                 my!=null?L.T("Можно сменить песню без потери места в очереди"):L.T("B — аплодисменты   ·   V — браво   ·   1–5 — оценка")));

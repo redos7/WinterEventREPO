@@ -238,7 +238,7 @@ namespace StarlightCabaret
         void ControlTrain(Vector3 body, bool pressed)
         {
             int ms=SinceRun(WinterNight.Clock,Departure);
-            if (pressed || Input.GetKeyDown(KeyCode.Escape) || ms>=UnlockPoints ||
+            if (pressed || WorldKeys.Down(KeyCode.Escape) || ms>=UnlockPoints ||
                 (body-puzzle.Railway).sqrMagnitude>3.8f*3.8f || Observed!=puzzle.Target)
             {
                 CloseScope();

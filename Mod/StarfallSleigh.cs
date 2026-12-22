@@ -114,7 +114,7 @@ namespace StarlightCabaret
             {
                 var replay=key==KeyCode.T ? KeyCode.Y : KeyCode.T;
                 if (pressed) WriteMail(CarouselKey,show,Stamp(),1);
-                else if (team==3 && Input.GetKeyDown(replay)) WriteMail(SleighKey,stamp,Stamp(),1);
+                else if (team==3 && WorldKeys.Down(replay)) WriteMail(SleighKey,stamp,Stamp(),1);
                 if (team==3) return key+L.T("   Карусель   •   ")+replay+L.T("   Сани   •   Подарок сверху — полёт");
                 return key+L.T("   Завести карусель северного сияния")+
                     (team==0 ? "" : "   "+team+"/3");

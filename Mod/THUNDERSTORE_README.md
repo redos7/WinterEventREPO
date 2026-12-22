@@ -11,6 +11,10 @@ hosts the server you want to join, or you host your own.
 Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
 When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
+## Buttons and menus in 2.34.30
+
+The Esc menu speaks one language, starts with "Continue" and ends with "Quit game", with "My points" among the other entries. On the host desk, "Show" and "Next" take Plex films and links alike, "Sure?" says in full what will happen and cannot be passed by a double click, and a double click on a toggle or on "+10" counts once. The desk asks before something is lost: the video that is playing, an approved singer, the DJ's queue, a pass of a guest on the closed stage. The mod's keys stay quiet while you type in the game chat. Update the mod and the server.
+
 ## Stage pass in 2.34.29
 
 The host can let individual guests onto a closed stage: on the host desk «People» tab, pick a guest and press "Allowed on stage". While the stage is closed, the host, the DJ and guests with a pass may go up; everyone else still stops at the rope. The "Stage" line of the HALL plate lists who has a pass, and × takes it back. A guest whose pass is taken back while on the closed stage is walked down into the hall. A pass survives the guest reconnecting and is cleared by an evening reset. The karaoke singer the host calls up still goes on stage without one. Hosts need this version for the buttons; guests given a pass need it too, because an older version holds them at the rope.

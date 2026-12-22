@@ -1,0 +1,43 @@
+@ pausemenu.continue
+= Продолжить
+> Continue
+= Настройки
+> Settings
+= Луны
+> Moons
+= Главное меню
+> Main menu
+= Выйти из игры
+> Quit game
+= МЕНЮ
+> MENU
+= В главное меню?
+> To the main menu?
+= Вы выйдете из кабаре. Игра останется открытой.
+> You leave the cabaret. The game stays open.
+= Выйти из игры?
+> Quit the game?
+= Вы выйдете из кабаре, и игра закроется.
+> You leave the cabaret and the game closes.
+= Выйти
+> Leave
+= Остаться
+> Stay
+=  ещё раз — вся группа уйдёт из кабаре в лобби   •   
+>  again — the whole group leaves the cabaret for the lobby   •   
+= забрать пропуск: 
+> take back the pass: 
+=  сейчас на закрытой сцене и сразу окажется в зале
+>  is on the closed stage now and lands in the hall at once
+= убрать из очереди: 
+> remove from the queue: 
+=  — место уже одобрено, записываться придётся заново
+>  — the place is approved already; they would have to sign up again
+= снять с экрана и убрать из очереди «
+> take off the screen and remove from the queue “
+= УБРАТЬ ВСЮ ОЧЕРЕДЬ · 
+> CLEAR THE QUEUE · 
+= трек|трека|треков
+> track|tracks
+= Ещё раз «Точно?» — место уже одобрено, записываться придётся заново, в конец очереди
+> “Sure?” again — your place is approved; asking again puts you at the end of the queue

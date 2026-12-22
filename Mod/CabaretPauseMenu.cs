@@ -26,9 +26,10 @@ namespace StarlightCabaret
             if (!CabaretLevel.Selected) return;
             var wardrobe = CabaretPlugin.Active?.Wardrobe;
             var buttons = __instance.GetComponentsInChildren<MenuButton>(true);
+            var resume = buttons.FirstOrDefault(b => Does(b, nameof(MenuPageEsc.ButtonEventContinue)));
+            Words(__instance, buttons);
             if (!Active)
             {
-                var resume = buttons.FirstOrDefault(b => Calls(b.GetComponent<Button>().onClick, nameof(MenuPageEsc.ButtonEventContinue)));
                 if (wardrobe != null && resume)
                 {
                     var entry = UnityEngine.Object.Instantiate(resume, resume.transform.parent, false);
@@ -40,84 +41,82 @@ namespace StarlightCabaret
                 }
                 return;
             }
-            var removed = new List<RectTransform>();
             foreach (var button in buttons)
             {
-                var click = button.GetComponent<Button>().onClick;
-                var confirmation = button.GetComponent<MenuButtonPopUp>();
                 if (button == __instance.customizeButton && wardrobe != null)
                     SetSkinAction(button, wardrobe);
-                else if (button == __instance.customizeButton ||
-                    Calls(click, nameof(MenuPageEsc.ButtonEventSelfDestruct)) ||
-                    (confirmation && (Calls(confirmation.option1Event, nameof(MenuPageEsc.ButtonEventSelfDestruct)) ||
-                                      Calls(confirmation.option2Event, nameof(MenuPageEsc.ButtonEventSelfDestruct)))))
+                else if (button == __instance.customizeButton || Does(button, nameof(MenuPageEsc.ButtonEventSelfDestruct)))
                 {
-                    if (button.gameObject.activeSelf) removed.Add((RectTransform)button.transform);
                     foreach (var item in button.GetComponentsInChildren<MenuSelectableElement>(true))
                         item.interactable = false;
                     button.gameObject.SetActive(false);
                 }
-                else if (Calls(click, nameof(MenuPageEsc.ButtonEventContinue)))
-                    SetAction(button, L.T("Игроки"), () => CabaretRoster.Open(__instance));
             }
             if (__instance.customizeHighlightObj) __instance.customizeHighlightObj.gameObject.SetActive(false);
-            foreach (var button in buttons.Where(b => b.isActiveAndEnabled))
+            var shown = buttons.Where(b => b.isActiveAndEnabled).OrderByDescending(b => b.transform.position.y).ToList();
+            if (shown.Count == 0) return;
+            if (!resume || !resume.isActiveAndEnabled) resume = shown[0];
+            // (2.34.30) The event's own entries stand under «Продолжить», which stays what the game made it; the game's own
+            // follow, the way out of the game last. Every one of ours is a copy of «Продолжить» with its own word and action.
+            MenuButton Entry(string name, string label, UnityAction action)
             {
-                var rect = (RectTransform)button.transform;
-                float gap = removed.Where(r => r.parent == rect.parent && r.anchoredPosition.y > rect.anchoredPosition.y)
-                    .Sum(r => r.rect.height + 2f);
-                rect.anchoredPosition += Vector2.up * gap;
+                var entry = UnityEngine.Object.Instantiate(resume, resume.transform.parent, false);
+                entry.name = name; SetAction(entry, label, action); return entry;
             }
+            var ours = new List<MenuButton> { Entry("Players", L.T("Игроки"), () => CabaretRoster.Open(__instance)) };
             // Stage staff get their desk here: the host's quest control, the operator's desk, the DJ's deck.
             // (The DJ's desk needs no quest: a server with stage roles is enough.)
             string role = NativeCabaretClient.Active && (NativeCabaretClient.QuestDefs != null || StageRoles.Supported) ? (string)StageRoles.Mine?["role"]?["kind"] : null;
             if (role != "dj" && NativeCabaretClient.QuestDefs == null) role = null;
             if (role == "host" || role == "operator" || role == "dj")
-            {
-                // Its own row in the slot the event menu frees (the stock self-destruct entry),
-                // or under the last button when a game update has moved things.
-                var shown = buttons.Where(b => b.isActiveAndEnabled).OrderByDescending(b => b.transform.localPosition.y).ToArray();
-                if (shown.Length > 0)
-                {
-                    var entry = UnityEngine.Object.Instantiate(shown[0], shown[0].transform.parent, false);
-                    entry.name = "Quest desk";
-                    SetAction(entry, role == "host" ? L.T("Ведущий") : role == "dj" ? L.T("Пульт диджея") : L.T("Оператор"), () => { if (role == "dj") DjDesk.Show(false); else QuestConsole.Open(role); });
-                    var slot = removed.FirstOrDefault(r => r.parent == entry.transform.parent);
-                    if (slot) entry.gameObject.AddComponent<MenuPin>().Follow = slot;
-                    else Pin((RectTransform)entry.transform, shown[shown.Length - 1].transform.localPosition + Vector3.down * 32f);
-                }
-            }
-            // 2.31: everybody's «Караоке» (the song list and the queue) on a world with karaoke, under the last button.
-            if (Karaoke.Supported)
-            {
-                var shown = buttons.Where(b => b.isActiveAndEnabled).OrderByDescending(b => b.transform.localPosition.y).ToArray();
-                if (shown.Length > 0)
-                {
-                    var entry = UnityEngine.Object.Instantiate(shown[0], shown[0].transform.parent, false);
-                    entry.name = "Karaoke";
-                    SetAction(entry, L.T("Караоке"), KaraokeCard.Open);
-                    // The slot the event menu freed (the stock self-destruct entry) if the desk has not taken it; else under the
-                    // lowest button there is (the stock quit included).
-                    // (2.30.1) Its place is found once the menu has settled (the game lays its own buttons out again after this,
-                    // so a place worked out here stood over «Quit»): the first hole in the column, else under the lowest button.
-                    Pin((RectTransform)entry.transform, shown[shown.Length - 1].transform.localPosition + Vector3.down * 32f);
-                    entry.gameObject.AddComponent<MenuFreeSlot>();
-                }
-            }
-            // 2.31: «Мои очки» — my own score history (the world's score ledger), on a world that keeps one; placed as «Караоке» is.
-            if (ScoreLedger.Supported)
-            {
-                var shown = buttons.Where(b => b.isActiveAndEnabled).OrderByDescending(b => b.transform.localPosition.y).ToArray();
-                if (shown.Length > 0)
-                {
-                    var entry = UnityEngine.Object.Instantiate(shown[0], shown[0].transform.parent, false);
-                    entry.name = "My points";
-                    SetAction(entry, L.T("Мои очки"), MyPointsCard.Open);
-                    Pin((RectTransform)entry.transform, shown[shown.Length - 1].transform.localPosition + Vector3.down * 32f);
-                    entry.gameObject.AddComponent<MenuFreeSlot>();
-                }
-            }
+                ours.Add(Entry("Quest desk", role == "host" ? L.T("Ведущий") : role == "dj" ? L.T("Пульт диджея") : L.T("Оператор"), () => { if (role == "dj") DjDesk.Show(false); else QuestConsole.Open(role); }));
+            var costumes = shown.FirstOrDefault(b => b == __instance.customizeButton);
+            if (costumes) ours.Add(costumes);
+            // 2.31: everybody's «Караоке» (the song list and the queue) and «Мои очки» (my own score history), on a world that has them.
+            if (Karaoke.Supported) ours.Add(Entry("Karaoke", L.T("Караоке"), KaraokeCard.Open));
+            if (ScoreLedger.Supported) ours.Add(Entry("My points", L.T("Мои очки"), MyPointsCard.Open));
+            var last = shown.Where(b => b != resume && b != costumes)
+                .OrderBy(b => b == __instance.quitButton || Does(b, nameof(MenuPageEsc.ButtonEventQuit)) ? 2 : Does(b, nameof(MenuPageEsc.ButtonEventQuitToMenu)) ? 1 : 0);
+            __instance.gameObject.AddComponent<EventMenuColumn>().Lay(new[] { resume }.Concat(ours).Concat(last).ToList());
             __instance.GetComponent<MenuPage>().WireVerticalNavigation();
+            if (__instance.quitButton) SemiFunc.MenuNavigationBlock(__instance.quitButton, Vector2.down);
+        }
+
+        // (2.34.30) The game's own entries in the mod's language: «Settings» stood between «Костюмы» and «Ведущий», because the
+        // game has no Russian of its own. Only the words: what the entries do is untouched. Every Starlight level, no other.
+        static void Words(MenuPageEsc page, MenuButton[] buttons)
+        {
+            void Say(MenuButton button, string label)
+            {
+                foreach (var localizer in button.GetComponentsInChildren<LocalizationChangedEvent>(true)) UnityEngine.Object.DestroyImmediate(localizer);
+                button.buttonTextString = label; button.GetComponentInChildren<TextMeshProUGUI>(true).text = label; button.ResizeToText();
+            }
+            foreach (var button in buttons)
+            {
+                var ask = button.GetComponent<MenuButtonPopUp>(); string title = null, what = null, yes = null;
+                if (Does(button, nameof(MenuPageEsc.ButtonEventContinue))) Say(button, L.Id("pausemenu.continue", "Continue"));
+                else if (Does(button, nameof(MenuPageEsc.ButtonEventSettings))) Say(button, L.T("Настройки"));
+                else if (Does(button, nameof(MenuPageEsc.ButtonEventMoons))) Say(button, L.T("Луны"));
+                else if (Does(button, nameof(MenuPageEsc.ButtonEventQuitToMenu)))
+                { Say(button, L.T("Главное меню")); title = L.T("В главное меню?"); what = L.T("Вы выйдете из кабаре. Игра останется открытой."); yes = L.T("Выйти"); }
+                else if (Does(button, nameof(MenuPageEsc.ButtonEventQuit)))
+                { Say(button, L.T("Выйти из игры")); title = L.T("Выйти из игры?"); what = L.T("Вы выйдете из кабаре, и игра закроется."); yes = L.T("Выйти"); }
+                if (!ask || title == null) continue;
+                // The stock question asks the same; which answer goes ahead is the game's choice, so find it.
+                bool first = ask.option1Event != null && ask.option1Event.GetPersistentEventCount() > 0;
+                ask.localizedHeader = ask.localizedBody = ask.localizedOption1 = ask.localizedOption2 = null;
+                ask.headerText = title; ask.bodyText = what; ask.option1Text = first ? yes : L.T("Остаться"); ask.option2Text = first ? L.T("Остаться") : yes;
+            }
+            var header = page.GetComponent<MenuPage>().menuHeader; if (!header) return;
+            foreach (var localizer in header.GetComponentsInChildren<LocalizationChangedEvent>(true)) UnityEngine.Object.DestroyImmediate(localizer);
+            header.text = page.GetComponent<MenuPage>().menuHeaderName = L.T("МЕНЮ");
+        }
+
+        /// The entry calls this method of the pause page, by itself or as an answer to its question.
+        static bool Does(MenuButton button, string method)
+        {
+            var ask = button.GetComponent<MenuButtonPopUp>();
+            return Calls(button.GetComponent<Button>().onClick, method) || ask && (Calls(ask.option1Event, method) || Calls(ask.option2Event, method));
         }
 
         static void SetSkinAction(MenuButton button, ChristmasWardrobe wardrobe)
@@ -138,7 +137,7 @@ namespace StarlightCabaret
         internal static void Pin(RectTransform button, Vector3 local)
         {
             var pin = button.GetComponent<MenuPin>() ?? button.gameObject.AddComponent<MenuPin>();
-            pin.Follow = null; pin.Local = local; button.localPosition = local;
+            pin.Local = local; pin.Word = 0; button.localPosition = local;
         }
 
         // One type size for every label: the stock button shrinks long text into its original
@@ -249,32 +248,43 @@ namespace StarlightCabaret
         }
     }
 
-    /// (2.30.1) Keeps a button of ours in the first free row of its menu column (rows 32 apart): a hole of two rows or more
-    /// takes it just under the button above the hole, else it goes under the lowest one. Pinned buttons count where they are held.
-    internal sealed class MenuFreeSlot : MonoBehaviour
+    /// (2.34.30) The event's pause menu as one column: every entry in the order given, evenly spaced from the first row to the
+    /// place of the game's last one (the panel's end), however many the role and the world add. The game moves a button back to
+    /// where it was made whenever its text is sized again, so the places are held every frame.
+    internal sealed class EventMenuColumn : MonoBehaviour
     {
-        const float Step = 32f;
+        const float Step = 32f, Rise = 14f;
+        List<RectTransform> rows; Transform column; float left, top, step;
+        static Vector3 Corner(RectTransform r) => new Vector3(r.localPosition.x - r.pivot.x * r.rect.width * r.localScale.x, r.localPosition.y + (.5f - r.pivot.y) * r.rect.height * r.localScale.y, r.localPosition.z);
+        internal void Lay(List<MenuButton> entries)
+        {
+            rows = entries.Select(e => (RectTransform)e.transform).ToList(); column = rows[0].parent;
+            float Middle(RectTransform r) => column.InverseTransformPoint(r.parent.TransformPoint(Corner(r))).y;
+            left = Corner(rows[0]).x; top = Middle(rows[0]); float room = top - Middle(rows[rows.Count - 1]);
+            // More rows than the game's own spacing has room for: a little nearer the title, and closer together.
+            if (room < (rows.Count - 1) * Step) { top += Rise; room += Rise; }
+            step = rows.Count > 1 ? Mathf.Min(Step, room / (rows.Count - 1)) : 0;
+            LateUpdate();
+        }
         void LateUpdate()
         {
-            var pin = GetComponent<MenuPin>(); if (!pin || !transform.parent) return;
-            var ys = transform.parent.GetComponentsInChildren<MenuButton>(false).Where(m => m.transform != transform)
-                .Select(m => { var p = m.GetComponent<MenuPin>(); return p ? (p.Follow ? p.Follow.localPosition.y : p.Local.y) : m.transform.localPosition.y; })
-                .OrderByDescending(y => y).ToList();
-            if (ys.Count == 0) return;
-            float want = ys[ys.Count - 1] - Step;
-            for (int i = 1; i < ys.Count; i++) if (ys[i - 1] - ys[i] >= 2 * Step - 2) { want = ys[i - 1] - Step; break; }
-            if (Mathf.Abs(pin.Local.y - want) > .5f) pin.Local = new Vector3(pin.Local.x, want, pin.Local.z);
+            if (rows == null) return;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var r = rows[i]; if (!r) continue;
+                var at = r.parent.InverseTransformPoint(column.TransformPoint(new Vector3(left, top - i * step, 0)));
+                var want = new Vector3(at.x + r.pivot.x * r.rect.width * r.localScale.x, at.y - (.5f - r.pivot.y) * r.rect.height * r.localScale.y, r.localPosition.z);
+                if ((r.localPosition - want).sqrMagnitude > .0001f) r.localPosition = want;
+            }
         }
     }
 
     internal sealed class MenuPin : MonoBehaviour
     {
-        internal RectTransform Follow; internal Vector3 Local;
-        void LateUpdate()
-        {
-            var want = Follow ? Follow.localPosition : Local;
-            if (transform.localPosition != want) transform.localPosition = want;
-        }
+        internal Vector3 Local;
+        /// The type size of a word laid by DeskKit.Place, whose box is the word (0: laid by something else, a plate or a menu row).
+        internal float Word;
+        void LateUpdate() { if (transform.localPosition != Local) transform.localPosition = Local; }
     }
 
     // One player in the list on the Event Server (2.30 look, owner 17 Dec): a stripe in the team's colour (gold/teal/blue for

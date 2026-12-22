@@ -72,7 +72,7 @@ namespace StarlightCabaret
 
         void Hotkeys(JObject state)
         {
-            if(Cursor.lockState!=CursorLockMode.Locked||Cursor.visible||MenuManager.instance&&Current(MenuManager.instance)||
+            if(!WorldKeys.Live||MenuManager.instance&&Current(MenuManager.instance)||
                !PlayerController.instance||!PlayerController.instance.isActiveAndEnabled||!PlayerAvatar.instance||SemiFunc.IsSpectating()||Time.unscaledTime<nextKey)return;
             var bag=MyBag(state);int stock=StockKinds;
             var keyboard=UnityEngine.InputSystem.Keyboard.current;

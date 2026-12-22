@@ -46,7 +46,7 @@ namespace StarlightCabaret
         static int Volume=>(int?)NativeCabaretClient.World?["screen"]?["volume"]??80;
         static void SetVolume(float f)=>ScreenDo(new JObject{{"do","volume"},{"percent",Mathf.Clamp(Mathf.RoundToInt(f*100),0,100)}});
         static void ScreenDo(JObject command)=>NativeCabaretClient.QuestAction(new JObject{{"action","screen"},{"command",command}});
-        static void PlayPause(){var p=ScreenConsole.Play;if(p==null){ScreenConsole.Next();return;}ScreenDo(new JObject{{"do",(bool?)p["playing"]==true?"pause":"resume"}});}
+        static void PlayPause(){if(ScreenConsole.JustShown)return;var p=ScreenConsole.Play;if(p==null){ScreenConsole.Next();return;}ScreenDo(new JObject{{"do",Wanted.Not("playing "+p["item"],(bool?)p["playing"]==true)?"resume":"pause"}});}
         void FrameHostBar()
         {
             barTimeline.Frame();barVolume.Frame();
@@ -81,7 +81,7 @@ namespace StarlightCabaret
             }
             else
             {
-                bool queued=ScreenConsole.HasShowable(false)||ScreenConsole.HasShowable(true);
+                bool queued=ScreenConsole.NextItem!=0;
                 DeskKit.Say(barScreen,shown>0?L.T("эфир оператора: ")+Short(Name(shown),22):queued?L.T("свободен · в очереди есть"):L.T("свободен"));DeskKit.Tint(barScreen,shown>0?DeskKit.Hot:DeskKit.Dim);
                 DeskKit.Enable(barPlay,queued&&shown==0&&ScreenConsole.CanControl);DeskKit.Relabel(barPlay,L.T("Показать"));
             }

@@ -181,7 +181,7 @@ namespace StarlightCabaret
         void ControlOwl(Vector3 body,bool pressed)
         {
             float age=MailAge(OwlSent);
-            if (age<0 || age>=FlightEnd || pressed || Input.GetKeyDown(KeyCode.Escape) ||
+            if (age<0 || age>=FlightEnd || pressed || WorldKeys.Down(KeyCode.Escape) ||
                 (body-mail.Perch).sqrMagnitude>9)
             {
                 CloseScope();

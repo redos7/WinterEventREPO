@@ -531,6 +531,10 @@ pub enum QuestCommand {
         name: Option<String>,
         on: bool,
     },
+    /// (2.34.30, stage_roles.rs) A stage role's own switch set to a state, where the actions `role_primary`,
+    /// `role_flight` and `role_broadcast` flip it: pressed twice it stays as asked. Not a host command (each switch
+    /// checks its role). Clients send it only when the snapshot's `implemented` has "role_set".
+    RoleSet { what: RoleSwitch, on: bool },
     /// (2.31) The karaoke evening (karaoke.rs): `{"do":"karaoke","k":{"op":...}}`, from anybody (each op checks its own role).
     Karaoke { k: KaraokeCommand },
 }
@@ -1196,6 +1200,7 @@ impl Room {
         match command {
             QuestCommand::PartyJoin { join } => return self.party_join(actor, join),
             QuestCommand::PartyCatch { target } => return self.party_catch(actor, target),
+            QuestCommand::RoleSet { what, on } => return self.role_set(actor, what, on),
             QuestCommand::FloorReady { begun, swap: deadline } => {
                 // Only the sender can confirm their own place in this opening.
                 // Ignore late arrivals after a redraw, timeout or return to the hall.
@@ -1239,7 +1244,7 @@ impl Room {
             if conflict { return Err("party_running".into()); }
         }
         match command {
-            QuestCommand::PartyJoin { .. } | QuestCommand::PartyCatch { .. } | QuestCommand::FloorReady { .. } => unreachable!("handled above"),
+            QuestCommand::PartyJoin { .. } | QuestCommand::PartyCatch { .. } | QuestCommand::FloorReady { .. } | QuestCommand::RoleSet { .. } => unreachable!("handled above"),
             QuestCommand::PartyOpen { mode, seconds } => {
                 self.quest_def()?;
                 if self.quest.hunt.as_ref().is_some_and(|h| h.over == 0) {
