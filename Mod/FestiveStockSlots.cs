@@ -110,7 +110,7 @@ namespace StarlightCabaret
 
         static bool InputAllowed() => PlayerController.instance && PlayerController.instance.isActiveAndEnabled &&
             PlayerAvatar.instance && !SemiFunc.IsSpectating() && !StageRoles.Flying &&
-            Cursor.lockState == CursorLockMode.Locked && !Cursor.visible;
+            WorldKeys.Live;
 
         [HarmonyPatch(typeof(InventorySpot),"AttemptEquipItem"), HarmonyPrefix]
         static bool Store(InventorySpot __instance)

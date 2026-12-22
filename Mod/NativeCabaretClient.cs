@@ -257,7 +257,7 @@ namespace StarlightCabaret
                 controlled.interpolation=RigidbodyInterpolation.None;
                 body=new MoonDoorBody(pc.col);
             }
-            bool accepting=(Application.isFocused&&Cursor.lockState==CursorLockMode.Locked&&!Cursor.visible)||UnattendedInput;
+            bool accepting=((Application.isFocused&&WorldKeys.Locked)||UnattendedInput)&&!WorldKeys.Typing;
             StageRoles.Keys(accepting);Karaoke.Keys(accepting);
             if(PartyGame.Blocked){accepting=false;jumpPackets=0;tumblePackets=0;}
             bool flying=StageRoles.Flying;

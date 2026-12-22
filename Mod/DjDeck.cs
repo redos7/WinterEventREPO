@@ -282,7 +282,7 @@ namespace StarlightCabaret
             KeysActive=StageRoles.Supported&&(string)StageRoles.Mine?["role"]?["kind"]=="dj";
             // (2.30) Nor while the game's chat (or any of its text fields) takes the letters: «m», «n» and the space bar were
             // the microphone, next and pause there.
-            if(!KeysActive||DjDesk.Typing||!SemiFunc.NoTextInputsActive())return;
+            if(!KeysActive||DjDesk.Typing||WorldKeys.Typing)return;
             bool free=Cursor.lockState==CursorLockMode.Locked||DjDesk.Shown;if(!free)return;
             if(Input.GetKeyDown(KeyCode.Space))Toggle(Live);
             if(Input.GetKeyDown(KeyCode.N))Next();

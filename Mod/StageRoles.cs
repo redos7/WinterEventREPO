@@ -28,11 +28,21 @@ namespace StarlightCabaret {
   internal static void Keys(bool accepting){if(!Supported||!accepting||Time.unscaledTime<nextKey)return;string role=(string)Mine?["role"]?["kind"]??"guest";string action=null;
    // The old Input and the game's Input System both: whichever is live on this machine.
    var keys=UnityEngine.InputSystem.Keyboard.current;bool Down(KeyCode legacy,UnityEngine.InputSystem.Key key)=>Input.GetKeyDown(legacy)||keys!=null&&keys[key].wasPressedThisFrame;
-   if(role!="guest"&&Down(KeyCode.F,UnityEngine.InputSystem.Key.F))action="role_primary";
-   if(role=="operator"&&Down(KeyCode.Q,UnityEngine.InputSystem.Key.Q))action="role_flight";
-   if(role=="operator"&&Down(KeyCode.R,UnityEngine.InputSystem.Key.R))action="role_broadcast";
-   if(action!=null){nextKey=Time.unscaledTime+.25f;KeyAt=Time.unscaledTime;NativeCabaretClient.RoleAction(action);}
+   if(role!="guest"&&Down(KeyCode.F,UnityEngine.InputSystem.Key.F))action="primary";
+   if(role=="operator"&&Down(KeyCode.Q,UnityEngine.InputSystem.Key.Q))action="flight";
+   if(role=="operator"&&Down(KeyCode.R,UnityEngine.InputSystem.Key.R))action="broadcast";
+   if(action!=null){nextKey=Time.unscaledTime+.25f;KeyAt=Time.unscaledTime;Flip(action);}
   }
+  /// How one of my role's switches stands: "primary" (the operator unseen, the DJ at the desk, the host holding the
+  /// microphone), "flight", "broadcast".
+  static bool Switch(string what){var r=Mine?["role"];var stage=NativeCabaretClient.World?["stage_roles"];int me=CabaretNetwork.Actor;
+   if(what=="flight")return (bool?)r?["flying"]==true;if(what=="broadcast")return (int?)stage?["broadcast"]==me;
+   string kind=(string)r?["kind"];return kind=="host"?(int?)stage?["microphone"]==me:(bool?)r?[kind=="dj"?"at_desk":"hidden"]==true;}
+  /// (2.34.30) Turn one of them the other way: the world is told the state wanted, so a double press is one press. An older
+  /// world only knows «flip»: there the second press of a double is not sent.
+  internal static void Flip(string what){bool on=Wanted.Not("role "+what,Switch(what),out bool fresh);
+   if(NativeCabaretClient.Implements("role_set"))NativeCabaretClient.AnyAction(new JObject{{"action","quest"},{"command",new JObject{{"do","role_set"},{"what",what},{"on",on}}}});
+   else if(fresh)NativeCabaretClient.RoleAction("role_"+what);}
   /// Somebody in the quest room that the operator is showing on the stage screen: the hall hears that room
   /// through its speakers (the server sends the hall that room's voices only while it is shown).
   internal static bool OnAir(int actor){var stage=NativeCabaretClient.World?["stage_roles"];int shown=(int?)stage?["broadcast"]??0;if(shown<=0||actor<=0)return false;

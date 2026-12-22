@@ -56,8 +56,6 @@ namespace StarlightCabaret {
   }
   internal static string InputError;internal static float InputErrorUntil;
   internal static bool OnScreen=>Play!=null;
-  /// Something in the queue that «Показать первое» could put on (not refused, of this page's kind).
-  internal static bool HasShowable(bool film){var queue=NativeCabaretClient.World?["screen"]?["queue"] as JArray;return queue!=null&&queue.Any(q=>(string)q["state"]!="error"&&(((string)q["source"]=="plex")==film));}
   /// This world takes VK Video links (2.30 lists its sources; an older world has none and takes YouTube only).
   internal static bool TakesVk=>(NativeCabaretClient.World?["screen"]?["sources"] as JArray)?.Any(s=>(string)s=="vk")==true;
   /// The link sources in words, for the paste button and the hints.
@@ -67,7 +65,17 @@ namespace StarlightCabaret {
   internal static string LinkTitle(string source,string id)=>source=="vk"&&id!=null&&id.StartsWith("vk")?"vk.com/video"+id.Substring(2):"youtu.be/"+id;
   static bool LooksVk(string link){link=(link??"").ToLowerInvariant();return link.Contains("vk.com/")||link.Contains("vk.ru/")||link.Contains("vkvideo.ru/");}
   internal static bool CanControl=>(string)StageRoles.Mine?["role"]?["kind"]=="host";
-  internal static void Next()=>Do(new JObject{{"do","next"}});
+  /// (2.34.30) What «Показать» and «Следующее» put on: the first showable row of the queue after the one on the screen
+  /// (from the top when it is free), a link or a film alike; 0: nothing.
+  internal static int NextItem{get{var queue=NativeCabaretClient.World?["screen"]?["queue"] as JArray;if(queue==null)return 0;int on=(int?)Play?["item"]??0,from=0;
+   for(int i=0;i<queue.Count;i++)if((int)queue[i]["item"]==on)from=i+1;
+   return (int?)queue.Skip(from).FirstOrDefault(q=>(string)q["state"]!="error")?["item"]??0;}}
+  static float shownAt=-10;
+  /// A press just put something on: the same press again must neither skip it nor pause it.
+  internal static bool JustShown=>Time.unscaledTime-shownAt<1f;
+  /// By number, not «the next one»: the world has it as the host saw it (and a world before 2.34.30 looked at links only).
+  internal static void Show(int item){if(item==0||JustShown)return;shownAt=Time.unscaledTime;Do(new JObject{{"do","show"},{"item",item}});}
+  internal static void Next()=>Show(NextItem);
   internal static void Stop()=>Do(new JObject{{"do","stop"}});
   /// The server's refusals of the screen's commands, in words; null for anything else.
   internal static string Refusal(string code){

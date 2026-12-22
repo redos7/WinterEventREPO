@@ -830,7 +830,7 @@ namespace StarlightCabaret
             float reach=((float?)built?["hunt"]?["reach"]??1.9f)-.15f;var centre=body+Vector3.up*.9f;
             if(!hidden.Any(h=>Vector3.Distance(centre,h.At)<=reach))return;
             var key=CabaretPlugin.UseKey;PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,"["+key+L.T("]  Забрать: ")+HuntKinds[kind].what);
-            if(Application.isFocused&&Cursor.lockState==CursorLockMode.Locked&&Input.GetKeyDown(key))NativeCabaretClient.QuestAction(new JObject{{"action","quest_press"},{"button",0}});
+            if(Application.isFocused&&Cursor.lockState==CursorLockMode.Locked&&WorldKeys.Down(key))NativeCabaretClient.QuestAction(new JObject{{"action","quest_press"},{"button",0}});
         }
         static bool Member(JObject quest,int team)=>team!=0&&quest["teams"]?.Any(t=>(int)t["id"]==team&&t["members"].Any(m=>(int)m==CabaretNetwork.Actor))==true;
         // Something within arm's reach that can be pressed: say so in the item prompt and press on the use key.
@@ -925,7 +925,7 @@ namespace StarlightCabaret
             MarkTarget(view,best,look);
             PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,"["+key+"]  "+what);
             bool accepting=Application.isFocused&&Cursor.lockState==CursorLockMode.Locked;
-            if(accepting&&Input.GetKeyDown(key))
+            if(accepting&&WorldKeys.Down(key))
                 NativeCabaretClient.QuestAction(PressMessage(view,run,best));
         }
         static JObject PressMessage(View view,JObject run,int button)

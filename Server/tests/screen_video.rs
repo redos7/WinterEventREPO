@@ -588,3 +588,32 @@ fn a_vk_video_queues_plays_and_goes_on_with_youtube_in_one_lane() {
     assert_eq!(q_error(&r, "vk5_6"), "failed");
 }
 fn q_error(r: &Room, id: &str) -> String { queue(r).as_array().unwrap().iter().find(|i| i["id"] == id).unwrap()["error"].as_str().unwrap().to_string() }
+
+/// (2.34.30, button audit B-2) «Показать» and «Следующее» with films only, and with links and films in one queue.
+#[test]
+fn next_takes_the_queue_as_it_stands_films_and_links_alike() {
+    let film = |n: u32| format!("plex{n:010}");
+    let feed = |r: &mut Room| {
+        let mut st = status(&[(ID, resolved(ID, 231.5, &[[0, 5]])), (ID2, resolved(ID2, 60., &[[0, 30]])),
+            (&film(1), resolved(&film(1), 7200., &[[0, 30]])), (&film(2), resolved(&film(2), 7200., &[[0, 30]]))]);
+        for n in 1..=2 { st.films.insert(film(n), format!("Film {n}")); }
+        r.screen_status(&st, now());
+    };
+    let mut r = room();
+    feed(&mut r);
+    for n in 1..=2 { cmd(&mut r, 1, json!({"do":"film","id":film(n)})).unwrap(); }
+    feed(&mut r);
+    // Films only, the screen free: the first one goes on, then the second, then there is nothing more.
+    for n in 0..2 {
+        cmd(&mut r, 1, json!({"do":"next"})).unwrap();
+        assert_eq!(play(&r)["item"], item(&r, n));
+    }
+    assert_eq!(cmd(&mut r, 1, json!({"do":"next"})).unwrap_err(), "no_next_video");
+    // A link after the films follows them.
+    cmd(&mut r, 1, json!({"do":"add","link":format!("https://youtu.be/{ID}")})).unwrap();
+    cmd(&mut r, 1, json!({"do":"next"})).unwrap();
+    assert_eq!(play(&r)["source"], "youtube");
+    // Still the host's alone.
+    r.set_role(2, StageRole::Operator).unwrap();
+    for actor in [2, 3] { assert_eq!(cmd(&mut r, actor, json!({"do":"next"})).unwrap_err(), "host_required"); }
+}

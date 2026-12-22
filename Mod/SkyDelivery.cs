@@ -191,8 +191,8 @@ namespace StarlightCabaret
 
         string SkyKeys(bool pressed,KeyCode key)
         {
-            return ControlSky(pressed,Input.GetKeyDown(key==KeyCode.T ? KeyCode.Y : KeyCode.T),
-                Input.GetKeyDown(key==KeyCode.Q ? KeyCode.X : KeyCode.Q),key);
+            return ControlSky(pressed,WorldKeys.Down(key==KeyCode.T ? KeyCode.Y : KeyCode.T),
+                WorldKeys.Down(key==KeyCode.Q ? KeyCode.X : KeyCode.Q),key);
         }
 
         internal static bool RideSky(PlayerController pc,bool input,bool pressed,KeyCode key,

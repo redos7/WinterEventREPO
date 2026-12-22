@@ -14,6 +14,7 @@ namespace StarlightCabaret
         // second) and never takes a wallet below 0; every change is a line of the history (kind "coins").
         static bool CoinsSupported=>NativeCabaretClient.Implements("host_coins");
         static bool coinsAll;static uint coinPress=(uint)UnityEngine.Random.Range(1,int.MaxValue/2);
+        static string coinWhat;static float coinAt=-10;const float CoinSame=.5f;
         const int CoinsMost=100,CoinsAllMost=10;
         static readonly int[] CoinSteps={-5,-1,1,5,10};
         TextMeshProUGUI coinCaption;MenuButton coinAll,coinGive;readonly List<(int delta,MenuButton button)> coinButtons=new List<(int,MenuButton)>();
@@ -23,7 +24,7 @@ namespace StarlightCabaret
         void BuildCoins(RectTransform root,float px,float pw)
         {
             coinCaption=kit.Text("Coins caption",root,px+8,Main+124,pw-80,11,10,DeskKit.Dim);
-            coinAll=kit.Button(root,L.T("всем в зале"),()=>{coinsAll=!coinsAll;Refresh(true);},.42f);
+            coinAll=kit.Button(root,L.T("всем в зале"),()=>{coinsAll=Wanted.Not("coins all",coinsAll);Refresh(true);},.42f);
             kit.Place(coinAll,px+pw-8-CabaretPauseMenu.Fit(coinAll,kit.Type)*.42f,Main+124);
             float x=px+8;
             foreach(int d in CoinSteps){int step=d;var b=kit.Button(root,CoinLabel(d),()=>Coins(step),.46f);x+=kit.Place(b,x,CoinRow)+7;coinButtons.Add((d,b));}
@@ -46,7 +47,9 @@ namespace StarlightCabaret
         }
         static void SendCoins(int delta,bool all,int actor)
         {
-            unchecked{coinPress++;}
+            // (2.34.30) The second press of a double click carries the first one's number: the world serves a number once.
+            string what=delta+(all?" all":" "+actor);
+            if(what!=coinWhat||Time.unscaledTime-coinAt>=CoinSame){unchecked{coinPress++;}coinWhat=what;coinAt=Time.unscaledTime;}
             Do(new JObject{{"do","coins"},{"delta",delta},{"to",all?"all":"player"},{"actor",actor},{"press",(long)coinPress}});
         }
         void FrameCoins(){coinAmount?.Frame();}
@@ -73,7 +76,7 @@ namespace StarlightCabaret
             if(!on)return;
             int wallet=(int?)me["tokens"]??0;int others=Players.Count(p=>(int)p["actor"]!=CabaretNetwork.Actor);
             string note=CoinNote();
-            bool asking=confirming!=null&&confirming.StartsWith("coins_all")&&Time.unscaledTime<confirmUntil;
+            bool asking=confirming?.StartsWith("coins_all")==true;
             if(asking)note=L.T("Ещё раз — ")+confirmWhat;
             DeskKit.Say(coinCaption,note??(coinsAll?L.T("МОНЕТЫ ВСЕМ · ")+others+L.T(" чел. · до 10 каждому"):L.T("МОНЕТЫ · в кошельке ")+MapCoins.Count(wallet)));
             DeskKit.Tint(coinCaption,asking?DeskKit.Gold:note!=null?DeskKit.Go:coinsAll?DeskKit.Gold:DeskKit.Dim);

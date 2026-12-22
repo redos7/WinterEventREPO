@@ -54,7 +54,7 @@ namespace StarlightCabaret
 
         void ControlScope(Transform eye, Vector3 body, bool pressed)
         {
-            if (Input.GetKeyDown(KeyCode.Escape) || (body-rooftop.Eyepiece).sqrMagnitude > 4)
+            if (WorldKeys.Down(KeyCode.Escape) || (body-rooftop.Eyepiece).sqrMagnitude > 4)
             {
                 CloseScope();
                 return;
@@ -65,8 +65,8 @@ namespace StarlightCabaret
             var mouse = UnityEngine.InputSystem.Mouse.current;
             if (Mathf.Abs(scroll)<.01f && mouse!=null) scroll = mouse.scroll.ReadValue().y;
             float zoom = Mathf.Sign(scroll) * (Mathf.Abs(scroll) > .01f ? 1 : 0);
-            if (Input.GetKey(KeyCode.Equals) || Input.GetKey(KeyCode.KeypadPlus)) zoom += 7*Time.unscaledDeltaTime;
-            if (Input.GetKey(KeyCode.Minus) || Input.GetKey(KeyCode.KeypadMinus)) zoom -= 7*Time.unscaledDeltaTime;
+            if (WorldKeys.Held(KeyCode.Equals) || WorldKeys.Held(KeyCode.KeypadPlus)) zoom += 7*Time.unscaledDeltaTime;
+            if (WorldKeys.Held(KeyCode.Minus) || WorldKeys.Held(KeyCode.KeypadMinus)) zoom -= 7*Time.unscaledDeltaTime;
             float yaw=Mathf.DeltaAngle(scope.Previous.y,look.y);
             float pitch=-Mathf.DeltaAngle(scope.Previous.x,look.x);
             if (Mathf.Abs(yaw)+Mathf.Abs(pitch)>.45f || zoom!=0) scope.Framing=false;

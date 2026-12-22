@@ -398,7 +398,7 @@ namespace StarlightCabaret
         internal bool Use(PlayerController pc,bool input,bool pressed,KeyCode key,out string hint)
         {
             hint="";var state=NativeCabaretClient.Drinks;
-            if(state==null||state.Count<places.Length||!input)return false;
+            if(state==null||state.Count<places.Length||!input){held=-1;return false;}
             int hand=NativeProps.InHand,mine=-1;
             if(hand>=0)for(int i=0;i<state.Count&&i<vessels.Length;i++)if((int?)state[i]["prop"]==hand){mine=i;break;}
             if(mine<0){held=-1;return false;}

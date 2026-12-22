@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json.Linq;
 using TMPro;
 using UnityEngine;
@@ -36,15 +37,24 @@ namespace StarlightCabaret
             lockCaption=kit.Text("Lock title",root,84,HallRow2,112,11,11,DeskKit.Dim);lockCaption.text=L.T("Сцена");
             lockLamp=DeskKit.Box("Lock lamp",root,200,HallRow2-4,8,8,DeskKit.Go);
             lockState=kit.Text("Lock caption",root,214,HallRow2,300,12,12,DeskKit.Ink);
-            lockButton=kit.Button(root,L.T("Закрыть сцену"),()=>HostHall.Lock(!HostHall.Locked),.46f);
+            lockButton=kit.Button(root,L.T("Закрыть сцену"),()=>HostHall.Lock(Wanted.Not("stage lock",HostHall.Locked)),.46f);
             lockBack=DeskKit.Box("Lock button",root,0,HallRow2-8,10,16,DeskKit.PanelHi);lockBack.transform.SetSiblingIndex(lockButton.transform.GetSiblingIndex());
             passCaption=kit.Text("Pass caption",root,0,HallRow2,90,11,10,DeskKit.Dim);
             for(int i=0;i<PassChips;i++)
             {
-                int k=i;var b=kit.Button(root,"…",()=>{var n=passNames[k];if(n!=null)HostHall.Unpass(n);},PassScale);
+                int k=i;var b=kit.Button(root,"…",()=>TakePass(passNames[k]),PassScale);
                 var back=DeskKit.Box("Pass chip",root,0,HallRow2-8,10,16,DeskKit.PanelHi);back.transform.SetSiblingIndex(b.transform.GetSiblingIndex());passChips.Add((b,back));
             }
             passMore=kit.Text("Pass more",root,0,HallRow2,40,11,10,DeskKit.Dim);
+        }
+        /// (2.34.30) A pass taken back from somebody standing on the closed stage sets them down in front of it at once:
+        /// asked first. Anybody else loses nothing that the same chip would not give back.
+        void TakePass(string name)
+        {
+            if(name==null)return;var p=HostHall.Passes?.FirstOrDefault(x=>(string)x["name"]==name);
+            int actor=p?["actor"]!=null&&p["actor"].Type==JTokenType.Integer?(int)p["actor"]:0;
+            if(HostHall.HeldByPass(actor))Confirmed("pass"+name,L.T("забрать пропуск: ")+Name(actor)+L.T(" сейчас на закрытой сцене и сразу окажется в зале"),()=>HostHall.Unpass(name));
+            else HostHall.Unpass(name);
         }
         /// A text line's rect moved (kit.Text's own placing: y is the line's middle).
         static void PutLine(TextMeshProUGUI t,float x,float y,float w,float h)=>DeskKit.Put(t.rectTransform,x,y-h/2-6,w,h+12);
@@ -81,7 +91,7 @@ namespace StarlightCabaret
                 if(i<count)
                 {
                     var p=passes[i];string name=(string)p["name"]??"";bool here=p["actor"]!=null&&p["actor"].Type==JTokenType.Integer;
-                    DeskKit.Relabel(b,Short(name,12)+" ×");float w=CabaretPauseMenu.Fit(b,kit.Type)*PassScale;
+                    DeskKit.Relabel(b,Sure("pass"+name,Short(name,12)+" ×"));float w=CabaretPauseMenu.Fit(b,kit.Type)*PassScale;
                     bool room=x+w+12<=limit-(i<count-1?30:0);
                     if(room)
                     {

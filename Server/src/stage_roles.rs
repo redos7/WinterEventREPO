@@ -2,6 +2,11 @@
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all="snake_case")]
 pub enum StageRole { #[default] Guest, Dj, Operator, Host }
+/// (2.34.30) What `role_set` sets: the role's own switch (the operator unseen, the DJ at the desk, the host holding the
+/// microphone), the operator's flight, the operator's picture on the stage screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub enum RoleSwitch { Primary, Flight, Broadcast }
 #[derive(Clone, Debug, Default, Serialize)]
 struct StageRoleState {
     kind: StageRole,
@@ -85,6 +90,27 @@ impl Room {
         if !costume_allowed(p.costume,role) { p.costume=1; }
         self.party_check_host();
         self.revision+=1;Ok(())
+    }
+    /// The switch as it should be, not «the other way»: a second press of the same button, or a repeated packet,
+    /// changes nothing. The role checks are the flips' own.
+    pub(crate) fn role_set(&mut self,actor:i32,what:RoleSwitch,on:bool)->Result<()> {
+        let p=self.players.get(&actor).ok_or("not_joined")?;
+        let kind=p.role.kind;
+        let now=match (what,kind) {
+            (RoleSwitch::Primary,StageRole::Operator)=>p.role.hidden,
+            (RoleSwitch::Primary,StageRole::Dj)=>p.role.at_desk,
+            (RoleSwitch::Primary,StageRole::Host)=>self.microphone_owner==actor,
+            (RoleSwitch::Primary,StageRole::Guest)=>return Err("role_required".into()),
+            (_,k) if k!=StageRole::Operator=>return Err("operator_required".into()),
+            (RoleSwitch::Flight,_)=>p.role.flying,
+            (RoleSwitch::Broadcast,_)=>self.broadcast==actor,
+        };
+        if now==on{return Ok(());}
+        match what {
+            RoleSwitch::Primary=>self.role_primary(actor),
+            RoleSwitch::Flight=>self.role_flight(actor),
+            RoleSwitch::Broadcast=>self.role_broadcast(actor),
+        }
     }
     fn role_primary(&mut self,actor:i32)->Result<()> {
         let p=self.players.get(&actor).ok_or("not_joined")?;

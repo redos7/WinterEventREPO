@@ -443,7 +443,7 @@ namespace StarlightCabaret
                 + (offer ? "    •    " + L.T("5  Угостить кота") : "");
             bool play = space && playPressed && !pressed;
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
-            bool feed = offer && !pressed && !play && (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)
+            bool feed = offer && !WorldKeys.Typing && !pressed && !play && (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)
                 || keyboard != null && (keyboard.digit5Key.wasPressedThisFrame || keyboard.numpad5Key.wasPressedThisFrame));
             if ((pressed || play || feed) && !waiting)
             {

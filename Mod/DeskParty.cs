@@ -116,7 +116,7 @@ namespace StarlightCabaret
                 partyPhase=phase;
                 partyEdits.Clear();
                 partyRows.From=0;
-                confirming=null;
+                ask.Clear();
             }
             if(busy){partyMode=(string)state["mode"];partySeconds=(int)state["seconds"];}
             bool hide=partyMode=="hide",classic=partyMode=="tag";

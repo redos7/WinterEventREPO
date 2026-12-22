@@ -123,7 +123,7 @@ namespace StarlightCabaret
         void SetGoal(int rooms)
         {
             var quest=NativeCabaretClient.Quest;if(quest==null)return;rooms=Mathf.Clamp(rooms,1,60);goalWanted=rooms;
-            if(rooms<=Solved(quest)){goalPending=rooms;confirming="goal";confirmWhat=L.T("полночь сразу: решено уже ")+Solved(quest)+L.T(", цель ")+rooms;confirmUntil=Time.unscaledTime+4;Refresh(true);}
+            if(rooms<=Solved(quest)){goalPending=rooms;ask.Ask("goal");confirmWhat=L.T("полночь сразу: решено уже ")+Solved(quest)+L.T(", цель ")+rooms;Refresh(true);}
             else{goalPending=0;Do(new JObject{{"do","goal"},{"rooms",rooms}});}
         }
         void TurnRooms(int step){int pages=RoomPages;if(pages<2)return;roomPage=(roomPage+step+pages)%pages;gridShape=null;Refresh(true);}
@@ -304,7 +304,7 @@ namespace StarlightCabaret
             {
                 if(!goalFader.Dragging&&confirming!="goal")goalWanted=Goal(quest,defs);
                 int suggested=(int?)quest["goal_suggested"]??goalWanted;
-                if(confirming=="goal"){DeskKit.Relabel(goalSure,L.T("Точно?"));int g=goalPending;DeskKit.Rebind(goalSure,()=>{confirming=null;Do(new JObject{{"do","goal"},{"rooms",g}});});}
+                if(confirming=="goal"){DeskKit.Relabel(goalSure,L.T("Точно?"));int g=goalPending;DeskKit.Rebind(goalSure,()=>{if(ask.Press("goal"))Do(new JObject{{"do","goal"},{"rooms",g}});Refresh(true);});}
                 else{DeskKit.Relabel(goalSure,L.T("совет ")+suggested);DeskKit.Enable(goalSure,suggested!=goalWanted);DeskKit.Rebind(goalSure,()=>SetGoal(suggested));}
                 kit.Place(goalSure,W-12-10-CabaretPauseMenu.Fit(goalSure,kit.Type)*.42f,Main+225);
             }
