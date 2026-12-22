@@ -3,7 +3,7 @@
 
 Subsets to Latin + Cyrillic + the few symbols the page uses and writes WOFF2. A subset is a Modified Version under the
 SIL OFL 1.1 and every source family has a Reserved Font Name, so the family names in the 'name' table are replaced with
-our own ("Estate Display", "Estate Caps", "Estate Script"); copyright and licence records are kept. Licences: fonts/OFL.txt.
+our own ("Estate Display", "Estate Caps"); copyright and licence records are kept. Licences: fonts/OFL.txt.
 
 Needs fonttools + brotli (pip install fonttools brotli). Run from the repo root:
     python3 ServerHost/web/tools/make-fonts.py
@@ -18,8 +18,7 @@ OUT = ROOT / 'ServerHost' / 'web' / 'assets' / 'fonts'
 UNICODES = ('U+0020-007E,U+00A0-00FF,U+0401,U+0410-044F,U+0451,U+2013-2014,U+2018-201E,U+2022,U+2026,'
             'U+2116,U+2190-2193,U+2605,U+2744')
 FONTS = [('YesevaOne-Regular.ttf', 'EstateDisplay', 'Estate Display', 'Regular'),
-         ('PlayfairDisplaySC-Bold.ttf', 'EstateCaps', 'Estate Caps', 'Bold'),
-         ('MarckScript-Regular.ttf', 'EstateScript', 'Estate Script', 'Regular')]
+         ('PlayfairDisplaySC-Bold.ttf', 'EstateCaps', 'Estate Caps', 'Bold')]
 
 
 def main():
