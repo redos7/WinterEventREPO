@@ -52,6 +52,8 @@ SERVED = re.compile(r'^/screen/(%s-[a-z0-9]{1,16})/([va]\d{5}\.(?:webm|opk))$' %
 ERRORS = {'live', 'upcoming', 'age_restricted', 'private', 'members_only', 'unavailable', 'too_long', 'download_failed', 'convert_failed', 'no_space', 'timeout', 'failed', 'no_formats', 'geo_blocked', 'plex_unavailable', 'plex_unsupported', 'login_required', 'unreachable'}
 # yt-dlp's words for the refusals the host should read as such.
 REFUSALS = [
+    # YouTube refuses this server's address for now, not the video (HTTP 429, the "not a bot" check).
+    (re.compile(r'confirm you.{1,8}re not a bot|HTTP Error 429|too many requests', re.I), 'unreachable'),
     (re.compile(r'private video', re.I), 'private'),
     (re.compile(r'sign in to confirm your age|age[- ]restricted|inappropriate for some users', re.I), 'age_restricted'),
     (re.compile(r'members[- ]only|join this channel|available to this channel.s members', re.I), 'members_only'),
@@ -599,6 +601,8 @@ class Fetcher:
                 v.plex_hw, v.plex_filter = self.plex.video_options(v.id)
                 v.plex_in = self.plex.input_options()
                 facts = (clean_title(self.plex.catalog()[v.id]), duration, 24, ('plex', 'plex'))
+            elif v.id.startswith('plex'):   # the catalogue is not read yet (just started) or the film has left it
+                raise Refused('plex_unavailable')
             else:
                 facts = self.facts(v.id)
             with self.lock:
