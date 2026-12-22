@@ -553,7 +553,7 @@ namespace StarlightCabaret
                 }
                 else textSize = new Vector2(w - 2 * t - .05f, h - 2 * t - Mathf.Min(.04f, h * .1f));
                 if (shape == Shape.Oval) textSize = new Vector2(textSize.x * .8f, textSize.y * .72f);
-                if (shape == Shape.Finger || shape == Shape.FingerLeft) { float tip = h * .45f; textSize.x -= tip; textCentre.x += shape == Shape.Finger ? -tip / 2 : tip / 2; }
+                if (shape == Shape.Finger || shape == Shape.FingerLeft) { float tip = h * .45f; textSize.x -= tip - .03f; textSize.y *= 1.55f; /* to be read from afar: the letters fill the board, their line's air may pass its edges */ textCentre.x += shape == Shape.Finger ? -tip / 2 : tip / 2; }
                 if (shape == Shape.Arch) { textCentre.y -= Mathf.Min(h * .35f, w * .08f) * .15f; }
                 if (s.Outdoors && s.T != Treatment.Marquee) m.SnowCap(outline, d + .03f, seed, Mathf.Min(.075f, h * .15f));
                 front = d / 2 + .012f;
