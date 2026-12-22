@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.34.48
+
+- The sleigh at the crossing has a real way now. It comes through the field, crosses the rails straight on planks, turns in the station's yard and drives off again. It used to go round and round beside the rails, with bends too tight for a horse and a sleigh, and its runners went through the rails.
+- The road's snow follows the banks, and the ground no longer comes through its edge.
+- Under the observatory's dome the snow is a soft bluish shade now, not a bright patch, and there is less of it straight above the telescope. From outside its edges are round.
+- The server is unchanged.
+- У саней на переезде теперь настоящий путь. Они едут через поле, прямо пересекают рельсы по дощатому настилу, разворачиваются во дворе станции и уезжают обратно. Раньше сани кружили у самых рельсов, повороты были слишком крутыми для лошади с санями, а полозья проходили сквозь рельсы.
+- Снег дороги повторяет склоны насыпи, и земля больше не проступает по краю.
+- Под куполом обсерватории снег теперь выглядит мягкой синеватой тенью, а не ярким пятном, и прямо над телескопом его меньше. Снаружи у него округлые края.
+- Сервер не изменился.
+
 ## 2.34.47
 
 - The observatory has a whole glass roof again: one dome, not two loose cages one inside the other. Panes stand in every opening, the star frieze closes against the ribs, and snow lies on the hoops and the crown. The meteors are still seen through it.
