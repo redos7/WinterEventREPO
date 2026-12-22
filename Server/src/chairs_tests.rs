@@ -80,7 +80,7 @@ fn a_third_chair_is_solid_and_one_sits_on_it_alone_and_gets_up_onto_the_floor() 
         // The world collides with the seat the client draws: from above one meets it half a metre up.
         let (_, down) = r.physics.cast_ray(&Ray::new(spot + Vector::Y * 2., Vector::NEG_Y), 3., true, QueryFilter::default()).expect("something under the chair");
         assert!((2. - down - 0.5).abs() < 0.02, "chair {seat}: its seat is {:.3} m up", 2. - down);
-        assert_eq!(r.snapshot()["seats"].as_array().unwrap().len(), 47);
+        assert_eq!(r.snapshot()["seats"].as_array().unwrap().len(), 51);
         r.action(1, Action::Sit { seat }).unwrap_or_else(|e| panic!("chair {seat}: {e}"));
         assert_eq!(r.action(2, Action::Sit { seat }).unwrap_err(), "seat_occupied", "chair {seat}: two on one chair");
         assert_eq!(r.action(1, Action::Sit { seat }).unwrap_err(), "already_seated");

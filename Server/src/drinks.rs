@@ -9,6 +9,8 @@ pub const CUP_KINDS: [&str; 6] = ["drink_cocoa", "drink_latte", "drink_tea", "dr
 /// Half the height and the radius of each vessel as a cylinder.
 const CUP_SHAPE: [(f32, f32); 6] = [(0.08, 0.064), (0.075, 0.10), (0.0725, 0.085), (0.09, 0.052), (0.13, 0.038), (0.105, 0.058)];
 const CUP_SIPS: u8 = 3;
+/// A prop's index kept for a cup before a third chair (data/props.json, lay_snow).
+const VACANT: &str = "vacant";
 // Put a single presentation tick on the confirmed spill. Input normally arrives
 // at 50 Hz, even while standing still. A pause in that stream is visible here
 // before the next ping report. Never change the physics or wait for a client.
@@ -179,6 +181,39 @@ impl Map {
             }
         }
     }
+    /// The cups before the hall's third chairs (2.34.45): last among the drinks, so the stall's stock and the gift cups keep
+    /// the numbers that clients know them by. As props they first take the vacant places among the earlier ones (three
+    /// loose balls that lay by the courtyard's gifts, and a lump of snow), so that no other prop changes its index.
+    fn lay_third_cups(&mut self) {
+        self.third_cups.clear();
+        for (i, at) in self.third_drinks.iter().enumerate() {
+            let (half_height, radius) = CUP_SHAPE[i % 6];
+            let cup = PropDef {
+                kind: CUP_KINDS[i % 6].into(),
+                shape: PropShape::Cylinder { half_height, radius },
+                mass: 0.3,
+                position: [at[0], at[1] - 0.006 + half_height, at[2]],
+                rotation: prop_identity(),
+                pushable: true,
+                friction: 0.8,
+                restitution: 0.05,
+            };
+            let place = self.props.iter().position(|p| p.kind == VACANT);
+            self.third_cups.push(place.unwrap_or(self.props.len()));
+            match place {
+                Some(place) => self.props[place] = cup,
+                None => self.props.push(cup),
+            }
+        }
+    }
+    /// How many of those cups will need an index of their own.
+    fn third_cups_to_come(&self) -> usize {
+        self.third_drinks.len().saturating_sub(self.props.iter().filter(|p| p.kind == VACANT).count())
+    }
+    /// Whether a drink is a table's: the thirty of the hall as built, and the third chairs' at the end of the list.
+    fn table_drink(&self, drink: usize) -> bool {
+        drink < self.drinks.len() || drink >= self.cups() + self.gift_pool.cups.len()
+    }
     /// How many cups there are: the tables' and the stall's.
     pub(crate) fn cups(&self) -> usize {
         self.drinks.len() + if self.stall.is_some() && self.drinks.len() % 6 == 0 { 6 } else { 0 }
@@ -190,8 +225,8 @@ impl Room {
         if !(0..map.cups()).all(|i| map.props.get(map.first_cup + i).is_some_and(|p| p.kind == CUP_KINDS[i % 6])) {
             return vec![];
         }
-        // The host's gift cups follow the stall's (festive_gifts.rs): drink `cups() + j` is of kind `j % 6`.
-        (0..map.cups()).map(|i| map.first_cup + i).chain(map.gift_pool.cups.iter().copied())
+        // The host's gift cups follow the stall's (festive_gifts.rs): drink `cups() + j` is of kind `j % 6`. Then the third chairs'.
+        (0..map.cups()).map(|i| map.first_cup + i).chain(map.gift_pool.cups.iter().copied()).chain(map.third_cups.iter().copied())
             .map(|prop| Drink { prop, owner: 0, sips: CUP_SIPS, spilled_empty: false, sip_tick: 0, serial: 0, spilt: 0, spill_at: None, spill: [0.; 6], thrown: false, hit: vec![], bought: 0, idle: 0, flight: None })
             .collect()
     }
@@ -217,7 +252,8 @@ impl Room {
     }
     /// The stall's stock stays put under its floor until it is bought.
     pub(crate) fn stall_stock(&mut self) {
-        for drink in self.map.drinks.len()..self.drinks.len() {
+        for drink in 0..self.drinks.len() {
+            if self.map.table_drink(drink) { continue; }
             let prop = &self.props[self.drinks[drink].prop];
             let body = &mut self.physics.bodies[prop.body];
             body.set_position(prop.home, true);
@@ -381,7 +417,7 @@ impl Room {
         body.set_position(prop.home, true);
         body.set_linvel(Vector::ZERO, true);
         body.set_angvel(Vector::ZERO, true);
-        if drink >= self.map.drinks.len() {
+        if !self.map.table_drink(drink) {
             body.set_body_type(RigidBodyType::Fixed, true);
         }
         let d = &mut self.drinks[drink];
@@ -573,7 +609,7 @@ mod drinks_regression {
         let mut r = outdoors(2, [stall.counter[0] as f64, stall.counter[2] as f64]);
         let tables = r.map.drinks.len();
         // In stock: under the floor, fixed, and nobody's.
-        for d in &r.drinks[tables..] {
+        for d in &r.drinks[tables..tables + 6 + 12] {
             let body = &r.physics.bodies[r.props[d.prop].body];
             assert!(body.body_type() == RigidBodyType::Fixed && body.translation().y < r.map.point(stall.counter).y - 1.5, "stock is out of sight");
         }
@@ -659,7 +695,8 @@ mod drinks_regression {
             }
             let stood = r.physics.bodies[r.players[&1].body].translation();
             // (2.30: the hall's third chairs follow the seats out of doors; one gets up on the hall's floor there.)
-            let floor = if at[1] == 0. && at[0].abs() < 7.5 && at[2].abs() < 7.5 { 0. } else { -0.31 };
+            // (2.34.45: and the logs round the courtyard's fire stand on its paving, at the same height.)
+            let floor = if (at[1] == 0. && at[0].abs() < 7.5 && at[2].abs() < 7.5) || at[1] == -0.04 { 0. } else { -0.31 };
             assert!((stood.y - 0.85 - r.map.point([0., floor, 0.]).y).abs() < 0.1, "from seat {seat} one stood up at {stood:?}");
         }
     }
@@ -704,8 +741,8 @@ mod drinks_regression {
         assert_eq!(defs[first]["kind"], "drink_cocoa");
         assert_eq!(defs[first + 4]["kind"], "drink_sparkling");
         let s = r.snapshot();
-        // (And the host's twelve gift cups after them: festive_gifts.rs.)
-        assert_eq!(s["drinks"].as_array().unwrap().len(), 36 + 12);
+        // (And the host's twelve gift cups after them: festive_gifts.rs; and the third chairs' six.)
+        assert_eq!(s["drinks"].as_array().unwrap().len(), 36 + 12 + 6);
         assert_eq!(s["drinks"][0]["prop"], first);
         assert_eq!(s["drinks"][0]["sips"], 3);
         // They stand on their tables, upright and at rest.
@@ -719,7 +756,7 @@ mod drinks_regression {
         let (mut r, first) = room(2);
         let mut seq = 0;
         assert_eq!(r.action(1, Action::DrinkSip { drink: 0 }).unwrap_err(), "not_holding_drink");
-        assert_eq!(r.action(1, Action::DrinkSip { drink: 48 }).unwrap_err(), "invalid_drink");
+        assert_eq!(r.action(1, Action::DrinkSip { drink: 54 }).unwrap_err(), "invalid_drink");
         take(&mut r, 1, &mut seq, first);
         assert_eq!(r.snapshot()["drinks"][0]["owner"], 1);
         assert_eq!(r.action(2, Action::DrinkSip { drink: 0 }).unwrap_err(), "not_holding_drink");
@@ -1066,6 +1103,7 @@ mod drinks_regression {
         let mut seq = 0;
         let chairs: Vec<usize> = (0..r.map.seats.len()).filter(|&i| i < crate::MAP_SEATS || r.map.colliders.iter().any(|c| c.name == format!("Third chair seat {}", i + 1))).collect();
         assert_eq!(chairs.len(), 36);
+        let mut own = std::collections::BTreeSet::new();
         let cup_at = |r: &Room, d: usize| r.physics.bodies[r.props[r.drinks[d].prop].body].translation();
         let up_of = |r: &Room, d: usize| (*r.physics.bodies[r.props[r.drinks[d].prop].body].rotation() * Vector::Y).y;
         for &seat in &chairs {
@@ -1075,7 +1113,8 @@ mod drinks_regression {
             r.action(1, Action::Sit { seat }).unwrap_or_else(|e| panic!("seat {seat}: {e}"));
             for _ in 0..crate::ticks(0.5) { r.step(); }
             // The cup nearest the chair, on its own table.
-            let d = (0..r.map.drinks.len()).min_by(|&a, &b| cup_at(&r, a).distance(mark).total_cmp(&cup_at(&r, b).distance(mark))).unwrap();
+            let d = (0..r.drinks.len()).filter(|&d| r.map.table_drink(d)).min_by(|&a, &b| cup_at(&r, a).distance(mark).total_cmp(&cup_at(&r, b).distance(mark))).unwrap();
+            assert!(own.insert(d), "seat {seat}: its nearest cup {d} is another chair's");
             let home = cup_at(&r, d);
             assert!(home.distance(mark) < 1.8, "seat {seat}: nearest cup {:.2} m away", home.distance(mark));
             let prop = r.drinks[d].prop;

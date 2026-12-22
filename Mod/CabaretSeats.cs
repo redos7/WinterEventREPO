@@ -80,6 +80,8 @@ namespace StarlightCabaret
             if(outdoors&&!NativeCabaretClient.Implements("outdoor_seats"))return false;
             // The third chairs (2.30) only where the world has them (VenueModel.ShowThirdChairs hides them elsewhere).
             if(index>=VenueModel.Chairs&&!outdoors&&NativeCabaretClient.Active&&!NativeCabaretClient.Implements("third_chairs"))return false;string thing=outdoors&&hall.SeatKinds.TryGetValue(index,out var kind)&&kind=="LogSeat"?L.T("бревно"):L.T("скамейку");
+            // The logs round the courtyard's fire (2.34.45) likewise.
+            if(outdoors&&NativeCabaretClient.Active&&hall.CourtSeat(index)&&!NativeCabaretClient.Implements("court_logs"))return false;
             object owner=network?.CustomProperties[Keys[index]];
             if(network!=null && !(owner is int)){hint=L.T("Минутку…");return true;}
             if(owner is int held && held!=0){hint=L.T("Занято");return true;}

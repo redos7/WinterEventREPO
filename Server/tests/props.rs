@@ -360,7 +360,7 @@ fn shipped_props_stand_where_they_were_authored() {
     let map = base();
     // (The cups stand on the tables, out of anybody's way.)
     for a in &map.arrivals {
-        for p in &map.props[..map.first_cup] {
+        for p in map.props[..map.first_cup].iter().filter(|p| !p.kind.starts_with("drink_")) {
             let d = ((a[0] - p.position[0]).powi(2) + (a[2] - p.position[2]).powi(2)).sqrt();
             assert!(d > 3., "prop {} is {d:.2} m from an arrival", p.kind);
         }
@@ -403,9 +403,9 @@ fn wire_actions_decode_and_authoring_is_validated() {
     let good = serde_json::to_vec(&value).unwrap();
     let map = Map::read(&good).unwrap();
     // The four authored here, after them the thirty cups the tables are laid with and the six the stall keeps,
-    // and after those the thirty-six lumps of snow, the festive stock, the host's gift pool (12 goods, 12 cups), the
-    // route's five cord handles and mail bag, the campfire's four logs the twelve firecrackers and six tickets.
-    assert_eq!((map.first_cup, map.first_lump, map.props.len()), (4, 40, 152));
+    // and after those the thirty-five lumps of snow and a cup in the place of one more, the festive stock, the host's gift pool (12 goods, 12 cups), the
+    // route's five cord handles and mail bag, the campfire's four logs the twelve firecrackers and six tickets, and the other five cups of the third chairs.
+    assert_eq!((map.first_cup, map.first_lump, map.props.len()), (4, 40, 157));
     for (field, bad) in [("mass", json!(0.01)), ("mass", json!(1e9)), ("position", json!([900.0, 0.2, 0.0])), ("position", json!([0.0, 500.0, 0.0])), ("rotation", json!([0, 0, 0, 0])), ("kind", json!("")), ("pushable", json!(false)), ("shape", json!({"type":"box","size":[0.0,1.0,1.0]})), ("shape", json!({"type":"mesh"}))] {
         let mut broken = value.clone();
         broken["props"][0][field] = bad.clone();

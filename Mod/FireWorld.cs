@@ -38,6 +38,13 @@ namespace StarlightCabaret
             Instance = venueRoot.AddComponent<FireWorld>(); Instance.hall = venueRoot;
         }
         void OnDestroy() { if (Instance == this) Instance = null; }
+        /// (2.34.45) The courtyard fire place's logs and coals (CourtFire): they cool with the fire, whichever is built first.
+        static Renderer courtFuel;
+        internal static void CourtFuel(Renderer r)
+        {
+            courtFuel = r; if (!Instance) return;
+            foreach (var s in Instance.sources) if (s.Fx && s.Fx.Look == FireLook.Brazier) s.Fx.BindFuel(r);
+        }
 
         // From the vertices, not the renderers' bounds: VenuePracticalLights widens those for its animation.
         static Bounds Union(IEnumerable<Renderer> rs)
@@ -76,8 +83,9 @@ namespace StarlightCabaret
                 if (!fx) continue;
                 // Fuel in the hall mesh shares paints with the other fire.
                 // Dim only this renderer's material slots when the bed cools.
-                var shell = hall.transform.Find(look == FireLook.Hearth ? "17 | Carillon hearth lounge" : "18 | Snow court and lantern walks");
+                var shell = look == FireLook.Hearth ? hall.transform.Find("17 | Carillon hearth lounge") : null;
                 if (shell) fx.BindFuel(shell.GetComponent<Renderer>());
+                if (look == FireLook.Brazier && courtFuel) fx.BindFuel(courtFuel);
                 foreach (var r in tongues) Retire(r);
                 string sparkPrefix = prefix.Replace("tongue", "spark");
                 foreach (var t in nodes.Where(t => t.name.StartsWith(sparkPrefix))) { var r = t.GetComponent<Renderer>(); if (r) Retire(r); }

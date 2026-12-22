@@ -42,6 +42,9 @@ def collision_mesh(doc,binary,node,omit=(),cut=None):
 
 # (2.30) Third chairs: (table index in the GLB's order, angle round it in degrees), see dress().
 THIRD_CHAIRS=[(1,13.0),(2,173.5),(4,55.0),(7,287.5),(9,29.0),(10,156.0)]
+# (2.34.45) Log seats round the courtyard's fire: degrees round it (0 = map +x, 90 = +z, towards the hall), their middles
+# COURT_REACH from the fire. The south, where the paved walk passes, stays open. Then a small pile of firewood.
+COURT_LOGS=[28.0,92.0,148.0,204.0];COURT_REACH=2.25;COURT_LOG=[1.30,.46,.52];COURT_WOOD=dict(at=[-7.15,-15.55],face=18.0,size=[.92,.42,.46])
 
 # How far neighbouring slabs of the snowfield's floor reach into each other, metres.
 SEAM=.5
@@ -340,6 +343,26 @@ def dress(m):
   for box in (dict(name=f'Third chair seat {n}',center=[px,.25,pz],size=[.51,.5,.49],yaw=yaw),
               dict(name=f'Third chair back {n}',center=[round(x+1.24*ux,4),.68,round(z+1.24*uz,4)],size=[.48,.42,.105],yaw=yaw)):
    m['colliders'].append(box);added.append(box)
+ # (2.34.45) The two logs that stood close by the courtyard's fire give way to four one sits on, after every seat a client
+ # knows. The client keeps the old two for a server without `court_logs` (Mod/CourtFire.cs) and leaves the new ones out there.
+ m['colliders']=[c for c in m['colliders'] if c.get('name')!='Fireside log']
+ fire=doc['scenes'][0]['extras']['firepit']
+ for c in doc['scenes'][0]['extras']['colliders']:
+  if c['name']=='Fireside log':gone.append(dict(name=c['name'],center=c['center']));added.append(dict(c,unless='court_logs'))
+ for degrees in COURT_LOGS:
+  t=math.radians(degrees);x,z=round(fire[0]+COURT_REACH*math.cos(t),3),round(fire[2]+COURT_REACH*math.sin(t),3)
+  face=(270-degrees)%360;turn=math.radians(face+180)
+  box=dict(name='Grounds LogSeat',center=[x,round(COURT_LOG[1]/2,3),z],size=[COURT_LOG[0],COURT_LOG[1],COURT_LOG[2]],yaw=round((face+180)%360,3))
+  m['colliders'].append(box);added.append(dict(box,needs='court_logs'))
+  seat=dict(index=len(m['seats']),position=[x,round(COURT_LOG[1]-.5,3),z],rotation=[0,round(math.sin(turn/2),6),0,round(math.cos(turn/2),6)])
+  m['seats'].append(seat);outdoor.append(dict(seat,face=round(face,3),on='LogSeat',needs='court_logs'))
+ box=dict(name='Grounds court firewood',center=[COURT_WOOD['at'][0],COURT_WOOD['size'][1]/2,COURT_WOOD['at'][1]],size=COURT_WOOD['size'],yaw=COURT_WOOD['face'])
+ m['colliders'].append(box);added.append(dict(box,needs='court_logs'))
+ # (2.34.45) And a cup before each third chair, as far from the table's middle and as high as the thirty others are.
+ cups=[]
+ for table,degrees in THIRD_CHAIRS:
+  x,_,z=m['tables'][table];t=math.radians(degrees);cups.append([round(x+.445*math.cos(t),4),m['drinks'][0][1],round(z+.445*math.sin(t),4)])
+ m['third_drinks']=cups
  m['snowmen']=snowmen
  # Snow lying about the grounds, the embankment the line runs on and the gallery under the ice arcade
  # (Authoring/snow_grounds.py; Mod/Grounds.cs draws Mod/Grounds/terrain.json and collides with it): the very same
@@ -358,7 +381,7 @@ def dress(m):
  field=lambda c:drawn.get(tuple(c['center']),c['size'])
  m['snow']=[dict(min=[round(c['center'][0]-field(c)[0]/2,3),round(c['center'][2]-field(c)[2]/2,3)],max=[round(c['center'][0]+field(c)[0]/2,3),round(c['center'][2]+field(c)[2]/2,3)],top=round(c['center'][1]+c['size'][1]/2,3)) for c in m['colliders'] if c.get('name') in ('Inner snowfield','Outer snowfield','Courtyard floor') and not c.get('yaw')]
  out=pathlib.Path(__file__).resolve().parents[1]/'Mod/Venue/extras.json';out.parent.mkdir(exist_ok=True)
- out.write_text(json.dumps(dict(colliders=added,replaced=replaced,gone=gone,surface=surface,cuts=cuts,ice=m['ice'],seats=outdoor,stall=stall,snow=m['snow'],deck=edits,railCut=railCut),separators=(',',':'))+'\n')
+ out.write_text(json.dumps(dict(colliders=added,replaced=replaced,gone=gone,surface=surface,cuts=cuts,ice=m['ice'],seats=outdoor,cups=cups,stall=stall,snow=m['snow'],deck=edits,railCut=railCut),separators=(',',':'))+'\n')
  print(len(m['ice']),'sheet of ice,',len(outdoor),'seats out of doors,',len(snowmen),'snowmen on',len(m['snow']),'fields of snow')
  print(len(added),'colliders beyond the GLB:',sum(1 for c in added if c['name']=='Tree trunk'),'tree trunks,',sum(1 for c in added if c['name']=='Tree gap'),'gaps between them closed,',sum(1 for c in added if c['name'].startswith('Grounds ')) ,'on the grounds, stairwells',cuts)
 if a.props_only:

@@ -12,7 +12,8 @@
 // (`snow.lumps[i].r`) and the client scales its model by it.
 
 /// How many lumps there are in a room.
-pub const SNOW_LUMPS: usize = 36;
+/// (36 until 2.34.45: one gave its place among the 255 props to the cups before the hall's third chairs.)
+pub const SNOW_LUMPS: usize = 35;
 /// The radius a lump is described with to clients; they scale by `r / SNOW_BASE`.
 pub const SNOW_BASE: f32 = 0.25;
 const SNOW_MIN: f32 = 0.10;
@@ -441,9 +442,10 @@ impl Map {
             return;
         }
         let low = self.snow.iter().map(|g| g.top).fold(f32::MAX, f32::min) - 3.;
-        for i in 0..SNOW_LUMPS {
+        // (The place of the 36th is a cup's, if there are cups to lay.)
+        for i in 0..SNOW_LUMPS + usize::from(!self.third_drinks.is_empty()) {
             self.props.push(PropDef {
-                kind: "snow_lump".into(),
+                kind: if i < SNOW_LUMPS { "snow_lump" } else { VACANT }.into(),
                 shape: PropShape::Sphere { radius: SNOW_BASE },
                 mass: snow_mass(SNOW_BASE),
                 // In stock: under the ground at the edge of the estate.
