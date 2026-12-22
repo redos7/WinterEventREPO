@@ -110,18 +110,27 @@ namespace StarlightCabaret
         static bool stepping;
         static readonly List<IEnumerator> pushes = new List<IEnumerator>();
         /// A routine whose failure is its own: reported to failed, the job it runs in goes on.
+        // (the routine a Guarded step was running, for the trace's «slow step» note: the wrapper says nothing)
+        static IEnumerator guardedInner;
         static IEnumerator Guarded(IEnumerator routine, Action<Exception> failed)
         {
             var stack = new Stack<IEnumerator>(); stack.Push(routine);
             while (stack.Count > 0)
             {
                 object current; bool more;
-                try { more = stack.Peek().MoveNext(); current = more ? stack.Peek().Current : null; }
+                try { guardedInner = stack.Peek(); more = stack.Peek().MoveNext(); current = more ? stack.Peek().Current : null; }
                 catch (Exception ex) { Unwind(stack); ex = Unwrap(ex); if (failed != null) failed(ex); else Debug.LogException(ex); yield break; }
                 if (!more) { stack.Pop(); continue; }
                 if (current is IEnumerator nested) { stack.Push(nested); continue; }
                 yield return current;
             }
+        }
+        static string Describe(IEnumerator top)
+        {
+            string name = top.GetType().Name;
+            if (guardedInner != null && name.StartsWith("<Guarded>")) { var t = guardedInner.GetType(); name = (t.DeclaringType != null ? t.DeclaringType.Name + "." : "") + t.Name; }
+            else if (top.GetType().DeclaringType != null) name = top.GetType().DeclaringType.Name + "." + name;
+            return name;
         }
         /// Runs a routine to its end now (the non-loading path, and a fallback).
         internal static void Drain(IEnumerator routine, Action<Exception> failed = null)
@@ -182,7 +191,7 @@ namespace StarlightCabaret
                     LoadTrace.Phase("hall complete");
                     Debug.Log("[Starlight Cabaret] Hall staging: hall complete in " + ((Clock.Elapsed.TotalMilliseconds - loadingSince) / 1000).ToString("F2") + " s, " + Steps + " steps over " + Frames + " frames");
                     try { HallHash.Report(Root); } catch (Exception ex) { Debug.LogWarning("[Starlight Cabaret] Hall hash: " + ex); }
-                    Loading = false; Root = null; StaticGltf.ForgetAhead(); EventFoley.ForgetAudio();
+                    Loading = false; Root = null; StaticGltf.ForgetAhead(); EventFoley.ForgetAudio(); TextureCache.Forget();
                 }
             }
             else quietFrames = 0;
@@ -196,11 +205,11 @@ namespace StarlightCabaret
                 var top = stack.Peek();
                 Steps++;
                 bool more;
-                stepping = true; pushes.Clear();
+                stepping = true; pushes.Clear(); guardedInner = null;
                 double began = LoadTrace.Running ? LoadTrace.NowMs : -1;
                 try { more = top.MoveNext(); }
                 finally { stepping = false; }
-                if (began >= 0 && LoadTrace.NowMs - began >= 40) LoadTrace.Note("slow step " + job.Name + "/" + top.GetType().Name + " " + (LoadTrace.NowMs - began).ToString("F0") + " ms");
+                if (began >= 0 && LoadTrace.NowMs - began >= 40) LoadTrace.Note("slow step " + job.Name + "/" + Describe(top) + " " + (LoadTrace.NowMs - began).ToString("F0") + " ms");
                 bool goOn = true;
                 if (!more) stack.Pop();
                 else switch (top.Current)

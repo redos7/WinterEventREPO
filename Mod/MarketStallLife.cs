@@ -137,8 +137,8 @@ namespace StarlightCabaret
             if (!body || index == null) return;
             var image = doc["images"][(int)doc["textures"][(int)index]["source"]];
             var map = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Stall glow", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp }; owned.Add(map);
-            if (!ImageConversion.LoadImage(map, source.ImageBytes(image), false)) return;
-            map.Compress(true); map.Apply(true, true);
+            if (!TextureCache.LoadCompressed(map, source.ImageBytes(image))) return;
+            map.Apply(true, true);
             var paint = body.sharedMaterial; if (!paint || !paint.HasProperty("_EmissionColor")) return;
             paint.SetTexture("_EmissionMap", map); paint.SetColor("_EmissionColor", Color.white * GlowLevel); paint.EnableKeyword("_EMISSION");
             paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;

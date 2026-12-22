@@ -214,7 +214,7 @@ namespace StarlightCabaret
             generation++;ResetFrame();inputCredit=2;creditAt=Time.unscaledTimeAsDouble;picking=repick=joiningPhase=false;rooms.Clear();roomOrder.Clear();refused.Clear();requested=true;hitsKnown=false;hitsSeen=0;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;sprintPresentationUntil=0;prediction.Reset();predictionSupported=false;predictionFrozen=false;crouchToggle=false;deadline=Time.unscaledTime+20;
             LoadTrace.Begin("join");
             // (2.34.19) The models the hall reads start parsing on worker threads now, while the connection is made.
-            StaticGltf.PrefetchHall();EventFoley.PrefetchAudio();SnowPrints.PrepareAhead();
+            StaticGltf.PrefetchHall();EventFoley.PrefetchAudio();SnowPrints.PrepareAhead();TextureCache.PrepareAhead();
             using(LoadTrace.Mark("map hash"))mapHash=MapHash.Result;
             client=new LoadBalancingClient(ConnectionProtocol.Udp);client.AddCallbackTarget(this);
             previousBackground=Application.runInBackground;backgroundOwned=true;Application.runInBackground=true;
