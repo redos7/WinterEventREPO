@@ -26,6 +26,9 @@ namespace StarlightCabaret
         internal static Gamepad Device=>On?Gamepad.current:null;
         /// The D-pad is held down in the event's world (or in the lobby the host leaves from).
         internal static bool Layer{get;private set;}
+        static List<InputKey> off;static bool aimOff;
+        static readonly AccessTools.FieldRef<InputManager,List<InputKey>> OffList=AccessTools.FieldRefAccess<InputManager,List<InputKey>>("disableControlsIncludeList");
+        static readonly AccessTools.FieldRef<InputManager,float> OffTimer=AccessTools.FieldRefAccess<InputManager,float>("disableControlsIncludeTimer"),AimTimer=AccessTools.FieldRefAccess<InputManager,float>("disableAimingTimer");
         static bool tail,useTaken;static int scopeFrame=-10;
         static bool Here=>WorldKeys.Live&&CabaretPlugin.TakesKeys;
         static readonly List<InputKey> LayerOff=new List<InputKey>(),ScopeOff=new List<InputKey>{InputKey.Map,InputKey.Grab,InputKey.PushPull,InputKey.Push,InputKey.Pull,InputKey.Rotate,
@@ -47,10 +50,16 @@ namespace StarlightCabaret
                 LayerOff.Clear();LayerOff.AddRange(Taken);
                 // What is in the hand stays in it; the DJ's right stick is the crossfader here, everybody else's still looks.
                 if(!(PhysGrabber.instance&&PhysGrabber.instance.grabbed))LayerOff.Add(InputKey.Grab);
-                if(DjDeck.KeysActive)InputManager.instance.DisableAiming(.1f);
-                InputManager.instance.DisableControlsSpecific(.1f,LayerOff);
+                if(DjDeck.KeysActive){InputManager.instance.DisableAiming(.1f);aimOff=true;}
+                InputManager.instance.DisableControlsSpecific(.1f,LayerOff);off=LayerOff;
             }
-            else if(g!=null&&Time.frameCount-scopeFrame<=2)InputManager.instance.DisableControlsSpecific(.1f,ScopeOff);
+            else if(g!=null&&Time.frameCount-scopeFrame<=2){InputManager.instance.DisableControlsSpecific(.1f,ScopeOff);off=ScopeOff;}
+            else if(off!=null)
+            {
+                // Given back at once, not when the game's own countdown gets there; another's list is left alone.
+                var im=InputManager.instance;if(im){if(ReferenceEquals(OffList(im),off))OffTimer(im)=0;if(aimOff)AimTimer(im)=0;}
+                off=null;aimOff=false;
+            }
             Card();
         }
         static ButtonControl Of(PadKey key,Gamepad g)
