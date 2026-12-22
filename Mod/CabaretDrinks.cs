@@ -412,9 +412,9 @@ namespace StarlightCabaret
             }
             hint=Russian[mine%6]+(sips>0?"  •  "+key+L.T(": глоток (осталось ")+sips+L.T(")  •  держать ")+key+L.T(": выплеснуть"):L.T("  •  пусто — на столе наполнится снова"));
             if(sips<=0){held=-1;return true;}
-            if(Input.GetKeyDown(key)){held=Time.unscaledTime;thrown=false;}
-            if(held>=0&&!thrown&&Input.GetKey(key)&&Time.unscaledTime-held>.45f){thrown=true;NativeCabaretClient.Drink("drink_splash",mine);}
-            if(held>=0&&Input.GetKeyUp(key)){if(!thrown)NativeCabaretClient.Drink("drink_sip",mine);held=-1;}
+            if(Pad.KeyDown(key)){held=Time.unscaledTime;thrown=false;}
+            if(held>=0&&!thrown&&Pad.KeyHeld(key)&&Time.unscaledTime-held>.45f){thrown=true;NativeCabaretClient.Drink("drink_splash",mine);}
+            if(held>=0&&Pad.KeyUp(key)){if(!thrown)NativeCabaretClient.Drink("drink_sip",mine);held=-1;}
             return true;
         }
         // ---- the market stall: a token for a cup of one's choice, set on the counter

@@ -3420,6 +3420,242 @@
    "ru": "Билет можно использовать после выхода из комнаты задания",
    "en": "Use your ticket after leaving the quest room"
   },
+  "gamepad.01001c26": {
+   "ru": "Правый стик — обзор     ",
+   "en": "Right stick to pan     "
+  },
+  "gamepad.0496dc3f": {
+   "ru": " вниз",
+   "en": " down"
+  },
+  "gamepad.05210d60": {
+   "ru": "Правый стик",
+   "en": "Right stick"
+  },
+  "gamepad.11dd719c": {
+   "ru": " — Аа · ",
+   "en": " — Aa · "
+  },
+  "gamepad.13cf4cae": {
+   "ru": "Взять или вернуть микрофон",
+   "en": "Take or return the microphone"
+  },
+  "gamepad.20eb9af9": {
+   "ru": " — готово · ",
+   "en": " — done · "
+  },
+  "gamepad.2287500c": {
+   "ru": " — аплодисменты, браво, оценка",
+   "en": " — applause, cheer, vote"
+  },
+  "gamepad.24e33c58": {
+   "ru": "Второе действие рядом",
+   "en": "Second action nearby"
+  },
+  "gamepad.2c028e70": {
+   "ru": "Вернуть группу в лобби",
+   "en": "Return the group to the lobby"
+  },
+  "gamepad.2c3b6b24": {
+   "ru": "В эфир / снять",
+   "en": "Go on air / off air"
+  },
+  "gamepad.30c7ffd4": {
+   "ru": "Оценка: меньше / больше",
+   "en": "Vote: fewer / more stars"
+  },
+  "gamepad.377c85a8": {
+   "ru": " — взять или убрать\n",
+   "en": " — take or put away\n"
+  },
+  "gamepad.489be56f": {
+   "ru": "Стрелки",
+   "en": "Arrows"
+  },
+  "gamepad.48adee4f": {
+   "ru": " — все комнаты · ",
+   "en": " — all rooms · "
+  },
+  "gamepad.4b69395a": {
+   "ru": "крест вниз",
+   "en": "D-pad down"
+  },
+  "gamepad.5a514e21": {
+   "ru": "Развести костёр (5 мин)",
+   "en": "Light a bonfire (5 min)"
+  },
+  "gamepad.66414530": {
+   "ru": "Аа",
+   "en": "Aa"
+  },
+  "gamepad.6e50df3f": {
+   "ru": "Подарок ложится в свободный слот инвентаря, монеты не тратятся.",
+   "en": "The gift goes into a free inventory slot; no coins are spent."
+  },
+  "gamepad.707d45e0": {
+   "ru": " — зум     ",
+   "en": " — zoom     "
+  },
+  "gamepad.716dcee3": {
+   "ru": " — выбрать, ",
+   "en": " — choose, "
+  },
+  "gamepad.7241eeb7": {
+   "ru": "Взять поджаренный",
+   "en": "Take a toasted one"
+  },
+  "gamepad.774dd371": {
+   "ru": "Аплодисменты",
+   "en": "Applause"
+  },
+  "gamepad.77b149ca": {
+   "ru": " — страницы",
+   "en": " — pages"
+  },
+  "gamepad.7cc4af65": {
+   "ru": "Отвезти группу в кабаре",
+   "en": "Take the group to the cabaret"
+  },
+  "gamepad.83ed6801": {
+   "ru": " — вернуться к модели",
+   "en": " — back to the model"
+  },
+  "gamepad.85d6edc2": {
+   "ru": "Скрыться / показаться",
+   "en": "Hide / show yourself"
+  },
+  "gamepad.8766bdd6": {
+   "ru": "Браво",
+   "en": "Bravo"
+  },
+  "gamepad.89d91e0a": {
+   "ru": "пульт",
+   "en": "desk"
+  },
+  "gamepad.8ae0723e": {
+   "ru": " · в инвентаре, крестовина",
+   "en": " · in your inventory, D-pad"
+  },
+  "gamepad.8e197533": {
+   "ru": " · в сумке",
+   "en": " · in your bag"
+  },
+  "gamepad.91a31758": {
+   "ru": " — соседние комнаты",
+   "en": " — next rooms"
+  },
+  "gamepad.9ac4c0d8": {
+   "ru": "Угостить кота",
+   "en": "Treat the cat"
+  },
+  "gamepad.9bf9ca17": {
+   "ru": " — разделы · ",
+   "en": " — sections · "
+  },
+  "gamepad.a3d015b0": {
+   "ru": "Журнал депеш",
+   "en": "Dispatch journal"
+  },
+  "gamepad.af5240cb": {
+   "ru": " — стереть · ",
+   "en": " — erase · "
+  },
+  "gamepad.b06e8ebb": {
+   "ru": "вставить",
+   "en": "paste"
+  },
+  "gamepad.b0a05c2e": {
+   "ru": " — раскладка · ",
+   "en": " — layout · "
+  },
+  "gamepad.b5c67811": {
+   "ru": " на комнате — крупно · ",
+   "en": " on a room: enlarge · "
+  },
+  "gamepad.be6aa7b1": {
+   "ru": "Пуск / пауза",
+   "en": "Play / pause"
+  },
+  "gamepad.c240b0f0": {
+   "ru": "Выбрать в сумке",
+   "en": "Choose from the bag"
+  },
+  "gamepad.c5749b30": {
+   "ru": "стереть",
+   "en": "erase"
+  },
+  "gamepad.c97fa8b2": {
+   "ru": "Следующий трек",
+   "en": "Next track"
+  },
+  "gamepad.cc4db9f0": {
+   "ru": "Пробел/Ctrl",
+   "en": "Space/Ctrl"
+  },
+  "gamepad.cdf18498": {
+   "ru": " — все действия",
+   "en": " — all actions"
+  },
+  "gamepad.d67c91fd": {
+   "ru": " — страницы · ",
+   "en": " — pages · "
+  },
+  "gamepad.e0e89b7a": {
+   "ru": "Смотрите вверх над сценой · ",
+   "en": "Look up above the stage · "
+  },
+  "gamepad.e1d9ca38": {
+   "ru": " — закрыть",
+   "en": " — close"
+  },
+  "gamepad.e6bcffd2": {
+   "ru": "Кроссфейдер / музыка",
+   "en": "Crossfader / music"
+  },
+  "gamepad.e7ee6023": {
+   "ru": "Записаться на игру / отказаться",
+   "en": "Join the game / leave it"
+  },
+  "gamepad.e8c13ee2": {
+   "ru": "все действия",
+   "en": "all actions"
+  },
+  "gamepad.eeacc1dc": {
+   "ru": "В зале: ",
+   "en": "In the hall: "
+  },
+  "gamepad.ef752b08": {
+   "ru": "Карта неба     ",
+   "en": "Sky chart     "
+  },
+  "gamepad.ef83c298": {
+   "ru": "Потушить бенгальский огонь",
+   "en": "Put out the sparkler"
+  },
+  "gamepad.efcca25b": {
+   "ru": " — пробел · ",
+   "en": " — space · "
+  },
+  "gamepad.f3a894e5": {
+   "ru": "Взлететь / приземлиться",
+   "en": "Take off / land"
+  },
+  "gamepad.f530c410": {
+   "ru": "пробел",
+   "en": "space"
+  },
+  "gamepad.f61ac56e": {
+   "ru": "Убрать: ",
+   "en": "Put away: "
+  },
+  "gamepad.f61d3dcc": {
+   "ru": "За пульт / отойти",
+   "en": "To the desk / step away"
+  },
+  "gamepad.fabab644": {
+   "ru": "правый стик",
+   "en": "right stick"
+  },
   "halllightscenes.0a7c9dbb": {
    "ru": "шар и цветные лучи, весело",
    "en": "mirror ball and coloured beams, lively"

@@ -52,7 +52,7 @@ namespace StarlightCabaret
             // (The key on either of the game's input paths, as QuestConsole reads its keys: the legacy one and the input
             // system's keyboard, which the stand's probe presses through.)
             var kb = UnityEngine.InputSystem.Keyboard.current;
-            bool keyDown = Input.GetKey(key) || kb != null && Enum.TryParse(key.ToString(), out UnityEngine.InputSystem.Key k) && k != UnityEngine.InputSystem.Key.None && kb[k].isPressed;
+            bool keyDown = Pad.KeyHeld(key) || kb != null && Enum.TryParse(key.ToString(), out UnityEngine.InputSystem.Key k) && k != UnityEngine.InputSystem.Key.None && kb[k].isPressed;
             int hand = NativeProps.InHand; bool down = input && !WorldKeys.Typing && (Holding ?? keyDown);
             bool pressed = down && !self.wasDown; self.wasDown = down;
             if (hand < 0 || !input || !Available) { self.Cancel(); return Gesture.None; }

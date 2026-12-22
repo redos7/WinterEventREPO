@@ -84,7 +84,7 @@ namespace StarlightCabaret
         bool handEdge,actionAim;
         double inputCredit=2,creditAt;
         float actionYaw,actionPitch;
-        bool predictionSupported,cameraPoseSupported,propsSupported,compactMotion,patched,crouchToggle,predictionFrozen;
+        bool predictionSupported,cameraPoseSupported,propsSupported,compactMotion,patched,crouchToggle,sprintToggle,predictionFrozen;
         // Input is unreliable: a press rides three consecutive packets and the
         // server acts on the flag's rising edge only.
         // A test stand has no focused window; with this switch the keys are read all the same.
@@ -211,7 +211,7 @@ namespace StarlightCabaret
             checkingButton = button;
             checkingButton.SetChecking(true);
             playersByActor.Clear();
-            generation++;ResetFrame();inputCredit=2;creditAt=Time.unscaledTimeAsDouble;picking=repick=joiningPhase=false;rooms.Clear();roomOrder.Clear();refused.Clear();requested=true;hitsKnown=false;hitsSeen=0;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;sprintPresentationUntil=0;prediction.Reset();predictionSupported=false;predictionFrozen=false;crouchToggle=false;deadline=Time.unscaledTime+20;
+            generation++;ResetFrame();inputCredit=2;creditAt=Time.unscaledTimeAsDouble;picking=repick=joiningPhase=false;rooms.Clear();roomOrder.Clear();refused.Clear();requested=true;hitsKnown=false;hitsSeen=0;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;sprintPresentationUntil=0;prediction.Reset();predictionSupported=false;predictionFrozen=false;crouchToggle=sprintToggle=false;deadline=Time.unscaledTime+20;
             LoadTrace.Begin("join");
             // (2.34.19) The models the hall reads start parsing on worker threads now, while the connection is made.
             StaticGltf.PrefetchHall();EventFoley.PrefetchAudio();SnowPrints.PrepareAhead();WorkerTexture.PrepareHall();Grounds.PrepareAhead();DrinkModels.PrepareAhead();
@@ -261,8 +261,8 @@ namespace StarlightCabaret
             StageRoles.Keys(accepting);Karaoke.Keys(accepting);
             if(PartyGame.Blocked){accepting=false;jumpPackets=0;tumblePackets=0;}
             bool flying=StageRoles.Flying;
-            float vertical=flying&&accepting?((Input.GetKey(KeyCode.Space)?1:0)-(Input.GetKey(KeyCode.LeftControl)?1:0)):0;
-            bool jumped=!flying&&accepting&&!DjDeck.KeysActive&&SemiFunc.InputDown(InputKey.Jump);// (At the DJ desk the space bar is play/pause, not a jump.) (A jump goes out in the frame it is pressed, not at the next tick: the server leaves the ground that much sooner after the picture does.)
+            float vertical=flying&&accepting?Mathf.Clamp((Input.GetKey(KeyCode.Space)?1:0)-(Input.GetKey(KeyCode.LeftControl)?1:0)+Pad.Climb,-1,1):0;
+            bool jumped=!flying&&accepting&&(!DjDeck.KeysActive||Pad.On)&&SemiFunc.InputDown(InputKey.Jump);// (At the DJ desk the space bar is play/pause, not a jump.) (A jump goes out in the frame it is pressed, not at the next tick: the server leaves the ground that much sooner after the picture does.)
             if(jumped){jumpPackets=3;nextInput=0;}
             if(prediction.Stock2&&!flying&&accepting&&SemiFunc.InputDown(InputKey.Tumble))
             {
@@ -272,13 +272,25 @@ namespace StarlightCabaret
                 if(!ownTumbling&&!tumbleShown&&!predictionFrozen&&prediction.TumbleLock<=0){tumbleAsked=Time.unscaledTime;ShowTumble(true);}
             }
             if(InputManager.instance&&InputManager.instance.InputToggleGet(InputKey.Crouch))
-            {if(accepting&&SemiFunc.InputDown(InputKey.Crouch))crouchToggle=!crouchToggle;inputCrouch=crouchToggle;}
+            {if(accepting&&SemiFunc.InputDown(InputKey.Crouch)){crouchToggle=!crouchToggle;if(crouchToggle)sprintToggle=false;}inputCrouch=crouchToggle;}
             else inputCrouch=accepting&&SemiFunc.InputHold(InputKey.Crouch);
             if(flying)inputCrouch=false;
-            inputSprint=!flying&&accepting&&SemiFunc.InputHold(InputKey.Sprint);
-            Vector2 movement=accepting?Vector2.ClampMagnitude(SemiFunc.InputMovement(),1):Vector2.zero;
+            // (2.34.34) Sprint as the stock controller has it (PlayerController.Update): one press starts it where the player's
+            // setting for the device in use says so (a pad's default), it takes the crouch off and a crouch takes it off, and on
+            // a pad the stick let go ends it. The button still down after the press that ended it goes on sprinting, as there.
+            Vector2 stick=SemiFunc.InputMovement();
+            if(InputManager.instance&&InputManager.instance.InputToggleGet(InputKey.Sprint))
+            {
+                if(accepting&&!flying&&!ownTumbling&&SemiFunc.InputDown(InputKey.Sprint)){sprintToggle=!sprintToggle;if(sprintToggle){crouchToggle=false;if(InputManager.instance.InputToggleGet(InputKey.Crouch))inputCrouch=false;}}
+                if(sprintToggle&&Pad.On&&stick.sqrMagnitude<.0001f)sprintToggle=false;
+            }
+            else sprintToggle=false;
+            inputSprint=!flying&&accepting&&(sprintToggle||SemiFunc.InputHold(InputKey.Sprint));
+            // The stick's tilt as there (FixedUpdate): the way it points, at a tenth to the whole of the pace; a sprint is whole.
+            float tilt=stick.sqrMagnitude<=0?0:Pad.On&&!(inputSprint&&!inputCrouch)?Mathf.Lerp(pc.analogMovementMinSpeed,1,Mathf.Clamp01(stick.magnitude)):1;
+            Vector2 movement=accepting?stick.normalized*tilt:Vector2.zero;
             pc.InputDirectionRaw=new Vector3(movement.x,0,movement.y).normalized;
-            pc.InputAnalogAmount=movement.sqrMagnitude>.01f?movement.magnitude:1f;
+            pc.InputAnalogAmount=accepting&&tilt>0?tilt:1f;
             // Match stock aim: rendered camera includes bob/noise and must not steer the motor.
             float yaw=pc.cameraGameObject?pc.cameraGameObject.transform.localRotation.eulerAngles.y:pc.transform.eulerAngles.y;inputYaw=yaw;
             Vector3 move=Quaternion.Euler(0,yaw,0)*new Vector3(movement.x,0,movement.y);inputMove=new Vector2(move.x,move.z);

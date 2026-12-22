@@ -388,6 +388,9 @@ namespace StarlightCabaret
                     ((RectTransform)popup.okButton.transform).anchoredPosition.x+140f,rect.anchoredPosition.y);
             }
             roster.Refresh();
+            var pad = PadPage.On(popup); pad.Start = () => roster.list ? roster.list : popup.transform; pad.Scope = () => roster.kickBar && roster.kickBar.gameObject.activeSelf ? roster.kickBar : null;
+            pad.Back = () => { if (!roster.kickBar || !roster.kickBar.gameObject.activeSelf) return false; roster.CloseKick(); return true; };
+            pad.Turn = by => { int was = roster.page; roster.page = Mathf.Max(0, was + by); roster.Refresh(); };
         }
 
         // The pop-up page is laid out for one sentence, and its body holds two rows. A room of sixty needs a list:
@@ -448,7 +451,7 @@ namespace StarlightCabaret
         }
         // ---- «Выгнать» (2.30): a bar over the list's last two rows asks «Точно выгнать <имя>?», with a reason to pick
         // (optional; sent as a code, the one removed reads it in their own language) and «Выгнать» / «Отмена».
-        int kickActor;string kickReason="";RectTransform kickBar;TextMeshProUGUI kickLine,kickNote;readonly List<(MenuButton button,string code)> kickChips=new List<(MenuButton,string)>();
+        MenuButton kickNo;int kickActor;string kickReason="";RectTransform kickBar;TextMeshProUGUI kickLine,kickNote;readonly List<(MenuButton button,string code)> kickChips=new List<(MenuButton,string)>();
         internal void AskKick(int actor)
         {
             if(!list)return;kickActor=actor;kickReason="";
@@ -460,7 +463,7 @@ namespace StarlightCabaret
                 kickLine=RowText(kickBar,popup.bodyTextMesh,"Kick question",-300,600,14);kickLine.rectTransform.anchoredPosition=new Vector2(-300,18);kickLine.color=DeskKit.Ink;
                 kickNote=RowText(kickBar,popup.bodyTextMesh,"Kick note",-300,600,9.5f);kickNote.rectTransform.anchoredPosition=new Vector2(-300,-16);kickNote.alignment=TextAlignmentOptions.MidlineRight;kickNote.color=DeskKit.Dim;
                 var go=SmallButton(popup.okButton,kickBar,L.T("Выгнать"),70,150,18,()=>{int a=kickActor;CloseKick();if(a!=0)PlayerList.Kick(a,kickReason);});go.colorNormal=DeskKit.Hot;
-                SmallButton(popup.okButton,kickBar,L.T("Отмена"),64,226,18,CloseKick);
+                kickNo=SmallButton(popup.okButton,kickBar,L.T("Отмена"),64,226,18,CloseKick);
             }
             foreach(var c in kickChips)if(c.button)Destroy(c.button.gameObject);kickChips.Clear();
             if(NativeCabaretClient.Implements("kick"))
@@ -473,7 +476,7 @@ namespace StarlightCabaret
             DeskKit.Say(kickLine,L.T("Точно выгнать ")+PlayerList.Short(name.Replace('\n',' '),24)+"?");
             kickLine.rectTransform.sizeDelta=new Vector2(440,kickLine.rectTransform.sizeDelta.y);
             DeskKit.Say(kickNote,NativeCabaretClient.Implements("kick")?L.T("вернуться сможет через 5 мин"):L.T("сможет сразу вернуться"));
-            Wire();
+            Wire();PadMenu.Want(()=>kickNo.transform);
         }
         void Paint(){foreach(var c in kickChips)if(c.button)c.button.colorNormal=c.code==kickReason?DeskKit.Gold:new Color(.7f,.76f,.82f);}
         void CloseKick(){kickActor=0;if(kickBar)kickBar.gameObject.SetActive(false);Wire();}

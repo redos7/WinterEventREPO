@@ -19,6 +19,8 @@ namespace StarlightCabaret
         }
         internal static Vector2 Local(RectTransform rect)
         {
+            // On a gamepad the pointer is where the focus is (PadMenu), or nowhere.
+            if(Pad.On)return PadMenu.Pointer(out var world)?(Vector2)rect.InverseTransformPoint(world):new Vector2(-1e5f,-1e5f);
             return Local(rect,SemiFunc.UIMousePosToUIPos());
         }
         internal static Vector2 Local(RectTransform rect,Vector2 pointer)

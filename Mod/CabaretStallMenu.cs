@@ -77,6 +77,7 @@ namespace StarlightCabaret
             CabaretPauseMenu.SetAction(back, L.T("Назад"), Leave);
             WireNavigation();
             Refresh();
+            var pad=PadPage.On(popup);pad.OwnWiring=true;pad.Start=()=>cards[0].transform;pad.Back=()=>{Leave();return true;};
             if (selectionBox) selectionBox.transform.SetAsLastSibling();
         }
 

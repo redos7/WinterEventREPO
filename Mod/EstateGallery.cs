@@ -68,6 +68,7 @@ namespace StarlightCabaret
                     }
                 }
                 bool offer=FoxPlaySupported && playKey!=KeyCode.None && playKey!=key;
+                if(offer)Pad.OfferSecond();
                 hint=foxPlaying ? L.T("Лисёнок играет…") : key+L.T("   Погладить лисёнка")+
                     (offer ? "    •    "+playKey+L.T("   Снежок для лисёнка") : "");
                 if(!foxPlaying && foxAge>=.48f && (pressed || offer && playPressed)){

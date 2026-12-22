@@ -506,9 +506,9 @@ namespace StarlightCabaret
                 bool dismount=input && WorldKeys.Down(KeyCode.Q);
                 if(pendingThrottle)
                 {
-                    if(Input.GetKey(key) && Time.unscaledTime-throttlePressed>=.65f)
+                    if(Pad.KeyHeld(key) && Time.unscaledTime-throttlePressed>=.65f)
                     {pendingThrottle=false;dismount=true;}
-                    else if(!Input.GetKey(key))
+                    else if(!Pad.KeyHeld(key))
                     {pendingThrottle=false;if(!dismount)DepartFor(departure);}
                 }
                 if(Time.unscaledTime<showOrderUntil)hint=order+"   •   "+hint;

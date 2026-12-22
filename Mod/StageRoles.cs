@@ -31,6 +31,7 @@ namespace StarlightCabaret {
    if(role!="guest"&&Down(KeyCode.F,UnityEngine.InputSystem.Key.F))action="primary";
    if(role=="operator"&&Down(KeyCode.Q,UnityEngine.InputSystem.Key.Q))action="flight";
    if(role=="operator"&&Down(KeyCode.R,UnityEngine.InputSystem.Key.R))action="broadcast";
+   if(role!="guest"&&Pad.Down(PadKey.Role))action="primary";else if(role=="operator")action=Pad.Down(PadKey.Leave)?"flight":Pad.Down(PadKey.Air)?"broadcast":action;
    if(action!=null){nextKey=Time.unscaledTime+.25f;KeyAt=Time.unscaledTime;Flip(action);}
   }
   /// How one of my role's switches stands: "primary" (the operator unseen, the DJ at the desk, the host holding the
@@ -120,7 +121,7 @@ namespace StarlightCabaret {
    return line;}
   float nextHelp;string help="";
   void Update(){string role=NativeCabaretClient.Viewing&&Supported?(string)Mine?["role"]?["kind"]:"guest";
-   if(role!="dj"&&Time.unscaledTime>=nextHelp){nextHelp=Time.unscaledTime+.2f;help=Help(role);}else if(role=="dj")help=L.T("Диджей");
+   if(role!="dj"&&Time.unscaledTime>=nextHelp){nextHelp=Time.unscaledTime+.2f;help=Pad.Hint(Help(role),true);}else if(role=="dj")help=L.T("Диджей");
    if(!helpLabel&&(help.Length>0||role=="dj")){var go=new GameObject("Stage role controls",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));go.layer=5;go.transform.SetParent(transform,false);go.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;go.GetComponent<Canvas>().sortingOrder=5;var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;var text=new GameObject("Controls",typeof(RectTransform),typeof(TextMeshProUGUI));text.layer=5;text.transform.SetParent(go.transform,false);helpLabel=text.GetComponent<TextMeshProUGUI>();var template=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().FirstOrDefault(t=>t!=helpLabel&&t.font);if(template)helpLabel.font=template.font;helpLabel.fontSize=18;helpLabel.color=new Color(.9f,.83f,.65f);helpLabel.raycastTarget=false;var rect=helpLabel.rectTransform;rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.zero;rect.anchoredPosition=new Vector2(24,64);rect.sizeDelta=new Vector2(1000,32);helpLabel.alignment=TextAlignmentOptions.BottomLeft;helpLabel.textWrappingMode=TextWrappingModes.NoWrap;helpLabel.overflowMode=TextOverflowModes.Overflow;}
    // The DJ's help line and level are their HUD's (DjHud); the other roles keep the line here.
    bool dj=role=="dj";

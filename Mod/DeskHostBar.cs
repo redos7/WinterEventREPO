@@ -21,6 +21,7 @@ namespace StarlightCabaret
             kit.Text("Caption",barRoomsArea,10,10,100,12,11.5f,DeskKit.Dim).text=L.T("КОМНАТЫ");
             barRooms=kit.Text("Rooms",barRoomsArea,10,26,212,15,15,DeskKit.Ink);barRooms.fontStyle=FontStyles.Bold;
             barRoomsSmall=kit.Text("Rooms small",barRoomsArea,10,41,212,12,12,DeskKit.Dim);
+            PadSpot.Make(barRoomsArea);
             DeskKit.Box("Split",layer,242,Top+6,1,Bar-12,DeskKit.Line);
             var screen=DeskKit.Node("Bar screen",layer,246,Top,330,Bar);
             kit.Text("Caption",screen,8,10,44,12,11.5f,DeskKit.Dim).text=L.T("ЭКРАН");
@@ -36,6 +37,7 @@ namespace StarlightCabaret
             barVolume.Live=()=>ScreenConsole.CanControl&&NativeCabaretClient.World?["screen"]!=null;
             DeskKit.Box("Split",layer,580,Top+6,1,Bar-12,DeskKit.Line);
             barLightArea=DeskKit.Node("Bar light",layer,584,Top,104,Bar);
+            PadSpot.Make(barLightArea);
             kit.Text("Caption",barLightArea,8,10,90,12,11.5f,DeskKit.Dim).text=L.T("СВЕТ");
             barLight=kit.Text("Light",barLightArea,8,26,94,15,15,DeskKit.Ink);barLight.fontStyle=FontStyles.Bold;
             barLightSmall=kit.Text("Light small",barLightArea,8,41,94,12,12,DeskKit.Dim);

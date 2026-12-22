@@ -85,7 +85,7 @@ namespace StarlightCabaret
                 case "voyage":
                     if((bool?)s["departed"]!=true)return L.T("Смотрите на знаки над путями");
                     if(run["hint"]?.Type==JTokenType.String && CanEnterSign(s))
-                        return L.T("Замок ")+tally+L.T(" · наведите на знак в вагоне и нажмите ")+CabaretPlugin.UseKey;
+                        return L.T("Замок ")+tally+L.T(" · наведите на знак в вагоне и нажмите ")+CabaretPlugin.UseName;
                     return L.T("Замок ")+tally+" · "+(I("passed")>I("entered")?(Hard(run)?L.T("введите до следующего знака"):L.T("введите пройденный знак")):L.T("дождитесь проезда под знаком"));
                 case "mailrush":
                     return L.T("Отправлено ")+I("delivered")+"/"+I("total")+" · "+(I("pad")>=0?L.T("сверьте штамп с часами"):N("orders")>0?L.T("проверьте распоряжения"):L.T("читайте бирки под лампой"));
@@ -101,7 +101,7 @@ namespace StarlightCabaret
                     if(I("held")>0)return L.T("Не трогайте снеговика · ")+I("held")+L.T("/2 с");
                     if(!easy && (bool?)s["secret"]==true && v.Snowman.OnGallery(body))return L.T("Диктуйте размеры и наряд с чертежа");
                     if(N("man")==0 && NativeProps.InHand<0 && !v.Snowman.OnGallery(body))
-                        return L.T("Посмотрите на снег · ")+CabaretPlugin.UseKey+L.T(" — слепить снежок");
+                        return L.T("Посмотрите на снег · ")+CabaretPlugin.UseName+L.T(" — слепить снежок");
                     if(N("man")<3)return L.T("Шары ")+N("man")+L.T("/3 · катайте и складывайте в кольце");
                     int dressed=s["wants"].Count(w=>s["worn"].Any(x=>(int)x==(int)w));
                     return L.T("Наряд ")+dressed+"/"+N("wants")+" · "+(dressed<N("wants")?L.T("сверьте с чертежом"):L.T("проверьте размеры и поворот"));
@@ -158,7 +158,7 @@ namespace StarlightCabaret
                     L.T("Назовите номера по порядку. Дождитесь паузы перед ответом.");
                 case "snowman":
                     if((s["man"] as JArray)?.Count==3)return L.T("Сверьте наряд и направление с чертежом. Отойдите от снеговика.");
-                    return L.T("Посмотрите под ноги и нажмите ")+CabaretPlugin.UseKey+L.T(". Катайте шар до нужного размера.");
+                    return L.T("Посмотрите под ноги и нажмите ")+CabaretPlugin.UseName+L.T(". Катайте шар до нужного размера.");
             }
             return hint;
         }

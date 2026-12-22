@@ -284,12 +284,13 @@ namespace StarlightCabaret
             // the microphone, next and pause there.
             if(!KeysActive||DjDesk.Typing||WorldKeys.Typing)return;
             bool free=Cursor.lockState==CursorLockMode.Locked||DjDesk.Shown;if(!free)return;
-            if(Input.GetKeyDown(KeyCode.Space))Toggle(Live);
-            if(Input.GetKeyDown(KeyCode.N))Next();
-            if(Input.GetKeyDown(KeyCode.M))MicToggle();
+            if(Input.GetKeyDown(KeyCode.Space)||Pad.Down(PadKey.DeckPlay))Toggle(Live);
+            if(Input.GetKeyDown(KeyCode.N)||Pad.Down(PadKey.DeckNext))Next();
+            if(Input.GetKeyDown(KeyCode.M)||Pad.Down(PadKey.DeckMic))MicToggle();
             // The arrows move the menu's selection while the desk's page is open; the sliders are there for the mouse.
             if(DjDesk.Shown)return;
             float dx=(Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.LeftArrow)?1:0),dy=(Input.GetKey(KeyCode.UpArrow)?1:0)-(Input.GetKey(KeyCode.DownArrow)?1:0);
+            var stick=Pad.Mix;if(Mathf.Abs(stick.x)>.25f)dx+=stick.x;if(Mathf.Abs(stick.y)>.25f)dy+=stick.y;
             if(dx!=0){SetFader(Mixer.Fader+dx*Time.unscaledDeltaTime*.8f);}
             if(dy!=0){Mixer.MusicLevel=Mathf.Clamp01(Mixer.MusicLevel+dy*Time.unscaledDeltaTime*.4f);dirty=true;}
         }

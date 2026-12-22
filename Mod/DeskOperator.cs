@@ -44,7 +44,7 @@ namespace StarlightCabaret
             DeskKit.Enable(release,following>0);kit.Place(release,500-8-CabaretPauseMenu.Fit(release,kit.Type)*.5f,Top+37);
             DeskKit.Relabel(fly,flying?L.T("Приземлиться"):L.T("Взлететь"));DeskKit.Relabel(hideMe,hidden?L.T("Показаться"):L.T("Скрыться"));
             float x=518;x+=kit.Place(fly,x,Top+23)+12;kit.Place(hideMe,x,Top+23);
-            DeskKit.Say(flightLine,(flying?L.T("летаю"):L.T("на ногах"))+" · "+(hidden?L.T("меня не видно"):L.T("меня видно"))+" · F/Q/R");
+            DeskKit.Say(flightLine,(flying?L.T("летаю"):L.T("на ногах"))+" · "+(hidden?L.T("меня не видно"):L.T("меня видно"))+(Pad.On?"":" · F/Q/R"));
         }
         void BuildCamera(RectTransform root)
         {

@@ -67,6 +67,7 @@ namespace StarlightCabaret
             retry=kit.Button(layer,L.T("Повторить"),Retry,.66f);DeskKit.Show(retry,false);
             page.WireVerticalNavigation();var box=page.GetComponentInChildren<MenuSelectionBox>(true);if(box)box.transform.SetAsLastSibling();
             opened=Time.unscaledTime;
+            var pad=PadPage.On(popup);pad.Start=()=>back.transform;pad.Back=()=>{Back();return true;};
         }
         void Connecting(string server,string address)
         {
@@ -82,7 +83,7 @@ namespace StarlightCabaret
             if(o.flake){o.flake.color=DeskKit.Hot;o.flake.rectTransform.localRotation=Quaternion.identity;}
             DeskKit.Relabel(o.back,L.T("Назад"));o.kit.Place(o.back,16,H-22);
             DeskKit.Show(o.retry,true);float rw=CabaretPauseMenu.Fit(o.retry,o.kit.Type)*.66f;o.kit.Place(o.retry,W-16-rw,H-22);
-            o.page.WireVerticalNavigation();
+            o.page.WireVerticalNavigation();PadMenu.Want(()=>o.retry.transform);
         }
         void Back(){var c=cancel;Finish();c?.Invoke();}
         void Retry(){var a=again;Finish();a?.Invoke();}

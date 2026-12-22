@@ -97,14 +97,15 @@ namespace StarlightCabaret
             DeskKit.Rebind(back,()=>Finish(null));
             enter=kit.Button(layer,L.T("Войти"),Submit,.66f);float ew=CabaretPauseMenu.Fit(enter,kit.Type)*.66f;kit.Place(enter,W-16-ew,H-22);
             page.WireVerticalNavigation();var box=page.GetComponentInChildren<MenuSelectionBox>(true);if(box)box.transform.SetAsLastSibling();
-            field.Focus(true);opened=Time.unscaledTime;
+            if(!Pad.On)field.Focus(true);opened=Time.unscaledTime;
+            var pad=PadPage.On(popup);pad.Start=()=>field.Area;pad.Back=()=>{Finish(null);return true;};
         }
         string Tick()=>(keep?"[x] ":"[  ] ")+L.T("Запомнить");
         void ToggleKeep(){keep=!keep;DeskKit.Relabel(remember,Tick());}
         void ToggleShow(){field.Masked=!field.Masked;field.Set(field.Value);DeskKit.Relabel(show,field.Masked?L.T("Показать"):L.T("Скрыть"));}
         void Submit()
         {
-            if(string.IsNullOrEmpty(field.Value)){DeskKit.Say(reason,L.T("Введите пароль."));DeskKit.Tint(reason,DeskKit.Hot);field.Focus(true);return;}
+            if(string.IsNullOrEmpty(field.Value)){DeskKit.Say(reason,L.T("Введите пароль."));DeskKit.Tint(reason,DeskKit.Hot);if(Pad.On)PadMenu.Want(()=>field.Area);else field.Focus(true);return;}
             Finish(field.Value);
         }
         /// password null = cancelled. The callbacks run after the pop-up is gone (a new pop-up may follow at once).

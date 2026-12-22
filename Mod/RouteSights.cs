@@ -76,7 +76,7 @@ namespace StarlightCabaret
         static bool KeyHeld(KeyCode key)
         {
             if (WorldKeys.Typing) return false;
-            if (Input.GetKey(key)) return true;
+            if (Pad.KeyHeld(key)) return true;
             var kb = UnityEngine.InputSystem.Keyboard.current;
             return kb != null && Enum.TryParse(key.ToString(), out UnityEngine.InputSystem.Key k) && k != UnityEngine.InputSystem.Key.None && kb[k].isPressed;
         }

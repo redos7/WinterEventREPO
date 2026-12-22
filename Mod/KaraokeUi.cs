@@ -139,6 +139,7 @@ namespace StarlightCabaret
             // The list's lines are drawn even where no row is yet (a table, not an empty hole); a row's own shade lies over its line.
             for(int i=0;i<visible;i++)DeskKit.Box("Line",Area,0,i*rowH+1,w,rowH-2,new Color(.6f,.72f,.9f,i%2==0?.035f:.015f));
             empty=kit.Text("Empty",Area,8,rowH/2,w-16,rowH-2,textSize,DeskKit.Dim);
+            PadList.Make(Area,by=>{int was=From;From=Mathf.Clamp(From+by,0,Mathf.Max(0,Count-visible));if(From!=was)Fill();return From!=was;});
             if(showMore)more=kit.Text("More",Area,w-120,visible*rowH+7,120,11,KUi.MinType,DeskKit.Dim,TextAlignmentOptions.Right);
         }
         /// (2.41) A row lights up gold for a moment (the guest's chosen song as the ask lands).
@@ -182,7 +183,7 @@ namespace StarlightCabaret
                 else if(!row.Rect.gameObject.activeSelf)kit.NavigationChanged=true;
                 // A row whose item stood elsewhere before slides from there (within a few rows; a new one flashes in).
                 if(Slide&&KaraokeFx.Full&&item.Key!=null){if(slot.TryGetValue(item.Key,out int was)){if(was!=at)row.Offset=(Mathf.Clamp(was,From,From+visible-1)-at)*rowH;}else if(slot.Count>0)row.Flash=Time.unscaledTime;}
-                DeskKit.Show(row.Rect,true);row.Item=item;Lay(row,i);
+                DeskKit.Show(row.Rect,true);row.Item=item;if(item.Select!=null||item.Acts==null||item.Acts.Length==0)PadSpot.Make(row.Rect,null,new Vector2(5,rowH/2));Lay(row,i);
             }
             if(Slide){slot.Clear();for(int k=0;k<items.Count;k++)if(items[k].Key!=null)slot[items[k].Key]=k;if(items.Count==0)slot[""]=-1;}
         }
