@@ -2421,6 +2421,7 @@ impl Room {
         let tick = self.tick;
         let everyone: Vec<(i32, Vector)> = self.players.iter().map(|(a, p)| (*a, self.physics.bodies[p.body].translation())).collect();
         let decks = self.deck_bodies();
+        let library_door = self.library_door;
         for (actor, p) in self.players.iter_mut() {
             p.applied_seq = p.last_seq;
             // The movement envelope. Positions are the server's own (a client sends where it wants to
@@ -2454,11 +2455,17 @@ impl Room {
                         kept.x = before.x;
                         kept.z = before.z;
                     }
-                    if !clamped && !fast && p.tumble.is_none() && p.deck.is_none() && p.deck_carry == Vector::ZERO {
+                    let library = library_door.is_some() && p.in_doorway();
+                    if !clamped && (!fast || library) && p.tumble.is_none() && p.deck.is_none() && p.deck_carry == Vector::ZERO {
                         let v = old.local(self.physics.bodies[p.body].linvel());
                         let pace = paces.iter().find(|(a, _)| a == actor).map_or(0., |(_, pace)| *pace);
-                        let (foot, over) = foot_stride(before, flat_after, Vector::new(v.x, 0., v.z).length().max(pace));
-                        if over {
+                        let along = Vector::new(v.x, 0., v.z).length();
+                        // (2.35) Coming down on a stair's slope at a run, the solver turns the fall into a shove down it: up to
+                        // twice the legs' pace for a step or two. In the library, which is stairs from top to bottom, a landing
+                        // keeps the pace it was made with, as the client foresees it there (NativeMotionPrediction.FloorContact).
+                        let shoved = library && along > pace.max(FOOT_SPEED);
+                        let (foot, over) = foot_stride(before, flat_after, if shoved { pace } else { along.max(pace) });
+                        if over || shoved {
                             let reach = SharedShape::ball(half + 0.4);
                             let filter = player_query(&self.physics, p.collider);
                             let bodies = &self.physics.bodies;
@@ -2471,6 +2478,13 @@ impl Room {
                                 kept = foot;
                                 clamped = true;
                                 self.foot_clamps += 1;
+                                if fast {
+                                    tripped = None; // dealt with here: nothing for the envelope to stop
+                                }
+                                if shoved {
+                                    let rb = &mut self.physics.bodies[p.body];
+                                    rb.set_linvel(rb.linvel() * (pace.max(FOOT_SPEED) / along), true);
+                                }
                             }
                         }
                     }
