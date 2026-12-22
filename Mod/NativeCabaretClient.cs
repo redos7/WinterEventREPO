@@ -738,6 +738,8 @@ namespace StarlightCabaret
             Instance.status=L.T("Сервер не знает такого действия");return false;
         }
         void SendProperty(string key,object expected,object value)=>Send(new JObject{{"op","action"},{"value",new JObject{{"action","property"},{"key",key},{"expected",expected==null?JValue.CreateNull():JToken.FromObject(expected)},{"value",JToken.FromObject(value)}}}});
+        // (2.35) A light of one's own on the tree below (StarThreads.cs), in the message the adapter relays for every toy of the estate.
+        internal static void TouchTree(){if(Active)Instance.SendProperty("StarlightCabaret.moon.touch",0,1);}
         void ApplyProperties(JObject set,JObject changed=null)
         {
             var props=client.CurrentRoom.CustomProperties;

@@ -315,6 +315,7 @@ namespace StarlightCabaret
                 // The eye sees into the room a fraction before the body
                 // crosses. Remove the snow from this view only.
                 if (cutBank && drift) drift.sharedMesh = cutBank;
+                OpenPlain(true);
                 if (inLibrary) StarTide(cam, eye);
                 libraryLight.Show(this, cam, eye, 0);
                 DrawInterior(true);
@@ -325,7 +326,7 @@ namespace StarlightCabaret
                         // the same trees even when the branches are hidden.
                         var shadows = tree.shadowCastingMode;
                         changedPieces.Add((tree, tree.gameObject.layer, false, shadows));
-                        if (tree == snowLid || shadows == ShadowCastingMode.Off) tree.forceRenderingOff = true;
+                        if (shadows == ShadowCastingMode.Off) tree.forceRenderingOff = true;
                         else tree.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
                     }
                 return;
@@ -425,6 +426,7 @@ namespace StarlightCabaret
                 }
             changedPieces.Clear();
             if (cutBank && drift && drift.sharedMesh == cutBank) drift.sharedMesh = fullBank;
+            OpenPlain(false);
             HideStarTide();
             DrawInterior(false);
             if (opening) opening.forceRenderingOff = true;

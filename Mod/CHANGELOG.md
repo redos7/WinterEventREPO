@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.45
+
+- Small improvements to the estate.
+- The Event Server is updated too. Older mods keep working with it, and this one works with older servers.
+- Небольшие улучшения в усадьбе.
+- Обновлён и сервер ивента. Прежние версии мода с ним работают, а эта версия работает и с прежним сервером.
+
 ## 2.34.44
 
 - Every board on the signposts now points straight at its place: the hall's front door, the middle of the train's platform, the market stall, the photo booth's open side and the middle of the pond. The way on foot may go round a fence or a building.

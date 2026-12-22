@@ -67,6 +67,7 @@ namespace StarlightCabaret
             passage = new ClockPassage(this, lip); yield return null;
             tunnel = new GearTunnel(this,lip); yield return null;
             orrery = new PocketOrrery(this, lip); yield return null;
+            threads = new StarThreads(this); yield return null;
             var face = ClockFace;
             windRose = new GameObject("Compass escapement").transform;
             windRose.SetParent(doorFrame, false);
@@ -101,7 +102,8 @@ namespace StarlightCabaret
             slowTide.localPosition = windRose.localPosition - Vector3.forward*.103f;
             fastTide.localPosition = windRose.localPosition - Vector3.forward*.219f;
             tunnel.Draw(eye,seconds,enabled);
-            rays.Swim(seconds,eye);
+            threads.Read(eye + lip);
+            rays.Swim(seconds,eye,threads.Wheel);
             for (int i = 0; i < tideWheels.Length; i++)
             {
                 float spin = (i % 2 == 0 ? 9 : -13) * clock + i * 5;

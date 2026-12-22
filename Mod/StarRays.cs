@@ -15,7 +15,7 @@ namespace StarlightCabaret
             internal const int Count = Families*Members;
             readonly Wing[] wings = new Wing[Members];
             readonly Transform[] bodies = new Transform[Count];
-            float gathering;
+            float gathering, wheel; // wheel: all of them in one ring among the islands (StarThreads)
             readonly Vector3 lip;
 
             internal StarRays(Places room, Vector3 at, Material enamel)
@@ -211,10 +211,20 @@ namespace StarlightCabaret
                 if (family==2) bank+=180*gathering;
                 rotation = Quaternion.LookRotation(new Vector3(dir*c,.18f*Mathf.Sin(angle+i),-dir*s))
                          *Quaternion.Euler(0,0,bank);
+                if (wheel>0)
+                {
+                    float a = i*2*Mathf.PI/Count + t*.33f;
+                    var ring = new Vector3(Mathf.Sin(a)*7.5f,-41.2f+.55f*Mathf.Sin(3*a+t*.5f),Mathf.Cos(a)*7.5f);
+                    p = Vector3.Lerp(p,ring,wheel);
+                    rotation = Quaternion.Slerp(rotation,Quaternion.LookRotation(new Vector3(Mathf.Cos(a),.1f*Mathf.Cos(3*a+t*.5f),-Mathf.Sin(a)))
+                        *Quaternion.Euler(0,0,24),wheel);
+                    size = Mathf.Lerp(size,.6f,wheel);
+                }
             }
 
-            public void Swim(float t, Vector3 eye)
+            public void Swim(float t, Vector3 eye, float round = 0)
             {
+                wheel = round;
                 float inverted = Mathf.InverseLerp(-44,-38,eye.y)*Mathf.InverseLerp(-33,-37,eye.y);
                 gathering = Mathf.MoveTowards(gathering,inverted,Time.deltaTime*.74f);
                 for (int i=0; i<Members; i++) wings[i].Beat(BeatTime(i,t));

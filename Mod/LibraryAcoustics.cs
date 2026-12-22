@@ -67,7 +67,9 @@ namespace StarlightCabaret
         readonly List<Object> clips = new();
         readonly List<Emitter> emitters = new();
         readonly AudioSource[] chimes = new AudioSource[3];
-        readonly AudioClip glass;
+        readonly AudioClip glass, bronze;
+        readonly AudioSource[] notes = new AudioSource[6];
+        int nextNote;
         readonly AudioSource air, choir;
         Room current;
         float presence, elapsed;
@@ -89,7 +91,19 @@ namespace StarlightCabaret
 
             air = Atmosphere("tide-air");
             choir = Atmosphere("tide-glass");
-            var brass = Tone("Tide clock",110,4.8f);
+            var brass = bronze = Tone("Tide clock",110,4.8f);
+            for (int i=0; i<notes.Length; i++)
+            {
+                var voice = new GameObject("Island note");
+                voice.transform.SetParent(room.transform,false);
+                notes[i] = voice.AddMapSound(MapBus.Effects);
+                notes[i].spatialBlend = 1;
+                notes[i].reverbZoneMix = 1;
+                notes[i].dopplerLevel = 0;
+                notes[i].rolloffMode = AudioRolloffMode.Linear;
+                notes[i].minDistance = 3;
+                notes[i].maxDistance = 30;
+            }
             glass = Tone("Star glass",659.255f,2.4f);
             for (int i=0; i<chimes.Length; i++)
             {
@@ -229,6 +243,19 @@ namespace StarlightCabaret
             float drift = .18f*Mathf.Sin(.23f*elapsed)+.28f*(1-2*inverted);
             air.panStereo = Mathf.Lerp(air.panStereo,drift,blend);
             choir.panStereo = -air.panStereo;
+        }
+
+        /// One note among the islands (StarThreads.cs), at a place in the door's frame.
+        internal void Note(Vector3 at, float pitch, float gain, bool bell)
+        {
+            var voice = notes[nextNote++ % notes.Length];
+            if (!voice || !voice.isActiveAndEnabled) return;
+            voice.Stop();
+            voice.transform.localPosition = at;
+            voice.clip = bell ? bronze : glass;
+            voice.pitch = bell ? pitch*2 : pitch;
+            voice.volume = gain;
+            voice.Play();
         }
 
         internal void Chime(int index)

@@ -9020,6 +9020,10 @@
    "ru": "Луна",
    "en": "Moon"
   },
+  "starthreads.leavelight": {
+   "ru": "   Оставить огонёк",
+   "en": "   Leave a light"
+  },
   "world.077b44e9": {
    "ru": "монеты",
    "en": "coins"

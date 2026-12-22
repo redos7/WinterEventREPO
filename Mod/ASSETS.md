@@ -17,7 +17,7 @@ This is the author's own statement about how the assets were made.
 
 `Mod/BonfireArt.cs` generates the stone ring, logs, coals and surface textures at runtime. The shader source and Windows bundle builder are in `Authoring/Bonfire`. The fire uses the estate’s existing flame, smoke, spark and crackling sound effects.
 
-## Cavern ambience
+## Estate ambience
 
 `Authoring/Foley/cavern.py` synthesizes the two original 24 kHz PCM loops
 `Audio/foley-tide-air.wav` and `Audio/foley-tide-glass.wav` from filtered noise and
