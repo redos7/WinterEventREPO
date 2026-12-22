@@ -213,8 +213,8 @@ namespace StarlightCabaret
             {
                 var at = new Vector3(6.5f, 0, -6f); at.y = Ground(village.transform.localPosition + at, village.transform.localPosition.y) - village.transform.localPosition.y;
                 var s = new Shape();
-                foreach (float z in new[] { -.8f, .8f }) { s.Box("Oak", new Vector3(0, .95f, z), new Vector3(.12f, 1.9f, .12f)); s.Box("Fresh snow", new Vector3(0, 1.93f, z), new Vector3(.16f, .06f, .16f)); }
-                s.Box("Oak", new Vector3(.08f, 1.38f, 0), new Vector3(.05f, .56f, 1.9f)); s.Box("Fresh snow", new Vector3(.08f, 1.69f, 0), new Vector3(.12f, .07f, 1.94f));
+                foreach (float z in new[] { -.8f, .8f }) { s.Box("Oak", new Vector3(0, .95f, z), new Vector3(.12f, 1.9f, .12f)); SoftSnow.Pillow(s, new Vector3(0, 1.9f, z), Quaternion.identity, new Vector2(.12f, .12f), .075f, z * 3, .02f, .4f, 10); }
+                s.Box("Oak", new Vector3(.08f, 1.38f, 0), new Vector3(.05f, .56f, 1.9f)); SoftSnow.Pillow(s, new Vector3(.08f, 1.66f, 0), Quaternion.identity, new Vector2(.05f, 1.9f), .075f, 7.7f, 0, .42f, 32);
                 var sign = Show("Route village sign", s, village.transform, at, Quaternion.identity);
                 FestiveLettering.Plaque(sign.transform, "village Ledyanka", Treatment.Carved, new Vector3(.105f, 1.38f, 0), Vector3.right, new Vector2(1.7f, .46f), L.T("ЛЕДЯНКА"), "Route village sign lettering");
                 // A lamp over it, warm, so that it reads at night (emissive, no light of its own).
@@ -642,8 +642,7 @@ namespace StarlightCabaret
             var s = new Shape();
             s.Box("Oak", new Vector3(0, 1.545f, 0), new Vector3(.34f, .15f, .24f));
             s.Box("Iron", new Vector3(0, 1.60f, .121f), new Vector3(.36f, .025f, .01f)); s.Box("Iron", new Vector3(0, 1.60f, -.121f), new Vector3(.36f, .025f, .01f));
-            s.Block("Fresh snow", Vector3.zero, new Vector2(.32f, .22f), new Vector2(.20f, .12f), 1.62f, 1.66f);
-            s.Block("Fresh snow", Vector3.zero, new Vector2(.20f, .12f), new Vector2(.08f, .05f), 1.66f, 1.69f);
+            SoftSnow.Pillow(s, new Vector3(0, 1.615f, 0), Quaternion.identity, new Vector2(.31f, .21f), .045f, 2.3f, .035f, .1f, 16);
             for (int c = 0; c < 5; c++)
             {
                 var car = CarTransform(c); if (!car) continue;

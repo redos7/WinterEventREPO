@@ -2,6 +2,18 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.47 · Купол, возница и снег
+
+- У обсерватории снова целая стеклянная крыша, у саней на переезде новый возница, а снег на предметах лежит мягко и без зубцов.
+- Шлагбаумы не поднимаются, пока поезд не проехал.
+- Достаточно обновить мод, сервер не изменился.
+
+### English
+
+- The observatory has a whole glass roof again, the crossing's sleigh has a new coachman, and snow lies softly on things, without saw teeth.
+- The crossing's gates stay down until the train has passed.
+- Only the mod needs updating; the server is unchanged.
+
 ## 2.34.46 · Костёр во дворе
 
 - У костра во дворе теперь каменное кольцо, горящие поленья и угли, снег вокруг подтаял. Рядом четыре бревна, на которых можно сидеть, и небольшая поленница.

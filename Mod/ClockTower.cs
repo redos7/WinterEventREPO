@@ -203,7 +203,8 @@ namespace StarlightCabaret
             s.Box("Chestnut", c + new Vector3(0, y1 + .16f, 0), new Vector3(W + .9f, .08f, Dp + .9f));
             // One hipped snow cap, directly on the clock cornice.
             float r0 = y1 + .2f, r1 = r0 + .68f;
-            s.Block("Fresh snow", c, new Vector2(W + .98f, Dp + .98f), new Vector2(.76f, .38f), r0, r1);
+            // (a pyramid with knife edges to 2.34.43) It rolls over the eave board and falls in a soft hip from the finial.
+            SoftSnow.Pillow(s, c + Vector3.up * (r0 - .02f), Quaternion.identity, new Vector2(W + .90f, Dp + .90f), .17f, 4.1f, r1 - r0 - .15f, .45f, 40);
             s.Block("Brass", c, new Vector2(.5f, .29f), new Vector2(.22f, .12f), r1, r1 + .065f);
             s.Box("Brass", c + Vector3.up * (r1 + .15f), new Vector3(.035f, .18f, .035f));
             float star = r1 + .36f;
