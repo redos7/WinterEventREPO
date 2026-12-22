@@ -28,7 +28,7 @@ namespace StarlightCabaret
         const float TrainHead = 3f, WarnEta = 14f, LowerEta = 8.5f, ArmSeconds = 2.3f;
         Transform sleighT;
         float[] pathX, pathZ, pathY; float pathStep, pathLen, holdE, holdW, exitE, exitW, parkW, parkE, driveA, driveB, rest, timeA, timeB;
-        double sleighU, clockOffset = double.NaN; float standSince = -1, sleighV, committed = -1, armPhase = -1, lastS = float.NaN, farS, wentAt = -9, trainDir = 1, nextPeople, nextFleck, nextBreath, lastHeading; bool sleighPlaced, wasShut;
+        double sleighU, clockOffset = double.NaN; float standSince = -1, sleighV, committed = -1, armPhase = -1, lastS = float.NaN, farS, wentAt = -9, trainDir = 1, nextPeople, nextFleck, nextBreath, lastHeading; bool sleighPlaced, wasShut, foulE, foulW;
         readonly List<Vector3> people = new List<Vector3>();
         internal static string CrossingState = "";
 
@@ -318,6 +318,15 @@ namespace StarlightCabaret
             CrossingState = "train d " + d.ToString("F1") + " eta " + (float.IsInfinity(eta) ? "-" : eta.ToString("F1")) + (onRoad ? " on the road" : "") + ", arms " + armPhase.ToString("F2") + (warning ? " warning" : "") + ", sleigh " + sleighAt.ToString("F1") + (sleighIn ? " in" : "") + " v " + sleighV.ToString("F2");
         }
 
+        bool Foul(float from, float to)
+        {
+            for (float u = NoseAhead + .5f, end = Ahead(from, to) + NoseAhead + 1; u < end; u += .7f)
+            {
+                var q = Pos(from + u);
+                foreach (var p in people) if (Mathf.Abs(p.y - q.y) < 2.2f && (new Vector2(p.x - q.x, p.z - q.z)).sqrMagnitude < .9f * .9f) return true;
+            }
+            return false;
+        }
         // The horse's legs, the coachman's eyes and hands, the horse's breath.
         void Drive(float dt, bool shut, bool passing)
         {
@@ -354,11 +363,14 @@ namespace StarlightCabaret
             if (double.IsNaN(clockOffset) || Math.Abs(off - clockOffset) > 2) clockOffset = off; else clockOffset += (off - clockOffset) * Math.Min(1, dt * .5);
             double want = Timetable(local + clockOffset, out float wantV);
             float at = (float)(sleighU % pathLen); if (at < 0) at += pathLen;
+            // Kept standing for longer than a round (somebody in its way), it lets that round go where it stands: it used to be
+            // put on the timetable's place, out of the guest's sight, and once onto the rails behind a shut gate.
+            if (sleighPlaced) while (want - sleighU > pathLen * 1.2f) sleighU += pathLen;
             if (!sleighPlaced || Math.Abs(want - sleighU) > pathLen * 1.5f)
             {
                 sleighU = want; sleighV = wantV; sleighPlaced = true; at = (float)(want % pathLen);
                 // Arriving while the gates are shut: it waits at its line if the timetable has it on the crossing.
-                if (shut) { if (Ahead(holdE, at) < Ahead(holdE, exitE)) sleighU -= Ahead(holdE, at); else if (Ahead(holdW, at) < Ahead(holdW, exitW)) sleighU -= Ahead(holdW, at); sleighV = 0; }
+                if (shut) { if (Ahead(holdE, at) < Ahead(holdE, exitE)) sleighU -= Ahead(holdE, at) + .1f; else if (Ahead(holdW, at) < Ahead(holdW, exitW)) sleighU -= Ahead(holdW, at) + .1f; sleighV = 0; at = (float)(sleighU % pathLen); if (at < 0) at += pathLen; }
             }
             float goal = Mathf.Min(Bend(at), Mathf.Clamp(wantV + .8f * (float)(want - sleighU), 0, 3.3f)), free = float.PositiveInfinity;
             // Stop at the line while the crossing is shut. Whoever is already too close to stop gently when the lamps start
@@ -366,13 +378,16 @@ namespace StarlightCabaret
             // otherwise, however long a frame is.
             if (shut && !wasShut) { committed = -1; foreach (float hold in new[] { holdE, holdW }) { float gap = Ahead(at, hold); if (gap < sleighV * sleighV / 3.2f + .3f) committed = hold; } }
             wasShut = shut; if (!shut) committed = -1;
-            if (shut) foreach (float hold in new[] { holdE, holdW })
-                {
-                    if (hold == committed) continue; float gap = Ahead(at, hold); if (gap > 30) continue;
-                    goal = Mathf.Min(goal, Mathf.Sqrt(2 * 1.1f * Mathf.Max(0, gap - .05f))); free = Mathf.Min(free, gap);
-                }
+            foreach (float hold in new[] { holdE, holdW })
+            {
+                // (Nor does it start over the rails while somebody stands on the road beyond: it would stop for them on the line.)
+                if (!shut && !(hold == holdE ? foulE : foulW) || shut && hold == committed) continue;
+                float gap = Ahead(at, hold); if (gap > pathLen - .6f) gap = 0; if (gap > 30) continue;   // (a hair over the line is at the line)
+                goal = Mathf.Min(goal, Mathf.Sqrt(2 * 1.1f * Mathf.Max(0, gap - .05f))); free = Mathf.Min(free, gap);
+            }
             // Anybody on the road just ahead: it stops short of them.
             if (t >= nextPeople) { nextPeople = t + .5f; people.Clear(); foreach (var g in FindObjectsOfType<NativeGuestView>()) if (g) people.Add(crossing.transform.InverseTransformPoint(g.transform.position)); var own = PlayerController.instance; if (own) people.Add(crossing.transform.InverseTransformPoint(own.transform.position)); }
+            if (nextPeople == t + .5f) { foulE = Foul(holdE, exitE); foulW = Foul(holdW, exitW); }
             foreach (var p in people)
                 for (float ahead = NoseAhead - .4f; ahead < NoseAhead + 3.5f; ahead += .5f)
                 {
