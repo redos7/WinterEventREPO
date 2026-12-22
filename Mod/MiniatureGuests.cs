@@ -461,7 +461,7 @@ namespace StarlightCabaret
             internal int LookedAt(Transform eye, out Vector3 head)
             {
                 head = default;
-                if (draw == null || draw.forceRenderingOff) return 0;
+                if (draw == null) return 0;
                 int best = 0; float near = .996f; // within the figure itself, at the distance one looks from
                 foreach (var f in shown)
                 {
