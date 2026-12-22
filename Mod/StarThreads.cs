@@ -126,7 +126,7 @@ namespace StarlightCabaret
                 float h = (.437f + tier * .239f + .125f + .045f * Mathf.Sin(spot * 1.9f) - .065f) * 1.86f;
                 return TreeFoot + new Vector3(r * Mathf.Sin(a), -h, r * Mathf.Cos(a));
             }
-            static Color Tint(int index)
+            internal static Color Tint(int index)
             {
                 var palette = MetaManager.instance ? MetaManager.instance.colors : null;
                 var semi = palette != null && index < palette.Count ? palette[index] : null;

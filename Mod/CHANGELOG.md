@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.49
+
+- Small improvements to the estate.
+- The server is unchanged.
+- Небольшие улучшения поместья.
+- Сервер не изменился.
+
 ## 2.34.48
 
 - The sleigh at the crossing has a real way now. It comes through the field, crosses the rails straight on planks, turns in the station's yard and drives off again. It used to go round and round beside the rails, with bends too tight for a horse and a sleigh, and its runners went through the rails.

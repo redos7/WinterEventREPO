@@ -322,6 +322,8 @@ namespace StarlightCabaret
                     }
                 if(places.orrery!=null && places.orrery.Reveal>.005f)places.orrery.Guests.Glow(this,places.orrery.Reveal);
                 places.threads?.Shine(this,eye,time);
+                places.tunnel?.Shine(this,eye);
+                places.hourBells?.Shine(this);
                 if(eye.y>Floor.y+10)return;
                 var gate=Floor+new Vector3(0,3.331f,14.953f);
                 Spot(gate,2.24f,Candle,.39f);
