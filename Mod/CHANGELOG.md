@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.33
+
+- Smoother join: three of the longest freezes while the hall loads are gone. The Christmas parlours are built a room at a time (was about 1.3 s in one go), the estate's snow drifts and embankment a piece at a time with their collision prepared in the background (about 1 s), and the six drinks are read, cut and textured in the background from the moment you press Join (about 0.7 s). Everything looks and collides exactly as before.
+- Плавнее вход: убраны три самых долгих подвисания при загрузке зала. Рождественские гостиные строятся по комнате (было ~1,3 с разом), сугробы и насыпь усадьбы по частям, а их столкновения готовятся в фоне (~1 с), шесть напитков читаются, вырезаются и получают текстуры в фоне с нажатия «Войти» (~0,7 с). Всё выглядит и сталкивается точно как раньше.
+
 ## 2.34.32
 
 - Smoother join: the hall's pictures (the grounds and their props, the market stall and its cat, the snow shop's display, the quest wing's rooms, the paintings in the village scenes) are now decoded and compressed in the background from the moment you press Join; the game only hands them to the graphics card. In our test this cut the time spent in frames over 100 ms during a join by about a third (from about 30 s to 19 s at the same machine load) and the first seconds in the hall run smoothly instead of at a crawl. The pictures look the same (measured: the compressed ones are slightly closer to the original than before).

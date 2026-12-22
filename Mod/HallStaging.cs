@@ -190,8 +190,11 @@ namespace StarlightCabaret
                 {
                     LoadTrace.Phase("hall complete");
                     Debug.Log("[Starlight Cabaret] Hall staging: hall complete in " + ((Clock.Elapsed.TotalMilliseconds - loadingSince) / 1000).ToString("F2") + " s, " + Steps + " steps over " + Frames + " frames");
-                    try { HallHash.Report(Root); } catch (Exception ex) { Debug.LogWarning("[Starlight Cabaret] Hall hash: " + ex); }
-                    Loading = false; Root = null; StaticGltf.ForgetAhead(); EventFoley.ForgetAudio(); WorkerTexture.Forget();
+                    using (LoadTrace.Mark("complete hash")) try { HallHash.Report(Root); } catch (Exception ex) { Debug.LogWarning("[Starlight Cabaret] Hall hash: " + ex); }
+                    Loading = false; Root = null;
+                    using (LoadTrace.Mark("complete forget models")) StaticGltf.ForgetAhead();
+                    using (LoadTrace.Mark("complete forget audio")) EventFoley.ForgetAudio();
+                    using (LoadTrace.Mark("complete forget textures")) WorkerTexture.Forget();
                 }
             }
             else quietFrames = 0;

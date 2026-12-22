@@ -169,6 +169,23 @@ namespace StarlightCabaret
             return weights;
         }
 
+        /// (2.34.33) What FillMesh gives a one-primitive mesh, as arrays: no Unity call, so a worker may read it.
+        internal (Vector3[] vertices, Vector3[] normals, Vector2[] uv, int[] triangles) MeshArrays(int meshIndex)
+        {
+            var prim = (JArray)Document["meshes"][meshIndex]["primitives"];
+            var attr = prim[0]["attributes"];
+            var vertices = Vectors((int)attr["POSITION"], false); var normals = Vectors((int)attr["NORMAL"], false);
+            var (start, count, stride) = Access((int)attr["TEXCOORD_0"], 8);
+            var uv = new Vector2[count];
+            for (int i = 0; i < count; i++, start += stride) uv[i] = new Vector2(BitConverter.ToSingle(buffer, start), 1f - BitConverter.ToSingle(buffer, start + 4));
+            int index = (int)prim[0]["indices"];
+            bool wide = (int)Document["accessors"][index]["componentType"] == 5125;
+            var (p, n, step) = Access(index, wide ? 4 : 2);
+            var triangles = new int[n];
+            for (int k = 0; k < n; k++, p += step) triangles[k] = wide ? BitConverter.ToInt32(buffer, p) : BitConverter.ToUInt16(buffer, p);
+            for (int k = 0; k < n; k += 3) (triangles[k + 1], triangles[k + 2]) = (triangles[k + 2], triangles[k + 1]);
+            return (vertices, normals, uv, triangles);
+        }
         internal void FillMesh(Mesh mesh, int meshIndex, bool reflectX, string omittedMaterial = null)
         {
             var source = Document["meshes"][meshIndex];

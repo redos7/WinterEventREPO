@@ -119,8 +119,15 @@ namespace StarlightCabaret
             yield return null;
             using (LoadTrace.Mark("grounds off the bank")) if (layout["moved_trees"] is JArray moved) OffTheBank(moved);
             yield return null;
-            try { using (LoadTrace.Mark("grounds terrain")) Terrain(); }
-            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: no drifts or embankment: " + e.GetType().Name + " " + e.Message); }
+            var terrainSteps = Terrain();
+            while (true)
+            {
+                bool more;
+                try { more = terrainSteps.MoveNext(); }
+                catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: no drifts or embankment: " + e.GetType().Name + " " + e.Message); break; }
+                if (!more) break;
+                yield return terrainSteps.Current;
+            }
             yield return null;
             using (LoadTrace.Mark("grounds seat trees")) SeatTrees();
             yield return null;
@@ -197,11 +204,44 @@ namespace StarlightCabaret
             Cook("Glasswater snow", snow, true);
         }
 
-        void Terrain()
+        // (2.34.33) The terrain's two files parsed on a worker from the join's click, each part's arrays made there too;
+        // the build then makes a part a step (its collider cooked on a worker meanwhile, Physics.BakeMesh).
+        sealed class TerrainPart { internal Vector3[] V, N; internal int[] T; }
+        static System.Threading.Tasks.Task<(JObject terrain, JObject crawlway, Dictionary<JToken, TerrainPart> parts)> terrainAhead;
+        static JObject ReadJson(string name)
+        {
+            using var stream = typeof(Grounds).Assembly.GetManifestResourceStream(name);
+            using var reader = new StreamReader(stream ?? throw new InvalidDataException("no " + name));
+            return JObject.Parse(reader.ReadToEnd());
+        }
+        static TerrainPart Arrays(JToken part)
+        {
+            var p = new TerrainPart { V = ((JArray)part["vertices"]).Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray() };
+            var t = new List<int>(); foreach (var q in part["triangles"]) { t.Add((int)q[0]); t.Add((int)q[1]); t.Add((int)q[2]); }
+            p.T = t.ToArray();
+            if (part["normals"] is JArray normals && normals.Count == p.V.Length) p.N = normals.Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray();
+            return p;
+        }
+        internal static void PrepareAhead()
+        {
+            if (terrainAhead != null) return;
+            terrainAhead = System.Threading.Tasks.Task.Run(() =>
+            {
+                var terrain = ReadJson("GroundsTerrain.json"); var crawlway = ReadJson("GroundsCrawlway.json");
+                var parts = new Dictionary<JToken, TerrainPart>();
+                foreach (var part in terrain["parts"].Concat(crawlway["parts"])) parts[part] = Arrays(part);
+                return (terrain, crawlway, parts);
+            });
+        }
+        System.Collections.IEnumerator Terrain()
         {
             Glasswater();
-            JObject terrain;
-            using (var stream = typeof(Grounds).Assembly.GetManifestResourceStream("GroundsTerrain.json")) using (var reader = new StreamReader(stream ?? throw new InvalidDataException("no terrain"))) terrain = JObject.Parse(reader.ReadToEnd());
+            yield return null;
+            var ahead = terrainAhead; terrainAhead = null;
+            if (ahead != null) while (!ahead.IsCompleted) yield return ahead;
+            bool ready = ahead != null && ahead.Status == System.Threading.Tasks.TaskStatus.RanToCompletion;
+            JObject terrain = ready ? ahead.Result.terrain : ReadJson("GroundsTerrain.json");
+            var arrays = ready ? ahead.Result.parts : null;
             if (terrain["crests"] is JArray tops) crests = tops.Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray();
             if (terrain["mask"] is JArray rect && rect.Count == 4) snowMask = new Vector4((float)rect[0], (float)rect[1], (float)rect[2], (float)rect[3]);
             foreach (var cut in terrain["cut"])
@@ -219,8 +259,8 @@ namespace StarlightCabaret
             }
             // (2.25) The crawlway in the west field (Authoring/crawlway.py): a snow bank with a tunnel one gets through only
             // crawling; drawn and collided with as the drifts are (the world has the same triangles), and its lantern.
-            JObject crawlway;
-            using (var stream = typeof(Grounds).Assembly.GetManifestResourceStream("GroundsCrawlway.json")) using (var reader = new StreamReader(stream ?? throw new InvalidDataException("no crawlway"))) crawlway = JObject.Parse(reader.ReadToEnd());
+            yield return null;
+            JObject crawlway = ready ? ahead.Result.crawlway : ReadJson("GroundsCrawlway.json");
             foreach (var light in crawlway["lights"])
             {
                 var lamp = new GameObject("Crawlway lantern").AddComponent<Light>(); lamp.transform.SetParent(transform, false); lamp.transform.localPosition = new Vector3((float)light["at"][0], (float)light["at"][1], (float)light["at"][2]);
@@ -229,25 +269,31 @@ namespace StarlightCabaret
             foreach (var part in terrain["parts"].Concat(crawlway["parts"]))
             {
                 string name = (string)part["name"];
-                var v = ((JArray)part["vertices"]).Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray();
-                var t = new List<int>(); foreach (var q in part["triangles"]) { t.Add((int)q[0]); t.Add((int)q[1]); t.Add((int)q[2]); }
-                if (v.Length == 0 || t.Count == 0) continue;
+                var made = arrays != null && arrays.TryGetValue(part, out var a) ? a : Arrays(part);
+                var v = made.V; var t = made.T;
+                if (v.Length == 0 || t.Length == 0) continue;
                 bool eaves = name == "Grounds eave snow" && (bool?)part["collide"] != true;
                 if (eaves) ClockTower.FitCanopyTrim(v);
                 var mesh = new Mesh { name = name, indexFormat = v.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; owned.Add(mesh);
                 mesh.vertices = v; mesh.SetTriangles(t, 0);
                 // (2.25: the drifts bring their own normals, smooth across the seams of their quadtree and straight up where they meet the plain)
-                if (!eaves && part["normals"] is JArray normals && normals.Count == v.Length) mesh.normals = normals.Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray(); else mesh.RecalculateNormals();
+                if (!eaves && made.N != null) mesh.normals = made.N; else mesh.RecalculateNormals();
                 mesh.RecalculateBounds();
                 var go = new GameObject(name); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var renderer = go.AddComponent<MeshRenderer>(); renderer.sharedMaterial = Paint((string)part["material"]);
                 renderer.shadowCastingMode = (bool?)part["collide"] == true ? ShadowCastingMode.Off : ShadowCastingMode.On; renderer.receiveShadows = true;
                 renderer.lightProbeUsage = like.lightProbeUsage; renderer.reflectionProbeUsage = like.reflectionProbeUsage; if (!bounce.isEmpty) renderer.SetPropertyBlock(bounce);
-                TerrainTriangles += t.Count / 3;
-                if ((bool?)part["collide"] != true) continue;
+                TerrainTriangles += t.Length / 3;
+                if ((bool?)part["collide"] != true) { yield return null; continue; }
+                // the collider's cooking on a worker (the same default options a MeshCollider cooks with), waited for
+                // without holding a frame; sharedMesh below then takes the cooked data
+                int meshId = mesh.GetInstanceID();
+                var cooking = System.Threading.Tasks.Task.Run(() => Physics.BakeMesh(meshId, false));
+                while (!cooking.IsCompleted) yield return cooking;
                 var solid = new GameObject(name + " collision"); solid.transform.SetParent(transform, false); solid.layer = go.layer;
                 var collider = solid.AddComponent<MeshCollider>(); collider.sharedMesh = mesh; owned.Add(solid);
                 if ((bool?)part["snow"] == true) RegisterSnow(collider, transform);
+                yield return null;
             }
         }
         // The top of the ground under a point of the world (2.25, for footprints and whatever else lies on the snow): the

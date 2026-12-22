@@ -43,24 +43,32 @@ namespace StarlightCabaret
         internal void Frame()=>DrinkLiquid.Frame(poured);
         void Load(int index)
         {
-            var markRead=LoadTrace.Mark("drink read");var source=new StaticGltf("Drinks."+Files[index]+".glb");var doc=source.Document;
+            var prep=TakeAhead(index);
+            var markRead=LoadTrace.Mark("drink read");var source=prep?.Source??new StaticGltf("Drinks."+Files[index]+".glb");var doc=source.Document;
             // Each Tripo model is one mesh in one material over one atlas (what the cut below assumes).
             if(((JArray)doc["meshes"][0]["primitives"]).Count!=1)throw new InvalidDataException("A drink model in more than one material");
-            var model=new Mesh();source.FillMesh(model,0,false);markRead.Dispose();var markImage=LoadTrace.Mark("drink image");
+            markRead.Dispose();
             var primitive=doc["meshes"][0]["primitives"][0];
             var definition=doc["materials"][(int)primitive["material"]];var pbr=definition["pbrMetallicRoughness"];
             var mat=Lit(Files[index]+" finish");
             var image=doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
             var tex=new Texture2D(2,2,TextureFormat.RGBA32,true){name=Files[index]+" Tripo atlas",filterMode=FilterMode.Trilinear,anisoLevel=2,wrapMode=TextureWrapMode.Clamp};assets.Add(tex);
-            if(!ImageConversion.LoadImage(tex,source.ImageBytes(image),false))throw new InvalidDataException("Invalid drink atlas");
+            LiquidShape shape;
+            // (2.34.33) read, decoded and cut on a worker from the join's click (PrepareAhead): here only uploaded
+            if(prep!=null&&prep.Upload(tex))shape=prep.Shape;
+            else
+            {
+                var model=new Mesh();source.FillMesh(model,0,false);
+                if(!ImageConversion.LoadImage(tex,source.ImageBytes(image),false))throw new InvalidDataException("Invalid drink atlas");
+                // The painted drink and its garnish come out of the shell here (LiquidShape), read off the atlas once.
+                shape=new LiquidShape(index);var pixels=tex.GetPixels32();int w=tex.width,h=tex.height;
+                tex.Apply(false,true);
+                using(LoadTrace.Mark("drink cut"))shape.Cut(model.vertices,model.normals,model.uv,model.triangles,uv=>Texel(pixels,w,h,uv));
+                Object.Destroy(model);
+            }
             Albedo(mat,tex,Color.white);
             if(mat.HasProperty("_Metallic"))mat.SetFloat("_Metallic",index==3?.65f:index>=4?.18f:.03f);
             Smooth(mat,index>=4?.85f:.58f);
-            // The painted drink and its garnish come out of the shell here (LiquidShape), read off the atlas once.
-            var shape=new LiquidShape(index);var pixels=tex.GetPixels32();int w=tex.width,h=tex.height;
-            tex.Apply(false,true);markImage.Dispose();
-            using(LoadTrace.Mark("drink cut"))shape.Cut(model.vertices,model.normals,model.uv,model.triangles,uv=>Texel(pixels,w,h,uv));
-            Object.Destroy(model);
             var mesh=new Mesh{name="Tripo drink • "+Files[index]};assets.Add(mesh);
             if(shape.Vertices.Length>65535)mesh.indexFormat=IndexFormat.UInt32;
             mesh.vertices=shape.Vertices;mesh.normals=shape.Normals;mesh.uv=shape.Uv;
@@ -95,6 +103,60 @@ namespace StarlightCabaret
             shape.Vertices=shape.Normals=null;shape.Uv=null;shape.Opaque=shape.Clear=null;shape.Painted=null;
             var raft=shape.Raft;
             if(raft!=null){raft.Vertices=raft.Normals=null;raft.Uv=null;raft.Triangles=null;}
+        }
+        // ---- (2.34.33) made ready on workers from the join's click: the model read, its atlas decoded with its mips
+        // (native memory, WorkerImage/WorkerDxt), the drink cut out of the shell (LiquidShape is arithmetic only)
+        sealed unsafe class Prepared
+        {
+            internal StaticGltf Source; internal LiquidShape Shape; internal NativeBuffer Atlas; internal int W, H, Levels;
+            internal bool Upload(Texture2D tex)
+            {
+                if (Atlas == null || Shape == null) return false;
+                try
+                {
+                    if (!tex.Reinitialize(W, H, TextureFormat.RGBA32, true) || tex.mipmapCount != Levels) return false;
+                    tex.LoadRawTextureData(Atlas.Ptr, (int)Atlas.Length); tex.Apply(false, true); return true;
+                }
+                finally { Atlas.Dispose(); Atlas = null; }
+            }
+        }
+        static readonly System.Threading.Tasks.Task<Prepared>[] ahead = new System.Threading.Tasks.Task<Prepared>[6];
+        internal static void PrepareAhead()
+        {
+            for (int i = 0; i < Files.Length; i++)
+            {
+                if (ahead[i] != null) continue;
+                int index = i;
+                ahead[i] = System.Threading.Tasks.Task.Run(() => Prepare(index));
+            }
+        }
+        static unsafe Prepared Prepare(int index)
+        {
+            try
+            {
+                var source = new StaticGltf("Drinks." + Files[index] + ".glb"); var doc = source.Document;
+                if (((JArray)doc["meshes"][0]["primitives"]).Count != 1) return null;
+                var primitive = doc["meshes"][0]["primitives"][0];
+                var pbr = doc["materials"][(int)primitive["material"]]["pbrMetallicRoughness"];
+                var image = doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
+                using var decoded = WorkerImage.Decode(source.ImageBytes(image), alwaysAlpha: true);
+                if (decoded == null) return new Prepared { Source = source };
+                int w = decoded.Width, h = decoded.Height; byte* px = decoded.Data;
+                var pixels = new Color32[w * h];
+                for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(px[4 * i], px[4 * i + 1], px[4 * i + 2], px[4 * i + 3]);
+                var (v, n, uv, t) = source.MeshArrays(0);
+                var shape = new LiquidShape(index);
+                shape.Cut(v, n, uv, t, c => Texel(pixels, w, h, c));
+                var atlas = WorkerDxt.MipChain(px, w, h, 4, out int levels);
+                return new Prepared { Source = source, Shape = shape, Atlas = atlas, W = w, H = h, Levels = levels };
+            }
+            catch (Exception) { return null; }
+        }
+        static Prepared TakeAhead(int index)
+        {
+            var task = ahead[index]; ahead[index] = null;
+            if (task == null) return null;
+            try { return task.Result; } catch (Exception) { return null; }
         }
         static Color Texel(Color32[] pixels,int w,int h,Vector2 uv)
         {

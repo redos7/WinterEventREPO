@@ -44,6 +44,9 @@ namespace StarlightCabaret
             Deep = args.Any(a => a == "--red-load-trace");
             if (Deep) PatchBehaviours(harmony);
             if (args.Any(a => a == "--red-load-stock")) { try { PatchBehaviours(harmony, typeof(LevelGenerator).Assembly, nameof(AfterStock), "stock"); } catch (Exception ex) { Debug.LogWarning("[Load trace] stock: " + ex.Message); } }
+            // (--red-load-others: every other loaded assembly's behaviours too, e.g. a test probe's; delayed so the
+            // probe plugin, loaded after this one, is there)
+            if (args.Any(a => a == "--red-load-others")) instance.StartCoroutine(instance.PatchOthers(harmony));
             HallHash.On = args.Any(a => a == "--red-load-hash");
             WorkerImage.Configure(args);
             if (args.Any(a => a == "--red-load-api")) { try { LoadApi.Install(harmony); } catch (Exception ex) { Debug.LogWarning("[Load trace] api: " + ex.Message); } }
@@ -239,6 +242,16 @@ namespace StarlightCabaret
                 }
             }
             Debug.Log("[Load trace] " + label + ": " + patched + " callbacks timed");
+        }
+        System.Collections.IEnumerator PatchOthers(Harmony harmony)
+        {
+            yield return new WaitForSecondsRealtime(3);
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                var n = assembly.GetName().Name;
+                if (assembly == typeof(LoadTrace).Assembly || assembly == typeof(LevelGenerator).Assembly || n.StartsWith("Unity") || n.StartsWith("System") || n == "mscorlib" || n.StartsWith("Mono.")) continue;
+                try { PatchBehaviours(harmony, assembly, nameof(AfterStock), "others " + n); } catch (Exception) { }
+            }
         }
         static void AfterStock(double __state, MethodBase __originalMethod)
         {

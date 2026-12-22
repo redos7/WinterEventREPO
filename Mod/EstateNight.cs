@@ -74,7 +74,7 @@ namespace StarlightCabaret
             shore.Sort((a,b) => Bearing(a.At).CompareTo(Bearing(b.At)));
             using (LoadTrace.Mark("night MakeWinterScenes")) MakeWinterScenes();
             yield return null;
-            using (LoadTrace.Mark("night BuildParlours")) BuildParlours();
+            yield return BuildParlours();
             yield return null;
             using (LoadTrace.Mark("night BuildPhotoBooth")) BuildPhotoBooth();
             yield return null;
