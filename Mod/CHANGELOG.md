@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.43
+
+- Small improvements to the estate, and nicknames sit right on their owners in more places.
+- The server is unchanged.
+- Небольшие улучшения в усадьбе; ники точнее держатся своих хозяев.
+- Сервер не изменился.
+
 ## 2.34.42
 
 - The Noel Express has one stop now, the cabaret's. It makes the whole round without a halt and slows only for the bends.
