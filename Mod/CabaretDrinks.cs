@@ -42,13 +42,15 @@ namespace StarlightCabaret
         internal const int Stock=6;readonly Texture2D[] pictures=new Texture2D[Stock];int boughtKind=-1;float boughtAt=-10;
         // The host's gift cups follow the stall's: two of each kind (Server/src/festive_gifts.rs), shown only while out.
         internal const int GiftCups=12;static CabaretDrinks live;
+        Transform[] thirds=Array.Empty<Transform>();int Later=>places.Length+Stock+GiftCups;
+        Transform Home(int i)=>i<places.Length?places[i]:thirds[i-Later];
         internal static Texture2D DrinkPicture(int kind)=>live!=null&&kind>=0&&kind<Stock?live.Picture(kind):null;
         internal CabaretDrinks(VenueModel hall)
         {
             this.hall=hall;
             places=hall.Root.GetComponentsInChildren<Transform>(true).Where(t=>t.name.StartsWith("Place ",StringComparison.Ordinal)).OrderBy(t=>t.name).ToArray();
             if(places.Length!=30)throw new InvalidOperationException("Expected thirty tabletop drinks");
-            homes=places.Select(t=>t.position).ToArray();rotations=places.Select(t=>t.rotation).ToArray();vessels=new GameObject[places.Length+Stock+GiftCups];
+            homes=places.Select(t=>t.position).ToArray();rotations=places.Select(t=>t.rotation).ToArray();vessels=new GameObject[places.Length+Stock+GiftCups+hall.ThirdCups.Length];
             riding=Enumerable.Repeat(-1,vessels.Length).ToArray();spilt=Enumerable.Repeat(-1,vessels.Length).ToArray();
         }
         /// (2.34.40) The cups themselves, one a step while the hall is built behind the loading screen.
@@ -58,6 +60,13 @@ namespace StarlightCabaret
             for(int i=0;i<places.Length;i++) {vessels[i]=models.Create(i%6,places[i]);places[i].GetComponent<MeshFilter>().sharedMesh=null;places[i].GetComponent<Renderer>().enabled=false;yield return null;}
             // The stall's cups have no place of their own here: they are shown where the server has them, and not at all without it.
             for(int k=0;k<Stock+GiftCups;k++){vessels[places.Length+k]=models.Create(k%6,hall.Root.transform);vessels[places.Length+k].SetActive(false);yield return null;}
+            // (2.34.45) The third chairs' cups are the last in the list. An earlier server has none, and then none is shown.
+            thirds=new Transform[hall.ThirdCups.Length];
+            for(int k=0;k<thirds.Length;k++)
+            {
+                thirds[k]=new GameObject("Third chair cup place "+(k+1)).transform;thirds[k].SetParent(hall.Root.transform,false);thirds[k].localPosition=hall.ThirdCups[k];
+                vessels[Later+k]=models.Create(k%6,thirds[k]);vessels[Later+k].SetActive(!NativeCabaretClient.Active);yield return null;
+            }
             yield return null;
             pendingSpill=new PendingSpill[vessels.Length];
             liquids=vessels.Select(v=>v.GetComponent<DrinkLiquid>()).ToArray();
@@ -115,12 +124,12 @@ namespace StarlightCabaret
                     }
                     vessel.SetActive(root.gameObject.activeInHierarchy);
                 }
-                else if(i>=places.Length){if(vessel.activeSelf)vessel.SetActive(false);riding[i]=-1;}
-                else if(vessel.transform.parent!=places[i])
+                else if(i>=places.Length&&(i<Later||NativeCabaretClient.Active)){if(vessel.activeSelf)vessel.SetActive(false);riding[i]=-1;}
+                else if(vessel.transform.parent!=Home(i))
                 {
                     // No server (a visit hosted by a player) or the props are not there yet: the cup stands at its place.
                     riding[i]=-1;float foot=vessel.GetComponent<MeshFilter>().sharedMesh.bounds.min.y;
-                    vessel.transform.SetParent(places[i],false);vessel.transform.localPosition=Vector3.up*(-.01f-foot);vessel.transform.localRotation=Quaternion.identity;vessel.SetActive(true);
+                    vessel.transform.SetParent(Home(i),false);vessel.transform.localPosition=Vector3.up*(-.01f-foot);vessel.transform.localRotation=Quaternion.identity;vessel.SetActive(true);
                 }
                 int count=(int?)d?["spilt"]??0;
                 int sips=(int?)d?["sips"]??3;

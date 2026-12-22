@@ -117,6 +117,12 @@ pub struct Map {
     pub tables: Vec<[f32; 3]>,
     #[serde(default)]
     pub drinks: Vec<[f32; 3]>,
+    /// The cups before the hall's third chairs, one for each table that has one (2.34.45, drinks.rs).
+    #[serde(default)]
+    pub third_drinks: Vec<[f32; 3]>,
+    /// Where those cups are among the props.
+    #[serde(skip)]
+    pub third_cups: Vec<usize>,
     /// Where the cups begin among the props (see drinks.rs): they are laid after the authored ones.
     #[serde(skip)]
     pub first_cup: usize,
@@ -224,6 +230,7 @@ impl Map {
         m.lay_roofs();
         m.lay_petards();
         m.lay_train_tickets();
+        m.lay_third_cups();
         if m.schema != 1
             || m.arrivals.len() != MAP_SEATS
             || m.seats.len() < MAP_SEATS
@@ -233,6 +240,8 @@ impl Map {
             || m.rail_stations.len() != 6
             || m.tables.len() != 12
             || (!m.drinks.is_empty() && m.drinks.len() != MAP_SEATS)
+            || m.third_drinks.len() > 6
+            || m.props.iter().any(|p| p.kind == VACANT)
             || m.gifts.len() != 4
             || m.ice.len() > 16
             || m.ice.iter().any(|i| i.outline.len() < 3 || i.outline.len() > 128 || !i.outline.iter().flatten().chain(&i.level).all(|x| x.is_finite()) || i.level[0] >= i.level[1])
@@ -1739,6 +1748,14 @@ impl Room {
                     continue;
                 }
                 let local = target - Vector::from_array(self.map.origin);
+                // Not between a log and its fire: a sitter gets up away from the flames.
+                if self.map.fire_sources.iter().any(|f| {
+                    matches!(f.kind, FireKind::Campfire | FireKind::Brazier)
+                        && (local.y - f.at[1]).abs() < 1.5
+                        && (local.x - f.at[0]).hypot(local.z - f.at[2]) < f.radius + 1.1
+                }) {
+                    continue;
+                }
                 if local.x < self.map.bounds[0] + 0.4
                     || local.x > self.map.bounds[2] - 0.4
                     || local.z < self.map.bounds[1] + 0.4
@@ -2754,7 +2771,7 @@ impl Room {
             }
             row
         }).collect();
-        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"hall_music":self.hall_music_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","train_round","train_ticket","ice","outdoor_seats","third_chairs","stall","festive","festive_props","hand_sparklers","festive_petards","stall_gifts","gift_slots","snow","snow_shatter","snow_impact","throw","throw_aim","colors","screen","tick_input","deck","crawl","ping","packet_loss","kick","hall_lights_dj","hall_scenes_more","ledger","host_coins","role_set"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
+        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"hall_music":self.hall_music_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","train_round","train_ticket","ice","outdoor_seats","third_chairs","court_logs","stall","festive","festive_props","hand_sparklers","festive_petards","stall_gifts","gift_slots","snow","snow_shatter","snow_impact","throw","throw_aim","colors","screen","tick_input","deck","crawl","ping","packet_loss","kick","hall_lights_dj","hall_scenes_more","ledger","host_coins","role_set"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         if self.library_door.is_some() {
             state["implemented"].as_array_mut().unwrap().extend([json!("clock_gravity"), json!("clock_tunnel")]);
         }
@@ -4112,6 +4129,9 @@ mod players_kick_tests;
 #[cfg(test)]
 #[path = "chairs_tests.rs"]
 mod chairs_tests;
+#[cfg(test)]
+#[path = "courtyard_tests.rs"]
+mod courtyard_tests;
 #[path = "karaoke_tests.rs"]
 mod karaoke_tests;
 #[cfg(test)]

@@ -171,6 +171,11 @@ mod hinge_tests {
     fn door_room(hinge: Hinge, position: [f32; 3], size: [f32; 3], mass: f32) -> (Room, usize) {
         let mut map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
         map.quest = None;
+        // (The estate uses every index there is: the last cup gives its own to the door.)
+        if map.props.len() == MAX_PROPS {
+            map.props.pop();
+            map.third_cups.pop();
+        }
         let index = map.props.len();
         map.props.push(PropDef {
             kind: "lodge_door".into(),

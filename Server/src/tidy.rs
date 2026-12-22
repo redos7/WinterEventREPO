@@ -123,7 +123,8 @@ impl Room {
             if puffed {
                 break;
             }
-            if held[i] || busy[i] || self.props[i].still <= tidy_after(&self.map.props[i].kind) {
+            // (A cup among the authored things is the drinks' to put back, full.)
+            if held[i] || busy[i] || self.map.third_cups.contains(&i) || self.props[i].still <= tidy_after(&self.map.props[i].kind) {
                 continue;
             }
             let def = &self.map.props[i];

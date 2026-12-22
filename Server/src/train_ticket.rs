@@ -7,7 +7,7 @@ impl Map {
     fn lay_train_tickets(&mut self) {
         let Some(stall) = &self.stall else { return };
         // Stock is parked below the other goods. Never shift the existing ids.
-        let count = MAX_PROPS.saturating_sub(self.props.len()).min(FESTIVE_PER_KIND);
+        let count = MAX_PROPS.saturating_sub(self.props.len() + self.third_cups_to_come()).min(FESTIVE_PER_KIND);
         for index in 0..count {
             let dx = (index as f32 - (count as f32 - 1.) * 0.5) * 0.36;
             self.props.push(PropDef {

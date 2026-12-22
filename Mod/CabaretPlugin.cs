@@ -155,6 +155,8 @@ namespace StarlightCabaret
                     yield return null;
                     using(LoadTrace.Mark("build "+"Grounds")){root.AddComponent<Grounds>().Bind(hall);}
                     yield return null;
+                    using(LoadTrace.Mark("build "+"CourtFire")){HallStaging.Run(CourtFire.Build(hall,hall.Owned),"court fire",e=>Debug.LogWarning("[Starlight Cabaret] Courtyard fire place: "+e.GetType().Name+" "+e.Message));}
+                    yield return null;
                     using(LoadTrace.Mark("build "+"Places")){root.AddComponent<Places>().Bind(hall);}
                     yield return null;
                     using(LoadTrace.Mark("build "+"Snowfall")){root.AddComponent<Snowfall>();}
@@ -453,6 +455,7 @@ namespace StarlightCabaret
             // The server checks the capsule centre. The stock controller pivot is down at the feet.
             var roomPos=pc.col && pc.col.enabled?pc.col.bounds.center-Origin:pos;
             hall.ShowThirdChairs(!NativeCabaretClient.Active||NativeCabaretClient.Implements("third_chairs"));
+            hall.ShowCourtLogs(!NativeCabaretClient.Active||NativeCabaretClient.Implements("court_logs"));
             if(Places.RideSpecial(pc,pressed,use.Value,Travel,out var specialHint)){hint=specialHint;return;}
             if(input && carried<0 && Places.UseRoute(pos,pressed,use.Value,out var routeHint)){hint=routeHint;return;}
             string drinkHint="";

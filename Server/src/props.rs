@@ -10,8 +10,8 @@
 // speed and a fifth of its spin a step. Acceleration is bounded by 32/mass, so one player cannot lift anything much
 // heavier than about 3 kg, several holders add up, and a player cannot raise the prop they are standing on.
 
-/// The adapter and client encode the prop count in a byte. The estate uses 253
-/// entries, including six ticket cards appended after the 247 existing props.
+/// The adapter and client encode the prop count in a byte. The estate uses all
+/// 255; the last two are cups before the hall's third chairs, whose four others stand in vacated places (drinks.rs).
 pub const MAX_PROPS: usize = u8::MAX as usize;
 /// The festive goods fill the room left once the props laid AFTER them are set aside: the host's gift pool (24),
 /// the firecrackers (12), the firewood (4) and the route's props (6). So the 2.24 stock stays six of each kind.

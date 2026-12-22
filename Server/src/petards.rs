@@ -483,7 +483,7 @@ mod petard_tests {
         let first = (0..r.props.len()).find(|&i| r.map.festive_kind(i) == Some(PETARD)).unwrap();
         let last = first + PETARD_PROPS;
         assert!((first..last).all(|i| r.map.festive_kind(i) == Some(PETARD)));
-        assert!((last..r.props.len()).all(|i| r.map.festive_kind(i) == Some(TRAIN_TICKET)));
+        assert!((last..r.props.len()).all(|i| r.map.festive_kind(i) == Some(TRAIN_TICKET) || r.map.third_cups.contains(&i)));
         assert!(r.props.len() <= MAX_PROPS);
         let old = (0..first).filter(|&i| r.map.festive_kind(i).is_some() && !r.map.gift_pool.goods.contains(&i)).count(); // (2.25 int: not the gift pool)
         assert_eq!(old, 4 * FESTIVE_PER_KIND, "the four 2.24 kinds keep their sets and ids");

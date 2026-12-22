@@ -50,6 +50,19 @@ namespace StarlightCabaret
             if(shown==thirdChairsShown)return;thirdChairsShown=shown;
             foreach(var o in thirdChairs)if(o)o.SetActive(shown);
         }
+        /// (2.34.45) The courtyard fire's logs and their boxes, and the two old ones an earlier server still has (CourtFire).
+        internal readonly List<GameObject> CourtNew = new List<GameObject>(), CourtOld = new List<GameObject>();
+        internal readonly List<(int index,Vector3 at,float face)> CourtSeats = new List<(int,Vector3,float)>();
+        /// Where the little pile of firewood stands (x, -, z) and its turn.
+        internal Vector4? CourtWood { get; private set; }
+        /// Cups before the third chairs, after the thirty of the GLB (CabaretDrinks).
+        internal Vector3[] ThirdCups { get; private set; } = Array.Empty<Vector3>();
+        internal bool CourtSeat(int seat)=>CourtSeats.Any(s=>s.index==seat);
+        internal void ShowCourtLogs(bool shown)
+        {
+            foreach(var o in CourtNew)if(o&&o.activeSelf!=shown)o.SetActive(shown);
+            foreach(var o in CourtOld)if(o&&o.activeSelf==shown)o.SetActive(!shown);
+        }
         // The market stall: where one stands at its counter, and the hut itself (both in the venue's own measure).
         internal JArray SnowSurface { get; private set; }
         public Vector3? Stall;public Vector3 StallHut;
@@ -122,6 +135,7 @@ namespace StarlightCabaret
         // Every paint of the estate, also one that none of its parts wears any more (the creek wears a frosted copy of
         // the pond's ice): the grounds paint with these (Grounds.Bind).
         internal IReadOnlyList<Material> Paints => materials;
+        internal List<UnityEngine.Object> Owned => owned;
         Mesh[] meshes;
         Material fireSurface, wickSurface;
         Material[][] palettes;
@@ -430,6 +444,15 @@ namespace StarlightCabaret
                         meshes[i].RecalculateNormals();
                         meshes[i].RecalculateBounds();
                     }
+                    if(name==CourtFire.OldYard)
+                    {
+                        var old=CourtFire.Cut(meshes[i],palettes[i],out var logPaints);
+                        if(old)
+                        {
+                            owned.Add(old);var logs=Child(old.name);logs.AddComponent<MeshFilter>().sharedMesh=old;var drawn=logs.AddComponent<MeshRenderer>();
+                            drawn.sharedMaterials=logPaints;drawn.lightProbeUsage=LightProbeUsage.CustomProvided;drawn.SetPropertyBlock(nightBounce);logs.SetActive(false);CourtOld.Add(logs);
+                        }
+                    }
                     go.AddComponent<MeshFilter>().sharedMesh=meshes[i];
                     if(name.StartsWith("Walk ramp ",StringComparison.Ordinal))
                     {
@@ -488,6 +511,7 @@ namespace StarlightCabaret
                 var light=go.AddComponent<Light>();light.type=LightType.Point;light.color=new Color(1f,.62f,.31f);light.intensity=.85f;light.range=2.9f;light.shadows=LightShadows.None;
             }
             if(Seats.Any(t=>!t))throw new InvalidDataException("Missing cabaret chair");
+            if(beyond["cups"] is JArray cupsBeyond)ThirdCups=cupsBeyond.Select(V).ToArray();
             SetGiftPlaces();
             SnowSurface = (JArray)beyond["surface"];
             var replaced = new HashSet<string>(beyond["replaced"].Values<string>());
@@ -520,6 +544,8 @@ namespace StarlightCabaret
                         continue;
                     }
                     var o=Child(label+" collision");o.transform.localPosition=V(g["center"]);o.transform.localRotation=Quaternion.Euler(0,(float)g["yaw"],0);var added=o.AddComponent<BoxCollider>();added.size=V(g["size"]);solid.Add((label,added));if((string)g["unless"]=="snow")snowmenAsBlocks.Add(added);
+                    if((string)g["unless"]=="court_logs"){o.SetActive(false);CourtOld.Add(o);}
+                    if((string)g["needs"]=="court_logs"){CourtNew.Add(o);if(label=="Grounds court firewood"){var c=V(g["center"]);CourtWood=new Vector4(c.x,0,c.z,(float)g["yaw"]);}}
                 }
                 if(beyond["stall"] is JObject stall){Stall=V(stall["counter"]);var stock=V(stall["stock"]);StallHut=new Vector3(stock.x,Stall.Value.y,stock.z);}
                 if(beyond["snow"] is JArray fields)foreach(var field in fields)snow.Add((new Vector2((float)field["min"][0],(float)field["min"][1]),new Vector2((float)field["max"][0],(float)field["max"][1]),(float)field["top"]));
@@ -540,6 +566,7 @@ namespace StarlightCabaret
                     {
                         int index=(int)seat["index"];string on=(string)seat["on"];if(index<Chairs||index>=Seats.Length)throw new InvalidDataException("Seat out of order");
                         var o=Child("Seat "+(index+1));o.transform.localPosition=V(seat["position"]);o.transform.localRotation=Quaternion.Euler(0,(float)seat["face"]+180,0);Seats[index]=o.transform;SeatKinds[index]=on;
+                        if((string)seat["needs"]=="court_logs")CourtSeats.Add((index,o.transform.localPosition,(float)seat["face"]));
                         // (2.30) A third chair at a hall table: the very chair of the GLB, its mesh and paint shared, at the place
                         // the server's map has it (Server/export_map.py THIRD_CHAIRS); its boxes come with the colliders above.
                         if(on=="Chair")
@@ -573,7 +600,7 @@ namespace StarlightCabaret
         void SetGiftPlaces()
         {
             var cups=Root.GetComponentsInChildren<Transform>(true)
-                .Where(t=>t.name.StartsWith("Place ",StringComparison.Ordinal)).Select(t=>t.localPosition).ToArray();
+                .Where(t=>t.name.StartsWith("Place ",StringComparison.Ordinal)).Select(t=>t.localPosition).Concat(ThirdCups).ToArray();
             GiftPlaces=new Vector3[Tables.Count,Gifts.Count];
             for(int table=0;table<Tables.Count;table++)
             {

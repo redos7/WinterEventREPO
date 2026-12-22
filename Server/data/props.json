@@ -125,7 +125,7 @@
   ]
  },
  {
-  "kind": "snowball",
+  "kind": "vacant",
   "shape": {
    "type": "sphere",
    "radius": 0.2
@@ -138,7 +138,7 @@
   ]
  },
  {
-  "kind": "snowball",
+  "kind": "vacant",
   "shape": {
    "type": "sphere",
    "radius": 0.18
@@ -151,7 +151,7 @@
   ]
  },
  {
-  "kind": "snowball",
+  "kind": "vacant",
   "shape": {
    "type": "sphere",
    "radius": 0.24

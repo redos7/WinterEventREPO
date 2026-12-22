@@ -10,7 +10,7 @@ namespace StarlightCabaret
     {
         readonly Mesh mesh;
         readonly Material[] finishes;
-        const int Bark = 0, End = 1, Stone = 2, Coal = 3, Bronze = 4;
+        internal const int Bark = 0, End = 1, Stone = 2, Coal = 3, Bronze = 4;
         static Shader shader;
         static Shader Surface()
         {
@@ -28,17 +28,21 @@ namespace StarlightCabaret
             return shader = WardrobeModels.LitShader();
         }
 
+        static readonly string[] Names = { "Charred firewood", "Pine heartwood", "Slate", "Ember skin", "Hammered brass" };
+        static readonly Color[] Colours = { new(.37f,.19f,.095f), new(.89f,.59f,.32f), new(.38f,.39f,.44f), new(.19f,.105f,.07f), new(.94f,.59f,.22f) };
+        /// One of the set, with textures of its own (the courtyard fire place takes them a step at a time).
+        internal static Material Finish(int kind, List<Object> owned)
+        {
+            var m = new Material(Surface()) { name = Names[kind] };
+            owned.Add(m);
+            Paint(m, kind, Colours[kind], owned);
+            return m;
+        }
+
         public BonfireArt(List<Object> owned)
         {
             finishes = new Material[5];
-            string[] names = { "Charred firewood", "Pine heartwood", "Slate", "Ember skin", "Hammered brass" };
-            Color[] colours = { new(.37f,.19f,.095f), new(.89f,.59f,.32f), new(.38f,.39f,.44f), new(.19f,.105f,.07f), new(.94f,.59f,.22f) };
-            for (int k = 0; k < names.Length; k++)
-            {
-                var m = finishes[k] = new Material(Surface()) { name = names[k] };
-                owned.Add(m);
-                Paint(m, k, colours[k], owned);
-            }
+            for (int k = 0; k < finishes.Length; k++) finishes[k] = Finish(k, owned);
             mesh = Build();
             owned.Add(mesh);
         }
@@ -96,15 +100,22 @@ namespace StarlightCabaret
                 mat.SetColor("_EmissionColor",new Color(3.5f,.52f,.055f) * (kind == Coal ? 1 : .6f));
         }
 
-        static Mesh Build()
+        /// Shapes revolved round their own Y axis, with irregular stone and bark ridges, and loose faces, in one mesh.
+        internal sealed class Lathe
         {
-            var positions = new List<Vector3>();
-            var uv = new List<Vector2>();
-            var triangles = new List<int>[5];
-            for (int i=0;i<triangles.Length;i++) triangles[i] = new List<int>();
-            // Revolve a profile around its local Y axis, including irregular stone and bark ridges.
-            void Shell(int material, Vector3 centre, Quaternion rotation, Vector3 scale, int sides,
-                       float rough, params (float y, float radius)[] profile)
+            readonly List<Vector3> positions = new List<Vector3>();
+            readonly List<Vector2> uv = new List<Vector2>();
+            readonly List<int>[] triangles;
+            internal Lathe(int materials)
+            {
+                triangles = new List<int>[materials];
+                for (int i=0;i<triangles.Length;i++) triangles[i] = new List<int>();
+            }
+            internal void Shell(int material, Vector3 centre, Quaternion rotation, Vector3 scale, int sides,
+                                float rough, params (float y, float radius)[] profile) => Shell(material, false, centre, rotation, scale, sides, rough, profile);
+            /// `disc`: the texture lies flat across it (cut ends).
+            internal void Shell(int material, bool disc, Vector3 centre, Quaternion rotation, Vector3 scale, int sides,
+                                float rough, params (float y, float radius)[] profile)
             {
                 int first = positions.Count;
                 var indices = triangles[material];
@@ -115,13 +126,41 @@ namespace StarlightCabaret
                     float r = profile[j].radius * (1 + rough*Mathf.Sin(3*a+first) + rough*.55f*Mathf.Cos(5*a+j));
                     var p = new Vector3(r*Mathf.Cos(a), profile[j].y, r*Mathf.Sin(a));
                     positions.Add(centre + rotation * Vector3.Scale(scale,p));
-                    uv.Add(material==End ? new Vector2(.5f+.47f*p.x,.5f+.47f*p.z) : new Vector2(u,j/(float)(profile.Length-1)));
+                    uv.Add(disc ? new Vector2(.5f+.47f*p.x,.5f+.47f*p.z) : new Vector2(u,j/(float)(profile.Length-1)));
                     if (i==sides || j==profile.Length-1) continue;
                     int k=first+j*(sides+1)+i, next=k+sides+1;
                     if (profile[j].radius>0) { indices.Add(k); indices.Add(next); indices.Add(k+1); }
                     if (profile[j+1].radius>0) { indices.Add(k+1); indices.Add(next); indices.Add(next+1); }
                 }
             }
+            internal void Tri(int material, Vector3 centre, Quaternion rotation, Vector3 a, Vector3 b, Vector3 c, Vector2 ua, Vector2 ub, Vector2 uc, Vector3 outward)
+            {
+                if (Vector3.Dot(Vector3.Cross(b-a,c-a),outward) < 0) { (b,c) = (c,b); (ub,uc) = (uc,ub); }
+                int k = positions.Count;
+                positions.Add(centre+rotation*a); positions.Add(centre+rotation*b); positions.Add(centre+rotation*c);
+                uv.Add(ua); uv.Add(ub); uv.Add(uc);
+                triangles[material].Add(k); triangles[material].Add(k+1); triangles[material].Add(k+2);
+            }
+            internal void Quad(int material, Vector3 centre, Quaternion rotation, Vector3 a, Vector3 b, Vector3 c, Vector3 d,
+                               Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud, Vector3 outward)
+            {
+                Tri(material,centre,rotation,a,b,c,ua,ub,uc,outward); Tri(material,centre,rotation,a,c,d,ua,uc,ud,outward);
+            }
+            internal Mesh Bake(string name)
+            {
+                var mesh = new Mesh {name=name,subMeshCount=triangles.Length};
+                mesh.SetVertices(positions); mesh.SetUVs(0,uv);
+                for(int i=0;i<triangles.Length;i++) mesh.SetTriangles(triangles[i],i);
+                mesh.RecalculateNormals(); mesh.RecalculateTangents(); mesh.RecalculateBounds();
+                return mesh;
+            }
+        }
+
+        static Mesh Build()
+        {
+            var kit = new Lathe(5);
+            void Shell(int material, Vector3 centre, Quaternion rotation, Vector3 scale, int sides, float rough, params (float y, float radius)[] profile) =>
+                kit.Shell(material, material==End, centre, rotation, scale, sides, rough, profile);
             for (int i=0;i<12;i++)
             {
                 var q = Quaternion.Euler(0,i*30,0);
@@ -149,11 +188,7 @@ namespace StarlightCabaret
                     if(row==0) Shell(Bronze,centre,rot,scale,16,0,(.77f,1),(.79f,1.11f),(.87f,1.11f),(.89f,1));
                 }
             }
-            var mesh = new Mesh {name="Slate hearth and crossed pine",subMeshCount=triangles.Length};
-            mesh.SetVertices(positions); mesh.SetUVs(0,uv);
-            for(int i=0;i<triangles.Length;i++) mesh.SetTriangles(triangles[i],i);
-            mesh.RecalculateNormals(); mesh.RecalculateTangents(); mesh.RecalculateBounds();
-            return mesh;
+            return kit.Bake("Slate hearth and crossed pine");
         }
     }
 }
