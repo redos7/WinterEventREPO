@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.34.35
+
+- Signposts now speak: the five blank ones in the grounds are lettered, and a new one stands in the courtyard. Finger boards point the way you really walk to the hall, station, market, photo booth and pond, in English or Russian with the mod's language.
+- Fixed: a gap in the ground under the west gallery that a running player could fall through, and a slot behind the cabinets in the Wardrobe room that nobody could climb out of.
+- Quest clocks (server): in the Safe, Snowman, Living scales, Mail rush and Curling rooms easy now gives the most time and hard the least; the Safe gives more on every level.
+- Указатели заговорили: пять пустых столбов во дворе подписаны, ещё один стоит во дворике у входа. Стрелки показывают настоящую пешую дорогу к залу, вокзалу, рынку, фотобудке и пруду, на русском или английском, как выбран язык мода.
+- Исправлено: щель в земле под западной галереей, куда можно было провалиться на бегу, и закуток за шкафами в «Гардеробной», откуда было не выбраться.
+- Время в комнатах (сервер): в «Сейфе», «Снеговике», «Живых весах», «Почтовой суматохе» и «Кёрлинге» на лёгком уровне времени теперь больше всего, на сложном меньше всего; в «Сейфе» его прибавилось на всех уровнях.
+
 ## 2.34.34
 
 - Full gamepad support. Every panel of the event (host desk, operator and DJ desks, players, wardrobe, stall, karaoke, my points, password and join windows) can be used with a gamepad alone: a white frame always shows where you are, A presses, B closes only the top layer, LB/RB switch sections, LT/RT turn pages, left/right move a slider, and an on-screen keyboard (English, Russian, symbols) opens on text fields. In the world X is the use button; hold D-pad down for the event's other actions: a card shows what each button does there (applause, bravo, the karaoke vote, the bag, the microphone, the DJ's transport, the operator's flight, the journal). Hints name the buttons of the pad in your hands (Xbox, PlayStation, Switch) and go back to keys when you touch the keyboard.
