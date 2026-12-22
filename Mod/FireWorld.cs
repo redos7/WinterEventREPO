@@ -38,7 +38,7 @@ namespace StarlightCabaret
             Instance = venueRoot.AddComponent<FireWorld>(); Instance.hall = venueRoot;
         }
         void OnDestroy() { if (Instance == this) Instance = null; }
-        /// (2.34.45) The courtyard fire place's logs and coals (CourtFire): they cool with the fire, whichever is built first.
+        /// (2.34.46) The courtyard fire place's logs and coals (CourtFire): they cool with the fire, whichever is built first.
         static Renderer courtFuel;
         internal static void CourtFuel(Renderer r)
         {

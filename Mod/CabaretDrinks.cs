@@ -52,6 +52,8 @@ namespace StarlightCabaret
             if(places.Length!=30)throw new InvalidOperationException("Expected thirty tabletop drinks");
             homes=places.Select(t=>t.position).ToArray();rotations=places.Select(t=>t.rotation).ToArray();vessels=new GameObject[places.Length+Stock+GiftCups+hall.ThirdCups.Length];
             riding=Enumerable.Repeat(-1,vessels.Length).ToArray();spilt=Enumerable.Repeat(-1,vessels.Length).ToArray();
+            // (Here, not at the end of Fill: news of the cups comes in while the hall is still being built, and failed the join.)
+            pendingSpill=new PendingSpill[vessels.Length];
         }
         /// (2.34.40) The cups themselves, one a step while the hall is built behind the loading screen.
         internal System.Collections.IEnumerator Fill()
@@ -60,7 +62,7 @@ namespace StarlightCabaret
             for(int i=0;i<places.Length;i++) {vessels[i]=models.Create(i%6,places[i]);places[i].GetComponent<MeshFilter>().sharedMesh=null;places[i].GetComponent<Renderer>().enabled=false;yield return null;}
             // The stall's cups have no place of their own here: they are shown where the server has them, and not at all without it.
             for(int k=0;k<Stock+GiftCups;k++){vessels[places.Length+k]=models.Create(k%6,hall.Root.transform);vessels[places.Length+k].SetActive(false);yield return null;}
-            // (2.34.45) The third chairs' cups are the last in the list. An earlier server has none, and then none is shown.
+            // (2.34.46) The third chairs' cups are the last in the list. An earlier server has none, and then none is shown.
             thirds=new Transform[hall.ThirdCups.Length];
             for(int k=0;k<thirds.Length;k++)
             {
@@ -68,7 +70,6 @@ namespace StarlightCabaret
                 vessels[Later+k]=models.Create(k%6,thirds[k]);vessels[Later+k].SetActive(!NativeCabaretClient.Active);yield return null;
             }
             yield return null;
-            pendingSpill=new PendingSpill[vessels.Length];
             liquids=vessels.Select(v=>v.GetComponent<DrinkLiquid>()).ToArray();
             yield return null;
             // Build shared resources during venue setup. On a long route there

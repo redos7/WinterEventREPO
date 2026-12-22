@@ -12,7 +12,7 @@
 // (`snow.lumps[i].r`) and the client scales its model by it.
 
 /// How many lumps there are in a room.
-/// (36 until 2.34.45: one gave its place among the 255 props to the cups before the hall's third chairs.)
+/// (36 until 2.34.46: one gave its place among the 255 props to the cups before the hall's third chairs.)
 pub const SNOW_LUMPS: usize = 35;
 /// The radius a lump is described with to clients; they scale by `r / SNOW_BASE`.
 pub const SNOW_BASE: f32 = 0.25;

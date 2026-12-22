@@ -181,7 +181,7 @@ impl Map {
             }
         }
     }
-    /// The cups before the hall's third chairs (2.34.45): last among the drinks, so the stall's stock and the gift cups keep
+    /// The cups before the hall's third chairs (2.34.46): last among the drinks, so the stall's stock and the gift cups keep
     /// the numbers that clients know them by. As props they first take the vacant places among the earlier ones (three
     /// loose balls that lay by the courtyard's gifts, and a lump of snow), so that no other prop changes its index.
     fn lay_third_cups(&mut self) {
@@ -695,7 +695,7 @@ mod drinks_regression {
             }
             let stood = r.physics.bodies[r.players[&1].body].translation();
             // (2.30: the hall's third chairs follow the seats out of doors; one gets up on the hall's floor there.)
-            // (2.34.45: and the logs round the courtyard's fire stand on its paving, at the same height.)
+            // (2.34.46: and the logs round the courtyard's fire stand on its paving, at the same height.)
             let floor = if (at[1] == 0. && at[0].abs() < 7.5 && at[2].abs() < 7.5) || at[1] == -0.04 { 0. } else { -0.31 };
             assert!((stood.y - 0.85 - r.map.point([0., floor, 0.]).y).abs() < 0.1, "from seat {seat} one stood up at {stood:?}");
         }

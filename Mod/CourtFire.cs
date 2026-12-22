@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 
 namespace StarlightCabaret
 {
-    // The fire place in the snowy courtyard between the main buildings (2.34.45): a ring of stones in two courses with a
+    // The fire place in the snowy courtyard between the main buildings (2.34.46): a ring of stones in two courses with a
     // bed of coals and a stack of burning logs, the snow melted round it, four logs hewn flat to sit on and a little pile
     // of firewood. The GLB has an older bowl and two thin logs there and may not change (its hash is the estate's
     // identity), so those triangles are taken out of the mesh as it is read. The two old logs are kept aside for a server

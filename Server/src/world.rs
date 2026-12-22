@@ -117,7 +117,7 @@ pub struct Map {
     pub tables: Vec<[f32; 3]>,
     #[serde(default)]
     pub drinks: Vec<[f32; 3]>,
-    /// The cups before the hall's third chairs, one for each table that has one (2.34.45, drinks.rs).
+    /// The cups before the hall's third chairs, one for each table that has one (2.34.46, drinks.rs).
     #[serde(default)]
     pub third_drinks: Vec<[f32; 3]>,
     /// Where those cups are among the props.

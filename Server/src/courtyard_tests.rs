@@ -1,4 +1,4 @@
-//! (2.34.45) Logs to sit on round the courtyard fire, a cup before each of the hall's third chairs, and no loose balls by
+//! (2.34.46) Logs to sit on round the courtyard fire, a cup before each of the hall's third chairs, and no loose balls by
 //! the courtyard's gifts: none of it moves a number an earlier client knows.
 use super::*;
 
