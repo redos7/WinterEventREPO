@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.39
+
+- Snow lies on the signposts: along the tops of the boards, on the posts and in a small drift at the foot. The words stay clear.
+- The server is unchanged.
+- На указателях лежит снег: на верхних кромках досок, на столбах и небольшим сугробом у подножия. Надписи остаются открытыми.
+- Сервер не изменился.
+
 ## 2.34.38
 
 - Signposts are plainer: small, even lettering in one muted colour, painted flat on the boards instead of the large script. Places and directions are the same.

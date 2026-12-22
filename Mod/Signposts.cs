@@ -37,6 +37,12 @@ namespace StarlightCabaret
         {
             if (mesh.name.EndsWith(" bare")) return;
             var v = mesh.vertices; float foot = mesh.bounds.min.y;
+            Vector3 Middle(float from, float to, out float wide)
+            {
+                var low = Vector3.one * 1e6f; var high = -low; foreach (var p in v) if (p.y - foot >= from && p.y - foot <= to) { low = Vector3.Min(low, p); high = Vector3.Max(high, p); }
+                wide = (high.x - low.x + high.z - low.z) / 4; return new Vector3((low.x + high.x) / 2, high.y, (low.z + high.z) / 2);
+            }
+            Head = Middle(2.88f, 9, out HeadWide); Plinth = Middle(-1, .1f, out _);
             for (int sub = 0; sub < mesh.subMeshCount; sub++)
             {
                 var all = mesh.GetTriangles(sub); var kept = new List<int>(all.Length);
@@ -67,14 +73,14 @@ namespace StarlightCabaret
                 {
                     float bearing = (float)ways[i][1]; var along = Quaternion.Euler(0, bearing, 0) * Vector3.forward;
                     // The tail is let into the pole and the rest stands clear of it, so the pole covers no letter.
-                    var centre = foot + Vector3.up * (Highest - .05f - Step * i) + along * (Width / 2 + Pole - .03f);
+                    var centre = Centre(foot, i, along);
                     foreach (float side in new[] { -1f, 1f })
                     {
                         var normal = Quaternion.Euler(0, bearing + 90 * side, 0) * Vector3.forward;
                         var text = batch.Sign(new FestiveLettering.SignSpec
                         {
                             Id = "signpost " + stood + " " + i, T = Treatment.Waymark, Text = Says((string)ways[i][0]), At = centre + normal * (Depth / 2), Normal = normal,
-                            Width = Width, Height = Height, Depth = Depth, Outdoors = side > 0, Deco = Ornament.None, BoardMaterial = "Chestnut", RimMaterial = "Honey", Lamp = false,
+                            Width = Width, Height = Height, Depth = Depth, Outdoors = false, Deco = Ornament.None, BoardMaterial = "Chestnut", RimMaterial = "Honey", Lamp = false,
                             // Its point is on the reader's right when he looks along the normal's back with the way on that side.
                             Board = Vector3.Dot(Vector3.Cross(Vector3.up, -normal), along) > 0 ? FestiveLettering.Shape.Finger : FestiveLettering.Shape.FingerLeft,
                         }, "Signpost lettering");
@@ -90,6 +96,90 @@ namespace StarlightCabaret
             }
             Debug.Log("[Starlight Cabaret] Signposts: " + stood + " posts, " + hung + " boards");
         }
+
+        static Vector3 Centre(Vector3 foot, int i, Vector3 along) => foot + Vector3.up * (Highest - .05f - Step * i) + along * (Width / 2 + Pole - .03f);
+
+        // ---- the snow on them: along the top of every board, on the pole's shoulder and head, and a drift about the foot.
+        // The boards of one direction are 22 mm apart: under another board there is only a dusting that fits the gap, and a board
+        // that swings out from under those above it carries more the farther it is from the pole. No bank stands high before the
+        // letters of the board over it.
+        sealed class Bank
+        {
+            internal readonly List<Vector3> V = new List<Vector3>(); internal readonly List<int> T = new List<int>();
+            // Rings of equally many points (open or closed), joined by faces and shaded as one soft thing.
+            internal void Skin(List<Vector3[]> rings, bool closed)
+            {
+                int first = V.Count, m = rings[0].Length; foreach (var r in rings) V.AddRange(r);
+                for (int k = 0; k + 1 < rings.Count; k++)
+                    for (int i = 0; i < (closed ? m : m - 1); i++)
+                    {
+                        int a = first + k * m + i, b = first + k * m + (i + 1) % m, c = a + m, d = b + m;
+                        if (closed) (a, b, c, d) = (b, a, d, c);   // a heap's rings run round it, a board's sections along it
+                        T.Add(a); T.Add(c); T.Add(b); T.Add(b); T.Add(c); T.Add(d);
+                    }
+            }
+            // A round heap about an upright line: (radius, height) from the edge to the crown; `reach` widens it by direction.
+            internal void Heap(Vector3 at, (float r, float y)[] line, int sides, float seed, float uneven, Func<float, float> reach = null)
+            {
+                var rings = new List<Vector3[]>();
+                foreach (var (r, y) in line)
+                {
+                    var ring = new Vector3[sides];
+                    for (int i = 0; i < sides; i++)
+                    {
+                        float a = i * Mathf.PI * 2 / sides, rough = 1 + uneven * (Mathf.PerlinNoise(seed + 3 + Mathf.Cos(a) * 1.3f, seed + 7 + Mathf.Sin(a) * 1.3f) * 2 - 1);
+                        ring[i] = at + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * (r * rough * (reach?.Invoke(a) ?? 1)) + Vector3.up * y;
+                    }
+                    rings.Add(ring);
+                }
+                Skin(rings, true);
+            }
+        }
+
+        internal static Mesh Snow(Transform venue, JArray posts, Func<float, float, float> ground)
+        {
+            var bank = new Bank(); int n = 0; const int Pieces = 14;
+            foreach (var post in posts)
+            {
+                float x = (float)post["at"][0], z = (float)post["at"][1]; var foot = new Vector3(x, ground(x, z), z); float seed = 11.3f * ++n;
+                var ways = (JArray)post["ways"];
+                for (int i = 0; i < ways.Count; i++)
+                {
+                    float bearing = (float)ways[i][1]; var along = Quaternion.Euler(0, bearing, 0) * Vector3.forward; var across = Quaternion.Euler(0, bearing + 90, 0) * Vector3.forward;
+                    float tip = Height * .55f, half = Depth + .012f; var middle = Centre(foot, i, along); var sections = new List<Vector3[]>();
+                    for (int k = 0; k <= Pieces; k++)
+                    {
+                        // From the pole to a little way down the point's slope.
+                        float u = Mathf.Lerp(2 * Pole - .03f + .004f, Width - tip * .55f, k / (float)Pieces), over = u - (Width - tip);
+                        float top = Height / 2 - Mathf.Max(0, over) * (Height / 2 / tip) - .003f;
+                        float open = 1; for (int j = 0; j < i; j++) open = Mathf.Min(open, Mathf.InverseLerp(.08f, .30f, 2 * u * Mathf.Sin(Mathf.Abs(Mathf.DeltaAngle(bearing, (float)ways[j][1])) * Mathf.Deg2Rad / 2)));
+                        float lump = Mathf.PerlinNoise(u * 4.7f + seed, i * 1.7f + seed), fine = Mathf.PerlinNoise(u * 11f + seed, i * 2.9f), ends = Mathf.Min(1, Mathf.Min(k + .15f, Pieces - k) / 2.2f);
+                        float t = Mathf.Lerp(.013f + .006f * lump, i == 0 ? .062f + .062f * lump : .034f + .034f * lump, open) * Mathf.Lerp(.12f, 1, ends);
+                        float lip = Mathf.Lerp(.014f, .020f + .020f * fine, open) * ends + .002f, hang = (.006f + Mathf.Lerp(.016f, .022f, open) * fine) * ends + .001f;
+                        var on = middle + along * (u - Width / 2) + Vector3.up * top;
+                        Vector3 P(float side, float y) => on + across * side + Vector3.up * y;
+                        sections.Add(new[] { P(-half - .002f, -hang), P(-half - lip, t * .18f), P(-half - lip * .55f, t * .68f), P(-half * .1f, t), P(half + lip * .5f, t * .7f), P(half + lip, t * .2f), P(half + .002f, -hang) });
+                    }
+                    bank.Skin(sections, false);
+                }
+                // The shoulder where the boards' pole ends and the thinner one goes on, the head, and the foot.
+                bank.Heap(foot + Vector3.up * (Highest + .12f), new[] { (Pole * 1.32f, -.012f), (Pole * 1.52f, .008f), (Pole * 1.25f, .032f), (Pole * .55f, .046f), (0f, .046f) }, 10, seed, .10f);
+                foreach (Transform model in venue)
+                {
+                    if (model.name != "Grounds Signpost" || new Vector2(model.localPosition.x - x, model.localPosition.z - z).sqrMagnitude > .01f) continue;
+                    var head = model.localPosition + model.localRotation * Vector3.Scale(Head, model.localScale);
+                    bank.Heap(head, new[] { (HeadWide * 1.02f, -.036f), (HeadWide * 1.24f, -.012f), (HeadWide * 1.14f, .026f), (HeadWide * .74f, .066f), (HeadWide * .28f, .084f), (0f, .086f) }, 10, seed + 5, .09f);
+                    var plinth = model.localPosition + model.localRotation * Vector3.Scale(Plinth, model.localScale); plinth.y = foot.y;
+                    float lee = Mathf.Atan2(EstateWind.Prevailing.x, EstateWind.Prevailing.y);
+                    bank.Heap(plinth, new[] { (.74f, -.075f), (.58f, -.012f), (.43f, .048f), (.31f, .105f), (.22f, .148f), (.13f, .165f), (.07f, .166f) }, 14, seed + 9, .20f, a => 1 + .45f * Mathf.Pow(Mathf.Max(0, Mathf.Cos(a - lee)), 2));
+                }
+            }
+            var mesh = new Mesh { name = "Signpost snow" }; mesh.SetVertices(bank.V); mesh.SetUVs(0, new Vector2[bank.V.Count]); mesh.SetTriangles(bank.T, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            Debug.Log("[Starlight Cabaret] Signposts: snow, " + bank.T.Count / 3 + " triangles");
+            return mesh;
+        }
+        // Where the model's pole ends and where it stands, in the model's own measure (found when its planks are taken off).
+        static Vector3 Head, Plinth; static float HeadWide = .09f;
 
         /// The font size (metres of capital, for a 3D text) that gives capitals of `Capital`.
         static float Size(TMP_FontAsset font)

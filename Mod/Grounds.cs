@@ -122,6 +122,22 @@ namespace StarlightCabaret
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: signposts unlettered: " + e.GetType().Name + " " + e.Message); }
             }
             yield return null;
+            using (LoadTrace.Mark("grounds signpost snow"))
+            {
+                // One small mesh for all the posts, in the paint of the snow lying about them.
+                try
+                {
+                    if (layout["signposts"] is JArray posts)
+                    {
+                        var snow = Signposts.Snow(transform, posts, GroundAt); owned.Add(snow);
+                        var go = new GameObject(snow.name); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = snow;
+                        var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = Paint("Fresh snow"); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = true;
+                        r.lightProbeUsage = like.lightProbeUsage; r.reflectionProbeUsage = ReflectionProbeUsage.Off; if (!bounce.isEmpty) r.SetPropertyBlock(bounce);
+                    }
+                }
+                catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: signposts without snow: " + e.GetType().Name + " " + e.Message); }
+            }
+            yield return null;
             using (LoadTrace.Mark("grounds spruces")) Spruces((JArray)layout["trees"]);
             yield return null;
             using (LoadTrace.Mark("grounds off the bank")) if (layout["moved_trees"] is JArray moved) OffTheBank(moved);
