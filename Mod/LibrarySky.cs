@@ -275,7 +275,7 @@ namespace StarlightCabaret
                 float open=globe.Reveal;
                 float pulse=.5f+.5f*Mathf.Sin(t*4);
                 Star(globe.Centre,.73f+.15f*pulse,Honey,1-open);
-                Star(globe.Reader,.41f+.11f*pulse,Honey,open);
+                Star(globe.Reader,.41f+.11f*pulse,Honey,open*(globe.Guests.Count>0 ? .16f : 1)); // the figure there is the reader now
                 for (int i=0; i<Landings; i++)
                 {
                     float glow = 1-Mathf.Repeat(t*.44f-i/(float)Landings,1);

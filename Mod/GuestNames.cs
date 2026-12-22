@@ -205,6 +205,9 @@ namespace StarlightCabaret
                             PartyGame.Concealed(pair.Key)) continue;
                         Show(camera, pair.Key, (string)row["name"], PlayerList.Role(row), guest.Head, guest.HeadPivot, guest);
                     }
+                    int small = Places.MiniatureLook(camera.transform, out var at);
+                    if (small > 0 && NativeCabaretClient.PlayerRow(small) is JObject who)
+                        Show(camera, small, (string)who["name"], PlayerList.Role(who), at, at);
                 }
             }
             else if (camera && CabaretNetwork.Online && CabaretNetwork.Room != null)
