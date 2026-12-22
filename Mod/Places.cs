@@ -107,17 +107,42 @@ namespace StarlightCabaret
         Material Paint(string name) => palette.TryGetValue(name, out var m) ? m : palette.TryGetValue("Oak", out m) ? m : null;
         static Vector3 V(JToken t) => new Vector3((float)t[0], (float)t[1], (float)t[2]);
 
+        static System.Threading.Tasks.Task<(JObject, Dictionary<JToken, PartArrays>)> ahead;
+        Dictionary<JToken, PartArrays> shapes;
+        sealed class PartArrays { internal Vector3[] V, N; internal Vector2[] U; internal int[] T; }
+        internal static void PrepareAhead() { ahead = ahead ?? HallWork.Run(HallWork.Drawn, ReadAhead); }
+        static (JObject, Dictionary<JToken, PartArrays>) ReadAhead()
+        {
+            JObject doc; var made = new Dictionary<JToken, PartArrays>();
+            using (var stream = typeof(Places).Assembly.GetManifestResourceStream("Places.json")) using (var reader = new StreamReader(stream ?? throw new InvalidDataException("no places"))) doc = JObject.Parse(reader.ReadToEnd());
+            foreach (var place in doc["places"]) if (place["parts"] is JArray parts) foreach (var part in parts) made[part] = Arrays(part);
+            foreach (var mesh in doc["meshes"]) made[mesh] = Arrays(mesh);
+            return (doc, made);
+        }
+        static PartArrays Arrays(JToken part) => new PartArrays
+        {
+            V = part["vertices"].Select(V).ToArray(), N = part["normals"]?.Select(V).ToArray(),
+            U = part["uv"]?.Select(q => new Vector2((float)q[0], (float)q[1])).ToArray(),
+            T = part["triangles"].SelectMany(q => new[] { (int)q[0], (int)q[1], (int)q[2] }).ToArray(),
+        };
+        PartArrays ShapeOf(JToken part) => shapes != null && shapes.TryGetValue(part, out var made) ? made : Arrays(part);
+
         System.Collections.IEnumerator Build()
         {
             foreach (var renderer in GetComponentsInChildren<MeshRenderer>(true)) foreach (var m in renderer.sharedMaterials) if (m && !palette.ContainsKey(m.name)) palette[m.name] = m;
             if (estate != null) foreach (var m in estate.Paints) if (m && !palette.ContainsKey(m.name)) palette[m.name] = m;
+            yield return null;
             MakePaints();
-            JObject doc;
-            using (var stream = typeof(Places).Assembly.GetManifestResourceStream("Places.json")) using (var reader = new StreamReader(stream ?? throw new InvalidDataException("no places"))) doc = JObject.Parse(reader.ReadToEnd());
+            yield return null;
+            // (2.34.40) read, and its meshes made into arrays, on a worker from the join's click (PrepareAhead)
+            var reading = ahead ?? HallWork.Run(HallWork.Drawn, ReadAhead); ahead = null;
+            while (!reading.IsCompleted) yield return reading;
+            var (doc, arrays) = reading.Result; shapes = arrays;
             foreach (var name in new[] { "places-pin", "places-teabell", "places-bronze", "places-listen", "places-carousel", "places-catch", "places-leap", "places-starfall", "places-toss", "places-north", "places-dawn", "places-wings", "places-starpost", "stall-paper-rustle", "places-wind-boards", "places-door-creak-1", "places-door-creak-2", "places-lantern-squeak", "places-wagon-groan", "fire", "wood-03", "wood-06", "places-bell", "places-owl", "places-valve", "places-midnight", "places-bird", "places-foxes", "places-punch", "places-twelve", "places-railbeat", "places-points", "places-departure", "places-arrival", "places-dial", "places-whistle", "places-stars", "ice-01", "ice-02", "ice-03", "ice-04", "ice-05", "ice-06" })
             {
                 using var s = typeof(Places).Assembly.GetManifestResourceStream("CabaretAudio." + name + ".wav"); if (s == null) continue;
                 using var r = new BinaryReader(s); var clip = EventFoley.ReadPcm(r, name); if (clip) { owned.Add(clip); clips[name] = clip; }
+                yield return null;
             }
             font = Resources.FindObjectsOfTypeAll<TMPro.TextMeshProUGUI>().Select(t => t.font).FirstOrDefault(f => f);
             var meshes = ((JArray)doc["meshes"]).ToDictionary(m => (string)m["name"], m => (JObject)m);
@@ -126,7 +151,8 @@ namespace StarlightCabaret
             yield return LoadPlaceArt("songbird");
             yield return LoadPlaceArt("winterplaces");
             yield return BuildDoor();
-            foreach (JObject place in doc["places"]) { sites.Add(Make(place, meshes)); yield return null; }
+            foreach (JObject place in doc["places"]) { HallStaging.Part = (string)place["id"]; yield return Make(place, meshes, sites.Add); yield return null; }
+            HallStaging.Part = null;
             if (mail!=null && special!=null)
             {
                 var site=doc["places"].First(place=>place["owl"]!=null);
@@ -144,8 +170,8 @@ namespace StarlightCabaret
             foreach (JObject part in parts)
             {
                 var paint = Paint((string)part["material"]); if (!paint) continue;
-                int b = v.Count; foreach (var q in part["vertices"]) v.Add(V(q)); foreach (var q in part["normals"]) n.Add(V(q)); foreach (var q in part["uv"]) uv.Add(new Vector2((float)q[0], (float)q[1]));
-                var t = new List<int>(); foreach (var q in part["triangles"]) { t.Add(b + (int)q[0]); t.Add(b + (int)q[1]); t.Add(b + (int)q[2]); }
+                int b = v.Count; var made = ShapeOf(part); v.AddRange(made.V); n.AddRange(made.N); uv.AddRange(made.U);
+                var t = new List<int>(made.T.Length); foreach (int q in made.T) t.Add(b + q);
                 if ((string)part["material"] == "Grotto floor" && t.Count > 0)
                 {
                     grottoFrame = parent;
@@ -167,19 +193,20 @@ namespace StarlightCabaret
             return go.transform;
         }
 
-        Site Make(JObject place, Dictionary<string, JObject> meshes)
+        System.Collections.IEnumerator Make(JObject place, Dictionary<string, JObject> meshes, Action<Site> made)
         {
             var site = new Site { Id = (string)place["id"], Title = L.T((string)place["title"]), Centre = V(place["centre"]), Radius = (float)place["radius"] };
             site.Root = new GameObject("Place " + site.Id); site.Root.transform.SetParent(transform, false);
             DrawParts(site.Root.transform, "Place " + site.Id + " building", place["parts"]);
+            yield return null;
             // ---- what the server collides with as triangles (roof, gables, blown-in snow)
             foreach (var name in place["meshes"].Select(x => (string)x))
             {
                 if (!meshes.TryGetValue(name, out var m)) continue;
+                yield return null;
                 var solid = new Mesh { name = name }; owned.Add(solid);
-                solid.SetVertices(m["vertices"].Select(V).ToList());
-                var t = new List<int>(); foreach (var q in m["triangles"]) { t.Add((int)q[0]); t.Add((int)q[1]); t.Add((int)q[2]); }
-                solid.SetTriangles(t, 0); solid.RecalculateBounds();
+                var shape = ShapeOf(m); solid.SetVertices(shape.V);
+                solid.SetTriangles(shape.T, 0); solid.RecalculateBounds();
                 var c = new GameObject(name + " collision"); c.transform.SetParent(site.Root.transform, false); c.layer = gameObject.layer;
                 var collider = c.AddComponent<MeshCollider>(); collider.sharedMesh = solid;
                 if (place["parts"].Type == JTokenType.String) WeatherCover.Add(collider);
@@ -192,6 +219,7 @@ namespace StarlightCabaret
                 var box = transform.Find("Places " + site.Id + " " + label + " collision"); var col = box ? box.GetComponent<Collider>() : null;
                 if (col) CabaretGround.Mark(col, transform, global::Materials.Type.Wood);
             }
+            yield return null;
             // ---- firelight out of the windows and the doorway: soft cards, brighter at night, wavering with the fire
             foreach (JObject g in place["glows"])
             {
@@ -204,8 +232,10 @@ namespace StarlightCabaret
             }
             // ---- the fire on the floor is a grounds campfire (layout.json): give its light a name of its own, and the shared look
             if (place["fire"] is JArray) { site.Fire = true; StartCoroutine(BindFire(site, V(place["fire"]))); }
+            yield return null;
             // ---- smoke through the roof
             foreach (JObject s in place["smoke"]) site.Smoke = Smoke(site.Root.transform, V(s["at"]), (float)s["rate"], (float)s["height"]);
+            yield return null;
             // ---- the letters
             foreach (JObject note in place["notes"]) site.Detail.Add(Page(site, note));
             // ---- the door and the lantern are props of the server's (NativeProps draws them); this dresses them
@@ -213,6 +243,7 @@ namespace StarlightCabaret
             if (place["lantern"] is JObject lantern) { site.LanternAnchor = V(lantern["anchor"]); site.LanternAt = V(lantern["position"]); }
             if (place["lamp"] is JObject lamp) { site.LampIntensity = (float)lamp["intensity"]; site.LampRange = (float)lamp["range"]; }
             if (place["bell"] is JObject bell) { site.BellAnchor = V(bell["anchor"]); site.BellAt = V(bell["position"]); site.BellAxis = V(bell["axis"]).normalized; }
+            yield return null;
             // ---- icicles that break when something meets them, and grow back (the grotto's): one mesh, rebuilt when they change
             if (place["icicles"] is JArray icicles && icicles.Count > 0)
             {
@@ -223,6 +254,7 @@ namespace StarlightCabaret
                 site.Detail.Add(hung); site.Shards = Shards(site.Root.transform); if (site.Shards) site.Detail.Add(site.Shards.gameObject);
                 IciclesWhole += site.Icicles.Count;
             }
+            yield return null;
             // ---- an echo: what is said or rung in there comes back (the stock reverb zone; it touches only what is heard inside)
             if (place["reverb"] is JObject echo)
             {
@@ -230,6 +262,7 @@ namespace StarlightCabaret
                 site.Echo = zone.AddComponent<AudioReverbZone>(); site.Echo.minDistance = (float)echo["near"]; site.Echo.maxDistance = (float)echo["far"];
                 site.Echo.reverbPreset = Enum.TryParse<AudioReverbPreset>((string)echo["preset"], out var preset) ? preset : AudioReverbPreset.Cave;
             }
+            yield return null;
             // ---- generated models that stand in a place (the orangery's lemon tree in its tub)
             if (place["models"] is JArray standing) foreach (JObject m in standing)
                 {
@@ -244,6 +277,7 @@ namespace StarlightCabaret
                     }
                     catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Places: model " + (string)m["model"] + ": " + e.Message); }
                 }
+            yield return null;
             // ---- sounds: the wind in the boards, the fire on the floor; creaks are played as things move
             foreach (JObject s in place["sounds"])
             {
@@ -254,10 +288,11 @@ namespace StarlightCabaret
             {
                 var a = Emitter(site.Root.transform, V(place["fire"]) + Vector3.up * .4f, 1.5f, 13); a.clip = crackle; a.loop = true; a.volume = .46f; a.time = crackle.length * .71f; a.Play();
             }
+            yield return null;
             if (place["owl"] is JObject owl) site.Post = BuildOwlPost(site, owl);
             else if (place["route"] is JObject route) site.Route = BuildRoute(site, route);
             else site.Voice = Emitter(site.Root.transform, site.DoorAt, 1.5f, 16);
-            return site;
+            made(site);
         }
 
         AudioSource Emitter(Transform parent, Vector3 at, float near, float far)
@@ -569,7 +604,7 @@ namespace StarlightCabaret
             var map = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Places " + file, filterMode = FilterMode.Trilinear, anisoLevel = 2, wrapMode = TextureWrapMode.Clamp }; owned.Add(map);
             if (!WorkerTexture.Load(map, source, image, "places", true))
             {
-                if (!ImageConversion.LoadImage(map, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid colour map in " + file);
+                if (!HallPictures.Load(map, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid colour map in " + file);
                 map.Compress(true); map.Apply(false, true);
             }
             var paint = new Material(WardrobeModels.LitShader()) { name = "Places " + file }; owned.Add(paint);

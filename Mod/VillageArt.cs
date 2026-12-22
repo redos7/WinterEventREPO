@@ -26,9 +26,14 @@ namespace StarlightCabaret
         {
             lock (artAhead)
             {
-                if (!artAhead.TryGetValue(resource, out var task)) artAhead[resource] = task = System.Threading.Tasks.Task.Run(() => ReadPlaceArt(resource));
+                if (!artAhead.TryGetValue(resource, out var task)) artAhead[resource] = task = HallWork.Run(HallWork.Pictures, () => ReadPlaceArt(resource));
                 return task;
             }
+        }
+        /// (a worker, PlacePages) the pages' packed pictures; reading the pack is shared with LoadPlaceArt
+        internal static List<byte[]> PageImages(string resource)
+        {
+            var images = new List<byte[]>(); foreach (var sheet in PlaceArtAhead(resource).Result) images.Add(sheet.Image); return images;
         }
         static List<ArtSheet> ReadPlaceArt(string resource)
         {
@@ -115,19 +120,25 @@ namespace StarlightCabaret
             // (2.34.32) Each page is decoded on a worker, at most three ahead of the one being uploaded (a 4096² page is
             // 48 MB decoded); a page whose decode is not done is waited for by yielding it (frames go on meanwhile).
             var decodes=new System.Threading.Tasks.Task<WorkerImage>[sheets.Count];
-            void Ahead(int i){ if(i<sheets.Count&&decodes[i]==null){ var bytes=sheets[i].Image; decodes[i]=System.Threading.Tasks.Task.Run(()=>WorkerImage.Decode(bytes)); } }
+            void Ahead(int i){ if(i<sheets.Count&&decodes[i]==null){ var bytes=sheets[i].Image; decodes[i]=HallWork.Run(HallWork.Early, ()=>WorkerImage.Decode(bytes)); } }
             for (int page=0; page<sheets.Count; page++)
             {
                 var sheet=sheets[page];
-                for (int k=page; k<page+3; k++) Ahead(k);
+                // (2.34.40) made ahead since the click (PlacePages); else decoded now, as before
+                while (PlacePages.Pending(resource,page) is System.Threading.Tasks.Task painting) yield return painting;
+                var ready=PlacePages.Take(resource,page);
+                if (!ready)
+                {
+                for (int k=page; k<page+(HallStaging.Loading?1:3); k++) Ahead(k);
                 while (!decodes[page].IsCompleted) yield return decodes[page];
                 sheet.Decoded=decodes[page].Status==System.Threading.Tasks.TaskStatus.RanToCompletion?decodes[page].Result:null; decodes[page]=null;
+                }
                 var label=resource+" atlas "+page;
-                var tex=new Texture2D(2,2,TextureFormat.RGB24,false) {
+                var tex=ready?ready:new Texture2D(2,2,TextureFormat.RGB24,false) {
                     name=label, wrapMode=TextureWrapMode.Clamp, filterMode=FilterMode.Bilinear, ignoreMipmapLimit=true };
                 owned.Add(tex);
                 // (2.34.32) decoded on the reading worker: here it is only uploaded
-                if (!(sheet.Decoded != null && sheet.Decoded.Upload(tex, WorkerImage.Verify ? sheet.Image : null)) && !ImageConversion.LoadImage(tex,sheet.Image,true)) throw new InvalidDataException(label);
+                if (!ready && !(sheet.Decoded != null && sheet.Decoded.Upload(tex, WorkerImage.Verify ? sheet.Image : null)) && !HallPictures.Load(tex,sheet.Image,true)) throw new InvalidDataException(label);
                 sheet.Image=null; sheet.Decoded?.Dispose(); sheet.Decoded=null;
                 var paint=new Material(shader){name=label};
                 owned.Add(paint);

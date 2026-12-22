@@ -112,18 +112,27 @@ namespace StarlightCabaret
                 default:{float hx=x*1.3f,hy=y*1.3f+.2f,a=hx*hx+hy*hy-1;return a*a*a-hx*hx*hy*hy*hy<0;}
             }
         }
-        void MakeSigns()
+        internal static object SignPixels()
         {
-            const int n=96;signs=new Sprite[SignNames.Length];
-            for(int s=0;s<signs.Length;s++)
+            const int n=96;var made=new Color32[SignNames.Length][];
+            for(int s=0;s<made.Length;s++)
             {
-                var texture=new Texture2D(n,n,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp,name="Quest sign "+SignNames[s]};owned.Add(texture);var pixels=new Color32[n*n];
+                var pixels=made[s]=new Color32[n*n];
                 for(int y=0;y<n;y++)for(int x=0;x<n;x++)
                 {
                     int hit=0;for(int sy=0;sy<3;sy++)for(int sx=0;sx<3;sx++)if(Inside(s,(x+(sx+.5f)/3f)/n*2-1,(y+(sy+.5f)/3f)/n*2-1))hit++;
                     pixels[y*n+x]=new Color32(255,255,255,(byte)(hit*255/9));
                 }
-                texture.SetPixels32(pixels);texture.Apply(true);signs[s]=Sprite.Create(texture,new Rect(0,0,n,n),new Vector2(.5f,.5f),n);signs[s].name=texture.name;owned.Add(signs[s]);
+            }
+            return made;
+        }
+        void MakeSigns()
+        {
+            const int n=96;signs=new Sprite[SignNames.Length];var drawn=HallPixels.Take<Color32[][]>("signs",SignPixels);
+            for(int s=0;s<signs.Length;s++)
+            {
+                var texture=new Texture2D(n,n,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp,name="Quest sign "+SignNames[s]};owned.Add(texture);
+                texture.SetPixels32(drawn[s]);texture.Apply(true);signs[s]=Sprite.Create(texture,new Rect(0,0,n,n),new Vector2(.5f,.5f),n);signs[s].name=texture.name;owned.Add(signs[s]);
             }
         }
         SpriteRenderer Sign(string name,Vector3 at,Vector3 normal,float size)
@@ -155,7 +164,8 @@ namespace StarlightCabaret
             holder=new GameObject("Quest rooms").transform;holder.SetParent(transform,false);
             font=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);
             var lit=Shader.Find("Sprites/Default");
-            signMaterial=new Material(lit);owned.Add(signMaterial);MakeSigns();
+            yield return null;
+            signMaterial=new Material(lit);owned.Add(signMaterial);MakeSigns();yield return null;
             tileSafe=new Material(lit){color=new Color(.25f,1f,.45f,.5f)};tilePlain=new Material(lit){color=new Color(1f,.9f,.7f,.05f)};beamMaterial=new Material(lit){color=new Color(1f,.92f,.6f,.9f)};owned.Add(tileSafe);owned.Add(tilePlain);owned.Add(beamMaterial);
             // The five later rooms have wall anchors but no baked slate behind the chalk.
             var slate=Metal(new Color(.045f,.095f,.09f),Color.black);
@@ -188,6 +198,7 @@ namespace StarlightCabaret
                 yield return null;
                 var puzzle=(JObject)room["puzzle"];var b=(JArray)room["board"];float yaw=(float)b[3]*Mathf.Deg2Rad;var normal=new Vector3(Mathf.Sin(yaw),0,Mathf.Cos(yaw));
                 var view=new View{Id=(string)room["id"],Title=(string)room["title"],Type=(string)puzzle["type"],Def=room,Limit=(int)room["limit"],Index=list.Count};
+                HallStaging.Part=view.Id;
                 view.BoardAt=new Vector3((float)b[0],(float)b[1],(float)b[2]);view.BoardNormal=normal;
                 var area=new Vector2(SlateWidth,1.05f);
                 bool frame=true;
@@ -279,14 +290,15 @@ namespace StarlightCabaret
                             return Text("Quest bin",new Vector3((lo.x+hi.x)/2,view.Id=="mail"?1.46f:1.75f,hi.z+.05f),
                                 Vector3.back,new Vector2(hi.x-lo.x-.085f,.36f),2.42f,Cream);
                         }).ToArray();break;
-                    case "floor":view.Floor=new QuestFloor(holder,puzzle,owned);break;
+                    case "floor":while(HallPixels.Pending("floor") is System.Threading.Tasks.Task drawing)yield return drawing;view.Floor=new QuestFloor(holder,puzzle,owned);break;
                     // 2.25: the new rooms draw themselves (QuestSafe.cs).
                     case "safe":view.Points=puzzle["buttons"].Select(V).ToArray();view.Off=new bool[view.Points.Length];view.Safe=new QuestSafe(holder,puzzle,owned,font,signs,signMaterial);break;
                     case "snowman":view.Snowman=new QuestSnowman(holder,room,owned,font);break;
                     case "loom":
                         view.Points=puzzle["buttons"].Select(V).ToArray();
-                        LoomHall.Build(holder,room,owned);
+                        yield return LoomHall.Build(holder,room,owned);
                         view.Loom=new QuestLoom(holder,room,owned,font);
+                        yield return null;
                         view.Ribbon=new LoomRibbon(holder,font);
                         break;
                     case "curling":view.Curling=new QuestCurling(holder,room,owned,font);break;
@@ -294,14 +306,18 @@ namespace StarlightCabaret
                     case "mailrush":view.Points=puzzle["buttons"].Select(V).ToArray();view.Mail=new QuestMailRush(holder,room,owned,font);break;
                     case "scales":view.Scales=new QuestScales(holder,room,owned,font);break;
                 }
+                yield return null;
                 if(view.Type=="memory")view.Off=new bool[view.Points.Length];
                 view.Dials=MakeInstruments(view,brass,slate,walnut,amber,mint);
+                yield return null;
                 view.Rail=new QuestRail(holder,view.Id,view.BoardAt,view.BoardNormal,area,brass,slate,amber,critical,mint,owned);
                 view.Inlay=Inlays(view,brass,teal,view.Type=="reach"?amber:mint);
                 list.Add(view);
             }
-            views=list.ToArray();
+            views=list.ToArray();HallStaging.Part=null;
+            yield return null;
             reticle=MakeReticle();
+            yield return null;
             keeper=QuestKeeper.Load(holder,owned);
         }
         // The one button that is not a generated model: big, red and out of reach.

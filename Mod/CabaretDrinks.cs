@@ -23,7 +23,7 @@ namespace StarlightCabaret
         readonly Transform[] places;
         readonly Vector3[] homes;
         readonly Quaternion[] rotations;
-        readonly GameObject[] vessels;readonly DrinkLiquid[] liquids;
+        readonly GameObject[] vessels;DrinkLiquid[] liquids;
         readonly int[] riding,spilt;
         struct PendingSpill
         {
@@ -32,7 +32,7 @@ namespace StarlightCabaret
             internal int Sips;
             internal Spill Prepared;
         }
-        readonly PendingSpill[] pendingSpill;
+        PendingSpill[] pendingSpill;
         readonly DrinkModels models=new DrinkModels();
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         readonly List<Spill> spills=new List<Spill>();
@@ -49,12 +49,19 @@ namespace StarlightCabaret
             places=hall.Root.GetComponentsInChildren<Transform>(true).Where(t=>t.name.StartsWith("Place ",StringComparison.Ordinal)).OrderBy(t=>t.name).ToArray();
             if(places.Length!=30)throw new InvalidOperationException("Expected thirty tabletop drinks");
             homes=places.Select(t=>t.position).ToArray();rotations=places.Select(t=>t.rotation).ToArray();vessels=new GameObject[places.Length+Stock+GiftCups];
-            riding=Enumerable.Repeat(-1,vessels.Length).ToArray();spilt=Enumerable.Repeat(-1,vessels.Length).ToArray();live=this;
-            for(int i=0;i<places.Length;i++) {vessels[i]=models.Create(i%6,places[i]);places[i].GetComponent<MeshFilter>().sharedMesh=null;places[i].GetComponent<Renderer>().enabled=false;}
+            riding=Enumerable.Repeat(-1,vessels.Length).ToArray();spilt=Enumerable.Repeat(-1,vessels.Length).ToArray();
+        }
+        /// (2.34.40) The cups themselves, one a step while the hall is built behind the loading screen.
+        internal System.Collections.IEnumerator Fill()
+        {
+            live=this;
+            for(int i=0;i<places.Length;i++) {vessels[i]=models.Create(i%6,places[i]);places[i].GetComponent<MeshFilter>().sharedMesh=null;places[i].GetComponent<Renderer>().enabled=false;yield return null;}
             // The stall's cups have no place of their own here: they are shown where the server has them, and not at all without it.
-            for(int k=0;k<Stock+GiftCups;k++){vessels[places.Length+k]=models.Create(k%6,hall.Root.transform);vessels[places.Length+k].SetActive(false);}
+            for(int k=0;k<Stock+GiftCups;k++){vessels[places.Length+k]=models.Create(k%6,hall.Root.transform);vessels[places.Length+k].SetActive(false);yield return null;}
+            yield return null;
             pendingSpill=new PendingSpill[vessels.Length];
             liquids=vessels.Select(v=>v.GetComponent<DrinkLiquid>()).ToArray();
+            yield return null;
             // Build shared resources during venue setup. On a long route there
             // can be less than one frame left to prepare the very first pour.
             try
@@ -456,6 +463,6 @@ namespace StarlightCabaret
             finally{RenderTexture.active=before;if(target)RenderTexture.ReleaseTemporary(target);if(stage)UnityEngine.Object.DestroyImmediate(stage);}
             return pictures[kind];
         }
-        public void Dispose(){if(live==this)live=null;models.Dispose();foreach(var p in pendingSpill)p.Prepared?.Dispose();foreach(var s in spills)s.Dispose();spills.Clear();foreach(var o in owned)if(o)UnityEngine.Object.Destroy(o);owned.Clear();}
+        public void Dispose(){if(live==this)live=null;models.Dispose();if(pendingSpill!=null)foreach(var p in pendingSpill)p.Prepared?.Dispose();foreach(var s in spills)s.Dispose();spills.Clear();foreach(var o in owned)if(o)UnityEngine.Object.Destroy(o);owned.Clear();}
     }
 }

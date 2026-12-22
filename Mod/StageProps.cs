@@ -3,7 +3,7 @@ using System.Linq;
 using UnityEngine;
 namespace StarlightCabaret {
  internal sealed class StageProps:IDisposable {
-  readonly StagePropModels models=new StagePropModels();readonly Transform root,mic,booth;readonly Light boothKey,boothWash;readonly GameObject stand;readonly Material brass,cableMat;readonly LineRenderer wire;
+  readonly StagePropModels models=new StagePropModels();Transform root,mic,booth;Light boothKey,boothWash;GameObject stand;Material brass,cableMat;LineRenderer wire;
   readonly Vector3[] rope=new Vector3[49],previous=new Vector3[49];int lastOwner=-1;float nextRope;
   // The booth's turntables and meters (2.17): the platters turn while somebody plays, the needles follow the DJ's sound.
   readonly Transform[] platters=new Transform[2],needles=new Transform[2];readonly float[] swing=new float[2],spin=new float[2],turned=new float[2];Light deskLamp;
@@ -36,6 +36,9 @@ namespace StarlightCabaret {
     models.Fitting("Subwoofer",Mount("Cabaret subwoofer",foot));
     models.Create(2,Mount("Cabaret loudspeaker",foot+Vector3.up*SubHeight));
    }
+  }
+  /// (2.34.40) the loudspeakers and the microphone: a step of their own (StageRoles.Bind)
+  internal void Rest(){
    // The front fills: the stage's cabinet made small, on the stage lip, tipped down to the front tables.
    foreach(var channel in StagePA.Hall){if(!channel.name.StartsWith("fill"))continue;var fill=Mount("Cabaret front fill",new Vector3(channel.at.x,.482f,channel.at.z));
     var cabinet=new GameObject("Front fill cabinet").transform;cabinet.SetParent(fill,false);cabinet.localRotation=Quaternion.Euler(-10,0,0);cabinet.localScale=Vector3.one*.3f;models.Create(2,cabinet);}

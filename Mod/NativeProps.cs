@@ -141,13 +141,25 @@ namespace StarlightCabaret
             foreach(var o in owned)if(o)Destroy(o);
             owned.Clear();items=Array.Empty<Item>();byCollider.Clear();impacts.Clear();built=null;sent=-1;sharedHold=false;appliedFull=0;appliedFrom=null;hand.Reset();clocked=false;aimFrame=-1;
         }
-        void Build(string source)
+        /// (2.34.40) The stock grab script puts whatever hangs under a prop on the props' layer as it starts. While the hall wakes
+        /// a kind at a time (HallStaging) a prop's dress (a cup, a cord, a log) may come just after that: put there too.
+        static readonly string[] DressNames={"Tripo drink","Model ","Route cord","Route model","Quest photo card"};
+        internal static void SettleLayers()
+        {
+            if(!instance)return;int layer=LayerMask.NameToLayer("PhysGrabObject");
+            foreach(Transform prop in instance.transform)
+                if(prop.name.StartsWith("Native prop ",StringComparison.Ordinal))
+                    foreach(Transform dress in prop)if(dress.gameObject.layer==0&&Array.Exists(DressNames,n=>dress.name.StartsWith(n,StringComparison.Ordinal)))dress.gameObject.layer=layer;
+        }
+        /// (2.34.40) a prop a step while the loading screen is up (HallStaging), all at once in play
+        System.Collections.IEnumerator BuildSteps(string source)
         {
             Clear();built=source;
             // (As many as the prop stream can name: an index is one byte there.)
             var defs=JArray.Parse(source);if(defs.Count>255)throw new InvalidOperationException("Too many props");
             var list=new List<Item>();
-            for(int i=0;i<defs.Count;i++)list.Add(Create(i,(JObject)defs[i]));
+            yield return null;
+            for(int i=0;i<defs.Count;i++){list.Add(Create(i,(JObject)defs[i]));yield return null;}
             items=list.ToArray();
         }
         Item Create(int index,JObject def)
@@ -493,8 +505,8 @@ namespace StarlightCabaret
             string source=NativeCabaretClient.Client.CurrentRoom.CustomProperties["native_prop_defs"] as string;
             if(source!=built)
             {
-                try{if(string.IsNullOrEmpty(source))Clear();else Build(source);}
-                catch(Exception e){Debug.LogWarning("[Native Cabaret] Props unavailable: "+e.GetType().Name+" "+e.Message);Clear();built=source;}
+                if(string.IsNullOrEmpty(source))Clear();
+                else HallStaging.Run(BuildSteps(source),"props",e=>{Debug.LogWarning("[Native Cabaret] Props unavailable: "+e.GetType().Name+" "+e.Message);Clear();built=source;});
             }
             if(items.Length==0)return;
             // Whole snapshots carry every prop: the state for a late arrival and the repair for lost datagrams.

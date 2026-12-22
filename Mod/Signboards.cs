@@ -68,8 +68,7 @@ namespace StarlightCabaret
         void Awake()
         {
             Hung = Removed = 0; Name = null;
-            try { Build(); }
-            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Signboards unavailable: " + e.GetType().Name + " " + e.Message); }
+            HallStaging.Run(Build(), "signboards", e => Debug.LogWarning("[Starlight Cabaret] Signboards unavailable: " + e.GetType().Name + " " + e.Message));
         }
         void OnDestroy() { foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
 
@@ -94,7 +93,7 @@ namespace StarlightCabaret
             (Treatment.Gilt, FestiveLettering.Shape.Plate, Ornament.Star, null, null),
         };
 
-        void Build()
+        System.Collections.IEnumerator Build()
         {
             var palette = new Dictionary<string, Material>(); MeshRenderer like = null;
             foreach (var renderer in GetComponentsInChildren<MeshRenderer>(true))
@@ -103,8 +102,11 @@ namespace StarlightCabaret
                 if (!like && renderer.sharedMaterials.Any(m => m && m.name == "Petrol")) like = renderer;
             }
             foreach (var need in new[] { "Petrol", "Brass", "Fresh snow" }) if (!palette.ContainsKey(need)) throw new InvalidOperationException("estate material " + need + " missing");
-            Strip();
+            yield return null;
+            yield return Strip();
             FestiveLettering.UseEstate(transform);
+            yield return FestiveLettering.WarmUp((Treatment[])Enum.GetValues(typeof(Treatment)));
+            yield return null;
             // One batch per place (2.25 pass 2): each draws in one or two calls for its boards and one per face for its lettering, and
             // is culled with its place (the Noel Express platform, Frost Halt, the station, the hall's door).
             var batches = new Dictionary<string, FestiveLettering.Batch>();
@@ -124,12 +126,15 @@ namespace StarlightCabaret
                 var text = batch.Sign(spec, "Signboard lettering");
                 if (b.says == null) names.Add((text, b.height > .8f, look.t));
                 Hung++;
+                yield return null;
             }
             foreach (var batch in batches.Values)
             {
+                yield return null;
                 var boards = batch.Finish(like);
                 if (boards && !FestiveLettering.Alive) { if (like) { var block = new MaterialPropertyBlock(); like.GetPropertyBlock(block); if (!block.isEmpty) boards.GetComponent<MeshRenderer>().SetPropertyBlock(block); } }
             }
+            yield return null;
             Say(Unnamed);
             Debug.Log("[Starlight Cabaret] Signboards: " + Removed + " triangles of the old lettering removed, " + Hung + " boards hung, " + names.Count + " of them carry the server's name; festive faces " + FestiveLettering.FontsLoaded + (FestiveLettering.LastProblem != null ? " (" + FestiveLettering.LastProblem + ")" : ""));
         }
@@ -160,13 +165,14 @@ namespace StarlightCabaret
         }
 
         // Take the old boards and their lettering out of the estate's meshes.
-        void Strip()
+        System.Collections.IEnumerator Strip()
         {
             var toVenue = transform.worldToLocalMatrix;
             foreach (var filter in GetComponentsInChildren<MeshFilter>(true))
             {
                 var mesh = filter.sharedMesh; var renderer = filter.GetComponent<MeshRenderer>(); if (!mesh || !renderer || !mesh.isReadable) continue;
                 var materials = renderer.sharedMaterials; if (!materials.Any(m => m && Array.IndexOf(OldPaint, m.name) >= 0)) continue;
+                yield return null;
                 var matrix = toVenue * filter.transform.localToWorldMatrix; var reach = mesh.bounds; var corner = matrix.MultiplyPoint3x4(reach.center); float radius = reach.extents.magnitude * 1.05f * Mathf.Max(filter.transform.lossyScale.x, Mathf.Max(filter.transform.lossyScale.y, filter.transform.lossyScale.z));
                 if (!Old.Any(o => (o.ClosestPoint(corner) - corner).magnitude <= radius)) continue;
                 var vertices = mesh.vertices; var inside = new bool[vertices.Length]; bool any = false;

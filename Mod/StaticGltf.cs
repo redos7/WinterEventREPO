@@ -62,6 +62,21 @@ namespace StarlightCabaret
                 return entry.Done.Task;
             }
         }
+        /// For a worker that wants a model's data while it is still ahead: waits for its parse; false when there is none, or
+        /// when the build took the model before its parse began (that parse never ends: nothing may wait for it blindly).
+        internal static bool AwaitAhead(string resource, out (JObject, byte[]) parsed)
+        {
+            parsed = default; Task<(JObject, byte[])> task;
+            lock (ahead) { if (!ahead.TryGetValue(resource, out var known)) return false; task = known.Done.Task; }
+            while (!task.IsCompleted)
+            {
+                System.Threading.Thread.Sleep(5);
+                lock (ahead) if (!task.IsCompleted && (!ahead.TryGetValue(resource, out var still) || still.Done.Task != task) && !Parsing.Contains(resource)) return false;
+            }
+            if (task.Status != TaskStatus.RanToCompletion) return false;
+            parsed = task.Result; return true;
+        }
+        static readonly HashSet<string> Parsing = new HashSet<string>();
         static void Work()
         {
             while (true)
@@ -74,10 +89,11 @@ namespace StarlightCabaret
                         if (waiting.Count == 0) { workers--; return; }
                         next = waiting.Dequeue();
                     } while (!ahead.TryGetValue(next, out entry) || entry.Begun);
-                    entry.Begun = true;
+                    entry.Begun = true; Parsing.Add(next);
                 }
                 try { entry.Done.SetResult(Parse(next)); }
                 catch (Exception ex) { entry.Done.SetException(ex); }
+                finally { lock (ahead) Parsing.Remove(next); }
             }
         }
         /// The hall's own models, in about the order the build reads them.

@@ -151,7 +151,7 @@ namespace StarlightCabaret
             interior = new[] { library, study.GetComponent<MeshRenderer>(), cranes, hourHand.GetComponent<MeshRenderer>(),
                 minuteHand.GetComponent<MeshRenderer>(), pendulum.GetComponent<MeshRenderer>(),
                 redPlanet.GetComponent<MeshRenderer>(), bluePlanet.GetComponent<MeshRenderer>() };
-            BuildStarTide();
+            yield return BuildStarTide();
             libraryLight = new LibraryLight(this);
             DrawInterior(false);
             // The trees are separate renderers. Their trunks stay outdoors
@@ -179,7 +179,9 @@ namespace StarlightCabaret
                 Wall(sign * (side + HalfDoor) / 2, -.1f, side - HalfDoor, .2f);
             }
             foreach (var r in MoonDoor.Furniture) Wall(r.center.x, r.center.y, r.width, r.height);
+            yield return null;
             BuildStairs();
+            yield return null;
 
             // A single opaque, depth-tested face at the opening. Its four
             // corners correspond exactly to the four rays of the off-axis view.

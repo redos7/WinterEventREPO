@@ -19,16 +19,16 @@ namespace StarlightCabaret
         static readonly Quaternion Up = Quaternion.Euler(-90, 0, 0);
         static readonly Quaternion Along = Quaternion.Euler(0, 90, 0);
 
-        internal static void Build(Transform holder, JObject room, List<Object> owned)
+        internal static System.Collections.IEnumerator Build(Transform holder, JObject room, List<Object> owned)
         {
             var c = room["center"];
             var hall = new LoomHall(holder, new Vector3((float)c[0], (float)c[1], (float)c[2]), owned);
-            hall.Floor();
-            hall.ContactShadows((JArray)room["puzzle"]["buttons"]);
-            hall.Joinery();
-            hall.Glazing();
-            hall.Lighting();
-            hall.Finish();
+            hall.Floor(); yield return null;
+            hall.ContactShadows((JArray)room["puzzle"]["buttons"]); yield return null;
+            hall.Joinery(); yield return null;
+            hall.Glazing(); yield return null;
+            hall.Lighting(); yield return null;
+            hall.Finish(); yield return null;
         }
 
         LoomHall(Transform holder, Vector3 centre, List<Object> owned)

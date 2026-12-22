@@ -15,7 +15,7 @@ namespace StarlightCabaret
     // One line «HALL HASH» with the totals, then one line per top-level part of the hall, so a difference has a place.
     internal static class HallHash
     {
-        internal static bool On;
+        internal static bool On; static StringBuilder dump;
         static readonly Dictionary<Mesh, string> meshes = new Dictionary<Mesh, string>();
         static long triangles, vertices; static int colliders, renderers, objects, unreadable;
 
@@ -23,6 +23,9 @@ namespace StarlightCabaret
         {
             if (!On || !root) return;
             var watch = System.Diagnostics.Stopwatch.StartNew();
+            // (2.34.40) --red-load-dump=<file>: every object's line as well, so a difference can be read, not only counted
+            var to = Array.Find(Environment.GetCommandLineArgs(), a => a.StartsWith("--red-load-dump="));
+            dump = to != null ? new StringBuilder() : null;
             meshes.Clear(); triangles = vertices = 0; colliders = renderers = objects = unreadable = 0;
             using var all = SHA256.Create();
             var parts = new List<string>();
@@ -42,6 +45,7 @@ namespace StarlightCabaret
             all.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
             Debug.Log("HALL HASH " + Hex(all.Hash).Substring(0, 16) + " objects " + objects + " colliders " + colliders + " renderers " + renderers
                 + " meshes " + meshes.Count + " triangles " + triangles + " vertices " + vertices + " unreadable meshes " + unreadable + " (" + watch.ElapsedMilliseconds + " ms)");
+            if (dump != null) { System.IO.File.WriteAllText(to.Substring("--red-load-dump=".Length), dump.ToString()); dump = null; }
             parts.Sort(StringComparer.Ordinal);
             foreach (var p in parts) Debug.Log("HALL PART " + p);
         }
@@ -73,6 +77,7 @@ namespace StarlightCabaret
             items.Sort(StringComparer.Ordinal);
             foreach (var i in items) sb.Append('|').Append(i);
             sb.Append('\n');
+            dump?.Append(sb);
             var bytes = Encoding.UTF8.GetBytes(sb.ToString());
             into.TransformBlock(bytes, 0, bytes.Length, null, 0);
             for (int i = 0; i < t.childCount; i++) { var ch = t.GetChild(i); Walk(ch, path + "/" + ch.name + "#" + i, into); }

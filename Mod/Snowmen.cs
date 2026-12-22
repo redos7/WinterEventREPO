@@ -145,10 +145,14 @@ namespace StarlightCabaret
         }
 
         // ---- what it is made of
-        void Prepare()
+        /// (2.34.40) What the lumps are drawn with is made ahead, a part a step, while the hall is built behind the loading
+        /// screen; without that (a visit without it, an older way in) at the first frame that has snow to show, as before.
+        void Start() { if (NativeCabaretClient.Viewing) HallStaging.Run(PrepareSteps(), "snow", Unprepared); }
+        void Prepare() { if (!ready && !failed) HallStaging.Drain(PrepareSteps(), Unprepared); }
+        void Unprepared(Exception e) { failed = true; Debug.LogWarning("[Starlight Cabaret] Snow unavailable: " + e.GetType().Name + " " + e.Message); }
+        System.Collections.IEnumerator PrepareSteps()
         {
-            if (ready || failed) return;
-            try
+            if (ready || failed) yield break;
             {
                 MeshRenderer like = null;
                 foreach (var renderer in GetComponentsInChildren<MeshRenderer>(true))
@@ -158,7 +162,11 @@ namespace StarlightCabaret
                 }
                 if (!snow) throw new InvalidOperationException("the estate has no snow to make it of");
                 bounce = new MaterialPropertyBlock(); like.GetPropertyBlock(bounce); probes = like.lightProbeUsage;
-                shapes = new[] { LumpMesh(3), LumpMesh(11), LumpMesh(29) };
+                var made = new Mesh[3]; yield return null;
+                made[0] = LumpMesh(3); yield return null;
+                made[1] = LumpMesh(11); yield return null;
+                made[2] = LumpMesh(29); yield return null;
+                shapes = made;
                 var lit = WardrobeModels.LitShader();
                 Material Paint(string name, Color colour, float gloss)
                 {
@@ -169,16 +177,19 @@ namespace StarlightCabaret
                     if (m.HasProperty("_EmissionColor")) { m.SetColor("_EmissionColor", colour * .09f * NightLevels.Glow); m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
                     return m;
                 }
+                yield return null;
                 trims = new[]
                 {
                     Paint("coal", new Color(.055f, .055f, .065f), .35f), Paint("carrot", new Color(.93f, .43f, .10f), .25f), Paint("twig", new Color(.30f, .20f, .12f), .1f),
                     Paint("felt", new Color(.075f, .075f, .09f), .18f), null, Paint("wool", new Color(.90f, .87f, .80f), .08f),
                 };
+                yield return null;
                 accents = new[]
                 {
                     Paint("scarlet", new Color(.70f, .10f, .11f), .1f), Paint("fir", new Color(.08f, .36f, .22f), .1f), Paint("petrol", new Color(.12f, .30f, .46f), .1f),
                     Paint("mustard", new Color(.80f, .60f, .18f), .1f), Paint("plum", new Color(.44f, .15f, .38f), .1f),
                 };
+                yield return null;
                 var spark = new[] { "Sprites/Default", "Particles/Standard Unlit", "Universal Render Pipeline/Particles/Unlit" }.Select(Shader.Find).FirstOrDefault(s => s && s.isSupported);
                 if (spark)
                 {
@@ -196,24 +207,27 @@ namespace StarlightCabaret
                     var drawn = go.GetComponent<ParticleSystemRenderer>(); drawn.sharedMaterial = paint; drawn.renderMode = ParticleSystemRenderMode.Billboard; drawn.shadowCastingMode = ShadowCastingMode.Off;
                     puffs.Play();
                 }
+                yield return null;
                 thump = EventFoley.Effect("snow",owned);
                 for (int i = 0; i < voices.Length; i++)
                 {
                     var voice = new GameObject("Snow thump").AddMapSound(); voice.transform.SetParent(transform, false); voice.playOnAwake = false;
                     voice.clip = thump; voice.minDistance = 1.5f; voice.maxDistance = 22; voice.rolloffMode = AudioRolloffMode.Linear; voices[i] = voice;
                 }
+                yield return null;
                 try { burst = new SnowBurst(); burst.Prepare(transform, snow, bounce, owned); }
                 catch (Exception e) { burst = null; Debug.LogWarning("[Starlight Cabaret] Snow: no bursts of its own (" + e.GetType().Name + " " + e.Message + "): puffs only"); }
+                yield return null;
                 // Moving clumps need light on their sides. The ground shader
                 // shades from the estate snow mask and washes out small facets.
                 try { SnowHits.Prepare(transform, Paint("packed snow", new Color(.82f, .89f, .98f), .16f), burst, puffs, owned); }
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Snow: hits on players show only the old dusting (" + e.GetType().Name + " " + e.Message + ")"); }
+                yield return null;
                 // The snowmen the grounds used to stand up as models: these are of lumps now, where the server has them so.
                 stood = new List<GameObject>(); foreach (Transform child in transform) if (child.name.StartsWith("Grounds Snowman", StringComparison.Ordinal)) stood.Add(child.gameObject);
                 ready = true;
                 Debug.Log("[Starlight Cabaret] Snow: lumps of the estate's own snow in " + shapes.Length + " shapes, " + stood.Count + " modelled snowmen give way to built ones" + (puffs ? "" : " (no puffs: no particle shader)") + (burst != null ? "; bursts: " + burst.Look : ""));
             }
-            catch (Exception e) { failed = true; Debug.LogWarning("[Starlight Cabaret] Snow unavailable: " + e.GetType().Name + " " + e.Message); }
         }
 
         // A ball of packed snow: not quite round, a little flat, in facets softened at the edges like the drifts.

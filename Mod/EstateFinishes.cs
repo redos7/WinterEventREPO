@@ -59,7 +59,7 @@ namespace StarlightCabaret
             return m;
         }
 
-        void MakeFinishes()
+        System.Collections.IEnumerator MakeFinishes()
         {
             var maps=new FestiveSurfaces(owned);
             Texture2D Sheet(string id,bool linear=false)
@@ -70,19 +70,23 @@ namespace StarlightCabaret
             }
             var m=PrintFinish(ToyPaint,Sheet("pigment"),.78f);
             if(m.HasProperty("_EmissionMap"))m.SetTexture("_EmissionMap",Sheet("glow"));
+            yield return null;
             if(m.HasProperty("_BumpMap")){
                 m.EnableKeyword("_NORMALMAP");m.SetTexture("_BumpMap",Sheet("relief",true));
                 if(m.HasProperty("_BumpScale"))m.SetFloat("_BumpScale",.53f);
             }
+            yield return null;
             if(m.HasProperty("_MetallicGlossMap")){
                 m.EnableKeyword("_METALLICGLOSSMAP");m.EnableKeyword("_METALLICSPECGLOSSMAP");
                 m.SetTexture("_MetallicGlossMap",Sheet("reflectance",true));
                 if(m.HasProperty("_GlossMapScale"))m.SetFloat("_GlossMapScale",1);
             }
-            PrintFinish(Print,Sheet("cards"),.74f);
-            PrintFinish(ClockFace,Sheet("clock"),.15f,0xd7d1ca);
-            PrintFinish(Orrery,Sheet("orrery"),.54f);
+            yield return null;
+            PrintFinish(Print,Sheet("cards"),.74f); yield return null;
+            PrintFinish(ClockFace,Sheet("clock"),.15f,0xd7d1ca); yield return null;
+            PrintFinish(Orrery,Sheet("orrery"),.54f); yield return null;
             PrintFinish(Deck,maps.Map("parlour_boards",false),.14f,0xb9b0b3);
+            yield return null;
             var src=new StaticGltf("TreeDecor.ParlourWreath.glb");
             wreathMesh=new Mesh();owned.Add(wreathMesh);
             src.FillMesh(wreathMesh,0,false);
@@ -96,7 +100,7 @@ namespace StarlightCabaret
             var colour=new Texture2D(2,2,TextureFormat.RGBA32,true){name=WreathPaint,
                 filterMode=FilterMode.Trilinear,wrapMode=TextureWrapMode.Clamp,anisoLevel=4};
             owned.Add(colour);
-            if(!ImageConversion.LoadImage(colour,src.ImageBytes(image),true))
+            if(!HallPictures.Load(colour,src.ImageBytes(image),true))
                 throw new System.IO.InvalidDataException(WreathPaint);
             var wreath=PrintFinish(WreathPaint,colour,.27f);
             var surface=maps.Map("parlour_wreath_relief",true);

@@ -39,10 +39,11 @@ namespace StarlightCabaret
         /// The middle of the star's head above the foot of the tree.
         internal static Vector3 Star => new Vector3(0, Tall + .27f, 0);
 
-        internal static Transform Raise(Transform venue, List<UnityEngine.Object> owned)
+        /// (2.34.40) grown a part a step (HallStaging); grown(null) is not called when the map has no fir
+        internal static System.Collections.IEnumerator Raise(Transform venue, List<UnityEngine.Object> owned, Action<Transform> grown)
         {
             Shown = false;
-            var old = venue.Find("Noel decorated fir"); if (!old) return null;
+            var old = venue.Find("Noel decorated fir"); if (!old) yield break;
             var random = new System.Random(2412);
             float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
             var root = new GameObject("Hall tree").transform; root.SetParent(venue, false); root.localPosition = new Vector3(old.localPosition.x, 0, old.localPosition.z);
@@ -83,6 +84,7 @@ namespace StarlightCabaret
                     }
                 }
             }
+            yield return null;
             // The leader.
             for (int i = 0; i < 5; i++)
             {
@@ -111,6 +113,7 @@ namespace StarlightCabaret
             }
             Show(root, owned, block, "Hall fir boughs", fir, green);
 
+            yield return null;
             // ---- trunk and skirt ----------------------------------------------------------------
             var wood = new Part();
             Tube(wood, new[] { new Vector3(0, 0, 0), new Vector3(0, 1.2f, 0), new Vector3(0, Tall * .9f, 0) }, new[] { .115f, .095f, .02f }, 8);
@@ -131,6 +134,7 @@ namespace StarlightCabaret
             silk.wrapModeU = TextureWrapMode.Clamp;
             Show(root, owned, block, "Hall fir skirt", cloth, Paint(owned, "Hall fir velvet", Color.white*.72f, .22f, 0, silk, Color.white*.12f));
 
+            yield return null;
             // ---- ornaments ----------------------------------------------------------------------
             // One scalloped path for both the satin and the pearls. Each loop
             // has a clear space beneath it for the hanging glass.
@@ -259,9 +263,11 @@ namespace StarlightCabaret
             var enamel = textures.Map("fir_enamel", false);
             enamel.wrapModeV = TextureWrapMode.Clamp;
             Show(root, owned, block, "Hall fir ornaments", glass, Paint(owned, "Hall fir enamel", Color.white, .81f, .20f, enamel, Color.white*.25f), true);
+            yield return null;
             Show(root, owned, block, "Hall fir gold", gold, Paint(owned, "Hall fir gold", new Color(1f, .73f, .26f), .72f, .44f, null, new Color(.39f, .23f, .06f)), true);
             Show(root, owned, block, "Hall fir ribbon", satin, Paint(owned, "Hall fir satin", Color.white, .39f, .06f, silk, Color.white*.20f), true);
 
+            yield return null;
             // ---- star and parcels ---------------------------------------------------------------
             try
             {
@@ -276,6 +282,7 @@ namespace StarlightCabaret
             }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Tree star and parcels unavailable: " + e.GetType().Name + " " + e.Message); }
 
+            yield return null;
             // The map's fir and its lamp string give way; the lamps themselves are re-seated by FestiveLights.
             // (Not "enabled": showing the venue switches every renderer of it back on.)
             if (like) like.forceRenderingOff = true;
@@ -283,7 +290,7 @@ namespace StarlightCabaret
             Triangles = (fir.T.Count + wood.T.Count + cloth.T.Count + glass.T.Count + gold.T.Count + satin.T.Count) / 3;
             Shown = true;
             Debug.Log("[Starlight Cabaret] Hall tree: " + boughs + " boughs, " + hung + " ornaments, " + beads.Count + " beads, " + Triangles + " triangles");
-            return root;
+            grown(root);
         }
 
         // One flat spray of a bough: twigs to both sides of a curved spine, long in the middle and short at the tip.
@@ -467,7 +474,7 @@ namespace StarlightCabaret
                 var pbr = doc["materials"][(int)doc["meshes"][0]["primitives"][0]["material"]]["pbrMetallicRoughness"];
                 var image = doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
                 var map = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Hall tree " + file, filterMode = FilterMode.Trilinear, anisoLevel = 2, wrapMode = TextureWrapMode.Clamp }; owned.Add(map);
-                if (!ImageConversion.LoadImage(map, source.ImageBytes(image), true)) throw new InvalidDataException("Invalid colour map in " + file);
+                if (!HallPictures.Load(map, source.ImageBytes(image), true)) throw new InvalidDataException("Invalid colour map in " + file);
                 models[file] = model = (mesh, Paint(owned, "Hall tree " + file, Color.white, gloss, metal, map, glow));
             }
             var go = new GameObject("Hall tree " + file); go.transform.SetParent(parent, false); go.transform.localPosition = Vector3.up * (-model.mesh.bounds.min.y);

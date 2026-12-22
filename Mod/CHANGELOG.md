@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.34.40
+
+- Much smoother join. The time the game spends in frozen frames while the hall loads is less than half of what it was, and the longest freeze is about a third. Everything long in the hall's building is done in small pieces between frames; pictures, the painted pages of the places, floorboards, dials and room signs are prepared in the background; the finished hall wakes up gradually behind the loading screen instead of all at once.
+- The hall no longer stands waiting for its painted pages, so the join is not longer for it. The loading screen still lifts only on the complete hall.
+- The Join window's lettering is prepared while the main menu is up.
+- The server is unchanged.
+- Намного плавнее вход. Времени в застывших кадрах при загрузке зала меньше половины прежнего, самая долгая остановка примерно втрое короче. Всё долгое в постройке зала делается маленькими частями между кадрами; картинки, расписные страницы мест, доски пола, циферблаты и знаки комнат готовятся в фоне; готовый зал просыпается за экраном загрузки постепенно, а не весь разом.
+- Зал больше не простаивает в ожидании расписных страниц, поэтому вход от этого не стал дольше. Экран загрузки по-прежнему уходит только с полностью готового зала.
+- Надпись окна входа готовится, пока открыто главное меню.
+
 ## 2.34.39
 
 - Snow lies on the signposts: along the tops of the boards, on the posts and in a small drift at the foot. The words stay clear.

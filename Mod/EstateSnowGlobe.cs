@@ -94,14 +94,14 @@ namespace StarlightCabaret
                 name="Porcelain and tin",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp
             };
             owned.Add(colours);
-            if(!ImageConversion.LoadImage(colours,gltf.ImageBytes(doc["images"][0]),true))
+            if(!HallPictures.Load(colours,gltf.ImageBytes(doc["images"][0]),true))
                 throw new System.IO.InvalidDataException("Keeper's station palette");
             var paint=PrintFinish("Station enamel",colours,.3f,0xb6b3b9);
             var emission=new Texture2D(2,2,TextureFormat.RGBA32,false){
                 name="Candlelight",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp
             };
             owned.Add(emission);
-            if(!ImageConversion.LoadImage(emission,gltf.ImageBytes(doc["images"][1]),true))
+            if(!HallPictures.Load(emission,gltf.ImageBytes(doc["images"][1]),true))
                 throw new System.IO.InvalidDataException("Keeper's station illumination");
             if(paint.HasProperty("_EmissionMap")){
                 paint.SetTexture("_EmissionMap",emission);

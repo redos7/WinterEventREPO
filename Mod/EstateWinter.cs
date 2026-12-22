@@ -11,18 +11,18 @@ namespace StarlightCabaret
         AudioSource winterVoice, musicBox;
         uint? sounding, playingBox;
 
-        void MakeWinterScenes()
+        System.Collections.IEnumerator MakeWinterScenes()
         {
-            MakeEnamel();
+            MakeEnamel(); yield return null;
             flock=Child(transform,"Bullfinches",Glade);
             organ=Child(transform,"Singing ice",Grotto);
             twister=Child(transform,"Snow devil",Snowfield);
             canopy=Child(transform,"Foyer frost",FoyerCentre);
             courier=Child(transform,"Star post",O);
-            MakeBirds();
-            MakeIce();
-            MakeMobile();
-            MakeCourier();
+            MakeBirds(); yield return null;
+            MakeIce(); yield return null;
+            MakeMobile(); yield return null;
+            MakeCourier(); yield return null;
             foreach(var item in new[]{flock,organ,twister,canopy,courier})Show(item,false);
             winterVoice=WinterSource("Winter passing",O,.21f);
             musicBox=WinterSource("Foyer music box",FoyerCentre,.13f);

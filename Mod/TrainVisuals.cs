@@ -44,7 +44,7 @@ namespace StarlightCabaret
             gear.localPosition=Vector3.up*height;
             return gear;
         }
-        public void Bind(ExcursionTrain locomotive)
+        public System.Collections.IEnumerator Bind(ExcursionTrain locomotive)
         {
             train=locomotive;
             engine=transform.Find("Noel Express rigidbody");
@@ -65,6 +65,7 @@ namespace StarlightCabaret
                 var fixture=transform.Find(name);fixture.SetParent(coach,false);
                 fixture.localPosition=Vector3.up*(name=="Express carriage lantern"?1.98f:.171f);
             }
+            yield return null;
             var drivers=Gear(engine,.174f+WheelRadius);
             // Three pivoting links per side. The two outer links carry all four
             // pin heads. The slimmer middle link slips underneath at each joint.
@@ -78,6 +79,7 @@ namespace StarlightCabaret
             middleMesh=middle.Bake("Express middle link",new[]{"Bronze"});
             for(int s=0;s<2;s++)
             {
+                yield return null;
                 int side=2*s-1;
                 for(int i=0;i<4;i++)
                 {
@@ -100,11 +102,14 @@ namespace StarlightCabaret
                 wheel.SetParent(axles,false);
                 wheel.localPosition=new Vector3(i%2==0?-.59f:.59f,0,i<2?-ScenicTrack.CoachAxle:ScenicTrack.CoachAxle);
             }
+            yield return null;
             // The canopy, lantern, boards and coupling (2.25) go on before the copies are made, so every coach has them.
             try{TrainDress.Dress(coach,transform,true);}catch(System.Exception e){Debug.LogWarning("[Starlight Cabaret] Train dress unavailable: "+e.GetType().Name+" "+e.Message);}
             // Every further carriage is a copy of this dressed one; its wheels turn with the first's.
             coaches.Add(new Coach(coach));
+            yield return null;
             foreach(var car in train.Couple())coaches.Add(new Coach(car));
+            yield return null;
             int index=0;
             foreach(int marker in new[]{239,247,256})
             {
@@ -116,7 +121,9 @@ namespace StarlightCabaret
                 voice.volume=.26f;voice.pitch=new[]{1f,1.25f,1.5f}[index];
                 voices[index++]=voice;
             }
+            yield return null;
             FitEngine();
+            yield return null;
             CreateExhaust();
             previous=train.TravelDistance;
             SetGear(previous);

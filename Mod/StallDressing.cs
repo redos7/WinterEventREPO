@@ -73,7 +73,7 @@ namespace StarlightCabaret
             }
         }
 
-        internal void Setup(Texture2D star)
+        internal System.Collections.IEnumerator Setup(Texture2D star)
         {
             Instance = this; seed = UnityEngine.Random.value * 10; body = GetComponent<MeshRenderer>(); shop = GetComponentInParent<FestiveShop>();
             source = new StaticGltf("Grounds.MarketStallProps.glb"); var doc = source.Document;
@@ -84,7 +84,7 @@ namespace StarlightCabaret
             var map = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Stall props", filterMode = FilterMode.Trilinear, anisoLevel = 2, wrapMode = TextureWrapMode.Clamp }; owned.Add(map);
             if (!WorkerTexture.Load(map, source, image, "stallprops", true))
             {
-                if (!ImageConversion.LoadImage(map, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid stall props atlas");
+                if (!HallPictures.Load(map, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid stall props atlas");
                 map.Compress(true); map.Apply(true, true);
             }
             paint = new Material(WardrobeModels.LitShader()) { name = "Stall props" }; owned.Add(paint);
@@ -97,10 +97,12 @@ namespace StarlightCabaret
             // Lit by the stall's own lamps, which the game draws only near them: the goods keep a warm glow of their own
             // (the estate's night fill, warmer and stronger here), so the shelves read from across the yard.
             if (paint.HasProperty("_EmissionColor")) { if (paint.HasProperty("_EmissionMap")) paint.SetTexture("_EmissionMap", map); paint.SetColor("_EmissionColor", new Color(.30f, .21f, .13f) * NightLevels.Glow * 4.4f); paint.EnableKeyword("_EMISSION"); paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
+            yield return null;
             detail = new GameObject("Stall goods"); detail.transform.SetParent(transform, false);
             Part("StallProps", detail.transform, true);
             for (int k = 0; k < 4; k++) { var r = Part("shelf_kind_" + k, detail.transform, false); if (r) kinds[k] = r.gameObject; }
             lantern = Hang("prop_lantern", 2.6f, .12f, 14f, 1.2f); mugs = Hang("hang_mugs", 3.4f, .10f, 10f, 2.5f); cord = Hang("hang_cord", 2.0f, .09f, 9f, 1.5f);
+            yield return null;
             try { cat = new StallCat(detail.transform, owned); }
             catch (Exception e)
             {
@@ -108,12 +110,19 @@ namespace StarlightCabaret
                 var resting = Part("prop_cat", detail.transform, true);
                 if (resting) resting.transform.localRotation = Quaternion.Euler(0, 160, 0);
             }
+            yield return null;
             foreach (var name in new[] { "phys_bell", "phys_mug", "phys_cocoa", "phys_log" }) { var m = KitNodes.Mesh(source, name); if (m) { owned.Add(m); models[name] = m; } }
             samovarLid = KitNodes.At(source, "samovar_lid") ?? new Vector3(-.98f, 1.25f, -.80f);
             steamFx = transform.Find("Samovar steam")?.GetComponent<ParticleSystem>();
             if (steamFx) { var force = steamFx.forceOverLifetime; force.enabled = true; force.space = ParticleSystemSimulationSpace.World; }
-            Chime(); Icicles(); Sounds(); Effects(star); Spill(); Windows(); Tags();
+            yield return null;
+            Chime(); yield return null;
+            Icicles(); Sounds(); yield return null;
+            Effects(star); yield return null;
+            Spill(); Windows(); yield return null;
+            Tags(); yield return null;
             RefreshTags();
+            yield return null;
             SnowBurst.Struck += OnBurst;
             Debug.Log("[Starlight Cabaret] Stall goods: " + models.Count + " prop models, kinds " + kinds.Count(k => k) + ", swings " + swings.Count + ", icicles " + icicles.Count(i => i) + ", sounds " + (bellClip && purrClip));
         }

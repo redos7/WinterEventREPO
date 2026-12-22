@@ -55,8 +55,7 @@ namespace StarlightCabaret
             Paint(Sky,0x226590,.18f);Paint(Mint,0x85e6db,.17f,.48f);
             Paint(Lit,0xffc570,.06f,1.75f);Paint(Blue,0x9feaff,.1f,1.55f);Paint(Ruby,0xff392b,0,1.18f);
             Paint(Amber,0xf37425,.05f,.39f);Paint(Russet,0xb45121,0,.095f);
-            Foyer();Workshop();Hearth();Observatory();Archive();
-            Tickets();Icehouse();Station();Keeper();Courtyard();
+            HallStaging.Each("estate rooms",Foyer,Workshop,Hearth,Observatory,Archive,Tickets,Icehouse,Station,Keeper,Courtyard);
         }
         void OnDestroy(){foreach(var item in owned)if(item)Destroy(item);}
         internal void Tick(Vector3 pos,int state)

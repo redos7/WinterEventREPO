@@ -27,24 +27,22 @@ namespace StarlightCabaret
     [DefaultExecutionOrder(-31000)]
     internal sealed class HallStaging : MonoBehaviour
     {
-        /// The per-frame budget of hall building while the loading screen is up, in ms: what is left of a frame of about
-        /// 25 ms (or of the game's frame cap, if that is longer) after the rest of the frame, kept within 8..22 ms. A fixed
-        /// small slice would leave most of a capped frame idle and stretch the load (the low preset caps at 30 fps).
+        /// The per-frame budget of hall building while the loading screen is up, in ms. On a machine at ease it is what is left
+        /// of a frame of 33 ms (or of the game's frame cap, if that is longer) after the rest of the frame. (2.34.40) Where the
+        /// rest of a frame is dear (a slow card, a busy machine) many small slices would mostly pay for frames and stretch
+        /// the load, so the build then gets as long as the rest took, while the whole frame stays under LongFrame.
         internal static double BudgetMs = 10;
-        const double MinBudget = 8, MaxBudget = 22, AimFrame = 25;
-        static double lastFrameAt, lastWork;
+        const double MinBudget = 8, MaxBudget = 45, AimFrame = 33, LongFrame = 80;
+        static double lastFrameAt, lastWork, rest;
         static double NextBudget(double now)
         {
             if (lastFrameAt > 0)
             {
-                double frame = now - lastFrameAt;
-                // A single step longer than the budget is that step's (fewer, smaller steps are the cure), not the budget's.
-                double overrun = Math.Max(0, lastWork - BudgetMs);
+                double other = Math.Max(0, now - lastFrameAt - lastWork);
+                rest = rest <= 0 ? other : rest + (Math.Min(other, LongFrame) - rest) * .25;
                 double cap = Application.targetFrameRate > 0 && QualitySettings.vSyncCount == 0 ? 1000.0 / Application.targetFrameRate : 0;
-                double aim = Math.Max(AimFrame, cap), seen = frame - overrun;
-                if (seen < aim * 0.95) BudgetMs += Math.Min(2, aim - seen);
-                else if (seen > aim * 1.1) BudgetMs -= Math.Min(4, (seen - aim) * 0.5);
-                BudgetMs = Math.Max(MinBudget, Math.Min(MaxBudget, BudgetMs));
+                double aim = Math.Max(AimFrame, cap);
+                BudgetMs = Math.Max(MinBudget, Math.Min(MaxBudget, Math.Max(aim - rest, Math.Min(rest, LongFrame - rest))));
             }
             lastFrameAt = now;
             return BudgetMs;
@@ -52,6 +50,39 @@ namespace StarlightCabaret
         internal static bool Loading { get; private set; }
         /// The hall is not complete yet: its behaviours wait (no per-frame callbacks) and the generator waits.
         internal static bool Holding => Loading && (jobs.Count > 0 || running != null);
+
+        // ---- (2.34.40) the finished hall wakes gradually ----
+        // In its first frame every behaviour of the hall ran for the first time at once (0.7-1 s: first use of its code,
+        // texts laid out, lights and marks made). So, still behind the loading screen, they get their first frames a few
+        // kinds at a time, in the order Unity asked for them; a kind once awake runs every frame from then on, and the
+        // hall is complete only when no kind and no routine is left waiting.
+        static readonly HashSet<Type> awake = new HashSet<Type>();
+        static readonly List<Type> asking = new List<Type>();
+        static int batch = 1, routines, resumed;
+        /// Whether a behaviour of the hall sits this frame out: the hall is not built yet, or its kind's turn has not come.
+        internal static bool Waits(Type kind)
+        {
+            if (!Loading) return false;
+            // The props are never stopped again once awake, whatever is still being built. Only their own frames keep the
+            // stock bodies where the server has them: left alone for a few seconds they fall, and those kept below the
+            // ground (the stall's cups in stock) fall past the depth at which the stock game destroys a thing for good.
+            if (kind == typeof(NativeProps) && awake.Contains(kind)) return false;
+            if (Holding) return true;
+            if (awake.Contains(kind)) return false;
+            if (!asking.Contains(kind)) asking.Add(kind);
+            return true;
+        }
+        /// Lets the next kinds wake; false when nobody was waiting.
+        static bool WakeNext(double frameMs)
+        {
+            bool any = asking.Count > 0 || resumed < routines;
+            batch = frameMs > 40 ? 1 : frameMs < 25 ? Math.Min(6, batch + 1) : batch;
+            int n = Math.Min(batch, asking.Count);
+            for (int i = 0; i < n; i++) awake.Add(asking[i]);
+            asking.RemoveRange(0, n);
+            if (n == 0 && resumed < routines) resumed++;
+            return any;
+        }
         internal static Transform Root { get; private set; }
         /// A routine yielding this waits for the next frame whatever the budget left.
         internal static readonly object NextFrame = new object();
@@ -88,7 +119,7 @@ namespace StarlightCabaret
         /// A hall build begins under the loading screen: steps from here on run under the budget.
         internal static void Begin(Transform root)
         {
-            Cancel(); lastFrameAt = 0; lastWork = 0; BudgetMs = 10; Loading = true; Root = root; quietFrames = 0; Steps = 0; Frames = 0; loadingSince = Clock.Elapsed.TotalMilliseconds; token++;
+            Cancel(); HallWork.Quiet(false); lastFrameAt = 0; lastWork = 0; rest = 0; BudgetMs = 10; Loading = true; Root = root; quietFrames = 0; awake.Clear(); asking.Clear(); batch = 1; routines = resumed = 0; Steps = 0; Frames = 0; loadingSince = Clock.Elapsed.TotalMilliseconds; token++;
         }
         /// The scene went away (or the build failed): nothing more is run, nothing waits.
         internal static void Cancel()
@@ -125,13 +156,24 @@ namespace StarlightCabaret
                 yield return current;
             }
         }
+        /// (what the running routine is at, for the slow-step notes: a room's or a place's name)
+        internal static string Part;
         static string Describe(IEnumerator top)
         {
             string name = top.GetType().Name;
             if (guardedInner != null && name.StartsWith("<Guarded>")) { var t = guardedInner.GetType(); name = (t.DeclaringType != null ? t.DeclaringType.Name + "." : "") + t.Name; }
             else if (top.GetType().DeclaringType != null) name = top.GetType().DeclaringType.Name + "." + name;
-            return name;
+            // (which part of it: the compiler numbers an iterator's parts in the order they are written)
+            var part = (guardedInner != null && top.GetType().Name.StartsWith("<Guarded>") ? guardedInner : top);
+            var state = part.GetType().GetField("<>1__state", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            return state != null ? name + "#" + state.GetValue(part) : name;
         }
+        /// (2.34.40) A plain method's parts, each a step of its own under the loading screen, run at once otherwise. From
+        /// inside a step they run next, in order, before the rest of the queue: whatever comes after sees them done.
+        internal static void Each(string name, params Action[] parts) => Run(EachOf(parts), name, Rethrow);
+        /// (a part whose failure is its caller's, as it was when it ran inside the call)
+        internal static void Rethrow(Exception ex) => System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex).Throw();
+        static IEnumerator EachOf(Action[] parts) { foreach (var part in parts) { Part = part.Method.Name; part(); yield return null; } Part = null; }
         /// Runs a routine to its end now (the non-loading path, and a fallback).
         internal static void Drain(IEnumerator routine, Action<Exception> failed = null)
         {
@@ -167,9 +209,11 @@ namespace StarlightCabaret
 
         void Update()
         {
+            LoadGc.Tick(NativeCabaretClient.Joining);
+            PlacePages.Tick();
             if (!Loading) return;
-            if (!Root) { Cancel(); return; }
-            double from = Clock.Elapsed.TotalMilliseconds, until = from + NextBudget(from);
+            if (!Root) { Cancel(); WorkerTexture.Forget(); HallPictures.Forget(); HallPixels.Forget(); PlacePages.Forget(); return; }
+            double from = Clock.Elapsed.TotalMilliseconds, frameMs = lastFrameAt > 0 ? from - lastFrameAt : 0, until = from + NextBudget(from);
             bool worked = jobs.Count > 0 || running != null;
             if (worked) Frames++;
             using (LoadTrace.Mark("hall steps"))
@@ -186,15 +230,17 @@ namespace StarlightCabaret
             // Done: a few frames with nothing queued (a behaviour's first Update may still queue a build of its own).
             if (jobs.Count == 0 && running == null)
             {
+                if (WakeNext(frameMs)) quietFrames = 0;
                 if (++quietFrames >= 8)
                 {
                     LoadTrace.Phase("hall complete");
+                    NativeProps.SettleLayers();
                     Debug.Log("[Starlight Cabaret] Hall staging: hall complete in " + ((Clock.Elapsed.TotalMilliseconds - loadingSince) / 1000).ToString("F2") + " s, " + Steps + " steps over " + Frames + " frames");
                     using (LoadTrace.Mark("complete hash")) try { HallHash.Report(Root); } catch (Exception ex) { Debug.LogWarning("[Starlight Cabaret] Hall hash: " + ex); }
                     Loading = false; Root = null;
                     using (LoadTrace.Mark("complete forget models")) StaticGltf.ForgetAhead();
                     using (LoadTrace.Mark("complete forget audio")) EventFoley.ForgetAudio();
-                    using (LoadTrace.Mark("complete forget textures")) WorkerTexture.Forget();
+                    using (LoadTrace.Mark("complete forget textures")) { WorkerTexture.Forget(); HallPictures.Forget(); HallPixels.Forget(); PlacePages.Forget(); }
                 }
             }
             else quietFrames = 0;
@@ -212,13 +258,13 @@ namespace StarlightCabaret
                 double began = LoadTrace.Running ? LoadTrace.NowMs : -1;
                 try { more = top.MoveNext(); }
                 finally { stepping = false; }
-                if (began >= 0 && LoadTrace.NowMs - began >= 40) LoadTrace.Note("slow step " + job.Name + "/" + Describe(top) + " " + (LoadTrace.NowMs - began).ToString("F0") + " ms");
+                if (began >= 0 && LoadTrace.NowMs - began >= 40) LoadTrace.Note("slow step " + job.Name + "/" + Describe(top) + (Part != null ? "[" + Part + "]" : "") + " " + (LoadTrace.NowMs - began).ToString("F0") + " ms");
                 bool goOn = true;
                 if (!more) stack.Pop();
                 else switch (top.Current)
                 {
                     case IEnumerator nested: stack.Push(nested); break;
-                    case Task task: if (task.IsCompleted) { if (task.IsFaulted) throw task.Exception; } else { stack.Push(WaitFor(task)); goOn = false; } break;
+                    case Task task: if (task.IsCompleted) { if (task.IsFaulted) throw task.Exception; } else { stack.Push(WaitFor(task, LoadTrace.Running ? job.Name + "/" + Describe(top) + (Part != null ? "[" + Part + "]" : "") : null)); goOn = false; } break;
                     case object wait when ReferenceEquals(wait, NextFrame): goOn = false; break;
                 }
                 // What the step started runs before what it yields and before it goes on (first started, first run).
@@ -236,9 +282,11 @@ namespace StarlightCabaret
                 return true;
             }
         }
-        static IEnumerator WaitFor(Task task)
+        static IEnumerator WaitFor(Task task, string who)
         {
+            double from = LoadTrace.NowMs;
             while (!task.IsCompleted) yield return NextFrame;
+            if (who != null && LoadTrace.NowMs - from >= 30) LoadTrace.Note("waited " + who + " " + (LoadTrace.NowMs - from).ToString("F0") + " ms");
             if (task.IsFaulted) throw task.Exception;
         }
 
@@ -302,7 +350,7 @@ namespace StarlightCabaret
             var job = new Job { Name = "start " + __originalMethod.DeclaringType.Name }; job.Stack.Push(Later(__instance, __originalMethod)); jobs.AddLast(job);
             return false;
         }
-        static bool BeforeFrame(Component __instance) => !(Holding && InHall(__instance));
+        static bool BeforeFrame(Component __instance) => !Loading || !InHall(__instance) || !Waits(__instance.GetType());
         static void HoldRoutine(MonoBehaviour __instance, ref IEnumerator routine)
         {
             if (routine != null && Holding && InHall(__instance)) routine = Held(routine);
@@ -311,7 +359,9 @@ namespace StarlightCabaret
         {
             if (!routine.MoveNext()) yield break;
             yield return routine.Current;
-            while (Holding) yield return null;
+            // (their first go after the hall is built comes one a frame too, in the order they were started)
+            int turn = ++routines, visit = token;
+            while (visit == token && Loading && (Holding || resumed < turn)) yield return null;
             while (routine.MoveNext()) yield return routine.Current;
         }
     }

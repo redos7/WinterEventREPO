@@ -15,7 +15,7 @@ namespace StarlightCabaret
         readonly Dictionary<string,Vector4[]> sockets=new Dictionary<string,Vector4[]>();
         readonly List<(Transform frame, Vector4[] points)> fixtures=new List<(Transform,Vector4[])>();
 
-        void MakeCabinets()
+        System.Collections.IEnumerator MakeCabinets()
         {
             var g=new StaticGltf("TreeDecor.WinterCabinets.glb");
             var doc=g.Document;
@@ -25,28 +25,33 @@ namespace StarlightCabaret
                     name=label,wrapMode=TextureWrapMode.Clamp,filterMode=detail?FilterMode.Trilinear:FilterMode.Bilinear
                 };
                 owned.Add(map);
-                if(!ImageConversion.LoadImage(map,g.ImageBytes(doc["images"][i]),true))
+                if(!HallPictures.Load(map,g.ImageBytes(doc["images"][i]),true))
                     throw new System.IO.InvalidDataException(label);
                 return map;
             }
             var mat=PrintFinish(CabinetPaint,Sheet(0,"Enamel and occlusion"),.32f,0xcec6c5);
+            yield return null;
             if(mat.HasProperty("_EmissionMap")){
                 mat.SetTexture("_EmissionMap",Sheet(1,"Lantern glow"));
                 mat.SetColor("_EmissionColor",Color.white*1.12f);
             }
+            yield return null;
             if(mat.HasProperty("_MetallicGlossMap")){
                 mat.SetTexture("_MetallicGlossMap",Sheet(4,"Polish",false,true));
                 mat.EnableKeyword("_METALLICGLOSSMAP");
                 mat.SetFloat("_GlossMapScale",.88f);
             }
+            yield return null;
             if(mat.HasProperty("_DetailAlbedoMap")){
                 mat.SetTexture("_DetailAlbedoMap",Sheet(2,"Walnut, silk, filigree and frost",true));
+                yield return null;
                 mat.SetTexture("_DetailNormalMap",Sheet(3,"Engraving",true,true));
                 mat.SetFloat("_DetailNormalMapScale",.55f);
                 mat.SetFloat("_UVSec",1);
                 mat.EnableKeyword("_DETAIL_MULX2");
                 mat.EnableKeyword("_NORMALMAP");
             }
+            yield return null;
             var palette=(JArray)doc["extras"]["finishes"];
             var family=new int[palette.Count];
             for(int i=0;i<family.Length;i++)family[i]=(int)palette[i];
@@ -54,9 +59,12 @@ namespace StarlightCabaret
             for(int i=0;i<groups.Count;i++){
                 var mesh=new Mesh();
                 owned.Add(mesh);
+                yield return null;
                 g.FillMesh(mesh,i,false);
                 var baked=mesh.uv;
+                yield return null;
                 var grain=DetailCoordinates(mesh,baked,family);
+                yield return null;
                 mesh.uv=grain;
                 mesh.RecalculateTangents();
                 mesh.uv2=grain;

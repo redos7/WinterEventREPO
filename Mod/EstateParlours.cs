@@ -67,12 +67,12 @@ namespace StarlightCabaret
         System.Collections.IEnumerator BuildParlours()
         {
             ParlourCases(); yield return null;
-            MakeFinishes(); yield return null;
-            MakeCabinets(); yield return null;
+            yield return MakeFinishes(); yield return null;
+            yield return MakeCabinets(); yield return null;
             MakeTextiles(); yield return null;
             for(int i=0;i<contacts.Length;i++)
             {
-                var id=(Toy)i;
+                var id=(Toy)i;HallStaging.Part=id.ToString();
                 var stage=Room("Christmas • "+id,contacts[i]);
                 float yaw=id==Toy.Mantel || id==Toy.Parcel ? 180 : id==Toy.Drums || id==Toy.Bird || id==Toy.Organ ? 0 : -90;
                 stage.localRotation=Quaternion.Euler(0,yaw,0);
@@ -85,6 +85,7 @@ namespace StarlightCabaret
                     Toy.Bird => AlpineClock(stage), Toy.Organ => CrystalChoir(stage),
                     _ => SnowWheel(stage)
                 };
+                yield return null;
                 p.Buttons=new Transform[id==Toy.Organ ? 5 : id==Toy.Drums ? 2 : 1];
                 var basePlate=new Shape();
                 for(int k=0;k<p.Buttons.Length;k++)
@@ -118,8 +119,11 @@ namespace StarlightCabaret
                         p.Pipes[k].maxDistance=7;
                     }
                 }
+                yield return null;
                 DressRoom(stage,id);
+                yield return null;
                 if(id!=Toy.Wheel)p.Animate=LightCabinet(p);
+                yield return null;
                 p.Animate+=ReflectedLight(p);
                 p.Animate(60,0);
                 Show(stage,false);

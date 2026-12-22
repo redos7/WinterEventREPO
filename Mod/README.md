@@ -2,6 +2,10 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.40 · Вход без долгих остановок
+
+Постройка зала разбита на маленькие части между кадрами, картинки и расписные страницы готовятся в фоне, готовый зал просыпается за экраном загрузки постепенно. Времени в застывших кадрах при входе меньше половины прежнего, вход не стал дольше. Сервер не изменился.
+
 ## 2.34.39 · Снег на указателях
 
 - На указателях лежит снег: на верхних кромках досок, на столбах и небольшим сугробом у подножия. Надписи остаются открытыми.

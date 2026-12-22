@@ -99,7 +99,7 @@ namespace StarlightCabaret
             var image=doc["images"][(int)doc["textures"][(int)slot["index"]]["source"]];
             var tex=new Texture2D(2,2,TextureFormat.RGBA32,true){name=name+" coat",filterMode=FilterMode.Trilinear};
             owned.Add(tex);
-            if(!ImageConversion.LoadImage(tex,source.ImageBytes(image),true))throw new InvalidDataException(name+" texture");
+            if(!HallPictures.Load(tex,source.ImageBytes(image),true))throw new InvalidDataException(name+" texture");
             fur=new Material(WardrobeModels.LitShader()){name=name+" fur"};
             owned.Add(fur);
             foreach(var key in new[]{"_MainTex","_BaseMap"})if(fur.HasProperty(key))fur.SetTexture(key,tex);

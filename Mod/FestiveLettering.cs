@@ -98,6 +98,35 @@ namespace StarlightCabaret
             return made;
         }
 
+        /// (2.34.40) A treatment's face, shader and material made ahead, a piece a frame: at first use they were 0.5 s in
+        /// one go (the join window's title at the click, the hall's boards behind the loading screen).
+        internal static System.Collections.IEnumerator WarmUp(params Treatment[] which)
+        {
+            _ = Alive; yield return null;
+            foreach (var t in which)
+            {
+                TMP_FontAsset font = null;
+                try { font = Face(t); } catch (Exception) { }
+                yield return null;
+                if (font) try { Materials(t, font); } catch (Exception) { }
+                yield return null;
+            }
+        }
+        /// (2.34.40) Letters rasterised into a face's atlas ahead, a few a frame: the first text that needs them would
+        /// otherwise wait for them all (the join window: 0.3 s in the click's second frame).
+        internal static System.Collections.IEnumerator WarmLetters(Treatment? t, params string[] texts)
+        {
+            TMP_FontAsset font = null;
+            try { font = t.HasValue ? Face(t.Value) : GameFace(); } catch (Exception) { }
+            if (!font) yield break;
+            int made = 0;
+            foreach (char c in new HashSet<char>(string.Concat(texts)))
+            {
+                if (char.IsWhiteSpace(c)) continue;
+                try { font.HasCharacter(c, true, true); } catch (Exception) { yield break; }
+                if (++made % 4 == 0) yield return null;
+            }
+        }
         static Texture2D Grain(string kind)
         {
             if (kind == null) return null;

@@ -60,7 +60,7 @@ namespace StarlightCabaret
             using var bytes=new BinaryReader(stream);
             tex=new Texture2D(2,2,TextureFormat.RGBA32,true,linear){name=key,filterMode=FilterMode.Trilinear,wrapMode=TextureWrapMode.Repeat,anisoLevel=4};
             owned.Add(tex);
-            if(!ImageConversion.LoadImage(tex,bytes.ReadBytes((int)stream.Length),true))throw new InvalidDataException("Invalid festive surface "+key);
+            if(!HallPictures.Load(tex,bytes.ReadBytes((int)stream.Length),true))throw new InvalidDataException("Invalid festive surface "+key);
             maps[key]=tex;return tex;
         }
 

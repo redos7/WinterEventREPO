@@ -82,7 +82,7 @@ namespace StarlightCabaret
             var surface=floor.gameObject.GetComponent<MaterialSurface>() ?? floor.gameObject.AddComponent<MaterialSurface>();
             surface.Type=kind;
         }
-        internal static void Install(VenueModel hall)
+        internal static System.Collections.IEnumerator Install(VenueModel hall)
         {
             var root=hall.Root.transform;Ice=hall.Icy;  // (the sound of ice is the pond's whatever the server: it is ice to look at)
             BoxCollider court=null,ice=null;
@@ -103,6 +103,7 @@ namespace StarlightCabaret
                 else if(n.StartsWith("Walk ramp ") || n=="06 | Cabaret stage" || n=="Archive upper landing collision")
                     Mark(c,root,Materials.Type.Wood);
             }
+            yield return null;
             SnowPrints.Install(root);
         }
     }

@@ -202,7 +202,7 @@ namespace StarlightCabaret
             {
                 var image=doc["images"][(int)doc["textures"][(int)texture["index"]]["source"]];
                 var tex=new Texture2D(2,2,TextureFormat.RGB24,true){name=name+" colour",filterMode=FilterMode.Trilinear,anisoLevel=baked?4:2,wrapMode=TextureWrapMode.Clamp};owned.Add(tex);
-                if(WorkerTexture.Load(tex,source,image,"wing",true)||ImageConversion.LoadImage(tex,source.ImageBytes(image),false))
+                if(WorkerTexture.Load(tex,source,image,"wing",true)||HallPictures.Load(tex,source.ImageBytes(image),false))
                 {
                     picture=tex;
                     if(mat.HasProperty("_MainTex"))mat.SetTexture("_MainTex",tex);if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);

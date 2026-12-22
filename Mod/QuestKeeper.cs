@@ -51,7 +51,7 @@ namespace StarlightCabaret
             duration=r.ReadSingle();
             var texture=new Texture2D(2,2,TextureFormat.RGBA32,true){name="Stationmaster enamel"};
             owned.Add(texture);
-            if(!texture.LoadImage(r.ReadBytes(bytes),true))throw new InvalidDataException("Invalid atlas");
+            if(!HallPictures.Load(texture, r.ReadBytes(bytes),true))throw new InvalidDataException("Invalid atlas");
             var material=QuestReplaceKit.Lit(Color.white,.09f,.26f,new Color(.53f,.51f,.49f),owned);
             material.mainTexture=texture;
             if(material.HasProperty("_EmissionMap"))material.SetTexture("_EmissionMap",texture);

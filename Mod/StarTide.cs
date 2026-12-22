@@ -20,7 +20,7 @@ namespace StarlightCabaret
         float revealStarted = -1, reveal;
         bool skyVisible;
 
-        void BuildStarTide()
+        System.Collections.IEnumerator BuildStarTide()
         {
             Transform Pivot(string label, Vector3 centre)
             {
@@ -48,7 +48,8 @@ namespace StarlightCabaret
             var archive = ArtPart(doorFrame, "Archive of Lost Tides", "archive");
             archive.localPosition = new Vector3(0, ArchiveFloor, CompassZ);
             room.Add(archive.GetComponent<MeshRenderer>());
-            BuildAbyss(room);
+            yield return null;
+            yield return BuildAbyss(room);
             luna = Hinge("luna", MoonCentre);
             chains = Hinge("chains", new Vector3(0, 4.435f, CompassZ));
             interior = room.ToArray();
@@ -61,6 +62,7 @@ namespace StarlightCabaret
                 heavens.Add(draw);
                 return part;
             }
+            yield return null;
             var dome = Pivot("The Star Tide", Zenith);
             SkyPiece(dome, "sky");
             stars = SkyPiece(dome, "stars");
@@ -69,13 +71,15 @@ namespace StarlightCabaret
             upperGallery = Pivot("Inverted gallery", Zenith + Vector3.up * 17.45f);
             for (int i = 0; i < 12; i++)
             {
+                yield return null;
                 var angle = Quaternion.Euler(0, i * 30, 0);
                 SkyPiece(lowerGallery, "gallery").localRotation = angle;
                 SkyPiece(upperGallery, "gallery").localRotation = angle;
             }
             whale = SkyPiece(doorFrame, "whale");
-            RigWhale();
-            BuildSkylight();
+            yield return null;
+            RigWhale(); yield return null;
+            BuildSkylight(); yield return null;
         }
 
         MeshRenderer Pane(string label, Mesh mesh)

@@ -34,8 +34,7 @@ namespace StarlightCabaret
         void Awake()
         {
             Instance = this;
-            try { Build(); }
-            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Clock tower unavailable: " + e.GetType().Name + " " + e.Message); }
+            HallStaging.Run(Build(), "clock tower", e => Debug.LogWarning("[Starlight Cabaret] Clock tower unavailable: " + e.GetType().Name + " " + e.Message));
         }
         void OnDestroy() { if (Instance == this) Instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
 
@@ -154,7 +153,7 @@ namespace StarlightCabaret
             s.Box("Oak", c + Vector3.up * (sill + .075f), new Vector3(w + .36f, .15f, depth + .18f));
         }
 
-        void Build()
+        System.Collections.IEnumerator Build()
         {
             var part = transform.Find(StationPart); var filter = part ? part.GetComponent<MeshFilter>() : null; var painted = part ? part.GetComponent<MeshRenderer>() : null;
             if (!filter || !painted || !filter.sharedMesh) throw new InvalidOperationException("station part not found");
@@ -174,8 +173,9 @@ namespace StarlightCabaret
             // Everything below is fitted to the roof as written above; say so if the estate's roof is not there.
             float ridgeSnow = SnowAt(filter.sharedMesh, painted.sharedMaterials, part, RidgeZ), slopeSnow = SnowAt(filter.sharedMesh, painted.sharedMaterials, part, RidgeZ + 1.5f);
             if (!(Mathf.Abs(ridgeSnow - SnowTop(RidgeZ)) <= .03f && Mathf.Abs(slopeSnow - SnowTop(RidgeZ + 1.5f)) <= .03f)) Debug.LogWarning("[Starlight Cabaret] Clock tower: the station roof is not where the turret expects it (snow at " + ridgeSnow.ToString("F2") + " on the ridge, " + slopeSnow.ToString("F2") + " on the slope)");
-            Strip(filter.sharedMesh, painted.sharedMaterials, part);
-            Reface(filter.sharedMesh, painted.sharedMaterials, part);
+            yield return null;
+            Strip(filter.sharedMesh, painted.sharedMaterials, part); yield return null;
+            Reface(filter.sharedMesh, painted.sharedMaterials, part); yield return null;
 
             var s = new Shape();
             string glow = palette.ContainsKey("Filament honey") ? "Filament honey" : "Star";
@@ -212,6 +212,7 @@ namespace StarlightCabaret
                 var out2 = Quaternion.Euler(0, 0, k * 90) * Vector3.up * .22f; var side2 = Quaternion.Euler(0, 0, k * 90 + 45) * Vector3.up * .065f; var prev = Quaternion.Euler(0, 0, k * 90 - 45) * Vector3.up * .065f; var o = c + Vector3.up * star;
                 foreach (int f in new[] { -1, 1 }) { var nose = Vector3.forward * (.05f * f); if (f > 0) { s.Tri("Star", o + nose, o + out2, o + side2); s.Tri("Star", o + nose, o + prev, o + out2); } else { s.Tri("Star", o + nose, o + side2, o + out2); s.Tri("Star", o + nose, o + out2, o + prev); } }
             }
+            yield return null;
             // Dial surrounds: a brass bezel standing out of the boards.
             s.Ring("Brass", c + new Vector3(0, dy, Dp / 2 + .03f), Vector3.forward, .9f, .98f, .1f);
             s.Ring("Oak", c + new Vector3(0, dy, Dp / 2 + .03f), Vector3.forward, .98f, 1.035f, .05f);
@@ -243,12 +244,14 @@ namespace StarlightCabaret
                 s.Box("Oak", at + new Vector3(0, .1f, -.13f), new Vector3(.05f, .05f, .2f));
             }
 
+            yield return null;
             var order = s.T.Keys.ToList(); var mesh = s.Bake("Clock tower", order); owned.Add(mesh);
             var body = new GameObject("Clock tower"); body.transform.SetParent(transform, false);
             body.AddComponent<MeshFilter>().sharedMesh = mesh; var renderer = body.AddComponent<MeshRenderer>(); renderer.sharedMaterials = order.Select(m => palette[m]).ToArray();
             renderer.shadowCastingMode = ShadowCastingMode.On; renderer.lightProbeUsage = painted.lightProbeUsage; renderer.reflectionProbeUsage = painted.reflectionProbeUsage;
             // The estate's meshes carry their own night bounce (see VenueModel); without it the snow on this roof would be the one dark roof in the yard.
             var bounce = new MaterialPropertyBlock(); painted.GetPropertyBlock(bounce); if (!bounce.isEmpty) renderer.SetPropertyBlock(bounce);
+            yield return null;
             // Reuse the original lamp for one of the two lanterns on the case.
             var beacon = GetComponentsInChildren<Light>(true).FirstOrDefault(l => l.name == "Clock lantern");
             foreach (int sx in new[] { -1, 1 })
@@ -259,6 +262,7 @@ namespace StarlightCabaret
                 lamp.type = LightType.Point; lamp.color = new Color(1f, .72f, .4f); lamp.intensity = 1f; lamp.range = 5.5f; lamp.shadows = LightShadows.None;
             }
 
+            yield return null;
             // The dials themselves.
             var face = Face(); var faceMaterial = new Material(WardrobeModels.LitShader()) { name = "Clock dial" }; owned.Add(faceMaterial);
             if (faceMaterial.HasProperty("_MainTex")) faceMaterial.SetTexture("_MainTex", face); if (faceMaterial.HasProperty("_BaseMap")) faceMaterial.SetTexture("_BaseMap", face);
@@ -380,7 +384,7 @@ namespace StarlightCabaret
         }
 
         // ---- the face: ivory, a double rim, minute and hour marks and Roman numerals, all drawn here
-        Texture2D Face()
+        internal static object DialPixels()
         {
             const int n = 512; var px = new Color[n * n]; var ivory = new Color(.93f, .87f, .72f); var ink = new Color(.07f, .06f, .07f); var gold = new Color(.62f, .43f, .16f);
             for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
@@ -428,6 +432,11 @@ namespace StarlightCabaret
                     at += w + gap;
                 }
             }
+            return px;
+        }
+        Texture2D Face()
+        {
+            const int n = 512; var px = HallPixels.Take<Color[]>("dial", DialPixels);
             var texture = new Texture2D(n, n, TextureFormat.RGB24, true) { name = "Clock dial", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
             texture.SetPixels(px); texture.Apply(true, true); owned.Add(texture); return texture;
         }

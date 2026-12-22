@@ -47,8 +47,11 @@ namespace StarlightCabaret
             // (--red-load-others: every other loaded assembly's behaviours too, e.g. a test probe's; delayed so the
             // probe plugin, loaded after this one, is there)
             if (args.Any(a => a == "--red-load-others")) instance.StartCoroutine(instance.PatchOthers(harmony));
+            // (2.34.40) --red-load-types=A,B: every method of those types timed, one of 12 ms or more noted by name
+            var inside = args.FirstOrDefault(a => a.StartsWith("--red-load-types="));
+            if (inside != null) PatchInside(harmony, inside.Substring("--red-load-types=".Length).Split(','));
             HallHash.On = args.Any(a => a == "--red-load-hash");
-            WorkerImage.Configure(args);
+            WorkerImage.Configure(args); HallPictures.Log = args.Any(a => a == "--red-load-pictures");
             if (args.Any(a => a == "--red-load-api")) { try { LoadApi.Install(harmony); } catch (Exception ex) { Debug.LogWarning("[Load trace] api: " + ex.Message); } }
             if (args.Any(a => a == "--red-load-loop")) { try { LoadLoop.Install(); } catch (Exception ex) { Debug.LogWarning("[Load trace] loop: " + ex.Message); } }
             // (2.34.31) --red-load-vanilla: the reference. A stock single-player game is started from the main menu and
@@ -252,6 +255,30 @@ namespace StarlightCabaret
                 if (assembly == typeof(LoadTrace).Assembly || assembly == typeof(LevelGenerator).Assembly || n.StartsWith("Unity") || n.StartsWith("System") || n == "mscorlib" || n.StartsWith("Mono.")) continue;
                 try { PatchBehaviours(harmony, assembly, nameof(AfterStock), "others " + n); } catch (Exception) { }
             }
+        }
+        static void PatchInside(Harmony harmony, string[] names)
+        {
+            var prefix = new HarmonyMethod(typeof(LoadTrace).GetMethod(nameof(Before), BindingFlags.Static | BindingFlags.NonPublic));
+            var postfix = new HarmonyMethod(typeof(LoadTrace).GetMethod(nameof(AfterInside), BindingFlags.Static | BindingFlags.NonPublic));
+            const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            int patched = 0;
+            foreach (var type in AccessTools.GetTypesFromAssembly(typeof(LoadTrace).Assembly))
+            {
+                var top = type; while (top.DeclaringType != null) top = top.DeclaringType;
+                if (Array.IndexOf(names, top.Name) < 0 || type.ContainsGenericParameters) continue;
+                foreach (var m in type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)))
+                {
+                    if (m.IsAbstract || m.ContainsGenericParameters || m.GetMethodBody() == null || m.GetMethodBody().GetILAsByteArray().Length < 40) continue;
+                    try { harmony.Patch(m, prefix, postfix); patched++; } catch (Exception) { }
+                }
+            }
+            Debug.Log("[Load trace] inside: " + patched + " methods timed");
+        }
+        static void AfterInside(double __state, MethodBase __originalMethod)
+        {
+            if (__state < 0 || !running) return;
+            double ms = NowMs - __state;
+            if (ms >= 12) Note("inside " + __originalMethod.DeclaringType.Name + "." + __originalMethod.Name + " " + ms.ToString("F0") + " ms");
         }
         static void AfterStock(double __state, MethodBase __originalMethod)
         {

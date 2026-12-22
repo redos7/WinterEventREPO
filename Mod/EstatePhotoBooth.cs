@@ -9,7 +9,7 @@ namespace StarlightCabaret
 
         // The open front looks north beside the winter market. Measurements are
         // relative to the stone apron, as in Server/src/photobooth.rs.
-        void BuildPhotoBooth()
+        System.Collections.IEnumerator BuildPhotoBooth()
         {
             var stage=Room("Photo booth",PhotoBooth.Centre);
             void Solid(Vector3 centre,Vector3 size)
@@ -22,7 +22,9 @@ namespace StarlightCabaret
             Solid(V(2.04f,1.39f,.05f),V(.2f,2.78f,2.8f));
             Solid(V(0,2.97f,0),V(4.65f,.38f,3.26f));
 
+            yield return null;
             var iris=BoothLodge(stage);
+            yield return null;
             var studio=Child(stage,"Portrait set",O);
             var shell=new Shape();
             Chamfer(shell,Velvet,V(0,.038f,-.105f),V(3.85f,.02f,2.43f),.008f);
@@ -56,8 +58,10 @@ namespace StarlightCabaret
                     Illustration(card,1+(k+1)/2+sign,O,.852f);
                 }
             }
-            EnamelToy(studio,"Embroidered posing rug and photographs",O,shell);
-            BoothVillage(studio);
+            yield return null;
+            EnamelToy(studio,"Embroidered posing rug and photographs",O,shell); yield return null;
+            BoothSky(studio); yield return null;
+            BoothVillage(studio); yield return null;
             Booth=stage.gameObject.AddComponent<PhotoBooth>();
             Booth.Bind(BoothLights(stage,iris),EventFoley.Effect("tick",owned),EventFoley.Effect("clack",owned),
                 studio.GetComponentsInChildren<MeshRenderer>());

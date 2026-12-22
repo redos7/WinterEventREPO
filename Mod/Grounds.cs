@@ -248,7 +248,7 @@ namespace StarlightCabaret
         internal static void PrepareAhead()
         {
             if (terrainAhead != null) return;
-            terrainAhead = System.Threading.Tasks.Task.Run(() =>
+            terrainAhead = HallWork.Run(HallWork.Early, () =>
             {
                 var terrain = ReadJson("GroundsTerrain.json"); var crawlway = ReadJson("GroundsCrawlway.json");
                 var parts = new Dictionary<JToken, TerrainPart>();
@@ -614,7 +614,7 @@ namespace StarlightCabaret
             // (2.34.32: made ready on a worker from the click, WorkerTexture; the same here without it)
             if (!WorkerTexture.Load(map, source, image, "grounds", true))
             {
-                if (!ImageConversion.LoadImage(map, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid colour map in " + file);
+                if (!HallPictures.Load(map, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid colour map in " + file);
                 if (file == "MarketStall") { map.Compress(true); map.Apply(true, true); }
                 else { if (map.width >= 2048) map.Compress(true); map.Apply(false, true); }
             }
