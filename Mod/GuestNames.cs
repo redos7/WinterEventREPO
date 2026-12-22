@@ -208,7 +208,7 @@ namespace StarlightCabaret
                     }
                     int small = Places.MiniatureLook(camera.transform, out var at);
                     if (small > 0 && NativeCabaretClient.PlayerRow(small) is JObject who)
-                        Show(camera, small, (string)who["name"], PlayerList.Role(who), at, at);
+                        Show(camera, small, (string)who["name"], PlayerList.Role(who), at, at, null, true);
                 }
             }
             else if (camera && CabaretNetwork.Online && CabaretNetwork.Room != null)
@@ -248,13 +248,14 @@ namespace StarlightCabaret
             return top;
         }
 
-        void Show(Camera camera, int actor, string name, string role, Vector3 head, Vector3 pivot, NativeGuestView guest = null)
+        void Show(Camera camera, int actor, string name, string role, Vector3 head, Vector3 pivot, NativeGuestView guest = null, bool model = false)
         {
             var eye = camera.WorldToViewportPoint(head);
             if (eye.z <= camera.nearClipPlane || eye.z > camera.farClipPlane ||
                 eye.x < 0 || eye.x > 1 || eye.y < 0 || eye.y > 1) return;
             // Venue walls block a label, but other guests and hand-held props do not.
-            if (Physics.Linecast(camera.transform.position, head, 1 << gameObject.layer, QueryTriggerInteraction.Ignore)) return;
+            // (The small world hangs beyond a railing, whose body is taller than it looks.)
+            if (!model && Physics.Linecast(camera.transform.position, head, 1 << gameObject.layer, QueryTriggerInteraction.Ignore)) return;
             float metres = Vector3.Distance(camera.transform.position, head);
             float alpha = AlphaAt(metres);
             if (alpha <= .01f) return;
