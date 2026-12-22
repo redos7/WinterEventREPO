@@ -37,9 +37,10 @@ assert sorted(capacity)==[2]*6+[3]*6,capacity
 server=json.loads((root/'Server/data/cabaret.json').read_text())
 beyond=json.loads((root/'Mod/Venue/extras.json').read_text())
 client=[c for c in extra['colliders'] if c['name'] not in beyond['replaced']]
+client=[c for c in client if not any((c['name'],c['center'])==(g['name'],g['center']) for g in beyond['gone'])]
 for box in beyond['colliders']:
     if box.get('resize'):
-        index,=[i for i,item in enumerate(client) if item['name']==box['name']]
+        index,=[i for i,item in enumerate(client) if item['name']==box['name'] and item['center']==box['center']]
         client[index]=dict(client[index],size=box['size'])
     elif not box.get('unless'):
         client.append(box)
@@ -167,9 +168,10 @@ for x,y in [(0,2.8),(0,4.95),(-5,-10.75),(5,-10.75),(-9,-14),(0,-14),(9,-14),
     reach(x,y)
 for x,y in [(-9,-27.5),(9,-27.5),(-5,-31.5),(5,-31.5),(0,-35.49),(0,-36.8)]:reach(x,y)
 for x,_,y in extra['railStations']:reach(x,y,1.5)
-for x,z in [(-2.2,4.85),(-4.26,4.22),(4.26,4.22),(-23.3,-10.46),(25.98,-19.32),(25.98,-44.92)]:
+for x,z in [(-2.2,4.85),(-4.26,4.22),(4.26,4.22),(-23.3,-10.46),(25.98,-19.32)]:
     assert not walk(x,z), ('missing solid',x,z)
-for x,z in [(-2.2,5.85),(-22.6,-11.34),(25.98,-17.1),(25.98,-42.7)]:
+for x,z in [(-2.2,5.85),(-22.6,-11.34),(25.98,-17.1),(25.98,-42.7),
+            (25.98,-44.92),(25.98,-40.48),(26.42,-42.7)]:   # the last three: where Frost Halt's canopy and call post stood
     reach(x,z)
 x,_,y=extra['exit'];reach(x,y,1.15)
 for x,_,y in extra['festivalStations']:reach(x,y,1.44)

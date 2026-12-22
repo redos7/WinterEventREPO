@@ -297,7 +297,7 @@ mod motion_regression {
     }
     #[test]
     fn one_standing_in_the_moving_carriage_stays_where_they_stand() {
-        // From the platform away, along the curves and to the stop south, nobody touching a key: carried as the floor
+        // From the platform away, along the curves and braked to a stop, nobody touching a key: carried as the floor
         // goes (the stock PlatformCarryIdle). Before 2.25 the friction of the Idle material alone carried them, and
         // it slipped.
         let (mut r, mut seq) = in_carriage(0.4);
@@ -307,7 +307,10 @@ mod motion_regression {
             worst = worst.max(flat(seen - start).length());
         }
         let mut stopped = false;
-        for _ in 0..crate::ticks(30.) {
+        for t in 0..crate::ticks(30.) {
+            if t == crate::ticks(12.) {
+                r.activities.direction = 0;
+            }
             go(&mut r, &mut seq, &still(1));
             worst = worst.max(flat(in_coach(&r, 1) - start).length());
             if r.activities.speed == 0. {
@@ -664,7 +667,11 @@ mod motion_regression {
     fn one_steps_off_the_carriage_at_a_stop_and_stands_on_the_ground() {
         let (mut r, mut seq) = in_carriage(0.);
         to_cruise(&mut r, &mut seq);
+        // Braked by hand beside the walk south of the yard: one can get off anywhere and is on open ground.
         for _ in 0..crate::ticks(30.) {
+            if r.activities.progress > 21. {
+                r.activities.direction = 0;
+            }
             go(&mut r, &mut seq, &still(1));
             if r.activities.speed == 0. {
                 break;
@@ -796,7 +803,7 @@ mod motion_regression {
     fn getting_off_a_full_carriage_lands_each_rider_on_the_path() {
         let mut r = room_at(&[[-40., 0.24, -48.], [-38., 0.24, -48.], [-36., 0.24, -48.], [-34., 0.24, -48.]]);
         let origin = Vector::from_array(r.map.origin);
-        // Both platforms, the tight inside bend, the elevated road and a trailing quest carriage.
+        // The platform, the walk by the rails, the tight inside bend, the elevated road and a trailing quest carriage.
         for (progress, coach) in [(0., 0), (Track::new(&r.map).south, 0), (34.3, 0), (119., 0), (202., 4)] {
             r.activities.progress = progress;
             r.kinematic_targets(true);
@@ -858,12 +865,16 @@ mod motion_regression {
             go(&mut r, &mut seq, &still(2));
             assert!((at(&r, 1) - origin).distance(r.activities.rider(&r.map, 0).0) < 1e-3, "riding on the berth");
             fastest = fastest.max(r.activities.speed);
-            if r.activities.direction == -2 && r.activities.speed == 0. && r.activities.progress > 1. {
+            // Braked on the way, beside the walk south of the yard.
+            if r.activities.progress > 20. {
+                r.activities.direction = 0;
+            }
+            if r.activities.speed == 0. && r.activities.progress > 1. {
                 break;
             }
         }
-        assert!(fastest > 4. && r.activities.speed == 0., "the express went and stopped south: {fastest:.2}");
-        // Off at the south platform: on its floor and still (measured: 3 mm over it, 0.8 m/s at most while it settles).
+        assert!(fastest > 4. && r.activities.speed == 0., "the express went and was braked: {fastest:.2}");
+        // Off beside the line: on its floor and still (measured: 3 mm over it, 0.8 m/s at most while it settles).
         r.action(1, Action::Disembark).unwrap();
         let mut fastest = 0f32;
         for _ in 0..crate::ticks(1.5) {

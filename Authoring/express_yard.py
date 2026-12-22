@@ -52,6 +52,8 @@ def build_express(k,slab):
         dx=(x2-x1)/max(abs(x2-x1),abs(y2-y1));dy=(y2-y1)/max(abs(x2-x1),abs(y2-y1))
         for z in (.44,.94):k.beam(p,(x1+.048*dx,y1+.048*dy,z),(x2-.048*dx,y2-.048*dy,z),.046,'Bronze',6)
         k.solid('Express yard fence',((x1+x2)/2,(y1+y2)/2,.57),(abs(x2-x1)+.13,abs(y2-y1)+.13,1.14))
+    # (The second of these is no stop since 2.34.42. It stays in the GLB, whose hash is the map's identity: Mod/Trackside.cs
+    # and Server/export_map.py take it out.)
     for y,title in [(-17.1,'NOEL EXPRESS'),(-42.7,'FROST HALT')]:
         # Platform lamps frame the call pedestal; the roof stops short of the carriage.
         for dy in (-2.22,2.22):

@@ -96,7 +96,8 @@ def verify_train():
     for name, value in [('HALF_BASE', axle), ('CAR_SPACING', dimension('ExcursionTrain', 'CarSpacing'))]:
         server = re.search(r'\b' + name + r'\s*:\s*f32\s*=\s*([\d.]+)', rust)
         assert server and float(server[1]) == value, ('client/server mismatch', name)
-    for stop, name in zip(STOPS, ('NOEL EXPRESS', 'FROST HALT')):
+    # One stop since 2.34.42: STOPS[1] only marks where the bend begins. The GLB still has the old halt's post.
+    for stop, name in ((STOPS[0], 'NOEL EXPRESS'),):
         s = along[stop] - lead
         mid, right = frame(s, axle)
         button = unity(nodes['Express platform button ' + name]['translation'])
@@ -105,7 +106,9 @@ def verify_train():
         bases = [Vector(b['center']) + Vector((0, b['size'][1]/2, 0))
                  for b in world['colliders'] if b['name'] == 'Call pedestal']
         assert any(dist(button, base) < .001 for base in bases), name
-    print(f'{len(path)} points, {along[-1]:.3f} m. Both boarding platforms and call buttons aligned.')
+    assert sum(b['name'] == 'Call pedestal' for b in world['colliders']) == 1, 'the old halt still has its post'
+    assert not any(b['name'].startswith('Fixture') and 'canopy' in b['name'] and b['center'][2] < -36 for b in world['colliders']), 'the old halt still has its canopy'
+    print(f'{len(path)} points, {along[-1]:.3f} m. The boarding platform and its call button aligned.')
 
     def vertices(node):
         parts = doc['meshes'][node['mesh']]['primitives']

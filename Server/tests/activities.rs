@@ -325,10 +325,10 @@ fn train_coach_canopies_clear_one_another_for_a_full_lap() {
     }
 }
 #[test]
-fn express_holds_the_bend_limit_until_the_last_coach_clears_frost() {
+fn express_holds_the_bend_limit_until_the_last_coach_is_round_it() {
     let m = map();
     let t = Track::new(&m);
-    let mut a = Activities { direction: 1, progress: t.south, ..Default::default() };
+    let mut a = Activities { direction: -2, ..Default::default() };
     let mut cleared = [false; TRAIN_CARS + 1];
     let (mut cruised, mut returned) = (false, false);
     for tick in 1..red_native_world::ticks(100.) {
@@ -368,8 +368,8 @@ fn express_reverser_is_operable_from_beside_the_handle() {
 fn train_stops_at_the_station_it_is_sent_to() {
     let m = map();
     let t = Track::new(&m);
-    // Sent home or south from anywhere on the line: it arrives once and stays.
-    for (direction, from, target) in [(1i8, 100f32, 0f32), (1, 250., 0.), (-1, 0., t.south), (-1, 200., t.south)] {
+    // Sent off from anywhere on the line, by any order a client ever had (or a save holds): it comes home once and stays.
+    for (direction, from, target) in [(1i8, 100f32, 0f32), (1, 250., 0.), (-2, 200., 0.), (-1, 100., 0.), (-1, t.south, 0.), (-2, t.south, 0.)] {
         let mut a = Activities { direction, progress: from, ..Default::default() };
         let mut travelled = 0.;
         for tick in 1..red_native_world::ticks(200.) {
@@ -379,18 +379,31 @@ fn train_stops_at_the_station_it_is_sent_to() {
         assert!(a.speed == 0. && t.delta(a.progress, target).abs() < 0.06, "direction {direction} from {from}: at {} moving {}", a.progress, a.speed);
         assert!((travelled - t.ahead(from, target)).abs() < 0.2, "no extra lap: {travelled} for {}", t.ahead(from, target));
     }
-    // The round trip: south, a short stop, home, and then it waits there.
-    let mut a = Activities { direction: -2, ..Default::default() };
-    let (mut waited, mut left_south) = (0, false);
-    for tick in 1..red_native_world::ticks(200.) {
-        a.step(&m, tick);
-        if a.speed == 0. && t.delta(a.progress, t.south).abs() < 0.06 {
-            waited += 1;
+    // The round: a whole lap from the platform without a stop, and then it waits there. The old order for the halt is the same.
+    for order in [-2, -1] {
+        let mut a = Activities::default();
+        let handle = (t.at(0.) + t.frame(0.) * Vector::new(-1.85, 0.86, 2.54)).to_array();
+        edit(&mut a, &m, 2, handle, 1, "loop.direction", json!(order)).unwrap();
+        let (mut travelled, mut slowest, mut told) = (0., f32::MAX, 0.);
+        for tick in 1..red_native_world::ticks(200.) {
+            a.step(&m, tick);
+            travelled += a.speed / red_native_world::TICK_HZ as f32;
+            if (15.0..t.length - 15.).contains(&travelled) {
+                slowest = slowest.min(a.speed);
+            }
+            if a.direction < 0 {
+                told = a.progress;
+            }
         }
-        left_south |= waited > 0 && a.speed > 1.;
+        assert!((travelled - t.length).abs() < 0.2, "one lap: {travelled} of {}", t.length);
+        assert!(slowest > 2.6, "no stop, only the bends: {slowest}");
+        assert!(told < 2.2, "older clients are told the way home before they would brake for the halt: {told}");
+        assert!(a.direction == 1 && a.speed == 0. && t.delta(a.progress, 0.).abs() < 0.06, "home again: {} {}", a.progress, a.speed);
     }
-    assert!((red_native_world::ticks(115. / 30.)..=red_native_world::ticks(130. / 30.)).contains(&waited), "four seconds at the south platform: {waited} ticks");
-    assert!(left_south && a.direction == 1 && a.speed == 0. && t.delta(a.progress, 0.).abs() < 0.06, "home again: {} {}", a.progress, a.speed);
+    // Nobody can call it from where the halt was.
+    let mut a = Activities::default();
+    let halt = (t.at(Activities::car_at(t.south, 0)) + Vector::new(-3.23, 1.14, 0.)).to_array();
+    assert_eq!(edit(&mut a, &m, 2, halt, 1, "loop.direction", json!(-2)).unwrap_err(), "out_of_reach");
 }
 #[test]
 fn invalid_saved_state_and_metadata_fail_closed() {

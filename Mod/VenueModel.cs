@@ -17,7 +17,7 @@ namespace StarlightCabaret
         public Transform[] Seats = new Transform[30];
         public const int Chairs = 30;
         // The map's lamps that stand out on the snow, lit at NightLevels.LampsOutdoors (the rest at NightLevels.Lamps).
-        static readonly string[] OutdoorLamps = {"Garden lantern","Frostline marker","FROST HALT lantern","NOEL EXPRESS lantern","Snow shed oil lamp"};
+        static readonly string[] OutdoorLamps = {"Garden lantern","Frostline marker","NOEL EXPRESS lantern","Snow shed oil lamp"};
         public readonly Dictionary<Collider,int> SeatHits = new Dictionary<Collider,int>();
         // A bench is one thing to look at and two places to sit: the one nearer to where one looks is offered.
         public readonly Dictionary<Collider,int[]> SeatSets = new Dictionary<Collider,int[]>();
@@ -495,6 +495,7 @@ namespace StarlightCabaret
             {
                 yield return null;
                 if(replaced.Contains((string)g["name"])) continue;
+                if(beyond["gone"] is JArray gone&&gone.Any(t=>(string)t["name"]==(string)g["name"]&&(V(t["center"])-V(g["center"])).sqrMagnitude<.0001f)) continue;
                 var o=Child((string)g["name"]+" collision");o.transform.localPosition=V(g["center"]);
                 o.transform.localRotation=Quaternion.Euler(0,(float)g["yaw"],0);var collider=o.AddComponent<BoxCollider>();collider.size=V(g["size"]);
                 string label=(string)g["name"];

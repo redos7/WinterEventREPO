@@ -8,6 +8,7 @@ namespace StarlightCabaret
         readonly Vector3[] points;
         readonly float[] distance;
         public float Length=>distance[points.Length];
+        /// Where the sharp bend after the straight begins (the train slows from here; there was a halt at it until 2.34.42).
         public readonly float South;
         public ScenicTrack(Vector3[] knots,int south)
         {

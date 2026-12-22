@@ -186,14 +186,14 @@ public sealed class TrainCheck : BaseUnityPlugin
     {
         Time.fixedDeltaTime=1f/hz;
         var engine=(Rigidbody)Read(train,"body");
-        float south=(float)Read(track,"South");
         float length=Bind<Func<float>>(track,"get_Length")();
-        float travel=0,frost=0,home=0,cruise=0,peak=0;
+        float travel=0,bend=0,home=0,cruise=0,peak=0,slowest=99;
         var speed=Bind<Func<float>>(train,"get_Speed");
-        foreach(int order in new[]{-1,1})
+        // One order, one whole lap: there is no stop but the platform it leaves.
+        foreach(int order in new[]{-2})
         {
             Write(train,"soloDirection",order);
-            float target=order<0?south:0;
+            float target=0;
             int settled=0;
             for(int i=0;i<100*hz && settled<hz;i++)
             {
@@ -203,17 +203,19 @@ public sealed class TrainCheck : BaseUnityPlugin
                 travel+=delta(before,progress());
                 float s=progress(),pace=speed();
                 peak=Mathf.Max(peak,pace);
-                if(s>30 && s<37)frost=Mathf.Max(frost,pace);
+                if(s>30 && s<37)bend=Mathf.Max(bend,pace);
+                if(s>15 && s<length-15)slowest=Mathf.Min(slowest,pace);
                 if(s>260 && s<271)home=Mathf.Max(home,pace);
                 if(s>80 && s<100)cruise=Mathf.Max(cruise,pace);
-                settled=Mathf.Abs(delta(progress(),target))<.055f && engine.linearVelocity.magnitude<.01f?settled+1:0;
+                settled=travel>length/2 && Mathf.Abs(delta(progress(),target))<.055f && engine.linearVelocity.magnitude<.01f?settled+1:0;
             }
-            Require(settled==hz && Mathf.Abs(travel-(order<0?south:length))<.15f,$"{hz} Hz missed stop {target} after {travel} m");
+            Require(settled==hz && Mathf.Abs(travel-length)<.15f,$"{hz} Hz missed stop {target} after {travel} m");
             results.Add($"{hz} Hz stop {target:F2} m, error {Mathf.Abs(delta(progress(),target)):F3} m, trip {travel:F2} m");
         }
-        results.Add($"{hz} Hz peak speeds in m/s, Frost {frost:F2}, open line {cruise:F2}, home bend {home:F2}, whole lap {peak:F2}");
+        results.Add($"{hz} Hz peak speeds in m/s, south bend {bend:F2}, open line {cruise:F2}, home bend {home:F2}, whole lap {peak:F2}");
         Require(peak<4.7f,"unexpected surge during lap");
-        Require(Mathf.Abs(frost-2.65f)<.06f && Mathf.Abs(home-3.1f)<.06f && Mathf.Abs(cruise-4.6f)<.06f,"unexpected line speeds");
+        Require(slowest>2.5f,"the train stopped or crept on the open line");
+        Require(Mathf.Abs(bend-2.65f)<.06f && Mathf.Abs(home-3.1f)<.06f && Mathf.Abs(cruise-4.6f)<.06f,"unexpected line speeds");
     }
 
     // Synthetic room state only. No transport or service connection is started.
@@ -367,10 +369,10 @@ public sealed class TrainCheck : BaseUnityPlugin
             finally { reset.Invoke(null,null); }
 
             // Half a second of constant-speed projection would put this train
-            // beyond Frost Halt. Follow the braking curve into the platform.
+            // beyond the old halt of a server from before 2.34.42 (this room announces no "train_round"). Follow its curve.
             var approach=new object[]{25.50f,.57f,.50f,-2,5.30f};
             float stop=(float)Call(train,"ProjectMotion",approach);
-            Require(stop>=25.54f&&stop<=25.60f&&(float)approach[1]<.001f,"late sample overshot Frost Halt");
+            Require(stop>=25.54f&&stop<=25.60f&&(float)approach[1]<.001f,"late sample overshot the old halt");
             var stopped=new object[]{stop,0f,.50f,1,5.30f};
             Require((float)Call(train,"ProjectMotion",stopped)==stop,"old stationary packet started moving");
             results.Add("Delayed approach stops at "+stop.ToString("F3")+" m and waits for motion before departing");

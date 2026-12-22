@@ -62,8 +62,6 @@
 >  to try again
 = НОЭЛЬ-ЭКСПРЕСС
 > NOËL EXPRESS
-= МОРОЗНЫЙ ПОЛУСТАНОК
-> FROST HALT
 = КАССА
 > TICKETS
 = ЗИМНЕЕ СТЕКЛО

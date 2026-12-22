@@ -928,7 +928,7 @@ namespace StarlightCabaret
             var list = new List<GameObject>();
             var samples = new (Treatment t, string text, float w, float h, bool outdoors)[]
             {
-                (Treatment.Enamel, L.T("НОЭЛЬ-ЭКСПРЕСС"), 3.2f, .5f, true), (Treatment.Carved, L.T("МОРОЗНЫЙ ПОЛУСТАНОК"), 3.6f, .55f, true), (Treatment.Painted, L.T("КАССА"), 2.0f, .6f, true),
+                (Treatment.Enamel, L.T("НОЭЛЬ-ЭКСПРЕСС"), 3.2f, .5f, true), (Treatment.Carved, L.T("ЗИМНЕЕ СТЕКЛО"), 3.6f, .55f, true), (Treatment.Painted, L.T("КАССА"), 2.0f, .6f, true),
                 (Treatment.Gilt, L.T("ЗИМНЕЕ СТЕКЛО"), 3.4f, .7f, true), (Treatment.Frost, L.T("ЛЕДНИК"), 2.2f, .65f, true), (Treatment.Marquee, L.T("ЗВЁЗДНОЕ КАБАРЕ"), 2.6f, .95f, false),
                 (Treatment.Chalk, L.T("<b>Мастерская Деда Мороза</b>\n<size=70%>свободно</size>"), 2.0f, 1.05f, false), (Treatment.Gingerbread, L.T("ЗИМНЯЯ ЛАВКА"), 2.0f, .55f, false),
             };

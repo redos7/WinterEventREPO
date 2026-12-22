@@ -161,8 +161,8 @@ impl Activities {
     }
 }
 /// The train's own timetable (2.18.3). Standing idle (braked, or arrived where it was sent) it sets
-/// off by itself on the Frost Line round: to the Frost Halt, a stop there, and on round to the
-/// cabaret, a whole lap from the cabaret's platform. It goes every `RED_TRAIN_EVERY` seconds of
+/// off by itself on the Frost Line round: a whole lap from the cabaret's platform back to it, the
+/// only stop there is (until 2.34.42 there was a halt 25 m down the line). It goes every `RED_TRAIN_EVERY` seconds of
 /// standing (600 unless set; 0 switches the timetable off) and is told `NOTICE_TICKS` before.
 pub const NOTICE_TICKS: u64 = crate::ticks(30.);
 /// A boarding settles in this long (the client puts the body into the berth a moment after the seat).
@@ -170,6 +170,10 @@ pub const BOARDING_SETTLE: u64 = crate::ticks(3.);
 /// How long past its time a departure waits for somebody still getting in; then it goes (a body
 /// left on the line is shoved aside by the train, as ever).
 pub const BOARDING_WAIT: u64 = crate::ticks(30.);
+/// The order for a round (clients send it, and so does the timetable). 0 is the brake, 1 the way home.
+pub const ROUND: i8 = -2;
+/// How far from its place at the platform, in metres, the train is on its way.
+const CLEAR_OF_PLATFORM: f32 = 2.;
 pub fn timetable_every() -> u64 {
     static EVERY: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
     *EVERY.get_or_init(|| {
@@ -186,7 +190,7 @@ pub fn timetable_every() -> u64 {
 /// seats the teams that wait their turn.
 pub const TRAIN_CARS: usize = 5;
 pub const BERTH_COUNT: usize = TRAIN_CARS * 4;
-/// Leave room for a player between the inside deck corners, even on the Frost Halt bend.
+/// Leave room for a player between the inside deck corners, even on the sharp bend south of the yard.
 pub const CAR_SPACING: f32 = 5.65;
 pub(crate) const BERTHS: [[f32; 3]; 4] = [
     [-0.48, 1.25, -1.03],
@@ -873,11 +877,12 @@ impl Activities {
                 let handle = track.at(self.progress) + track.frame(self.progress) * Vector::new(-0.82, 1.29, 2.54);
                 let platform = |s| track.at(Self::car_at(s, 0)) + Vector::new(-3.23, 1.14, 0.);
                 // Allow for the client's feet vs the server's capsule centre and motion in transit.
-                if pos.distance(handle) > 2.3 && pos.distance(platform(0.)) > 3. && pos.distance(platform(track.south)) > 3. {
+                if pos.distance(handle) > 2.3 && pos.distance(platform(0.)) > 3. {
                     return Err("out_of_reach".into());
                 }
             }
-            self.direction = direction as i8;
+            // Older clients still have an order for the old halt (-1): it is the round, like -2.
+            self.direction = if direction < 0 { ROUND } else { direction as i8 };
             self.dwell_ticks = 0;
             return Ok(());
         }
@@ -896,22 +901,18 @@ impl Activities {
         self.encore_step(Self::clock(tick));
         self.route.step(self.speed);
         let track = Track::new(map);
-        let target = if self.direction < 0 { track.south } else { 0. };
-        let left = track.ahead(self.progress, target);
-        let left = if track.delta(self.progress, target).abs() < 0.055 {
-            0.
-        } else {
-            left
-        };
-        if self.direction == -2 && left == 0. && self.speed < 0.05 {
-            self.dwell_ticks += 1;
-            if self.dwell_ticks as u64 >= crate::ticks(4.) {
-                self.direction = 1;
-                self.dwell_ticks = 0;
-            }
-        } else {
-            self.dwell_ticks = 0;
+        // Once clear of the platform a round is simply the way home. Told so at once, no client foresees a stop at the old
+        // halt: one from before 2.34.42 brakes there for an order below zero, and only for that. (A train an older save left
+        // on its way to the halt, or standing at it with the order still in force, goes home by the same rule.)
+        if self.direction < 0 && track.delta(0., self.progress).abs() > CLEAR_OF_PLATFORM {
+            self.direction = 1;
         }
+        self.dwell_ticks = 0;
+        let left = if track.delta(self.progress, 0.).abs() < 0.055 {
+            if self.direction < 0 { track.length } else { 0. }
+        } else {
+            track.ahead(self.progress, 0.)
+        };
         let desired = if self.direction == 0 {
             0.
         } else {
@@ -924,18 +925,15 @@ impl Activities {
         self.speed = (self.speed + change).max(0.);
         self.progress = (self.progress + self.speed / crate::TICK_HZ as f32).rem_euclid(track.length);
     }
-    /// Standing with nowhere to go: braked, or arrived where it was sent. Not the stop at the Frost
-    /// Halt on the round, nor a train just ordered off (it goes on by itself).
+    /// Standing with nowhere to go: braked, or home. Not a train just ordered off (it goes on by itself).
     pub fn idle(&self, map: &Map) -> bool {
         if self.speed >= 0.05 {
             return false;
         }
         let track = Track::new(map);
-        let arrived = |target: f32| track.delta(self.progress, target).abs() < 0.055;
         match self.direction {
             0 => true,
-            1 => arrived(0.),
-            -1 => arrived(track.south),
+            1 => track.delta(self.progress, 0.).abs() < 0.055,
             _ => false,
         }
     }
@@ -956,7 +954,7 @@ impl Activities {
         if tick < self.depart_at || (boarding && tick < self.depart_at + BOARDING_WAIT) {
             return false;
         }
-        self.direction = -2;
+        self.direction = ROUND;
         self.dwell_ticks = 0;
         self.depart_at = 0;
         true
@@ -1010,6 +1008,7 @@ pub struct Track<'a> {
     pub map: &'a Map,
     pub distances: Vec<f32>,
     pub length: f32,
+    /// Where the straight ends and the sharp bend begins.
     pub south: f32,
 }
 impl<'a> Track<'a> {
@@ -1046,7 +1045,7 @@ impl<'a> Track<'a> {
     pub fn ahead(&self, s: f32, t: f32) -> f32 {
         (t - s).rem_euclid(self.length)
     }
-    /// Frost Halt's tight turn and the reverse curves on the way into Cabaret.
+    /// The tight turn south of the yard (it begins at `south`) and the reverse curves on the way into Cabaret.
     /// Match TrainMotion.TargetSpeed. Hold the first limit until the last coach
     /// clears the bend, and use the station approach deceleration for both.
     fn target_speed(&self, s: f32, to_stop: f32) -> f32 {
