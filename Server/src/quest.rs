@@ -3285,15 +3285,17 @@ include!("quest_photo.rs");
 include!("quest_safe.rs");
 include!("quest_snowman.rs");
 include!("quest_curling.rs");
-/// 2.25: the new rooms set their own time at each level (their levels change what is asked, not only the clock).
+/// The new rooms set their own time at each level (their levels change what is asked, not only the clock). Easy asks the
+/// least and still gets the most time, then normal, then hard, as in the older rooms (until 2.34 it was the other way
+/// round, and real teams ran out on easy). Hard is what a team that knows the room needs and about a third over.
 fn new_room_limit(puzzle: &PuzzleDef, level: Difficulty, authored: u32) -> Option<u32> {
-    match puzzle {
-        // Easy: three modules; normal and hard: four (hard with a turn at the safe for each, the creeping wheel and dearer slips).
-        // Four stones take about as long at every level (easy asks fewer points, normal has a guard); hard has two ends.
-        PuzzleDef::Curling { .. } => Some(match level { Difficulty::Easy | Difficulty::Normal => authored, Difficulty::Hard => authored * 2 - 20 }),
-        PuzzleDef::Safe { .. } | PuzzleDef::Snowman { .. } => Some(match level { Difficulty::Easy => authored * 2 / 3, Difficulty::Normal => authored, Difficulty::Hard => authored + 30 }),
-        _ => None,
-    }
+    let (easy, hard) = match puzzle {
+        PuzzleDef::Safe { .. } => (270, 220),
+        PuzzleDef::Snowman { .. } => (190, 155),
+        PuzzleDef::Curling { .. } => (320, 280),
+        _ => return None,
+    };
+    Some(match level { Difficulty::Easy => easy, Difficulty::Normal => authored, Difficulty::Hard => hard })
 }
 include!("quest_score.rs");
 include!("quest_mailrush.rs");

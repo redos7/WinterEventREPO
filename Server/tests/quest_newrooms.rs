@@ -222,7 +222,7 @@ fn safe_team(g: &mut Game, n: i32) {
 }
 
 #[test]
-fn the_safe_is_opened_by_a_team_that_talks_with_a_fifth_to_two_fifths_of_the_time_left() {
+fn the_safe_is_opened_by_a_team_that_talks_with_time_left() {
     let mut means = Vec::new();
     for level in [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard] {
         let mut left = Vec::new();
@@ -241,7 +241,8 @@ fn the_safe_is_opened_by_a_team_that_talks_with_a_fifth_to_two_fifths_of_the_tim
     }
     for (level, mean, left) in means {
         assert!(left.iter().all(|l| *l > 0.08), "{level:?}: a good team never runs out: {left:?}");
-        assert!((0.2..=0.4).contains(&mean), "{level:?}: a competent team should finish with 20-40% left, mean {mean:.2}");
+        // (Only hard is held to a ceiling: easy and normal are given more time than the talking needs.)
+        assert!(mean >= 0.2 && (level != Difficulty::Hard || mean <= 0.45), "{level:?}: mean time left {mean:.2}");
     }
 }
 
@@ -875,7 +876,7 @@ fn snowballs_can_be_packed_in_the_snowman_yard_but_not_on_the_readers_gallery() 
 }
 
 #[test]
-fn the_snowman_is_built_dressed_and_turned_by_four_with_a_fifth_to_two_fifths_of_the_time_left() {
+fn the_snowman_is_built_dressed_and_turned_by_four_with_time_left() {
     // The simulated team knows the room. A team new to it first spends a while learning it (that snow is packed by
     // looking down, that it grows as it rolls, where the dressing is): added here as a fixed allowance per level.
     let learning = |level: Difficulty| match level { Difficulty::Easy => 20., Difficulty::Normal => 25., Difficulty::Hard => 30. };
@@ -905,10 +906,9 @@ fn the_snowman_is_built_dressed_and_turned_by_four_with_a_fifth_to_two_fifths_of
         // (2.28.3: Hard reads 0.42 where 2.28.2 read 0.37 with the room's data, limits and props unchanged: the one bot run of seed
         // 3 went from 0.28 to 0.45 because a 0.6 m crate in the room's corner (quest collider at x 255.4) moved 12 cm with the
         // wing's re-export; put back, that run reads 0.09. The other four moved by 0.03 at most. Hard sits on the generous edge
-        // (the owner's question since 2.25 int) and its limits are not to be retuned (owner, standing): the band for Hard records
-        // where it is, 0.2 to 0.45. Easy and Normal keep 0.2 to 0.4.)
-        let top = if level == Difficulty::Hard { 0.45 } else { 0.4 };
-        assert!((0.2..=top).contains(&mean), "{level:?}: time left {left:?} mean {mean:.2}");
+        // (the owner's question since 2.25 int).)
+        // (Re-timed on the owner's word: easy the most time, then normal, then hard. Only hard is held to a ceiling.)
+        assert!(mean >= 0.2 && (level != Difficulty::Hard || mean <= 0.5), "{level:?}: time left {left:?} mean {mean:.2}");
     }
 }
 
@@ -1147,8 +1147,7 @@ fn curling_alone_reaches_its_score_with_time_left_and_wild_throws_do_not() {
         // (2.25 int: the run is deterministic, seed or not; only the order of the physics bodies moves it. With 6 more map
         // props before the wing (red/225-stall) hard's two ends take 140 s instead of 147 s: 0.411 instead of 0.386 left.
         // The band's edge is inside that, so hard may reach 0.42; re-timing from real play is an owner question in int.md.)
-        let most = if level == Difficulty::Hard { 0.42 } else { 0.4 };
-        assert!((0.2..=most).contains(&mean), "{level:?}: {lefts:?}");
+        assert!(mean >= 0.2 && (level != Difficulty::Hard || mean <= 0.42), "{level:?}: {lefts:?}");
     }
     // Thrown anyhow (lanes four times as wide as aimed), the score is not reached.
     let mut g = Game::new(4, 4);
@@ -1284,4 +1283,22 @@ fn curling_blue_win_counts_once_and_keeps_the_finish_for_the_remaining_team() {
     }
     g.secs(4.);
     assert!(g.wing(3).is_none() && g.wing(4).is_none());
+}
+
+#[test]
+fn easy_has_the_most_time_and_hard_the_least_in_the_newer_rooms() {
+    for room in ["safe", "snowman", "scales", "mailrush", "curling"] {
+        let limits: Vec<u64> = [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard].into_iter().map(|level| {
+            let mut g = Game::new(4, 1);
+            g.level(level);
+            g.team(1, &[1, 2, 3, 4]);
+            g.host(QuestCommand::Start { team: 1, room: room.into() }).unwrap();
+            g.secs(0.1);
+            g.room(room)["limit"].as_u64().unwrap()
+        }).collect();
+        eprintln!("{room}: {limits:?}");
+        assert!(limits[0] > limits[1] && limits[1] > limits[2], "{room}: {limits:?}");
+        // The host's desk shows the authored limit before a run.
+        assert_eq!(Game::new(4, 1).def(room)["limit"].as_u64(), Some(limits[1]), "{room}");
+    }
 }

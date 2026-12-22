@@ -501,13 +501,13 @@ mod replace_regression {
                 let (outcome, seconds, mistakes, limit) = play_mail(level, players, true);
                 let left = 1. - seconds as f32 / limit as f32;
                 eprintln!("mail rush {level:?} with {players}: {outcome:?} in {seconds} s of {limit} ({:.0}% left), {mistakes} mistakes", left * 100.);
-                bad.extend((outcome != Outcome::Solved || !(0.18..=0.42).contains(&left)).then(|| format!("{level:?} with {players}: {outcome:?}, {:.0}% left", left * 100.)));
+                bad.extend((outcome != Outcome::Solved || left < 0.18 || level == Difficulty::Hard && left > 0.42).then(|| format!("{level:?} with {players}: {outcome:?}, {:.0}% left", left * 100.)));
             }
             let (outcome, _, mistakes, _) = play_mail(level, 3, false);
             eprintln!("mail rush {level:?}, unread: {outcome:?}, {mistakes} mistakes");
             assert!(outcome != Outcome::Solved && mistakes >= 3, "{level:?}: throwing unread mail about solved it");
         }
-        assert!(bad.is_empty(), "a good team should finish with 20-40% left: {bad:?}");
+        assert!(bad.is_empty(), "a good team should finish with a fifth of the time left, and on hard with no more than two fifths: {bad:?}");
     }
 
     // ------------------------------------------------------------------------------------------- the living scales
@@ -761,13 +761,13 @@ mod replace_regression {
                 let (outcome, seconds, mistakes, limit) = play_scales(level, players, false);
                 let left = 1. - seconds as f32 / limit as f32;
                 eprintln!("scales {level:?} with {players}: {outcome:?} in {seconds} s of {limit} ({:.0}% left), {mistakes} mistakes", left * 100.);
-                bad.extend((outcome != Outcome::Solved || !(0.18..=0.42).contains(&left)).then(|| format!("{level:?} with {players}: {outcome:?}, {:.0}% left", left * 100.)));
+                bad.extend((outcome != Outcome::Solved || left < 0.18 || level == Difficulty::Hard && left > 0.42).then(|| format!("{level:?} with {players}: {outcome:?}, {:.0}% left", left * 100.)));
             }
             let (outcome, ..) = play_scales(level, 3, true);
             eprintln!("scales {level:?}, piled on: {outcome:?}");
             assert!(outcome != Outcome::Solved, "{level:?}: piling on solved it");
         }
-        assert!(bad.is_empty(), "a good team should finish with 20-40% left: {bad:?}");
+        assert!(bad.is_empty(), "a good team should finish with a fifth of the time left, and on hard with no more than two fifths: {bad:?}");
     }
 
     #[test]

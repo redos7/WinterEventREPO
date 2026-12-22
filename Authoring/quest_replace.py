@@ -159,7 +159,7 @@ for kind, shape, mass, count in MAIL:
                                friction=0.7, restitution=0.05))
         n += 1
 room('mailrush', 'Почтовая суматоха', c, [W, H, D], [X0 + 0.08, 2.6, c[2] + 3.0, 90],
-     [[181.5, 0.9, -3.4], [201.4, G_TOP + 0.9, -1.4], [DESK[0], 0.9, DESK[1] + 1.3], [194.0, 0.9, 2.0]], 180, 90,
+     [[181.5, 0.9, -3.4], [201.4, G_TOP + 0.9, -1.4], [DESK[0], 0.9, DESK[1] + 1.3], [194.0, 0.9, 2.0]], 220, 90,
      'Бирки видны только под лампой у ленты — читайте вслух. Ячейки районов на галерее, транзит и мешки — в вагон. '
      'Заказное сначала штампуют на столе (час — по вокзальным часам). Хрупкое не бросать.',
      dict(type='mailrush', chute=chute, belt=belt, lamp=lamp_zone, overflow=overflow, boxes=boxes, wagon=wagon, pad=pad,
@@ -216,7 +216,7 @@ for i, kg in enumerate(WEIGHTS):
     scale_props.append(prop('scale_weight', dict(type='box', size=[0.34, 0.3, 0.34]), round(0.5 + kg * 0.04, 2),
                             [c[0] - 5.0 + i * 2.0, 0.15, Z1 - 1.0], friction=0.8, restitution=0.02))
 room('scales', 'Живые весы', c, [W, H, D], [c[0] - 4.0, 4.2, Z1 - 0.08, 180],
-     [[c[0], G_TOP + 0.9, Z0 + 1.2], [c[0] - 3.0, 0.9, -31.6], [c[0] + 3.0, 0.9, -31.6], [c[0], 0.9, -31.2]], 160, 80,
+     [[c[0], G_TOP + 0.9, Z0 + 1.2], [c[0] - 3.0, 0.9, -31.6], [c[0] + 3.0, 0.9, -31.6], [c[0], 0.9, -31.2]], 270, 80,
      'Робот весит 60 кг. Встаньте на чаши сами и поставьте гири так, чтобы стрелка встала на отметку. '
      'Стрелку видно только с галереи: читающий говорит «легче», «тяжелее», «замри».',
      dict(type='scales', pans=pans, size=PAN, gallery=gallery_s, gauge=gauge, pivot=PIVOT, weights=WEIGHTS), scale_props)
