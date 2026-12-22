@@ -55,7 +55,7 @@ namespace StarlightCabaret
 
         // The sleigh's way: a closed spline through these points (x, z), sampled every 0.2 m: the field loop, over the line
         // eastward, the yard loop, back over the line.
-        // (2.34.44) Two drops, their loops wide enough for a horse and a sleigh behind it (2.6 m), the field one short of the
+        // (2.34.47) Two drops, their loops wide enough for a horse and a sleigh behind it (2.6 m), the field one short of the
         // mountain's foot (it ran 3 m into it, horse and all), the yard one clear of the lamp at (-10.77, -1.29).
         static readonly Vector2[] Way =
         {
@@ -261,7 +261,7 @@ namespace StarlightCabaret
         {
             // The train: which way it goes (from how its distance moves), when its nose reaches the road, whether it is on it.
             float s = sights.train.TravelDistance, v = sights.Speed;
-            // (2.34.44) One late word from the server sets the train back a hand's breadth for a frame; that turned its way about
+            // (2.34.47) One late word from the server sets the train back a hand's breadth for a frame; that turned its way about
             // here, and the gates went up again before an engine twenty metres off. It has turned when it has gone half a metre back.
             if (!float.IsNaN(lastS))
             {

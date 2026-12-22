@@ -8,7 +8,7 @@ namespace StarlightCabaret
 {
     internal sealed partial class EstateLife
     {
-        // (2.34.44, owner: «поправь мужика на повозке который переезжает дорогу») The sleigh of the level crossing, its horse and
+        // (2.34.47, owner: «поправь мужика на повозке который переезжает дорогу») The sleigh of the level crossing, its horse and
         // its coachman: one skinned mesh in the one inlay material, so one draw for all of it (it was some twenty, with the
         // coachman a villager stood upright on the seat). The horse and the sleigh are two bodies: each stands on the road where
         // it is, and the shafts and the reins, weighted to both, stretch between them. In the rig's rest pose z runs forward,

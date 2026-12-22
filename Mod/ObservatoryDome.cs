@@ -7,7 +7,7 @@ namespace StarlightCabaret
 {
     internal sealed partial class EstateLife
     {
-        // (2.34.44, owner: «в модели крыши видны щели») The observatory's roof is one closed glass dome. Its panes were left out of
+        // (2.34.47, owner: «в модели крыши видны щели») The observatory's roof is one closed glass dome. Its panes were left out of
         // the venue's mesh with all the estate's old flat glass, so over the telescope there were only ribs, and one looked out
         // between them. Every opening, the wall lights too, has a thin pane now, frosted at its edges and clear in the middle
         // (the meteors are watched through it), all of them one mesh and one unlit, two-sided material: one draw. Snow lies on
