@@ -270,8 +270,17 @@ class Download:
             # Picture and sound in one stream (VK): one download, read twice.
             self.files = [self.files[0], self.files[0]]
             pairs = pairs[:1]
+        # YouTube counts requests per address: the picture and the sound start from the answer facts() already has (the
+        # addresses in it live for hours). A download that fails drops it, so the next try asks afresh.
+        when, info = fetcher.infos.get(video.id, (0, None))
+        source = ['--', url]
+        if info and time.monotonic() - when < 3600:
+            f = self.files[0].with_name(self.files[0].name + '.info.json')
+            f.write_bytes(info)
+            source = ['--load-info-json', str(f)]
+        self.forget = lambda: fetcher.infos.pop(video.id, None)
         self.processes = [spawn([fetcher.a.yt_dlp, '--ignore-config'] + yt_dlp_args(fetcher.a, video.id) + ['--no-playlist', '--no-warnings', '--no-part', '--no-mtime', '--no-progress',
-                                 '--socket-timeout', '20', '--retries', '5', '--max-filesize', '3G', '-f', fmt, '-o', str(f), '--', url],
+                                 '--socket-timeout', '20', '--retries', '5', '--max-filesize', '3G', '-f', fmt, '-o', str(f)] + source,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
                           for fmt, f in pairs]
         if len(self.processes) == 1:
@@ -290,6 +299,7 @@ class Download:
             done.write_text('ok')
             self.complete = True
         else:
+            self.forget()
             self.failed = True
 
     def running(self, i):
@@ -625,6 +635,8 @@ class Fetcher:
             with self.lock:
                 self.resolving.discard(v.id)
 
+    infos = {}  # YouTube: id -> (when, yt-dlp's answer); its downloads use the answer instead of asking the site again
+
     def facts(self, vid):
         if self.a.local and (Path(self.a.local) / (vid + '.json')).is_file():
             # A test source: <local>/<id>.json (title, duration, fps), <id>.v and <id>.a.
@@ -645,7 +657,10 @@ class Fetcher:
                     raise Refused(reason, text[-300:])
             raise Refused('unavailable' if 'ERROR' in text else 'download_failed', text[-300:])
         info = json.loads(out)
-        return self.judge(vid, info)
+        facts = self.judge(vid, info)
+        if not is_vk(vid):
+            self.infos = {vid: (time.monotonic(), out), **{k: x for k, x in list(self.infos.items())[:7] if k != vid}}
+        return facts
 
     def judge(self, vid, info):
         """yt-dlp's facts of a video -> (title, duration, fps, (picture, sound)), or Refused."""
