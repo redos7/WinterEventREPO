@@ -53,7 +53,7 @@ def cap(tris,thick,seed,cell=.035,ymin=-1e9,verts=None,faces=None,step=.04):
 
 def cap_cells(top,X0,Z0,rx,rz,thick,seed,verts,faces,step=.04):
     """The cap over raster cells {(i,j): height} (cell centres X0+(i+.5)*rx, Z0+(j+.5)*rz). Every flat top (no step over
-    4 cm in it) is one pillow with a smooth outline (2.34.44: the outline was the raster's own, and its cells showed as
+    4 cm in it) is one pillow with a smooth outline (2.34.47: the outline was the raster's own, and its cells showed as
     saw teeth along every edge): the cells' edge is blurred, traced between them and evened, and the snow rolls over it in
     a rounded lip. Up-facing everywhere (snow_grounds.up keeps its winding)."""
     left=set(top);n0=len(faces);near=((1,0),(-1,0),(0,1),(0,-1));R=max(min(rx,rz)*1.5,min(.07,thick*1.3))
@@ -453,7 +453,7 @@ def build(layout,cab,estate=None):
             foot=min(v[1] for f in t for v in f);t=[f for f in t if min(v[1] for v in f)>foot+2.5]
         summary[p['model']]=summary.get(p['model'],0)+cap(t,THICK[p['model']]*p.get('scale',1),seed,{'Sled':.036,'Bench':.05,'LuggageCart':.045,'FirewoodStack':.05}.get(p['model'],.055),ymin=layout['ground']+.12,verts=cv,faces=cf);seed+=1
     # Snow painted into a model's own atlas reads grey beside the estate's: the market stall's roof and the wrecked
-    # boxcar's wear the real thing over it (2.34.44). `step`: their slopes rise this much from cell to cell.
+    # boxcar's wear the real thing over it (2.34.47). `step`: their slopes rise this much from cell to cell.
     for model,foot,thick in (('MarketStall',2.15,.055),('BoxcarWreck',2.3,.06)):
         for p in layout['props']:
             if p['model']==model:

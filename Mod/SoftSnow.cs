@@ -5,7 +5,7 @@ using Shape = StarlightCabaret.ClockTower.Shape;
 
 namespace StarlightCabaret
 {
-    // (2.34.44, owner: «проверь все предметы, на которых снег сверху») Snow on the things the client builds itself: uneven, deeper in
+    // (2.34.47, owner: «проверь все предметы, на которых снег сверху») Snow on the things the client builds itself: uneven, deeper in
     // the middle, rolled over the edge it lies on, as on the signposts, where it was a flat white plate.
     internal static class SoftSnow
     {

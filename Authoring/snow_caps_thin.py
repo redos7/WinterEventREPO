@@ -1,5 +1,5 @@
 """Thin the snow caps of Mod/Grounds/terrain.json to a budget (quadric collapse), then give them their normals again:
-    blender -b --python Authoring/snow_caps_thin.py -- [triangles]          (after snow_grounds.py; 2.34.44)
+    blender -b --python Authoring/snow_caps_thin.py -- [triangles]          (after snow_grounds.py; 2.34.47)
 snow_caps.cap_cells traces smooth outlines from fine cells, about four times the triangles the low relief needs."""
 import bpy,json,sys
 from pathlib import Path
