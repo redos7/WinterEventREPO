@@ -237,24 +237,25 @@ namespace StarlightCabaret
             n.selectOnLeft=steps?at:Next(i,Vector2.left)??at;n.selectOnRight=steps?at:Next(i,Vector2.right)??at;at.navigation=n;
         }
         void Unwire(){if(wired&&at)at.navigation=was;wired=false;}
-        /// For the probe: every control the focus can come to from where it stands, and those it cannot.
-        internal static string Reach()
+        /// For the probe: every control the focus can come to from where it stands, with the way there (U, D, L, R), and
+        /// those it cannot.
+        internal static Dictionary<MenuSelectableElement,string> Routes()
         {
-            if(!Drives||!me.at)return "no focus";var seen=new HashSet<MenuSelectableElement>{me.at};var todo=new Queue<MenuSelectableElement>(seen);
+            var seen=new Dictionary<MenuSelectableElement,string>();if(!Drives||!me.at)return seen;seen[me.at]="";var todo=new Queue<MenuSelectableElement>();todo.Enqueue(me.at);
             while(todo.Count>0)
             {
                 var e=todo.Dequeue();int i=me.live.IndexOf(e);if(i<0)continue;var spot=e.GetComponent<PadSpot>();var list=e.GetComponentInParent<PadList>();
-                foreach(var d in new[]{Vector2.up,Vector2.down,Vector2.left,Vector2.right})
+                foreach(var (d,name) in new[]{(Vector2.up,"U"),(Vector2.down,"D"),(Vector2.left,"L"),(Vector2.right,"R")})
                 {
                     if(d.x!=0&&spot&&spot.Step!=null)continue;MenuSelectableElement n;
                     if(me.hooks.OwnWiring){var w=e.navigation;n=(d.x>0?w.selectOnRight:d.x<0?w.selectOnLeft:d.y>0?w.selectOnUp:w.selectOnDown) as MenuSelectableElement;if(n&&!me.live.Contains(n))n=null;}
                     else n=(d.y!=0&&list?me.Next(i,d,list.transform):null)??me.Next(i,d);
-                    if(n&&seen.Add(n))todo.Enqueue(n);
+                    if(n&&!seen.ContainsKey(n)){seen[n]=seen[e]+name;todo.Enqueue(n);}
                 }
             }
-            var missed=me.live.Where(e=>!seen.Contains(e)).Select(e=>e.name).ToArray();
-            return "controls "+me.live.Count+" reached "+seen.Count+(missed.Length>0?" MISSED "+string.Join(", ",missed):"");
+            return seen;
         }
+        internal static List<MenuSelectableElement> Controls=>me?me.live:new List<MenuSelectableElement>();
         // ---- the focus seen
         void Draw()
         {
