@@ -87,6 +87,7 @@ namespace StarlightCabaret
             bigEdge=DeskKit.Box("Big edge",roomDetail,bx-1,by-1,bw+2,bh+2,DeskKit.Line);
             DeskKit.Box("Big back",roomDetail,bx,by,bw,bh,ScreenBack);
             bigPicture=Picture("Big picture",roomDetail,bx,by,bw,bh);
+            PadSpot.Make(bigPicture.rectTransform);
             bigBlank=kit.Text("Big blank",roomDetail,bx,by+bh/2,bw,16,13,DeskKit.Dim,TextAlignmentOptions.Center);
             float x=SideX,w=SideW;
             DeskKit.Box("Detail panel",roomDetail,x,Main,w,Foot-Main-6,DeskKit.Panel);
@@ -130,10 +131,13 @@ namespace StarlightCabaret
         int RoomPages{get{int n=RoomCount;return Math.Max(1,(n+Columns*CardRows-1)/(Columns*CardRows));}}
         void PickRoom(int index)
         {
+            int from=roomPicked;
             roomPicked=index;if(previews!=null)previews.Selected=index;dLaid=null;dVisitLaid=null;stripShape=null;
             // Back on the grid: the page that holds the room just looked at.
             if(index>=0)roomPage=index/(Columns*CardRows);gridShape=null;
             kit.Click();Refresh(true);Wire();
+            // The gamepad's focus: into the room's commands, and back onto its card.
+            if(index>=0){if(from<0)PadMenu.Want(()=>roomDetail);}else PadMenu.Want(()=>cards.FirstOrDefault(c=>c.Index==from)?.Rect??(Transform)grid);
         }
         void StepRoom(int step){int n=RoomCount;if(n==0)return;PickRoom(((roomPicked<0?0:roomPicked)+step+n)%n);}
         /// The pictures stop (camera destroyed, textures freed): the section left, the desk closed or covered.
@@ -205,7 +209,7 @@ namespace StarlightCabaret
             var quest=NativeCabaretClient.Quest;var defs=NativeCabaretClient.QuestDefs;
             bool picked=roomPicked>=0&&quest!=null&&defs!=null;
             DeskKit.Show(grid,!picked);DeskKit.Show(teamPanel,!picked);DeskKit.Show(roomDetail,picked);
-            Hint=picked?L.T("Esc — закрыть · PgUp/PgDn или ←/→ — соседние комнаты"):L.T("клик по комнате — крупно · команду можно тянуть на комнату");
+            Hint=Pad.On?picked?Pad.Word("buttonEast")+L.T(" — все комнаты · ")+Pad.Word("leftTrigger")+"/"+Pad.Word("rightTrigger")+L.T(" — соседние комнаты"):Pad.Word("buttonSouth")+L.T(" на комнате — крупно · ")+Pad.Word("leftTrigger")+"/"+Pad.Word("rightTrigger")+L.T(" — страницы"):picked?L.T("Esc — закрыть · PgUp/PgDn или ←/→ — соседние комнаты"):L.T("клик по комнате — крупно · команду можно тянуть на комнату");
             if(quest==null||defs==null){DeskKit.Say(gridCaption,L.T("Квест недоступен на этом сервере"));DeskKit.Enable(pagePrev,false);DeskKit.Enable(pageNext,false);roomPicked=-1;return;}
             var teams=Teams;var players=Players;
             if(teams.Length>0&&teams.All(t=>(int)t["id"]!=team))team=(int)teams[0]["id"];if(teams.Length==0)team=0;lastTeam=team;
@@ -336,6 +340,7 @@ namespace StarlightCabaret
             c.Sub=kit.Text("Sub",c.Rect,8,50,w-12,10,9.5f,DeskKit.Dim);
             c.Track=DeskKit.Box("Time track",c.Rect,4,CardH-4,w-8,3,new Color(1,1,1,.08f));c.Progress=DeskKit.Box("Time left",c.Rect,4,CardH-4,w-8,3,DeskKit.Busy);
             c.Start=kit.Button(c.Rect,L.T("Старт"),()=>{},.5f);c.Hint=kit.Button(c.Rect,L.T("Подсказка"),()=>{},.44f);c.Skip=kit.Button(c.Rect,L.T("Пропуск"),()=>{},.44f);c.Rival=kit.Button(c.Rect,L.T("Соперник"),()=>{},.5f);DeskKit.Colour(c.Rival,DeskKit.Gold);
+            PadSpot.Make(c.Rect,null,new Vector2(10,9));
             int at=index;Target(c.Rect,o=>o is TeamDrag d&&(Free(at)&&Fits(at,d.Team)||RivalOpen(at)&&RunTeam(at)!=d.Team&&Members(d.Team)>0),o=>{var d=(TeamDrag)o;team=d.Team;lastTeam=team;var defs=NativeCabaretClient.QuestDefs;Do(new JObject{{"do","start"},{"team",d.Team},{"room",(string)defs["rooms"][at]["id"]}});});
             return c;
         }

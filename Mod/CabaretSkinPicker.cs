@@ -111,6 +111,9 @@ namespace StarlightCabaret
             BuildPreview(back);
             SwitchCategory(ChristmasWardrobe.Allowed(wardrobe.Selected) ? ChristmasWardrobe.Category(wardrobe.Selected) : 0);
             if (selectionBox) selectionBox.transform.SetAsLastSibling();
+            Transform Worn() => cards[previewPreset - 1].transform;
+            var pad = PadPage.On(popup); pad.OwnWiring = true; pad.Start = Worn;
+            pad.Tab = by => { SwitchCategory((category + by + tabs.Length) % tabs.Length); PadMenu.Want(Worn); };
         }
 
         void BuildCard(MenuButton template, int index)

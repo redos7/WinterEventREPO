@@ -55,8 +55,8 @@ namespace StarlightCabaret
         // ---- the pointer
         internal static Vector2 Local(RectTransform r)=>CabaretMenuPointer.Local(r);
         internal static bool Over(RectTransform r)=>r&&r.gameObject.activeInHierarchy&&r.rect.Contains(Local(r));
-        internal static bool Pressed=>Input.GetMouseButtonDown(0);
-        internal static bool Held=>Input.GetMouseButton(0);
+        internal static bool Pressed=>Pad.On?PadMenu.Drives&&SemiFunc.InputUIClick():Input.GetMouseButtonDown(0);
+        internal static bool Held=>Pad.On?PadMenu.Drives&&SemiFunc.InputHold(InputKey.UIClick):Input.GetMouseButton(0);
         internal void Hover()=>MenuManager.instance.MenuEffectHover();
         internal void Click()=>MenuManager.instance.MenuEffectClick(MenuManager.MenuClickEffectType.Action,Page);
         internal void Tick()=>MenuManager.instance.MenuEffectClick(MenuManager.MenuClickEffectType.Tick,Page);
@@ -129,13 +129,16 @@ namespace StarlightCabaret
         static readonly Color Fill=new Color(.10f,.13f,.19f,1),FillHi=new Color(.17f,.22f,.31f,1),Edge=new Color(.30f,.37f,.50f,1),Off=new Color(.07f,.08f,.10f,1);
         internal readonly MenuButton Button;readonly Image edge,fill;internal readonly TextMeshProUGUI Key;
         internal Kind Look;internal Func<bool> On;internal Func<bool> Enabled;
+        readonly string keyName;
+        /// What does the same on a gamepad (the DJ desk's transport has the two buttons a menu leaves over).
+        static string PadName(string key)=>key=="Esc"?StarlightCabaret.Pad.Word("buttonEast"):key==L.T("Пробел")?StarlightCabaret.Pad.Word("buttonWest"):key=="N"?StarlightCabaret.Pad.Word("buttonNorth"):"";
         /// Menu units: padding each side, the key's room, the plate's height.
         internal float Pad=5,KeyWidth,Height=18;
         /// `keyParent`: the button's own parent (the key's name stands beside the word, outside the button: the stock code
         /// takes a button's first text as its word).
         internal DeskPlate(MenuButton button,TMP_FontAsset font,string key=null,Kind look=Kind.Plain)
         {
-            Button=button;Look=look;var parent=button.transform;
+            Button=button;Look=look;keyName=key;var parent=button.transform;
             edge=DeskKit.Box("Plate edge",parent,0,0,1,1,Edge);fill=DeskKit.Box("Plate",edge.transform,0,0,1,1,Fill);
             foreach(var r in new[]{edge.rectTransform,fill.rectTransform}){r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.pivot=new Vector2(.5f,.5f);}
             edge.transform.SetAsFirstSibling();
@@ -163,7 +166,8 @@ namespace StarlightCabaret
         internal void Frame()
         {
             if(!Button||!Button.gameObject.activeInHierarchy)return;
-            bool enabled=Enabled==null||Enabled(),on=On!=null&&On(),hover=enabled&&Hovering(Button),down=hover&&Input.GetMouseButton(0);
+            bool enabled=Enabled==null||Enabled(),on=On!=null&&On(),hover=enabled&&Hovering(Button),down=hover&&DeskKit.Held;
+            if(Key){string says=StarlightCabaret.Pad.On?PadName(keyName):keyName;if(Key.text!=says)Key.text=says;}
             Color f,e,word;
             if(!enabled&&on){f=new Color(.08f,.15f,.10f,1);e=new Color(.30f,.55f,.36f,1);word=new Color(.62f,.80f,.66f,1);}
             else if(!enabled){f=Off;e=new Color(.18f,.20f,.24f,1);word=new Color(.45f,.48f,.52f,1);}
@@ -185,7 +189,7 @@ namespace StarlightCabaret
         internal RectTransform Area;readonly RectTransform fill,pointer;readonly TextMeshProUGUI readout;readonly TextMeshProUGUI name;
         readonly DeskKit kit;readonly Func<float> get;readonly Action<float> commit;readonly Func<float,string> shows;readonly Func<float,string> right;readonly int steps;
         internal Func<bool> Live=()=>true;
-        bool dragging,hovering;float preview,heldUntil,held,wheelAt;internal bool Dragging=>dragging;
+        bool dragging,hovering,stepping;float preview,heldUntil,held,wheelAt,steppedAt;internal bool Dragging=>dragging||stepping;
         /// `steps` > 0 snaps to that many steps (a volume in 5 % steps: 20); 0 is continuous (a timeline). `readout` is the
         /// width kept at the right for the value (0: none — the caller writes it elsewhere).
         internal DeskFader(DeskKit kit,Transform parent,string name,string caption,float x,float y,float w,float h,float captionWidth,int steps,Func<float> get,Action<float> commit,Func<float,string> shows,Func<float,string> right=null,float readout=64)
@@ -198,19 +202,25 @@ namespace StarlightCabaret
             fill=new GameObject("Fill mask",typeof(RectTransform),typeof(RectMask2D)).GetComponent<RectTransform>();fill.SetParent(Area,false);DeskKit.Put(fill,0,0,0,h);
             DeskKit.Put(DeskKit.Dressed("Fill",fill,stock?stock.settingsBar:null,new Color(1f,.58f,.12f,1)).rectTransform,0,0,track,h);
             if(readout>0){this.readout=kit.Text(name+" value",parent,x+w-readout,y+h/2,readout,h,Mathf.Clamp(h-1,11,13),DeskKit.Ink);this.readout.fontStyle=FontStyles.Bold;}
-            pointer=DeskKit.Dressed("Pointer",Area,stock?stock.barPointer:null,Color.white).rectTransform;DeskKit.Put(pointer,0,-2,2,h+4);pointer.gameObject.SetActive(false);
+            pointer=DeskKit.Dressed("Pointer",Area,stock?stock.barPointer:null,Color.white).rectTransform;DeskKit.Put(pointer,0,-2,2,h+4);pointer.gameObject.SetActive(false);PadSpot.Make(Area,Step);
             Frame();
         }
         /// Shown or not, its caption and value with it.
         internal void Visible(bool on){DeskKit.Show(Area,on);if(name)DeskKit.Show(name,on);if(readout)DeskKit.Show(readout,on);}
         /// What the value says now (for a caller that writes it in its own line).
         internal string Says=>shows(Shown());
+        /// A gamepad's left or right: one step at once in the picture, and one command when it has stopped stepping.
+        void Step(int by)
+        {
+            if(!Live())return;held=Snap(Shown()+by*(steps>0?1f/steps:.02f));heldUntil=Time.unscaledTime+2f;stepping=true;steppedAt=Time.unscaledTime;kit.Tick();
+        }
         float Snap(float f)=>steps>0?Mathf.Round(Mathf.Clamp01(f)*steps)/steps:Mathf.Clamp01(f);
         internal void Frame()
         {
+            if(stepping&&(Time.unscaledTime-steppedAt>.35f||!PadMenu.Holds(Area)||DeskKit.Pressed)){stepping=false;heldUntil=Time.unscaledTime+2f;if(Live())commit(held);}
             if(!Area||!Area.gameObject.activeInHierarchy)return;
-            bool live=Live();float width=Area.rect.width;var local=DeskKit.Local(Area);
-            bool over=live&&Area.rect.Contains(local);float at=Snap((local.x-Area.rect.xMin)/width);
+            bool live=Live(),focus=live&&PadMenu.Holds(Area);float width=Area.rect.width;var local=DeskKit.Local(Area);
+            bool over=live&&!Pad.On&&Area.rect.Contains(local);float at=Snap((local.x-Area.rect.xMin)/width);
             if(over&&!hovering)kit.Hover();hovering=over;
             if(over&&DeskKit.Pressed){dragging=true;kit.Click();}
             if(dragging)
@@ -225,12 +235,12 @@ namespace StarlightCabaret
                 if(Mathf.Abs(wheel)>.01f){float step=steps>0?1f/steps:.02f;held=Snap(Shown()+(wheel>0?step:-step));commit(held);heldUntil=Time.unscaledTime+2f;wheelAt=Time.unscaledTime+.12f;kit.Tick();}
             }
             float value=Shown();
-            DeskKit.Show(pointer,over||dragging);if(over||dragging)pointer.anchoredPosition=new Vector2((dragging?preview:at)*width-1,2);
+            DeskKit.Show(pointer,over||dragging||focus);if(over||dragging||focus)pointer.anchoredPosition=new Vector2((focus?value:dragging?preview:at)*width-1,2);
             fill.sizeDelta=new Vector2(width*value,Area.rect.height);
             if(readout)
             {
                 // Held or pointed: where it would go, in gold; else the value (and the right-hand words, a time left).
-                bool aiming=dragging||over&&Mathf.Abs(at-value)>.004f;string r=right!=null?right(value):"";
+                bool aiming=dragging||stepping||over&&Mathf.Abs(at-value)>.004f;string r=right!=null?right(value):"";
                 DeskKit.Say(readout,dragging?"→ "+shows(preview):over?"→ "+shows(at):shows(value)+(r.Length>0?"  "+r:""));DeskKit.Tint(readout,aiming?DeskKit.Gold:live?DeskKit.Ink:DeskKit.Dim);
             }
         }
@@ -261,7 +271,7 @@ namespace StarlightCabaret
             this.kit=kit;this.hint=hint;this.changed=changed;this.most=most;
             edge=DeskKit.Box(name,parent,x,y,w,h,DeskKit.Line);Area=edge.rectTransform;
             back=DeskKit.Box("Inside",Area,1,1,w-2,h-2,new Color(.04f,.05f,.08f,.85f));
-            text=kit.Text("Text",Area,7,h/2,w-14,0,Mathf.Min(12,h-5),DeskKit.Dim);text.rectTransform.sizeDelta=new Vector2(w-14,h+12);text.rectTransform.anchoredPosition=new Vector2(7,6);
+            text=kit.Text("Text",Area,7,h/2,w-14,0,Mathf.Min(12,h-5),DeskKit.Dim);text.rectTransform.sizeDelta=new Vector2(w-14,h+12);text.rectTransform.anchoredPosition=new Vector2(7,6);PadSpot.Make(Area);
             Paint();
         }
         internal void Set(string value){Value=value??"";Paint();}
@@ -271,15 +281,17 @@ namespace StarlightCabaret
         }
         void Paint()
         {
-            string caret=Focused&&(Time.unscaledTime*2%2)<1.2f?"|":" ";
-            DeskKit.Say(text,Value.Length==0&&!Focused?hint:(Masked?new string('*',Value.Length):Value)+(Focused?caret:""));DeskKit.Tint(text,Value.Length==0&&!Focused?DeskKit.Dim:DeskKit.Ink);
-            DeskKit.Tint(edge,Focused?DeskKit.Gold:hovering?new Color(1,1,1,.35f):DeskKit.Line);
+            bool focused=Focused||PadKeyboard.For(Area);string caret=focused&&(Time.unscaledTime*2%2)<1.2f?"|":" ";
+            DeskKit.Say(text,Value.Length==0&&!focused?hint:(Masked?new string('*',Value.Length):Value)+(focused?caret:""));DeskKit.Tint(text,Value.Length==0&&!focused?DeskKit.Dim:DeskKit.Ink);
+            DeskKit.Tint(edge,focused?DeskKit.Gold:hovering?new Color(1,1,1,.35f):DeskKit.Line);
         }
         internal void Frame()
         {
             if(!Area||!Area.gameObject.activeInHierarchy){Focus(false);return;}
             bool over=DeskKit.Over(Area);if(over&&!hovering)kit.Hover();hovering=over;
-            if(DeskKit.Pressed){if(over&&!Focused){Focus(true);kit.Click();}else if(!over&&Focused)Focus(false);}
+            // A gamepad has no letters: its press brings the keyboard on the screen.
+            if(Pad.On){if(over&&DeskKit.Pressed)PadKeyboard.Open(kit,()=>Value,s=>{Value=s;changed(Value);Paint();},most,Area,null);}
+            else if(DeskKit.Pressed){if(over&&!Focused){Focus(true);kit.Click();}else if(!over&&Focused)Focus(false);}
             if(Focused)
             {
                 MenuManager.instance.TextInputActive();
@@ -322,6 +334,7 @@ namespace StarlightCabaret
             Area=DeskKit.Node(name,parent,x,y,w,perColumn*rowHeight);
             empty=kit.Text("Empty",Area,6,rowHeight/2,w-12,rowHeight-2,textSize,DeskKit.Dim);
             more=kit.Text("More",Area,w-120,perColumn*rowHeight+7,120,11,10,DeskKit.Dim,TextAlignmentOptions.Right);
+            PadList.Make(Area,by=>{int was=From;Scroll(by);return From!=was;});
         }
         internal void Scroll(int by){int was=From;From=Mathf.Clamp(From+by,0,Mathf.Max(0,Count-visible));if(From!=was)Fill();}
         internal void Set(List<Item> list){items=list;Count=list.Count;From=Mathf.Clamp(From,0,Mathf.Max(0,Count-visible));Fill();}
@@ -337,7 +350,7 @@ namespace StarlightCabaret
                 var item=items[at];string shape=string.Join("|",item.Buttons?.Select(b=>b.label)??Enumerable.Empty<string>())+"|"+(item.Poster!=null)+(item.Swatch!=null);
                 while(rows.Count<=i)rows.Add(new Row());var row=rows[i];
                 if(!row.Rect||row.Shape!=shape){Build(row,i,item,shape);rebuilt=true;}
-                DeskKit.Show(row.Rect,true);row.Item=item;
+                DeskKit.Show(row.Rect,true);row.Item=item;if(item.Select!=null||item.Buttons==null||item.Buttons.Length==0)PadSpot.Make(row.Rect,null,new Vector2(5,rowHeight/2));
                 DeskKit.Say(row.Text,item.Text);DeskKit.Tint(row.Text,item.Colour??DeskKit.Ink);if(row.Tag)DeskKit.Say(row.Tag,item.Tag);
                 DeskKit.Tint(row.Shade,item.Selected?new Color(1f,.84f,.42f,.16f):new Color(.6f,.72f,.9f,i%2==0?.055f:.02f));
                 for(int k=0;k<row.Buttons.Count&&item.Buttons!=null&&k<item.Buttons.Length;k++)DeskKit.Rebind(row.Buttons[k],item.Buttons[k].action);
@@ -394,5 +407,7 @@ namespace StarlightCabaret
         }
         float wheelAt;
         internal bool Contains(string text)=>items.Any(i=>i.Text==text);
+        /// The shown row of the item with this key (null: scrolled away).
+        internal RectTransform At(string key){int i=items.FindIndex(x=>x.Key==key)-From;return i>=0&&i<rows.Count&&i<visible&&i+From<Count?rows[i].Rect:null;}
     }
 }

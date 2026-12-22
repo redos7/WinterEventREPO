@@ -107,7 +107,7 @@ namespace StarlightCabaret
                 // (2.30) The evening's points beside the place (the same number as «Очки» and the pause list).
                 if(PlayerList.Points(actor) is int pts&&(role=="guest"||pts>0))tag+=" · "+pts;
                 roster.Add(new DeskRows.Item{Key=actor.ToString(),Text=Name(actor),Tag=tag,Swatch=role=="guest"?DeskKit.TeamColour(current):DeskKit.Gold,Colour=role=="guest"?(Color?)null:DeskKit.Gold,
-                    Select=()=>{picked=a;seekPicked=true;Refresh(true);},Drag=role=="guest"?new PlayerDrag{Actor=a}:null});
+                    Select=()=>{picked=a;seekPicked=true;Refresh(true);PadMenu.Want(PadStart);},Drag=role=="guest"?new PlayerDrag{Actor=a}:null});
             }
             rosterRows.Empty=peopleFilter.Length>0?L.T("Никого с именем «")+peopleFilter+L.Close:who==Who.Loose?L.T("Все гости в командах"):who==Who.Rooms?L.T("Никто не играет комнату"):who==Who.Away?L.T("Все в зале"):L.T("Никого");
             rosterRows.Set(roster);

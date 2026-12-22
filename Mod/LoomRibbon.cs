@@ -197,7 +197,7 @@ namespace StarlightCabaret
                 else if(nearby!=mine)label=L.T("Подойдите к станку");
                 else if(Expired(s,elapsed))label=L.T("Приготовьтесь");
                 else if(elapsed<0)label=second>=0?L.T("Вместе")+" "+partners:L.T("Приготовьтесь");
-                else label="["+CabaretPlugin.UseKey+"]  "+(onGold?L.T("Сейчас!"):L.T("В золотой зоне"));
+                else label="["+CabaretPlugin.UseName+"]  "+(onGold?L.T("Сейчас!"):L.T("В золотой зоне"));
                 if(label!=call.text)call.text=label;
                 string last=(string)s["last"];
                 bool recent=now-(double)s["at"]<NativeCabaretClient.TickHz*.82;

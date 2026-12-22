@@ -15,6 +15,8 @@ namespace StarlightCabaret
         internal static readonly Rect Pond = Rect.MinMaxRect(-9f,-57f,13f,-42.6f);
         static JObject State => NativeCabaretClient.Quest?["party"] as JObject;
         static int Me => CabaretNetwork.Actor;
+        /// Guests are being signed up for a game and I could be one.
+        internal static bool SignupOpen => (string)State?["phase"]=="signup" && CanJoin(StageRoles.Player(Me));
         static bool Live(JObject p) => (string)p?["phase"] is "hiding" or "play" or "break";
         internal static bool Has(JObject p,string list,int actor)
         {
@@ -285,7 +287,7 @@ namespace StarlightCabaret
             int seconds=Remaining(p);
             if (!focused) return;
             if (signup && Time.unscaledTime>nextJoin && !WorldKeys.Typing &&
-                (Input.GetKeyDown(KeyCode.P) || UnityEngine.InputSystem.Keyboard.current?.pKey.wasPressedThisFrame==true))
+                (Input.GetKeyDown(KeyCode.P) || UnityEngine.InputSystem.Keyboard.current?.pKey.wasPressedThisFrame==true || Pad.Down(PadKey.Party)))
             {
                 nextJoin=Time.unscaledTime+.45f;
                 Send(new JObject{{"do","party_join"},{"join",!member}});
@@ -363,7 +365,7 @@ namespace StarlightCabaret
                     game+=L.F(" · Осталось найти {0}",count-hunters);
                     tip=blind ? L.T("Подождите, пока все спрячутся") :
                         phase=="hiding" ? L.T("Укройтесь в усадьбе до начала поиска") :
-                        chaser ? L.F("[{0}] Поймать в пределах 4 м",CabaretPlugin.UseKey) :
+                        chaser ? L.F("[{0}] Поймать в пределах 4 м",CabaretPlugin.UseName) :
                         seconds<=30 ? L.T("Вас выдаёт звон колокольчиков!") : L.T("Следы на снегу могут вас выдать");
                 }
                 else
@@ -382,7 +384,7 @@ namespace StarlightCabaret
                 }
             }
             DeskKit.Say(title,game); DeskKit.Say(role,task);
-            DeskKit.Say(timer,clock); DeskKit.Say(hint,tip);
+            DeskKit.Say(timer,clock); DeskKit.Say(hint,Pad.Hint(tip));
             DeskKit.Tint(role,tint); DeskKit.Tint(stripe,tint);
             DeskKit.Tint(timer,phase=="play" && seconds<=10 ? DeskKit.Hot : tint);
         }

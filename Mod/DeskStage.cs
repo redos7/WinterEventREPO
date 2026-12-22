@@ -52,7 +52,7 @@ namespace StarlightCabaret
                 var p=new GameObject("Film poster",typeof(RectTransform),typeof(RawImage));p.transform.SetParent(t.Rect,false);DeskKit.Put((RectTransform)p.transform,0,0,tw,ph);
                 t.Poster=p.GetComponent<RawImage>();t.Poster.raycastTarget=false;t.Poster.color=new Color(.16f,.18f,.22f);
                 t.Title=kit.Text("Film title",t.Rect,0,ph+9,tw,16,8.5f,DeskKit.Ink,TextAlignmentOptions.Center);t.Title.textWrappingMode=TextWrappingModes.Normal;t.Title.verticalAlignment=VerticalAlignmentOptions.Top;DeskKit.Put(t.Title.rectTransform,0,ph+2,tw,22);
-                tiles.Add(t);
+                tiles.Add(t);PadSpot.Make(t.Rect);
             }
             // The light: the six scenes in a row of tiles; under them (2.30.2) the four new ones, the brightness, the screen's own
             // switch. (The queue above shows five rows, not six, to make room.)

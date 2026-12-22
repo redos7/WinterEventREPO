@@ -34,6 +34,8 @@ namespace StarlightCabaret
             card.Arrange();
             card.Refresh();
             card.page.WireVerticalNavigation();
+            var pad=PadPage.On(popup);pad.Start=()=>card.songs.Area;pad.Turn=by=>(DeskKit.Over(card.queue.Area)?card.queue:card.songs).Page(by);
+            pad.Back=()=>{if(card.ask.Asked==null)return false;card.ask.Clear();card.Refresh();return true;};
         }
 
         void Arrange()
@@ -197,7 +199,7 @@ namespace StarlightCabaret
             if(asking){DeskKit.Say(feedback,L.T("Ещё раз «Точно?» — место уже одобрено, записываться придётся заново, в конец очереди"));return;}
             DeskKit.Say(feedback,error??(voting?L.T("Оцените выступление")+"  ·  "+Karaoke.VoteSeconds()+L.T(" с"):
                 Karaoke.OnStageMe?L.T("Закройте меню, чтобы видеть слова песни"):
-                my!=null?L.T("Можно сменить песню без потери места в очереди"):L.T("B — аплодисменты   ·   V — браво   ·   1–5 — оценка")));
+                my!=null?L.T("Можно сменить песню без потери места в очереди"):Pad.On?L.T("В зале: ")+Pad.Word("dpad/down")+L.T(" — аплодисменты, браво, оценка"):L.T("B — аплодисменты   ·   V — браво   ·   1–5 — оценка")));
         }
     }
 }

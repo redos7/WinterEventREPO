@@ -48,8 +48,45 @@ namespace StarlightCabaret
         readonly List<int> gone=new List<int>();
         string bagNotice;float noticeUntil;int useFrame=-1,useKind;
 
+        // ---- the bag on a gamepad (2.34.34): its lines are walked with the bumpers and the chosen one is pressed, instead of a
+        // digit for each. A line is a key and whether Shift goes with it.
+        static readonly List<(KeyCode key,bool shift,string text)> bagLines=new List<(KeyCode,bool,string)>();static int bagAt,bagHeld=-1;
+        static void ReadBag(JObject state)
+        {
+            bagLines.Clear();var bag=MyBag(state);int stock=StockKinds;
+            for(int k=0;k<stock;k++)
+            {
+                int count=Units(bag,k);if(count==0)continue;bool held=Held(bag)==k;
+                bagLines.Add((KeyCode.Alpha6+k,false,(held?L.T("Убрать: "):"")+Names[k]+" ×"+count+(k==Marshmallow&&Cooked(bag)>0?L.T(" (готово: ")+Cooked(bag)+")":"")));
+                if(k==Marshmallow&&Cooked(bag)>0&&Cooked(bag)<count&&!Toasted(bag))bagLines.Add((KeyCode.Alpha6+k,true,L.T("Взять поджаренный")));
+            }
+            if(HandSparklers&&Held(bag)!=1&&Units(bag,1)==0&&OwnHandSparkler(state))bagLines.Add((KeyCode.Alpha7,false,L.T("Потушить бенгальский огонь")));
+            if(Treats(bag)>0)bagLines.Add((KeyCode.Alpha5,false,L.T("Угостить кота")+" ×"+Treats(bag)));
+            if(Kits(bag)>0)bagLines.Add((KeyCode.Alpha0,false,L.T("Развести костёр (5 мин)")+" ×"+Kits(bag)));
+            // What has just come to the hand is what the next press puts away.
+            int now=Held(bag);if(now!=bagHeld){bagHeld=now;int at=bagLines.FindIndex(l=>l.key==KeyCode.Alpha6+now&&!l.shift);if(now>=0&&at>=0)bagAt=at;}
+            bagAt=Mathf.Clamp(bagAt,0,Mathf.Max(0,bagLines.Count-1));
+        }
+        static void PadWalk(JObject state)
+        {
+            if(!Pad.On)return;ReadBag(state);if(bagLines.Count<2||Karaoke.CanVote)return;
+            int by=Pad.Down(PadKey.BagNext)?1:Pad.Down(PadKey.BagPrev)?-1:0;if(by!=0)bagAt=(bagAt+by+bagLines.Count)%bagLines.Count;
+        }
+        /// The chosen line of the bag was pressed on the pad, and this is its key.
+        internal static bool BagPress(KeyCode key,bool shift=false)=>bagLines.Count>0&&bagLines[bagAt].key==key&&bagLines[bagAt].shift==shift&&Pad.Down(PadKey.Bag);
+        /// The chosen line, for the pad's card (null: the bag is empty).
+        internal static string PadBag=>Pad.On&&bagLines.Count>0?bagLines[bagAt].text:null;
+
         string BagLabel(JObject state)
         {
+            if(Pad.On)
+            {
+                ReadBag(state);var list=new StringBuilder();
+                for(int i=0;i<bagLines.Count;i++)list.Append(i==bagAt?"→ ":"     ").Append(bagLines[i].text).Append('\n');
+                if(bagLines.Count>0)list.Append(Pad.Word("dpad/down")).Append(": ").Append(Pad.Word("leftShoulder")).Append('/').Append(Pad.Word("rightShoulder")).Append(L.T(" — выбрать, ")).Append(Pad.Word("buttonWest")).Append(L.T(" — взять или убрать\n"));
+                if(Time.unscaledTime<noticeUntil)list.Append(bagNotice);
+                return list.ToString();
+            }
             var bag=MyBag(state); var text=new StringBuilder(); int stock=StockKinds;
             for(int k=0;k<stock;k++)
             {
@@ -75,8 +112,9 @@ namespace StarlightCabaret
             if(!WorldKeys.Live||MenuManager.instance&&Current(MenuManager.instance)||
                !PlayerController.instance||!PlayerController.instance.isActiveAndEnabled||!PlayerAvatar.instance||SemiFunc.IsSpectating()||Time.unscaledTime<nextKey)return;
             var bag=MyBag(state);int stock=StockKinds;
+            PadWalk(state);
             var keyboard=UnityEngine.InputSystem.Keyboard.current;
-            if(Kits(bag)>0 && (Input.GetKeyDown(KeyCode.Alpha0)||Input.GetKeyDown(KeyCode.Keypad0)||
+            if(Kits(bag)>0 && (BagPress(KeyCode.Alpha0)||Input.GetKeyDown(KeyCode.Alpha0)||Input.GetKeyDown(KeyCode.Keypad0)||
                 keyboard!=null&&(keyboard.digit0Key.wasPressedThisFrame||keyboard.numpad0Key.wasPressedThisFrame)))
             {
                 if(StageRoles.Flying)Notice(L.T("Сначала завершите полёт"));
@@ -91,16 +129,16 @@ namespace StarlightCabaret
                 return;
             }
             // 2.34.28: the sparkler key puts out the hand sparkler burning (unless an unlit one is in the hand to stow).
-            if(stock>Marshmallow&&Input.GetKeyDown(KeyCode.Alpha7)&&Held(bag)!=1&&OwnHandSparkler(state)&&HandSparklers)
+            if(stock>Marshmallow&&(Input.GetKeyDown(KeyCode.Alpha7)||BagPress(KeyCode.Alpha7))&&Held(bag)!=1&&OwnHandSparkler(state)&&HandSparklers)
             {
                 requestAt=Time.unscaledTime;NativeCabaretClient.FestiveAction("festive_use",1,"stow");
                 nextKey=Time.unscaledTime+.25f;return;
             }
             for(int k=0;k<stock;k++)
             {
-                if(!Input.GetKeyDown(KeyCode.Alpha6+k)||Units(bag,k)==0)continue;
+                if(!(Input.GetKeyDown(KeyCode.Alpha6+k)||BagPress(KeyCode.Alpha6+k)||BagPress(KeyCode.Alpha6+k,true))||Units(bag,k)==0)continue;
                 bool pickCooked=k==Marshmallow&&Cooked(bag)>0&&Cooked(bag)<Units(bag,k)&&!Toasted(bag)&&
-                    (Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
+                    (Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift)||BagPress(KeyCode.Alpha6+k,true));
                 bool stow=Held(bag)==k&&!pickCooked;
                 if(stock<=Marshmallow)NativeCabaretClient.FestiveAction("festive_use",k);
                 else if(!stow&&StageRoles.Flying)Notice(L.T("Сначала завершите полёт"));

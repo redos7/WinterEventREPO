@@ -199,7 +199,7 @@ namespace StarlightCabaret
         void ChartCaption()
         {
             if (scope.Status) scope.Status.text = Observed==puzzle.Target ? L.T("Звёздная дверь открыта") :
-                scope.Reference ? L.T("Карта неба     4 — вернуться к модели") : L.T("Совместите планеты с картой неба");
+                scope.Reference ? (Pad.On ? L.T("Карта неба     ")+Pad.Word("buttonNorth")+L.T(" — вернуться к модели") : L.T("Карта неба     4 — вернуться к модели")) : L.T("Совместите планеты с картой неба");
         }
 
         void ControlOrrery(Vector3 body, bool pressed)

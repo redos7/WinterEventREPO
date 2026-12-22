@@ -39,8 +39,8 @@ namespace StarlightCabaret
             scope.Elevation = 25;
             scope.Fov = 29;
             scope.Frame = Time.frameCount;
-            scope.ExitHelp=L.T("Мышь — обзор     Колесо — зум     ") + key + L.T(" — отойти");
-            scope.TraceHelp=key+L.T(" — соединить");
+            scope.ExitHelp=Pad.On ? L.T("Правый стик — обзор     ")+Pad.Word("leftTrigger")+"/"+Pad.Word("rightTrigger")+L.T(" — зум     ")+Pad.Word("buttonEast")+L.T(" — отойти") : L.T("Мышь — обзор     Колесо — зум     ") + key + L.T(" — отойти");
+            scope.TraceHelp=Pad.Say(key.ToString(),PadKey.Use)+L.T(" — соединить");
             if (scope.Help) scope.Help.text=scope.ExitHelp;
             RecordSky();
             ReadStars(false);
@@ -67,6 +67,7 @@ namespace StarlightCabaret
             float zoom = Mathf.Sign(scroll) * (Mathf.Abs(scroll) > .01f ? 1 : 0);
             if (WorldKeys.Held(KeyCode.Equals) || WorldKeys.Held(KeyCode.KeypadPlus)) zoom += 7*Time.unscaledDeltaTime;
             if (WorldKeys.Held(KeyCode.Minus) || WorldKeys.Held(KeyCode.KeypadMinus)) zoom -= 7*Time.unscaledDeltaTime;
+            zoom += 7*Pad.Zoom*Time.unscaledDeltaTime;
             float yaw=Mathf.DeltaAngle(scope.Previous.y,look.y);
             float pitch=-Mathf.DeltaAngle(scope.Previous.x,look.x);
             if (Mathf.Abs(yaw)+Mathf.Abs(pitch)>.45f || zoom!=0) scope.Framing=false;

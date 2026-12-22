@@ -109,6 +109,7 @@ namespace StarlightCabaret
         {
             var c=concert;
             var replay=use==KeyCode.T ? KeyCode.Y : KeyCode.T;
+            Pad.OfferSecond();
             if (WorldKeys.Down(replay)) ListenAt(at);
             int beat=Mathf.FloorToInt((Time.unscaledTime-c.Listening)/c.Beat);
             if (beat>=0 && beat<c.Notes.Length)

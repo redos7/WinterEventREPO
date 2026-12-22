@@ -1,0 +1,118 @@
+=  — все действия
+>  — all actions
+=  — все комнаты · 
+>  — all rooms · 
+=  — соседние комнаты
+>  — next rooms
+=  на комнате — крупно · 
+>  on a room: enlarge · 
+=  — страницы
+>  — pages
+= Подарок ложится в свободный слот инвентаря, монеты не тратятся.
+> The gift goes into a free inventory slot; no coins are spent.
+= пульт
+> desk
+= все действия
+> all actions
+=  · в инвентаре, крестовина
+>  · in your inventory, D-pad
+=  · в сумке
+>  · in your bag
+= Убрать: 
+> Put away: 
+= Взять поджаренный
+> Take a toasted one
+= Потушить бенгальский огонь
+> Put out the sparkler
+= Угостить кота
+> Treat the cat
+= Развести костёр (5 мин)
+> Light a bonfire (5 min)
+=  — выбрать, 
+>  — choose, 
+=  — взять или убрать\n
+>  — take or put away\n
+= В зале: 
+> In the hall: 
+=  — аплодисменты, браво, оценка
+>  — applause, cheer, vote
+= Карта неба     
+> Sky chart     
+=  — вернуться к модели
+>  — back to the model
+= крест вниз
+> D-pad down
+=  вниз
+>  down
+= Стрелки
+> Arrows
+= правый стик
+> right stick
+= Пробел/Ctrl
+> Space/Ctrl
+= Отвезти группу в кабаре
+> Take the group to the cabaret
+= Пуск / пауза
+> Play / pause
+= Следующий трек
+> Next track
+= Правый стик
+> Right stick
+= Кроссфейдер / музыка
+> Crossfader / music
+= Аплодисменты
+> Applause
+= Браво
+> Bravo
+= Оценка: меньше / больше
+> Vote: fewer / more stars
+= Выбрать в сумке
+> Choose from the bag
+= Второе действие рядом
+> Second action nearby
+= Взять или вернуть микрофон
+> Take or return the microphone
+= За пульт / отойти
+> To the desk / step away
+= Скрыться / показаться
+> Hide / show yourself
+= Взлететь / приземлиться
+> Take off / land
+= В эфир / снять
+> Go on air / off air
+= Записаться на игру / отказаться
+> Join the game / leave it
+= Журнал депеш
+> Dispatch journal
+= Вернуть группу в лобби
+> Return the group to the lobby
+= Аа
+> Aa
+= пробел
+> space
+= вставить
+> paste
+= стереть
+> erase
+=  — стереть · 
+>  — erase · 
+=  — пробел · 
+>  — space · 
+=  — раскладка · 
+>  — layout · 
+=  — Аа · 
+>  — Aa · 
+=  — готово · 
+>  — done · 
+=  — закрыть
+>  — close
+= Смотрите вверх над сценой · 
+> Look up above the stage · 
+=  — разделы · 
+>  — sections · 
+=  — страницы · 
+>  — pages · 
+= Правый стик — обзор     
+> Right stick to pan     
+=  — зум     
+>  — zoom     

@@ -19,6 +19,12 @@ namespace StarlightCabaret
         internal static CabaretPlugin Active;
         Harmony patches;
         ConfigEntry<KeyCode> visit, use, journal, catPlay;
+        internal static bool Inside=>Active!=null&&Active.inside;
+        /// The mod's keys count here: in the event, and in the lobby its host leaves from (nowhere else in the game).
+        internal static bool TakesKeys=>Active!=null&&(Active.inside||CabaretLevel.Host&&RunManager.instance&&LevelGenerator.Instance&&LevelGenerator.Instance.Generated&&SemiFunc.RunIsLobby());
+        internal static (string use,string play,string journal,string visit) KeyNames=>Active==null?("E","H","J","F5"):(Active.use.Value.ToString(),Active.catPlay.Value.ToString(),Active.journal.Value.ToString(),Active.visit.Value.ToString());
+        /// What to press, in words, for a line that names the use key.
+        internal static string UseName=>Pad.Say(UseKey.ToString(),PadKey.Use);
         internal static KeyCode UseKey=>Active!=null&&Active.use!=null?Active.use.Value:KeyCode.E;
         MidnightPost post;
         EstateLife estate;
@@ -66,7 +72,7 @@ namespace StarlightCabaret
             catPlay=Config.Bind("Controls","Play with cat",KeyCode.H,"Offer yarn to the stall cat or toss a snowball to the sleigh fox with empty hands.");
             journal=Config.Bind("Controls","Dispatch journal",KeyCode.J,"Read the clues found by your group.");
             L.Bind(Config);
-            Active=this;NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");LoadTrace.Install(gameObject,patches);HallStaging.Install(gameObject,patches);patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
+            Active=this;gameObject.AddComponent<Pad>();gameObject.AddComponent<PadMenu>();NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");LoadTrace.Install(gameObject,patches);HallStaging.Install(gameObject,patches);patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
             patches.PatchAll(typeof(SnowPrints));
             patches.PatchAll(typeof(LibraryGravity));
             patches.PatchAll(typeof(StockLibraryGravity));
@@ -425,13 +431,13 @@ namespace StarlightCabaret
                 if(!input || !RunManager.instance || !LevelGenerator.Instance || !LevelGenerator.Instance.Generated || !CabaretLevel.Host)return;
                 if(!SemiFunc.RunIsLobby() && !SemiFunc.RunIsLobbyMenu())return;
                 hint=visit.Value+L.T("   Отвезти группу в Звёздное кабаре");
-                if(Input.GetKeyDown(visit.Value))CabaretLevel.Switch(true);
+                if(Input.GetKeyDown(visit.Value)||Pad.Down(PadKey.Group))CabaretLevel.Switch(true);
                 return;
             }
             if(!LevelGenerator.Instance || !LevelGenerator.Instance.Generated)return;
             if(hall==null)return;
             var pos=pc.rb.position-Origin;
-            bool pressed=input && Input.GetKeyDown(use.Value) && Time.unscaledTime>=nextAction;
+            bool pressed=input && Pad.KeyDown(use.Value) && Time.unscaledTime>=nextAction;
             if(pressed)nextAction=Time.unscaledTime+.35f;
             if(Places.RideSky(pc,input,pressed,use.Value,Travel,out var flightHint)){hint=flightHint;return;}
             if(!Places.InArchiveBounds(pos) &&
@@ -454,12 +460,12 @@ namespace StarlightCabaret
             ShowFestival(festival);
             line.Tick(PlayMusicNote);
             encore.Tick();
-            post.Tick(input && Input.GetKeyDown(journal.Value),PlayMusicNote);
+            post.Tick(input && (Input.GetKeyDown(journal.Value)||Pad.Down(PadKey.Journal)),PlayMusicNote);
             estate.Tick(pos,festival);
             if(PartyGame.Use(pressed))return;
             // The server checks the capsule centre. The stock controller pivot is down at the feet.
             var roomPos=pc.col && pc.col.enabled?pc.col.bounds.center-Origin:pos;
-            if(input && Input.GetKeyDown(visit.Value) && CabaretLevel.Host){if(leave.Press(visit.Value.ToString()))CabaretLevel.Switch(false);return;}
+            if(input && (Input.GetKeyDown(visit.Value)||Pad.Down(PadKey.Group)) && CabaretLevel.Host){if(leave.Press(visit.Value.ToString()))CabaretLevel.Switch(false);return;}
             hall.ShowThirdChairs(!NativeCabaretClient.Active||NativeCabaretClient.Implements("third_chairs"));
             if(Places.RideSpecial(pc,pressed,use.Value,Travel,out var specialHint)){hint=specialHint;return;}
             if(input && carried<0 && Places.UseRoute(pos,pressed,use.Value,out var routeHint)){hint=routeHint;return;}
@@ -479,7 +485,7 @@ namespace StarlightCabaret
             if(input&&RouteSights.Use(pc,use.Value,out var crateHint)){train.Use(pc,input,false,use.Value,out _);hint=crateHint;return;}
             var stall=StallDressing.Instance;
             if(input&&carried<0&&stall&&stall.PetCat(pc,pressed,use.Value,catPlay.Value,
-                Time.unscaledTime>=nextAction && Input.GetKeyDown(catPlay.Value),out var catHint)){hint=catHint;return;}
+                Time.unscaledTime>=nextAction && (Input.GetKeyDown(catPlay.Value)||Pad.Down(PadKey.Second)),out var catHint)){hint=catHint;return;}
             if(drinks!=null&&input&&drinks.Stall(pc,pressed,use.Value,out var stallHint)){hint=stallHint;return;}
             if(chairs.Tick(pc,pressed,use.Value,out var seatHint)){hint=seatHint+(drinkHint.Length>0?"  •  "+drinkHint:"");return;}
             if(drinkHint.Length>0)hint=drinkHint;
@@ -489,7 +495,7 @@ namespace StarlightCabaret
             if(input && carried<0 && estate.Booth && estate.Booth.Use(boothPos,pressed,use.Value,out var photoHint)){hint=photoHint;return;}
             if(Vector3.Distance(pos,hall.Mic)<1.75f){hint=use.Value+(Show?L.T("   Погасить сцену"):L.T("   Осветить сцену"));if(pressed)Cue();return;}
             if(estate.Use(roomPos,pressed,use.Value,out var localHint,input && carried<0,catPlay.Value,
-                input && Time.unscaledTime>=nextAction && Input.GetKeyDown(catPlay.Value))){hint=localHint;return;}
+                input && Time.unscaledTime>=nextAction && (Input.GetKeyDown(catPlay.Value)||Pad.Down(PadKey.Second)))){hint=localHint;return;}
             if(UseFestival(roomPos,pressed,festival))return;
             if(line.Use(roomPos,pressed,use.Value,out var railHint)){hint=railHint;return;}
             if(post.Use(roomPos,pressed,use.Value,out var postHint)){hint=postHint;return;}
@@ -504,7 +510,7 @@ namespace StarlightCabaret
             {hint=use.Value+L.T("   Взять подарок");if(pressed)WriteGift(i,ReadGift(i),-Actor);return;}
             if(encore.Use(pos,pressed,use.Value,out var tableHint)){hint=tableHint;return;}
             if(input&&Snowmen.Use(pc,pressed,use.Value,out var snowHint)){hint=snowHint;return;}
-            if(hint.Length==0&&Time.unscaledTime<arrivalHintUntil)hint=L.T("Сцена впереди   •   Esc — костюмы   •   ")+journal.Value+L.T(" — журнал депеш");
+            if(hint.Length==0&&Time.unscaledTime<arrivalHintUntil)hint=L.T("Сцена впереди   •   Esc — костюмы   •   ")+journal.Value+L.T(" — журнал депеш")+(Pad.On?"   •   "+Pad.Word("dpad/down")+L.T(" — все действия"):"");
         }
         void UseInWing(PlayerController pc,bool input,bool pressed)
         {
@@ -535,7 +541,7 @@ namespace StarlightCabaret
         void PlayMusicNote(int pitch) => Foley.PlayNote(pitch,.24f);
         // The prompt is shown where the game itself says what one is looking at, in its own type (ItemInfoUI): asked
         // for every frame, as the game asks, and gone a moment after. The plain box below is for when that is not there.
-        bool promptShown;TMPro.TextMeshProUGUI promptType;string promptFrom,promptSet;
+        bool promptShown,promptPad;InputDeviceType promptKind;TMPro.TextMeshProUGUI promptType;string promptFrom,promptSet;
         void LateUpdate(){WorldKeys.Watch();if(HallStaging.Holding)return;Tick();if(leave.Asked!=null)hint=leave.Asked+L.T(" ещё раз — вся группа уйдёт из кабаре в лобби   •   ")+Mathf.CeilToInt(leave.Left)+L.T(" с");ShowPrompt();}
         // (2.34.30) F5 and the use key at the hall's exit take everybody to the lobby (a player-hosted visit; on the
         // Event Server nobody moves the group): asked once more, on the prompt line.
@@ -551,8 +557,9 @@ namespace StarlightCabaret
             {
                 var ui=ItemInfoUI.instance;if(!ui||!ui.isActiveAndEnabled||!PhysGrabber.instance)return;
                 if(!promptType)promptType=ui.GetComponent<TMPro.TextMeshProUGUI>();
-                if(hint!=promptFrom)
+                if(hint!=promptFrom||Pad.On!=promptPad||Pad.On&&Pad.Kind!=promptKind)
                 {
+                    promptPad=Pad.On;promptKind=Pad.Kind;
                     // (The game's type has no bullet and may lack a long dash: set what it has.)
                     promptFrom=hint;var font=promptType?promptType.font:null;var set=new System.Text.StringBuilder(hint.Length+8);
                     foreach(char c in hint)
@@ -562,7 +569,7 @@ namespace StarlightCabaret
                         char upper=char.ToUpperInvariant(c);if(upper!=c&&font.HasCharacter(upper)){set.Append(upper);continue;}
                         set.Append(c=='•'?"|":c=='—'||c=='–'?"-":c=='…'?"...":c=='«'||c=='»'||c=='“'||c=='”'?"\"":c=='ё'?"е":c=='Ё'?"Е":c=='ë'?"e":c=='Ë'?"E":""); // loc:keep (glyph fallback)
                     }
-                    promptSet=set.ToString();
+                    promptSet=Pad.Hint(set.ToString(),true);
                 }
                 ui.ItemInfoText(null,promptSet);promptShown=true;
             }
@@ -574,7 +581,7 @@ namespace StarlightCabaret
             if(inside)post?.Draw(journal.Value);
             if(hint.Length==0||promptShown)return;
             float width=Mathf.Min(590,Screen.width-24);
-            GUI.Box(new Rect((Screen.width-width)/2,Screen.height-84,width,29),hint);
+            GUI.Box(new Rect((Screen.width-width)/2,Screen.height-84,width,29),Pad.Hint(hint));
         }
     }
 }

@@ -829,7 +829,7 @@ namespace StarlightCabaret
             var pc=PlayerController.instance;if(!pc||!pc.rb)return;
             float reach=((float?)built?["hunt"]?["reach"]??1.9f)-.15f;var centre=body+Vector3.up*.9f;
             if(!hidden.Any(h=>Vector3.Distance(centre,h.At)<=reach))return;
-            var key=CabaretPlugin.UseKey;PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,"["+key+L.T("]  Забрать: ")+HuntKinds[kind].what);
+            var key=CabaretPlugin.UseKey;PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,Pad.Hint("["+key+L.T("]  Забрать: ")+HuntKinds[kind].what,true));
             if(Application.isFocused&&Cursor.lockState==CursorLockMode.Locked&&WorldKeys.Down(key))NativeCabaretClient.QuestAction(new JObject{{"action","quest_press"},{"button",0}});
         }
         static bool Member(JObject quest,int team)=>team!=0&&quest["teams"]?.Any(t=>(int)t["id"]==team&&t["members"].Any(m=>(int)m==CabaretNetwork.Actor))==true;
@@ -923,7 +923,7 @@ namespace StarlightCabaret
             if(view.Owners!=null&&best<view.Owners.Count&&(int)view.Owners[best]!=0&&(int)view.Owners[best]!=CabaretNetwork.Actor)
             {PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,(view.Type=="boiler"?L.T("Вентиль"):L.T("Колокол"))+" — "+OwnerName((int)view.Owners[best]));return;}
             MarkTarget(view,best,look);
-            PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,"["+key+"]  "+what);
+            PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,Pad.Hint("["+key+"]  "+what,true));
             bool accepting=Application.isFocused&&Cursor.lockState==CursorLockMode.Locked;
             if(accepting&&WorldKeys.Down(key))
                 NativeCabaretClient.QuestAction(PressMessage(view,run,best));

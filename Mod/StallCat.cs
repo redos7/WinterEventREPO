@@ -441,9 +441,10 @@ namespace StarlightCabaret
             hint = cooling ? (feeding ? L.T("Кот ест…") : playing ? L.T("Кот играет…") : L.T("Мур-р-р…")) : key + L.T("   Погладить кота")
                 + (space ? "    •    " + playKey + L.T("   Клубок") : "")
                 + (offer ? "    •    " + L.T("5  Угостить кота") : "");
+            if (space) Pad.OfferSecond();
             bool play = space && playPressed && !pressed;
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
-            bool feed = offer && !WorldKeys.Typing && !pressed && !play && (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)
+            bool feed = offer && !WorldKeys.Typing && !pressed && !play && (FestiveShop.BagPress(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)
                 || keyboard != null && (keyboard.digit5Key.wasPressedThisFrame || keyboard.numpad5Key.wasPressedThisFrame));
             if ((pressed || play || feed) && !waiting)
             {

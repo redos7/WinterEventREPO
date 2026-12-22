@@ -88,7 +88,15 @@ namespace StarlightCabaret
             bottom.Add(L.T("Пред."),()=>DjDeck.Prev());bottom.Add("",()=>DjDeck.Toggle(DjDeck.Live),L.T("Пробел"),DeskPlate.Kind.Primary);bottom.Add(L.T("Далее"),()=>DjDeck.Next(),"N");
             Labels();
             Wire();built=Time.unscaledTime;
+            // (2.34.34) On a gamepad: the lists' windows move under the focus, the triggers turn them, the two buttons a menu
+            // leaves over are play/pause and next.
+            PadList.Make(libraryArea,by=>Slide(ref libraryFrom,by,DjDeck.Shown().Count));PadList.Make(queueArea,by=>Slide(ref queueFrom,by,DjDeck.Queue.Count));
+            var pad=PadPage.On(popup);pad.Scope=()=>lightsOpen?lightsPanel:null;pad.Start=()=>bottom.Buttons[1].transform;
+            pad.Back=()=>{if(lightsOpen||ask.Asked==null)return false;ask.Clear();AskFrame();return true;};
+            pad.Turn=by=>{if(lightsOpen)return;if(DeskKit.Over(queueArea))Slide(ref queueFrom,by*Rows,DjDeck.Queue.Count);else Slide(ref libraryFrom,by*Rows,DjDeck.Shown().Count);};
+            pad.West=()=>DjDeck.Toggle(DjDeck.Live);pad.North=()=>DjDeck.Next();
         }
+        bool Slide(ref int from,int by,int count){int was=from;from=Mathf.Clamp(from+by,0,Mathf.Max(0,count-Rows));if(from!=was)listsAt=0;return from!=was;}
         TextMeshProUGUI Text(string name,float x,float y,float width,float height,float size,Color colour,TextAlignmentOptions align,Transform parent=null)
         {
             // Middle by the font's line, not the letters' shapes: a line's baseline must not move with what it says.
@@ -434,6 +442,8 @@ namespace StarlightCabaret
                     times[i]=desk.Text(right?"Left":"Elapsed",right?width/2:6,height/2,width/2-6,height-2,12,onFill?OnFill:Ink,right?TextAlignmentOptions.Right:TextAlignmentOptions.Left,onFill?fillMask:Area);
                 }
                 pointer=Piece("Pointer",Area,Look(stock?stock.barPointer:null),Color.white).rectTransform;Place(pointer,0,-2,2,height+4);pointer.gameObject.SetActive(false);
+                // A gamepad's left and right: five seconds.
+                PadSpot.Make(Area,by=>{var m=DjDeck.Mixer[this.deck];if(m.Length<=0)return;DjDeck.Seek(this.deck,Mathf.Clamp((float)m.Seconds+by*5,0,m.Length-.5f));MenuManager.instance.MenuEffectClick(MenuManager.MenuClickEffectType.Tick,this.desk.page);});
             }
             /// Where the deck is, as a pointer dragging the bar to `at` (0..1) puts it.
             internal void Set(float at)
@@ -451,7 +461,7 @@ namespace StarlightCabaret
                 if(dragging&&!Input.GetMouseButton(0))dragging=false;
                 if(over||dragging)
                 {
-                    float f=Mathf.Clamp01((local.x-Area.rect.xMin)/width);pointer.gameObject.SetActive(true);pointer.anchoredPosition=new Vector2(f*width-1,-2);if(dragging){Set(f);at=f;}
+                    float f=PadMenu.Holds(Area)?at:Mathf.Clamp01((local.x-Area.rect.xMin)/width);pointer.gameObject.SetActive(true);pointer.anchoredPosition=new Vector2(f*width-1,-2);if(dragging){Set(f);at=f;}
                 }
                 else if(pointer.gameObject.activeSelf)pointer.gameObject.SetActive(false);
                 fillMask.sizeDelta=new Vector2(width*at,Area.rect.height);
@@ -528,7 +538,7 @@ namespace StarlightCabaret
             {
                 // Over everything; what lies under it takes no pointer while it is open (the stock controls read the mouse
                 // themselves, not through raycasts, so they are switched off, and on again on closing).
-                lightsPanel.SetAsLastSibling();
+                lightsPanel.SetAsLastSibling();PadMenu.Want(()=>lightsPanel);
                 var own=new HashSet<MenuButton>(lightRows.SelectMany(r=>r.Buttons).Concat(modeRow.Buttons).Concat(lightsKey.Buttons));
                 foreach(var b in layer.GetComponentsInChildren<MenuButton>(false))if(!own.Contains(b)&&b.enabled){b.enabled=false;lightsMuted.Add(b);var ui=b.GetComponent<Button>();if(ui&&ui.enabled){ui.enabled=false;lightsMuted.Add(ui);}}
                 foreach(var s in layer.GetComponentsInChildren<MenuSlider>(false))if(s.enabled){s.enabled=false;lightsMuted.Add(s);}

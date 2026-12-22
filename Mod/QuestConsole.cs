@@ -41,7 +41,10 @@ namespace StarlightCabaret
             MenuManager.instance.PagePopUp(host?L.T("Ведущий"):L.T("Оператор"),Color.white,"",L.T("Назад"),false);
             var popup=MenuPagePopUp.instance;var desk=popup.gameObject.AddComponent<QuestConsole>();Shown=desk;
             desk.host=host;desk.popup=popup;desk.section=host?lastHost:Section.Camera;
-            desk.Arrange();desk.Show(desk.section);
+            desk.Arrange();
+            var pad=PadPage.On(popup);pad.Start=desk.PadStart;pad.Back=desk.PadBack;pad.Turn=desk.Turn;
+            pad.Tab=by=>{if(desk.tabs.Count<2)return;int at=desk.tabs.FindIndex(t=>t.section==desk.section);if(at<0)at=desk.tabs.FindIndex(t=>t.section==Section.Scores);desk.Show(desk.tabs[(at+by+desk.tabs.Count)%desk.tabs.Count].section);PadMenu.Want(desk.PadStart);};
+            desk.Show(desk.section);
         }
         static void Do(JObject command)=>NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",command}});
         static void Role(string action,int actor)=>NativeCabaretClient.QuestAction(new JObject{{"action",action},{"actor",actor}});
@@ -138,7 +141,7 @@ namespace StarlightCabaret
             // The section's name underlined in gold: which one is open, read at a glance.
             if(tabX.TryGetValue(lit,out var at)&&tabs.Count>1){if(!tabMark)tabMark=DeskKit.Box("Tab mark",layer,0,27,10,2,DeskKit.Gold);DeskKit.Put(tabMark.rectTransform,at.x,27.5f,at.w,2);}
             page.menuHeader.text=(host?L.T("ВЕДУЩИЙ · "):L.T("ОПЕРАТОР · "))+L.T(Names[s]);
-            Refresh(true);Wire();
+            Refresh(true);Wire();if(s==Section.History||s==Section.Party)PadMenu.Want(PadStart);
         }
         void Wire()
         {
@@ -189,7 +192,36 @@ namespace StarlightCabaret
                 if(tabs.Count>1&&(Down(KeyCode.Alpha1+i,UnityEngine.InputSystem.Key.Digit1+i)||Down(KeyCode.Keypad1+i,UnityEngine.InputSystem.Key.Numpad1+i))&&tabs[i].section!=section){Show(tabs[i].section);return;}
             // PgUp/PgDn: the room cards, the list or the posters of the section a page on.
             int turn=Down(KeyCode.PageDown,UnityEngine.InputSystem.Key.PageDown)?1:Down(KeyCode.PageUp,UnityEngine.InputSystem.Key.PageUp)?-1:0;
-            if(turn!=0)switch(section)
+            if(turn!=0)Turn(turn);
+            if(tabs.Count>1&&Down(KeyCode.Tab,UnityEngine.InputSystem.Key.Tab))
+            {
+                bool shift=Input.GetKey(KeyCode.LeftShift)||keys!=null&&keys.leftShiftKey.isPressed;
+                int at=tabs.FindIndex(t=>t.section==section);Show(tabs[(at+(shift?tabs.Count-1:1))%tabs.Count].section);
+            }
+        }
+        // ---- the gamepad (2.34.34): where it starts on each section, what Back closes before the desk itself
+        Transform PadStart()
+        {
+            switch(section)
+            {
+                case Section.Rooms:return roomPicked>=0?roomDetail:grid;
+                case Section.People:return picked!=0?(assignChips.Count>0?assignChips[0].Rect:pickRoot):rosterRows.Area;
+                case Section.Scores:return scoreRows.Area;
+                case Section.Camera:return cameraRows.Area;
+                default:return roots[section];
+            }
+        }
+        bool PadBack()
+        {
+            if(ask.Asked!=null){ask.Clear();Refresh(true);return true;}
+            if(section==Section.Rooms&&roomPicked>=0){PickRoom(-1);return true;}
+            if(section==Section.People&&picked!=0){string was=picked.ToString();picked=0;Refresh(true);PadMenu.Want(()=>rosterRows.At(was)??rosterRows.Area);return true;}
+            if(section==Section.History||section==Section.Party){Show(Section.Scores);PadMenu.Want(PadStart);return true;}
+            return false;
+        }
+        void Turn(int turn)
+        {
+            switch(section)
             {
                 case Section.People:peopleRows.Scroll(turn*12);break;
                 case Section.Stage:TurnFilms(turn);break;
@@ -203,11 +235,6 @@ namespace StarlightCabaret
                 case Section.Party:partyRows.Page(turn);break;
                 case Section.Camera:cameraRows.Scroll(turn*12);break;
                 case Section.Rooms:if(roomPicked>=0)StepRoom(turn);else TurnRooms(turn);break;
-            }
-            if(tabs.Count>1&&Down(KeyCode.Tab,UnityEngine.InputSystem.Key.Tab))
-            {
-                bool shift=Input.GetKey(KeyCode.LeftShift)||keys!=null&&keys.leftShiftKey.isPressed;
-                int at=tabs.FindIndex(t=>t.section==section);Show(tabs[(at+(shift?tabs.Count-1:1))%tabs.Count].section);
             }
         }
         void Refresh(bool force)
@@ -260,7 +287,7 @@ namespace StarlightCabaret
             }
             if(say.Length==0&&fireworks&&(HallFireworks.Remaining>0||DeskKit.Over((RectTransform)fireworks.transform)))
             {
-                DeskKit.Say(notice,HallFireworks.Remaining>0?L.T("Смотрите вверх над сценой · Esc — закрыть"):L.T("Салют над сценой · ")+(duration!=null?showSeconds:HallFireworks.DefaultSeconds)+L.T(" с"));
+                DeskKit.Say(notice,HallFireworks.Remaining>0?(Pad.On?L.T("Смотрите вверх над сценой · ")+Pad.Word("buttonEast")+L.T(" — закрыть"):L.T("Смотрите вверх над сценой · Esc — закрыть")):L.T("Салют над сценой · ")+(duration!=null?showSeconds:HallFireworks.DefaultSeconds)+L.T(" с"));
                 DeskKit.Tint(notice,DeskKit.Gold);
                 return;
             }
@@ -268,7 +295,8 @@ namespace StarlightCabaret
             if(say.Length==0){say=Hint.Length>0?Hint:Idle();tone=DeskKit.Dim;}
             DeskKit.Say(notice,say);DeskKit.Tint(notice,tone);
         }
-        string Idle()=>duration!=null&&!dragLive?L.T("Tab — разделы · PgUp/PgDn — страницы · Esc — закрыть"):dragLive?L.T("Отпустите над карточкой комнаты или командой"):tabs.Count>1?"1–"+tabs.Count+L.T(" или Tab — разделы · колесо, PgUp/PgDn — страницы · Esc — закрыть"):L.T("колесо, PgUp/PgDn — список · Esc — закрыть");
+        static string PadIdle(bool tabbed)=>(tabbed?Pad.Word("leftShoulder")+"/"+Pad.Word("rightShoulder")+L.T(" — разделы · "):"")+Pad.Word("leftTrigger")+"/"+Pad.Word("rightTrigger")+L.T(" — страницы · ")+Pad.Word("buttonEast")+L.T(" — закрыть");
+        string Idle()=>Pad.On&&!dragLive?PadIdle(tabs.Count>1):duration!=null&&!dragLive?L.T("Tab — разделы · PgUp/PgDn — страницы · Esc — закрыть"):dragLive?L.T("Отпустите над карточкой комнаты или командой"):tabs.Count>1?"1–"+tabs.Count+L.T(" или Tab — разделы · колесо, PgUp/PgDn — страницы · Esc — закрыть"):L.T("колесо, PgUp/PgDn — список · Esc — закрыть");
         // ---- dragging a team chip onto a room, a player onto a team
         object dragged;string dragLabel;Vector2 dragFrom;bool dragLive;TextMeshProUGUI ghost;
         readonly List<(RectTransform rect,Func<object,bool> accepts,Action<object> drop)> targets=new List<(RectTransform,Func<object,bool>,Action<object>)>();

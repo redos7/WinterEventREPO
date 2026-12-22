@@ -50,9 +50,9 @@ namespace StarlightCabaret
                 t.Price=kit.Text("Price",t.Rect,6,th-8,tw-12,9,9f,DeskKit.Dim,TextAlignmentOptions.Center);
                 float icon=Mathf.Min(tw-20,th-44);var p=new GameObject("Gift icon",typeof(RectTransform),typeof(RawImage));p.transform.SetParent(t.Rect,false);
                 DeskKit.Put((RectTransform)p.transform,(tw-icon)/2,4,icon,icon);t.Icon=p.GetComponent<RawImage>();t.Icon.raycastTarget=false;
-                giftTiles.Add(t);
+                giftTiles.Add(t);PadSpot.Make(t.Rect);
             }
-            kit.Text("Shop hint",root,14,Foot-14,ShopW,11,10,DeskKit.Dim).text=L.T("Подарок ложится в свободный слот инвентаря (клавиши 1–3), монеты не тратятся.");
+            kit.Text("Shop hint",root,14,Foot-14,ShopW,11,10,DeskKit.Dim).text=Pad.On?L.T("Подарок ложится в свободный слот инвентаря, монеты не тратятся."):L.T("Подарок ложится в свободный слот инвентаря (клавиши 1–3), монеты не тратятся.");
             // Whom, how many, the room they have, the press.
             float x=12+ShopW+10,w=W-12-x;
             DeskKit.Box("Give panel",root,x,Main,w,Foot-Main-6,DeskKit.Panel);

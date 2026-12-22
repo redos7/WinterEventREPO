@@ -69,7 +69,7 @@ namespace StarlightCabaret
                     int mine=0;for(int s=0;s<3;s++)if(GiftInSlot(s,me,out _)==kind)mine++;
                     string text=from+": "+GiftName(kind)+(count>1&&mine>1?" ×"+mine:"");
                     SemiFunc.UIFocusText(text,Color.white,new Color(1f,.85f,.3f),5f);
-                    Notice(text+(slots?L.T(" · в инвентаре, клавиши 1–3"):L.T(" · клавиша ")+(kind+6)));
+                    Notice(text+(slots?Pad.On?L.T(" · в инвентаре, крестовина"):L.T(" · в инвентаре, клавиши 1–3"):Pad.On?L.T(" · в сумке"):L.T(" · клавиша ")+(kind+6)));
                 }
                 else if(full){string text=L.T("Ведущий раздал «")+GiftName(kind)+L.T("», но ")+(slots?L.T("в вашем инвентаре нет места (3 из 3)"):L.T("ваша сумка полна (6 из 6)"));SemiFunc.UIFocusText(text,Color.white,new Color(1f,.6f,.45f),5f);Notice(text);}
             }

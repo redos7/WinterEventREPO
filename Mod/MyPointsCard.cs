@@ -31,6 +31,7 @@ namespace StarlightCabaret
             now=kit.Text("Card now",layer,16,Top+12,W-32,14,12.5f,DeskKit.Ink);
             DeskKit.Box("Card header rule",layer,16,Top,W-32,1,DeskKit.Line);
             DeskKit.Box("Split",layer,16,Top+24,W-32,1,DeskKit.Line);
+            var pad=PadPage.On(popup);pad.Start=()=>rows.Area;pad.Turn=by=>rows.Scroll(by*Visible);pad.Back=()=>{popup.ButtonEvent();return true;};
             rows=new DeskRows(kit,layer,"My points",14,Top+30,W-28,Visible,20,12f,.5f,250){Empty=L.T("Пока ни одного начисления — их дают комнаты, находки и караоке")};
             note=kit.Text("Card note",layer,16,Foot-13,W-32,12,10.5f,DeskKit.Dim);
             back=popup.okButton;back.transform.SetParent(layer,false);back.maxWidth=float.PositiveInfinity;back.transform.localScale=Vector3.one*.6f;kit.Place(back,16,Foot+14);

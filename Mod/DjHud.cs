@@ -197,7 +197,7 @@ namespace StarlightCabaret
             if(check.gameObject.activeSelf&&Time.unscaledTime>checkUntil)check.gameObject.SetActive(false);
             var m=DjMixer.Live;bool desk=DjDeck.KeysActive,playing=m!=null&&m.Playing;int live=DjDeck.Live;var deck=m!=null?m[live]:null;var side=DjDeck.Sides[live];var voice=NativeCabaretVoice.Current;
             bool track=deck!=null&&deck.Clip&&deck.Length>0&&side.Track!=null&&(playing||desk);
-            Keys(desk?L.T("Диджей: [E] пульт · [F] отойти\n[Пробел] пуск/пауза · [N] далее\n[M] микрофон\n[Стрелки] кроссфейдер / музыка"):L.T("Диджей: [E] у пульта: пульт · [F] за пульт"));
+            Keys(StarlightCabaret.Pad.On?"["+StarlightCabaret.Pad.Name(PadKey.Use)+"] "+L.T("пульт")+" · ["+StarlightCabaret.Pad.Word("dpad/down")+"] "+L.T("все действия"):desk?L.T("Диджей: [E] пульт · [F] отойти\n[Пробел] пуск/пауза · [N] далее\n[M] микрофон\n[Стрелки] кроссфейдер / музыка"):L.T("Диджей: [E] у пульта: пульт · [F] за пульт"));
             bool lit=DjLights.Shown;Lay(track,lit);
             // The state: on the air (the voice is going out) green; paused at the desk grey; nothing playing dim; away gold.
             bool air=voice&&voice.Transmitting;
@@ -213,7 +213,7 @@ namespace StarlightCabaret
                 ((RectTransform)progressFill.transform).sizeDelta=new Vector2((Width-2*Pad)*Mathf.Clamp01(at/deck.Length),3);DeskKit.Tint(progressFill,playing?Go:Gold);
             }
             // What comes next, or why the hall hears nothing.
-            Set(next,desk||playing?DjDeck.NextLine():!desk&&deck!=null&&deck.Clip?L.T("Музыка остановлена — подойдите к пульту"):DjDeck.Queue.Count>0?L.T("В очереди: ")+DjDeck.Queue.Count:L.T("Ничего не играет — [E] пульт"));
+            Set(next,desk||playing?DjDeck.NextLine():!desk&&deck!=null&&deck.Clip?L.T("Музыка остановлена — подойдите к пульту"):DjDeck.Queue.Count>0?L.T("В очереди: ")+DjDeck.Queue.Count:StarlightCabaret.Pad.Hint(L.T("Ничего не играет — [E] пульт")));
             // The microphone's badge: talking (the music ducked) lit green, on outlined, off or none grey.
             bool hostTalks=desk&&m!=null&&m.HostDucking&&!m.Talking,talking=desk&&m!=null&&m.Talking;
             string micSays=hostTalks?L.T("Ведущий говорит"):desk&&m!=null?(!m.MicOn?L.T("Микрофон выкл"):talking?L.T("Говорите"):m.HasMicrophone?L.T("Микрофон вкл"):L.T("Микрофона нет")):voice&&voice.HasMicrophone?L.T("Микрофон"):L.T("Микрофона нет");

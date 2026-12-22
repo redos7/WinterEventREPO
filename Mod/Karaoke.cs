@@ -112,6 +112,8 @@ namespace StarlightCabaret
         internal const KeyCode ApplauseKey=KeyCode.B,CheerKey=KeyCode.V;
         static float nextReact;internal static int MyVote;static int myVoteRun;
         internal static int VoteFor(int run)=>myVoteRun==run?MyVote:0;
+        internal static bool CanReact{get{if(!Supported||Run==null)return false;string p=Phase;return p=="singing"||p=="called"||p=="voting"||p=="result";}}
+        internal static bool CanVote=>Supported&&Run!=null&&Phase=="voting"&&!IAmSinger;
         internal static void Keys(bool accepting)
         {
             if(!accepting||!Supported||Run==null||QuestConsole.DeskOpen)return;
@@ -122,6 +124,13 @@ namespace StarlightCabaret
                 int kind=Down(ApplauseKey,UnityEngine.InputSystem.Key.B)?1:Down(CheerKey,UnityEngine.InputSystem.Key.V)?2:0;
                 if(kind>0&&Time.unscaledTime>=nextReact){nextReact=Time.unscaledTime+.45f;Send(new JObject{{"op","react"},{"kind",kind}});}
             }
+            if(CanReact&&!DjDeck.KeysActive&&Time.unscaledTime>=nextReact)
+            {
+                int kind=Pad.Down(PadKey.Applause)?1:Pad.Down(PadKey.Cheer)?2:0;
+                if(kind>0){nextReact=Time.unscaledTime+.45f;Send(new JObject{{"op","react"},{"kind",kind}});}
+            }
+            // A pad has no row of digits: the bumpers take a star off or add one, from three the first time.
+            if(CanVote){int by=Pad.Down(PadKey.BagNext)?1:Pad.Down(PadKey.BagPrev)?-1:0;if(by!=0){int mine=VoteFor(RunN);Vote(mine==0?3:Mathf.Clamp(mine+by,1,5));}}
             if(phase=="voting"&&!IAmSinger)
                 for(int i=1;i<=5;i++)
                     if(Down(KeyCode.Alpha0+i,UnityEngine.InputSystem.Key.Digit1+i-1)||Down(KeyCode.Keypad0+i,UnityEngine.InputSystem.Key.Numpad1+i-1)){Vote(i);break;}
@@ -497,7 +506,7 @@ namespace StarlightCabaret
             }
             ulong until=(ulong?)run?["vote_until"]??0;double left=until>0?(until-NativeProps.TickNow())/(double)NativeCabaretClient.TickHz:0;
             int votes=(int?)run?["votes"]??0;
-            DeskKit.Say(voteTime,(singer?"":mine>0?L.T("ваша оценка: ")+mine+"★ · ":L.T("клавиши 1–5 · "))+L.T("голосов: ")+votes+(left>0?" · "+Mathf.CeilToInt((float)left)+L.T(" с"):""));
+            DeskKit.Say(voteTime,(singer?"":mine>0?L.T("ваша оценка: ")+mine+"★ · ":Pad.On?Pad.Word("dpad/down")+" + "+Pad.Word("leftShoulder")+"/"+Pad.Word("rightShoulder")+" · ":L.T("клавиши 1–5 · "))+L.T("голосов: ")+votes+(left>0?" · "+Mathf.CeilToInt((float)left)+L.T(" с"):""));
             float part=Mathf.Clamp01((float)left/20f);var bar=(RectTransform)voteBar.transform;bar.sizeDelta=new Vector2(360*part,5);
             // The countdown ring (the listeners' card; the singer's compact one keeps the bar).
             bool ring=fx&&!singer;DeskKit.Show(voteRingBack,ring);DeskKit.Show(voteBarBack,!ring);

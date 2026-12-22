@@ -171,7 +171,7 @@ namespace StarlightCabaret
             scope.Owl=true;
             scope.Frame=Time.frameCount;
             scope.Overlay.gameObject.SetActive(true);
-            if (scope.Help) scope.Help.text=key+L.T(" — отойти");
+            if (scope.Help) scope.Help.text=(Pad.On?Pad.Word("buttonEast"):key.ToString())+L.T(" — отойти");
             ControlOwl(mail.Perch,false);
         }
 
