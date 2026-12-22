@@ -82,8 +82,11 @@ namespace StarlightCabaret
             var image = doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
             // The atlas is compressed (DXT1, 2.7 MB with its mip chain instead of 21 MB): it is goods seen across a counter.
             var map = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Stall props", filterMode = FilterMode.Trilinear, anisoLevel = 2, wrapMode = TextureWrapMode.Clamp }; owned.Add(map);
-            if (!ImageConversion.LoadImage(map, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid stall props atlas");
-            map.Compress(true); map.Apply(true, true);
+            if (!WorkerTexture.Load(map, source, image, "stallprops", true))
+            {
+                if (!ImageConversion.LoadImage(map, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid stall props atlas");
+                map.Compress(true); map.Apply(true, true);
+            }
             paint = new Material(WardrobeModels.LitShader()) { name = "Stall props" }; owned.Add(paint);
             if (paint.HasProperty("_MainTex")) paint.SetTexture("_MainTex", map); if (paint.HasProperty("_BaseMap")) paint.SetTexture("_BaseMap", map);
             StallFinishes.Apply(source, primitive, paint, owned);

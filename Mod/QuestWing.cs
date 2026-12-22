@@ -110,6 +110,15 @@ namespace StarlightCabaret
             longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);Debug.Log("[Native Cabaret] "+file+" read in "+((Time.realtimeSinceStartup-mark)*1000).ToString("F0")+" ms");yield return null;mark=Time.realtimeSinceStartup;
             var doc=source.Document;var meshes=new Dictionary<int,Mesh>();var materials=new Dictionary<int,Material>();
             var nodes=(JArray)doc["nodes"];
+            // (2.34.32) the pictures of exactly the materials the loop below uses, made ready on workers in its order
+            foreach(var index in (JArray)doc["scenes"][(int?)doc["scene"]??0]["nodes"])
+            {
+                var node=(JObject)nodes[(int)index];if(node["mesh"]==null)continue;string name=(string)node["name"]??"";
+                if(file=="QuestWing.glb"&&(retired.Contains(name)||name=="valve_stand"||name.StartsWith("valve_stand.",StringComparison.Ordinal)))continue;
+                int used=(int?)doc["meshes"][(int)node["mesh"]]["primitives"][0]["material"]??-1;if(used<0)continue;
+                var def=doc["materials"][used];var colour=def["pbrMetallicRoughness"]?["baseColorTexture"];
+                if(colour!=null&&(string)def["name"]!="Glass")WorkerTexture.Start("wing",source,doc["images"][(int)doc["textures"][(int)colour["index"]]["source"]],(w,h)=>true);
+            }
             foreach(var index in (JArray)doc["scenes"][(int?)doc["scene"]??0]["nodes"])
             {
                 var node=(JObject)nodes[(int)index];if(node["mesh"]==null)continue;
@@ -123,9 +132,13 @@ namespace StarlightCabaret
                 }
                 int material=(int?)doc["meshes"][mi]["primitives"][0]["material"]??-1;
                 if(!materials.TryGetValue(material,out var finish)){
+                    // (2.34.32) its picture made ready on a worker (WorkerTexture): waited for here without holding a frame
+                    var wanted=material>=0?doc["materials"][material]?["pbrMetallicRoughness"]?["baseColorTexture"]:null;
+                    if(wanted!=null){var pending=WorkerTexture.Pending(source,doc["images"][(int)doc["textures"][(int)wanted["index"]]["source"]],"wing");
+                        if(pending!=null){while(!pending.IsCompleted)yield return pending;mark=Time.realtimeSinceStartup;}}
                     // Decoding a picture and compressing it are each a visible fraction of a frame: one per frame, never both.
                     finish=Finish(source,material,out var picture);materials[material]=finish;longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);yield return null;mark=Time.realtimeSinceStartup;
-                    if(picture)
+                    if(picture&&picture.isReadable)
                     {
                         // Twelve room atlases uncompressed would be a quarter of a gigabyte of video memory.
                         try{picture.Compress(false);}catch(Exception){}
@@ -161,6 +174,7 @@ namespace StarlightCabaret
             // 2.25: the wing lies 150-290 m east of the estate, inside the hall camera's far plane: draw its rooms only for a
             // camera inside the wing (a player there, the operator's broadcast of a room), never for the hall.
             shown=visual;Camera.onPreCull+=Cull;
+            WorkerTexture.Forget();
             Debug.Log("[Native Cabaret] Quest wing ready: "+built+" objects, "+props.Count+" prop models in "+(Time.realtimeSinceStartup-began).ToString("F1")+" s, longest step "+(longest*1000).ToString("F0")+" ms");
         }
         Material Finish(StaticGltf source,int index,out Texture2D picture)
@@ -188,7 +202,7 @@ namespace StarlightCabaret
             {
                 var image=doc["images"][(int)doc["textures"][(int)texture["index"]]["source"]];
                 var tex=new Texture2D(2,2,TextureFormat.RGB24,true){name=name+" colour",filterMode=FilterMode.Trilinear,anisoLevel=baked?4:2,wrapMode=TextureWrapMode.Clamp};owned.Add(tex);
-                if(ImageConversion.LoadImage(tex,source.ImageBytes(image),false))
+                if(WorkerTexture.Load(tex,source,image,"wing",true)||ImageConversion.LoadImage(tex,source.ImageBytes(image),false))
                 {
                     picture=tex;
                     if(mat.HasProperty("_MainTex"))mat.SetTexture("_MainTex",tex);if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);

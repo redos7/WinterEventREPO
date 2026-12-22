@@ -20,7 +20,7 @@ namespace StarlightCabaret
             internal Vector3[] GateP; internal Vector2[] GateUv; internal List<int> GateTriangles;
             internal Vector3[] LensP; internal int[] LensIndices;
         }
-        sealed class ArtSheet { internal byte[] Image; internal readonly List<ArtPiece> Pieces = new List<ArtPiece>(); }
+        sealed class ArtSheet { internal byte[] Image; internal WorkerImage Decoded; internal readonly List<ArtPiece> Pieces = new List<ArtPiece>(); }
         static readonly Dictionary<string, System.Threading.Tasks.Task<List<ArtSheet>>> artAhead = new Dictionary<string, System.Threading.Tasks.Task<List<ArtSheet>>>();
         static System.Threading.Tasks.Task<List<ArtSheet>> PlaceArtAhead(string resource)
         {
@@ -112,15 +112,23 @@ namespace StarlightCabaret
             yield return reading;
             lock (artAhead) artAhead.Remove(resource);
             var sheets=reading.Result;
+            // (2.34.32) Each page is decoded on a worker, at most three ahead of the one being uploaded (a 4096² page is
+            // 48 MB decoded); a page whose decode is not done is waited for by yielding it (frames go on meanwhile).
+            var decodes=new System.Threading.Tasks.Task<WorkerImage>[sheets.Count];
+            void Ahead(int i){ if(i<sheets.Count&&decodes[i]==null){ var bytes=sheets[i].Image; decodes[i]=System.Threading.Tasks.Task.Run(()=>WorkerImage.Decode(bytes)); } }
             for (int page=0; page<sheets.Count; page++)
             {
                 var sheet=sheets[page];
+                for (int k=page; k<page+3; k++) Ahead(k);
+                while (!decodes[page].IsCompleted) yield return decodes[page];
+                sheet.Decoded=decodes[page].Status==System.Threading.Tasks.TaskStatus.RanToCompletion?decodes[page].Result:null; decodes[page]=null;
                 var label=resource+" atlas "+page;
                 var tex=new Texture2D(2,2,TextureFormat.RGB24,false) {
                     name=label, wrapMode=TextureWrapMode.Clamp, filterMode=FilterMode.Bilinear, ignoreMipmapLimit=true };
                 owned.Add(tex);
-                if (!ImageConversion.LoadImage(tex,sheet.Image,true)) throw new InvalidDataException(label);
-                sheet.Image=null;
+                // (2.34.32) decoded on the reading worker: here it is only uploaded
+                if (!(sheet.Decoded != null && sheet.Decoded.Upload(tex, WorkerImage.Verify ? sheet.Image : null)) && !ImageConversion.LoadImage(tex,sheet.Image,true)) throw new InvalidDataException(label);
+                sheet.Image=null; sheet.Decoded?.Dispose(); sheet.Decoded=null;
                 var paint=new Material(shader){name=label};
                 owned.Add(paint);
                 paint.mainTexture=tex;

@@ -121,9 +121,12 @@ namespace StarlightCabaret
             src.AddBlink(mesh, primitive);
             var coat = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Tabby coat", filterMode = FilterMode.Trilinear };
             owned.Add(coat);
-            if (!coat.LoadImage(src.ImageBytes(doc["images"][0]), false))
-                throw new System.IO.InvalidDataException("Invalid stall cat coat");
-            coat.Compress(true); coat.Apply(true, true);
+            if (!WorkerTexture.Load(coat, src, doc["images"][0], "cat", true))
+            {
+                if (!coat.LoadImage(src.ImageBytes(doc["images"][0]), false))
+                    throw new System.IO.InvalidDataException("Invalid stall cat coat");
+                coat.Compress(true); coat.Apply(true, true);
+            }
             var mat = new Material(WardrobeModels.LitShader()) { name = "Winter tabby" }; owned.Add(mat);
             foreach (var key in new[] { "_MainTex", "_BaseMap", "_EmissionMap" })
                 if (mat.HasProperty(key)) mat.SetTexture(key, coat);

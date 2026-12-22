@@ -1,0 +1,3 @@
+StbImageSharp 2.30.15 (https://github.com/StbSharp/StbImageSharp, tag 2.30.15, commit 6fd7aeb): the src folder as released.
+License: Public Domain (README of that release), a C# port of stb_image by Sean Barrett (public domain / MIT).
+Used by WorkerImage.cs to decode JPEG/PNG atlases on worker threads (2.34.32).
