@@ -13,7 +13,7 @@ namespace StarlightCabaret
     internal static class Signposts
     {
         const float Lowest = 1.30f, Highest = 2.50f;          // the old planks, over the pole's foot
-        const float Width = 1.30f, Height = .235f, Step = .262f, Depth = .022f, Pole = .075f;
+        const float Width = 1.42f, Height = .25f, Step = .272f, Depth = .022f, Pole = .075f;
 
         static string Says(string place)
         {
@@ -69,7 +69,7 @@ namespace StarlightCabaret
                         batch.Sign(new FestiveLettering.SignSpec
                         {
                             Id = "signpost " + stood + " " + i, T = Treatment.Painted, Text = Says((string)ways[i][0]), At = centre + normal * (Depth / 2), Normal = normal,
-                            Width = Width, Height = Height, Depth = Depth, Outdoors = side > 0, Deco = Ornament.None, BoardMaterial = "Walnut", Lamp = false,
+                            Width = Width, Height = Height, Depth = Depth, Outdoors = side > 0, Deco = Ornament.None, BoardMaterial = "Chestnut", RimMaterial = "Honey", Lamp = false,
                             // Its point is on the reader's right when he looks along the normal's back with the way on that side.
                             Board = Vector3.Dot(Vector3.Cross(Vector3.up, -normal), along) > 0 ? FestiveLettering.Shape.Finger : FestiveLettering.Shape.FingerLeft,
                         }, "Signpost lettering");
