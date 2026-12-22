@@ -1,13 +1,13 @@
 {
  "version": 1,
- "note": "file = WebP, fallback = JPEG. Alt texts are per language; the page picks alt[lang]. No text is baked into any image.",
+ "note": "file = WebP, fallback = JPEG. Alt texts are per language; the page picks alt[lang]. No text is baked into any image. kind: see LICENSE.md.",
  "hero": {
   "key": "hero",
   "file": "hero-wide.webp",
   "fallback": "hero-wide.jpg",
   "width": 1920,
   "height": 900,
-  "kind": "generated",
+  "kind": "illustration+game-render",
   "alt": {
    "en": "A glowing timber-and-glass cabaret hall on a snowy estate at night, aurora and moon above, a festive train beside it and three costumed robots walking towards the doors.",
    "ru": "Светящийся деревянно-стеклянный зал кабаре в заснеженной усадьбе ночью, над ним северное сияние и луна, рядом праздничный поезд, к дверям идут три робота в костюмах."
@@ -19,7 +19,7 @@
   "fallback": "hero-portrait.jpg",
   "width": 1080,
   "height": 1350,
-  "kind": "generated",
+  "kind": "illustration+game-render",
   "alt": {
    "en": "Portrait version of the key art: the glowing cabaret hall under the aurora with three costumed robots walking towards it.",
    "ru": "Вертикальная версия: светящийся зал кабаре под северным сиянием и три робота в костюмах, идущие к нему."
@@ -32,10 +32,10 @@
    "fallback": "feature-stage-dj.jpg",
    "width": 1200,
    "height": 675,
-   "kind": "generated",
+   "kind": "illustration+game-render",
    "alt": {
-    "en": "Robots dance by the red velvet stage while a DJ in a nutcracker costume spins records under a brass star.",
-    "ru": "Роботы танцуют у сцены с красным бархатом, диджей в костюме Щелкунчика крутит пластинки под латунной звездой."
+    "en": "Guests in costumes dance by the red velvet stage while a DJ in headphones plays at the desk under a brass star.",
+    "ru": "Гости в костюмах танцуют у сцены с красным бархатом, диджей в наушниках играет за пультом под латунной звездой."
    }
   },
   {
@@ -44,10 +44,10 @@
    "fallback": "feature-karaoke.jpg",
    "width": 1200,
    "height": 675,
-   "kind": "generated",
+   "kind": "illustration+game-render",
    "alt": {
-    "en": "A robot in a Father Christmas costume sings karaoke on stage as the audience cheers from lamp-lit tables.",
-    "ru": "Робот в костюме Деда Мороза поёт караоке на сцене, зрители аплодируют за столиками с лампами."
+    "en": "A guest in the Father Christmas costume sings karaoke on stage while the hall watches from lamp-lit tables.",
+    "ru": "Гость в костюме Деда Мороза поёт караоке на сцене, зал смотрит из-за столиков с лампами."
    }
   },
   {
@@ -56,10 +56,10 @@
    "fallback": "feature-quests.jpg",
    "width": 1200,
    "height": 675,
-   "kind": "generated",
+   "kind": "illustration+game-render",
    "alt": {
-    "en": "A robot with a lantern peeks through a half-open door into a secret quest room full of brass gears.",
-    "ru": "Робот с фонарём заглядывает в приоткрытую дверь тайной квест-комнаты с латунными шестерёнками."
+    "en": "A guest in an elf hat with a small lantern stands at a half-open door to a quest room full of brass gears.",
+    "ru": "Гость в эльфийском колпаке с маленьким фонарём стоит у приоткрытой двери в квест-комнату с латунными шестерёнками."
    }
   },
   {
@@ -68,10 +68,10 @@
    "fallback": "feature-train.jpg",
    "width": 1200,
    "height": 675,
-   "kind": "generated",
+   "kind": "illustration+game-render",
    "alt": {
-    "en": "The festive steam train rolls through the snowy pines at night under the aurora, robots waving from a carriage.",
-    "ru": "Праздничный паровоз едет ночью сквозь заснеженный лес под северным сиянием, роботы машут из вагона."
+    "en": "The festive steam train rolls through the snowy pines at night under the aurora, two guests in costumes riding on a wagon.",
+    "ru": "Праздничный паровоз едет ночью через заснеженный лес под северным сиянием, на открытом вагоне едут двое гостей в костюмах."
    }
   },
   {
@@ -80,7 +80,7 @@
    "fallback": "feature-lights.jpg",
    "width": 1200,
    "height": 675,
-   "kind": "generated",
+   "kind": "illustration+game-render",
    "alt": {
     "en": "The cabaret hall turns into a club: coloured beams, a mirror ball and robots dancing on a glowing floor.",
     "ru": "Зал кабаре превращается в клуб: цветные лучи, зеркальный шар и роботы на светящемся танцполе."
@@ -92,10 +92,10 @@
    "fallback": "feature-snow.jpg",
    "width": 1200,
    "height": 675,
-   "kind": "generated",
+   "kind": "illustration+game-render",
    "alt": {
-    "en": "Robots in scarves have a snowball fight behind a snow wall next to a cheerful snowman.",
-    "ru": "Роботы в шарфах играют в снежки за снежной стеной рядом с весёлым снеговиком."
+    "en": "Guests in costumes have a snowball fight by a snow wall next to a snowman.",
+    "ru": "Гости в костюмах играют в снежки у снежной стены рядом со снеговиком."
    }
   }
  ],

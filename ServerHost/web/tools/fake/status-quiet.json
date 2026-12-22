@@ -4,11 +4,7 @@
   "name": "Winter Estate · Example",
   "address": "event.example.org",
   "port": 27000,
-  "room": "Starlight Hall",
-  "version": {
-   "mod": "2.30.3",
-   "world": "b1590fc"
-  },
+  "room": "Снежная гостиная Starlight",
   "online": true,
   "uptime_s": 94320,
   "capacity": 60,

@@ -7,7 +7,6 @@ original families have Reserved Font Names, so the subsets are renamed:
 
   EstateDisplay.woff2  "Estate Display"  — subset of Yeseva One (YesevaOne-Regular.ttf)
   EstateCaps.woff2     "Estate Caps"     — subset of Playfair Display SC Bold (PlayfairDisplaySC-Bold.ttf)
-  EstateScript.woff2   "Estate Script"   — subset of Marck Script (MarckScript-Regular.ttf)
 
 They are distributed under the SIL Open Font License 1.1, like the originals. The copyright notices and the full
 licence texts of the original fonts follow (copied from Mod/FestiveFonts/LICENSES.txt).

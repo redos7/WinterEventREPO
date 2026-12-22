@@ -13,7 +13,6 @@
   var info = {};            // /api/public/info
   var last = null;          // last good status
   var lastAt = 0;
-  var reduceMotion = root.classList.contains('reduce-motion');
   var ART = 'assets/art/';
 
   // ---------------------------------------------------------------- helpers
@@ -437,7 +436,8 @@
     var jd = $('joinDesc');
     jd.textContent = str(desc, 600); jd.hidden = !desc;
     var site = safeUrl(info.site), discord = safeUrl(info.discord);
-    var ls = $('lnkSite'); if (site) { ls.href = site; ls.hidden = false; } else ls.hidden = true;
+    // The Windows installer lives on the operator's own site: no `site` in web.json, no such step.
+    $('stepWin').hidden = !site; if (site) $('lnkSite').href = site;
     var ld = $('lnkDiscord'); if (discord) { ld.href = discord; ld.hidden = false; } else ld.hidden = true;
     var ts = safeUrl(info.thunderstore); if (ts) $('lnkThunderstore').href = ts;
   }
@@ -501,10 +501,11 @@
     if (h) return t('up.hm', { h: h, m: m });
     return t('up.m', { m: Math.max(1, m) });
   }
+  // '' when the server does not say: the version tile is then hidden rather than showing a dash.
   function fmtVersion(v) {
-    if (!v || typeof v !== 'object') return '—';
+    if (!v || typeof v !== 'object') return '';
     var mod = str(v.mod, 32), world = str(v.world, 16);
-    return mod ? (world ? mod + ' · ' + world : mod) : (world || '—');
+    return mod ? (world ? mod + ' · ' + world : mod) : world;
   }
   var ROLE_KEYS = { host: 'role.host', dj: 'role.dj', operator: 'role.operator', guest: 'role.guest' };
   var WHERE_KEYS = { hall: 'where.hall', room: 'where.room', outside: 'where.outside', train: 'where.train' };
@@ -527,7 +528,9 @@
     $('sMeter').style.setProperty('--fill', cap ? Math.min(1, count / cap).toFixed(3) : '0');
     $('sRoom').textContent = online ? (str(srv.room, 80) || '—') : '—';
     $('sUptime').textContent = online ? fmtUptime(srv.uptime_s) : '—';
-    $('sVersion').textContent = fmtVersion(srv.version);
+    var ver = fmtVersion(srv.version);
+    $('sVersion').textContent = ver;
+    $('sVersionTile').hidden = !ver;
 
     var te = $('teaser');
     te.textContent = evening ? t('live.evening') : (online ? t('live.calm') : t('live.closed'));
@@ -651,7 +654,8 @@
       $('teaser').hidden = true;
       $('sCount').textContent = '?'; $('sCap').textContent = '';
       $('sCountK').textContent = t('live.playersUnknown');
-      ['sRoom', 'sUptime', 'sVersion'].forEach(function (k) { $(k).textContent = '—'; });
+      ['sRoom', 'sUptime'].forEach(function (k) { $(k).textContent = '—'; });
+      $('sVersionTile').hidden = true;
       $('liveBox').setAttribute('data-state', 'unknown');
       $('sMeter').style.setProperty('--fill', '0');
       $('heroServer').hidden = true;
@@ -690,64 +694,6 @@
     if (!doc.hidden && Date.now() - lastAt > 4000) { failures = Math.min(failures, 1); schedule(50); }
   });
 
-  // ---------------------------------------------------------------- snow + parallax
-  function startSnow() {
-    var c = $('snow');
-    if (!c || reduceMotion || !c.getContext) { if (c) c.hidden = true; return; }
-    var ctx = c.getContext('2d'), flakes = [], W = 0, H = 0, dpr = 1, running = false, visible = true, raf = 0, lastT = 0;
-    function size() {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      W = c.clientWidth; H = c.clientHeight;
-      c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      var n = Math.round(Math.min(90, W * H / 16000));
-      while (flakes.length < n) flakes.push(mk(true));
-      flakes.length = n;
-    }
-    function mk(any) {
-      var r = Math.random();
-      return { x: Math.random() * W, y: any ? Math.random() * H : -6, r: 0.6 + r * r * 2.4,
-        vy: 12 + r * 30, ph: Math.random() * 6.28, sw: 6 + Math.random() * 14, a: 0.35 + r * 0.5 };
-    }
-    function frame(ts) {
-      raf = 0;
-      if (!running) return;
-      var dt = Math.min(0.05, (ts - (lastT || ts)) / 1000); lastT = ts;
-      ctx.clearRect(0, 0, W, H);
-      for (var i = 0; i < flakes.length; i++) {
-        var f = flakes[i];
-        f.y += f.vy * dt; f.ph += dt * 0.8;
-        if (f.y > H + 6) { flakes[i] = f = mk(false); }
-        var x = f.x + Math.sin(f.ph) * f.sw;
-        ctx.globalAlpha = f.a;
-        ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 6.2832); ctx.fillStyle = '#f4f7ff'; ctx.fill();
-      }
-      raf = requestAnimationFrame(frame);
-    }
-    function update() {
-      var want = visible && !doc.hidden;
-      if (want && !running) { running = true; lastT = 0; if (!raf) raf = requestAnimationFrame(frame); }
-      else if (!want) running = false;
-    }
-    size();
-    window.addEventListener('resize', function () { size(); }, { passive: true });
-    doc.addEventListener('visibilitychange', update);
-    if ('IntersectionObserver' in window) new IntersectionObserver(function (e) { visible = e[0].isIntersecting; update(); }).observe(c);
-    update();
-  }
-  function startParallax() {
-    if (reduceMotion) return;
-    var artEl = doc.querySelector('.hero__art'), ticking = false;
-    window.addEventListener('scroll', function () {
-      if (ticking) return; ticking = true;
-      requestAnimationFrame(function () {
-        ticking = false;
-        var y = window.scrollY;
-        if (y < window.innerHeight * 1.2) artEl.style.setProperty('--py', (y * 0.18).toFixed(1) + 'px');
-      });
-    }, { passive: true });
-  }
-
   // ---------------------------------------------------------------- start
   var infoP = getJSON('/api/public/info', 4000).then(function (j) { if (j && typeof j === 'object') info = j; }).catch(function () {});
   Promise.all([loadArt(), infoP]).then(function () {
@@ -756,6 +702,4 @@
   // Show the baked-in English placeholders right away if strings are slow; loadLang re-renders.
   renderFeatures(); renderSkins(); renderGallery(); renderJoin(null);
   poll();
-  startSnow();
-  startParallax();
 })();
