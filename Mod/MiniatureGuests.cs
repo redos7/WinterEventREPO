@@ -16,8 +16,8 @@ namespace StarlightCabaret
     {
         sealed class MiniatureGuests
         {
-            const float Tall = 1.8f;          // how much larger than life they are, so as to be seen at all
-            const float Apart = .92f, Far = 2.6f; // elbow room in the model's metres, and how far a crowd may push one off
+            const float Tall = 3.1f;          // how much larger than life they are, so as to be seen at all
+            const float Apart = 1.5f, Far = 4.2f; // elbow room in the model's metres, and how far a crowd may push one off
             const int Most = 64;
 
             sealed class Figure
@@ -443,13 +443,13 @@ namespace StarlightCabaret
                 {
                     float grown = Mathf.SmoothStep(0, 1, f.Shown) * open, size = model.lossyScale.x;
                     var middle = room.doorFrame.InverseTransformPoint(model.TransformPoint(f.At + f.Push + f.Up * (.8f * Tall)));
-                    pen.Glow(middle, 2.1f * size, f.Actor == CabaretNetwork.Actor ? new Color(1, .84f, .5f) : new Color(.55f, .8f, 1), .3f * grown, false);
+                    pen.Glow(middle, 4.6f * size, f.Actor == CabaretNetwork.Actor ? new Color(1, .84f, .5f) : new Color(.55f, .8f, 1), .34f * grown, false);
                     if (f.Actor != CabaretNetwork.Actor) continue;
                     for (int i = 0; i < 5; i++)
                     {
                         float a = Time.time * .8f + i * 1.2566f;
-                        var p = f.At + f.Push + f.Up * .15f + f.Turn * new Vector3(1.15f * Mathf.Sin(a), 0, 1.15f * Mathf.Cos(a));
-                        pen.Glow(room.doorFrame.InverseTransformPoint(model.TransformPoint(p)), .42f * size, new Color(1, .84f, .5f), .85f * grown, true);
+                        var p = f.At + f.Push + f.Up * .15f + f.Turn * new Vector3(1.8f * Mathf.Sin(a), 0, 1.8f * Mathf.Cos(a));
+                        pen.Glow(room.doorFrame.InverseTransformPoint(model.TransformPoint(p)), .8f * size, new Color(1, .84f, .5f), .85f * grown, true);
                     }
                 }
             }
