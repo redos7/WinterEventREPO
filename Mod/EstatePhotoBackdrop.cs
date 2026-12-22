@@ -49,7 +49,6 @@ namespace StarlightCabaret
 
         void BoothVillage(Transform stage)
         {
-            BoothSky(stage);
             var s=new Shape();
             // Join two arcs to leave an open crescent above the space between faces.
             Vector3 Crescent(int i,float bulge){

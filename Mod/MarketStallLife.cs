@@ -30,12 +30,15 @@ namespace StarlightCabaret
         void Start()
         {
             shop = GetComponentInParent<FestiveShop>(); shop?.MountDisplay(transform);
-            try { Build(); Built++; Debug.Log("[Starlight Cabaret] Stall dressed: flame " + (flame || GetComponentInChildren<FireMesh>(true)) + ", lantern " + (lantern != null) + ", steam " + (transform.Find("Samovar steam") != null) + ", lettering " + GetComponentsInChildren<TextMeshPro>().Length + ", bulbs " + (halo?.Length ?? 0) + ", bell " + (bell != null)); }
-            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Stall dressing unavailable: " + e.GetType().Name + " " + e.Message); }
+            HallStaging.Run(Build(), "market stall", e => Debug.LogWarning("[Starlight Cabaret] Stall dressing unavailable: " + e.GetType().Name + " " + e.Message));
+        }
+        void Finished()
+        {
+            Built++; Debug.Log("[Starlight Cabaret] Stall dressed: flame " + (flame || GetComponentInChildren<FireMesh>(true)) + ", lantern " + (lantern != null) + ", steam " + (transform.Find("Samovar steam") != null) + ", lettering " + GetComponentsInChildren<TextMeshPro>().Length + ", bulbs " + (halo?.Length ?? 0) + ", bell " + (bell != null));
         }
         void OnDestroy() { foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
 
-        void Build()
+        System.Collections.IEnumerator Build()
         {
             var source = new StaticGltf("Grounds.MarketStall.glb"); seed = UnityEngine.Random.value * 10;
             var glass = Part(source, "stall_glass", "Stall lantern glazing");
@@ -79,6 +82,7 @@ namespace StarlightCabaret
                     flame = null;
                 }
             }
+            yield return null;
             glint = new Texture2D(32, 32, TextureFormat.RGBA32, true) { name = "Stall starlight", wrapMode = TextureWrapMode.Clamp };
             owned.Add(glint);
             for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++)
@@ -88,16 +92,21 @@ namespace StarlightCabaret
                 glint.SetPixel(x, y, new Color(1, 1, 1, ray * ray));
             }
             glint.Apply(true, true);
+            yield return null;
             Garland(source); Bell(source);
+            yield return null;
             // The lantern lights the counter and whoever stands at it; a weaker glow inside shows the dresser.
             var light = KitNodes.At(source, "lantern_light") ?? new Vector3(0, 1.75f, -1.9f);
             lamps = Child("Stall lamps", Vector3.zero).transform; bodyDraw = GetComponent<MeshRenderer>(); warm = StallLamps.Warm;
             lantern = Lamp("Stall lantern light", light, new Color(1f, .70f, .40f), 1.25f, 5.4f);
             InsideLamps();
             var steam = KitNodes.At(source, "samovar_steam"); if (steam.HasValue) Steam(steam.Value);
+            yield return null;
             // (2.25) The sign is an iced gingerbread plaque and the menu a chalk slate, laid on the stall's own boards.
             FestiveLettering.UseEstate(transform);
+            yield return null;
             menu = StallJoinery.Build(transform, source);
+            yield return null;
             if (menu)
             {
                 menu.alignment = TextAlignmentOptions.Left;
@@ -115,8 +124,9 @@ namespace StarlightCabaret
             UpdateBoard();
             // 2.25 pass 2: the light inside baked on the body (its emission), and the generated goods and what they do.
             Glow(source);
-            try { dressing = gameObject.AddComponent<StallDressing>(); dressing.Setup(glint); }
-            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Stall goods unavailable: " + e.GetType().Name + " " + e.Message); }
+            dressing = gameObject.AddComponent<StallDressing>();
+            HallStaging.Run(dressing.Setup(glint), "stall goods", e => { Debug.LogWarning("[Starlight Cabaret] Stall goods unavailable: " + e.GetType().Name + " " + e.Message); });
+            yield return null;
             // The venue can be hidden between Grounds.Awake and this Start. Create
             // TMP's fallback submeshes before synchronizing the new renderers once.
             var body = GetComponent<MeshRenderer>();
@@ -126,6 +136,7 @@ namespace StarlightCabaret
                 foreach (var draw in GetComponentsInChildren<Renderer>()) draw.enabled = false;
                 foreach (var lamp in GetComponentsInChildren<Light>()) lamp.enabled = false;
             }
+            Finished();
         }
 
         // The body's emission is the light of its own lamps, baked (Authoring/stall225/build_stall.py glow_bake), not the plain
@@ -139,7 +150,7 @@ namespace StarlightCabaret
             var map = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Stall glow", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp }; owned.Add(map);
             if (!WorkerTexture.Load(map, source, image, "stallglow", true))
             {
-                if (!ImageConversion.LoadImage(map, source.ImageBytes(image), false)) return;
+                if (!HallPictures.Load(map, source.ImageBytes(image), false)) return;
                 map.Compress(true); map.Apply(true, true);
             }
             var paint = body.sharedMaterial; if (!paint || !paint.HasProperty("_EmissionColor")) return;

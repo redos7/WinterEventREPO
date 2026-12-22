@@ -63,7 +63,7 @@ namespace StarlightCabaret
             var image = doc["images"][(int)texture["source"]];
             var map = new Texture2D(2, 2, TextureFormat.RGBA32, false, metalRoughness);
             outfit.Assets.Add(map);
-            if (!ImageConversion.LoadImage(map, model.ImageBytes(image), false))
+            if (!HallPictures.Load(map, model.ImageBytes(image), false))
                 throw new InvalidDataException("Unreadable wardrobe palette");
             if (metalRoughness)
             {

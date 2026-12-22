@@ -12,8 +12,10 @@ namespace StarlightCabaret
         readonly Dictionary<Materials.Type,MaterialPreset> presets=new Dictionary<Materials.Type,MaterialPreset>();
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         readonly Dictionary<string,AudioClip> clips=new Dictionary<string,AudioClip>();
-        readonly AudioSource chimes, music, questMusic, questEffects;
-        public EventFoley(VenueModel hall)
+        AudioSource chimes, music, questMusic, questEffects;
+        public EventFoley(VenueModel hall) { }
+        /// (2.34.40) Its clips and the ground's sounds, a part a step while the hall is built behind the loading screen.
+        internal System.Collections.IEnumerator Fill(VenueModel hall)
         {
             var assembly=typeof(EventFoley).Assembly;
             var clipWatch=System.Diagnostics.Stopwatch.StartNew();
@@ -27,9 +29,11 @@ namespace StarlightCabaret
                 using var reader=new BinaryReader(source,Encoding.UTF8);
                 var clip=ReadPcm(reader,key);
                 owned.Add(clip);clips.Add(key,clip);
+                yield return null;
             }
             LoadTrace.Note("foley clips "+clips.Count+" in "+clipWatch.ElapsedMilliseconds+" ms");
-            using(LoadTrace.Mark("foley ground"))CabaretGround.Install(hall);
+            HallStaging.Run(CabaretGround.Install(hall),"ground sounds",HallStaging.Rethrow);
+            yield return null;
             chimes=hall.Root.AddMapSound();
             chimes.playOnAwake=false;chimes.spatialBlend=0;
             var visuals=hall.Root.GetComponent<TrainVisuals>();

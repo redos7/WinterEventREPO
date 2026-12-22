@@ -68,7 +68,7 @@ namespace StarlightCabaret
                     var img=source.Document["images"][(int)source.Document["textures"][(int)picture["index"]]["source"]];
                     var tex=new Texture2D(2,2,TextureFormat.RGBA32,true){name="Festive "+Files[kind]+" label",wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=4};
                     assets.Add(tex);
-                    if(ImageConversion.LoadImage(tex,source.ImageBytes(img),true))surfaces.Print(mat,tex);
+                    if(HallPictures.Load(tex,source.ImageBytes(img),true))surfaces.Print(mat,tex);
                 }
                 if(kind==3&&name=="sugar")sugar=paints.Count;
                 else if(kind==3&&name=="dimple")spots=paints.Count;

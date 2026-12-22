@@ -151,12 +151,14 @@ namespace StarlightCabaret
             }));
         }
 
-        void Keeper()
+        void Keeper()=>HallStaging.Run(KeeperSteps(),"watchmaker",HallStaging.Rethrow);
+        System.Collections.IEnumerator KeeperSteps()
         {
             var root=Room("Watchmaker",V(0,0,-38.99f));
             var village=rail.Village;
             var keeper=Attendant(village,V(-.353f,.193f,.478f),31,.151f,Red,false);
             var fox=Fox(village,V(.269f,.193f,.437f),-34,.207f);
+            yield return null;
             var s=new Shape();
             for(int i=-1;i<=1;i+=2){
                 var at=V(i*2.85f,0,-1.95f);
@@ -174,7 +176,9 @@ namespace StarlightCabaret
             }
             var atKey=V(0,.61f,1.18f);
             Rod(s,Gold,atKey-Z*.56f,atKey,.053f);
+            yield return null;
             Mount(root,"Lantern court",O,s);
+            yield return null;
             var wheel=new Shape();
             Hoop(wheel,Gold,O,X*.31f,Y*.31f,.028f,28);
             for(int j=0;j<12;j++){
@@ -183,7 +187,9 @@ namespace StarlightCabaret
                 if(j%3==0)Gem(wheel,Blue,a*.31f,.046f);
             }
             var key=Mount(root,"Winding gear",atKey,wheel);
+            yield return null;
             var globe=SnowGlobe(root,village);
+            yield return null;
             scenes.Add((root,t=>{
                 float age=Mathf.Min(12,rail.Age(6));
                 float phase=CabaretNetwork.Online?RoomSeconds:t;

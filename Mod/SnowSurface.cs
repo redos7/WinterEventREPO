@@ -83,7 +83,7 @@ namespace StarlightCabaret
                     {
                         using var data = new MemoryStream(); stream.CopyTo(data);
                         mask = new Texture2D(2, 2, TextureFormat.RGBA32, true, true) { name = "Snow mask", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-                        if (!mask.LoadImage(data.ToArray(), true)) mask = null;
+                        if (!HallPictures.Load(mask, data.ToArray(), true)) mask = null;
                     }
                 }
                 Shader.SetGlobalTexture("_SnowMask", mask ? (Texture)mask : Texture2D.whiteTexture);

@@ -20,32 +20,65 @@ namespace StarlightCabaret
         internal float LitShare { get; private set; }
         const float GlowBase = .14f, GlowGain = 1.15f;
 
+        sealed class Sheets { internal WorkerTexture.Prepared Colour, Glow; internal float Lit; }
+        internal static unsafe object Atlas()
+        {
+            if (!StaticGltf.AwaitAhead("Grounds.RouteModels.glb", out var parsed)) return null;
+            var (doc, buffer) = parsed;
+            var image = doc["images"][(int)doc["textures"][(int)doc["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"]]["source"]];
+            using var decoded = WorkerImage.Decode(StaticGltf.ImageBytes(doc, buffer, image)); if (decoded == null) return null;
+            int w = decoded.Width, h = decoded.Height, n = decoded.Alpha ? 4 : 3, gw = Mathf.Max(1, w / 2), gh = Mathf.Max(1, h / 2), lit = 0; byte* px = decoded.Data;
+            var lut = new byte[256]; for (int i = 0; i < 256; i++) lut[i] = (byte)Mathf.RoundToInt(Mathf.Clamp01(1.12f * Mathf.Pow(i / 255f, .8f)) * 255);
+            using var glow = new NativeBuffer((long)gw * gh * 4); byte* g = (byte*)glow.Ptr;
+            for (int y = 0; y < gh; y++) for (int x = 0; x < gw; x++, g += 4)
+                {
+                    byte* c = px + ((long)Mathf.Min(h - 1, y * 2) * w + Mathf.Min(w - 1, x * 2)) * n; bool warm = c[0] > 225 && c[1] > 160 && c[2] < 125 && c[0] >= c[1]; if (warm) lit++;
+                    for (int k = 0; k < 3; k++) g[k] = warm ? c[k] : (byte)(c[k] * GlowBase);
+                    g[3] = 255;
+                }
+            for (long i = 0, all = (long)w * h; i < all; i++) for (int k = 0; k < 3; k++) px[i * n + k] = lut[px[i * n + k]];
+            var made = new Sheets { Lit = lit / (float)(gw * gh), Colour = new WorkerTexture.Prepared { Width = w, Height = h, Format = decoded.Alpha ? TextureFormat.DXT5 : TextureFormat.DXT1 }, Glow = new WorkerTexture.Prepared { Width = gw, Height = gh, Format = TextureFormat.DXT5 } };
+            made.Colour.Data = WorkerDxt.Encode(px, w, h, n, decoded.Alpha, true, out made.Colour.Levels);
+            made.Glow.Data = WorkerDxt.Encode((byte*)glow.Ptr, gw, gh, 4, true, true, out made.Glow.Levels);
+            return made;
+        }
         internal RouteModels()
         {
             var source = new StaticGltf("Grounds.RouteModels.glb"); var doc = source.Document;
             var mat = doc["materials"][0]; var pbr = mat["pbrMetallicRoughness"];
             var image = doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
             var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Route models atlas", filterMode = FilterMode.Trilinear, anisoLevel = 2, wrapMode = TextureWrapMode.Clamp };
-            if (!ImageConversion.LoadImage(tex, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid route models atlas");
-            // Under the estate's night the generated textures read dark (linear albedo median: engine 0.029, houses 0.020,
-            // chapel 0.027, villagers 0.044; the estate's own painted materials sit near 0.1-0.3): their darks are lifted
-            // (sRGB s -> 1.12 s^0.8, about x2.4 at the median), and what is painted as a lit lamp, window or fire (warm and
-            // bright) glows; the rest gives back a little of its own colour, as if lit by the lamps around it.
-            var lut = new byte[256]; for (int i = 0; i < 256; i++) lut[i] = (byte)Mathf.RoundToInt(Mathf.Clamp01(1.12f * Mathf.Pow(i / 255f, .8f)) * 255);
-            var px = tex.GetPixels32(); int w = tex.width, h = tex.height, gw = Mathf.Max(1, w / 2), gh = Mathf.Max(1, h / 2); var glowPx = new Color32[gw * gh]; int lit = 0;
-            for (int y = 0; y < gh; y++) for (int x = 0; x < gw; x++)
-                {
-                    var c = px[Mathf.Min(h - 1, y * 2) * w + Mathf.Min(w - 1, x * 2)]; bool warm = c.r > 225 && c.g > 160 && c.b < 125 && c.r >= c.g; if (warm) lit++;
-                    glowPx[y * gw + x] = warm ? c : new Color32((byte)(c.r * GlowBase), (byte)(c.g * GlowBase), (byte)(c.b * GlowBase), 255);
-                }
-            for (int k = 0; k < px.Length; k++) { var c = px[k]; px[k] = new Color32(lut[c.r], lut[c.g], lut[c.b], c.a); }
-            tex.SetPixels32(px); tex.Apply(true, false);
-            // Block-compressed and given up by the CPU (2048² RGBA with its mips is ~21 MB of video memory; DXT1 about 2.7 MB).
-            tex.Compress(true); tex.Apply(false, true);
-            Owned.Add(tex);
-            var glow = new Texture2D(gw, gh, TextureFormat.RGBA32, true) { name = "Route models glow", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp };
-            glow.SetPixels32(glowPx); glow.Apply(true, false); glow.Compress(true); glow.Apply(false, true); Owned.Add(glow);
-            LitShare = lit / (float)glowPx.Length;
+            // (2.34.40) both sheets decoded, lifted and compressed on a worker from the click (Atlas); here as before without that
+            var ready = HallPixels.Take<Sheets>("route", () => null); Texture2D glow;
+            if (ready != null)
+            {
+                WorkerTexture.Fill(tex, ready.Colour);
+                glow = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Route models glow", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp };
+                WorkerTexture.Fill(glow, ready.Glow); LitShare = ready.Lit;
+            }
+            else
+            {
+                if (!HallPictures.Load(tex, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid route models atlas");
+                // Under the estate's night the generated textures read dark (linear albedo median: engine 0.029, houses 0.020,
+                // chapel 0.027, villagers 0.044; the estate's own painted materials sit near 0.1-0.3): their darks are lifted
+                // (sRGB s -> 1.12 s^0.8, about x2.4 at the median), and what is painted as a lit lamp, window or fire (warm and
+                // bright) glows; the rest gives back a little of its own colour, as if lit by the lamps around it.
+                var lut = new byte[256]; for (int i = 0; i < 256; i++) lut[i] = (byte)Mathf.RoundToInt(Mathf.Clamp01(1.12f * Mathf.Pow(i / 255f, .8f)) * 255);
+                var px = tex.GetPixels32(); int w = tex.width, h = tex.height, gw = Mathf.Max(1, w / 2), gh = Mathf.Max(1, h / 2); var glowPx = new Color32[gw * gh]; int lit = 0;
+                for (int y = 0; y < gh; y++) for (int x = 0; x < gw; x++)
+                    {
+                        var c = px[Mathf.Min(h - 1, y * 2) * w + Mathf.Min(w - 1, x * 2)]; bool warm = c.r > 225 && c.g > 160 && c.b < 125 && c.r >= c.g; if (warm) lit++;
+                        glowPx[y * gw + x] = warm ? c : new Color32((byte)(c.r * GlowBase), (byte)(c.g * GlowBase), (byte)(c.b * GlowBase), 255);
+                    }
+                for (int k = 0; k < px.Length; k++) { var c = px[k]; px[k] = new Color32(lut[c.r], lut[c.g], lut[c.b], c.a); }
+                tex.SetPixels32(px); tex.Apply(true, false);
+                // Block-compressed and given up by the CPU (2048² RGBA with its mips is ~21 MB of video memory; DXT1 about 2.7 MB).
+                tex.Compress(true); tex.Apply(false, true);
+                glow = new Texture2D(gw, gh, TextureFormat.RGBA32, true) { name = "Route models glow", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp };
+                glow.SetPixels32(glowPx); glow.Apply(true, false); glow.Compress(true); glow.Apply(false, true);
+                LitShare = lit / (float)glowPx.Length;
+            }
+            Owned.Add(tex); Owned.Add(glow);
             Material = new Material(WardrobeModels.LitShader()) { name = "Route models" }; Owned.Add(Material);
             if (Material.HasProperty("_MainTex")) Material.SetTexture("_MainTex", tex);
             if (Material.HasProperty("_BaseMap")) Material.SetTexture("_BaseMap", tex);

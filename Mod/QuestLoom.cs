@@ -361,6 +361,7 @@ namespace StarlightCabaret
 
         // A small, woven panorama. The cloth is painted once, then revealed
         // with a travelling edge by tinting columns of the same mesh.
+        internal static object AuroraPixels() => Cloth.PanoramaPixels();
         sealed class Cloth
         {
             const int Columns = 128, W = 768, H = 264;
@@ -411,7 +412,7 @@ namespace StarlightCabaret
                 shuttle = loom.Part(reed,loom.core,"Gilded shuttle",Vector3.zero);
             }
 
-            static Texture2D Panorama()
+            internal static object PanoramaPixels()
             {
                 var px = new Color32[W*H];
                 var night = RGB(0x0e1741);
@@ -533,6 +534,11 @@ namespace StarlightCabaret
                     c.a = 1;
                     px[i] = c;
                 }
+                return px;
+            }
+            static Texture2D Panorama()
+            {
+                var px = HallPixels.Take<Color32[]>("aurora", PanoramaPixels);
                 var tex = new Texture2D(W,H,TextureFormat.RGBA32,true) { name = "Silk aurora", wrapMode = TextureWrapMode.Clamp };
                 tex.SetPixels32(px); tex.Apply(true,true);
                 return tex;

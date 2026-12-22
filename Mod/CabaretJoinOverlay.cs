@@ -32,9 +32,9 @@ namespace StarlightCabaret
         internal static void Open(string server,string address,Action cancel)
         {
             if(Shown)Shown.Close();
-            MenuManager.instance.PagePopUp(L.T("Сервер событий"),Color.white,"",L.T("Отмена"),false);
+            using(LoadTrace.Mark("window popup"))MenuManager.instance.PagePopUp(L.T("Сервер событий"),Color.white,"",L.T("Отмена"),false);
             var popup=MenuPagePopUp.instance;var o=popup.gameObject.AddComponent<CabaretJoinOverlay>();Shown=o;alive++;
-            o.popup=popup;o.cancel=cancel;o.Arrange();o.Connecting(server,address);
+            o.popup=popup;o.cancel=cancel;using(LoadTrace.Mark("window arrange"))o.Arrange();o.Connecting(server,address);
         }
         void Arrange()
         {

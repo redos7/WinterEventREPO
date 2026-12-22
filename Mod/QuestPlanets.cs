@@ -46,7 +46,7 @@ namespace StarlightCabaret
             using var stream=typeof(Places).Assembly.GetManifestResourceStream("SkyArt."+label+".png");
             using var data=new MemoryStream();
             stream.CopyTo(data);
-            if(!ImageConversion.LoadImage(texture,data.ToArray(),true))throw new InvalidDataException(label);
+            if(!HallPictures.Load(texture,data.ToArray(),true))throw new InvalidDataException(label);
             var shader=Shader.Find("Unlit/Texture");
             bool unlit=shader && shader.isSupported;
             var m=new Material(unlit?shader:WardrobeModels.LitShader()){name=label,mainTexture=texture};

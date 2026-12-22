@@ -114,8 +114,8 @@ namespace StarlightCabaret
             Load();
             if (en.TryGetValue(ru, out var e)) return e;
             if (ru.Length == 0 || !HasCyrillic(ru)) return ru;
-            Missing++;
-            if (reported.Add("M" + ru)) UnityEngine.Debug.LogWarning("[Starlight Cabaret] LOC MISSING " + Clip(ru));
+            Missing++; bool first; lock (reported) first = reported.Add("M" + ru);
+            if (first) UnityEngine.Debug.LogWarning("[Starlight Cabaret] LOC MISSING " + Clip(ru));
             return ru;
         }
 

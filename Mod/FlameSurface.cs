@@ -21,7 +21,7 @@ namespace StarlightCabaret
                 name = name, wrapMode = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp,
                 filterMode = repeat ? FilterMode.Trilinear : FilterMode.Bilinear };
             owned.Add(texture);
-            if (!ImageConversion.LoadImage(texture, buffer.ToArray(), true))
+            if (!HallPictures.Load(texture, buffer.ToArray(), true))
                 throw new InvalidDataException("Unreadable fire texture " + name);
             return texture;
         }

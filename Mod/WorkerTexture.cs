@@ -42,22 +42,14 @@ namespace StarlightCabaret
                 {
                     var job = new Job();
                     lock (jobs) { var key = Key(recipe, resource, index); if (jobs.ContainsKey(key)) continue; jobs[key] = job; }
-                    job.Task = Task.Run(() =>
+                    job.Task = HallWork.Run(HallWork.Early, () =>
                     {
-                        throttle.Wait();
-                        try
-                        {
-                            job.Started = true;
-                            var bytes = StaticGltf.ImageBytes(doc, buffer, doc["images"][index]);
-                            return Prepare(bytes, compressWhen, mips);
-                        }
-                        finally { throttle.Release(); }
+                        job.Started = true;
+                        return Prepare(StaticGltf.ImageBytes(doc, buffer, doc["images"][index]), compressWhen, mips);
                     });
                 }
             }, TaskScheduler.Default);
         }
-        // (at most three at a time: they share the cores with the game's own threads)
-        static readonly SemaphoreSlim throttle = new SemaphoreSlim(3);
         /// A job for a model already read (the quest wing starts its own, for exactly the materials it will use).
         internal static void Start(string recipe, StaticGltf source, JToken image, Func<int, int, bool> compressWhen, bool mips = true)
         {
@@ -66,16 +58,14 @@ namespace StarlightCabaret
             if (index < 0) return;
             var job = new Job();
             lock (jobs) { var key = Key(recipe, source.Resource, index); if (jobs.ContainsKey(key)) return; jobs[key] = job; }
-            job.Task = Task.Run(() =>
+            job.Task = HallWork.Run(HallWork.Early, () =>
             {
-                throttle.Wait();
-                try { job.Started = true; return Prepare(source.ImageBytes(image), compressWhen, mips); }
-                finally { throttle.Release(); }
+                job.Started = true; return Prepare(source.ImageBytes(image), compressWhen, mips);
             });
         }
         static string Key(string recipe, string resource, int image) => recipe + "|" + resource + "#" + image;
 
-        static Prepared Prepare(byte[] bytes, Func<int, int, bool> compressWhen, bool mips)
+        internal static Prepared Prepare(byte[] bytes, Func<int, int, bool> compressWhen, bool mips)
         {
             bool png = bytes.Length > 8 && bytes[0] == 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G';
             using var image = WorkerImage.Decode(bytes, alwaysAlpha: png);
@@ -117,6 +107,13 @@ namespace StarlightCabaret
             tex.Apply(false, noLongerReadable);
             UploadMs += LoadTrace.NowMs - t0; Taken++;
             return true;
+        }
+        /// Fills a texture from prepared data and gives that back.
+        internal static void Fill(Texture2D tex, Prepared p)
+        {
+            try { if (!tex.Reinitialize(p.Width, p.Height, p.Format, p.Levels > 1)) throw new InvalidOperationException("texture " + tex.name); tex.LoadRawTextureData(p.Data.Ptr, (int)p.Data.Length); }
+            finally { p.Data.Dispose(); }
+            tex.Apply(false, true);
         }
         /// For a coroutine: the task to wait on (yield it) before Load, or null when there is nothing ahead.
         internal static Task Pending(StaticGltf source, JToken image, string recipe)
@@ -197,7 +194,7 @@ namespace StarlightCabaret
         }
 
         // --red-tex-verify: how close the texture is to the image, against LoadImage (+ Compress) on the same bytes.
-        static void Compare(Texture2D tex, Prepared p, byte[] bytes)
+        internal static void Compare(Texture2D tex, Prepared p, byte[] bytes)
         {
             bool compressed = p.Format == TextureFormat.DXT1 || p.Format == TextureFormat.DXT5;
             var stock = new Texture2D(2, 2, TextureFormat.RGBA32, p.Levels > 1);

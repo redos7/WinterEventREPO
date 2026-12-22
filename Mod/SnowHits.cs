@@ -511,7 +511,7 @@ namespace StarlightCabaret
 
         // ---- made here
         /// A splat of snow seen from inside: lumpy, thick in the middle, thin and broken at the edge, flecks about it.
-        static Texture2D Splat(int seed)
+        internal static object SplatPixels(int seed)
         {
             const int n = 128; var random = new System.Random(4711 + seed * 101);
             float R() => (float)random.NextDouble();
@@ -531,6 +531,11 @@ namespace StarlightCabaret
                     float shade = Mathf.Lerp(.78f, 1f, Mathf.Clamp01(field * 2.2f)) * (grain > .78f ? .86f : 1);
                     pixels[y * n + x] = new Color(shade * .95f, shade * .97f, Mathf.Min(1, shade * 1.02f), alpha * Mathf.Lerp(.8f, 1f, Mathf.Clamp01(field * 3)));
                 }
+            return pixels;
+        }
+        static Texture2D Splat(int seed)
+        {
+            const int n = 128; var pixels = HallPixels.Take<Color32[]>("splat" + seed, () => SplatPixels(seed));
             var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "Snow splat " + seed, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             t.SetPixels32(pixels); t.Apply(false, true); return t;
         }

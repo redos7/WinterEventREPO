@@ -62,7 +62,9 @@ namespace StarlightCabaret
         readonly List<Button> blockedButtons=new List<Button>();
         readonly List<MenuSelectableElement> blockedOptions=new List<MenuSelectableElement>();
         int generation;
-        string oldSave,mapHash,status="";
+        string oldSave,status="";
+        /// (worked out on a worker while the menu is up; waited for only here, where the server is asked or answers)
+        string mapHash=>MapHash.Result;
         JObject state;
         // Point at the same objects the view reads, including after a whole refresh or a late join.
         readonly Dictionary<int,JObject> playersByActor=new Dictionary<int,JObject>();
@@ -184,6 +186,29 @@ namespace StarlightCabaret
         // thread once the plugin loads, not in the frame of the click on «Join».
         static System.Threading.Tasks.Task<string> mapHashTask;
         static System.Threading.Tasks.Task<string> MapHash=>mapHashTask??=System.Threading.Tasks.Task.Run(GetNativeMapHash);
+        /// From the click until the guest has stood in the finished hall for a moment (or the join is over some other way).
+        internal static bool Joining
+        {
+            get
+            {
+                var c=Instance;if(!c||!c.requested||c.returning)return false;
+                if(c.viewing&&LevelGenerator.Instance&&LevelGenerator.Instance.Generated&&!HallStaging.Loading&&CabaretLevel.Selected&&CabaretPlugin.Active&&CabaretPlugin.Active.BuildBegun&&CabaretPlugin.Active.HallReady){if(c.arrivedAt<0)c.arrivedAt=Time.unscaledTime;return Time.unscaledTime-c.arrivedAt<6;}
+                c.arrivedAt=-1;return true;
+            }
+        }
+        float arrivedAt=-1;
+        /// (2.34.40) The hall's background work is started a kind a frame: starting it all was 0.3 s of the click's own frame.
+        IEnumerator PrepareHall(int token)
+        {
+            HallWork.Quiet(true);
+            foreach(var start in new Action[]{StaticGltf.PrefetchHall,DrinkModels.PrepareAhead,Grounds.PrepareAhead,WorkerTexture.PrepareHall,SnowPrints.PrepareAhead,HallPixels.PrepareAhead,HallPictures.PrepareAhead,Places.PrepareAhead,EventFoley.PrefetchAudio})
+            {
+                if(token!=generation||!requested||returning)yield break;
+                using(LoadTrace.Mark("click prepare"))start();
+                yield return null;
+            }
+        }
+        internal static void HashAhead(){_=MapHash;}
         static string GetNativeMapHash()
         {
             using var sha=SHA256.Create();
@@ -212,10 +237,10 @@ namespace StarlightCabaret
             checkingButton.SetChecking(true);
             playersByActor.Clear();
             generation++;ResetFrame();inputCredit=2;creditAt=Time.unscaledTimeAsDouble;picking=repick=joiningPhase=false;rooms.Clear();roomOrder.Clear();refused.Clear();requested=true;hitsKnown=false;hitsSeen=0;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;sprintPresentationUntil=0;prediction.Reset();predictionSupported=false;predictionFrozen=false;crouchToggle=sprintToggle=false;deadline=Time.unscaledTime+20;
-            LoadTrace.Begin("join");
+            LoadTrace.Begin("join");LoadGc.Begin();
             // (2.34.19) The models the hall reads start parsing on worker threads now, while the connection is made.
-            StaticGltf.PrefetchHall();EventFoley.PrefetchAudio();SnowPrints.PrepareAhead();WorkerTexture.PrepareHall();Grounds.PrepareAhead();DrinkModels.PrepareAhead();
-            using(LoadTrace.Mark("map hash"))mapHash=MapHash.Result;
+            StartCoroutine(PrepareHall(generation));
+            _=MapHash;
             client=new LoadBalancingClient(ConnectionProtocol.Udp);client.AddCallbackTarget(this);
             previousBackground=Application.runInBackground;backgroundOwned=true;Application.runInBackground=true;
             client.LoadBalancingPeer.DisconnectTimeout=30000;
@@ -233,9 +258,9 @@ namespace StarlightCabaret
         void Update()
         {
             // Only what has come: what goes, goes at the end of the frame (LateUpdate).
-            if(client!=null)while(client.LoadBalancingPeer.DispatchIncomingCommands()){}
+            if(client!=null)using(LoadTrace.Mark("client dispatch"))while(client.LoadBalancingPeer.DispatchIncomingCommands()){}
             if(client!=null)PlayerList.Tick(client.LoadBalancingPeer.RoundTripTime);
-            JoinWindow();
+            using(LoadTrace.Mark("client join window"))JoinWindow();
             if(requested&&!active&&!PasswordPending&&Time.unscaledTime>deadline){Fail(CabaretServerConfig.NoAnswer(server),L.T("Сервер не отвечает"));return;}
             if(!Active)return;
             float quiet=Time.unscaledTime-received;
@@ -735,14 +760,14 @@ namespace StarlightCabaret
         }
         internal static bool LeaveRequested(){if(!Instance||!Instance.requested)return false;Instance.StartCoroutine(Instance.Leave(null));return true;}
         /// head: the join window's headline for a failure before the hall (null: «could not get in»).
-        void Fail(string error,string head=null){if(returning)return;LoadTrace.Abort("fail");StaticGltf.ForgetAhead();EventFoley.ForgetAudio();status=error;Debug.LogWarning("[Native Cabaret] "+error);StartCoroutine(Leave(error,head));}
+        void Fail(string error,string head=null){if(returning)return;LoadTrace.Abort("fail");StaticGltf.ForgetAhead();HallPictures.Forget();HallPixels.Forget();PlacePages.Forget();EventFoley.ForgetAudio();status=error;Debug.LogWarning("[Native Cabaret] "+error);StartCoroutine(Leave(error,head));}
         IEnumerator Leave(string error,string head=null)
         {
             if(returning)yield break;
             // (2.30) Not yet past the main menu: nothing to reload; the join window says why and offers Retry.
             bool inMenu=!viewing&&SemiFunc.IsMainMenu();
             if(inMenu&&error!=null)failure=(head??L.T("Не удалось войти"),error);else CabaretJoinOverlay.CloseIfOpen();
-            PacketLoss.Reset();NativePresence.Clear();returning=true;passwordRetry=null;passwordEnter=null;joinPassword=null;joinRoom=null;RoomPasswordPrompt.CloseIfOpen();foreach(var b in blockedButtons)if(b)b.interactable=true;blockedButtons.Clear();foreach(var e in blockedOptions)if(e)e.interactable=true;blockedOptions.Clear();generation++;active=false;requested=false;viewing=false;picking=repick=joiningPhase=false;rooms.Clear();roomOrder.Clear();
+            PacketLoss.Reset();NativePresence.Clear();returning=true;HallWork.Quiet(false);WorkerTexture.Forget();HallPictures.Forget();HallPixels.Forget();PlacePages.Forget();passwordRetry=null;passwordEnter=null;joinPassword=null;joinRoom=null;RoomPasswordPrompt.CloseIfOpen();foreach(var b in blockedButtons)if(b)b.interactable=true;blockedButtons.Clear();foreach(var e in blockedOptions)if(e)e.interactable=true;blockedOptions.Clear();generation++;active=false;requested=false;viewing=false;picking=repick=joiningPhase=false;rooms.Clear();roomOrder.Clear();
             if (checkingButton) checkingButton.SetChecking(false);
             checkingButton = null;
             if(voice){voice.Close();voice=null;}

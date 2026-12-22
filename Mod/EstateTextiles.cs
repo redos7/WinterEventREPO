@@ -15,7 +15,7 @@ namespace StarlightCabaret
                 name=Weave,filterMode=FilterMode.Trilinear,wrapMode=TextureWrapMode.Clamp,anisoLevel=4
             };
             owned.Add(atlas);
-            if(!ImageConversion.LoadImage(atlas,reader.ReadBytes((int)stream.Length),true))
+            if(!HallPictures.Load(atlas,reader.ReadBytes((int)stream.Length),true))
                 throw new InvalidDataException("Invalid parlour weave");
             Paint(Weave,0xffffff,0,.14f);
             var m=paints[Weave];

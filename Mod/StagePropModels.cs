@@ -55,7 +55,7 @@ namespace StarlightCabaret
                 var mat=new Material(WardrobeModels.LitShader()){name=Files[index]+" finish",enableInstancing=true};assets.Add(mat);materials.Add(mat);
                 var image=doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
                 var tex=new Texture2D(2,2,TextureFormat.RGBA32,true){name=Files[index]+" atlas",filterMode=FilterMode.Trilinear,anisoLevel=2,wrapMode=TextureWrapMode.Clamp};assets.Add(tex);
-                if(!ImageConversion.LoadImage(tex,source.ImageBytes(image),false))throw new InvalidDataException("Invalid stage prop atlas");
+                if(!HallPictures.Load(tex,source.ImageBytes(image),false))throw new InvalidDataException("Invalid stage prop atlas");
                 if(mat.HasProperty("_MainTex"))mat.SetTexture("_MainTex",tex);if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);
                 // A small amount of reflected warmth keeps the dark veneers
                 // and the mixer readable between cues. All PA parts share it.

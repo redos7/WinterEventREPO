@@ -59,7 +59,7 @@ namespace StarlightCabaret
             else
             {
                 var model=new Mesh();source.FillMesh(model,0,false);
-                if(!ImageConversion.LoadImage(tex,source.ImageBytes(image),false))throw new InvalidDataException("Invalid drink atlas");
+                if(!HallPictures.Load(tex,source.ImageBytes(image),false))throw new InvalidDataException("Invalid drink atlas");
                 // The painted drink and its garnish come out of the shell here (LiquidShape), read off the atlas once.
                 shape=new LiquidShape(index);var pixels=tex.GetPixels32();int w=tex.width,h=tex.height;
                 tex.Apply(false,true);
@@ -127,7 +127,7 @@ namespace StarlightCabaret
             {
                 if (ahead[i] != null) continue;
                 int index = i;
-                ahead[i] = System.Threading.Tasks.Task.Run(() => Prepare(index));
+                ahead[i] = HallWork.Run(HallWork.Early, () => Prepare(index));
             }
         }
         static unsafe Prepared Prepare(int index)

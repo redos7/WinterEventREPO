@@ -11,7 +11,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.39")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.40")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -82,7 +82,20 @@ namespace StarlightCabaret
             patches.PatchAll(typeof(ChristmasWardrobe));patches.PatchAll(typeof(CabaretMenuPointer));patches.PatchAll(typeof(CabaretMenuSliderPointer));patches.PatchAll(typeof(CabaretPlatePointer));
             CabaretLevel.Register(RunManager.instance);
             SceneManager.activeSceneChanged+=SceneChanged;
+            if(NativeCabaretClient.Enabled)StartCoroutine(MenuAhead());
             Logger.LogInfo(NativeCabaretClient.Enabled?"Starlight Cabaret ready. Use Join Event Server for the native server.":"Starlight Cabaret ready. Visit with "+visit.Value+" from the lobby as host.");
+        }
+        /// (2.34.40) What the click on Join would otherwise wait for, made while the main menu is up and quiet, a piece a frame.
+        IEnumerator MenuAhead()
+        {
+            var menu=new WaitForSecondsRealtime(.5f);
+            while(!MenuManager.instance||!FindFirstObjectByType<MenuPageMain>()){yield return menu;menu.Reset();}
+            yield return new WaitForSecondsRealtime(1f);
+            yield return FestiveLettering.WarmUp(Treatment.Painted);
+            // (Not sooner: at the start the other plugins are still being loaded and want the cores.)
+            NativeCabaretClient.HashAhead();
+            yield return FestiveLettering.WarmLetters(Treatment.Painted,FestiveLettering.Cased(Treatment.Painted,L.T("Сервер событий")));
+            yield return FestiveLettering.WarmLetters(null,L.T("Подключаемся к {0}…"),L.T("Входим в зал…"),L.T("Отмена"),L.T("Повторить"),L.T("Назад"),"0123456789.:");
         }
         void SceneChanged(Scene oldScene,Scene newScene)
         {
@@ -97,7 +110,7 @@ namespace StarlightCabaret
             train?.Release();train=null;chairs?.Release();chairs=null;
             Foley?.Dispose();Foley=null;hall?.Dispose();hall=null;estate=null;post=null;encore=null;line=null;inside=false;failed=false;hint="";soloShow=true;soloFestival=0;lastFestival=-1;
             Array.Clear(soloGifts,0,soloGifts.Length);
-            if(staging){HallStaging.Cancel();staging=false;}
+            if(staging){HallStaging.Cancel();WorkerTexture.Forget();HallPictures.Forget();HallPixels.Forget();PlacePages.Forget();staging=false;}
         }
         void OnDestroy()
         {
@@ -119,19 +132,21 @@ namespace StarlightCabaret
                     yield return null;
                     using(LoadTrace.Mark("build "+"ExcursionTrain")){train=new ExcursionTrain(hall,Travel);}
                     yield return null;
-                    using(LoadTrace.Mark("build "+"TrainVisuals")){root.AddComponent<TrainVisuals>().Bind(train);}
+                    using(LoadTrace.Mark("build "+"TrainVisuals")){HallStaging.Run(root.AddComponent<TrainVisuals>().Bind(train),"train visuals",HallStaging.Rethrow);}
                     yield return null;
                     using(LoadTrace.Mark("build "+"TrainRoute")){root.AddComponent<TrainRoute>().Bind(train,hall);root.AddComponent<RouteSights>().Bind(train,hall);}
                     yield return null;
                     using(LoadTrace.Mark("build "+"CabaretSeats")){chairs=new CabaretSeats(hall,Travel);}
                     yield return null;
-                    using(LoadTrace.Mark("build "+"CabaretDrinks")){drinks=new CabaretDrinks(hall);}
+                    using(LoadTrace.Mark("build "+"CabaretDrinks")){var made=new CabaretDrinks(hall);drinks=made;HallStaging.Run(made.Fill(),"drinks",HallStaging.Rethrow);}
                     yield return null;
                     using(LoadTrace.Mark("build "+"DrinkPresentation")){root.AddComponent<DrinkPresentation>().Drinks=drinks;}
                     yield return null;
                     using(LoadTrace.Mark("build "+"FestiveShop")){festivities=root.AddComponent<FestiveShop>();festivities.Bind(hall);root.AddComponent<FestiveStockSlots>();}
                     yield return null;
-                    using(LoadTrace.Mark("build "+"StageRoles")){root.AddComponent<StageRoles>().Bind(hall);root.AddComponent<HostHallView>();root.AddComponent<OwnShadow>();root.AddComponent<KaraokeView>();}
+                    using(LoadTrace.Mark("build "+"StageRoles")){root.AddComponent<StageRoles>().Bind(hall);}
+                    yield return null;
+                    using(LoadTrace.Mark("build "+"HostHallView")){root.AddComponent<HostHallView>();root.AddComponent<OwnShadow>();root.AddComponent<KaraokeView>();}
                     yield return null;
                     using(LoadTrace.Mark("build "+"FestiveLights")){root.AddComponent<FestiveLights>();}
                     yield return null;
@@ -186,7 +201,7 @@ namespace StarlightCabaret
             staging=true;prepared=false;
             // Staged only where this machine runs the generator (native view, single player, PUN host): a PUN guest is
             // placed when the host says so, so it builds in one go as before.
-            if(SemiFunc.IsMasterClientOrSingleplayer())HallStaging.Begin(root.transform);
+            if(SemiFunc.IsMasterClientOrSingleplayer()){HallStaging.Begin(root.transform);PlacePages.PrepareAhead("songbird","winterplaces","moondoor");}
             HallStaging.Run(BuildSteps(root,room),"hall",ex=>
             {
                 if(!prepared){Clear();if(root)Destroy(root);failed=true;}
@@ -218,7 +233,7 @@ namespace StarlightCabaret
             yield return null;
             using(LoadTrace.Mark("build Wardrobe"))Wardrobe=new ChristmasWardrobe(Config,Logger);
             yield return null;
-            using(LoadTrace.Mark("build Foley"))Foley=new EventFoley(hall);
+            using(LoadTrace.Mark("build Foley")){Foley=new EventFoley(hall);HallStaging.Run(Foley.Fill(hall),"foley",HallStaging.Rethrow);}
             yield return null;
             using(LoadTrace.Mark("build Cartography"))CabaretCartography.Install(hall,room);
             hall.SetVisible(true);inside=true;lastFestival=-1;
@@ -386,7 +401,7 @@ namespace StarlightCabaret
         /// towards the backrest's clearance, facing the way the seat faces, and the height of what one sits on.
         internal bool SeatPose(int seat,out Vector3 at,out Quaternion facing,out float surface){at=default;facing=default;surface=0;return hall!=null&&hall.SeatPose(seat,out at,out facing,out surface);}
         internal bool NativeRiderCenter(int actor,out Vector3 center){return Places.NightCenter(actor,out center) || train!=null&&train.NativeRiderCenter(actor,out center);}
-        void FixedUpdate(){if(HallStaging.Holding)return;train?.FixedStep();if(inside)Places.CarrySpecial();}
+        void FixedUpdate(){if(HallStaging.Waits(typeof(CabaretPlugin)))return;train?.FixedStep();if(inside)Places.CarrySpecial();}
         void Tick()
         {
             if (!inside) return;
@@ -395,7 +410,7 @@ namespace StarlightCabaret
         }
         void Update()
         {
-            if(HallStaging.Holding)return;
+            if(HallStaging.Waits(typeof(CabaretPlugin)))return;
             MapAudio.RoutePending();
             hint="";var pc=PlayerController.instance;
             if(inside)
@@ -542,7 +557,7 @@ namespace StarlightCabaret
         // The prompt is shown where the game itself says what one is looking at, in its own type (ItemInfoUI): asked
         // for every frame, as the game asks, and gone a moment after. The plain box below is for when that is not there.
         bool promptShown,promptPad;InputDeviceType promptKind;TMPro.TextMeshProUGUI promptType;string promptFrom,promptSet;
-        void LateUpdate(){WorldKeys.Watch();if(HallStaging.Holding)return;Tick();if(leave.Asked!=null)hint=leave.Asked+L.T(" ещё раз — вся группа уйдёт из кабаре в лобби   •   ")+Mathf.CeilToInt(leave.Left)+L.T(" с");ShowPrompt();}
+        void LateUpdate(){WorldKeys.Watch();if(HallStaging.Waits(typeof(CabaretPlugin)))return;Tick();if(leave.Asked!=null)hint=leave.Asked+L.T(" ещё раз — вся группа уйдёт из кабаре в лобби   •   ")+Mathf.CeilToInt(leave.Left)+L.T(" с");ShowPrompt();}
         // (2.34.30) F5 and the use key at the hall's exit take everybody to the lobby (a player-hosted visit; on the
         // Event Server nobody moves the group): asked once more, on the prompt line.
         readonly TwoPress leave=new TwoPress();
@@ -577,7 +592,7 @@ namespace StarlightCabaret
         }
         void OnGUI()
         {
-            if(HallStaging.Holding)return;
+            if(HallStaging.Waits(typeof(CabaretPlugin)))return;
             if(inside)post?.Draw(journal.Value);
             if(hint.Length==0||promptShown)return;
             float width=Mathf.Min(590,Screen.width-24);

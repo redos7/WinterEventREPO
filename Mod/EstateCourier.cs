@@ -18,7 +18,7 @@ namespace StarlightCabaret
                 name="Coach finishes",wrapMode=TextureWrapMode.Clamp
             };
             owned.Add(atlas);
-            if(!ImageConversion.LoadImage(atlas,model.ImageBytes(model.Document["images"][0]),true))
+            if(!HallPictures.Load(atlas,model.ImageBytes(model.Document["images"][0]),true))
                 throw new System.IO.InvalidDataException("Midwinter coach palette");
             Material Finish(string name,float metal,float glow)
             {

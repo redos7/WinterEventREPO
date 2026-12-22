@@ -63,8 +63,7 @@ namespace StarlightCabaret
         }
         void Start()
         {
-            try { Build(); built = true; }
-            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route sights unavailable: " + e.GetType().Name + " " + e.Message + " " + e.StackTrace); }
+            HallStaging.Run(Build(), "route sights", e => { Debug.LogWarning("[Starlight Cabaret] Route sights unavailable: " + e.GetType().Name + " " + e.Message + " " + e.StackTrace); });
         }
         void OnDestroy() { if (models != null) foreach (var o in models.Owned) if (o) Destroy(o); foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (Instance == this) Instance = null; Hint = ""; }
 
@@ -110,10 +109,12 @@ namespace StarlightCabaret
             return go;
         }
 
-        void Build()
+        System.Collections.IEnumerator Build()
         {
+            while (HallPixels.Pending("route") is System.Threading.Tasks.Task atlas) yield return atlas;
             try { models = new RouteModels(); Built += models.Triangles; Debug.Log("[Starlight Cabaret] Route sights: models' darks lifted, " + (models.LitShare * 100).ToString("F2") + " % of the atlas glows as lit lamps and windows"); }
             catch (Exception e) { models = null; Debug.LogWarning("[Starlight Cabaret] Route models unavailable, the simple shapes stand in: " + e.GetType().Name + " " + e.Message); }
+            yield return null;
             palette = new Dictionary<string, Material>();
             foreach (var r in root.GetComponentsInChildren<Renderer>(true)) foreach (var m in r.sharedMaterials) if (m && !palette.ContainsKey(m.name)) palette[m.name] = m;
             // The mail crane: a post on the trestle's side, an arm over the line, the bag on its hook.
@@ -137,6 +138,7 @@ namespace StarlightCabaret
             // The bell boards: a round target on a post, a brass bell over it.
             for (int i = 0; i < Targets.Length; i++)
             {
+                yield return null;
                 var t = Targets[i]; var at = Beside(t.x, t.y, t.z); var footAt = Beside(t.x, t.y, -2.4f); float foot = footAt.y; // as the world has it (route.rs)
                 var s = new Shape(); float faceSide = t.y > 0 ? -1 : 1; // the face looks at the line
                 var normal = new Vector3(faceSide, 0, 0);
@@ -158,11 +160,12 @@ namespace StarlightCabaret
                 var b = new Shape(); b.Block("Brass", Vector3.zero, new Vector2(.20f, .20f), new Vector2(.07f, .07f), -.16f, 0); b.Ring("Brass", new Vector3(0, -.17f, 0), Vector3.down, 0, .035f, .03f, 8);
                 bells[i] = Show("Route bell " + i, b, boards[i].transform, new Vector3(0, .78f, 0), Quaternion.identity).transform;
             }
-            BuildVillage();
-            VillageSign();
-            BuildCrates();
-            BuildFirebox();
-            gameObject.AddComponent<RouteExtras>().Bind(this);
+            yield return null;
+            yield return BuildVillage();
+            VillageSign(); yield return null;
+            BuildCrates(); yield return null;
+            BuildFirebox(); yield return null;
+            gameObject.AddComponent<RouteExtras>().Bind(this); yield return null;
             HallFireworks.OverVillage(village.transform);
             // Bell rewards, smoke and the echo of the shed.
             var shader = new[] { "Sprites/Default", "Particles/Standard Unlit", "Universal Render Pipeline/Particles/Unlit" }.Select(Shader.Find).FirstOrDefault(x => x && x.isSupported);
@@ -180,12 +183,13 @@ namespace StarlightCabaret
                 fade = smoke.colorOverLifetime; fade.enabled = true; g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(.35f, .2f), new GradientAlphaKey(0, 1) }); fade.color = g;
                 var size = smoke.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, .4f), new Keyframe(1, 2.2f)));
             }
+            yield return null;
             ding = Voice(transform, Vector3.zero, 4, 45, .5f);
             hand = Voice(transform, Vector3.zero, 2, 25, .7f); coinClip = Clip("route-coin-reward"); cordClip = Clip("route-cord-pull"); mailClip = Clip("route-mail-grab");
             dingClip = EventFoley.Effect("board",owned);
             var shedGo = new GameObject("Route snow shed echo"); shedGo.transform.SetParent(transform, false); shedGo.transform.localPosition = track.At((ShedFrom + ShedTo) / 2);
             shed = shedGo.AddComponent<AudioReverbZone>(); shed.reverbPreset = AudioReverbPreset.StoneCorridor; shed.minDistance = 7; shed.maxDistance = 11;
-            lastS = train.TravelDistance;
+            lastS = train.TravelDistance; built = true;
             Debug.Log("[Starlight Cabaret] Route sights: mail crane at " + MailS + " m, " + Targets.Length + " bell boards, village of " + houses + " houses with " + wavers.Count + " people at their doors, " + Built + " triangles in all; bell sparks " + (sparks ? "ready" : "without a shader"));
         }
         int houses;
@@ -285,7 +289,7 @@ namespace StarlightCabaret
                 windows.Quad(paint, V(b), V(a), V(a - depth), V(b - depth));
             }
         }
-        void BuildVillage()
+        System.Collections.IEnumerator BuildVillage()
         {
             village = new GameObject("Route village Ledyanka"); village.transform.SetParent(transform, false);
             float baseY = Ground(VillageAt, -2.5f); village.transform.localPosition = new Vector3(VillageAt.x, baseY, VillageAt.z);
@@ -309,6 +313,7 @@ namespace StarlightCabaret
             Show("Snow banks under far street",shelf,village.transform,Vector3.zero,Quaternion.identity);
             foreach (var (at, turn, w, d, h) in spots)
             {
+                yield return null;
                 float y0 = Ground(village.transform.localPosition + at, baseY) - baseY - .2f;
                 var q = Quaternion.Euler(0, turn, 0); var house = new Shape();
                 house.Block("Oak", Vector3.zero, new Vector2(w, d), new Vector2(w, d), y0, y0 + h);

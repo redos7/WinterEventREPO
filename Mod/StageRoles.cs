@@ -54,13 +54,13 @@ namespace StarlightCabaret {
    if(role!="host")return false;if((int?)stage?["microphone"]==actor)return true;
    if((int?)stage?["microphone"]>0)return false;return Vector3.Distance(pos,CabaretPlugin.Origin+new Vector3(0,1.98f,4.95f))<1.4f;
   }
-  internal void Bind(VenueModel venue){if(hall!=null)return;hall=venue;entrance=new StageEntranceLight(transform,hall.Mic);curtains=new StageCurtains(transform);props=new StageProps(transform);
+  /// (2.34.40) a part a step while the hall is built behind the loading screen (HallStaging.Each)
+  internal void Bind(VenueModel venue){if(hall!=null)return;hall=venue;HallStaging.Each("stage roles",()=>entrance=new StageEntranceLight(transform,hall.Mic),()=>curtains=new StageCurtains(transform),()=>props=new StageProps(transform),()=>props.Rest(),BindScreen,()=>gameObject.AddComponent<ScreenVideo>().Bind(transform),()=>gameObject.AddComponent<HallFireworks>());}
+  void BindScreen(){
    screen=GameObject.CreatePrimitive(PrimitiveType.Quad);screen.name="Cabaret projection screen";Destroy(screen.GetComponent<Collider>());screen.transform.SetParent(transform,false);screen.transform.localPosition=new Vector3(0,2.48f,7.18f);screen.transform.localScale=new Vector3(6.6f,3.71f,1);
    picture=new RenderTexture(1280,720,16,RenderTextureFormat.ARGB32){name="Operator broadcast",antiAliasing=1};picture.Create();
    screenMaterial=new Material(Shader.Find("Unlit/Texture")??Shader.Find("Sprites/Default"));screenMaterial.mainTexture=picture;screen.GetComponent<Renderer>().sharedMaterial=screenMaterial;screen.SetActive(false);
    var go=new GameObject("Operator projector camera");go.transform.SetParent(transform,false);go.AddComponent<StageBroadcastCamera>();broadcastCamera=go.AddComponent<Camera>();broadcastCamera.enabled=false;
-   gameObject.AddComponent<ScreenVideo>().Bind(transform);
-   gameObject.AddComponent<HallFireworks>();
   }
   void LateUpdate(){if(hall==null||!screen)return;props.Frame();HallAcoustics.Tick();int actor=(int?)NativeCabaretClient.World?["stage_roles"]?["broadcast"]??0;var p=Player(actor);bool showing=NativeCabaretClient.Viewing&&actor>0&&p!=null;
    // The host's video (ScreenVideo, 2.19) has the screen while it is on: its picture, or its loading card in front.

@@ -15,7 +15,7 @@ namespace StarlightCabaret
         readonly Transform[] tideWheels = new Transform[5];
         Transform flyingBooks, undertow, windRose, fastTide, slowTide;
 
-        void BuildAbyss(List<MeshRenderer> room)
+        System.Collections.IEnumerator BuildAbyss(List<MeshRenderer> room)
         {
             var lip = new Vector3(0, ArchiveFloor, WellZ);
             var landing = GlassLanding();
@@ -37,6 +37,7 @@ namespace StarlightCabaret
                 return piece;
             }
 
+            yield return null;
             Part("abyss");
             wellSky = new SkyField(this, Part("abyssSky"));
             // Seat the inner bezel against the 1.406 m stair opening,
@@ -53,6 +54,7 @@ namespace StarlightCabaret
             flyingBooks = Part("abyssOrbit");
             undertow = Part("undertow");
 
+            yield return null;
             // Visitors pass right through the first three rotating gears.
             // The other two turn on edge either side of the clock gallery.
             for (int i = 0; i < 3; i++)
@@ -61,9 +63,10 @@ namespace StarlightCabaret
                 tideWheels[i] = Part("gear", new Vector3(4.5f + (i == 3 ? -2.68f : 2.68f), -25.3f, 14.19f));
 
             rays = new StarRays(this, lip, tideWheels[0].GetComponent<MeshRenderer>().sharedMaterial);
-            passage = new ClockPassage(this, lip);
-            tunnel = new GearTunnel(this,lip);
-            orrery = new PocketOrrery(this, lip);
+            yield return null;
+            passage = new ClockPassage(this, lip); yield return null;
+            tunnel = new GearTunnel(this,lip); yield return null;
+            orrery = new PocketOrrery(this, lip); yield return null;
             var face = ClockFace;
             windRose = new GameObject("Compass escapement").transform;
             windRose.SetParent(doorFrame, false);

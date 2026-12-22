@@ -59,18 +59,18 @@ namespace StarlightCabaret
         void Awake()
         {
             instance = this;
-            try { Build(); }
-            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Festive lights unavailable: " + e.GetType().Name + " " + e.Message); lamps = Array.Empty<Lamp>(); }
+            HallStaging.Run(Build(), "festive lights", e => { Debug.LogWarning("[Starlight Cabaret] Festive lights unavailable: " + e.GetType().Name + " " + e.Message); lamps = Array.Empty<Lamp>(); });
         }
         void OnDestroy() { if (instance == this) instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
 
-        void Build()
+        System.Collections.IEnumerator Build()
         {
             var found = new List<Lamp>(); var tree = new List<int>();
             foreach (var filter in GetComponentsInChildren<MeshFilter>(true))
             {
                 var renderer = filter.GetComponent<MeshRenderer>(); var source = filter.sharedMesh;
                 if (!renderer || !source || !source.isReadable) continue;
+                yield return null;
                 var paints = renderer.sharedMaterials; Vector3[] points = null;
                 for (int s = 0; s < paints.Length && s < source.subMeshCount; s++)
                 {
@@ -89,12 +89,17 @@ namespace StarlightCabaret
             }
             // Order along each garland for travelling waves: position along its longer horizontal axis.
             for (int i = 0; i < found.Count; i++) { var l = found[i]; var p = transform.InverseTransformPoint(l.Parent.TransformPoint(l.Local)); l.Order = (p.x + p.z) * .35f; found[i] = l; }
-            if (tree.Count >= 20) MeasureTree(found, tree);
+            yield return null;
+            if (tree.Count >= 20) yield return MeasureTree(found, tree);
+            yield return null;
             Balance(found);
+            yield return null;
             lamps = found.ToArray();
             Pools();
+            yield return null;
             scene = lamps.Select(l => HallLightScenes.Group((int)l.Kind, l.Parent ? transform.InverseTransformPoint(l.Parent.TransformPoint(l.Local)) : l.Local, l.Parent && l.Parent.name.StartsWith("Chandelier", StringComparison.Ordinal))).ToArray();
-            if (lamps.Length == 0) return;
+            if (lamps.Length == 0) yield break;
+            yield return null;
 
             // Keep the garlands soft and give the fir a smaller, brighter
             // filament on the right half of the same sprite sheet.
@@ -111,7 +116,8 @@ namespace StarlightCabaret
             }
             sprite.SetPixels32(pixels); sprite.Apply(true, true);
             var shader = Shader.Find("Sprites/Default"); if (!shader || !shader.isSupported) shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
-            if (!shader) { lamps = Array.Empty<Lamp>(); return; }
+            if (!shader) { lamps = Array.Empty<Lamp>(); yield break; }
+            yield return null;
             var glow = new Material(shader) { name = "Festive glow", mainTexture = sprite, renderQueue = 3100 }; owned.Add(glow);
             var go = new GameObject("Festive glow"); go.transform.SetParent(transform, false);
             mesh = new Mesh { name = "Festive glow" }; mesh.MarkDynamic(); owned.Add(mesh);
@@ -223,13 +229,13 @@ namespace StarlightCabaret
             for (int k = 0; k < sum.Count; k++) if (count[k] >= 4) yield return (sum[k] / count[k], Mathf.Max(.03f, far[k]));
         }
 
-        void MeasureTree(List<Lamp> found, List<int> tree)
+        System.Collections.IEnumerator MeasureTree(List<Lamp> found, List<int> tree)
         {
             var at = tree.Select(i => transform.InverseTransformPoint(found[i].Parent.TransformPoint(found[i].Local))).ToArray();
             float top = at.Max(p => p.y);
             // The star is painted like a lamp and sits alone above the string.
             var star = Enumerable.Range(0, at.Length).Where(k => at[k].y > top - .34f).ToArray();
-            var body = Enumerable.Range(0, at.Length).Except(star).ToArray(); if (body.Length < 12) return;
+            var body = Enumerable.Range(0, at.Length).Except(star).ToArray(); if (body.Length < 12) yield break;
             var axis = new Vector3(body.Average(k => at[k].x), 0, body.Average(k => at[k].z));
             float foot = body.Min(k => at[k].y) - .73f;
             var parent = found[tree[0]].Parent;
@@ -237,8 +243,8 @@ namespace StarlightCabaret
             float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
             // The tree itself is grown here (HallTree); the map's lamps move onto its boughs.
             Transform grown = null;
-            try { grown = HallTree.Raise(transform, owned); }
-            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Hall tree unavailable: " + e.GetType().Name + " " + e.Message); }
+            HallStaging.Run(HallTree.Raise(transform, owned, t => grown = t), "hall tree", e => { Debug.LogWarning("[Starlight Cabaret] Hall tree unavailable: " + e.GetType().Name + " " + e.Message); });
+            yield return null;
             if (grown)
             {
                 treeFoot = grown.localPosition; starAt = treeFoot + HallTree.Star; treeRadius = HallTree.Radius; hasTree = true;

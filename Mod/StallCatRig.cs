@@ -123,7 +123,7 @@ namespace StarlightCabaret
             owned.Add(coat);
             if (!WorkerTexture.Load(coat, src, doc["images"][0], "cat", true))
             {
-                if (!coat.LoadImage(src.ImageBytes(doc["images"][0]), false))
+                if (!HallPictures.Load(coat, src.ImageBytes(doc["images"][0]), false))
                     throw new System.IO.InvalidDataException("Invalid stall cat coat");
                 coat.Compress(true); coat.Apply(true, true);
             }

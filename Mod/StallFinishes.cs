@@ -37,7 +37,7 @@ namespace StarlightCabaret
                 anisoLevel = 2, wrapMode = TextureWrapMode.Clamp
             };
             owned.Add(map);
-            if (!ImageConversion.LoadImage(map, source.ImageBytes(image), true))
+            if (!HallPictures.Load(map, source.ImageBytes(image), true))
                 throw new InvalidDataException("Invalid shop finish map in " + paint.name);
             paint.SetTexture("_MetallicGlossMap", map);
             paint.EnableKeyword("_METALLICGLOSSMAP");     // Built-in Standard

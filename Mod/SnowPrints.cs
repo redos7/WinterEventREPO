@@ -435,7 +435,7 @@ namespace StarlightCabaret
             var standard = GraphicsSettings.currentRenderPipeline ? null : Shader.Find("Standard");
             bool lit = standard && standard.isSupported;
             var snow = NightLevels.PackedSnow.gamma;
-            ahead = System.Threading.Tasks.Task.Run(() => ComputeAtlas(lit, snow));
+            ahead = HallWork.Run(HallWork.Early, () => ComputeAtlas(lit, snow));
         }
         static Pixels TakeAhead(bool lit)
         {
@@ -1435,7 +1435,7 @@ namespace StarlightCabaret
                         {
                             using var m = new System.IO.MemoryStream(); s.CopyTo(m);
                             feelMask = new Texture2D(2, 2, TextureFormat.RGBA32, false, true) { name = "Snow mask (footsteps)" };
-                            if (!feelMask.LoadImage(m.ToArray(), false)) feelMask = null;
+                            if (!HallPictures.Load(feelMask, m.ToArray(), false)) feelMask = null;
                         }
                     }
                     catch (Exception) { feelMask = null; }

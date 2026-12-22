@@ -8,6 +8,7 @@ namespace StarlightCabaret
     {
         // Each wingbeat is shared by one member of every school. Deform
         // three meshes, regardless of how many flights are visible.
+        internal static object MantaPixels() => StarRays.SkinPixels();
         sealed class StarRays
         {
             const int Families = 4, Members = 3;
@@ -47,7 +48,7 @@ namespace StarlightCabaret
 
             // UVs follow the wing from snout to trailing edge. The pattern
             // folds with the animal, including the luminous leading seam.
-            static Texture2D Skin()
+            internal static object SkinPixels()
             {
                 const int w=512, h=256;
                 var pixels = new Color32[w*h];
@@ -74,6 +75,11 @@ namespace StarlightCabaret
                     if (random.NextDouble()<.012) c = ice;
                     pixels[x+y*w] = c;
                 }
+                return pixels;
+            }
+            static Texture2D Skin()
+            {
+                const int w=512, h=256; var pixels = HallPixels.Take<Color32[]>("manta", SkinPixels);
                 var skin = new Texture2D(w,h,TextureFormat.RGB24,true) {
                     name="Gilded star map", wrapMode=TextureWrapMode.Clamp, anisoLevel=4 };
                 skin.SetPixels32(pixels);

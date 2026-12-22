@@ -37,17 +37,17 @@ namespace StarlightCabaret
             this.owned=owned;cols=(int)puzzle["cols"];rows=(int)puzzle["rows"];size=(float)puzzle["tile"];
             origin=new Vector3((float)puzzle["origin"][0],(float)puzzle["origin"][1],(float)puzzle["origin"][2]);
             root=new GameObject("Quest floor").transform;root.SetParent(holder,true);root.position=origin;
-            var random=new System.Random(9187);
+            var (plankPixels,chalkPixels,random)=HallPixels.Take<(Color32[],Color32[],System.Random)>("floor",Drawn);
             var lit=WardrobeModels.LitShader();
             var boards=new Material(lit){name="Quest floorboards",enableInstancing=true};owned.Add(boards);
-            var planks=Planks(random);boards.mainTexture=planks;if(boards.HasProperty("_BaseMap"))boards.SetTexture("_BaseMap",planks);
+            var planks=Planks(plankPixels);boards.mainTexture=planks;if(boards.HasProperty("_BaseMap"))boards.SetTexture("_BaseMap",planks);
             // (The wing's own floors carry their lamp light baked in: lit only by the lamps and the night sky's reflection these
             // boards came out slate grey beside them. Matte, the planks glowing a little with the room's light.)
             Matte(boards,planks,Board);
             var gap=new Material(lit){name="Quest floor gaps",color=new Color(.05f,.035f,.025f)};owned.Add(gap);
             var sprites=Shader.Find("Sprites/Default");
             var glow=new Material(sprites){name="Quest floor glow",mainTexture=Radial(),color=new Color(1f,.72f,.38f,.34f)};owned.Add(glow);
-            var chalk=new Material(sprites){name="Quest floor chalk",mainTexture=Chalk(random),color=new Color(1f,.95f,.86f,.82f)};owned.Add(chalk);
+            var chalk=new Material(sprites){name="Quest floor chalk",mainTexture=Chalk(chalkPixels),color=new Color(1f,.95f,.86f,.82f)};owned.Add(chalk);
             var brass=new Material(lit){name="Quest floor threshold",color=new Color(.72f,.55f,.24f)};Matte(brass,null,new Color(.42f,.3f,.12f));if(brass.HasProperty("_Metallic"))brass.SetFloat("_Metallic",.7f);if(brass.HasProperty("_Glossiness"))brass.SetFloat("_Glossiness",.55f);owned.Add(brass);
             float wide=cols*size,deep=rows*size;
             // What shows in the gaps: the dark under the boards.
@@ -307,7 +307,9 @@ namespace StarlightCabaret
         // ---- pictures
         // Four ways of laying four planks in a square panel, side by side in the four quarters of one picture: grain,
         // knots, the seams between the planks, a darker worn rim and two nails at each plank's ends.
-        Texture2D Planks(System.Random random)
+        /// (2.34.40) The boards and the chalk ring as pixels, with the generator as they leave it: on a worker (HallPixels).
+        internal static object Drawn() { var random = new System.Random(9187); var planks = PlankPixels(random); var chalk = ChalkPixels(random); return (planks, chalk, random); }
+        static Color32[] PlankPixels(System.Random random)
         {
             const int n=512,q=256;var pixels=new Color32[n*n];
             for(int quarter=0;quarter<4;quarter++)
@@ -332,10 +334,15 @@ namespace StarlightCabaret
                     pixels[(oy+y)*n+ox+x]=col;
                 }
             }
+            return pixels;
+        }
+        Texture2D Planks(Color32[] pixels)
+        {
+            const int n=512;
             var texture=new Texture2D(n,n,TextureFormat.RGB24,true){name="Quest floorboards",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=4};texture.SetPixels32(pixels);texture.Apply(true,true);owned.Add(texture);return texture;
         }
         // A chalk ring drawn by hand: a little out of round, the stroke uneven and grainy, its ends overlapping.
-        Texture2D Chalk(System.Random random)
+        static Color32[] ChalkPixels(System.Random random)
         {
             const int n=128;var pixels=new Color32[n*n];float wobble=(float)random.NextDouble()*10;
             for(int y=0;y<n;y++)for(int x=0;x<n;x++)
@@ -349,6 +356,11 @@ namespace StarlightCabaret
                 float grain=Hash(x*7+y*131)*.6f+.4f;float alpha=Mathf.Max(stroke,dot*.9f)*grain;
                 pixels[y*n+x]=new Color(1,1,1,alpha);
             }
+            return pixels;
+        }
+        Texture2D Chalk(Color32[] pixels)
+        {
+            const int n=128;
             var texture=new Texture2D(n,n,TextureFormat.RGBA32,true){name="Quest floor chalk",wrapMode=TextureWrapMode.Clamp};texture.SetPixels32(pixels);texture.Apply(true,true);owned.Add(texture);return texture;
         }
         Texture2D radial;

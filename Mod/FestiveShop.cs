@@ -49,17 +49,20 @@ namespace StarlightCabaret
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         internal static Texture2D Picture(int kind)=>icons!=null&&kind>=0&&kind<icons.Length?icons[kind]:null;
         internal void Bind(VenueModel venue){hall=venue;}
-        void Start()
+        void Start()=>HallStaging.Run(StartSteps(),"festive shop",HallStaging.Rethrow);
+        System.Collections.IEnumerator StartSteps()
         {
             pop=Clip("fx_festive_popper")??Clip("shop-popper");
             ignite=Clip("fx_festive_spark_ignite");
             spark=Clip("fx_festive_spark_loop")??Clip("shop-sparkler");
             paper=Clip("fx_festive_confetti")??Clip("shop-paper");
+            yield return null;
             effects=new FestiveEffects(transform,owned);
+            yield return null;
             art=new FestiveItemArt(transform,Clip("fx_festive_marsh_toast")??Clip("shop-toast"),
                 Clip("fx_festive_marshmallow")??Clip("shop-bite"),effects);
-            for(int i=0;i<SlotsAtStart;i++)slots.Add(MakeSlot(i));
-            BuildIcons();
+            for(int i=0;i<SlotsAtStart;i++){slots.Add(MakeSlot(i));yield return null;}
+            yield return BuildIcons();
             BuildDisplay();
         }
         T Own<T>(T obj) where T:UnityEngine.Object {owned.Add(obj);return obj;}
@@ -225,7 +228,7 @@ namespace StarlightCabaret
             }
             if(hud){hud.text=text.ToUpperInvariant();hudRoot.SetActive(text.Length>0);}
         }
-        void BuildIcons()
+        System.Collections.IEnumerator BuildIcons()
         {
             icons=new Texture2D[Names.Length+2];
             var stage=new GameObject("Shop icon studio");stage.transform.position=Vector3.down*350;
@@ -245,17 +248,21 @@ namespace StarlightCabaret
             var ambient=new SphericalHarmonicsL2();ambient.AddAmbientLight(new Color(.32f,.32f,.32f));
             var probe=new MaterialPropertyBlock();probe.CopySHCoefficientArraysFrom(new[]{ambient});
             var rt=RenderTexture.GetTemporary(128,128,16,RenderTextureFormat.ARGB32);var previous=RenderTexture.active;camera.targetTexture=rt;
-            try {RenderSettings.sun=key;for(int k=0;k<icons.Length;k++){
+            // (2.34.40) a picture a step: the studio's sun, lights and target are set only while its camera renders
+            key.enabled=fill.enabled=false;
+            try {for(int k=0;k<icons.Length;k++){
+                yield return null;
                 bool kit=k==Names.Length, treat=k==Names.Length+1;
                 var body=treat?CatTreatArt.Model(stage.transform,owned):kit?Pit.Model(stage.transform):art.Model(k,stage.transform);body.layer=30;
                 try{
+                    previousSun=RenderSettings.sun;previous=RenderTexture.active;RenderSettings.sun=key;key.enabled=fill.enabled=true;
                     body.transform.localRotation=treat?Quaternion.Euler(12,-14,22):kit?Quaternion.Euler(-35,25,0):Quaternion.Euler(12,-14,-28);
                     var renderer=body.GetComponent<Renderer>();renderer.lightProbeUsage=LightProbeUsage.CustomProvided;renderer.SetPropertyBlock(probe);var bounds=renderer.bounds;
                     body.transform.position+=stage.transform.position+Vector3.forward-bounds.center;
                     camera.orthographicSize=Mathf.Max(bounds.extents.x,bounds.extents.y)*1.13f;
                     camera.Render();RenderTexture.active=rt;var tex=new Texture2D(128,128,TextureFormat.RGBA32,false){name=treat?"Fish biscuit":kit?"Bonfire":Names[k],wrapMode=TextureWrapMode.Clamp};tex.ReadPixels(new Rect(0,0,128,128),0,0);tex.Apply(false);icons[k]=tex;
-                }finally{DestroyImmediate(body);}
-            }} finally {RenderSettings.sun=previousSun;key.enabled=fill.enabled=false;RenderTexture.active=previous;camera.targetTexture=null;RenderTexture.ReleaseTemporary(rt);Destroy(stage);}
+                }finally{RenderSettings.sun=previousSun;key.enabled=fill.enabled=false;RenderTexture.active=previous;DestroyImmediate(body);}
+            }} finally {if(camera)camera.targetTexture=null;RenderTexture.ReleaseTemporary(rt);if(stage)Destroy(stage);}
         }
         // Coordinates in metres on the stall mesh and the two velvet decks. Heights are measured
         // at the actual contact patches (shop220/verify_stall_display.py), including the popper rim.
@@ -288,7 +295,7 @@ namespace StarlightCabaret
                         var img=doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
                         var tex=Own(new Texture2D(2,2,TextureFormat.RGB24,true){name="Festive display colour",filterMode=FilterMode.Trilinear,anisoLevel=2,wrapMode=TextureWrapMode.Clamp});
                         if(!WorkerTexture.Load(tex,src,img,"festive",true)){
-                        if(!ImageConversion.LoadImage(tex,src.ImageBytes(img),false))throw new InvalidDataException("Invalid festive display atlas");
+                        if(!HallPictures.Load(tex,src.ImageBytes(img),false))throw new InvalidDataException("Invalid festive display atlas");
                         tex.Compress(true);tex.Apply(true,true);} // 2.25: DXT1, 2.7 MB instead of 21 MB
                         mat.mainTexture=tex;
                         if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);

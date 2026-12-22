@@ -143,6 +143,8 @@ namespace StarlightCabaret
                 yield return StaticGltf.Prefetch("StarlightCabaret.glb");
                 model = new StaticGltf("StarlightCabaret.glb");
                 yield return LoadTextures();
+                // (without a graphics device nothing is painted ahead: the headless checks bring materials of their own)
+                if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null) yield return MakeMaterials();
                 materials = CreateMaterials();
                 meshes = new Mesh[doc["meshes"].Count()];
                 palettes = new Material[meshes.Length][];
@@ -155,6 +157,7 @@ namespace StarlightCabaret
                     bool hallWindows = (string)doc["meshes"][i]["name"] == HallFinishes.Glass;
                     model.FillMesh(meshes[i], i, false, hallWindows ? null : "WindowGlass");
                     palettes[i] = doc["meshes"][i]["primitives"].Select(p => materials[(int)p["material"]]).ToArray();
+                    yield return null;
                     palettes[i] = finishes.Apply(meshes[i], palettes[i]);
                     parlours.Shell(meshes[i], palettes[i]);
                     if (palettes[i].Length == 1 && (palettes[i][0] == fireSurface || palettes[i][0] == wickSurface))
@@ -177,12 +180,20 @@ namespace StarlightCabaret
             {
                 var bytes=model.ImageBytes(image);
                 var tex=new Texture2D(2,2,TextureFormat.RGB24,true){name=(string)image["name"],wrapMode=TextureWrapMode.Repeat};
-                owned.Add(tex);if(!ImageConversion.LoadImage(tex,bytes,false))throw new InvalidDataException("Unreadable surface texture");
+                owned.Add(tex);if(!HallPictures.Load(tex,bytes,false))throw new InvalidDataException("Unreadable surface texture");
                 textures[at++]=tex;
                 yield return null;
             }
         }
+        /// (Its name and signature are what the test harness and the deploy gate replace: keep them.)
         Material[] CreateMaterials()
+        {
+            if (painted == null) HallStaging.Complete(MakeMaterials());
+            var made = painted; painted = null; return made;
+        }
+        Material[] painted;
+        /// (2.34.40) a material a step
+        System.Collections.IEnumerator MakeMaterials()
         {
             var shader = GraphicsSettings.currentRenderPipeline ? Shader.Find("Universal Render Pipeline/Lit") : Shader.Find("Standard");
             if (!shader || !shader.isSupported)
@@ -193,7 +204,10 @@ namespace StarlightCabaret
             }
             var textures=loaded;
 
-            return doc["materials"].Select(m =>
+            var made = new List<Material>();
+            foreach (var each in doc["materials"]) { made.Add(One(each)); yield return null; }
+            painted = made.ToArray();
+            Material One(JToken m)
             {
                 string name=(string)m["name"];
                 if (name == "Fire radiance" || name == "Wick radiance")
@@ -236,7 +250,7 @@ namespace StarlightCabaret
                         mat.SetTexture("_EmissionMap",texture);
                 }
                 using(var high=typeof(VenueModel).Assembly.GetManifestResourceStream("SkyArt."+name+".png"))
-                if(high!=null){using(var data=new MemoryStream()){high.CopyTo(data);var tex=new Texture2D(2,2,TextureFormat.RGBA32,true){name="High detail "+name,wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=4,ignoreMipmapLimit=true};owned.Add(tex);if(!ImageConversion.LoadImage(tex,data.ToArray(),false))throw new InvalidDataException("Invalid sky texture");if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);if(mat.HasProperty("_MainTex"))mat.SetTexture("_MainTex",tex);}}
+                if(high!=null){using(var data=new MemoryStream()){high.CopyTo(data);var tex=new Texture2D(2,2,TextureFormat.RGBA32,true){name="High detail "+name,wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=4,ignoreMipmapLimit=true};owned.Add(tex);if(!HallPictures.Load(tex,data.ToArray(),false))throw new InvalidDataException("Invalid sky texture");if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);if(mat.HasProperty("_MainTex"))mat.SetTexture("_MainTex",tex);}}
                 // The painted sky is turned down with the night (NightLevels); the moon and the stars are drawn over it.
                 if(name=="Midwinter sky")albedo=new Color(albedo.r*NightLevels.Sky,albedo.g*NightLevels.Sky,albedo.b*NightLevels.Sky,albedo.a);
                 // The plain, the drifts and the embankment: snow that the moon can make read as snow (NightLevels).
@@ -311,7 +325,7 @@ namespace StarlightCabaret
                 else if(name=="Sky aurora")mat.renderQueue=1003;
                 else if(name=="Sky cirrus")mat.renderQueue=1004;
                 return mat;
-            }).ToArray();
+            }
         }
         GameObject Child(string name)
         {
