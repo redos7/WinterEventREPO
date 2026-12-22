@@ -14,7 +14,7 @@ namespace StarlightCabaret
     // opened for the first time.
     internal sealed partial class Places
     {
-        internal sealed class MiniatureGuests
+        sealed class MiniatureGuests
         {
             const float Tall = 1.8f;          // how much larger than life they are, so as to be seen at all
             const float Apart = .92f, Far = 2.6f; // elbow room in the model's metres, and how far a crowd may push one off
