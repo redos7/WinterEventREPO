@@ -92,8 +92,9 @@ namespace StarlightCabaret
         {
             var mm=MenuManager.instance;var p=mm?CurrentPage(mm):null;var h=Pad.On&&p?p.GetComponent<PadPage>():null;
             if(PadKeyboard.Tick()){if(frame)frame.gameObject.SetActive(false);return;}
-            if(Pad.On&&p&&!h&&Prompt(p)){Release();return;}
             if(!h){Release();return;}
+            // The game's text prompt stands over the page without becoming the current one; the page waits, its place kept.
+            if(p==page&&Prompt()){Unwire();if(frame)frame.gameObject.SetActive(false);ShowStock();return;}
             if(p!=page){Release();page=p;hooks=h;at=null;lastName=null;slidersAt=hideAt=0;want=h.Start;}
             Sliders();Gather();
             if(Time.unscaledTime>=hideAt){hideAt=Time.unscaledTime+.1f;HideStock();}
@@ -120,16 +121,19 @@ namespace StarlightCabaret
         internal static void Eat()=>InputManager.instance.GamepadTextInputBlock(.12f,true);
         /// The game's own text prompt over a page of ours: it asks Steam for a keyboard, which is there only in Big Picture
         /// or on a Deck; ours comes up instead, at once and on a press of the field.
-        MenuPage prompted;
-        bool Prompt(MenuPage p)
+        MenuPagePopUpTextInput prompted;
+        static readonly AccessTools.FieldRef<MenuPage,MenuPage.PageState> State=AccessTools.FieldRefAccess<MenuPage,MenuPage.PageState>("currentPageState");
+        static readonly AccessTools.FieldRef<MenuTextInput,string> Typed=AccessTools.FieldRefAccess<MenuTextInput,string>("textCurrent");
+        bool Prompt()
         {
-            var prompt=p.GetComponent<MenuPagePopUpTextInput>();if(!prompt||!prompt.menuTextInput)return false;var under=Under(p);if(!under||!under.GetComponent<PadPage>())return false;
-            var input=prompt.menuTextInput;bool first=prompted!=p&&p.isInteractableNow();
+            var prompt=MenuPagePopUpTextInput.instance;if(!prompt||!prompt.isActiveAndEnabled||!prompt.menuTextInput)return false;
+            var p=prompt.GetComponent<MenuPage>();if(!p||Under(p)!=page||State(p)==MenuPage.PageState.Closing||State(p)==MenuPage.PageState.Closed)return false;
+            var input=prompt.menuTextInput;bool first=prompted!=prompt&&p.isInteractableNow();
             var box=input.GetComponent<MenuSelectableElement>();bool pressed=box&&LastID(MenuManager.instance)==box.menuIDNow()&&SemiFunc.InputUIClick();
             if(first||pressed)
             {
-                prompted=p;var text=AccessTools.FieldRefAccess<MenuTextInput,string>("textCurrent");var kit=PadKeyboard.KitFor(p,prompt.confirmButton,prompt.bodyTextMesh.font);
-                PadKeyboard.Open(kit,()=>text(input),s=>text(input)=s,input.maxLength,(RectTransform)input.transform,()=>{if(prompt)prompt.ButtonEventConfirm();});
+                prompted=prompt;var kit=PadKeyboard.KitFor(p,prompt.confirmButton,prompt.bodyTextMesh.font);
+                PadKeyboard.Open(kit,()=>Typed(input),s=>Typed(input)=s,input.maxLength,(RectTransform)input.transform,()=>{if(prompt)prompt.ButtonEventConfirm();},()=>input.obscureText);
             }
             return true;
         }
@@ -222,6 +226,7 @@ namespace StarlightCabaret
             if(!wired){was=at.navigation;wired=true;}
             int i=live.IndexOf(at);if(i<0)return;var spot=at.GetComponent<PadSpot>();bool steps=spot&&spot.Step!=null;
             var list=at.GetComponentInParent<PadList>();
+            // (A slider keeps left and right for itself: at the page's edge, up or down steps off it to its side.)
             MenuSelectableElement Down(Vector2 d)
             {
                 if(list)
@@ -230,7 +235,7 @@ namespace StarlightCabaret
                     // At the window's edge: the list moves under the focus while it has more that way.
                     if(way==d&&list.Move!=null&&list.Move(d.y>0?-1:1))return at;
                 }
-                return Next(i,d)??at;
+                return Next(i,d)??(steps?Next(i,Vector2.left)??Next(i,Vector2.right):null)??at;
             }
             var n=at.navigation;n.mode=Navigation.Mode.Explicit;
             n.selectOnUp=Down(Vector2.up);n.selectOnDown=Down(Vector2.down);
@@ -249,7 +254,7 @@ namespace StarlightCabaret
                 {
                     if(d.x!=0&&spot&&spot.Step!=null)continue;MenuSelectableElement n;
                     if(me.hooks.OwnWiring){var w=e.navigation;n=(d.x>0?w.selectOnRight:d.x<0?w.selectOnLeft:d.y>0?w.selectOnUp:w.selectOnDown) as MenuSelectableElement;if(n&&!me.live.Contains(n))n=null;}
-                    else n=(d.y!=0&&list?me.Next(i,d,list.transform):null)??me.Next(i,d);
+                    else n=(d.y!=0&&list?me.Next(i,d,list.transform):null)??me.Next(i,d)??(d.y!=0&&spot&&spot.Step!=null?me.Next(i,Vector2.left)??me.Next(i,Vector2.right):null);
                     if(n&&!seen.ContainsKey(n)){seen[n]=seen[e]+name;todo.Enqueue(n);}
                 }
             }
@@ -282,6 +287,11 @@ namespace StarlightCabaret
             foreach(var top in FindObjectsOfType<MenuSelectionBoxTop>())foreach(var g in top.GetComponentsInChildren<Graphic>(true))Hide(g);
             void Hide(Graphic g){if(!g.enabled)return;g.enabled=false;if(!hidden.Contains(g))hidden.Add(g);}
         }
+        void ShowStock()
+        {
+            // (The DJ's desk keeps the game's frame off by itself, and gives back what it took.)
+            bool desk=page&&page.GetComponent<DjDesk>()&&page.isActiveAndEnabled;if(!desk)foreach(var g in hidden)if(g)g.enabled=true;hidden.Clear();
+        }
         void Release()
         {
             if(!page&&hidden.Count==0&&!frame)return;
@@ -292,9 +302,7 @@ namespace StarlightCabaret
                 // The keyboard's walk over the page, as it is made whenever the page is.
                 if(hooks&&!hooks.OwnWiring&&page.isActiveAndEnabled)page.WireVerticalNavigation();
             }
-            // (The DJ's desk keeps the game's frame off by itself, and gives back what it took.)
-            bool desk=page&&page.GetComponent<DjDesk>()&&page.isActiveAndEnabled;if(!desk)foreach(var g in hidden)if(g)g.enabled=true;
-            hidden.Clear();if(frame)Destroy(frame.gameObject);frame=null;page=null;hooks=null;at=null;want=null;
+            ShowStock();if(frame)Destroy(frame.gameObject);frame=null;page=null;hooks=null;at=null;want=null;
         }
     }
     internal static class PadMenuNames

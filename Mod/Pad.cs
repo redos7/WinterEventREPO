@@ -240,7 +240,7 @@ namespace StarlightCabaret
             var lines=Lines().ToList();string a=string.Join("\n",lines.Select(l=>l.name)),b=string.Join("\n",lines.Select(l=>l.says));
             if(a+b!=cardSaid)
             {
-                cardSaid=a+b;names.text=a;says.text=b;float nw=names.GetPreferredValues(a).x,sw=says.GetPreferredValues(b).x,h=lines.Count*21+16;
+                cardSaid=a+b;names.text=a;says.text=b;float nw=names.GetPreferredValues(a).x,sw=says.GetPreferredValues(b).x,h=lines.Count*25+16;
                 plate.sizeDelta=new Vector2(nw+sw+44,h);names.rectTransform.anchoredPosition=new Vector2(14,-8);names.rectTransform.sizeDelta=new Vector2(nw+2,h-16);
                 says.rectTransform.anchoredPosition=new Vector2(nw+28,-8);says.rectTransform.sizeDelta=new Vector2(sw+2,h-16);
             }
@@ -257,10 +257,10 @@ namespace StarlightCabaret
             TextMeshProUGUI Text(string name,Color colour)
             {
                 var t=new GameObject(name,typeof(RectTransform),typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();t.transform.SetParent(plate,false);
-                t.font=font;t.fontSize=15;t.color=colour;t.richText=false;t.raycastTarget=false;t.textWrappingMode=TextWrappingModes.NoWrap;t.overflowMode=TextOverflowModes.Overflow;
+                t.font=font;t.fontSize=18;t.color=colour;t.richText=false;t.raycastTarget=false;t.textWrappingMode=TextWrappingModes.NoWrap;t.overflowMode=TextOverflowModes.Overflow;
                 t.alignment=TextAlignmentOptions.TopLeft;t.enableAutoSizing=false;t.margin=Vector4.zero;
                 // Rows of one height in both columns, whatever glyphs a fallback face lends.
-                float line=font.faceInfo.lineHeight/Mathf.Max(1,font.faceInfo.pointSize)*15;t.lineSpacing=(21-line)/15*100;
+                float line=font.faceInfo.lineHeight/Mathf.Max(1,font.faceInfo.pointSize)*18;t.lineSpacing=(25-line)/18*100;
                 t.rectTransform.anchorMin=t.rectTransform.anchorMax=t.rectTransform.pivot=new Vector2(0,1);return t;
             }
             names=Text("Buttons",DeskKit.Gold);says=Text("Says",DeskKit.Ink);card.SetActive(false);return true;

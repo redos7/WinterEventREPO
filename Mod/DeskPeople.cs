@@ -121,6 +121,9 @@ namespace StarlightCabaret
             float px=12+PeopleW+10,pw=W-12-px;
             if(shape!=assignShape)
             {
+                // (2.34.34) The game's button is only ready where it is shown: teams dealt after a first look at this page had
+                // their chips made under the hidden panel, and the page threw on every rewrite. (Hidden again below.)
+                DeskKit.Show(pickRoot,true);
                 assignShape=shape;foreach(var c in assignChips)if(c.Rect)Destroy(c.Rect.gameObject);assignChips.Clear();targets.RemoveAll(t=>t.rect==null||t.rect.name=="Assign chip");
                 float cw=(pw-16-2*5)/3;var ids=new List<int>{0};ids.AddRange(teams.Select(t=>(int)t["id"]).Take(8));
                 for(int i=0;i<ids.Count;i++)
