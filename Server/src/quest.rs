@@ -1390,6 +1390,7 @@ impl Room {
             QuestCommand::Coins { delta, to, actor: target, press } => return self.host_coins(actor, delta, to, target, press),
             QuestCommand::Reset => {
                 self.quest_def()?;
+                self.hour.forget_laps();
                 for index in 0..self.quest.runs.len() {
                     if self.quest.runs[index].is_some() {
                         self.quest_finish(index, Outcome::Skipped);

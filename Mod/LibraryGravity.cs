@@ -13,6 +13,9 @@ namespace StarlightCabaret
         internal static bool TunnelEnabled => !NativeCabaretClient.Active || NativeCabaretClient.Implements("clock_tunnel");
         internal static bool Wheel(Vector3 q) => q.z >= 16.5f && Mathf.Abs(q.x-4.5f)<=5.6f
             && q.y>=-28 && q.y<=-16 && TunnelEnabled;
+        // Behind the gate in the rail of the run below (hour_wheel.rs has the same). A body in the wheel never has its
+        // middle this near the rail.
+        internal static bool Workshop(Vector3 q) => q.x>=5.91f && q.x<=17 && q.z>=51.5f && q.z<=60 && q.y>=-28 && q.y<=-23;
 
         internal static bool InClock(Vector3 world, float rise, float half)
         {
@@ -22,7 +25,7 @@ namespace StarlightCabaret
             float lift = 5 - Mathf.Abs(q.y+22) - half;
             if (rise>0 && lift+rise*rise/(2*ClockGravity)>1.85f) return false;
             if (Wheel(q) && q.z>=34)
-                return q.y<=-22 ? q.z>=56 && q.z<=70 : q.z>=75 && q.z<=89;
+                return (q.z<47 || Mathf.Abs(q.x-4.5f)<1.75f) && (q.y<=-22 ? q.z>=56 && q.z<=70 : q.z>=75 && q.z<=89);
             return Mathf.Abs(q.x - 4.5f) <= 2.55f && q.y >= -27.35f && q.y <= -22.8f
                 && q.z >= 6 && q.z <= 16.8f;
         }

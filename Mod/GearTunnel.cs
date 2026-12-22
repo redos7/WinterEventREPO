@@ -14,6 +14,13 @@ namespace StarlightCabaret
             readonly List<(MeshRenderer hand, Quaternion axis)> hands = new();
             readonly List<(MeshRenderer draw, Vector3 centre, Quaternion axis, float size)> gears = new();
             readonly Vector3 lip;
+            /// The piece of the rail that can be let down (HourWorkshop.cs), and how fast the whole wheel goes for this guest.
+            internal readonly MeshRenderer Gate;
+            internal float Pace = 1;
+            /// The two side wheels the passage goes between draw aside as it opens.
+            internal float Aside;
+            readonly HashSet<int> beside = new();
+            float turned = -1, was, wind, along;
             // The rings that have a note: which of the gears each is, and how brightly it still glows of it.
             readonly int[,] rings = new int[2, HourTune.Rings];
             readonly float[] lit = new float[2 * HourTune.Rings], glow = new float[2 * HourTune.Rings];
@@ -36,6 +43,15 @@ namespace StarlightCabaret
                 room.owned.Add(mesh);
                 part.AddComponent<MeshFilter>().sharedMesh = mesh;
                 path = part.AddComponent<MeshRenderer>();
+                var panel = new Inlay();
+                panel.Plate(Plates("workshop")[0]);
+                var leaf = new GameObject("Hour gate");
+                leaf.transform.SetParent(room.doorFrame,false);
+                leaf.transform.localPosition = lip;
+                var bars = panel.Finish();
+                room.owned.Add(bars);
+                leaf.AddComponent<MeshFilter>().sharedMesh = bars;
+                Gate = leaf.AddComponent<MeshRenderer>();
                 var ink = Inlay.Enamel();
                 var paint = new Material(room.tideWheels[0].GetComponent<MeshRenderer>().sharedMaterial)
                     {name="Champlevé", mainTexture=ink};
@@ -46,6 +62,10 @@ namespace StarlightCabaret
                 path.shadowCastingMode = ShadowCastingMode.Off;
                 path.forceRenderingOff = true;
                 room.below.Add(path);
+                Gate.sharedMaterial = paint;
+                Gate.shadowCastingMode = ShadowCastingMode.Off;
+                Gate.forceRenderingOff = true;
+                room.below.Add(Gate);
 
                 void Ring(Vector3 centre, Quaternion axis, float size)
                 {
@@ -66,7 +86,8 @@ namespace StarlightCabaret
                     room.below.Add(draw);
                     hands.Add((draw,axis));
                 }
-                // From the upper junction the reverse dial ticks backwards.
+                // From the upper junction the reverse dial ticks backwards. The great hands at the two turns go the way the
+                // arrows on the deck do.
                 var back = Quaternion.Euler(0,180,0);
                 Ring(new Vector3(4.5f,-19.17f,17.92f),back,1.39f);
                 Hand(new Vector3(4.5f,-19.17f,18.02f),back,1.18f);
@@ -90,7 +111,10 @@ namespace StarlightCabaret
                     Ring(new Vector3(4.5f+side*2.15f,-22,93),axis,2.14f);
                     Ring(new Vector3(4.5f+side*5.75f,-22,40),axis,2.14f);
                     for (int i=0;i<4;i++)
-                        Ring(new Vector3(4.5f+side*5,-22,51+11*i),axis,2.05f);
+                    {
+                        if (side>0 && i<2) beside.Add(gears.Count);
+                            Ring(new Vector3(4.5f+side*5,-22,51+11*i),axis,2.05f);
+                    }
                 }
             }
 
@@ -101,23 +125,28 @@ namespace StarlightCabaret
                 {
                     var (hand,axis)=hands[i];
                     hand.forceRenderingOff = !visible;
-                    if (visible) hand.transform.localRotation=axis*Quaternion.Euler(0,0,i*51+t*(i%2==0 ? 32 : -8));
+                    if (visible) hand.transform.localRotation=axis*Quaternion.Euler(0,0,i*51+turned*(i<2 ? (i%2==0 ? 32 : -8) : (i<4 ? 1 : -1)*(i%2==0 ? 32 : 8)));
                 }
-                path.forceRenderingOff = !visible;
+                path.forceRenderingOff = Gate.forceRenderingOff = !visible;
+                // Its own time: with the wheel at full pace the world's, and it takes up from where it stood.
+                if (turned<0) { turned=was=t; along=eye.z; }
+                turned += Mathf.Clamp(t-was,0,.5f)*Pace; was=t;
+                wind += Mathf.Clamp(eye.z-along,-4,4)*Pace; along=eye.z;
                 Glow(visible);
                 for (int i=0;i<gears.Count;i++)
                 {
                     var (r,centre,axis,size) = gears[i];
                     float d=(eye-centre).sqrMagnitude;
-                    r.forceRenderingOff = !visible;
+                    bool aside = Aside>0 && beside.Contains(i);
+                    r.forceRenderingOff = !visible || aside && Aside>=1;
                     if (r.forceRenderingOff) continue;
                     float reverse = (i%2==0 ? 1 : -1);
-                    float spin = reverse*((9+i%5)*t+3*eye.z)+i*17;
+                    float spin = reverse*((9+i%5)*turned+3*wind)+i*17;
                     r.transform.localRotation = axis*Quaternion.Euler(0,0,spin);
-                    float pulse = 1 + .038f*Mathf.Sin(2*t+.86f*i);
+                    float pulse = 1 + .038f*Mathf.Sin(2*turned+.86f*i);
                     // Give a jumping visitor clearance through the upper arc.
                     if(size<1.2f) pulse+=.18f*Mathf.InverseLerp(9,1,d)*Mathf.Clamp01(Mathf.Abs(eye.x-4.5f));
-                    r.transform.localScale = Vector3.one*(pulse*size);
+                    r.transform.localScale = Vector3.one*(pulse*size*(aside ? 1-.98f*Aside : 1));
                 }
             }
 

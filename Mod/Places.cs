@@ -772,6 +772,7 @@ namespace StarlightCabaret
         {
             var eye = Camera.main ? Camera.main.transform : null; float t = Time.time;
             libraryAcoustics?.Tick(inLibrary, StagePA.Ears());
+            if (workshop != null) { if (inLibrary) { workshop.Tick(); hourAwake = true; } else if (hourAwake) { workshop.Leave(); hourAwake = false; } }
             UpdateClockwork();
             if (estate != null && estate.Visible) gladeOwl?.Fly(WinterNight.Clock, eye);
             Note looked = null;
@@ -835,9 +836,10 @@ namespace StarlightCabaret
                         if (Vector3.Angle(eye.forward, to) < 11) { looked = note; break; }
                     }
             }
-            Read(mail!=null && mail.Reading ? mail.Reply : looked);
+            Read(mail!=null && mail.Reading ? mail.Reply : looked ?? (inLibrary ? workshop?.Looked(eye) : null));
         }
 
+        bool hourAwake;
         void Read(Note note)
         {
             if (note == reading) return;

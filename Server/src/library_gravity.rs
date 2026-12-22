@@ -57,7 +57,8 @@ impl WalkFrame {
             } else {
                 0.
             };
-            frame.clock = if below >= 0. { (56. ..=70.).contains(&q.z) } else { (75. ..=89.).contains(&q.z) };
+            // The slow strips are the deck's: not the passage beside it.
+            frame.clock = (q.z < 47. || (q.x - 4.5).abs() < 1.75) && if below >= 0. { (56. ..=70.).contains(&q.z) } else { (75. ..=89.).contains(&q.z) };
             if offset != 0. {
                 frame.rotation = Rotation::from_rotation_x(offset.atan2(below));
                 frame.bend_floor = Some(well.y - 27.);

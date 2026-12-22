@@ -203,7 +203,7 @@ namespace StarlightCabaret
                         var row = NativeCabaretClient.PlayerRow(pair.Key);
                         if (row == null || (bool?)row["removed"] == true || (bool?)row["role"]?["hidden"] == true ||
                             (int?)row["wing"] != wing || !Places.NameInView(camera.transform.position, guest.Head, (bool?)row["doorway"] == true) ||
-                            PartyGame.Concealed(pair.Key)) continue;
+                            PartyGame.Concealed(pair.Key) || Places.BehindGate(guest.transform.position)) continue;
                         Show(camera, pair.Key, (string)row["name"], PlayerList.Role(row), guest.Head, guest.HeadPivot, guest);
                     }
                     int small = Places.MiniatureLook(camera.transform, out var at);

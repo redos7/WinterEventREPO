@@ -67,6 +67,7 @@ fn install_library(physics: &mut PhysicsWorld, map: &Map) -> Option<Vector> {
                 .build(),
         );
     }
+    install_workshop(physics, door);
     Some(door)
 }
 
@@ -113,9 +114,19 @@ impl Player {
         self.doorway_at_warp == Some(self.warp)
     }
 
+    // What stops this walker: the estate or the library, and in there the workshop's gate unless it is open for them.
+    fn walk_groups(&self) -> InteractionGroups {
+        let mut groups = door_groups(self.in_doorway());
+        if self.in_doorway() && !self.hour_open {
+            groups.memberships = Group::GROUP_2 | Group::GROUP_3;
+            groups.filter = groups.memberships;
+        }
+        groups
+    }
+
     fn set_doorway(&mut self, physics: &mut PhysicsWorld, inside: bool) {
         self.doorway_at_warp = inside.then_some(self.warp);
-        physics.colliders[self.collider].set_collision_groups(door_groups(inside));
+        physics.colliders[self.collider].set_collision_groups(self.walk_groups());
     }
 
     // Called on the server's resolved step only. Crossing the open threshold

@@ -631,6 +631,9 @@ pub(crate) struct Player {
     warp: u32,
     // The freestanding door changes space without ever changing the warp counter.
     doorway_at_warp: Option<u32>,
+    /// (2.35, hour_wheel.rs) The workshop's gate is open for them; they have a gear from it.
+    hour_open: bool,
+    brass_gear: bool,
     seat: Option<usize>,
     arrival: usize,
     // Movement envelope (see `Room::step`): where the body was before this step's physics, the
@@ -695,7 +698,7 @@ pub(crate) fn wall_ms() -> f64 {
 pub(crate) fn reshape(p: &mut Player, physics: &mut PhysicsWorld, shape: SharedShape) {
     let Some(mut collider) = physics.remove_collider(p.collider) else { return };
     collider.set_shape(shape);
-    collider.set_collision_groups(door_groups(p.in_doorway()));
+    collider.set_collision_groups(p.walk_groups());
     p.collider = physics.insert_collider(collider, Some(p.body));
 }
 /// To so many parts of one (a body lying still sends the same numbers, and a patch carries no change of it).
@@ -953,6 +956,7 @@ pub struct Room {
     boiler_wall: Option<RigidBodyHandle>,
     library_door: Option<Vector>,
     moon: MoonThreads,
+    hour: HourWheel,
     owl: GladeOwl,
     star_door: Option<RigidBodyHandle>,
     station_door: Option<RigidBodyHandle>,
@@ -1104,6 +1108,7 @@ impl Room {
             epoch,
             library_door: install_library(&mut physics, &map),
             moon: MoonThreads::default(),
+            hour: HourWheel::default(),
             owl: GladeOwl::default(),
             map,
             physics,
@@ -1353,6 +1358,8 @@ impl Room {
                 wing: None,
                 warp: 0,
                 doorway_at_warp: None,
+                hour_open: false,
+                brass_gear: false,
                 seat: None,
                 arrival: slot,
             },
@@ -1490,6 +1497,9 @@ impl Room {
         if let Action::Property {key,expected,value} = &action {
             if key == MOON_TOUCH_KEY {
                 return self.moon_touch(actor);
+            }
+            if key == HOUR_GEAR_KEY {
+                return self.hour_gear(actor);
             }
             if let Some(k) = key.strip_prefix("StarlightCabaret.skyRide.") {
                 self.sky_intent(actor, k, expected, value)?;
@@ -2383,6 +2393,7 @@ impl Room {
         self.tumble_impacts();
         self.route_tick();
         self.moon_tick();
+        self.hour_tick();
         self.owl_tick();
         self.props_hold();
         #[cfg(test)]
@@ -2638,7 +2649,7 @@ impl Room {
                 let local = pos - centre;
                 let south = if (-46. ..=-36.).contains(&local.y) && local.x.abs() < 1.45 { 19.5 } else { ABYSS_LIMIT };
                 pos.x = pos.x.clamp(centre.x - ABYSS_LIMIT, centre.x + ABYSS_LIMIT);
-                let north = if in_hour_wheel(local) { 99. } else { ABYSS_LIMIT };
+                let north = if in_hour_wheel(local) || in_workshop(local) { 99. } else { ABYSS_LIMIT };
                 pos.z = pos.z.clamp(centre.z - south, centre.z + north);
             } else {
                 let bounds = wing.map_or(self.map.bounds, |(quest, _)| quest.bounds);
@@ -2722,6 +2733,7 @@ impl Room {
                 if let Some(spot) = self.moon_light_of(p) {
                     row["moon_light"] = json!(spot);
                 }
+                self.hour_row(*actor, p, &mut row);
             }
             // A local contact is constant throughout a hold. Send it once per change,
             // including an explicit null on release for incremental player patches.
@@ -2776,6 +2788,7 @@ impl Room {
             state["implemented"].as_array_mut().unwrap().extend([json!("clock_gravity"), json!("clock_tunnel")]);
         }
         self.moon_put(&mut state);
+        self.hour_put(&mut state);
         state["players"] = Value::Array(players);
         if let Some(archive) = self.photos.snapshot() {
             state["photo_archive"] = archive;
@@ -3763,6 +3776,8 @@ include!("stage_roles.rs");
 include!("doorway.rs");
 include!("library_gravity.rs");
 include!("moon_threads.rs");
+include!("hour_wheel.rs");
+include!("hour_wheel_tests.rs");
 include!("glade_owl.rs");
 include!("hall_lights.rs");
 include!("host_hall.rs");

@@ -23,7 +23,7 @@ namespace StarlightCabaret
             var p = local - MoonDoor.Local;
             return UnderLibraryRoof && p.y > ArchiveFloor - AbyssDepth - 2 && p.y < 0 &&
                 Mathf.Abs(p.x) < 18 && p.z-WellZ > -19.5f && (p.z-WellZ < 18 ||
-                    (p.z-WellZ < 99 && LibraryGravity.Wheel(p-new Vector3(0,ArchiveFloor,WellZ))));
+                    (p.z-WellZ < 99 && (LibraryGravity.Wheel(p-new Vector3(0,ArchiveFloor,WellZ)) || LibraryGravity.Workshop(p-new Vector3(0,ArchiveFloor,WellZ)))));
         }
 
         static float[][] Plates(string id)
@@ -44,6 +44,8 @@ namespace StarlightCabaret
             wheelFloor.transform.localPosition = new Vector3(0,ArchiveFloor,WellZ);
             foreach (var row in Plates("stairs")) Add(row,stairFloor.transform);
             foreach (var row in Plates("wheel")) Add(row,wheelFloor.transform);
+            foreach (var row in Plates("workshop")) Add(row,wheelFloor.transform);
+            hourGate = wheelFloor.transform.GetChild(wheelFloor.transform.childCount-Plates("workshop").Length).GetComponent<BoxCollider>();
 
             void Add(float[] row, Transform parent)
             {

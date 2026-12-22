@@ -392,7 +392,8 @@ namespace StarlightCabaret
                 // the sill and the opaque aperture depth-tests the snow side.
                 bool split = window && Mathf.Abs(p.z) < .18f && Mathf.Abs(p.x) <= MoonDoor.EntryLimit
                     && Mathf.Abs(p.y) < .25f && (inside || p.z < 0);
-                if (!split && (inside == direct || (!inside && p.z < 0))) continue;
+                bool shut = direct && inside && BehindGate(guest.transform.position);
+                if (!split && !shut && (inside == direct || (!inside && p.z < 0))) continue;
                 guest.GetComponentsInChildren(true, guestPieces);
                 foreach (var piece in guestPieces)
                 {
