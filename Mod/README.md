@@ -2,6 +2,18 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.35 · Указатели и честные часы
+
+- Указатели заговорили: пять пустых столбов во дворе подписаны, ещё один стоит во дворике у входа. Стрелки показывают настоящую пешую дорогу к залу, вокзалу, рынку, фотобудке и пруду, на русском или английском, как выбран язык мода.
+- Исправлено: щель в земле под западной галереей, куда можно было провалиться на бегу, и закуток за шкафами в «Гардеробной», откуда было не выбраться.
+- Время в комнатах (сервер): в «Сейфе», «Снеговике», «Живых весах», «Почтовой суматохе» и «Кёрлинге» на лёгком уровне времени теперь больше всего, на сложном меньше всего; в «Сейфе» его прибавилось на всех уровнях.
+
+### English
+
+- Signposts now speak: the five blank ones in the grounds are lettered, and a new one stands in the courtyard. Finger boards point the way you really walk to the hall, station, market, photo booth and pond, in English or Russian with the mod's language.
+- Fixed: a gap in the ground under the west gallery that a running player could fall through, and a slot behind the cabinets in the Wardrobe room that nobody could climb out of.
+- Quest clocks (server): in the Safe, Snowman, Living scales, Mail rush and Curling rooms easy now gives the most time and hard the least; the Safe gives more on every level.
+
 ## 2.34.34 · Геймпад
 
 Весь мод теперь работает с одним геймпадом. В меню и на пультах: стик или крестовина ведут белую рамку, **A** нажимает, **B** закрывает верхний слой, **LB/RB** переключают разделы, **LT/RT** листают страницы, влево и вправо двигают ползунок. На поле ввода **A** открывает экранную клавиатуру.

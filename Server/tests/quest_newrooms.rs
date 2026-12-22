@@ -1153,7 +1153,7 @@ fn curling_alone_reaches_its_score_with_time_left_and_wild_throws_do_not() {
     let mut g = Game::new(4, 4);
     g.team(1, &[1, 2, 3, 4]);
     g.host(QuestCommand::Start { team: 1, room: "curling".into() }).unwrap();
-    curling_turns(&mut g, &[&[1, 2, 3, 4]], 200., 2.6);
+    curling_turns(&mut g, &[&[1, 2, 3, 4]], 305., 2.6);
     assert_ne!(g.result("curling").unwrap()["outcome"], "solved");
 }
 
