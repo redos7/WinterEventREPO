@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.50
+
+- Small improvements to the estate.
+- Update both the mod and the Event Server.
+- Небольшие улучшения поместья.
+- Обновить нужно и мод, и сервер.
+
 ## 2.34.49
 
 - Small improvements to the estate.

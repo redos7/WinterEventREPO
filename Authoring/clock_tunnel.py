@@ -43,7 +43,14 @@ for lower in (True, False):
     landing(lower, 40, 47, 5.1)
     end(lower, 47, -5.1, -1.55)
     end(lower, 47, 1.55, 5.1)
-    landing(lower, 47, 93, 1.55)
+    if not lower:
+        landing(lower, 47, 93, 1.55)
+# The run below, with a gap in its right-hand rail: a gate stands in it (workshop.py).
+GATE = (54.8, 56.8)
+box(0, -5.1, 70, 3.1, .2, 46)
+box(-1.55, -3.25, 70, .08, 3.6, 46)
+for z0, z1 in ((47, GATE[0]), (GATE[1], 93)):
+    box(1.55, -3.25, (z0+z1)/2, .08, 3.6, z1-z0)
 
 end(True, 40, -2.5, -1.3)
 end(True, 40, 1.3, 2.5)

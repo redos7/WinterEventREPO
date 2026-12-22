@@ -151,6 +151,7 @@ namespace StarlightCabaret
                              remote > 0 && remote <= Options.Count) preset = remote;
                 }
                 Equip(target, preset);
+                if (avatar == PlayerAvatar.instance) Gear(target, preset);
             }
             // ESC and expression previews are independent rigs, not PlayerAvatars.
             // Never rely on the world costume being copied into a UI instance.
@@ -159,7 +160,7 @@ namespace StarlightCabaret
             {
                 if(preview.worldAvatar||preview.iconMakerAvatar)continue;
                 var target=preview.GetComponentInChildren<PlayerCosmetics>(true);
-                if(target&&target.playerAvatarVisuals)Equip(target,Effective);
+                if(target&&target.playerAvatarVisuals){Equip(target,Effective);Gear(target,Effective);}
             }
         }
 
@@ -171,6 +172,14 @@ namespace StarlightCabaret
             if(preset<1||preset>Options.Count||(!NativeCabaretClient.Active&&(!GameplayManager.instance||!CosmeticsVisible(GameplayManager.instance))))return Array.Empty<GameObject>();
             try{return models.Attach(preset,rig);}
             catch(Exception ex){if(reported.Add(preset))log.LogError($"Could not equip remote {Options[preset - 1].Name}: {ex}");return Array.Empty<GameObject>();}
+        }
+
+        // One's own gear from the clockmaker's, on one's own robot and its pictures.
+        internal float Hip(int preset) => models.Hip(preset);
+        void Gear(PlayerCosmetics target, int preset)
+        {
+            bool has = NativeCabaretClient.Active && (bool?)NativeCabaretClient.PlayerRow(CabaretNetwork.Actor)?["brass_gear"] == true;
+            HourGear.Wear(target.cosmeticParents.FirstOrDefault(p => p.parent && p.parent.name == HourGear.Socket)?.parent, has, Hip(preset), true);
         }
 
         void Equip(PlayerCosmetics target, int preset)

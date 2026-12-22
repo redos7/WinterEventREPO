@@ -86,6 +86,7 @@ inputs.append(Path('Server/data/snow_roofs.json'))
 inputs.append(Path('Server/data/library.json'))
 inputs.append(Path('Server/data/library_stairs.json'))
 inputs.append(Path('Server/data/clock_tunnel.json'))
+inputs.append(Path('Server/data/hour_workshop.json'))
 hashes = {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(inputs)}
 if args.build:
     record.write_text(json.dumps(hashes, indent=2) + '\n')

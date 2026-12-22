@@ -27,6 +27,8 @@ namespace StarlightCabaret
 
         sealed class Costume : IDisposable
         {
+            /// How far out the costume comes at the hip, where a small thing may hang (HourGear).
+            internal float Hip = HourGear.Bare;
             internal readonly List<Object> Assets = new List<Object>();
             internal readonly List<Piece> Pieces = new();
             internal bool HasLamps;
@@ -217,6 +219,10 @@ namespace StarlightCabaret
                         Array.Resize(ref piece.Finishes, piece.Finishes.Length + 1);
                         piece.Finishes[piece.Finishes.Length - 1] = piece.Lamps;
                     }
+                    if (piece.Socket == HourGear.Socket && piece.Motion == WardrobeMotion.Kind.None)
+                        foreach (var v in mesh.vertices)
+                            if (v.y > .05f && v.y < .27f && Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg, HourGear.Side)) < 16)
+                                outfit.Hip = Mathf.Max(outfit.Hip, new Vector2(v.x, v.z).magnitude);
                     mesh.UploadMeshData(true);
                     outfit.Pieces.Add(piece);
                 }
@@ -236,6 +242,7 @@ namespace StarlightCabaret
             int index = preset - 1; if (index < 0 || index >= cache.Length) return;
             cache[index] ??= Load(ChristmasWardrobe.Options[index].Model);
         }
+        internal float Hip(int preset) => preset > 0 && preset <= cache.Length ? cache[preset - 1]?.Hip ?? HourGear.Bare : HourGear.Bare;
         internal GameObject[] Attach(int preset, PlayerCosmetics target)
         {
             var roots=Attach(preset,socket=>target.cosmeticParents.FirstOrDefault(p=>p.parent&&p.parent.name==socket)?.parent);

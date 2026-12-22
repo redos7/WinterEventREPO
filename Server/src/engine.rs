@@ -298,6 +298,7 @@ impl Engine {
                 // (2.31) The history outlives a whole reset; everybody's points going to 0 is booked in it.
                 if let Some(old) = self.rooms.get_mut(&room) {
                     fresh.ledger_carry(old);
+                    fresh.gears_carry(old);
                 }
                 let state = fresh.snapshot();
                 self.rooms.insert(room, fresh);

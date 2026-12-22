@@ -57,6 +57,8 @@ namespace StarlightCabaret
             float clock = Mathf.Max(Mathf.Abs(p.y+25.5f), Mathf.Abs(p.x-4.5f));
             mix = mix.Toward(Sideways, Ease(5.7f,11.7f,p.x)*Ease(5.7f,3.6f,side));
             mix = mix.Toward(Clock, LibraryGravity.Wheel(p) ? 1 : Ease(5.7f,11.7f,p.z)*Ease(4.8f,2.4f,clock));
+            // Books and wood round one there, not the wheel's long pipe.
+            if (LibraryGravity.Workshop(p)) return mix.Toward(Study, Ease(6,10,p.x));
             float ring = Ease(5.8f,8.4f,Mathf.Max(Mathf.Abs(p.x),Mathf.Abs(p.z)));
             return mix.Toward(Village, Mathf.Max(Ease(-39,-43,p.y), ring*Ease(-33,-38,p.y)));
         }
@@ -254,6 +256,20 @@ namespace StarlightCabaret
             voice.transform.localPosition = at;
             voice.clip = bell ? bronze : glass;
             voice.pitch = bell ? pitch*2 : pitch;
+            voice.volume = gain;
+            voice.Play();
+        }
+
+        AudioClip clock;
+        /// One tick of one clock, wherever it hangs.
+        internal void Tock(Vector3 at, float pitch, float gain)
+        {
+            var voice = notes[nextNote++ % notes.Length];
+            if (!voice || !voice.isActiveAndEnabled) return;
+            voice.Stop();
+            voice.transform.localPosition = at;
+            voice.clip = clock ??= EventFoley.Effect("clock",clips);
+            voice.pitch = pitch;
             voice.volume = gain;
             voice.Play();
         }

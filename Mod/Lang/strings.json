@@ -3912,6 +3912,14 @@
    "ru": "Ведущий сделал зал тише: голоса {0}%",
    "en": "The host turned the hall down: voices at {0}%"
   },
+  "hourworkshop.52ac7be3": {
+   "ru": "Тому, кто пришёл против стрелок.\n\nДвенадцать часов я собрал для всех: для гостей, для поездов, для снега. Тринадцатый оставил себе. В нём ничего не происходит, и поэтому в нём всё успеваешь.\n\nСова почти готова. Дорогу она уже знает. Не знает только, кому нести письмо.\n\nВозьми шестерёнку, она здесь лишняя. А когда часы пойдут, не пугайся: это значит, что я уже",
+   "en": "To whoever came against the hands.\n\nTwelve hours I built for everyone: for the guests, for the trains, for the snow. The thirteenth I kept. Nothing happens in it, and so there is time for everything.\n\nThe owl is nearly done. She knows the way already. She only does not know whose letter it is.\n\nTake the gear, it is one too many here. And when the clocks start, do not be afraid: it means that I have already"
+  },
+  "hourworkshop.b1cd3348": {
+   "ru": "   Взять шестерёнку",
+   "en": "   Take the gear"
+  },
   "hunt.1": {
    "ru": "Билетная касса",
    "en": "Ticket Office"
