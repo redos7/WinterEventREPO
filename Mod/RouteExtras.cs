@@ -35,7 +35,7 @@ namespace StarlightCabaret
         {
             craft=owner.GetComponent<EstateLife>();
             sights = owner; track = owner.track; root = owner.root;
-            HallStaging.Each("route extras", () => Guard(Crossing), () => Guard(Stream), () => Guard(Fox), () => { if (!lost) Debug.Log("[Starlight Cabaret] Route: extras, level crossing at " + CrossingS + " m, frozen pond at " + StreamS + " m, with " + skaters.Count + " skaters, fox " + FoxFrom + "-" + FoxTo + " m"); });
+            HallStaging.Each("route extras", () => Guard(CrossingWay), () => Guard(CrossingRoad), () => Guard(Crossing), () => Guard(Stream), () => Guard(Fox), () => { if (!lost) Debug.Log("[Starlight Cabaret] Route: extras, level crossing at " + CrossingS + " m, frozen pond at " + StreamS + " m, with " + skaters.Count + " skaters, fox " + FoxFrom + "-" + FoxTo + " m"); });
         }
         // (one part failing leaves the rest of them out, as when they ran one after another in one go)
         bool lost;

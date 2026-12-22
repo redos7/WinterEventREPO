@@ -10,8 +10,8 @@ namespace StarlightCabaret
     // crossing at s 52, redone. In the crossing's frame x runs along the road (+x west, toward the open field) and z along
     // the rail.
     // - The road is one ribbon of packed snow along the sleigh's own way, laid on the very snow players walk on (Grounds'
-    //   drifts and embankment, else the plain): a straight stretch over the line, with a turning loop at each end (the east
-    //   one between the yard's lamp post and the gate, the west one out in the field).
+    //   drifts and embankment, else the plain): from the open field, straight over the line on planks, through the gap in the
+    //   fence into the station's yard, round there and back.
     // - Two gate posts, one on each side of the line, on the right of the road for the traffic coming at it, their arms
     //   across the road when down (parallel to the rail, never over it), pivoting at the post, swinging in 2.3 s, eased.
     //   Lamps blink and the estate's crossing bell rings from 14 s before the engine reaches the road; the arms start down
@@ -24,7 +24,7 @@ namespace StarlightCabaret
     internal sealed partial class RouteExtras
     {
         const float RoadHalf = 1.4f, GateX = 3.2f, GateZ = 2.3f, ArmLength = 4.15f, NoseAhead = 2.15f, TailBehind = 2.3f;
-        const float SleighCycle = 65.536f, Cruise = 2.6f, Accel = .7f;
+        const float SleighCycle = 131.072f, Cruise = 2.3f, Accel = .7f;
         const float TrainHead = 3f, WarnEta = 14f, LowerEta = 8.5f, ArmSeconds = 2.3f;
         Transform sleighT;
         float[] pathX, pathZ, pathY; float pathStep, pathLen, holdE, holdW, exitE, exitW, parkW, parkE, driveA, driveB, rest, timeA, timeB;
@@ -53,36 +53,38 @@ namespace StarlightCabaret
             return holder.transform.InverseTransformPoint(root.TransformPoint(new Vector3(local.x, g, local.z))).y;
         }
 
-        // The sleigh's way: a closed spline through these points (x, z), sampled every 0.2 m: the field loop, over the line
-        // eastward, the yard loop, back over the line.
-        // (2.34.47) Two drops, their loops wide enough for a horse and a sleigh behind it (2.6 m), the field one short of the
-        // mountain's foot (it ran 3 m into it, horse and all), the yard one clear of the lamp at (-10.77, -1.29).
-        static readonly Vector2[] Way =
+        // The sleigh's way, a closed one: straights and bends (metres, degrees to the left), from the middle of the line out to
+        // the field. (2.34.48, owner: «путь повозки через дорогу не совсем корректный») It went round and round in two drops
+        // right beside the rails, with bends of 1.3 m that folded horse and sleigh to 65 degrees. Now it comes a long way
+        // through the field, crosses at a right angle, turns in the station's yard and drives off again; no bend is under
+        // 3.6 m, and the mountain's foot, trees, lamps and fences are clear of it (dpw-033-notes/snow-props/tools/waymap.py).
+        static readonly (float metres, float left)[] Way =
         {
-            new Vector2(8.6f, 0), new Vector2(5.5f, 0), new Vector2(2.7f, 0), new Vector2(0, 0), new Vector2(-2.6f, 0),
-            new Vector2(-4.3f, .35f), new Vector2(-5.7f, 1.45f), new Vector2(-7.2f, 2.45f), new Vector2(-8.8f, 2.05f), new Vector2(-9.6f, .4f),
-            new Vector2(-9.1f, -1.4f), new Vector2(-7.6f, -2.3f), new Vector2(-5.8f, -1.5f), new Vector2(-4.3f, -.35f),
-            new Vector2(-2.6f, 0), new Vector2(0, 0), new Vector2(2.7f, 0), new Vector2(5.5f, 0), new Vector2(8.6f, 0),
-            new Vector2(10.6f, -.55f), new Vector2(12.3f, -1.95f), new Vector2(14.3f, -2.7f), new Vector2(16.3f, -1.95f), new Vector2(17.1f, 0),
-            new Vector2(16.3f, 1.95f), new Vector2(14.3f, 2.7f), new Vector2(12.3f, 1.95f), new Vector2(10.6f, .55f),
+            (6.8f, 0), (7.854f, 90), (.5f, 0), (3.630f, 26), (1.695f, 0), (3.630f, -26), (4, 0), (12.252f, -180), (7, 0), (5.236f, -5),
+            (21.812f, 0), (10.996f, -175), (2, 0), (4.817f, -46), (1, 0), (11.868f, 136), (14, 0),
+            (5.803f, -66.5f), (3.770f, -60), (18.850f, 300), (3.770f, -60), (5.803f, 66.5f), (7, 0),
         };
-        static Vector2 CatmullRom(Vector2 a, Vector2 b, Vector2 c, Vector2 d, float t) =>
-            .5f * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
 
         void BuildWay(GameObject holder)
         {
-            var dense = new List<Vector2>(); int n = Way.Length;
-            for (int i = 0; i < n; i++) for (int k = 0; k < 24; k++) dense.Add(CatmullRom(Way[(i - 1 + n) % n], Way[i], Way[(i + 1) % n], Way[(i + 2) % n], k / 24f));
-            dense.Add(dense[0]);
+            var dense = new List<Vector2> { Vector2.zero }; double wx = 0, wz = 0, wh = 0;
+            foreach (var (metres, left) in Way)
+            {
+                int n = Mathf.CeilToInt(metres / .1f); double turn = left * Math.PI / 180 / n;
+                for (int k = 0; k < n; k++) { wh += turn / 2; wx += Math.Cos(wh) * metres / n; wz += Math.Sin(wh) * metres / n; wh += turn / 2; dense.Add(new Vector2((float)wx, (float)wz)); }
+            }
+            // (it closes to the millimetre; what is left is spread along it)
+            var gapAt = dense[dense.Count - 1]; for (int i = 0; i < dense.Count; i++) dense[i] -= gapAt * (i / (float)(dense.Count - 1));
             float total = 0; var cum = new float[dense.Count]; for (int i = 1; i < dense.Count; i++) cum[i] = total += Vector2.Distance(dense[i - 1], dense[i]);
             int m = Mathf.CeilToInt(total / .2f); pathStep = total / m; pathLen = total; pathX = new float[m]; pathZ = new float[m]; pathY = new float[m];
             for (int i = 0, j = 0; i < m; i++)
             {
                 float u = i * pathStep; while (j < cum.Length - 2 && cum[j + 1] < u) j++;
                 var p = Vector2.Lerp(dense[j], dense[j + 1], Mathf.InverseLerp(cum[j], cum[j + 1], u)); pathX[i] = p.x; pathZ[i] = p.y;
-                // Follow the embankment crest at the same spacing as the runners.
-                pathY[i] = RoadAt(holder, p.x, p.y);
+                // Follow the embankment crest at the same spacing as the runners; the plain needs only every other point.
+                pathY[i] = Banked(p.x) || i % 2 == 0 || i == m - 1 ? RoadAt(holder, p.x, p.y) : float.NaN;
             }
+            for (int i = 0; i < m; i++) if (float.IsNaN(pathY[i])) pathY[i] = (pathY[i - 1] + (float.IsNaN(pathY[i + 1]) ? pathY[i - 1] : pathY[i + 1])) / 2;
             // Where the sleigh waits for the gates (at the foot of the embankment, on the level) and where it is clear of them,
             // each way; where it rests at the loops.
             holdE = holdW = exitE = exitW = parkW = parkE = -1; float most = float.MinValue, least = float.MaxValue;
@@ -135,49 +137,74 @@ namespace StarlightCabaret
             t -= rest; return baseU + driveA + Driven(driveB, t, out v);
         }
 
+        // Planks lie between and beside the rails, just under the rails' tops (the line falls 2.4 cm a metre there). The road's
+        // snow runs up to them on both sides: horse and runners used to go through the rails, 12 cm below their tops.
+        const float PlankEnd = 1.5f, PlankFall = .0238f;
+        static float PlankTop(float z) => .163f - PlankFall * z;
+        static bool Banked(float x) => x > -13 && x < 7.6f;
         float RoadAt(GameObject holder, float x, float z)
         {
-            float y = Top(holder, x, z) + .045f;
-            // Between and beside the rails the road is the crossing's planking, at the line's own level (the rails show).
-            if (Mathf.Abs(x) < 1.9f) y = Mathf.Lerp(Mathf.Max(y, .01f), y, Mathf.InverseLerp(1.2f, 1.9f, Mathf.Abs(x)));
-            return y;
+            float y = Top(holder, x, z) + .045f, off = Mathf.Abs(x);
+            return off < 2.7f && Mathf.Abs(z) < 2 ? Mathf.Lerp(Mathf.Max(y, PlankTop(z)), y, Mathf.SmoothStep(0, 1, (off - PlankEnd) / 1.2f)) : y;
         }
 
-        void Crossing()
+        // The way, the road and what stands there: three steps while loading.
+        void CrossingWay() { crossing = Holder("Route level crossing", CrossingS); BuildWay(crossing); }
+        void CrossingRoad()
         {
-            crossing = Holder("Route level crossing", CrossingS);
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            BuildWay(crossing);
             // The road: a ribbon of packed snow along the way, its middle and edges each on the ground, a skirt down its edges.
             var road = new Shape();
             float roadLow = float.MaxValue, roadHigh = float.MinValue;
-            // Sample the two edges once per section. The centre height is shared with the moving sleigh.
-            (Vector3 left, Vector3 centre, Vector3 right) Section(int i)
+            // Five points across: the banks and drifts are not straight from edge to edge, and the ground came through a ribbon
+            // of three. The straight over the line is driven both ways and laid once.
+            Vector3[] Section(int i)
             {
-                var centre = new Vector3(pathX[i], pathY[i], pathZ[i]);
-                var tangent = Heading(i * pathStep);
-                var offset = new Vector3(-tangent.z, 0, tangent.x) * RoadHalf;
-                var left = centre - offset;
-                var right = centre + offset;
-                left.y = RoadAt(crossing, left.x, left.z);
-                right.y = RoadAt(crossing, right.x, right.z);
-                roadLow = Mathf.Min(roadLow, Mathf.Min(left.y, right.y));
-                roadHigh = Mathf.Max(roadHigh, Mathf.Max(left.y, right.y));
-                return (left, centre, right);
+                var centre = new Vector3(pathX[i], pathY[i], pathZ[i]); var tangent = Heading(i * pathStep); bool banked = Banked(centre.x);
+                float half = Mathf.Lerp(RoadHalf, 1.05f, Mathf.InverseLerp(6.5f, 10.5f, Mathf.Abs(centre.x))); var side = new Vector3(-tangent.z, 0, tangent.x) * half;
+                var across = new Vector3[5]; across[2] = centre;
+                foreach (int k in new[] { 0, 4, 1, 3 })
+                {
+                    var p = centre + side * (k / 2f - 1);
+                    p.y = k == 0 || k == 4 || banked ? RoadAt(crossing, p.x, p.z) : (centre.y + across[k == 1 ? 0 : 4].y) / 2;
+                    if (Mathf.Abs(p.x) < PlankEnd - .08f) p.y = Mathf.Min(p.y, .07f);
+                    across[k] = p;
+                }
+                if (Mathf.Abs(centre.x) < PlankEnd - .08f) across[2].y = Mathf.Min(across[2].y, .07f);
+                roadLow = Mathf.Min(roadLow, Mathf.Min(across[0].y, across[4].y)); roadHigh = Mathf.Max(roadHigh, Mathf.Max(across[0].y, across[4].y));
+                return across;
             }
-            var first = Section(0);
-            var a = first;
-            var skirt = Vector3.down * .25f;
-            for (int i = 1; i <= pathX.Length; i++)
+            var skirt = Vector3.down * .4f; Vector3[] before = null, first = null; int count = pathX.Length;
+            for (int i = 0; i <= count; i++)
             {
-                var b = i == pathX.Length ? first : Section(i);
-                road.Quad("Fresh snow", a.centre, b.centre, b.left, a.left);
-                road.Quad("Fresh snow", a.right, b.right, b.centre, a.centre);
-                road.Quad("Fresh snow", a.left, b.left, b.left + skirt, a.left + skirt);
-                road.Quad("Fresh snow", a.right + skirt, b.right + skirt, b.right, a.right);
-                a = b;
+                int at = i % count; bool twice = Mathf.Abs(pathX[at]) < 6.6f && Mathf.Abs(pathZ[at]) < .02f && Heading(at * pathStep).x > .9f;
+                if (twice) { before = null; continue; }
+                if (before != null && i < count && i % 2 == 1 && !Banked(pathX[at])) continue;
+                var here = i == count && first != null ? first : Section(at); if (i == 0) first = here;
+                if (before != null)
+                {
+                    for (int k = 0; k < 4; k++) road.Quad("Fresh snow", before[k + 1], here[k + 1], here[k], before[k]);
+                    road.Quad("Fresh snow", before[0], here[0], here[0] + skirt, before[0] + skirt);
+                    road.Quad("Fresh snow", before[4] + skirt, here[4] + skirt, here[4], before[4]);
+                }
+                before = here;
             }
             sights.Show("Route crossing road", road, crossing.transform, Vector3.zero, Quaternion.identity).GetComponent<MeshRenderer>().sharedMaterial = craft.PackedSnow;
+            // The planking, along the line: four planks between the rails, three outside each, a finger's gap for the flanges.
+            var planks = new Shape(); int plank = 0;
+            void Plank(float x, float wide)
+            {
+                float uneven = .006f * Mathf.Sin(plank * 2.1f), longer = .05f * Mathf.Sin(plank * 3.7f);
+                planks.Box(plank++ % 3 == 1 ? "OakLight" : "Oak", new Vector3(x, -.055f - Mathf.Abs(uneven), longer), new Vector3(wide - .015f, .11f, 3.1f));
+            }
+            for (int k = 0; k < 4; k++) Plank(-.345f + k * .22f, .22f);
+            for (int k = 0; k < 3; k++) { Plank(.71f + .13f + k * .26f, .26f); Plank(-.74f - .13f - k * .26f, .26f); }
+            sights.Show("Route crossing planks", planks, crossing.transform, new Vector3(0, PlankTop(0), 0), Quaternion.Euler(Mathf.Atan(PlankFall) * Mathf.Rad2Deg, 0, 0));
+            roadNote = roadLow.ToString("F2") + " to " + roadHigh.ToString("F2") + " m over the rail, laid in " + clock.ElapsedMilliseconds + " ms";
+        }
+        string roadNote;
+        void Crossing()
+        {
             var red = Lamp(new Color(1f, .16f, .1f), "Route crossing lamp"); var lampList = new List<Light>();
             for (int k = 0; k < 2; k++)
             {
@@ -229,7 +256,7 @@ namespace StarlightCabaret
                 bulb.transform.localPosition = new Vector3(0, 2.45f, 0); bulb.transform.localScale = new Vector3(.22f, .3f, .22f); bulb.GetComponent<MeshRenderer>().sharedMaterial = sights.Warm();
                 sights.Pools(crossing.transform, "Route crossing light on the snow", new List<(Vector3, float, float)> { (new Vector3(lampAt.x, 0, lampAt.z), 2.8f, .36f), (new Vector3(0, 0, 0), 2.6f, .18f) });
             }
-            Debug.Log("[Starlight Cabaret] Route: crossing road along the sleigh's way, " + pathLen.ToString("F1") + " m round, " + roadLow.ToString("F2") + " to " + roadHigh.ToString("F2") + " m over the rail; holds at " + holdE.ToString("F1") + "/" + holdW.ToString("F1") + ", clear at " + exitE.ToString("F1") + "/" + exitW.ToString("F1") + ", rests " + rest.ToString("F1") + " s at each loop; ground " + string.Join(" ", new[] { -9f, -6, -3, 0, 3, 6, 9, 14, 20 }.Select(q => q + ":" + Top(crossing, q, 0).ToString("F2"))) + "; laid in " + clock.ElapsedMilliseconds + " ms; the sleigh and its people " + (team.Skin.sharedMesh.GetIndexCount(0) / 3) + " triangles, a rest of " + rest.ToString("F1") + " s at each loop");
+            Debug.Log("[Starlight Cabaret] Route: crossing road along the sleigh's way, " + pathLen.ToString("F1") + " m round, " + roadNote + "; holds at " + holdE.ToString("F1") + "/" + holdW.ToString("F1") + ", clear at " + exitE.ToString("F1") + "/" + exitW.ToString("F1") + ", rests " + rest.ToString("F1") + " s at each loop; ground " + string.Join(" ", new[] { -9f, -6, -3, 0, 3, 6, 9, 14, 20 }.Select(q => q + ":" + Top(crossing, q, 0).ToString("F2"))) + "; the sleigh and its people " + (team.Skin.sharedMesh.GetIndexCount(0) / 3) + " triangles, a rest of " + rest.ToString("F1") + " s at each loop");
             bell = sights.Voice(crossing.transform, Vector3.up * 2, 4, 60, .5f);
             bellClip = sights.Clip("crossing");
             jingle = sights.Voice(waits.transform, Vector3.up * 1.5f, 3, 35, .45f);
