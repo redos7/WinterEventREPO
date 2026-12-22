@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.31
+
+- Smoother join: the snow footprints' textures are now worked out in the background from the moment you press Join, instead of during the hall's build. This removes one freeze of about 1.3 s while the hall loads; the footprints are the same to the pixel. New diagnostics for load stutter (`--red-load-loop`, `--red-load-api`, `--red-load-hash`, `--red-load-vanilla`), all off unless asked for.
+- Плавнее вход: текстуры следов на снегу теперь считаются в фоне с момента нажатия «Войти», а не во время сборки зала. Это убирает одно подвисание примерно на 1,3 с во время загрузки; следы те же до пикселя. Новая диагностика рывков при загрузке (`--red-load-loop`, `--red-load-api`, `--red-load-hash`, `--red-load-vanilla`), по умолчанию выключена.
+
 ## 2.34.30
 
 - The pause menu speaks one language, starts with "Continue", holds "My points" among the other entries and ends with "Quit game". "Show" and "Next" on the host desk take Plex films and links alike, and a quick second press no longer skips the first video. "Sure?" takes its answer only 0.4 s after it is asked and spells out in full what will happen. The desk also asks before removing the video that is playing, an approved singer, the DJ's queue, or the pass of a guest standing on the closed stage; a singer withdrawing an approved place is asked too. A double click on a toggle or on "+10" counts once. In a player-hosted visit, F5 and the use key at the hall's exit, which take the whole group to the lobby, need a second press. "Back" and other renamed buttons take a click on the whole word. The mod's keys stay quiet while you type in the game chat or in any text field. Server panel: a command reported as failed no longer runs later, buttons are off while a command runs or the data are stale, and giving the host or operator role asks first. Update the mod and the server; older mods keep working on the new server.

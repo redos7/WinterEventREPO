@@ -7,7 +7,7 @@ using Debug = UnityEngine.Debug;
 
 namespace StarlightCabaret
 {
-    // (2.34.30) A diagnostic for --red-load-loop: what filled a long frame of the join, by the engine's own steps.
+    // (2.34.31) A diagnostic for --red-load-loop: what filled a long frame of the join, by the engine's own steps.
     // A time mark goes between every subsystem of Unity's player loop, so a frame splits into named parts:
     // EarlyUpdate.UpdatePreloading (scene loading and the loaded scene's Awakes), FixedUpdate.PhysicsFixedUpdate,
     // Update.ScriptRunBehaviourUpdate (every Update, ours and the game's), PostLateUpdate.FinishFrameRendering (culling,

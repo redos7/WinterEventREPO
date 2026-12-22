@@ -7,7 +7,7 @@ using Debug = UnityEngine.Debug;
 
 namespace StarlightCabaret
 {
-    // (2.34.30) A diagnostic for --red-load-hash: the finished hall as numbers, to prove a change to how it is built
+    // (2.34.31) A diagnostic for --red-load-hash: the finished hall as numbers, to prove a change to how it is built
     // left it the same. At «hall complete» (before any of the hall's behaviours has had a frame, so nothing has moved
     // yet) every object under the hall's root is hashed: its path, layer, active flag, local transform; its colliders
     // (type, trigger, enabled, the shape's numbers, the mesh's content); its renderers (enabled, materials by name and
@@ -119,7 +119,7 @@ namespace StarlightCabaret
             meshes[mesh] = h;
             return h;
         }
-        /// (2.34.30) Pixels by content: proves the snow-print atlas made on a worker is the one the main thread made.
+        /// (2.34.31) Pixels by content: proves the snow-print atlas made on a worker is the one the main thread made.
         internal static void Pixels(string label, params Color32[][] arrays)
         {
             if (!On) return;

@@ -7,7 +7,7 @@ using Debug = UnityEngine.Debug;
 
 namespace StarlightCabaret
 {
-    // (2.34.30) A diagnostic for --red-load-api: the engine calls that are known to be dear, timed during a join
+    // (2.34.31) A diagnostic for --red-load-api: the engine calls that are known to be dear, timed during a join
     // (main thread only), so a long step of ours says what inside it was long: «api MeshCollider.set_sharedMesh 412»
     // is collider cooking, «api Texture2D.Apply» texture upload, «api Object.Instantiate» cloning, and so on.
     // The patches themselves cost a little on every call: never on by default, and the totals of very frequent
