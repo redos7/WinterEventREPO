@@ -44,7 +44,6 @@ namespace StarlightCabaret
             Deep = args.Any(a => a == "--red-load-trace");
             if (Deep) PatchBehaviours(harmony);
             HallHash.On = args.Any(a => a == "--red-load-hash");
-            TextureCache.Configure(args);
             if (args.Any(a => a == "--red-load-api")) { try { LoadApi.Install(harmony); } catch (Exception ex) { Debug.LogWarning("[Load trace] api: " + ex.Message); } }
             if (args.Any(a => a == "--red-load-loop")) { try { LoadLoop.Install(); } catch (Exception ex) { Debug.LogWarning("[Load trace] loop: " + ex.Message); } }
             // (2.34.30) --red-load-vanilla: the reference. A stock single-player game is started from the main menu and
