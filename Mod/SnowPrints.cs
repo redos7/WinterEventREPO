@@ -407,7 +407,7 @@ namespace StarlightCabaret
                 }
             }
             // (lit, the mark is cut out at half cover and fills in by its relief alone: the cut lies on level snow)
-            if (!litAtlas) cover *= 1 - fill * fill * .9f;
+            if (!(computing ? computingLit : litAtlas)) cover *= 1 - fill * fill * .9f;
             // Lit, only the snow that is pressed down or heaped up is drawn: where the mark is level with the snow round it
             // the snow itself shows (its own colour and light, whatever the ground's paint): no tile, no outline.
             else if (kind != Kind.Blade && kind != Kind.Tread && kind != Kind.Trod && kind != Kind.Blast) cover *= Mathf.Max(Mathf.Clamp01((Mathf.Abs(h) - .0012f) / .0018f), scorch);
@@ -453,7 +453,16 @@ namespace StarlightCabaret
             HallHash.Pixels("snow prints atlas " + (lit ? "lit" : "plain"), colour, bumps, shadePixels, facts);
             MakeTextures(w, hgt, colour, bumps, shadePixels, facts, out albedo, out relief, out data, out shading);
         }
+        // (Height reads whether the atlas is lit: while an atlas is worked out — on a worker from the click, before
+        // MakeAtlas has set litAtlas — it reads the one being made, not the static)
+        [ThreadStatic] static bool computing, computingLit;
         static Pixels ComputeAtlas(bool lit, Color snowGamma)
+        {
+            computing = true; computingLit = lit;
+            try { return ComputeAtlasPixels(lit, snowGamma); }
+            finally { computing = false; }
+        }
+        static Pixels ComputeAtlasPixels(bool lit, Color snowGamma)
         {
             int w = Columns * Cell, hgt = Stages * Cell;
             var colour = new Color32[w * hgt]; var bumps = lit ? new Color32[w * hgt] : null;
