@@ -195,14 +195,13 @@ namespace StarlightCabaret
                 {
                     int me = CabaretNetwork.Actor;
                     int? wing = (int?)NativeCabaretClient.PlayerRow(me)?["wing"];
-                    bool inside = NativeCabaretClient.InLibrary;
                     foreach (var pair in NativeCabaretClient.Guests)
                     {
                         var guest = pair.Value;
                         if (pair.Key == me || !guest || !guest.Valid || !guest.isActiveAndEnabled) continue;
                         var row = NativeCabaretClient.PlayerRow(pair.Key);
                         if (row == null || (bool?)row["removed"] == true || (bool?)row["role"]?["hidden"] == true ||
-                            (int?)row["wing"] != wing || ((bool?)row["doorway"] == true) != inside ||
+                            (int?)row["wing"] != wing || !Places.NameInView(camera.transform.position, guest.Head, (bool?)row["doorway"] == true) ||
                             PartyGame.Concealed(pair.Key)) continue;
                         Show(camera, pair.Key, (string)row["name"], PlayerList.Role(row), guest.Head, guest.HeadPivot, guest);
                     }

@@ -181,13 +181,13 @@ Player nicknames above heads now look like the rest of R.E.P.O.: they are drawn 
 
 После попадания снежка снег держится на лице, туловище или конечностях игрока. При поворотах и разговоре кусочки снега больше не висят в воздухе.
 
-## 2.34.17 · Винтовая лестница в бездне
+## 2.34.17 · Усадьба
 
-Небо в бездне больше не растягивает проём над винтовой лестницей под библиотекой. Круглый проём обрамляет латунное кольцо. Звёздное небо видно на всём пути через туннель шестерёнок. Достаточно обновить мод.
+Небольшие улучшения в усадьбе. Достаточно обновить мод.
 
 ### English
 
-The cavern sky now fits the spiral staircase below the library. A brass rim frames the opening, and the sky covers the full gear tunnel. Only the client needs updating.
+Small improvements to the estate. Only the client needs updating.
 
 ## 2.34.16 · Звук зала на улице как в 2.32
 
@@ -221,13 +221,13 @@ Buy a fish-shaped cat biscuit at the market for 1 coin. Approach the cat with em
 
 Choose **Русский** or **English** before connecting. Buy a bonfire kit for 5 coins at the market and press **0** in the open air. The fire lasts five minutes and can toast marshmallows and light sparklers. Indoors or under cover, the kit stays in your bag. Update both the mod and native server.
 
-## 2.34.12 · Туннель за часами
+## 2.34.12 · Усадьба
 
-На глубине 27 м пройдите через три кольца, чтобы поднять циферблат. Дорожка огибает стену и выходит на потолок. На бирюзовых участках гравитация слабее. Спуститесь по любой из боковых дорожек и следуйте золотым стрелкам к выходу. Для сетевой игры обновите мод и сервер. На старых серверах в часах останется окно.
+Небольшие улучшения в усадьбе. Для сетевой игры обновите мод и сервер.
 
 ### English
 
-At 27 m, walk through three rings to lift the clock face. Follow the gears up the wall and onto the ceiling. Jump on the turquoise stretches to feel the lighter gravity. Either side path leads back down. Follow the gold arrows to leave. Update both the mod and server for multiplayer. Older servers keep the clock window.
+Small improvements to the estate. Update both the mod and server for multiplayer.
 
 ## 2.34.11 · Звук у зала
 
@@ -259,17 +259,13 @@ Nicknames stay above other players even when they’re silent. They use R.E.P.O.
 
 Avatars tilt their heads and upper bodies when looking up or down, even near a speaker. For continuous movement, use the server network adapter with camera pitch support from 2.34.1 or later.
 
-## 2.34.5 · Лунная библиотека
+## 2.34.5 · Усадьба
 
-В усадьбе спрятана дверь, за которой с виду ничего нет. Зайдите с другой стороны и спуститесь по винтовой лестнице под стеклянный пол. Следуйте за светящимися стрелками. Дорожка плавно поворачивает на стену кабинета и на потолок перевёрнутой деревни. На любом участке можно остановиться и вернуться пешком.
-
-Если после входа вы всё ещё видите снег, обновите мод до версии 2.34.5. Для входа нужны сервер мира и карта версии 2.34.4 или новее.
+Небольшие улучшения в усадьбе и исправления сетевой игры. Обновите мод; серверу нужны мир и карта версии 2.34.4 или новее.
 
 ### English
 
-Look for a door standing on its own in the snow. If you see empty space behind it, try the other side. Take the spiral stairs below the glass floor and follow the glowing arrows. The paths curve onto the study wall and the ceiling of the upside-down village. You can stop or turn back anywhere along the way.
-
-If you still see snow after stepping through, update the client to 2.34.5. The library requires a host running the world and map from 2.34.4 or later.
+Small improvements to the estate and multiplayer fixes. Update the mod; the host needs the world and map from 2.34.4 or later.
 
 ## 2.34.2 · Прятки и салки
 

@@ -67,9 +67,9 @@ Player nicknames above heads now look like the rest of R.E.P.O.: they are drawn 
 
 Snowball hits leave a single patch that follows the player’s face, body or limbs. Loose pieces no longer hover beside the avatar when it turns or talks.
 
-## Spiral staircase in 2.34.17
+## Estate in 2.34.17
 
-The cavern sky now fits the spiral staircase below the library. A brass rim frames the opening, and the sky covers the full gear tunnel. Only the client needs updating.
+Small improvements to the estate. Only the client needs updating.
 
 ## Outdoor hall sound in 2.34.16
 
