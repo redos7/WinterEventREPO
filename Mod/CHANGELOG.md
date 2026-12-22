@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.37
+
+- Running on slopes: your own view now goes along the slope. Running down it no longer floats above the ground (it was up to 36 cm too high on a fast connection), and running up it no longer gets pulled back. Flat ground and jumps from it are exactly as before.
+- The server is unchanged.
+- Бег по склонам: своя камера теперь идёт вдоль склона. Вниз она больше не плывёт над землёй (на быстрой связи было до 36 см выше), вверх её больше не тянет назад. На ровном месте всё ровно как раньше, прыжки тоже.
+- Сервер не менялся.
+
 ## 2.34.36
 
 - Other players on slopes: their feet stay on the ground. Running down they no longer float over the slope, running up they no longer sink into it, and they keep running instead of flickering into a jump.

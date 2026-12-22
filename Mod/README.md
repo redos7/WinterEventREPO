@@ -2,6 +2,10 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.37 · Своя камера на склонах
+
+При беге по склону камера идёт вдоль земли: вниз больше не плывёт над склоном, вверх её не тянет назад. На ровном месте ничего не изменилось. Сервер не менялся.
+
 ## 2.34.36 · Другие игроки на склонах
 
 Другие игроки бегут по склону ногами по земле: вниз не плывут по воздуху, вверх не тонут. Прыжок держится до касания земли, как в обычной игре. У края поместья картинка больше не уезжает за невидимую границу. Сервер не менялся.
