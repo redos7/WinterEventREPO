@@ -93,6 +93,13 @@ namespace StarlightCabaret
             go.AddComponent<MeshFilter>().sharedMesh = mesh; var r = go.AddComponent<MeshRenderer>(); r.sharedMaterials = paints;
             r.lightProbeUsage = like.lightProbeUsage; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
             var block = new MaterialPropertyBlock(); like.GetPropertyBlock(block); if (!block.isEmpty) r.SetPropertyBlock(block);
+            // Its shadow is one mesh of one paint: drawn once into each cascade instead of once a paint.
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            var dark = UnityEngine.Object.Instantiate(mesh); dark.name = mesh.name + " shadow"; owned.Add(dark);
+            var all = mesh.triangles; dark.subMeshCount = 1; dark.SetTriangles(all, 0);
+            var shade = new GameObject(name + " shadow"); shade.transform.SetParent(go.transform, false); shade.AddComponent<MeshFilter>().sharedMesh = dark;
+            var cast = shade.AddComponent<MeshRenderer>(); cast.sharedMaterial = like.sharedMaterials[0]; cast.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            cast.lightProbeUsage = LightProbeUsage.Off; cast.reflectionProbeUsage = ReflectionProbeUsage.Off;
             return go;
         }
 
