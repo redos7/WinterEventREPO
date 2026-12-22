@@ -63,12 +63,13 @@ namespace StarlightCabaret
             Case(V(3.53f, 1.77f, -38.55f), V(0.38f, 2.17f, 2.09f));
         }
 
-        void BuildParlours()
+        // (2.34.33) a step per part and per room: built under the hall's frame budget, not in one 1-3 s frame
+        System.Collections.IEnumerator BuildParlours()
         {
-            ParlourCases();
-            MakeFinishes();
-            MakeCabinets();
-            MakeTextiles();
+            ParlourCases(); yield return null;
+            MakeFinishes(); yield return null;
+            MakeCabinets(); yield return null;
+            MakeTextiles(); yield return null;
             for(int i=0;i<contacts.Length;i++)
             {
                 var id=(Toy)i;
@@ -122,6 +123,7 @@ namespace StarlightCabaret
                 p.Animate+=ReflectedLight(p);
                 p.Animate(60,0);
                 Show(stage,false);
+                yield return null;
             }
         }
         // Sample once for the whole room. Keep trigonometry precise even
