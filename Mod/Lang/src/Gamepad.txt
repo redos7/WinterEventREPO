@@ -50,8 +50,6 @@
 > right stick
 = Пробел/Ctrl
 > Space/Ctrl
-= Отвезти группу в кабаре
-> Take the group to the cabaret
 = Пуск / пауза
 > Play / pause
 = Следующий трек
@@ -84,8 +82,6 @@
 > Join the game / leave it
 = Журнал депеш
 > Dispatch journal
-= Вернуть группу в лобби
-> Return the group to the lobby
 = Аа
 > Aa
 = пробел

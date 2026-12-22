@@ -18,11 +18,11 @@ namespace StarlightCabaret
         internal static readonly Vector3 Origin=new Vector3(0,0,-68);
         internal static CabaretPlugin Active;
         Harmony patches;
-        ConfigEntry<KeyCode> visit, use, journal, catPlay;
+        ConfigEntry<KeyCode> use, journal, catPlay;
         internal static bool Inside=>Active!=null&&Active.inside;
-        /// The mod's keys count here: in the event, and in the lobby its host leaves from (nowhere else in the game).
-        internal static bool TakesKeys=>Active!=null&&(Active.inside||CabaretLevel.Host&&RunManager.instance&&LevelGenerator.Instance&&LevelGenerator.Instance.Generated&&SemiFunc.RunIsLobby());
-        internal static (string use,string play,string journal,string visit) KeyNames=>Active==null?("E","H","J","F5"):(Active.use.Value.ToString(),Active.catPlay.Value.ToString(),Active.journal.Value.ToString(),Active.visit.Value.ToString());
+        /// The mod's keys count here: in the event, nowhere else in the game.
+        internal static bool TakesKeys=>Inside;
+        internal static (string use,string play,string journal) KeyNames=>Active==null?("E","H","J"):(Active.use.Value.ToString(),Active.catPlay.Value.ToString(),Active.journal.Value.ToString());
         /// What to press, in words, for a line that names the use key.
         internal static string UseName=>Pad.Say(UseKey.ToString(),PadKey.Use);
         internal static KeyCode UseKey=>Active!=null&&Active.use!=null?Active.use.Value:KeyCode.E;
@@ -55,13 +55,6 @@ namespace StarlightCabaret
         int Actor => Online ? CabaretNetwork.Actor : 1;
         void Awake()
         {
-            visit=Config.Bind("Controls","Visit or return",KeyCode.F5,"Host control. Load the event from the lobby or return the group to the lobby.");
-            var migrated=Config.Bind("Migration","F5 default applied",false,"Records the one-time switch from the old F8 default.");
-            if(!migrated.Value)
-            {
-                if(visit.Value==KeyCode.F8)visit.Value=KeyCode.F5;
-                migrated.Value=true;
-            }
             use=Config.Bind("Controls","Interact",KeyCode.E,"Interact with the venue, sit in a chair, or stand up.");
             var interactMigrated=Config.Bind("Migration","E interaction default applied",false,"Records the one-time switch from the old G default.");
             if(!interactMigrated.Value)
@@ -83,7 +76,7 @@ namespace StarlightCabaret
             CabaretLevel.Register(RunManager.instance);
             SceneManager.activeSceneChanged+=SceneChanged;
             if(NativeCabaretClient.Enabled)StartCoroutine(MenuAhead());
-            Logger.LogInfo(NativeCabaretClient.Enabled?"Starlight Cabaret ready. Use Join Event Server for the native server.":"Starlight Cabaret ready. Visit with "+visit.Value+" from the lobby as host.");
+            Logger.LogInfo(NativeCabaretClient.Enabled?"Starlight Cabaret ready. Use Join Event Server for the native server.":"Starlight Cabaret ready.");
         }
         /// (2.34.40) What the click on Join would otherwise wait for, made while the main menu is up and quiet, a piece a frame.
         IEnumerator MenuAhead()
@@ -264,22 +257,6 @@ namespace StarlightCabaret
             avatar.transform.SetPositionAndRotation(to,rotation);
             pc.OverrideTurnRotation(rotation,.12f);Physics.SyncTransforms();
         }
-        internal void BeginVisit()
-        {
-            if(NativeCabaretClient.Active || !Online || !PhotonNetwork.IsMasterClient)return;
-            var room=CabaretNetwork.Room;
-            var defaults=new Properties();
-            foreach(var entry in room.CustomProperties)
-            {
-                if(!(entry.Key is string key) || !key.StartsWith("StarlightCabaret.",StringComparison.Ordinal))continue;
-                if(entry.Value is int)defaults[key]=0;
-            }
-            defaults[Prefix+"light"]=true;
-            EstateLife.ParlourDefaults(defaults);
-            ExcursionTrain.ResetMotion(defaults);
-            room.SetCustomProperties(defaults);
-            nextDefaults=0;
-        }
         void EnsureNetworkDefaults()
         {
             if(NativeCabaretClient.Active || !Online || !PhotonNetwork.IsMasterClient || Time.unscaledTime<nextDefaults)return;
@@ -443,14 +420,7 @@ namespace StarlightCabaret
             }
             line?.RefreshGate();
             bool input=WorldKeys.Live;
-            if(!inside)
-            {
-                if(!input || !RunManager.instance || !LevelGenerator.Instance || !LevelGenerator.Instance.Generated || !CabaretLevel.Host)return;
-                if(!SemiFunc.RunIsLobby() && !SemiFunc.RunIsLobbyMenu())return;
-                hint=visit.Value+L.T("   Отвезти группу в Звёздное кабаре");
-                if(Input.GetKeyDown(visit.Value)||Pad.Down(PadKey.Group))CabaretLevel.Switch(true);
-                return;
-            }
+            if(!inside)return;
             if(!LevelGenerator.Instance || !LevelGenerator.Instance.Generated)return;
             if(hall==null)return;
             var pos=pc.rb.position-Origin;
@@ -482,7 +452,6 @@ namespace StarlightCabaret
             if(PartyGame.Use(pressed))return;
             // The server checks the capsule centre. The stock controller pivot is down at the feet.
             var roomPos=pc.col && pc.col.enabled?pc.col.bounds.center-Origin:pos;
-            if(input && (Input.GetKeyDown(visit.Value)||Pad.Down(PadKey.Group)) && CabaretLevel.Host){if(leave.Press(visit.Value.ToString()))CabaretLevel.Switch(false);return;}
             hall.ShowThirdChairs(!NativeCabaretClient.Active||NativeCabaretClient.Implements("third_chairs"));
             if(Places.RideSpecial(pc,pressed,use.Value,Travel,out var specialHint)){hint=specialHint;return;}
             if(input && carried<0 && Places.UseRoute(pos,pressed,use.Value,out var routeHint)){hint=routeHint;return;}
@@ -507,7 +476,7 @@ namespace StarlightCabaret
             if(chairs.Tick(pc,pressed,use.Value,out var seatHint)){hint=seatHint+(drinkHint.Length>0?"  •  "+drinkHint:"");return;}
             if(drinkHint.Length>0)hint=drinkHint;
             if(train.Use(pc,input,pressed,use.Value,out var trainHint)){hint=trainHint;return;}
-            if(Vector3.Distance(pos,hall.Exit)<2.0f){hint=CabaretLevel.Host?use.Value+L.T("   Вернуть группу в лобби"):(NativeCabaretClient.Active?L.T("Миром управляют с панели сервера"):L.T("Вернуть группу в лобби может хозяин"));if(pressed && CabaretLevel.Host && leave.Press(use.Value.ToString()))CabaretLevel.Switch(false);return;}
+            if(Vector3.Distance(pos,hall.Exit)<2.0f){hint=CabaretLevel.Host?use.Value+L.T("   Вернуть группу в лобби"):(NativeCabaretClient.Active?L.T("Миром управляют с панели сервера"):L.T("Вернуть группу в лобби может хозяин"));if(pressed && CabaretLevel.Host && leave.Press(use.Value.ToString()))CabaretLevel.ToLobby();return;}
             if(DjBooth(pc,pressed,out var boothHint)){hint=boothHint;return;}
             if(input && carried<0 && estate.Booth && estate.Booth.Use(boothPos,pressed,use.Value,out var photoHint)){hint=photoHint;return;}
             if(Vector3.Distance(pos,hall.Mic)<1.75f){hint=use.Value+(Show?L.T("   Погасить сцену"):L.T("   Осветить сцену"));if(pressed)Cue();return;}
@@ -560,7 +529,7 @@ namespace StarlightCabaret
         // for every frame, as the game asks, and gone a moment after. The plain box below is for when that is not there.
         bool promptShown,promptPad;InputDeviceType promptKind;TMPro.TextMeshProUGUI promptType;string promptFrom,promptSet;
         void LateUpdate(){WorldKeys.Watch();if(HallStaging.Waits(typeof(CabaretPlugin)))return;Tick();if(leave.Asked!=null)hint=leave.Asked+L.T(" ещё раз — вся группа уйдёт из кабаре в лобби   •   ")+Mathf.CeilToInt(leave.Left)+L.T(" с");ShowPrompt();}
-        // (2.34.30) F5 and the use key at the hall's exit take everybody to the lobby (a player-hosted visit; on the
+        // (2.34.30) The use key at the hall's exit takes everybody to the lobby (a visit hosted by a player; on the
         // Event Server nobody moves the group): asked once more, on the prompt line.
         readonly TwoPress leave=new TwoPress();
         void ShowPrompt()

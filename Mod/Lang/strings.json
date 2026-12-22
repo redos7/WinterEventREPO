@@ -420,10 +420,6 @@
    "ru": "   •   Начните с упаковочного стола",
    "en": "   •   Start at the packing table"
   },
-  "cabaretplugin.b53b3719": {
-   "ru": "   Отвезти группу в Звёздное кабаре",
-   "en": "   Take the group to the Starlight Cabaret"
-  },
   "cabaretplugin.b76e2053": {
    "ru": "низкий",
    "en": "low"
@@ -3448,10 +3444,6 @@
    "ru": "Второе действие рядом",
    "en": "Second action nearby"
   },
-  "gamepad.2c028e70": {
-   "ru": "Вернуть группу в лобби",
-   "en": "Return the group to the lobby"
-  },
   "gamepad.2c3b6b24": {
    "ru": "В эфир / снять",
    "en": "Go on air / off air"
@@ -3511,10 +3503,6 @@
   "gamepad.77b149ca": {
    "ru": " — страницы",
    "en": " — pages"
-  },
-  "gamepad.7cc4af65": {
-   "ru": "Отвезти группу в кабаре",
-   "en": "Take the group to the cabaret"
   },
   "gamepad.83ed6801": {
    "ru": " — вернуться к модели",

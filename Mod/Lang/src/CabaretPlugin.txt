@@ -28,8 +28,6 @@
 > The star isn't lit  •  Check the packing table
 = Звезда не горит  •  Доиграйте мелодию на колоколах
 > The star isn't lit  •  Finish the tune on the bells
-=    Отвезти группу в Звёздное кабаре
->    Take the group to the Starlight Cabaret
 =    •   Прыжок — встать
 >    •   Jump to stand up
 =    Вернуть группу в лобби

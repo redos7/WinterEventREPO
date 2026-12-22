@@ -18,7 +18,7 @@ using Props = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    // Native authority client for the managed Event Server; offline/F5 visits remain available.
+    // Native authority client for the managed Event Server; a visit hosted by a player still works without it.
     // The Rust backend, not this local viewing scene, owns every world decision.
     // Publish the predicted pose before the stock camera Update chain samples it.
     [DefaultExecutionOrder(-10000)]
