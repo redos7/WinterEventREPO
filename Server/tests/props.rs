@@ -413,11 +413,11 @@ fn wire_actions_decode_and_authoring_is_validated() {
     }
     let mut broken = value.clone();
     // Two hundred and fifty-five in all, the cups, the snow and the gift pool among them
-    // (72 always laid, the campfire's 4 logs and the route's 6); optional stock only fills what is left. The client's prop stream
+    // (72 always laid, the campfire's 4 logs, the route's 6 and 5 of the third chairs' cups); optional stock only fills what is left. The client's prop stream
     // names a prop with one byte, so never past 255.
-    broken["props"] = Value::Array(vec![value["props"][0].clone(); 174]);
+    broken["props"] = Value::Array(vec![value["props"][0].clone(); 169]);
     assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_err(), "more than 255 props accepted");
-    broken["props"] = Value::Array(vec![value["props"][0].clone(); 173]);
+    broken["props"] = Value::Array(vec![value["props"][0].clone(); 168]);
     assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_ok(), "255 props refused");
 
     let mut e = Engine::new(map);
@@ -431,7 +431,7 @@ fn wire_actions_decode_and_authoring_is_validated() {
     // Static descriptions are published once, when the room opens.
     assert_eq!(opened["data"]["prop_defs"][0], json!({"kind":"crate","shape":{"type":"box","size":[0.4,0.4,0.4]},"mass":1.0}));
     assert_eq!(opened["data"]["prop_defs"][3]["pushable"], false);
-    assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 152); // (gift pool, the route's six, four logs, firecrackers and tickets)
+    assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 157); // (gift pool, the route's six, four logs, firecrackers, tickets and five cups)
     assert_eq!(opened["data"]["prop_defs"][133]["kind"], "log");
     assert_eq!(opened["data"]["prop_defs"][134]["kind"], "festive_firecracker");
     assert_eq!(opened["data"]["prop_defs"][40]["kind"], "snow_lump");
@@ -439,7 +439,7 @@ fn wire_actions_decode_and_authoring_is_validated() {
     assert!(opened["data"]["prop_defs"][4].get("pushable").is_none());
     assert_eq!(opened["data"]["prop_defs"][4]["mat"], json!([0.8, 0.05]));
     let joined = call(json!({"op":"join","room":"r","actor":1,"name":"a"}));
-    assert_eq!(joined["data"]["props"].as_array().unwrap().len(), 152);
+    assert_eq!(joined["data"]["props"].as_array().unwrap().len(), 157);
     // The stall sells over the wire too (nobody stands at its counter here).
     assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"drink_buy","kind":2}}))["error"], "out_of_reach");
     // Drinks are drunk and thrown from the hand: decoded, and judged by the world.

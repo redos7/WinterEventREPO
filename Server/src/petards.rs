@@ -91,7 +91,7 @@ impl Map {
     /// After the firewood, before the ticket pool. Older prop ids do not move.
     fn lay_petards(&mut self) {
         let Some(stall) = &self.stall else { return };
-        let room = MAX_PROPS.saturating_sub(self.props.len()).min(PETARD_PROPS);
+        let room = MAX_PROPS.saturating_sub(self.props.len() + self.third_cups_to_come()).min(PETARD_PROPS);
         let [h, r] = PETARD_EXTENT;
         for n in 0..room {
             self.props.push(PropDef {
