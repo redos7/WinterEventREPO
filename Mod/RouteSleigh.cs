@@ -20,7 +20,7 @@ namespace StarlightCabaret
             internal SkinnedMeshRenderer Skin;
             // The four hooves: near and off, fore and hind. A trot moves the diagonal pairs together.
             const float Leg = .98f, Swing = 21;
-            float gait, lean, brake, nod, look, lift, greet, wasV; int slot = int.MinValue;
+            float gait, lean, brake, nod, look, lift, greet, wasV, wavedAt = -99;
             internal bool Seen => Skin && Skin.isVisible;
 
             /// <param name="v">metres a second</param><param name="turn">degrees a second, to the right</param>
@@ -58,11 +58,10 @@ namespace StarlightCabaret
                 lift = Mathf.Lerp(lift, behind ? 0 : Mathf.Clamp(-Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg, -18, 18), ease * .6f);
                 Face.localRotation = Quaternion.Euler(lift - brake * .6f, look, -lean * .7f);
 
-                // He raises his hat hand to a guest near by, and waves the train past while he waits for it: at most once in
-                // nine seconds, in the clock's own slots.
-                int now = Mathf.FloorToInt(t / 9); float into = t - now * 9;
-                if (now != slot && into < 1.2f && (person && !behind || train && standing)) { slot = now; }
-                bool up = now == slot && into > .1f && into < 3.1f;
+                // He raises his hat hand to a guest who comes near, and waves the train past while he waits for it, once each.
+                if (t < wavedAt) wavedAt = -99;
+                if (t - wavedAt > 26 && (person && !behind || train && standing)) wavedAt = t;
+                bool up = t - wavedAt < 3.1f;
                 greet = Mathf.MoveTowards(greet, up ? 1 : 0, dt / .55f);
                 float g = greet * greet * (3 - 2 * greet), wave = Mathf.Sin(t * 8.5f) * g;
                 float rein = 2.2f * pace * Mathf.Sin(gait * 2 + .4f);
@@ -276,6 +275,7 @@ namespace StarlightCabaret
             // The flaps lie up against the crown, tied over it.
             foreach (int side in new[] { -1, 1 }) Sweep(s, Fleece, neck + V(.122f * side, .185f, -.012f), V(.010f * side, 0, 0), neck + V(.090f * side, .325f, -.014f), Z, .066f, .024f, .8f, .55f, 4, 8);
             Gem(s, Gold, neck + V(0, .222f, .140f), .016f, .016f, .007f, 8);
+            rig.Add(face, 1.65f, 1.9f, s);
             s = new Shape(); Gem(s, Hoar, neck + V(.004f, .318f, -.014f), .080f, .024f, .086f, 10); rig.Add(face, 1.80f, 1.9f, s);
             // Arms bent to the reins; mittens.
             for (int side = -1; side <= 1; side += 2)
