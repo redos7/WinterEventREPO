@@ -28,7 +28,7 @@ namespace StarlightCabaret
                 internal Vector3 At, Up, Push, Real;
                 internal Quaternion Turn;
                 internal int Body = -1, Head = -1, Hat = -1;
-                internal float HatWide = 1, HatTall = 1;
+                internal float HatWide = 1, HatTall = 1, Crowd;
             }
 
             readonly Places room;
@@ -373,16 +373,19 @@ namespace StarlightCabaret
                 {
                     var f = shown[i];
                     Vector3 away = default;
+                    float crowd = 0;
                     for (int j = 0; j < shown.Count; j++)
                     {
                         if (i == j) continue;
                         var g = shown[j];
                         var d = f.At + f.Push - g.At - g.Push;
+                        if (d.sqrMagnitude < 36) crowd++;
                         if (d.sqrMagnitude > Apart * Apart || Vector3.Dot(f.Up, g.Up) < .5f) continue;
                         float near = d.magnitude;
                         if (near < .05f) { float a = f.Actor * 2.399963f; d = f.Turn * new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)); near = .05f; }
                         away += d.normalized * (Apart - near);
                     }
+                    f.Crowd = Mathf.Lerp(f.Crowd, crowd, ease);
                     away = Vector3.ProjectOnPlane(away, f.Up);
                     // Left alone, one drifts back to one's true place.
                     f.Push = Vector3.ClampMagnitude(f.Push + away * (.5f * ease) - f.Push * (away.sqrMagnitude > 1e-5f ? .06f * ease : .5f * ease), Far);
@@ -443,7 +446,7 @@ namespace StarlightCabaret
                 {
                     float grown = Mathf.SmoothStep(0, 1, f.Shown) * open, size = model.lossyScale.x;
                     var middle = room.doorFrame.InverseTransformPoint(model.TransformPoint(f.At + f.Push + f.Up * (.8f * Tall)));
-                    pen.Glow(middle, 4.6f * size, f.Actor == CabaretNetwork.Actor ? new Color(1, .84f, .5f) : new Color(.55f, .8f, 1), .34f * grown, false);
+                    pen.Glow(middle, 4.6f * size, f.Actor == CabaretNetwork.Actor ? new Color(1, .84f, .5f) : new Color(.55f, .8f, 1), .34f * grown / (1 + .5f * f.Crowd), false); // friends together share one glow
                     if (f.Actor != CabaretNetwork.Actor) continue;
                     for (int i = 0; i < 5; i++)
                     {
