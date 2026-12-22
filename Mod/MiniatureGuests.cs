@@ -459,7 +459,7 @@ namespace StarlightCabaret
             {
                 head = default;
                 if (draw == null || draw.forceRenderingOff) return 0;
-                int best = 0; float near = .9988f;
+                int best = 0; float near = .996f; // within the figure itself, at the distance one looks from
                 foreach (var f in shown)
                 {
                     if (f.Shown < .9f || f.Actor == CabaretNetwork.Actor) continue;
