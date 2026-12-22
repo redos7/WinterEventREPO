@@ -2,6 +2,16 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.38 · Указатели проще
+
+- Указатели стали проще: мелкие ровные буквы одного приглушённого цвета, написанные прямо по доске, вместо крупной вязи. Места и направления прежние.
+- Сервер не изменился.
+
+### English
+
+- Signposts are plainer: small, even lettering in one muted colour, painted flat on the boards instead of the large script. Places and directions are the same.
+- The server is unchanged.
+
 ## 2.34.37 · Своя камера на склонах
 
 При беге по склону камера идёт вдоль земли: вниз больше не плывёт над склоном, вверх её не тянет назад. На ровном месте ничего не изменилось. Сервер не менялся.

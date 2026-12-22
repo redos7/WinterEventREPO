@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.38
+
+- Signposts are plainer: small, even lettering in one muted colour, painted flat on the boards instead of the large script. Places and directions are the same.
+- The server is unchanged.
+- Указатели стали проще: мелкие ровные буквы одного приглушённого цвета, написанные прямо по доске, вместо крупной вязи. Места и направления прежние.
+- Сервер не изменился.
+
 ## 2.34.37
 
 - Running on slopes: your own view now goes along the slope. Running down it no longer floats above the ground (it was up to 36 cm too high on a fast connection), and running up it no longer gets pulled back. Flat ground and jumps from it are exactly as before.
