@@ -6,6 +6,6 @@ for rtt in 0 80 150; do
   run "$1" "$2" --course flat --rtt $rtt --loss 1 --limit 8 --observer-limit 4
   for heading in 0 90 180 270; do run "$1" "$2" --edge $heading --rtt $rtt --limit 3; done
   for course in ramp-up ramp-down roof-down ramp-walk-up ramp-walk-down bank roof-stairs-up roof-stairs-down; do
-    run "$1" "$2" --course $course --rtt $rtt --observer-limit 4.5; done
+    run "$1" "$2" --course $course --rtt $rtt --limit 15 --observer-limit 4.5; done
 done
 echo "$failed failed"; exit $failed

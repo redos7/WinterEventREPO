@@ -237,7 +237,7 @@ namespace StarlightCabaret
             jumpBuffer=Mathf.Max(0,jumpBuffer-Step);
             Velocity.y-=(clock&&!grounded ? LibraryGravity.ClockGravity : Gravity)*Step;
             if(turn.x==0)RiderContact(walk.S[8]>0&&!ice&&grounded);
-            FloorContact();
+            FloorContact(walk.S[8]>0&&!ice&&grounded);
             Velocity=turn*Velocity;
         }
         // ---- Other riders (2.25 c). In the world a player is a dynamic 2 kg capsule of radius 0.2 and so is everybody
@@ -407,8 +407,8 @@ namespace StarlightCabaret
         // the floor; in contact, the step closes four fifths of what it is in and the body is left with no speed
         // into it. (A jump pressed as one lands is so built on a fall the floor has not yet taken: the stock hop.)
         const float ContactDistance=.02f,Skin=.015f,Above=.3f;
-        bool floorContact;float floorMove,floorLeft,floorDepth;
-        void FloorContact()
+        bool floorContact;float floorMove,floorLeft,floorDepth;Vector3 floorNormal=Vector3.up,floorGo;
+        void FloorContact(bool gripped)
         {
             const float Step=NativeStockMotor.Step;
             float half=Crouched?CrouchSeg:.65f;floorContact=false;
@@ -422,6 +422,18 @@ namespace StarlightCabaret
             // In it: four fifths of the way out this step; above it, no nearer than the floor.
             floorMove=gap<0?Mathf.Max(Velocity.y,-gap*.8f/Step):Mathf.Max(Velocity.y,-gap/Step);
             floorLeft=gap<0?Mathf.Max(Velocity.y,0):floorMove;
+            // On a slope the contact is along the ground's own normal, as the engine solves it: what goes into the
+            // slope is taken out along that normal and the rest goes on along the slope, down as well as up. Asked for
+            // nothing, the Idle material's grip holds the body there: straight down, as before. So on the express and in the
+            // library, whose floors the world levels in its own way.
+            floorNormal=Vector3.up;floorGo=new Vector3(Velocity.x,floorMove,Velocity.z);
+            var n=Quaternion.Inverse(Axes)*floor.normal;
+            if(gripped||n.y>.9999f||InLibrary||Deck>=0)return;
+            float apart=gap*n.y,into=Vector3.Dot(Velocity,n);
+            floorNormal=n;
+            floorGo=Velocity+n*(Mathf.Max(into,apart<0?-apart*.8f/Step:-apart/Step)-into);
+            var left=Velocity+n*(Mathf.Max(into,apart<0?0:-apart/Step)-into);
+            Velocity=left;floorMove=floorGo.y;floorLeft=left.y;
         }
         float falling;
         // Through the step the body goes at that velocity and is stopped by what it meets.
@@ -446,7 +458,7 @@ namespace StarlightCabaret
                 return true;
             }
             falling=Velocity.y;var remaining=Velocity*h;
-            if(floorContact)remaining.y=floorMove*h;
+            if(floorContact)remaining=(floorNormal.y<1?floorGo:new Vector3(Velocity.x,floorMove,Velocity.z))*h;
             // In the floor: up and out (or down no further) without meeting it, and along the ground as from its top
             // (a cast that starts inside the floor meets it at once and would hold the body where it is).
             if(floorContact&&floorDepth>0)
