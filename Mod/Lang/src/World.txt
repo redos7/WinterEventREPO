@@ -186,3 +186,13 @@
 > The fox cub is playing…
 =    Снежок для лисёнка
 >    Toss a snowball to the fox cub
+= Зал
+> Hall
+= Вокзал
+> Station
+= Рынок
+> Market
+= Фотобудка
+> Photo booth
+= Пруд
+> Pond

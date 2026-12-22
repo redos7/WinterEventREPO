@@ -132,6 +132,9 @@ place('mirror_stand', 'wardrobe', [c[0] - 3.6, 0, c[2] + 1.3], 90, height=1.9, s
 place('leather_armchair', 'wardrobe', [c[0] - 3.3, 0, c[2] - 1.3], 90, height=1.15, solid=True)
 place('side_table_vase', 'wardrobe', [c[0] - 3.5, 0, c[2] - 0.1], 0, height=0.95, solid=True)
 place('coat_rack', 'wardrobe', [c[0] + 3.55, 0, c[2] + 2.5], -90, height=1.9, solid=(0.6, 0.6))
+# The slot between the right wardrobe, the wall and this coat rack is closed up to the ceiling: one could drop into it off
+# the rack's top and had no room to jump out again. No half of the photograph is ever put down there.
+box([c[0] + 3.725, H / 2, c[2] + 3.25], [0.55, H, 1.5])
 place('candelabra_stand', 'wardrobe', [c[0] + 3.6, 0, c[2] - 1.6], 0, height=1.7, solid=True)
 # (Clear of the coat rack in the corner: a picture is hung where it can be seen whole.)
 place('landscape_painting', 'wardrobe', [c[0] - 3.93, 1.75, c[2] - 2.25], 90, width=1.5)

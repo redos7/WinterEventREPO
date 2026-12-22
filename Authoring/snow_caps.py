@@ -402,6 +402,9 @@ def build(layout,cab,estate=None):
             summary['Mail sacks']=cap(W.placed_prop(p,layout),.023,seed,.02,ymin=layout['ground']+.58,verts=cv,faces=cf)
         if p['model'] not in THICK:continue
         t=W.placed_prop(p,layout)
+        # A signpost's boards are hung by the client (Mod/Signposts.cs), which takes the model's own off: only the pole's head is capped.
+        if p['model']=='Signpost':
+            foot=min(v[1] for f in t for v in f);t=[f for f in t if min(v[1] for v in f)>foot+2.5]
         summary[p['model']]=summary.get(p['model'],0)+cap(t,THICK[p['model']]*p.get('scale',1),seed,.065 if p['model'] in ('FreightPile','LuggageCart','Sleigh','FirewoodStack') else .055,ymin=layout['ground']+.12,verts=cv,faces=cf);seed+=1
     iv,ifc=[],[];ev,ef=[],[]
     covered=cover_map(estate)
