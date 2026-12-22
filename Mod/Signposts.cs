@@ -146,7 +146,7 @@ namespace StarlightCabaret
         // The boards of one direction are 22 mm apart: under another board there is only a dusting that fits the gap, and a board
         // that swings out from under those above it carries more the farther it is from the pole. No bank stands high before the
         // letters of the board over it.
-        sealed class Bank
+        internal sealed class Bank
         {
             internal readonly List<Vector3> V = new List<Vector3>(); internal readonly List<int> T = new List<int>();
             // Rings of equally many points (open or closed), joined by faces and shaded as one soft thing.

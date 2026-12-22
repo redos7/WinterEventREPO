@@ -82,13 +82,13 @@ namespace StarlightCabaret
                 var span=domeCorners[(i+1)%8]-left;
                 // The seven tiny jewels are mounted inside the lower brass band.
                 for(int j=0;j<7;j++){
-                    var pin=hub+(left+span*((j+.5f)/7))*.9191f+Y*(3.48f+.16f*Mathf.Sin(i*3+j*5));
+                    // (their places are Authoring/estate/interiors.py's)
+                    float rise=.24f+.10f*Mathf.Sin(i*3+j*5);
+                    var pin=hub+(left+span*((j+.5f)/7))*(.955f*Mathf.Cos(rise))+Y*(3.25f+2.32f*.958f*Mathf.Sin(rise));
                     float glint=Mathf.Pow(Wave(t*3-i*Tau/8-j*.27f),9);
                     r.Pool(pin,span*.099f,Y*.21f,j==3?GoldLight:PolarLight,.075f+.36f*glint);
                 }
-                // Two sectors are open to the sky. Trace the other six panes
-                // at their actual ten-degree courses, fading by the crown.
-                if(i==1 || i==2)continue;
+                // Trace the panes over the frieze, fading by the crown.
                 for(int band=0;band<3;band++){
                     float phase=t+i*2.39f+band*.62f;
                     float u=.232f+.25f*band+.118f*Mathf.Sin(phase);
@@ -98,7 +98,7 @@ namespace StarlightCabaret
                     float gain=0;
                     for(int j=2;j<=8;j++){
                         float a=j*Mathf.PI/18;
-                        float scale=.997f*Mathf.Cos(a);
+                        float scale=.985f*Mathf.Cos(a);
                         var point=hub+dir*scale+Y*(3.24f+2.32f*Mathf.Sin(a));
                         var next=half*scale;
                         float k=j==2 || j==8?0:(.029f+.121f*live+.087f*Wave(phase))*
