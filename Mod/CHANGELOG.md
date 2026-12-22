@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.34.42
+
+- The Noel Express has one stop now, the cabaret's. It makes the whole round without a halt and slows only for the bends.
+- Frost Halt is taken down: the canopy, sign, lantern and call post are gone and snow lies over the platform. A trodden path beside the rails still leads on to the signpost and the pond.
+- The Event Server has to be 2.34.42 too for the new round. On an older one the train still waits four seconds where the halt was.
+- У Ноэль-экспресса теперь одна станция, у кабаре. Поезд проходит весь круг без остановок и притормаживает только на поворотах.
+- Морозный полустанок убран: нет навеса, вывески, фонаря и кнопки вызова, перрон занесло снегом. Вдоль рельсов осталась тропинка дальше, к указателю и пруду.
+- Для нового круга сервер тоже должен быть 2.34.42. На прежнем поезд ещё стоит четыре секунды там, где был полустанок.
+
 ## 2.34.41
 
 - Smoother join, second part: the signposts, the hall's light scenes and the karaoke screen are made a piece at a time behind the loading screen, your outfit is read there too, and what the server sends during the load is taken in over several frames. Fewer short stops right after pressing Join and in the first moments in the hall.

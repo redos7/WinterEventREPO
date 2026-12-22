@@ -2,6 +2,17 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.42 · Одна станция
+
+- У Ноэль-экспресса теперь одна станция, у кабаре. Поезд проходит весь круг без остановок и притормаживает только на поворотах.
+- Морозный полустанок убран: нет навеса, вывески, фонаря и кнопки вызова, перрон занесло снегом. Вдоль рельсов осталась тропинка дальше, к указателю и пруду.
+- Для нового круга сервер тоже должен быть 2.34.42. На прежнем поезд ещё стоит четыре секунды там, где был полустанок.
+
+### English
+
+- The Noel Express has one stop now, the cabaret's. It makes the whole round without a halt and slows only for the bends.
+- Frost Halt is taken down: the canopy, sign, lantern and call post are gone and snow lies over the platform. A trodden path beside the rails still leads on to the signpost and the pond.
+- The Event Server has to be 2.34.42 too for the new round. On an older one the train still waits four seconds where the halt was.
 ## 2.34.41 · Вход ещё плавнее
 
 Указатели, световые сцены, экран караоке и наряд готовятся за экраном загрузки по частям: меньше коротких остановок после «Войти» и в первые мгновения в зале. Сервер не изменился.
@@ -968,9 +979,9 @@ A quiet sleigh-bell instrumental accompanies the social event. The event skips m
 
 ## Ride the Noël Express
 
-Go through the east opening in the snowy courtyard fence. The green platform canopy marks the cabaret stop. Press **E** beside the stopped open carriage to board. Four players can ride together. Press **E** again to depart. Press **E** while moving to brake. Hold **E** for a moment or press **Q** when stopped to step onto the path. **W** selects Frost Halt, **S** selects the cabaret, and **Space** applies the brake. All four riders can operate the train. On foot, press **E** at a platform pedestal to dispatch a parked train or call it from the other end. The red reverser between the coach and engine also accepts **E**.
+Go through the east opening in the snowy courtyard fence. The green platform canopy marks the cabaret stop. Press **E** beside the stopped open carriage to board. Four players can ride together. Press **E** again to depart. Press **E** while moving to brake. Hold **E** for a moment or press **Q** when stopped to step onto the path. **W** starts a round of the line, **S** sends it home to the cabaret, and **Space** applies the brake. All four riders can operate the train. On foot, press **E** at a platform pedestal to dispatch a parked train or call it from the other end. The red reverser between the coach and engine also accepts **E**.
 
-From Cabaret, the first leg follows the station road to Frost Halt. The train pauses there for four seconds and then takes the long return through the cedar cutting, over Glasswater trestle and around the northern birch grove. The return passes through a lantern-lit timber snow shed, a blue-ice arcade and a crossing where three suspended bells swing and sound as the train passes. The locomotive and carriage follow the bends separately.
+The train makes one round and stops only at the cabaret. It follows the station road south, slows for the bend and takes the long return through the cedar cutting, over Glasswater trestle and around the northern birch grove. The return passes through a lantern-lit timber snow shed, a blue-ice arcade and a crossing where three suspended bells swing and sound as the train passes. The locomotive and carriage follow the bends separately.
 
 On the native Event Server, Rust controls the rail-guided train; in ordinary hosted games the room host drives one rigidbody with longitudinal traction and braking. The train body, benches and buffers have physical collision. A whistle sounds on departure and the rolling steam and rail recording changes pitch and volume with speed. Eight spoked wheels and two coupling rods follow distance traveled. Steam rises from the chimney under power, and the coach carries lit lanterns.
 
@@ -1006,7 +1017,7 @@ Watch the lamps around the frozen pond. When they wink out in sequence, a snowfl
 
 The room clock keeps these scenes in sync for guests arriving mid-event. Spontaneous sky flights and path lamp flickers now average once every 66 seconds each. The other four original events average once every 131 seconds each. Player-triggered shows keep their original timing.
 
-For the terrain fixes, use the matching `Server/data/cabaret.json` on the Event Server and update every player's mod. The changes cover snowbank edges, the west crawl tunnel, the belfry sign and the rail bend south of Frost Halt. The bridge puzzle still has its intended opening.
+For the terrain fixes, use the matching `Server/data/cabaret.json` on the Event Server and update every player's mod. The changes cover snowbank edges, the west crawl tunnel, the belfry sign and the rail bend south of the yard. The bridge puzzle still has its intended opening.
 
 ## Candlelight encore
 
@@ -1448,7 +1459,7 @@ stand in twos and threes outside the loop. The lanterns are solid like the other
 
 **Signs.** The estate's signs were lettering built out of little squares and sticks, in English. They
 are enamel boards now, a dark plate in a brass rim under a cap of snow, lettered in the game's own
-type and in Russian: «Ноэль-экспресс» and «Морозный полустанок» along both edges of the platform
+type and in Russian: «Ноэль-экспресс» along both edges of the platform
 canopies, «Зимнее стекло», «Касса», «Ледник» and «Платформа 3» at the station. The name of the
 server one is on hangs over the hall's door (toward the room and toward the lobby) and on both ends of
 each platform canopy, as a station carries the name of its town. It is the name the server publishes

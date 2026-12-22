@@ -777,6 +777,8 @@ from snow_margins import add_margins
 add_margins(parts[0],cab)
 from snow_frames import courtyard
 courtyard(cab,parts[0])
+import trackside
+trackside.drift(parts[0])
 # ---- the snow's mask (drifts-b), read by the Snow shader in the grounds' frame, a texel per grid point:
 # R contact shade (dark where snow meets a wall, a rail, a trunk, a post), G trodden, B exposed to the wind (windward
 # faces rippled, lee faces smooth), A crest (convex: a soft rim of light). Mod/Grounds/snowmask.png.
@@ -828,6 +830,7 @@ for j in range(1,NZ-1):
 print('spindrift crests',len(crest_pts))
 out=dict(cut=[dict(part='Trestle towers and windbreaks',material='Mountain')],parts=parts,
          crests=[v[0] for v in crest_pts.values()],mask=[round(X0-G/2,3),round(Z0-G/2,3),round(X0+(NX-.5)*G,3),round(Z0+(NZ-.5)*G,3)])
+trackside.bare(parts)
 (ROOT/'Mod/Grounds/terrain.json').write_text(json.dumps(out,separators=(',',':'))+'\n')
 print('drifts',len(parts[0]['vertices']),'vertices',len(parts[0]['triangles']),'triangles;',trees,'trees,',smalls,'small things,',mounds,'cells of swell,',len(walls),'walls')
 print('embankment',len(bank[0]),'vertices',len(bank[1]),'triangles; gallery',len(deck[1]),'+',len(fascia[1]),'+',len(timber[1]),'triangles')

@@ -1,7 +1,5 @@
-= Круг по Морозной линии через полустанок
-> A loop of the Frost Line via the halt
-= Отправление на Морозный полустанок
-> Departing for Frost Halt
+= Круг по Морозной линии
+> A round of the Frost Line
 = Отправление к кабаре
 > Departing for the cabaret
 = Тормоз включён

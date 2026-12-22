@@ -10,8 +10,8 @@ namespace StarlightCabaret
     // The estate's signs (2.16). The model carried seven of them as lettering built out of little squares and
     // sticks, in English. They are taken out of its meshes here and hung again as enamel boards: a dark plate in
     // a brass rim under a cap of snow, lettered in the game's own type, in Russian. With them hangs the name of
-    // the server one is on, as a station carries the name of its town: over the hall's door, and on the end of
-    // each platform's canopy.
+    // the server one is on, as a station carries the name of its town: over the hall's door, and on the ends of
+    // the platform's canopy.
     //
     // Built in Awake, like everything on the venue root that has to be hidden and shown with it.
     [DefaultExecutionOrder(15598)]
@@ -21,7 +21,6 @@ namespace StarlightCabaret
         static readonly Bounds[] Old =
         {
             new Bounds(new Vector3(26.94f, 2.62f, -19.42f), new Vector3(2.75f, .60f, .34f)),   // NOEL EXPRESS
-            new Bounds(new Vector3(26.94f, 2.62f, -45.02f), new Vector3(2.35f, .60f, .34f)),   // FROST HALT
             new Bounds(new Vector3(0f, 2.95f, -27.31f), new Vector3(6.05f, 1.06f, .40f)),      // WINTERGLASS
             new Bounds(new Vector3(-9f, 2.756f, -27.27f), new Vector3(2.87f, .85f, .40f)),     // TICKETS
             new Bounds(new Vector3(9f, 2.756f, -27.27f), new Vector3(3.21f, .85f, .40f)),      // ICEHOUSE
@@ -34,7 +33,7 @@ namespace StarlightCabaret
         // Canopies in express_yard.py have a 2.32 x 5.05 m roof centred at x=26.88, underside y=2.91.
         // Both ends of each hanger sit inside solid geometry, with the lamps clear below the eaves.
         const float CanopyX = 26.88f, SideOffset = 1.06f, EndOffset = 2.41f, HangerTop = 2.94f;
-        const float Noel = -17.10f, Halt = -42.70f;
+        const float Noel = -17.10f;
         // Fixed signs specify the supporting surface. Offset their centres by half the board depth.
         static readonly (Vector3 at, int faces, float width, float height, bool outdoors, string says, bool hangs, float depth)[] Boards =
         {
@@ -42,10 +41,6 @@ namespace StarlightCabaret
             (new Vector3(CanopyX - SideOffset, 2.52f, Noel), 270, 3.70f, .46f, true, L.T("НОЭЛЬ-ЭКСПРЕСС"), true, .05f),
             (new Vector3(CanopyX, 2.49f, Noel - EndOffset), 180, 2.00f, .52f, true, null, true, .05f),
             (new Vector3(CanopyX, 2.49f, Noel + EndOffset), 0, 2.00f, .52f, true, null, true, .05f),
-            (new Vector3(CanopyX + SideOffset, 2.52f, Halt), 90, 4.30f, .46f, true, L.T("МОРОЗНЫЙ ПОЛУСТАНОК"), true, .05f),
-            (new Vector3(CanopyX - SideOffset, 2.52f, Halt), 270, 4.30f, .46f, true, L.T("МОРОЗНЫЙ ПОЛУСТАНОК"), true, .05f),
-            (new Vector3(CanopyX, 2.49f, Halt - EndOffset), 180, 2.00f, .52f, true, null, true, .05f),
-            (new Vector3(CanopyX, 2.49f, Halt + EndOffset), 0, 2.00f, .52f, true, null, true, .05f),
             // Station wall, two door lintels, ticket office and the platform side of the station wall.
             (new Vector3(0f, 2.95f, -27.42f), 0, 5.75f, .82f, true, L.T("ЗИМНЕЕ СТЕКЛО"), false, .08f),
             (new Vector3(-9f, 2.756f, -27.36f), 0, 2.57f, .61f, true, L.T("КАССА"), false, .05f),
@@ -72,7 +67,7 @@ namespace StarlightCabaret
         }
         void OnDestroy() { foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
 
-        // How each board is lettered (2.25): the platforms' names on enamel, the halt's on a carved board, the server's name on
+        // How each board is lettered (2.25): the platform's name on enamel, the server's name on
         // enamel or painted plates, the station's on gilt glass, the icehouse's in frosted ice, the hall's door in a marquee.
         static readonly (Treatment t, FestiveLettering.Shape? shape, Ornament? deco, string board, Color? tint)[] Looks =
         {
@@ -80,10 +75,6 @@ namespace StarlightCabaret
             (Treatment.Enamel, FestiveLettering.Shape.Rounded, Ornament.Snowflake, "Wine", null),
             (Treatment.Enamel, FestiveLettering.Shape.Rounded, Ornament.None, "Petrol", null),
             (Treatment.Enamel, FestiveLettering.Shape.Rounded, Ornament.None, "Petrol", null),
-            (Treatment.Carved, FestiveLettering.Shape.Arch, Ornament.Star, null, null),
-            (Treatment.Carved, FestiveLettering.Shape.Arch, Ornament.Star, null, null),
-            (Treatment.Painted, FestiveLettering.Shape.Plate, Ornament.None, "Walnut", null),
-            (Treatment.Painted, FestiveLettering.Shape.Plate, Ornament.None, "Chestnut", null),
             (Treatment.Gilt, FestiveLettering.Shape.Cut, Ornament.Bell, null, null),
             (Treatment.Painted, null, Ornament.Sprig, "Chestnut", null),
             (Treatment.Frost, FestiveLettering.Shape.Oval, Ornament.Icicles, null, null),
@@ -103,16 +94,18 @@ namespace StarlightCabaret
             }
             foreach (var need in new[] { "Petrol", "Brass", "Fresh snow" }) if (!palette.ContainsKey(need)) throw new InvalidOperationException("estate material " + need + " missing");
             yield return null;
+            Trackside.Clear(transform);
+            yield return null;
             yield return Strip();
             FestiveLettering.UseEstate(transform);
             yield return FestiveLettering.WarmUp((Treatment[])Enum.GetValues(typeof(Treatment)));
             yield return null;
             // One batch per place (2.25 pass 2): each draws in one or two calls for its boards and one per face for its lettering, and
-            // is culled with its place (the Noel Express platform, Frost Halt, the station, the hall's door).
+            // is culled with its place (the Noel Express platform, the station, the hall's door).
             var batches = new Dictionary<string, FestiveLettering.Batch>();
             for (int i = 0; i < Boards.Length; i++)
             {
-                string place = i < 4 ? "Noel platform" : i < 8 ? "Frost Halt" : i < 13 ? "station" : "hall door";
+                string place = i < 4 ? "Noel platform" : i < 9 ? "station" : "hall door";
                 if (!batches.TryGetValue(place, out var batch)) batches[place] = batch = new FestiveLettering.Batch(transform, "Signboards • " + place);
                 var b = Boards[i]; var look = Looks[i];
                 var normal = Quaternion.Euler(0, b.faces, 0) * Vector3.forward;

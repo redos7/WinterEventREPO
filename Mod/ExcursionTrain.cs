@@ -10,12 +10,10 @@ namespace StarlightCabaret
     internal sealed class ExcursionTrain
     {
         const string Prefix="StarlightCabaret.loop.", Command=Prefix+"direction", Snapshot=Prefix+"motion", DueKey=Prefix+"departure";
-        const int TourViaFrost=-2;
+        /// The order for a round of the whole line, from the cabaret's platform back to it.
+        const int Round=-2;
         // (2.25 reg) BepInEx "Motion"/"Carry the drawn express on" (NativeCabaretClient.Install); default on.
         internal static bool CarryDrawnTrain=true;
-        const float DwellSeconds=4;
-        float dwellSince=-1;
-        bool sentContinuation;
         const float Wheelbase=5.30f;
         // On the Event Server the train has five carriages (twenty places): the first is boarded from the platform,
         // the host seats waiting quest teams in the rest. Player-hosted visits keep the single carriage.
@@ -112,12 +110,11 @@ namespace StarlightCabaret
         readonly Vector3 origin;
         readonly Rigidbody body;
         readonly Transform controller;
-        readonly Transform[] platformButtons=new Transform[2];
-        readonly Vector3[] buttonBases=new Vector3[2];
-        readonly float[] buttonTimes={-10f,-10f};
+        readonly Transform platformButton;
+        readonly Vector3 buttonBase;
+        float buttonTime=-10f;
         float showOrderUntil;
         string order="";
-        static readonly int[] Ends={1,-1};
         readonly Action<Vector3,Quaternion> travel;
         bool simulating, riding, pendingThrottle, sentMoving;
         float throttlePressed;
@@ -133,8 +130,8 @@ namespace StarlightCabaret
         internal static Vector3 SeatOffset(int place)=>Berths[place];
         public static bool NeedsHost=>!NativeCabaretClient.Active && Current!=null && PhotonNetwork.IsMasterClient &&
             (Current.CustomProperties.ContainsKey(Snapshot) || (Current.CustomProperties[Command] as int? ?? 0)!=0);
-        int NextStop=>track.Ahead(progress,track.South) < track.Ahead(progress,0) ? -1:1;
-        int Departure=>Mathf.Abs(track.Delta(progress,0))<.35f?-1:Mathf.Abs(track.Delta(progress,track.South))<.35f?1:NextStop;
+        // From the platform there is the whole round to make; from anywhere else on the line, the rest of it.
+        int Departure=>Mathf.Abs(track.Delta(progress,0))<.35f?Round:1;
         float Speed=>body.isKinematic?remoteSpeed:Vector3.Dot(body.linearVelocity,track.Heading(progress));
         // A frozen display is not confirmation that the train stopped. Keep
         // offering the brake until the server reports a safe boarding speed.
@@ -163,9 +160,7 @@ namespace StarlightCabaret
             headlamp.SetParent(go.transform,true);
             headlamp.localRotation=Quaternion.Euler(8,180,0);
             var light=headlamp.GetComponent<Light>();light.type=LightType.Spot;light.spotAngle=52;
-            platformButtons[0]=root.Find("Express platform button NOEL EXPRESS");
-            platformButtons[1]=root.Find("Express platform button FROST HALT");
-            for(int i=0;i<platformButtons.Length;i++)buttonBases[i]=platformButtons[i].localPosition;
+            platformButton=root.Find("Express platform button NOEL EXPRESS");buttonBase=platformButton.localPosition;
             controller=root.Find("Express reverser handle");
             controller.SetParent(go.transform,true);
             root.Find("Express reverser pedestal").SetParent(go.transform,true);
@@ -212,23 +207,21 @@ namespace StarlightCabaret
         void Request(int direction)
         {
             var room=Current;
-            order=direction==TourViaFrost?L.T("Круг по Морозной линии через полустанок"):direction<0?L.T("Отправление на Морозный полустанок"):direction>0?L.T("Отправление к кабаре"):L.T("Тормоз включён");
+            order=direction<0?L.T("Круг по Морозной линии"):direction>0?L.T("Отправление к кабаре"):L.T("Тормоз включён");
             showOrderUntil=Time.unscaledTime+1.4f;
             if(room==null)soloDirection=direction;
             else room.SetCustomProperties(new Props{{Command,direction}});
         }
-        void DepartFor(int station)=>Request(station<0?TourViaFrost:station);
-        void PlatformDwell(Room room,int command,float left,float speed)
+        // Once clear of the platform a round is simply the way home (Server/src/activities.rs has the same rule).
+        const float ClearOfPlatform=2;
+        void FarFromHome(Room room,int command)
         {
-            if(command!=TourViaFrost || left>.055f || Mathf.Abs(speed)>.05f)
-            {
-                dwellSince=-1;sentContinuation=false;return;
-            }
-            if(dwellSince<0)dwellSince=Time.unscaledTime;
-            if(sentContinuation || Time.unscaledTime-dwellSince<DwellSeconds)return;
-            if(room==null){soloDirection=1;sentContinuation=true;}
-            else sentContinuation=Change(room,Command,TourViaFrost,1);
+            if(command>=0||Mathf.Abs(track.Delta(0,progress))<ClearOfPlatform)return;
+            if(room==null)soloDirection=1;else Change(room,Command,command,1);
         }
+        // An Event Server from before 2.34.42 still stands four seconds at the old halt on the round. Its braking there has
+        // to be foreseen as it is, or the drawn train would run past and be pulled back.
+        static bool OldHalt=>NativeCabaretClient.Active&&!NativeCabaretClient.Implements("train_round");
         // The train's own timetable (2.18.3, kept by the Event Server): standing idle it sets off by itself on the Frost
         // Line round. Half a minute before, the station bell rings at the engine and whoever is about the train (or in
         // it) is told; one who comes in later is told the seconds that are left. Riders see the count in their hint.
@@ -261,11 +254,13 @@ namespace StarlightCabaret
         }
         float DistanceToStop(float s,int command)
         {
-            float stop=command<0?track.South:0;
-            return Mathf.Abs(track.Delta(s,stop))<.055f?0:track.Ahead(s,stop);
+            float stop=command<0&&OldHalt?track.South:0;
+            if(Mathf.Abs(track.Delta(s,stop))<.055f)return command<0&&!OldHalt?track.Length:0;
+            // Just set off on the round: the platform behind is a whole lap ahead.
+            return track.Ahead(s,stop);
         }
         // Follow the authority's braking curve between packets. Extrapolating
-        // at constant speed overshoots both platforms. Never start a stationary
+        // at constant speed overshoots the platform. Never start a stationary
         // train on the strength of a command alone.
         float ProjectMotion(float s,ref float velocity,float age,int command,float lastCoach)
         {
@@ -312,7 +307,7 @@ namespace StarlightCabaret
                 var heading=track.Heading(progress);float velocity=Speed;
                 int command=room==null?soloDirection:room.CustomProperties[Command] as int? ?? 0;
                 float left=DistanceToStop(progress,command);
-                PlatformDwell(room,command,left,velocity);
+                FarFromHome(room,command);
                 if(command==0)left=0;
                 float desired=TrainMotion.TargetSpeed(track,progress,Wheelbase,left);
                 float drive=Mathf.Clamp((desired-velocity)/dt,-TrainMotion.Brake,TrainMotion.Traction);
@@ -395,11 +390,8 @@ namespace StarlightCabaret
                 if(shown)Guide(trailing[i],CarPosition(i+1),snap||changed);
             }
             if(music)music.position=origin+track.At(CarPosition(NativeCabaretClient.Active?2:0))+Vector3.up*1.6f;
-            for(int i=0;i<platformButtons.Length;i++)
-            {
-                float phase=Mathf.Clamp((Time.unscaledTime-buttonTimes[i])/.26f,0,1);
-                platformButtons[i].localPosition=buttonBases[i]-Vector3.up*(.053f*Mathf.Sin(phase*Mathf.PI));
-            }
+            float phase=Mathf.Clamp((Time.unscaledTime-buttonTime)/.26f,0,1);
+            platformButton.localPosition=buttonBase-Vector3.up*(.053f*Mathf.Sin(phase*Mathf.PI));
             var direction=room==null?soloDirection:room.CustomProperties[Command] as int? ?? 0;
             controller.localRotation=Quaternion.Euler(Math.Sign(direction)*31,0,0);
             simulating=authority;
@@ -490,7 +482,7 @@ namespace StarlightCabaret
                 if(input)
                 {
                     if(WorldKeys.Down(KeyCode.Space))Request(0);
-                    else if(WorldKeys.Down(KeyCode.W))Request(-1);
+                    else if(WorldKeys.Down(KeyCode.W))Request(Round);
                     else if(WorldKeys.Down(KeyCode.S))Request(1);
                 }
                 bool moving=ControlSpeed>.10f;
@@ -509,13 +501,12 @@ namespace StarlightCabaret
                     if(Pad.KeyHeld(key) && Time.unscaledTime-throttlePressed>=.65f)
                     {pendingThrottle=false;dismount=true;}
                     else if(!Pad.KeyHeld(key))
-                    {pendingThrottle=false;if(!dismount)DepartFor(departure);}
+                    {pendingThrottle=false;if(!dismount)Request(departure);}
                 }
                 if(Time.unscaledTime<showOrderUntil)hint=order+"   •   "+hint;
                 else if(!moving&&departureLeft>0&&departureLeft<=NoticeSeconds+.5f)hint=L.T("Отправление через ")+Mathf.CeilToInt(departureLeft)+L.T(" с   •   ")+hint;
                 if(dismount)
                 {
-                    // Leaving at Frost Halt must not cancel the rest of the trip.
                     pendingThrottle=false;
                     if(moving){Request(0);hint=L.T("Тормозим   •   Q — сойти после остановки");return true;}
                     if(NativeCabaretClient.Active){Change(room,Slot(berth),actor,0);return true;}
@@ -536,17 +527,15 @@ namespace StarlightCabaret
                 return true;
             }
 
-            foreach(int end in Ends)
+            var stop=track.At(-Wheelbase);
+            if(Mathf.Abs(local.x-(stop.x-3.23f))<=1.1f && Mathf.Abs(local.z-stop.z)<=1.2f && Mathf.Abs(local.y-stop.y)<=3f)
             {
-                float station=end>0?0:track.South;
-                var stop=track.At(station-Wheelbase);
-                if(Mathf.Abs(local.x-(stop.x-3.23f))>1.1f || Mathf.Abs(local.z-stop.z)>1.2f || Mathf.Abs(local.y-stop.y)>3f)continue;
-                bool docked=Mathf.Abs(track.Delta(progress,station))<.38f && ControlSpeed<.10f;
+                bool docked=Mathf.Abs(track.Delta(progress,0))<.38f && ControlSpeed<.10f;
                 hint=key+(docked?L.T("   Дать звонок к отправлению"):L.T("   Вызвать Ноэль-экспресс"));
                 if(pressed)
                 {
-                    buttonTimes[end>0?0:1]=Time.unscaledTime;
-                    if(docked)DepartFor(-end);else Request(end);
+                    buttonTime=Time.unscaledTime;
+                    Request(docked?Round:1);
                 }
                 if(Time.unscaledTime<showOrderUntil)hint=order+"   •   "+hint;
                 return true;
@@ -556,7 +545,7 @@ namespace StarlightCabaret
             {
                 bool moving=ControlSpeed>.10f;
                 hint=key+(moving?L.T("   Дёрнуть тормоз"):L.T("   Перевести реверс паровоза"));
-                if(pressed){if(moving)Request(0);else DepartFor(Departure);}
+                if(pressed){if(moving)Request(0);else Request(Departure);}
                 return true;
             }
             if(Mathf.Abs(offsetInCoach.x)<2.5f && Mathf.Abs(offsetInCoach.z)<2.38f && Mathf.Abs(offsetInCoach.y)<3.5f && ControlSpeed<.10f)

@@ -3052,10 +3052,6 @@
    "ru": " с   •   ",
    "en": " s   •   "
   },
-  "excursiontrain.271c1890": {
-   "ru": "Круг по Морозной линии через полустанок",
-   "en": "A loop of the Frost Line via the halt"
-  },
   "excursiontrain.2e26ab26": {
    "ru": "Вагон полон или готовится",
    "en": "Carriage full or not ready"
@@ -3088,10 +3084,6 @@
    "ru": "   Вызвать Ноэль-экспресс",
    "en": "   Call the Noël Express"
   },
-  "excursiontrain.7baac292": {
-   "ru": "Отправление на Морозный полустанок",
-   "en": "Departing for Frost Halt"
-  },
   "excursiontrain.7cf37e29": {
    "ru": "Тормозим   •   Q — сойти после остановки",
    "en": "Braking   •   Q to get off once it stops"
@@ -3103,6 +3095,10 @@
   "excursiontrain.94b17181": {
    "ru": "Посадка в вагон…",
    "en": "Boarding…"
+  },
+  "excursiontrain.9f2c6fc6": {
+   "ru": "Круг по Морозной линии",
+   "en": "A round of the Frost Line"
   },
   "excursiontrain.b1bd196a": {
    "ru": "Затормозить",
@@ -9391,10 +9387,6 @@
   "world.ea063f50": {
    "ru": "КАКАО\n",
    "en": "COCOA\n"
-  },
-  "world.eb3c9ff6": {
-   "ru": "МОРОЗНЫЙ ПОЛУСТАНОК",
-   "en": "FROST HALT"
   },
   "world.eb4bb303": {
    "ru": " · клавиша ",

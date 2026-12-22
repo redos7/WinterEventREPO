@@ -1753,7 +1753,7 @@ mod snow_regression {
     }
     #[test]
     fn packing_works_on_the_station_snow_but_stays_off_the_rink_crossing_shelter_and_tracks() {
-        for point in [[17., -25.], [17., -29.], [20.7, -31.8], [25.85, -32.], [32.5, -35.], [33.4, -50.]] {
+        for point in [[17., -25.], [17., -29.], [20.7, -31.8], [25.85, -32.], [26.55, -42.], [32.5, -35.], [33.4, -50.]] {
             let mut r = field(1, point);
             let p = &r.players[&1];
             assert!(p.grounded, "{point:?}");
@@ -1761,7 +1761,7 @@ mod snow_regression {
             assert!(r.map.snowy(at.x, at.y - p.half(), at.z), "rolling at {point:?}");
             r.action(1, Action::SnowMake).unwrap_or_else(|e| panic!("packing at {point:?}: {e}"));
         }
-        for point in [[2., -50.], [17., -20.34], [17.2, -31.6], [26.55, -19.], [26.55, -42.], [29.65, -30.]] {
+        for point in [[2., -50.], [17., -20.34], [17.2, -31.6], [26.55, -19.], [27.95, -42.], [29.65, -30.]] {
             let mut r = field(1, point);
             let p = &r.players[&1];
             assert!(p.grounded);

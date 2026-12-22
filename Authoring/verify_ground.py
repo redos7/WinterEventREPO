@@ -122,8 +122,9 @@ def surface(mesh, plain, rail_samples, deck):
         station = [p for p in v if on_apron(p) and p[1]>0]
         assert len(v)<65535 and len(v)==len(mesh['normals'])
         assert station and max(y for x,y,z in station)<.35, 'missing or excessive apron snow'
-        assert not any(26.6<x<30.75 or (x<26.6 and abs(z+20.34)<.55)
-            or (25.72<x<28 and min(abs(z+17.1),abs(z+42.7))<2.52)
+        # (South of the yard the snow lies over the old halt's paving, up to the trodden strip: trackside.py.)
+        assert not any((27.5 if z<-34.8 else 26.6)<x<30.75 or (x<26.6 and abs(z+20.34)<.55)
+            or (25.72<x<28 and abs(z+17.1)<2.52)
             or (14.875<x<19.525 and -33.23<z<-29.97)
             or (18.68<x<22.22 and -26.78<z<-23.22) for x,y,z in station), 'covered apron or track'
     assert all(isfinite(n) for p in v for n in p)

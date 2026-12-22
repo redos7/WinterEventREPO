@@ -16,7 +16,7 @@ namespace StarlightCabaret
     // existing surfaces and leaves the open doorway, aisle and all four boarding positions clear.
     internal sealed partial class TrainDress : MonoBehaviour
     {
-        // Keep the corners just beyond the posts so adjacent eaves can pass on the Frost Halt bend.
+        // Keep the corners just beyond the posts so adjacent eaves can pass on the bend south of the yard.
         internal const float Eave = 3.55f, Crown = 3.85f, HalfWidth = 1.02f, HalfLength = 2.17f;
         // Snow overhangs the fascia by up to 25 mm. Keep the plate proud of it.
         const float BoardDepth = .034f;

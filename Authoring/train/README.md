@@ -16,7 +16,7 @@ The 368 points cover 283.486 m. The locomotive stops at 0 m and 25.60 m. The fir
 
 Each coach spans the points 1.52 m ahead of and behind its centre along the rail. The Event Server keeps the floor level at the centreline height. Hosted coaches pitch with the grade. The wheels steer separately on the two rails. The rear carriage, its passengers and loose cargo all use the same spacing.
 
-The train eases down to 2.65 m/s through the Frost Halt bend and holds that speed until the last coach passes. It returns to 4.6 m/s on the open line and takes the curves into Cabaret at 3.1 m/s before braking for the platform. The crossing arms stay down when a stopped train occupies the road.
+The train eases down to 2.65 m/s through the bend south of the yard and holds that speed until the last coach passes. It returns to 4.6 m/s on the open line and takes the curves into Cabaret at 3.1 m/s before braking for the platform. The crossing arms stay down when a stopped train occupies the road.
 
 ## Tripo locomotive
 
@@ -34,7 +34,7 @@ Each hosted run covered both legs of the 283.49 m loop. The fixture measures dis
 
 ## Multiplayer verification on 19 December 2026
 
-Two scripted game clients rode the train on a private Event Server over local Photon UDP. Both saw Frost Halt at 25.582 m and the return stop at 283.468 m. The server refused an occupied berth and a moving exit. A disconnect freed only the departing rider’s berth. Rejoining at speed placed the train within 8 mm of the received position on its first physics step. In a separate run, the passenger braked on the bend and the driver braked at the crossing. Both clients reported the same stops at 32.602 m and 51.587 m.
+Two scripted game clients rode the train on a private Event Server over local Photon UDP. (Before 2.34.42.) Both saw Frost Halt at 25.582 m and the return stop at 283.468 m. The server refused an occupied berth and a moving exit. A disconnect freed only the departing rider’s berth. Rejoining at speed placed the train within 8 mm of the received position on its first physics step. In a separate run, the passenger braked on the bend and the driver braked at the crossing. Both clients reported the same stops at 32.602 m and 51.587 m.
 
 For a packet ordering check, delay reliable state by 350 ms around boarding and exiting while newer motion keeps arriving. The rider flag must stay with the newer pose. Withhold 50 motion samples at 50 Hz and check that the carriage stops when prediction expires and stays still until fresh motion arrives. The offline fixture checks this outage and recovery.
 
@@ -58,6 +58,6 @@ Run `python3 -B Authoring/verify_train.py` at the repository root. It compares t
 
 1. From `Server`, run `cargo test --release --locked --offline --no-fail-fast` and `cargo test --release --locked --offline --lib -- --ignored` with the project's Rust dependencies available.
 2. Use a separate offline R.E.P.O. installation with BepInEx and the Cabaret plugin under test. Follow the [supervised train command](../UnityAudit/README.md) to build and run the test. The venue needs a working graphics device to load its shaders.
-3. Check the final line of `TrainCheck.txt` for `PASS`. The fixture checks both stops and speed limits at four physics rates, then tests seven synthetic joins, wheel positions, the last passenger and the gates. It writes `TrainCheck.jpg` and `TrainDusk.jpg` at the station, `Bend.jpg` outside Frost Halt and `Crossing.jpg` with the rear coaches on the road. It requests game shutdown after the run. The fixture is separate from the packaged mod.
+3. Check the final line of `TrainCheck.txt` for `PASS`. The fixture checks the round, its one stop and the speed limits at four physics rates, then tests seven synthetic joins, wheel positions, the last passenger and the gates. It writes `TrainCheck.jpg` and `TrainDusk.jpg` at the station, `Bend.jpg` outside Frost Halt and `Crossing.jpg` with the rear coaches on the road. It requests game shutdown after the run. The fixture is separate from the packaged mod.
 
 The final Tripo test shut down normally in CrossOver. The offline game menu logged input errors while Steam was unavailable.

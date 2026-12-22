@@ -2728,7 +2728,7 @@ impl Room {
             }
             row
         }).collect();
-        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"hall_music":self.hall_music_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","train_ticket","ice","outdoor_seats","third_chairs","stall","festive","festive_props","hand_sparklers","festive_petards","stall_gifts","gift_slots","snow","snow_shatter","snow_impact","throw","throw_aim","colors","screen","tick_input","deck","crawl","ping","packet_loss","kick","hall_lights_dj","hall_scenes_more","ledger","host_coins","role_set"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
+        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"hall_music":self.hall_music_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","train_round","train_ticket","ice","outdoor_seats","third_chairs","stall","festive","festive_props","hand_sparklers","festive_petards","stall_gifts","gift_slots","snow","snow_shatter","snow_impact","throw","throw_aim","colors","screen","tick_input","deck","crawl","ping","packet_loss","kick","hall_lights_dj","hall_scenes_more","ledger","host_coins","role_set"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         if self.library_door.is_some() {
             state["implemented"].as_array_mut().unwrap().extend([json!("clock_gravity"), json!("clock_tunnel")]);
         }
@@ -3948,13 +3948,15 @@ mod train_timetable {
         let map = r.map.clone();
         let track = Track::new(&map);
         // Counted from the platform: it has run for two seconds already.
-        let (mut travelled, mut stopped_at_halt, mut last) = (track.ahead(0., r.activities.progress), false, r.activities.progress);
+        let (mut travelled, mut slowest, mut last) = (track.ahead(0., r.activities.progress), f32::MAX, r.activities.progress);
         let mut furthest_from_berth = 0f32;
         for _ in 0..200 * TICK_HZ {
             r.step();
             travelled += track.ahead(last, r.activities.progress).min(1.);
             last = r.activities.progress;
-            stopped_at_halt |= r.activities.speed == 0. && track.delta(last, track.south).abs() < 0.06;
+            if (15.0..track.length - 15.).contains(&last) {
+                slowest = slowest.min(r.activities.speed);
+            }
             assert!(r.activities.berths[0] == 1, "the rider rides the whole way");
             let (seat, _) = r.activities.rider(&r.map, 0);
             let at = r.physics.bodies[r.players[&1].body].translation() - Vector::from_array(r.map.origin);
@@ -3964,7 +3966,7 @@ mod train_timetable {
             }
         }
         assert!(home(&r), "back at the cabaret's platform after {travelled:.1} m");
-        assert!(stopped_at_halt, "it stops at the Frost Halt on the way");
+        assert!(slowest > 2.5, "it makes the round without a stop, and slows only for the bends: {slowest:.2} m/s");
         assert!((travelled - track.length).abs() < 1., "a whole lap: {travelled:.1} of {:.1} m", track.length);
         assert!(furthest_from_berth < 0.5, "the rider stays in the berth: {furthest_from_berth:.2} m");
         r.step();
@@ -4015,7 +4017,7 @@ mod train_timetable {
         let map = r.map.clone();
         let track = Track::new(&map);
         let origin = Vector::from_array(r.map.origin);
-        // Somebody stands on the line ahead, between the cabaret and the Frost Halt.
+        // Somebody stands on the line ahead, on the first straight.
         put(&mut r, 3, track.at(15.) + origin + Vector::Y * 1.2);
         while r.tick + 1 < due {
             r.step();

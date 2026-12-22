@@ -69,7 +69,7 @@ def furniture():
   yield block('brass bell',6.75+i*.92,-8.38,diameter,diameter,.54,1.35+.095*i)
  # The five shelves sit in the archive extension, beside the stair and landing.
  yield block('archive bookcases',-23.3,-10.46,3.33,.56,2.92)
- for z in (-17.1,-42.7):
+ for z in (-17.1,):   # (the canopy of Frost Halt at -42.7 went with the halt, 2.34.42)
   for dz in (-2.22,2.22):
    yield block('canopy post',25.98,z+dz,.16,.17,2.91)
   yield block('platform canopy',26.88,z,2.32,5.05,.26,2.91)
@@ -86,6 +86,9 @@ def dress(m):
  for c in m['colliders']:
   if c.get('name')=='Fir':c['size']=[2.3,c['size'][1],2.3];added.append(dict(c,resize=True))
  m['colliders']=[c for c in m['colliders'] if c.get('name') not in ('Inner snowfield','Tree trunk','Tree gap')]
+ # The train's second stop is gone (2.34.42): its call post is still in the GLB, whose hash is the map's identity.
+ gone=[dict(name='Call pedestal',center=[26.42,.57,-42.7])]
+ m['colliders']=[c for c in m['colliders'] if not any(c.get('name')==g['name'] and math.dist(c['center'],g['center'])<.01 for g in gone)]
  # The GLB floors the buildings and a ring of open snow round the estate, and nothing between them: in the
  # gardens beside the hall, west of the courtyard and south of the station one walked off the edge and
  # fell through the snow. The visible plain lies at -0.31 everywhere; this is the same plain to stand on.
@@ -130,7 +133,7 @@ def dress(m):
   drawn[tuple(plain['center'])]=next(([z-x,plain['size'][1],n-s] for x,s,z,n in subtract((x0,z0,x1,z1)) if abs((x+z)-(a+c))<1e-6 and abs((s+n)-(b+d))<1e-6))
  # Trees one can walk up to stand in the way, like the five in the courtyard that always did.
  nodes=doc['nodes'];b=m['bounds']
- # The inside edge turns back on itself just south of Frost Halt. Fair the
+ # The inside edge turns back on itself just south of the yard. Fair the
  # walkway between samples 39 and 48, keeping the rail bed and grade fixed.
  # The exported ribbon duplicates both ends of every span for flat shading.
  deck=next(mesh for mesh in m['meshes'] if mesh['name']=='Frostline road deck')
@@ -355,7 +358,7 @@ def dress(m):
  field=lambda c:drawn.get(tuple(c['center']),c['size'])
  m['snow']=[dict(min=[round(c['center'][0]-field(c)[0]/2,3),round(c['center'][2]-field(c)[2]/2,3)],max=[round(c['center'][0]+field(c)[0]/2,3),round(c['center'][2]+field(c)[2]/2,3)],top=round(c['center'][1]+c['size'][1]/2,3)) for c in m['colliders'] if c.get('name') in ('Inner snowfield','Outer snowfield','Courtyard floor') and not c.get('yaw')]
  out=pathlib.Path(__file__).resolve().parents[1]/'Mod/Venue/extras.json';out.parent.mkdir(exist_ok=True)
- out.write_text(json.dumps(dict(colliders=added,replaced=replaced,surface=surface,cuts=cuts,ice=m['ice'],seats=outdoor,stall=stall,snow=m['snow'],deck=edits,railCut=railCut),separators=(',',':'))+'\n')
+ out.write_text(json.dumps(dict(colliders=added,replaced=replaced,gone=gone,surface=surface,cuts=cuts,ice=m['ice'],seats=outdoor,stall=stall,snow=m['snow'],deck=edits,railCut=railCut),separators=(',',':'))+'\n')
  print(len(m['ice']),'sheet of ice,',len(outdoor),'seats out of doors,',len(snowmen),'snowmen on',len(m['snow']),'fields of snow')
  print(len(added),'colliders beyond the GLB:',sum(1 for c in added if c['name']=='Tree trunk'),'tree trunks,',sum(1 for c in added if c['name']=='Tree gap'),'gaps between them closed,',sum(1 for c in added if c['name'].startswith('Grounds ')) ,'on the grounds, stairwells',cuts)
 if a.props_only:
