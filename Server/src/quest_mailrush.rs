@@ -11,9 +11,9 @@
 // pigeonholes' labels change round, smudged tags have to be weighed at the desk and the clock runs fast.
 // A parcel in the wrong place is a mistake: it comes back down the chute and the run loses time.
 
-/// Seconds the room has at each level (one constant per level, to be re-timed from the room-run log).
-const MAIL_LIMIT_EASY: u32 = 170;
-const MAIL_LIMIT_NORMAL: u32 = 180;
+/// Seconds the room has at each level: easy the most, as in the older rooms (normal is also the room's authored limit).
+const MAIL_LIMIT_EASY: u32 = 240;
+const MAIL_LIMIT_NORMAL: u32 = 220;
 const MAIL_LIMIT_HARD: u32 = 200;
 /// Seconds a wrong place costs on easy and normal (hard's own `FINE` is ten).
 const MAIL_FINE: u32 = 5;

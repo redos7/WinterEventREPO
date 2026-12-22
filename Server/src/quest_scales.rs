@@ -16,9 +16,9 @@
 /// The kind of the two pans (props.rs makes them kinematic).
 pub(crate) const SCALE_PAN: &str = "scale_pan";
 const SCALE_WEIGHT: &str = "scale_weight";
-/// Seconds the room has at each level (one constant per level, to be re-timed from the room-run log).
-const SCALES_LIMIT_EASY: u32 = 110;
-const SCALES_LIMIT_NORMAL: u32 = 160;
+/// Seconds the room has at each level: easy the most, as in the older rooms (normal is also the room's authored limit).
+const SCALES_LIMIT_EASY: u32 = 290;
+const SCALES_LIMIT_NORMAL: u32 = 270;
 const SCALES_LIMIT_HARD: u32 = 250;
 /// What a robot counts for on a pan.
 const ROBOT_KG: i32 = 60;
