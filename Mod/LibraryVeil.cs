@@ -23,6 +23,7 @@ namespace StarlightCabaret
         bool listed, veiling;
         float exitSeenAt = -9, otherSeenAt = -9, listedAt = -999;
         internal static int Veiled => instance ? instance.veiled.Count : 0;
+        internal static double UnveilMs; // what the last showing took (for the stand's checks)
 
         // From deeper than this the stairwell's edge covers the whole opening (moon_stairs.py: radius 1.64 round z 3.8).
         const float ExitDepth = -4f;
@@ -31,7 +32,7 @@ namespace StarlightCabaret
         {
             if (eye.y < ExitDepth) return false;
             GeometryUtility.CalculateFrustumPlanes(cam, doorPlanes);
-            var around = opening.bounds; around.Expand(.6f);
+            var around = opening.bounds; around.Expand(.16f);
             return GeometryUtility.TestPlanesAABB(doorPlanes, around);
         }
 
@@ -67,7 +68,9 @@ namespace StarlightCabaret
         void Unveil()
         {
             if (!veiling && veiled.Count == 0) return;
+            if (veiled.Count > 0) veilWatch.Restart();
             foreach (var piece in veiled) if (piece) piece.forceRenderingOff = false;
+            if (veiled.Count > 0) UnveilMs = veilWatch.Elapsed.TotalMilliseconds;
             veiled.Clear();
             veiling = false;
             nextPiece = 0;
