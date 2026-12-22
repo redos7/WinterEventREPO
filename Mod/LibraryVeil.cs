@@ -15,7 +15,7 @@ namespace StarlightCabaret
     //     whole, and it stays for a second after.
     internal sealed partial class Places
     {
-        const float VeilDelay = .35f, OtherCamera = 1f, ListAge = 45f, SliceMs = .7f;
+        const float VeilDelay = 1.2f, OtherCamera = 1f, ListAge = 45f, SliceMs = .7f;
         readonly List<Renderer> veiled = new List<Renderer>(), candidates = new List<Renderer>(), looked = new List<Renderer>();
         readonly Stopwatch veilWatch = new Stopwatch();
         Transform estateRoot;
