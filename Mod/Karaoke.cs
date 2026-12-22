@@ -197,7 +197,7 @@ namespace StarlightCabaret
             if(showHud)Hud(phase,song,notes,t);
             // The listeners' hint while somebody sings.
             bool showListen=!singer&&phase=="singing"&&!covered;DeskKit.Show(listen,showListen);
-            if(showListen)DeskKit.Say(listenText,"<color=#ffd76a>"+(string)Karaoke.Run?["name"]+"</color>"+L.T(" поёт «")+Karaoke.Title(song)+L.T("» · B — аплодисменты · V — «браво!»"));
+            if(showListen)DeskKit.Say(listenText,"<color=#ffd76a>"+(string)Karaoke.Run?["name"]+"</color>"+L.T(" поёт «")+Karaoke.Title(song)+(Pad.On?L.Close+" · "+Pad.Name(PadKey.Applause)+L.T(" — аплодисменты · ")+Pad.Word("buttonEast")+L.T(" — «браво!»"):L.T("» · B — аплодисменты · V — «браво!»")));
             bool showVote=phase=="voting"&&!covered;DeskKit.Show(vote,showVote);
             if(showVote)Vote(singer);
             bool showResult=phase=="result"&&!covered;DeskKit.Show(result,showResult);

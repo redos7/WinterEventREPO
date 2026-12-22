@@ -290,7 +290,7 @@ namespace StarlightCabaret
             if(!Area||!Area.gameObject.activeInHierarchy){Focus(false);return;}
             bool over=DeskKit.Over(Area);if(over&&!hovering)kit.Hover();hovering=over;
             // A gamepad has no letters: its press brings the keyboard on the screen.
-            if(Pad.On){if(over&&DeskKit.Pressed)PadKeyboard.Open(kit,()=>Value,s=>{Value=s;changed(Value);Paint();},most,Area,null);}
+            if(Pad.On){if(over&&DeskKit.Pressed)PadKeyboard.Open(kit,()=>Value,s=>{Value=s;changed(Value);Paint();},most,Area,null,()=>Masked);}
             else if(DeskKit.Pressed){if(over&&!Focused){Focus(true);kit.Click();}else if(!over&&Focused)Focus(false);}
             if(Focused)
             {

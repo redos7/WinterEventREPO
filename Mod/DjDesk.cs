@@ -787,7 +787,7 @@ namespace StarlightCabaret
             Set(nowLeft,clock?"−"+Clock(deck.Length-(float)deck.Seconds):"");nowLeft.color=playing&&clock&&deck.Length-deck.Seconds<15?Hot:Amber;
             Set(nowGone,clock?Clock((float)deck.Seconds):"");Set(nowLength,clock?Clock(deck.Length):"");
             ((RectTransform)nowFill.transform).sizeDelta=new Vector2((NowLeftW-60-50)*at,6);DeskKit.Tint(nowFill,heard?Go:Amber);DeskKit.Tint(nowStripe,heard?Go:playing?Amber:Dim);
-            string say=!StageRoles.Supported?L.T("Этот сервер не знает ролей"):(string)StageRoles.Mine?["role"]?["kind"]!="dj"?L.T("Пульт только для диджея"):!desk?L.T("Вы не за пультом — зал не слышит. Встаньте за пульт: F"):DjDeck.Status;
+            string say=!StageRoles.Supported?L.T("Этот сервер не знает ролей"):(string)StageRoles.Mine?["role"]?["kind"]!="dj"?L.T("Пульт только для диджея"):!desk?(Pad.On?L.T("Вы не за пультом — зал не слышит. Закройте пульт и встаньте за него: ")+Pad.Name(PadKey.Role):L.T("Вы не за пультом — зал не слышит. Встаньте за пульт: F")):DjDeck.Status;
             bool warn=!desk||!StageRoles.Supported;
             string next=warn?"":DjDeck.NextLine()??"";if(!warn&&say.StartsWith(L.T("В эфире")))say="";
             Set(nowNext,say.Length>0&&next.Length>0?say+"  ·  "+next:say+next);nowNext.color=warn?Hot:new Color(.80f,.84f,.88f,1);

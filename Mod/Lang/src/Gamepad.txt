@@ -116,3 +116,9 @@
 > Right stick to pan     
 =  — зум     
 >  — zoom     
+=  — аплодисменты · 
+>  — applause · 
+=  — «браво!»
+>  — "bravo!"
+= Вы не за пультом — зал не слышит. Закройте пульт и встаньте за него: 
+> You are not at the desk, so the hall hears nothing. Close this and step up to it: 

@@ -23,7 +23,7 @@ namespace StarlightCabaret
         };
         static readonly string[] FaceNames={"EN","RU","#+="};
         static int face=-1;static bool shift;
-        static RectTransform root,field;static MenuPage page;static DeskKit kit;static Func<string> get;static Action<string> set;static Action done;static int most;
+        static RectTransform root,field;static MenuPage page;static DeskKit kit;static Func<string> get;static Action<string> set;static Action done;static Func<bool> masked;static int most;
         static readonly List<Cell> cells=new List<Cell>();static Cell at;static Vector2 heldWay;static float again,eraseAt;static int times,openedAt;static TextMeshProUGUI line;
         static readonly Dictionary<MenuPage,DeskKit> kits=new Dictionary<MenuPage,DeskKit>();
         internal static bool Shown=>root;
@@ -33,12 +33,12 @@ namespace StarlightCabaret
             foreach(var gone in kits.Keys.Where(k=>!k).ToArray())kits.Remove(gone);
             if(!kits.TryGetValue(p,out var k2))kits[p]=k2=new DeskKit(p,template,font);return k2;
         }
-        internal static void Open(DeskKit with,Func<string> read,Action<string> write,int length,RectTransform over,Action finished)
+        internal static void Open(DeskKit with,Func<string> read,Action<string> write,int length,RectTransform over,Action finished,Func<bool> hide=null)
         {
-            Close();kit=with;page=with.Page;get=read;set=write;most=length;field=over;done=finished;openedAt=Time.frameCount;shift=false;
+            Close();kit=with;page=with.Page;get=read;set=write;most=length;field=over;done=finished;masked=hide;openedAt=Time.frameCount;shift=false;
             if(face<0)face=L.Ru?1:0;Build();kit.Click();PadMenu.Eat();
         }
-        internal static void Close(){if(root)UnityEngine.Object.Destroy(root.gameObject);root=null;cells.Clear();at=null;field=null;get=null;set=null;done=null;}
+        internal static void Close(){if(root)UnityEngine.Object.Destroy(root.gameObject);root=null;cells.Clear();at=null;field=null;get=null;set=null;done=null;masked=null;}
         const float Pad_=8,CellH=18,Gap=3,Wide=412;
         static void Build()
         {
@@ -109,7 +109,7 @@ namespace StarlightCabaret
             // Another device in hand, or the page or the field gone from under it.
             if(g==null||!page||!field||!field.gameObject.activeInHierarchy){Close();return false;}
             PadMenu.Eat();
-            string says=get();if(line)DeskKit.Say(line,(says.Length>58?"…"+says.Substring(says.Length-57):says)+(Time.unscaledTime*2%2<1.2f?"|":" "));
+            string says=get();if(masked!=null&&masked())says=new string('*',says.Length);if(line)DeskKit.Say(line,(says.Length>58?"…"+says.Substring(says.Length-57):says)+(Time.unscaledTime*2%2<1.2f?"|":" "));
             if(Time.frameCount==openedAt)return true;
             var v=g.leftStick.ReadValue();var d=g.dpad.ReadValue();if(d.sqrMagnitude>v.sqrMagnitude)v=d;
             var way=v.sqrMagnitude<.25f?Vector2.zero:Mathf.Abs(v.x)>Mathf.Abs(v.y)?new Vector2(Mathf.Sign(v.x),0):new Vector2(0,Mathf.Sign(v.y));

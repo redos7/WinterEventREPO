@@ -3480,6 +3480,10 @@
    "ru": "крест вниз",
    "en": "D-pad down"
   },
+  "gamepad.51348973": {
+   "ru": "Вы не за пультом — зал не слышит. Закройте пульт и встаньте за него: ",
+   "en": "You are not at the desk, so the hall hears nothing. Close this and step up to it: "
+  },
   "gamepad.5a514e21": {
    "ru": "Развести костёр (5 мин)",
    "en": "Light a bonfire (5 min)"
@@ -3568,6 +3572,10 @@
    "ru": " — раскладка · ",
    "en": " — layout · "
   },
+  "gamepad.b0d5ceb3": {
+   "ru": " — аплодисменты · ",
+   "en": " — applause · "
+  },
   "gamepad.b5c67811": {
    "ru": " на комнате — крупно · ",
    "en": " on a room: enlarge · "
@@ -3595,6 +3603,10 @@
   "gamepad.cdf18498": {
    "ru": " — все действия",
    "en": " — all actions"
+  },
+  "gamepad.d57e0dcb": {
+   "ru": " — «браво!»",
+   "en": " — \"bravo!\""
   },
   "gamepad.d67c91fd": {
    "ru": " — страницы · ",
