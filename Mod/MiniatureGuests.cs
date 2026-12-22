@@ -468,7 +468,7 @@ namespace StarlightCabaret
                     if (f.Shown < .9f || f.Actor == CabaretNetwork.Actor) continue;
                     var at = model.TransformPoint(f.At + f.Push + f.Up * (1.2f * Tall));
                     var to = at - eye.position;
-                    if (to.sqrMagnitude > 2.6f * 2.6f) continue;
+                    if (to.sqrMagnitude > 4.2f * 4.2f) continue;
                     float straight = Vector3.Dot(to.normalized, eye.forward);
                     if (straight <= near) continue;
                     near = straight; best = f.Actor; head = at;
