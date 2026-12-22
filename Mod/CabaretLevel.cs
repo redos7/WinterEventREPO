@@ -35,7 +35,8 @@ namespace StarlightCabaret
             venue.ColorFilter=Color.white;venue.ColorTemperature=0;venue.LensDistortionIntensity=0;
             manager.levels.Add(venue);
         }
-        public static void Switch(bool enter)
+        /// A visit hosted by a player ends for the whole group.
+        public static void ToLobby()
         {
             var manager=RunManager.instance;
             if(!Host || !manager)return;
@@ -44,8 +45,7 @@ namespace StarlightCabaret
             var previous=Override(manager);
             try
             {
-                if(enter)CabaretPlugin.Active?.BeginVisit();
-                Override(manager)=enter?venue:manager.levelLobby;
+                Override(manager)=manager.levelLobby;
                 manager.ChangeLevel(false,false);
             }
             finally{Override(manager)=previous;}

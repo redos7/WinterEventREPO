@@ -102,7 +102,7 @@ Small improvements to the estate, and nicknames sit right on their owners in mor
 | RT | ведущий: микрофон; диджей: за пульт; оператор: скрыться |
 | LT | оператор: полёт; в поезде и санях: сойти |
 | R3 | гость: запись на прятки и салки; оператор: эфир; диджей: микрофон |
-| View / Menu | журнал депеш / хозяин: увести группу |
+| View | журнал депеш |
 | правый стик | диджей: кроссфейдер и музыка |
 
 Бег и наклон стика — как в обычной игре; настройка «переключать бег» действует и на клавиатуре.
@@ -129,7 +129,7 @@ The whole mod now works with a gamepad alone. In menus and on the desks the stic
 
 Ведущему: «Показать» и «Следующее» берут из очереди и фильмы Plex, и ссылки; второе быстрое нажатие не перескакивает через первое видео. «Точно?» принимает ответ не раньше чем через 0,4 с и целиком пишет внизу, что произойдёт. Пульт переспрашивает и перед тем, как убрать идущее видео, снять с очереди одобренного певца, очистить очередь диджея или забрать пропуск у того, кто стоит на закрытой сцене. Двойной щелчок по переключателю или по «+10» считается одним нажатием.
 
-В гостях у игрока-хозяина F5 и E у выхода из зала, которые уводят всю группу в лобби, нужно нажать дважды. Пока вы пишете в чат игры или в любое поле, клавиши мода молчат. Обновите мод и сервер.
+В гостях у игрока-хозяина E у выхода из зала, которое уводит всю группу в лобби, нужно нажать дважды. Пока вы пишете в чат игры или в любое поле, клавиши мода молчат. Обновите мод и сервер.
 
 ## 2.34.29 · Пропуск на сцену
 
@@ -971,7 +971,7 @@ Choose **Сервер событий** («Event Server») at the top of the main
 
 Native movement reacts locally without waiting for a network round trip, then reconciles against server-applied input. Crouch and sprint use the game’s configured controls; the server validates posture clearance and movement speed. The player list includes your selected costume portrait. Server corrections are blended separately from immediate local input, rather than snapping the camera on each snapshot. Both the ESC and expression preview rigs wear the selected costume. Player-list names use canonical room identity and fit their row, including your own name. Avatar previews exclude the world sky. Voice remains bound to actual room members and tolerates late member metadata.
 
-F5 host visits remain available in ordinary offline/player-hosted games, separate from the native Event Server. The native social server is not a full REPO campaign rewrite: enemies, ragdoll and generic object/friend grabbing are not supported there.
+The native social server is not a full REPO campaign rewrite: enemies, ragdoll and generic object/friend grabbing are not supported there.
 
 While the Cabaret loads, a semibot drives the snow-capped Noël Express along an endless stretch of track through the woods. A wreath hangs on the boiler and lights twinkle on the gift wagon. Once the level is ready, the train rolls into Winterglass, where a second semibot greets it from the ticket window. Both use the animated character from the game’s own loading screen. The skylights and platform lamps come on in sequence, the hall doors open and the fir lights up. At the stop, the clock strikes midnight and silver fireworks bloom above the trees as the depot gate closes. The upper caption reads **новогодний экспресс**. The current server or lobby name appears beneath it when available.
 

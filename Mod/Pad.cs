@@ -13,7 +13,7 @@ namespace StarlightCabaret
 {
     /// What the event asks of a gamepad in the world. Use is the game's own interact button; every other one is pressed
     /// while the D-pad is held down (the one direction the game leaves unbound).
-    internal enum PadKey{Use,Role,Leave,Air,Second,Applause,Cheer,Party,DeckPlay,DeckNext,DeckMic,Journal,Group,Bag,BagPrev,BagNext}
+    internal enum PadKey{Use,Role,Leave,Air,Second,Applause,Cheer,Party,DeckPlay,DeckNext,DeckMic,Journal,Bag,BagPrev,BagNext}
 
     /// (2.34.34) The gamepad in the world: one layer over the game's own bindings. While the D-pad is held down the game's
     /// actions on the other buttons are switched off (its own DisableControlsSpecific), so a press is one thing or the other.
@@ -73,7 +73,6 @@ namespace StarlightCabaret
                 case PadKey.Applause:case PadKey.DeckPlay:return g.buttonSouth;
                 case PadKey.Cheer:case PadKey.DeckNext:return g.buttonEast;
                 case PadKey.Journal:return g.selectButton;
-                case PadKey.Group:return g.startButton;
                 case PadKey.BagPrev:return g.leftShoulder;
                 case PadKey.BagNext:return g.rightShoulder;
                 default:return g.buttonWest;
@@ -90,7 +89,6 @@ namespace StarlightCabaret
                 case PadKey.Applause:case PadKey.DeckPlay:return "buttonSouth";
                 case PadKey.Cheer:case PadKey.DeckNext:return "buttonEast";
                 case PadKey.Journal:return "select";
-                case PadKey.Group:return "start";
                 case PadKey.BagPrev:return "leftShoulder";
                 case PadKey.BagNext:return "rightShoulder";
                 default:return "buttonWest";
@@ -185,7 +183,6 @@ namespace StarlightCabaret
             if(key==plugin.use)return Name(PadKey.Use,pictures);
             if(key==plugin.play||key=="T"||key=="Y")return Name(PadKey.Second,pictures);
             if(key==plugin.journal)return Name(PadKey.Journal,pictures);
-            if(key==plugin.visit)return Name(PadKey.Group,pictures);
             switch(key)
             {
                 case "F":return Name(PadKey.Role,pictures);
@@ -221,7 +218,7 @@ namespace StarlightCabaret
         static IEnumerable<(string name,string says)> Lines()
         {
             string B(PadKey k)=>Word(PathOf(k));
-            if(!CabaretPlugin.Inside){yield return (B(PadKey.Group),L.T("Отвезти группу в кабаре"));yield break;}
+            if(!CabaretPlugin.Inside)yield break;
             bool dj=DjDeck.KeysActive;string role=NativeCabaretClient.Viewing&&StageRoles.Supported?(string)StageRoles.Mine?["role"]?["kind"]??"guest":"guest";
             if(dj)
             {
@@ -237,7 +234,6 @@ namespace StarlightCabaret
             else if(role=="operator"){yield return (B(PadKey.Role),L.T("Скрыться / показаться"));yield return (B(PadKey.Leave),L.T("Взлететь / приземлиться"));yield return (B(PadKey.Air),L.T("В эфир / снять"));}
             else if(PartyGame.SignupOpen)yield return (B(PadKey.Party),L.T("Записаться на игру / отказаться"));
             yield return (B(PadKey.Journal),L.T("Журнал депеш"));
-            if(CabaretLevel.Host)yield return (B(PadKey.Group),L.T("Вернуть группу в лобби"));
         }
         void Card()
         {
