@@ -424,7 +424,7 @@ namespace StarlightCabaret
         };
         const float TreadSize = 1.45f;
 
-        // (2.34.30) The atlas's pixels are pure arithmetic: they are worked out on a worker thread from the join's click
+        // (2.34.31) The atlas's pixels are pure arithmetic: they are worked out on a worker thread from the join's click
         // on (PrepareAhead), and the hall's build only makes the four textures from them. Without a ready result (no
         // click, a worker that failed) they are worked out here as before; the pixels are the same either way.
         sealed class Pixels { internal bool Lit; internal Color32[] Colour, Bumps, Shade, Facts; }

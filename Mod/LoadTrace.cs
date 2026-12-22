@@ -46,7 +46,7 @@ namespace StarlightCabaret
             HallHash.On = args.Any(a => a == "--red-load-hash");
             if (args.Any(a => a == "--red-load-api")) { try { LoadApi.Install(harmony); } catch (Exception ex) { Debug.LogWarning("[Load trace] api: " + ex.Message); } }
             if (args.Any(a => a == "--red-load-loop")) { try { LoadLoop.Install(); } catch (Exception ex) { Debug.LogWarning("[Load trace] loop: " + ex.Message); } }
-            // (2.34.30) --red-load-vanilla: the reference. A stock single-player game is started from the main menu and
+            // (2.34.31) --red-load-vanilla: the reference. A stock single-player game is started from the main menu and
             // its level load traced the same way; then the test probe's result file is written and the game quits.
             if (args.Any(a => a == "--red-load-vanilla")) { vanilla = true; instance.StartCoroutine(instance.Vanilla(args)); }
             var frames = args.FirstOrDefault(a => a.StartsWith("--red-load-frames="));
