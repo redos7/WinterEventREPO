@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.34.47
+
+- The observatory has a whole glass roof again: one dome, not two loose cages one inside the other. Panes stand in every opening, the star frieze closes against the ribs, and snow lies on the hoops and the crown. The meteors are still seen through it.
+- A new coachman on the sleigh at the crossing. He sits on the box in a sheepskin and a fur hat, holds the reins, leans in the bends, looks at the gates and at whoever comes near, and waves now and then. The horse and the sleigh follow the road each for itself, on slopes too, and their way no longer runs into the foot of the mountain.
+- The crossing's gates stay down until the train has passed. After a hitch in the connection they could go up in front of the engine.
+- Snow lies softly on benches, sleds, fences, luggage, roofs, the clock tower and the crossing's signs, with a rounded edge instead of saw teeth and flat plates. The market stall's roof, the wrecked boxcar and the courtyard sleigh have real snow too.
+- The server is unchanged.
+- У обсерватории снова целая стеклянная крыша: один купол вместо двух каркасов, вложенных друг в друга. Во всех проёмах стоят стёкла, звёздный пояс прилегает к рёбрам, на обручах и макушке лежит снег. Метеоры сквозь купол по-прежнему видно.
+- На санях у переезда новый возница. Он сидит на облучке в тулупе и ушанке, держит вожжи, наклоняется на поворотах, смотрит на шлагбаумы и на тех, кто рядом, и иногда машет рукой. Лошадь и сани идут по дороге каждая сама по себе, и на склонах тоже, а путь больше не заходит в подножие горы.
+- Шлагбаумы не поднимаются, пока поезд не проехал. Раньше после заминки связи они могли открыться прямо перед паровозом.
+- Снег на скамейках, санках, заборах, багаже, крышах, часовой башне и знаках переезда лежит мягко, со скруглённым краем, без зубцов и плоских плит. Настоящий снег теперь и на крыше ярмарочного ларька, на разбитом вагоне и на санях во дворе.
+- Сервер не изменился.
+
 ## 2.34.46
 
 - The fire in the courtyard has a proper stone ring, burning firewood and coals, with the snow melted round it. Four logs stand round it to sit on, with a small pile of firewood beside them.

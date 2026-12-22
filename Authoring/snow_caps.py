@@ -38,7 +38,7 @@ def _raster(tris,x0,z0,rx,rz,nx,nz,ymin,mats=None):
                     if mats is not None:what[(i,j)]=mats[q]
     return (top,what) if mats is not None else top
 
-def cap(tris,thick,seed,cell=.035,ymin=-1e9,verts=None,faces=None):
+def cap(tris,thick,seed,cell=.035,ymin=-1e9,verts=None,faces=None,step=.04):
     """A cap over the up-facing tops of `tris` (appends to verts/faces). Long thin things get long cells along them."""
     xs=[p[0] for t in tris for p in t];zs=[p[2] for t in tris for p in t]
     if not xs:return 0
@@ -49,53 +49,99 @@ def cap(tris,thick,seed,cell=.035,ymin=-1e9,verts=None,faces=None):
     nx=int((X1-X0)/rx)+1;nz=int((Z1-Z0)/rz)+1
     top=_raster(tris,X0,Z0,rx,rz,nx,nz,ymin)
     if not top:return 0
-    return cap_cells(top,X0,Z0,rx,rz,thick,seed,verts,faces)
+    return cap_cells(top,X0,Z0,rx,rz,thick,seed,verts,faces,step)
 
-def cap_cells(top,X0,Z0,rx,rz,thick,seed,verts,faces):
-    """The cap over raster cells {(i,j): height} (cell centres X0+(i+.5)*rx, Z0+(j+.5)*rz)."""
-    # distance (m) in from the edge of each flat top: an edge is an empty cell or a step of more than 4 cm
-    INF=1e9;dist={k:INF for k in top};front=[]
-    for (i,j),y in top.items():
-        for di,dj in ((1,0),(-1,0),(0,1),(0,-1)):
-            q=top.get((i+di,j+dj))
-            if q is None or abs(q-y)>.04:dist[(i,j)]=min(rx,rz)*.5;front.append((i,j));break
-    while front:
-        nxt=[]
-        for (i,j) in front:
-            for di,dj,s in ((1,0,rx),(-1,0,rx),(0,1,rz),(0,-1,rz)):
+def cap_cells(top,X0,Z0,rx,rz,thick,seed,verts,faces,step=.04):
+    """The cap over raster cells {(i,j): height} (cell centres X0+(i+.5)*rx, Z0+(j+.5)*rz). Every flat top (no step over
+    4 cm in it) is one pillow with a smooth outline (2.34.44: the outline was the raster's own, and its cells showed as
+    saw teeth along every edge): the cells' edge is blurred, traced between them and evened, and the snow rolls over it in
+    a rounded lip. Up-facing everywhere (snow_grounds.up keeps its winding)."""
+    left=set(top);n0=len(faces);near=((1,0),(-1,0),(0,1),(0,-1));R=max(min(rx,rz)*1.5,min(.07,thick*1.3))
+    def noise(x,z):
+        return .82+.36*((math.sin(x*5.1+seed)*math.cos(z*4.3-seed*.7))*.5+.5)
+    for start in list(top):
+        if start not in left:continue
+        comp={start};left.discard(start);todo=[start]
+        while todo:
+            i,j=todo.pop()
+            for di,dj in near:
                 k=(i+di,j+dj)
-                if k in dist and abs(top[k]-top[(i,j)])<=.04 and dist[(i,j)]+s<dist[k]:dist[k]=dist[(i,j)]+s;nxt.append(k)
-        front=nxt
-    rnd=random.Random(seed)
-    def noise(i,j):
-        return .82+.36*((math.sin(i*rx*5.1+seed)*math.cos(j*rz*4.3-seed*.7))*.5+.5)
-    R=max(min(rx,rz)*1.5,min(.07,thick*1.3))
-    y={}
-    for k,t in top.items():
-        e=min(1.,dist[k]/R);y[k]=t+thick*noise(*k)*(1-(1-e)**2)
-    # the lip: one ring of cells round each top, curling down over its edge
-    ring={}
-    for (i,j),t in top.items():
-        if dist[(i,j)]>min(rx,rz):continue
-        for di,dj in ((1,0),(-1,0),(0,1),(0,-1)):
-            k=(i+di,j+dj)
-            if k in top:continue
-            v=t-thick*.55
-            if v>ring.get(k,-1e9):ring[k]=v
-    y.update(ring)
-    base=len(verts);index={}
-    for (i,j),v in y.items():
-        index[(i,j)]=len(verts);verts.append([round(X0+(i+.5)*rx,3),round(v+.004,3),round(Z0+(j+.5)*rz,3)])
-    n=0
-    for (i,j) in list(y):
-        q=[(i,j),(i+1,j),(i+1,j+1),(i,j+1)]
-        if not all(k in y for k in q):continue
-        hs=[y[k] for k in q]
-        if max(hs)-min(hs)>.09:continue
-        if all(k in ring for k in q):continue
-        a,b,c,d=[index[k] for k in q]
-        faces+=[[a,d,c],[a,c,b]];n+=2
-    return n
+                if k in left and abs(top[k]-top[(i,j)])<=step:left.discard(k);comp.add(k);todo.append(k)
+        if len(comp)<4:continue
+        # metres in from the edge
+        dist={};front=[]
+        for i,j in comp:
+            if any((i+di,j+dj) not in comp for di,dj in near):dist[(i,j)]=min(rx,rz)*.5;front.append((i,j))
+        while front:
+            nxt=[]
+            for i,j in front:
+                for di,dj in near:
+                    k=(i+di,j+dj);d=dist[(i,j)]+(rx if di else rz)
+                    if k in comp and d<dist.get(k,1e9):dist[k]=d;nxt.append(k)
+            front=nxt
+        # the soft mask, and the top's height carried a cell beyond the edge
+        soft={};h={k:top[k] for k in comp}
+        for i,j in comp:
+            for a in (-1,0,1):
+                for b in (-1,0,1):soft[(i+a,j+b)]=soft.get((i+a,j+b),0)+(2-abs(a))*(2-abs(b))/16
+        for i,j in soft:
+            if (i,j) in h:continue
+            q=[top[(i+a,j+b)] for a in (-1,0,1) for b in (-1,0,1) if (i+a,j+b) in comp];h[(i,j)]=sum(q)/len(q)
+        iso=.43;index={};pos=[];line={}
+        def node(k):
+            if k not in index:
+                x,z=X0+(k[0]+.5)*rx,Z0+(k[1]+.5)*rz;e=min(1.,dist.get(k,min(rx,rz)*.3)/R)
+                index[k]=len(pos);pos.append([x,h[k]+thick*noise(x,z)*max(.5,1-(1-e)**2),z])
+            return index[k]
+        def cut(p,q):
+            key=(p,q) if p<q else (q,p)
+            if key not in index:
+                a,b=key;f=(iso-soft.get(a,0))/((soft.get(b,0)-soft.get(a,0)) or 1);f=min(.96,max(.04,f));ha=h.get(a,h.get(b));hb=h.get(b,ha)
+                index[key]=len(pos);pos.append([X0+(a[0]+(b[0]-a[0])*f+.5)*rx,ha+(hb-ha)*f+thick*.42,Z0+(a[1]+(b[1]-a[1])*f+.5)*rz]);line[index[key]]=ha+(hb-ha)*f
+            return index[key]
+        tri=[];after={}
+        for i,j in {(i+a,j+b) for i,j in soft for a in (-1,0) for b in (-1,0)}:
+            c=[(i,j),(i,j+1),(i+1,j+1),(i+1,j)]                 # anticlockwise in (x,z) turned: up by snow_grounds.up's rule
+            for t in ((c[0],c[1],c[2]),(c[0],c[2],c[3])) if (i+j)%2 else ((c[0],c[1],c[3]),(c[1],c[2],c[3])):
+                inn=[soft.get(k,0)>=iso for k in t];m=sum(inn)
+                if m==0:continue
+                if m==3:tri.append([node(k) for k in t]);continue
+                while not (inn[0] and (m==1 or inn[1])):t=t[1:]+t[:1];inn=inn[1:]+inn[:1]
+                if m==1:
+                    p,q=cut(t[0],t[1]),cut(t[0],t[2]);tri.append([node(t[0]),p,q])
+                else:
+                    p,q=cut(t[1],t[2]),cut(t[0],t[2]);tri+=[[node(t[0]),node(t[1]),p],[node(t[0]),p,q]]
+                after[p]=q
+        # even the outline
+        loops=[];seen=set()
+        for s0 in after:
+            if s0 in seen:continue
+            loop=[];k=s0
+            while k is not None and k not in seen:seen.add(k);loop.append(k);k=after.get(k)
+            if k==s0 and len(loop)>=4:loops.append(loop)
+        for loop in loops:
+            m=len(loop)
+            for _ in range(3):
+                was=[(pos[k][0],pos[k][2]) for k in loop]
+                for q,k in enumerate(loop):
+                    pos[k][0]=.5*was[q][0]+.25*(was[q-1][0]+was[(q+1)%m][0]);pos[k][2]=.5*was[q][1]+.25*(was[q-1][1]+was[(q+1)%m][1])
+        base=len(verts)
+        verts.extend([round(x,3),round(y+.004,3),round(z,3)] for x,y,z in pos)
+        faces.extend([base+a,base+b,base+c] for a,b,c in tri)
+        # the lip
+        for loop in loops:
+            m=len(loop);rows=[[base+k for k in loop]]
+            for out,down in ((.30,.06),(.34,-.42)):
+                row=[]
+                for q,k in enumerate(loop):
+                    a,b=pos[loop[q-1]],pos[loop[(q+1)%m]];tx,tz=b[0]-a[0],b[2]-a[2];L=math.hypot(tx,tz) or 1
+                    lump=.75+.5*(math.sin(pos[k][0]*23+seed)*math.cos(pos[k][2]*19-seed)*.5+.5);o=out*thick*lump
+                    row.append(len(verts));verts.append([round(pos[k][0]-tz/L*o,3),round(line[k]+down*thick*lump+.004,3),round(pos[k][2]+tx/L*o,3)])
+                rows.append(row)
+            for A,B in zip(rows,rows[1:]):
+                for q in range(m):
+                    r=(q+1)%m;faces.append([A[q],B[q],B[r]]);faces.append([A[q],B[r],A[r]])
+    return len(faces)-n0
 
 def icicles(tris,verts,faces,seed,cell=.1,limit=420,avoid=None,covered=None):
     """Icicles under eaves: roof edges (up-facing tops above 2.3 m) with nothing under them for 1.5 m."""
@@ -365,7 +411,7 @@ def supported_snow(layout, name, vertices, faces):
         # The height raster can bridge empty space at the ends of logs and runners.
         over_prop = any(abs(x-px)<1.6 and abs(z-pz)<1.6 for px,pz in rough)
         # A single isolated raster quad has no supporting lip of its own.
-        fleck = name == 'Grounds snow caps' and (len(island)<=4 or (over_prop and len(island)<24))
+        fleck = name == 'Grounds snow caps' and (len(island)<=12 or (over_prop and len(island)<44))
         if turret or dome or fleck:
             drop.update(island)
     keep = [i for i in range(len(vertices)) if i not in drop]
@@ -405,7 +451,15 @@ def build(layout,cab,estate=None):
         # A signpost's boards are hung by the client (Mod/Signposts.cs), which takes the model's own off: only the pole's head is capped.
         if p['model']=='Signpost':
             foot=min(v[1] for f in t for v in f);t=[f for f in t if min(v[1] for v in f)>foot+2.5]
-        summary[p['model']]=summary.get(p['model'],0)+cap(t,THICK[p['model']]*p.get('scale',1),seed,.065 if p['model'] in ('FreightPile','LuggageCart','Sleigh','FirewoodStack') else .055,ymin=layout['ground']+.12,verts=cv,faces=cf);seed+=1
+        summary[p['model']]=summary.get(p['model'],0)+cap(t,THICK[p['model']]*p.get('scale',1),seed,{'Sled':.036,'Bench':.05,'LuggageCart':.045,'FirewoodStack':.05}.get(p['model'],.055),ymin=layout['ground']+.12,verts=cv,faces=cf);seed+=1
+    # Snow painted into a model's own atlas reads grey beside the estate's: the market stall's roof and the wrecked
+    # boxcar's wear the real thing over it (2.34.44). `step`: their slopes rise this much from cell to cell.
+    for model,foot,thick in (('MarketStall',2.15,.055),('BoxcarWreck',2.3,.06)):
+        for p in layout['props']:
+            if p['model']==model:
+                summary[model]=cap(W.placed_prop(p,layout),thick,seed,.075,ymin=layout['ground']+foot,verts=cv,faces=cf,step=.085);seed+=1
+    # The parcel sleigh in the court stands under the same sky as the one in the field.
+    summary['Parcel sleigh']=cap([t for _,t in estate.get('Tripo parcel sleigh',[])],.05,seed,.05,ymin=.25,verts=cv,faces=cf);seed+=1
     iv,ifc=[],[];ev,ef=[],[]
     covered=cover_map(estate)
     eave_summary,lipsq=eaves(estate,ev,ef,iv,ifc,cv,cf,covered=covered)
