@@ -1382,6 +1382,19 @@ namespace StarlightCabaret
         Transform pivot;
         internal Transform DoorVisual => pivot;
         bool shownInside;
+        /// Inside the library, as last drawn (Places.DoorGuests asks it every frame somebody looks).
+        internal bool InsideNow => shownInside;
+        static int bodyPart=-1,headPart=-1;
+        /// The palette colour of a guest's body or head, out of the colours their client said.
+        internal static int ColourAt(string code,bool head)
+        {
+            if(string.IsNullOrEmpty(code)||code.Length<2)return 0;
+            if(bodyPart<0&&Guest(out var any))
+                foreach(var t in any.tints)if(t.renderer){if(headPart<0&&t.renderer.name.IndexOf("head",StringComparison.OrdinalIgnoreCase)>=0)headPart=t.part;if(bodyPart<0&&t.renderer.name.IndexOf("body",StringComparison.OrdinalIgnoreCase)>=0)bodyPart=t.part;}
+            int at=code.Length==2?0:2*Mathf.Max(0,head?headPart:bodyPart);if(at+2>code.Length)at=0;
+            return int.TryParse(code.Substring(at,2),System.Globalization.NumberStyles.HexNumber,System.Globalization.CultureInfo.InvariantCulture,out int i)?i:0;
+        }
+        static bool Guest(out NativeGuestView any){any=null;var all=NativeCabaretClient.Guests;if(all!=null)foreach(var g in all.Values)if(g&&g.tints.Length>0){any=g;return true;}return false;}
 
         // The displayed feet can lead or trail a snapshot. Resolve the short
         // stride at the sill in both directions, including extrapolated entry.

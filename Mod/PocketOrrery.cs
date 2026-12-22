@@ -6,6 +6,14 @@ namespace StarlightCabaret
     internal sealed partial class Places
     {
         PocketOrrery orrery;
+        Vector3 lipAt;
+        /// Who is looked at in the small world, from close by (GuestNames.cs).
+        internal static int MiniatureLook(Transform eye, out Vector3 head)
+        {
+            head = default;
+            var o = instance && instance.inLibrary ? instance.orrery : null;
+            return o != null && o.Reveal > .9f ? o.Guests.LookedAt(eye, out head) : 0;
+        }
 
         // One instrument between the two versions of the same bridge.
         // Reuse the original mesh buffers, never their collision or scripts.
@@ -18,12 +26,14 @@ namespace StarlightCabaret
             readonly List<MeshRenderer> details = new();
             readonly Vector3 lip;
             internal float Reveal { get; private set; }
+            internal readonly MiniatureGuests Guests;
             internal Vector3 Centre => frame.localPosition-lip;
             internal Vector3 Reader { get; private set; }
 
             internal PocketOrrery(Places room, Vector3 origin)
             {
                 lip=origin;
+                room.lipAt=origin;
                 frame = new GameObject("World within a world").transform;
                 frame.SetParent(room.doorFrame,false);
                 model = new GameObject("Miniature descent").transform;
@@ -61,6 +71,7 @@ namespace StarlightCabaret
                 books=Replica("abyssOrbit",Vector3.zero);
                 vortex=Replica("undertow",Vector3.zero);
                 for (int i=0; i<wheels.Length; i++) wheels[i]=Replica("gear",ClockGate(i));
+                Guests=new MiniatureGuests(room,model,Pivot);
                 meridian=Replica("gear",Pivot);
                 equator=Replica("gear",Pivot);
                 meridian.SetParent(frame,false);
@@ -98,6 +109,7 @@ namespace StarlightCabaret
                 vortex.localRotation=room.undertow.localRotation;
                 for (int i=0; i<wheels.Length; i++)
                     wheels[i].localRotation=room.tideWheels[i].localRotation;
+                Guests.Draw();
                 // Open the gimbals first so the islands grow inside the rim.
                 float span = 12.9f + (1-unfold)*7;
                 meridian.localScale=Vector3.one*span;

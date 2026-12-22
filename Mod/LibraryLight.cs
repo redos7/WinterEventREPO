@@ -29,9 +29,11 @@ namespace StarlightCabaret
             readonly Light amber, blue;
             Vector3 eye, right, up;
             float time;
+            readonly Places places;
 
             internal LibraryLight(Places places)
             {
+                this.places = places;
                 var obj = new GameObject("Library lamplight");
                 obj.transform.SetParent(places.doorFrame,false);
                 var tex = Stamps();
@@ -112,6 +114,9 @@ namespace StarlightCabaret
                 Vector3 x=right*radius,y=up*radius;
                 Quad(tile,pos-x-y,pos+x-y,pos+x+y,pos-x+y,tint,alpha*Ease(d,radius*.61f,radius*1.44f));
             }
+
+            /// A round glow or a star, for what else is lit down there.
+            internal void Glow(Vector3 pos, float radius, Color tint, float alpha, bool star) => Spot(pos,radius,tint,alpha,star?Star:Halo);
 
             void Shaft(Vector3 from,Vector3 to,float width,Color color,float strength)
             {
@@ -269,6 +274,7 @@ namespace StarlightCabaret
                         Spot(gem,.6f,Candle,.27f+.36f*pulse);
                         Spot(gem,.36f,Pearl,pulse,Star);
                     }
+                if(places.orrery!=null && places.orrery.Reveal>.005f)places.orrery.Guests.Glow(this,places.orrery.Reveal);
                 if(eye.y>Floor.y+10)return;
                 var gate=Floor+new Vector3(0,3.331f,14.953f);
                 Spot(gate,2.24f,Candle,.39f);
