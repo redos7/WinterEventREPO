@@ -186,7 +186,7 @@ namespace StarlightCabaret
                     GUILayout.Label(Read(i)==1?Evidence[i]:new[]{L.T("Не найдено: письмо из архива"),L.T("Не найдено: бирка с саней"),L.T("Не найдено: звёздный атлас")}[i]);
                 GUILayout.Space(7);
                 GUILayout.Label(Read(3)==3?L.T("Пропавшая музыкальная шкатулка найдена."):L.T("Порядок на замке архива: рассвет, полдень, полночь."));
-                GUILayout.Label(journalKey+L.T("   Закрыть журнал"));
+                GUILayout.Label(Pad.Hint(journalKey+L.T("   Закрыть журнал")));
                 GUILayout.EndArea();
             }
             if(Time.unscaledTime<noteUntil)
