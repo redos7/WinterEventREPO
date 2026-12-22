@@ -261,6 +261,8 @@ namespace StarlightCabaret
             float check; bool dirty = true;
             internal int Draws => parts.Count;
             internal void Add(TMP_Text t, int sign) { items.Add((t, sign, null)); dirty = true; }
+            /// A text's colour has changed (its words are watched here).
+            internal void Touch() => dirty = true;
             void LateUpdate()
             {
                 if (!dirty && Time.unscaledTime < check) return; check = Time.unscaledTime + .5f;

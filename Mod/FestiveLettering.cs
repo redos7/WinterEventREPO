@@ -22,7 +22,7 @@ namespace StarlightCabaret
     //
     // Use: Letter(...) for lettering alone on a surface someone else made; Sign(...) / a Batch for lettering on its own board
     // (a Batch bakes many boards into one mesh: one draw per material for all of them).
-    internal enum Treatment { Enamel, Carved, Painted, Gilt, Frost, Marquee, Chalk, Gingerbread }
+    internal enum Treatment { Enamel, Carved, Painted, Gilt, Frost, Marquee, Chalk, Gingerbread, Waymark }
 
     internal enum Ornament { None, Sprig, Star, Snowflake, Bell, Icicles, Candy, Bulbs }
 
@@ -53,6 +53,8 @@ namespace StarlightCabaret
             [Treatment.Chalk] = new Style { File = "Neucha.ttf", Atlas = 1024, Face = new Color(.95f, .95f, .90f), Outline = new Color(.93f, .93f, .88f, .45f), OutlineWidth = .08f, Dilate = .08f, Softness = .03f, Spacing = 1f, Wobble = .9f, Lift = .02f, Grain = "chalk" },
             // Piped icing on a gingerbread plaque.
             [Treatment.Gingerbread] = new Style { File = "Pacifico-Regular.ttf", Face = new Color(1f, .99f, .96f), Outline = new Color(.93f, .55f, .62f, 1), OutlineWidth = .1f, Dilate = .12f, Spacing = 1f, Wobble = 1.6f, Lift = .03f, Echo = new Color(.22f, .10f, .03f, .7f), EchoShift = new Vector2(.008f, -.012f), EchoDilate = .25f, EchoSoft = .2f, Title = true },
+            // A signpost's plain painted words: one flat muted colour, thin strokes, no outline, shadow or glow, dead straight.
+            [Treatment.Waymark] = new Style { File = "PT_Sans-Narrow-Web-Bold.ttf", Atlas = 1024, Face = new Color(.86f, .77f, .60f), Outline = new Color(0, 0, 0, 0), Dilate = -.14f, Spacing = 3f },
         };
         static readonly Dictionary<string, TMP_FontAsset> faces = new Dictionary<string, TMP_FontAsset>();
         static readonly Dictionary<Treatment, (Material face, Material echo)> materials = new Dictionary<Treatment, (Material, Material)>();
@@ -120,7 +122,7 @@ namespace StarlightCabaret
         // The lettering shader's effect per treatment (LetteringText.shader: 0 enamel sheen, 1 carved relief with a fire's flicker, 2 the
         // brush in the paint, 3 a glint running along the gilt, 4 hoar sparkle and a breathing cold glow, 5 the marquee's pulsing glow,
         // 6 chalk grain and pressure, 7 piped icing in relief with sugar).
-        static readonly Dictionary<Treatment, int> Effect = new Dictionary<Treatment, int> { [Treatment.Enamel] = 0, [Treatment.Carved] = 1, [Treatment.Painted] = 2, [Treatment.Gilt] = 3, [Treatment.Frost] = 4, [Treatment.Marquee] = 5, [Treatment.Chalk] = 6, [Treatment.Gingerbread] = 7 };
+        static readonly Dictionary<Treatment, int> Effect = new Dictionary<Treatment, int> { [Treatment.Enamel] = 0, [Treatment.Carved] = 1, [Treatment.Painted] = 2, [Treatment.Gilt] = 3, [Treatment.Frost] = 4, [Treatment.Marquee] = 5, [Treatment.Chalk] = 6, [Treatment.Gingerbread] = 7, [Treatment.Waymark] = 0 };
         /// Whether lettering is drawn by the lettering shader (its shadow, lip or glow is then the shader's, not a second text).
         internal static bool Alive => LetteringFx.Available;
         static (Material face, Material echo) Materials(Treatment t, TMP_FontAsset font)
@@ -130,7 +132,7 @@ namespace StarlightCabaret
             if (Alive && LetteringFx.TextShader)
             {
                 var m = new Material(baseMaterial) { name = "Lettering " + t, shader = LetteringFx.TextShader };
-                m.SetFloat("_Fx", Effect[t]); m.SetFloat("_FxStrength", 1);
+                m.SetFloat("_Fx", Effect[t]); m.SetFloat("_FxStrength", t == Treatment.Waymark ? 0 : 1);
                 m.SetColor("_FaceColor", Color.white); m.SetColor("_OutlineColor", st.Outline); m.SetFloat("_OutlineWidth", st.OutlineWidth); m.SetFloat("_FaceDilate", st.Dilate + st.OutlineWidth * .5f); m.SetFloat("_OutlineSoftness", st.Softness);
                 var g = Grain(st.Grain); if (g) { m.SetTexture("_FaceTex", g); m.SetTextureScale("_FaceTex", new Vector2(2.3f, 2.3f)); }
                 // relief (carved, gilt, icing): TMP's bevel properties drive the shader's normal from the distance field
@@ -553,7 +555,7 @@ namespace StarlightCabaret
                 }
                 else textSize = new Vector2(w - 2 * t - .05f, h - 2 * t - Mathf.Min(.04f, h * .1f));
                 if (shape == Shape.Oval) textSize = new Vector2(textSize.x * .8f, textSize.y * .72f);
-                if (shape == Shape.Finger || shape == Shape.FingerLeft) { float tip = h * .45f; textSize.x -= tip - .03f; textSize.y *= 1.55f; /* to be read from afar: the letters fill the board, their line's air may pass its edges */ textCentre.x += shape == Shape.Finger ? -tip / 2 : tip / 2; }
+                if (shape == Shape.Finger || shape == Shape.FingerLeft) { float tip = h * .45f; textSize.x -= tip; textCentre.x += shape == Shape.Finger ? -tip / 2 : tip / 2; }
                 if (shape == Shape.Arch) { textCentre.y -= Mathf.Min(h * .35f, w * .08f) * .15f; }
                 if (s.Outdoors && s.T != Treatment.Marquee) m.SnowCap(outline, d + .03f, seed, Mathf.Min(.075f, h * .15f));
                 front = d / 2 + .012f;
