@@ -299,7 +299,8 @@ namespace StarlightCabaret
                     draw.gameObject.layer=layer;
                     draw.forceRenderingOff=false;
                 }
-                if(layer!=0)return;
+                // Through the door only the guests in there are lit by these: the lens draws nothing but their layer.
+                int lit = layer==0 ? ~0 : 1<<layer;
                 float low=Ease(eye.y,-1,-4);
                 var core=new Vector3(0,ArchiveFloor*low,CompassZ);
                 var shaft=new Vector3(0,Mathf.Max(Floor.y,eye.y-1.5f),WellZ);
@@ -315,6 +316,7 @@ namespace StarlightCabaret
                     light.transform.localPosition=core+offset;
                     light.range=5.38f+low*2.45f;
                     light.intensity=energy;
+                    light.cullingMask=lit;
                     light.enabled=true;
                     light.gameObject.SetActive(true);
                 }

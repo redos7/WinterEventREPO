@@ -201,6 +201,7 @@ namespace StarlightCabaret
         {
             libraryAcoustics?.Dispose();
             SetStairFloor(false);
+            Unveil();
             Camera.onPreCull -= LookThroughDoor;
             Camera.onPostRender -= RestoreDoor;
             if (doorViewer) RestoreDoor(doorViewer);
@@ -269,8 +270,9 @@ namespace StarlightCabaret
 
         void LookThroughDoor(Camera cam)
         {
-            if (!isActiveAndEnabled || cam == throughDoor || doorViewer || cam != Camera.main ||
-                !doorFrame || !opening.enabled || (estate != null && !estate.Visible)) return;
+            if (!isActiveAndEnabled || cam == throughDoor || doorViewer || !doorFrame) return;
+            if (cam != Camera.main) { UnveilFor(cam); return; }
+            if (!opening.enabled || (estate != null && !estate.Visible)) { Unveil(); return; }
             var eye = doorFrame.InverseTransformPoint(cam.transform.position);
             TrackVisitor(eye);
             if (!inLibrary && revealStarted >= 0) CloseVault();
@@ -278,10 +280,13 @@ namespace StarlightCabaret
             // Leave the view in the grove until the host has the doorway.
             if (!NativeCabaretClient.LibraryAvailable)
             {
+                Unveil();
                 opening.forceRenderingOff = true;
                 return;
             }
             bool insideView = (inLibrary && (eye.z >= 0 || eye.y < -.25f)) || eyeEntered;
+            VeilEstate(cam, eye, insideView);
+            viewInside = insideView;
             doorViewer = cam;
             // When the lens itself is in the opening the display surface
             // would be clipped. Draw the same meshes at full resolution here.
@@ -347,6 +352,26 @@ namespace StarlightCabaret
                 foreach (var kept in changedPieces) if (kept.piece) kept.piece.forceRenderingOff = true;
             }
             opening.forceRenderingOff = false;
+        }
+
+        bool viewInside;
+        /// Whether a guest's name belongs in this view. The door is a picture of another room at the same coordinates:
+        /// across it, a name is shown only when the line to the head goes through the opening, and whoever stands on
+        /// the snow behind the picture has none in it.
+        internal static bool NameInView(Vector3 camera, Vector3 head, bool guestInside)
+        {
+            var p = instance;
+            if (!p || !p.doorFrame) return guestInside == NativeCabaretClient.InLibrary;
+            Vector3 eye = p.doorFrame.InverseTransformPoint(camera), at = p.doorFrame.InverseTransformPoint(head);
+            bool through = false;
+            if (eye.z < 0 != at.z < 0)
+            {
+                var sill = Vector3.Lerp(eye, at, eye.z / (eye.z - at.z));
+                through = Mathf.Abs(sill.x) < HalfDoor && sill.y > 0 && sill.y < DoorTop;
+            }
+            if (guestInside == p.viewInside) return p.viewInside || !(through && eye.z < 0);
+            // Downstairs the study's floor is in between.
+            return through && (guestInside ? at.y > 0 : at.z < 0);
         }
 
         // Interior visitors appear through the aperture. From inside, the

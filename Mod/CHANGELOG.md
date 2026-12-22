@@ -160,8 +160,8 @@
 
 ## 2.34.17
 
-- The cavern sky now fits the spiral staircase below the library. A brass rim frames the opening, and the sky covers the full gear tunnel. Only the client needs updating.
-- Небо в бездне больше не растягивает проём над винтовой лестницей под библиотекой. Круглый проём обрамляет латунное кольцо. Звёздное небо видно на всём пути через туннель шестерёнок. Достаточно обновить мод.
+- Small improvements to the estate.
+- Небольшие улучшения в усадьбе.
 
 ## 2.34.16
 
@@ -187,8 +187,8 @@
 
 ## 2.34.12
 
-- Walk through the clock at 27 m and follow the gears up the wall, across the ceiling and back down either side. The cavern now has a moving star field, rays, a miniature model and ambient sound. Multiplayer needs the updated server for the walkable tunnel. Older servers keep the clock window.
-- На глубине 27 м можно пройти сквозь часы, подняться по стене, пройти по потолку и спуститься с любой стороны. В бездне появились движущиеся звёзды, скаты, миниатюрная модель и фоновые звуки. Для прохода в туннель в сетевой игре нужно обновить сервер. На старых серверах в часах останется окно.
+- Small improvements to the estate. Update the server and all clients together.
+- Небольшие улучшения в усадьбе. Обновите сервер и мод вместе.
 
 ## 2.34.11
 
@@ -228,17 +228,13 @@
 
 ## 2.34.5
 
-- Fixed a multiplayer issue where walking through the moon door could leave the snowfield on screen even after the server had moved the player into the library. The client now uses the room update when the network adapter leaves the doorway state out of movement updates.
-- If the host lacks the library, the door shows a server update notice. The library needs the world and map from 2.34.4 or later.
-- Исправлена ошибка в сетевой игре. При входе в Лунную библиотеку через дверь игрок мог по-прежнему видеть снежное поле. Теперь клиент учитывает данные комнаты, даже если сетевой адаптер не передаёт состояние перехода вместе с движением.
-- Если на сервере нет библиотеки, у двери появится подсказка. Для входа нужны сервер мира и карта версии 2.34.4 или новее.
+- Multiplayer fixes. The host needs the world and map from 2.34.4 or later.
+- Исправления сетевой игры. Нужны мир и карта сервера версии 2.34.4 или новее.
 
 ## 2.34.4
 
-- Discover hidden routes around the estate and a freestanding door to the moon library. Walk down through the archive and into the 45 m abyss. Gravity turns with the path in the sideways study and the upside-down village.
-- Seven spaces have their own acoustics. Listen for turning pages, ticking clocks and distant bells. Update the native server and all clients together.
-- В усадьбе появились тайные тропы и дверь в Лунную библиотеку. Под стеклянным полом вас ждут архив и спуск в бездну глубиной 45 м. В кабинете можно ходить по стене, а в перевёрнутой деревне — по потолку.
-- У семи залов своя акустика. Прислушайтесь к шелесту страниц, тиканью часов и далёкому звону. Обновите сервер и мод у всех игроков одновременно.
+- Small improvements to the estate. Update the server and all clients together.
+- Небольшие улучшения в усадьбе. Обновите сервер и мод вместе.
 
 ## 2.34.3
 

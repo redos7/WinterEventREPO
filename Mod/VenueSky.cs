@@ -92,7 +92,7 @@ namespace StarlightCabaret
             SetController(localController);
         }
 
-        static bool PortraitCamera(Camera cam)=>cam&&((cam.targetTexture&&cam.targetTexture.name.IndexOf("Avatar",System.StringComparison.OrdinalIgnoreCase)>=0)||cam.GetComponentInParent<PlayerAvatarMenu>());
+        internal static bool PortraitCamera(Camera cam)=>cam&&((cam.targetTexture&&cam.targetTexture.name.IndexOf("Avatar",System.StringComparison.OrdinalIgnoreCase)>=0)||cam.GetComponentInParent<PlayerAvatarMenu>());
 
         void SetWorldCamera(Camera cam)
         {
