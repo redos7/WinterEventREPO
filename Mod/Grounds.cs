@@ -92,17 +92,17 @@ namespace StarlightCabaret
             using (var stream = typeof(Grounds).Assembly.GetManifestResourceStream("GroundsLayout.json")) using (var reader = new StreamReader(stream ?? throw new InvalidDataException("no layout"))) layout = JObject.Parse(reader.ReadToEnd());
             ground = (float)layout["ground"];
             if (layout["raised"] is JArray raisedAreas) foreach (var r in raisedAreas) raised.Add((new Vector2((float)r["min"][0], (float)r["min"][1]), new Vector2((float)r["max"][0], (float)r["max"][1]), (float)r["top"]));
-            Range(filter.sharedMesh);
+            using (LoadTrace.Mark("grounds range")) Range(filter.sharedMesh);
             yield return null;
-            Trestle(estate.ExpressPath);
+            using (LoadTrace.Mark("grounds trestle")) Trestle(estate.ExpressPath);
             yield return null;
             var lamps = layout["lamps"].Select(l => new Vector2((float)l[0], (float)l[1])).ToList();
             Vector2 pond = new Vector2((float)layout["pond"]["at"][0], (float)layout["pond"]["at"][1]); float rx = (float)layout["pond"]["rx"], rz = (float)layout["pond"]["rz"];
-            Pond(pond, rx, rz, layout["pond"]["shore"].Select(f => (float)f).ToArray(), lamps.Where(l => Mathf.Pow((l.x - pond.x) / (rx + 2.2f), 2) + Mathf.Pow((l.y - pond.y) / (rz + 2.2f), 2) < 1).ToList());
+            using (LoadTrace.Mark("grounds pond")) Pond(pond, rx, rz, layout["pond"]["shore"].Select(f => (float)f).ToArray(), lamps.Where(l => Mathf.Pow((l.x - pond.x) / (rx + 2.2f), 2) + Mathf.Pow((l.y - pond.y) / (rz + 2.2f), 2) < 1).ToList());
             yield return null;
-            LampPosts(lamps);
+            using (LoadTrace.Mark("grounds lamp posts")) LampPosts(lamps);
             yield return null;
-            if (layout["line_lamps"] is JArray line) LineLanterns(line);
+            using (LoadTrace.Mark("grounds line lanterns")) if (layout["line_lamps"] is JArray line) LineLanterns(line);
             yield return null;
             var fronts = (JObject)layout["fronts"];
             foreach (var p in layout["props"])
@@ -110,22 +110,22 @@ namespace StarlightCabaret
                 try
                 {
                     string file = (string)p["model"]; float scale = (float?)p["scale"] ?? 1;
-                    Place(file, new Vector3((float)p["at"][0], GroundAt((float)p["at"][0], (float)p["at"][1]), (float)p["at"][1]), (float)p["face"] + ((float?)fronts?[file] ?? 180), scale, (string)p["place"]); Props++;
+                    using (LoadTrace.Mark("grounds " + file)) Place(file, new Vector3((float)p["at"][0], GroundAt((float)p["at"][0], (float)p["at"][1]), (float)p["at"][1]), (float)p["face"] + ((float?)fronts?[file] ?? 180), scale, (string)p["place"]); Props++;
                 }
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: " + p["model"] + " unavailable: " + e.Message); }
                 yield return null;
             }
-            Spruces((JArray)layout["trees"]);
+            using (LoadTrace.Mark("grounds spruces")) Spruces((JArray)layout["trees"]);
             yield return null;
-            if (layout["moved_trees"] is JArray moved) OffTheBank(moved);
+            using (LoadTrace.Mark("grounds off the bank")) if (layout["moved_trees"] is JArray moved) OffTheBank(moved);
             yield return null;
-            try { Terrain(); }
+            try { using (LoadTrace.Mark("grounds terrain")) Terrain(); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: no drifts or embankment: " + e.GetType().Name + " " + e.Message); }
             yield return null;
-            SeatTrees();
+            using (LoadTrace.Mark("grounds seat trees")) SeatTrees();
             yield return null;
             // (2.25 drifts-b: the snow's own shader on the paints of the lying snow, and the map's snow mask under it)
-            SnowSurface.Apply(transform, new[] { "Ice blue", "Fresh snow", "Snow", "Frost tips", "Frosted creek ice" }.Select(n => palette.TryGetValue(n, out var m) ? m : null).ToArray(), snowMask, ground, EstateWind.Prevailing, crests, owned);
+            using (LoadTrace.Mark("grounds snow surface")) SnowSurface.Apply(transform, new[] { "Ice blue", "Fresh snow", "Snow", "Frost tips", "Frosted creek ice" }.Select(n => palette.TryGetValue(n, out var m) ? m : null).ToArray(), snowMask, ground, EstateWind.Prevailing, crests, owned);
             Debug.Log("[Starlight Cabaret] Grounds: a range of " + RangeTriangles + " triangles, " + Props + " props, " + Lamps + " lamp posts, " + Trees + " more spruces, " + MovedTrees + " trees of the estate off the bank, " + TerrainTriangles + " triangles of drifts, embankment and gallery");
         }
 
@@ -541,10 +541,14 @@ namespace StarlightCabaret
             var pbr = doc["materials"][(int)primitive["material"]]["pbrMetallicRoughness"];
             var image = doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
             var map = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Grounds " + file, filterMode = FilterMode.Trilinear, anisoLevel = 2, wrapMode = TextureWrapMode.Clamp }; owned.Add(map);
-            if (!ImageConversion.LoadImage(map, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid colour map in " + file);
             // 2.25: DXT on load for the stall (2.7 MB instead of 21 MB) and for a 2 k map (places: the mail wagon's); others as before.
-            if (file == "MarketStall") { map.Compress(true); map.Apply(true, true); }
-            else { if (map.width >= 2048) map.Compress(true); map.Apply(false, true); }
+            // (2.34.32: made ready on a worker from the click, WorkerTexture; the same here without it)
+            if (!WorkerTexture.Load(map, source, image, "grounds", true))
+            {
+                if (!ImageConversion.LoadImage(map, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid colour map in " + file);
+                if (file == "MarketStall") { map.Compress(true); map.Apply(true, true); }
+                else { if (map.width >= 2048) map.Compress(true); map.Apply(false, true); }
+            }
             var paint = new Material(WardrobeModels.LitShader()) { name = "Grounds " + file }; owned.Add(paint);
             if (paint.HasProperty("_MainTex")) paint.SetTexture("_MainTex", map); if (paint.HasProperty("_BaseMap")) paint.SetTexture("_BaseMap", map);
             if (file == "MarketStall")

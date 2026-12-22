@@ -15,9 +15,11 @@ namespace StarlightCabaret
     {
         internal readonly JObject Document;
         readonly byte[] buffer;
+        internal readonly string Resource;
 
         internal StaticGltf(string resource)
         {
+            Resource = resource;
             var watch = System.Diagnostics.Stopwatch.StartNew();
             bool early = Taken(resource, out var parsed);
             if (!early) parsed = Parse(resource);
@@ -107,9 +109,11 @@ namespace StarlightCabaret
         /// Drops parses nobody took (the load is over or failed).
         internal static void ForgetAhead() { lock (ahead) { foreach (var e in ahead.Values) e.Begun = true; ahead.Clear(); waiting.Clear(); } }
 
-        internal byte[] ImageBytes(JToken image)
+        internal byte[] ImageBytes(JToken image) => ImageBytes(Document, buffer, image);
+        /// (2.34.32: also for a parse on a worker, WorkerTexture)
+        internal static byte[] ImageBytes(JObject document, byte[] buffer, JToken image)
         {
-            var view = Document["bufferViews"][(int)image["bufferView"]];
+            var view = document["bufferViews"][(int)image["bufferView"]];
             var bytes = new byte[(int)view["byteLength"]];
             Buffer.BlockCopy(buffer, (int?)view["byteOffset"] ?? 0, bytes, 0, bytes.Length);
             return bytes;

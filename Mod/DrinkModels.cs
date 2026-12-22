@@ -43,10 +43,10 @@ namespace StarlightCabaret
         internal void Frame()=>DrinkLiquid.Frame(poured);
         void Load(int index)
         {
-            var source=new StaticGltf("Drinks."+Files[index]+".glb");var doc=source.Document;
+            var markRead=LoadTrace.Mark("drink read");var source=new StaticGltf("Drinks."+Files[index]+".glb");var doc=source.Document;
             // Each Tripo model is one mesh in one material over one atlas (what the cut below assumes).
             if(((JArray)doc["meshes"][0]["primitives"]).Count!=1)throw new InvalidDataException("A drink model in more than one material");
-            var model=new Mesh();source.FillMesh(model,0,false);
+            var model=new Mesh();source.FillMesh(model,0,false);markRead.Dispose();var markImage=LoadTrace.Mark("drink image");
             var primitive=doc["meshes"][0]["primitives"][0];
             var definition=doc["materials"][(int)primitive["material"]];var pbr=definition["pbrMetallicRoughness"];
             var mat=Lit(Files[index]+" finish");
@@ -58,8 +58,8 @@ namespace StarlightCabaret
             Smooth(mat,index>=4?.85f:.58f);
             // The painted drink and its garnish come out of the shell here (LiquidShape), read off the atlas once.
             var shape=new LiquidShape(index);var pixels=tex.GetPixels32();int w=tex.width,h=tex.height;
-            tex.Apply(false,true);
-            shape.Cut(model.vertices,model.normals,model.uv,model.triangles,uv=>Texel(pixels,w,h,uv));
+            tex.Apply(false,true);markImage.Dispose();
+            using(LoadTrace.Mark("drink cut"))shape.Cut(model.vertices,model.normals,model.uv,model.triangles,uv=>Texel(pixels,w,h,uv));
             Object.Destroy(model);
             var mesh=new Mesh{name="Tripo drink • "+Files[index]};assets.Add(mesh);
             if(shape.Vertices.Length>65535)mesh.indexFormat=IndexFormat.UInt32;

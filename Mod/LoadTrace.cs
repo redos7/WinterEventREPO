@@ -43,7 +43,9 @@ namespace StarlightCabaret
             var args = Environment.GetCommandLineArgs();
             Deep = args.Any(a => a == "--red-load-trace");
             if (Deep) PatchBehaviours(harmony);
+            if (args.Any(a => a == "--red-load-stock")) { try { PatchBehaviours(harmony, typeof(LevelGenerator).Assembly, nameof(AfterStock), "stock"); } catch (Exception ex) { Debug.LogWarning("[Load trace] stock: " + ex.Message); } }
             HallHash.On = args.Any(a => a == "--red-load-hash");
+            WorkerImage.Configure(args);
             if (args.Any(a => a == "--red-load-api")) { try { LoadApi.Install(harmony); } catch (Exception ex) { Debug.LogWarning("[Load trace] api: " + ex.Message); } }
             if (args.Any(a => a == "--red-load-loop")) { try { LoadLoop.Install(); } catch (Exception ex) { Debug.LogWarning("[Load trace] loop: " + ex.Message); } }
             // (2.34.31) --red-load-vanilla: the reference. A stock single-player game is started from the main menu and
@@ -218,22 +220,30 @@ namespace StarlightCabaret
 
         // ---- deep mode: every mod behaviour's callbacks are timed ----
         static readonly string[] Callbacks = { "Awake", "Start", "OnEnable", "Update", "LateUpdate", "FixedUpdate" };
-        static void PatchBehaviours(Harmony harmony)
+        static void PatchBehaviours(Harmony harmony) => PatchBehaviours(harmony, typeof(LoadTrace).Assembly, nameof(After), "deep");
+        // (2.34.32) --red-load-stock: the game's own behaviours timed the same way, as «stock Type.Method»
+        static void PatchBehaviours(Harmony harmony, Assembly assembly, string after, string label)
         {
             var prefix = new HarmonyMethod(typeof(LoadTrace).GetMethod(nameof(Before), BindingFlags.Static | BindingFlags.NonPublic));
-            var postfix = new HarmonyMethod(typeof(LoadTrace).GetMethod(nameof(After), BindingFlags.Static | BindingFlags.NonPublic));
+            var postfix = new HarmonyMethod(typeof(LoadTrace).GetMethod(after, BindingFlags.Static | BindingFlags.NonPublic));
             int patched = 0;
-            foreach (var type in AccessTools.GetTypesFromAssembly(typeof(LoadTrace).Assembly))
+            foreach (var type in AccessTools.GetTypesFromAssembly(assembly))
             {
                 if (!typeof(MonoBehaviour).IsAssignableFrom(type) || type == typeof(LoadTrace) || type.IsGenericTypeDefinition) continue;
                 foreach (var name in Callbacks)
                 {
                     var method = type.GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
                     if (method == null || method.ReturnType != typeof(void)) continue;
-                    try { harmony.Patch(method, prefix, postfix); patched++; } catch (Exception ex) { Debug.LogWarning("[Load trace] " + type.Name + "." + name + ": " + ex.Message); }
+                    if (method.GetMethodBody() == null) continue;
+                    try { harmony.Patch(method, prefix, postfix); patched++; } catch (Exception ex) { if (label == "deep") Debug.LogWarning("[Load trace] " + type.Name + "." + name + ": " + ex.Message); }
                 }
             }
-            Debug.Log("[Load trace] deep: " + patched + " callbacks timed");
+            Debug.Log("[Load trace] " + label + ": " + patched + " callbacks timed");
+        }
+        static void AfterStock(double __state, MethodBase __originalMethod)
+        {
+            if (__state < 0 || !running) return;
+            Add("stock " + __originalMethod.DeclaringType.Name + "." + __originalMethod.Name, NowMs - __state);
         }
         static void Before(out double __state) => __state = running ? NowMs : -1;
         static void After(double __state, MethodBase __originalMethod)

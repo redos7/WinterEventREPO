@@ -72,13 +72,13 @@ namespace StarlightCabaret
                 else if (light.name.StartsWith("Archive shelf ",StringComparison.Ordinal)) shelves.Add(new NightLamp(light));
             }
             shore.Sort((a,b) => Bearing(a.At).CompareTo(Bearing(b.At)));
-            MakeWinterScenes();
+            using (LoadTrace.Mark("night MakeWinterScenes")) MakeWinterScenes();
             yield return null;
-            BuildParlours();
+            using (LoadTrace.Mark("night BuildParlours")) BuildParlours();
             yield return null;
-            BuildPhotoBooth();
+            using (LoadTrace.Mark("night BuildPhotoBooth")) BuildPhotoBooth();
             yield return null;
-            MakeLanterns();
+            using (LoadTrace.Mark("night MakeLanterns")) MakeLanterns();
             yield return null;
             var shader = Shader.Find("Sprites/Default");
             if (!shader || !shader.isSupported) yield break;

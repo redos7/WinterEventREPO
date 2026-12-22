@@ -60,12 +60,19 @@ namespace StarlightCabaret
             if (System.Threading.Thread.CurrentThread.ManagedThreadId != Packed.MainThread) { __state = -2; return; }
             __state = depth++ == 0 && LoadTrace.Running ? LoadTrace.NowMs : -1;
         }
-        static void After(double __state, MethodBase __originalMethod)
+        static void After(double __state, MethodBase __originalMethod, object[] __args, object __instance)
         {
             if (__state == -2) return;
             if (depth > 0) depth--;
             if (__state < 0) return;
-            LoadTrace.Add("api " + __originalMethod.DeclaringType.Name + "." + __originalMethod.Name, LoadTrace.NowMs - __state);
+            double ms = LoadTrace.NowMs - __state;
+            LoadTrace.Add("api " + __originalMethod.DeclaringType.Name + "." + __originalMethod.Name, ms);
+            // (which texture: the per-texture cost of decoding and compressing, for what to prebuild)
+            if (ms >= 15 && (__originalMethod.Name == "LoadImage" || __originalMethod.Name == "Compress"))
+            {
+                var tex = (__instance as Texture2D) ?? (__args != null && __args.Length > 0 ? __args[0] as Texture2D : null);
+                if (tex) LoadTrace.Note("tex " + __originalMethod.Name + " «" + tex.name + "» " + tex.width + "x" + tex.height + " " + tex.format + " " + ms.ToString("F0") + " ms");
+            }
         }
     }
 }

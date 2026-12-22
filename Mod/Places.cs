@@ -567,8 +567,11 @@ namespace StarlightCabaret
             var primitive = doc["meshes"][0]["primitives"][0]; var pbr = doc["materials"][(int)primitive["material"]]["pbrMetallicRoughness"];
             var image = doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
             var map = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Places " + file, filterMode = FilterMode.Trilinear, anisoLevel = 2, wrapMode = TextureWrapMode.Clamp }; owned.Add(map);
-            if (!ImageConversion.LoadImage(map, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid colour map in " + file);
-            map.Compress(true); map.Apply(false, true);
+            if (!WorkerTexture.Load(map, source, image, "places", true))
+            {
+                if (!ImageConversion.LoadImage(map, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid colour map in " + file);
+                map.Compress(true); map.Apply(false, true);
+            }
             var paint = new Material(WardrobeModels.LitShader()) { name = "Places " + file }; owned.Add(paint);
             if (paint.HasProperty("_MainTex")) paint.SetTexture("_MainTex", map); if (paint.HasProperty("_BaseMap")) paint.SetTexture("_BaseMap", map);
             if (paint.HasProperty("_Glossiness")) paint.SetFloat("_Glossiness", file == "Bell" ? .55f : .2f); if (paint.HasProperty("_Smoothness")) paint.SetFloat("_Smoothness", file == "Bell" ? .55f : .2f);
