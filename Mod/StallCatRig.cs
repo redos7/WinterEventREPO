@@ -48,7 +48,7 @@ namespace StarlightCabaret
         readonly Step[] steps = new Step[4];
         float legProximity, extension, foreLoad, hindLoad, chestRise, hipRise;
         float neckRise, noseRise;
-        float curlBack, shoulderLead, hipLead, sideways, backStep, tailTurn, foreSag, hindSag;
+        float curlBack, shoulderLead, hipLead, sideways, backStep, tailTurn, tailWrap, wrapSpeed, foreSag, hindSag;
         internal float LegDistance = float.PositiveInfinity;
         readonly bool[] grounded = new bool[4];
         readonly Vector3[] contactPoint = new Vector3[4];
@@ -849,8 +849,8 @@ namespace StarlightCabaret
                     // Finish sliding each hind foot underneath while it's
                     // lifted. The pelvis can then sink onto a stationary pad.
                     float tucked=p.Gait!=null ? .077f : .077f*sit;
-                    offset.z += tucked*seated+.058f*bed+.064f*under-.076f*p.Hop+.077f*tuck+.044f*p.Land;
-                    offset.x += (i==2 ? -.018f : .009f)*bed-.006f*side*under;
+                    offset.z += tucked*seated+(i==2 ? .058f : .095f)*bed+.064f*under-.076f*p.Hop+.077f*tuck+.044f*p.Land;
+                    offset.x += (i==2 ? -.018f : .002f)*bed-.006f*side*under;
                     offset.y += .069f*tuck+.049f*p.Land;
                     toe += 49*p.Hop-18*tuck-13*p.Land;
                     // Tread from one hind foot to the other before the leap.
@@ -859,18 +859,20 @@ namespace StarlightCabaret
                 else
                 {
                     float stretchPaw = stretch*Ease((bowTime+.08f-(i==1?.21f:0))/.6f);
-                    float fold=Ease((napWeight-(i==0 ? .30f : .60f))/.29f);
+                    // The paw inside the curl goes under the chest before
+                    // the weight comes down. The other reaches across it.
+                    float fold=Ease((napWeight-(i==0 ? .50f : .24f))/.29f);
                     float under=Ease((loafing-(side==loaf.Side ? .34f : .56f))/.36f);
                     offset.y+=.016f*4*under*(1-under);
                     offset.z-=.046f*under;
                     offset.x-=.02f*side*under;
                     twist-=52*side*under;
                     offset.y+=.018f*4*fold*(1-fold);
-                    offset.z += .092f*stretchPaw+(i==0 ? .036f : -.023f)*fold+.036f*p.Push+.109f*p.Hop-.071f*tuck;
+                    offset.z += .092f*stretchPaw+(i==0 ? .036f : -.064f)*fold+.036f*p.Push+.109f*p.Hop-.071f*tuck;
                     offset.y += .069f*p.Push+.061f*tuck+.016f*p.Hop+.02f*stretchPaw*(1-stretchPaw)*4;
                     toe += 28*p.Push+32*tuck-13*p.Hop;
-                    offset.x += (i==0 ? .094f : .017f)*fold;
-                    twist += (i==0 ? 47 : 65)*fold;
+                    offset.x += (i==0 ? .094f : -.010f)*fold;
+                    twist += (i==0 ? 47 : 25)*fold;
                     var raisedPaw=i==0 ? gesture.Left : gesture.Right;
                     offset+=raisedPaw;
                     toe-=raisedPaw.y*246;
@@ -1267,7 +1269,11 @@ namespace StarlightCabaret
 
         void Tail(Pose p, float t, float dt, float walk, float sway, float sleep, float sit, float rub, float hunt, float wiggle)
         {
-            float curl = p.OnCounter ? 0 : Mathf.Max(sleep,sit)*(1-.7f*affection)*(1-legProximity);
+            // The hips can spring up in a fifth of a second. The tail is
+            // long and unrolls behind them at its own pace.
+            float wrapGoal=p.OnCounter ? 0 : Mathf.Max(sleep,sit)*(1-.7f*affection)*(1-legProximity);
+            tailWrap=posed ? Mathf.SmoothDamp(tailWrap,wrapGoal,ref wrapSpeed,wrapGoal>tailWrap ? .19f : .26f,9,dt) : wrapGoal;
+            float curl=Mathf.Clamp01(tailWrap);
             float tight = p.OnBlanket || p.OnCounter ? 1 : 0;
             if (p.Jumping)
             {
@@ -1286,7 +1292,7 @@ namespace StarlightCabaret
             // Slope down from wherever the rump has put the base, so that
             // the rest of a curled tail lies along the ground.
             float drop=Mathf.Clamp((Root.InverseTransformPoint(tail[0].position).y-.048f)*546,-6,55);
-            float seat=p.OnCounter ? Mathf.Max(sit,sleep) : 0;
+            float seat=Mathf.Max(sit,sleep)*(1-curl);
             float tilt = 0;
             for (int i=0; i<tail.Length; i++)
             {
@@ -1310,10 +1316,13 @@ namespace StarlightCabaret
                 float lag = posed ? 1-Mathf.Exp(-dt/(.038f+.109f*k)) : 1;
                 yaw += ((32-23*p.Run)*Mathf.Sin(14*t-i*.42f)*k*k*hunt+11*wiggle)*(1-tight);
                 float pitch = tilt-(69*hunt+36*p.Run*(1-hunt))*(1-tight)+(18*tip+10*jolt)*k*k-19*p.Hop-15*p.Gather+11*p.Crouch;
-                // A lowered rump points the base down. Lead out of it and curve up.
-                pitch-=seat*(i==0 ? 63 : i==1 ? 38 : i==2 ? 16 : i==3 ? 5 : 0);
+                // An upright tail still leaves along the spine and curves up.
+                // A lowered rump points the base down, so it has further to turn.
+                float standing=tight*(i==0 ? 34 : i==1 ? 16 : i==2 ? 5 : 0);
+                float seated=i==0 ? 36+27*tight : i==1 ? 24+14*tight : i==2 ? 12+4*tight : i==3 ? 5 : 0;
+                pitch-=Mathf.Lerp(standing,seated,seat);
                 // Tuck the tail forward clear of the samovar on the last take-off.
-                if (p.Act == Activity.Bell) pitch += (20+7*k)*Ease((1.23f-p.Remaining)/.6f)*tight;
+                if (p.Act == Activity.Bell) pitch += (20+31*k)*Mathf.Min(1,.3f+.35f*i)*Ease((1.23f-p.Remaining)/.6f)*tight;
                 // A walking tail sweeps back from the hips, then hooks up
                 // at the tip. A chase stretches the length out for balance.
                 float hook=Ease((k-.18f)/.69f);
