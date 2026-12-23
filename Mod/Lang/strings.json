@@ -600,6 +600,10 @@
    "ru": "Ведущая · карнавал",
    "en": "Host · carnival"
   },
+  "christmaswardrobe.05d9476e": {
+   "ru": "Лисица сияния",
+   "en": "Northern Lights Fox"
+  },
   "christmaswardrobe.0d9b95b2": {
    "ru": "Оператор · ретро",
    "en": "Operator · retro"
@@ -659,6 +663,10 @@
   "christmaswardrobe.3cd9a9cf": {
    "ru": "Маэстро",
    "en": "Maestro"
+  },
+  "christmaswardrobe.3eb13a2d": {
+   "ru": "Почтальон Санты",
+   "en": "Santa's Letter Carrier"
   },
   "christmaswardrobe.40b7eaaa": {
    "ru": "DJ · морская дива",
@@ -744,6 +752,10 @@
    "ru": "Оператор · режиссёр",
    "en": "Operator · director"
   },
+  "christmaswardrobe.bc3ad52e": {
+   "ru": "Новогодний мандарин",
+   "en": "New Year Mandarin"
+  },
   "christmaswardrobe.c30c2cf7": {
    "ru": "Ирис",
    "en": "Iris"
@@ -772,9 +784,17 @@
    "ru": "Импульс",
    "en": "Pulse"
   },
+  "christmaswardrobe.e2c325af": {
+   "ru": "Ёлочный шар",
+   "en": "Tree Bauble"
+  },
   "christmaswardrobe.e2db477b": {
    "ru": "Искра",
    "en": "Spark"
+  },
+  "christmaswardrobe.e471f01d": {
+   "ru": "Матрёшка",
+   "en": "Nesting Doll"
   },
   "christmaswardrobe.e486dc4b": {
    "ru": "Ёлочный экспресс",

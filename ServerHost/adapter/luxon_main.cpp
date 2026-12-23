@@ -868,7 +868,7 @@ public:
     game->custom_props[std::string("native_motion")] = int32_t(3);
     game->custom_props[std::string("native_patch")] = true;
     game->custom_props[std::string("native_capacity")] = int32_t(Capacity);
-    game->custom_props[std::string("native_costume_max")] = int32_t(43);
+    game->custom_props[std::string("native_costume_max")] = int32_t(49);
     game->lobby_props = {"server_name", "native_protocol", "native_map_sha256", "native_locked"};
     apply_lock();
   }

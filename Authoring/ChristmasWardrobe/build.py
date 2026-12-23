@@ -27,6 +27,8 @@ from ladies_carousel import build_belle
 from social_cozy import kitty, pixie
 from social_glam import ruby, cleo
 from social_nyx import nyx
+from newyear_wild import penny, runa
+from newyear_table import clementine, bijou, dasha
 
 OUTPUT = HERE.parents[1] / 'Players' / 'Christmas'
 FLOOR = -.68642
@@ -45,7 +47,8 @@ GUEST_BUILDERS = {'Mochi': build_mochi, 'GingerSnap': build_gingersnap, 'Spruce'
                   'Cocoa': build_cocoa, 'Bandit': build_bandit,
                   'Pippa': build_pippa, 'Odette': build_odette, 'Marta': build_marta,
                   'Vesper': build_vesper, 'Belle': build_belle,
-                  'Kitty': kitty, 'Pixie': pixie, 'Ruby': ruby, 'Cleo': cleo, 'Nyx': nyx}
+                  'Kitty': kitty, 'Pixie': pixie, 'Ruby': ruby, 'Cleo': cleo, 'Nyx': nyx,
+                  'Penny': penny, 'Runa': runa, 'Clementine': clementine, 'Bijou': bijou, 'Dasha': dasha}
 BUILDERS = {**ORIGINAL_BUILDERS, 'Otto': build_otto, 'Finn': build_finn, 'Lumi': build_lumi,
             'Alba': build_alba, 'Noel': build_noel, 'Yelena': build_yelena, **STAFF_BUILDERS, **GUEST_BUILDERS}
 

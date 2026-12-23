@@ -239,7 +239,8 @@ namespace StarlightCabaret
         /// (2.34.41) An outfit's model read while the hall loads, not in the wearer's first frame there.
         internal void Preload(int preset)
         {
-            int index = preset - 1; if (index < 0 || index >= cache.Length) return;
+            if (!ChristmasWardrobe.Exists(preset)) return;
+            int index = preset - 1;
             cache[index] ??= Load(ChristmasWardrobe.Options[index].Model);
         }
         internal float Hip(int preset) => preset > 0 && preset <= cache.Length ? cache[preset - 1]?.Hip ?? HourGear.Bare : HourGear.Bare;

@@ -66,7 +66,14 @@ SOCIAL = [
     ("Cleo", "Cleo", "Clean girl"),
     ("Nyx", "Nyx", "Neon e-girl"),
 ]
-COLLECTIONS = {"social": SOCIAL, "ladies": LADIES, "guests": GUESTS, "original": ORIGINALS, "winter": WINTER, "christmas-eve": CHRISTMAS_EVE}
+NEW_YEAR = [
+    ("Penny", "Penny", "Letter carrier"),
+    ("Runa", "Runa", "Aurora fox"),
+    ("Clementine", "Clementine", "Mandarin"),
+    ("Bijou", "Bijou", "Tree bauble"),
+    ("Dasha", "Dasha", "Nesting doll"),
+]
+COLLECTIONS = {"new-year": NEW_YEAR, "social": SOCIAL, "ladies": LADIES, "guests": GUESTS, "original": ORIGINALS, "winter": WINTER, "christmas-eve": CHRISTMAS_EVE}
 for key, role in (("dj","DJ"), ("operators","Operator"), ("hosts","Host")):
     COLLECTIONS[key] = [spec for spec in STAFF if spec[2] == role]
 
@@ -285,11 +292,14 @@ def render_portraits(settings, parts):
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
     scene.view_settings.view_transform = "AgX"
-    cast = ORIGINALS + WINTER + CHRISTMAS_EVE + STAFF + GUESTS + LADIES + SOCIAL
+    cast = ORIGINALS + WINTER + CHRISTMAS_EVE + STAFF + GUESTS + LADIES + SOCIAL + [None] + NEW_YEAR  # None: an unused ID
     pixels = []
     with tempfile.TemporaryDirectory() as tmp:
         scene.render.filepath = str(Path(tmp) / "portrait.png")
         for spec in cast:
+            if spec is None:
+                pixels.append(np.zeros((128, 128, 3), np.uint8))
+                continue
             root = add_character(spec, settings.wardrobe, parts, 0, 8, settings.atlas)
             bpy.context.view_layer.update()
             # Keep the eyes and upper chest in every tile, and give wide antlers and tall hats room.
@@ -385,7 +395,7 @@ def render(settings):
     scene.render.image_settings.file_format='PNG'
     scene.render.image_settings.color_mode='RGB'
     scene.view_settings.view_transform="AgX"
-    prefix = {"social": "Social", "ladies": "Ladies", "guests": "Guests", "original": "", "winter": "Winter", "christmas-eve": "ChristmasEve", "dj": "DJ", "operators": "Operators", "hosts": "Hosts"}[settings.collection]
+    prefix = {"new-year": "NewYear", "social": "Social", "ladies": "Ladies", "guests": "Guests", "original": "", "winter": "Winter", "christmas-eve": "ChristmasEve", "dj": "DJ", "operators": "Operators", "hosts": "Hosts"}[settings.collection]
     output=settings.output or settings.wardrobe / (prefix + ("Reverse.png" if settings.reverse else "Lineup.png"))
     scene.render.filepath=str(output.resolve())
     bpy.ops.render.render(write_still=True)
