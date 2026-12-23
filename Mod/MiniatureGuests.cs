@@ -44,6 +44,14 @@ namespace StarlightCabaret
             Material paint;
 
             internal int Count => shown.Count;
+            // The same little robots elsewhere (WinterGlassLife.cs): whom to show, where, and how large.
+            internal Func<Vector3, bool> Here;
+            internal Func<int, bool> Who;
+            internal Func<Vector3, Vector3> Where;
+            internal float Size = Tall;
+            internal Color Shade = Color.white;
+            internal void Hide() { if (draw && !draw.forceRenderingOff) draw.forceRenderingOff = true; }
+            internal void Release() { if (mesh) Destroy(mesh); if (paint) { Destroy(paint.mainTexture); Destroy(paint); } }
 
             internal MiniatureGuests(Places places, Transform model, Vector3 pivot)
             {
@@ -157,7 +165,7 @@ namespace StarlightCabaret
                 paint = new Material(room.tideWheels[0].GetComponent<MeshRenderer>().sharedMaterial) { name = "Little robots", mainTexture = picture };
                 if (paint.HasProperty("_Color")) paint.SetColor("_Color", Color.black);
                 if (paint.HasProperty("_EmissionMap")) paint.SetTexture("_EmissionMap", picture);
-                if (paint.HasProperty("_EmissionColor")) paint.SetColor("_EmissionColor", Color.white * 1.25f);
+                if (paint.HasProperty("_EmissionColor")) paint.SetColor("_EmissionColor", Shade * 1.25f);
                 room.owned.Add(paint);
             }
 
@@ -174,7 +182,7 @@ namespace StarlightCabaret
                 r.lightProbeUsage = LightProbeUsage.Off;
                 r.reflectionProbeUsage = ReflectionProbeUsage.Off;
                 r.forceRenderingOff = true;
-                room.below.Add(r);
+                if (Where == null) room.below.Add(r);
                 return r;
             }
 
@@ -185,7 +193,7 @@ namespace StarlightCabaret
                 mesh = new Mesh { name = "Little robots", indexFormat = IndexFormat.UInt32 };
                 mesh.MarkDynamic();
                 draw = Piece("Guests in miniature", mesh);
-                Rooms();
+                if (Where == null) Rooms();
             }
 
             // The study, the archive and the tunnel are not in the model: three outlines in brass, for whoever is there.
@@ -300,14 +308,15 @@ namespace StarlightCabaret
                 if (f.Secret) f.Shown = 0;
                 else f.Shown = Mathf.MoveTowards(f.Shown, inside ? 1 : 0, dt * 2.2f);
                 if (!inside && f.Shown <= 0) { f.Placed = false; return; }
-                var q = room.doorFrame.InverseTransformPoint(feet) - room.lipAt;
+                var q = Where != null ? Where(feet) : room.doorFrame.InverseTransformPoint(feet) - room.lipAt;
                 if (!inside) q = f.Real; // it fades where it went out
                 float step = f.Placed ? (q - f.Real).magnitude : 0;
                 if (step > 3) step = 0;
                 f.Pace = Mathf.Lerp(f.Pace, dt > 0 ? step / dt : 0, 1 - Mathf.Exp(-9 * dt));
                 f.Phase += Mathf.Min(f.Pace, 6) * dt * 3.4f;
                 f.Real = q;
-                f.At = Fit(q) - pivot;
+                f.At = Where != null ? q : Fit(q) - pivot;
+                if (Where != null) f.Pace = Mathf.Min(f.Pace * (Size < .5f ? GlassScale : 1), 6);
                 f.Turn = Quaternion.Inverse(room.doorFrame.rotation) * turn;
                 f.Up = f.Turn * Vector3.up;
                 if (!f.Placed) { f.Placed = true; f.Push = default; }
@@ -317,7 +326,7 @@ namespace StarlightCabaret
             internal void Draw()
             {
                 if (draw == null) Make();
-                rooms.forceRenderingOff = false;
+                if (rooms) rooms.forceRenderingOff = false;
                 float dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
                 foreach (var pair in known) pair.Value.Here = false;
                 var guests = NativeCabaretClient.Guests;
@@ -326,11 +335,11 @@ namespace StarlightCabaret
                     {
                         var guest = pair.Value;
                         if (!guest || !guest.Valid || !guest.gameObject.activeInHierarchy) continue;
-                        Stand(pair.Key, guest, guest.InsideNow && !LibraryGravity.Workshop(room.doorFrame.InverseTransformPoint(guest.transform.position) - room.lipAt), guest.transform.position, guest.transform.rotation, dt);
+                        Stand(pair.Key, guest, Who != null ? Who(pair.Key) : Here != null ? Here(guest.transform.position) : guest.InsideNow && !BehindGlass(guest.transform.position) && !LibraryGravity.Workshop(room.doorFrame.InverseTransformPoint(guest.transform.position) - room.lipAt), guest.transform.position, guest.transform.rotation, dt);
                     }
                 var pc = PlayerController.instance;
                 var camera = Camera.main;
-                if (pc && pc.rb && camera && NativeCabaretClient.Active)
+                if (Where == null && pc && pc.rb && camera && NativeCabaretClient.Active)
                 {
                     var axes = LibraryGravity.Frame(pc.rb.position);
                     var ahead = Vector3.ProjectOnPlane(camera.transform.forward, axes * Vector3.up);
@@ -351,7 +360,7 @@ namespace StarlightCabaret
                 draw.forceRenderingOff = shown.Count == 0;
                 if (shown.Count == 0) return;
                 Room(shown.Count);
-                MakeRoom(dt);
+                if (Where == null) MakeRoom(dt);
                 if (before != shown.Count || repaint || order != Order()) { order = Order(); repaint = false; Repaint(); }
                 for (int i = 0; i < shown.Count; i++) Pose(shown[i], i * form.Length);
                 for (int i = shown.Count * form.Length; i < points.Length; i++) points[i] = default;
@@ -409,7 +418,7 @@ namespace StarlightCabaret
 
             void Pose(Figure f, int first)
             {
-                float grown = Mathf.SmoothStep(0, 1, f.Shown) * Tall, go = Mathf.Clamp01(f.Pace / 2.2f);
+                float grown = Mathf.SmoothStep(0, 1, f.Shown) * Size, go = Mathf.Clamp01(f.Pace / 2.2f);
                 float swing = Mathf.Sin(f.Phase) * .75f * go, idle = Mathf.Sin(Time.time * 1.7f + f.Actor) * (1 - go);
                 Vector3 x = f.Turn * Vector3.right * grown, y = f.Up * (grown * (f.Low ? .68f : 1)), z = f.Turn * Vector3.forward * grown;
                 Vector3 at = f.At + f.Push + y * (.03f * go * Mathf.Abs(Mathf.Cos(f.Phase)) + .008f * idle);

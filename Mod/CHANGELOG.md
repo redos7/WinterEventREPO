@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.54
+
+- Small improvements to the estate.
+- The mod and the server go on working with an older one of the other.
+- Небольшие улучшения поместья.
+- Мод и сервер по-прежнему работают и с прежней версией друг друга.
+
 ## 2.34.53
 
 - The market cat moves more smoothly. Its tail unrolls gently when it gets up and curves up from its back without a kink, and it tucks its paws in before it curls up to nap.

@@ -11,7 +11,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.53")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.54")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -429,6 +429,15 @@ namespace StarlightCabaret
             bool pressed=input && Pad.KeyDown(use.Value) && Time.unscaledTime>=nextAction;
             if(pressed)nextAction=Time.unscaledTime+.35f;
             if(Places.RideSky(pc,input,pressed,use.Value,Travel,out var flightHint)){hint=flightHint;return;}
+            // Behind the glass nothing of the hall is within reach; only the room it stands in goes on.
+            if(Places.TownBounds(pos))
+            {
+                hint="";
+                line.Tick(PlayMusicNote);
+                estate.Tick(Places.GlobeAt,Festival);
+                Places.UseTown(pressed,use.Value,out hint);
+                return;
+            }
             if(!Places.InArchiveBounds(pos) &&
                (pos.y < Places.RecoveryHeight(pos) || pos.y > 11f || !hall.WalkBounds.Contains(new Vector2(pos.x,pos.z))))
             {

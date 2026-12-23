@@ -100,7 +100,7 @@ fn well_origin(door: Vector) -> Vector {
 impl Player {
     fn walk_frame(&self, door: Option<Vector>, at: Vector) -> WalkFrame {
         match door {
-            Some(door) if self.in_doorway() => WalkFrame::library(at, well_origin(door)),
+            Some(door) if self.in_doorway() && !behind_glass(door, at) => WalkFrame::library(at, well_origin(door)),
             _ => WalkFrame::upright(at),
         }
     }

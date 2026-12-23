@@ -964,6 +964,7 @@ pub struct Room {
     moon: MoonThreads,
     hour: HourWheel,
     finery_bell: u64,
+    glass: WinterGlass,
     owl: GladeOwl,
     star_door: Option<RigidBodyHandle>,
     station_door: Option<RigidBodyHandle>,
@@ -1117,6 +1118,7 @@ impl Room {
             moon: MoonThreads::default(),
             hour: HourWheel::default(),
             finery_bell: 0,
+            glass: WinterGlass { centre: install_glass(&mut physics, &map)?, ..Default::default() },
             owl: GladeOwl::default(),
             map,
             physics,
@@ -1515,6 +1517,15 @@ impl Room {
             }
             if key == FINERY_KEY {
                 return self.finery_ask(actor, value.as_i64().unwrap_or(-1));
+            }
+            if key == GLASS_ENTER {
+                return self.glass_enter(actor);
+            }
+            if key == GLASS_RIDE {
+                return self.glass_ride(actor, value.as_i64() == Some(1));
+            }
+            if key == GLASS_TURN {
+                return self.glass_turn(actor);
             }
             if let Some(k) = key.strip_prefix("StarlightCabaret.skyRide.") {
                 self.sky_intent(actor, k, expected, value)?;
@@ -2093,6 +2104,12 @@ impl Room {
                     .set_next_kinematic_translation(pos + Vector::from_array(self.map.origin));
                 continue;
             }
+            if let Some(seat) = self.activities.glass_riders.get(actor) {
+                p.motor = Default::default();
+                let at = glass_seat(self.tick, *seat);
+                self.physics.bodies[p.body].set_next_kinematic_translation(self.map.point(GLASS_AT) + at);
+                continue;
+            }
             if p.seat.is_some() {
                 p.motor=Default::default();
                 self.physics.bodies[p.body].set_linvel(Vector::ZERO, true);
@@ -2413,6 +2430,7 @@ impl Room {
         self.moon_tick();
         self.hour_tick();
         self.finery_tick();
+        self.glass_tick();
         self.owl_tick();
         self.props_hold();
         #[cfg(test)]
@@ -2622,6 +2640,7 @@ impl Room {
                         self.physics.bodies[p.body].set_translation(kept, true);
                     }
                     if let Some(door) = self.library_door
+                        && !p.behind_glass(library_door, self.physics.bodies[p.body].translation())
                         && p.walk_doorway(&mut self.physics, door, before)
                     {
                         self.revision += 1;
@@ -2646,7 +2665,8 @@ impl Room {
             let origin = self.map.origin;
             let wing = p.wing.and_then(|room| self.map.quest.as_ref().map(|q| (q, room)));
             let mut library = self.library_door.filter(|_| p.in_doorway());
-            let recovery_y = library.map_or(origin[1] - 15., |door| door.y + LIBRARY_RECOVERY_Y);
+            let town = p.behind_glass(library, pos);
+            let recovery_y = if town { self.map.origin[1] + GLASS_AT[1] - 12. } else { library.map_or(origin[1] - 15., |door| door.y + LIBRARY_RECOVERY_Y) };
             if !pos.is_finite() || pos.y < recovery_y {
                 if library.take().is_some() {
                     p.set_doorway(&mut self.physics, false);
@@ -2663,7 +2683,11 @@ impl Room {
                 p.footing = None;
             }
             // The deep galleries extend beyond the estate fence.
-            if let Some(door) = library {
+            if town && library.is_some() {
+                let centre = self.map.point(GLASS_AT);
+                pos.x = pos.x.clamp(centre.x - GLASS_REACH, centre.x + GLASS_REACH);
+                pos.z = pos.z.clamp(centre.z - GLASS_REACH, centre.z + GLASS_REACH);
+            } else if let Some(door) = library {
                 let centre = well_origin(door);
                 let local = pos - centre;
                 let south = if (-46. ..=-36.).contains(&local.y) && local.x.abs() < 1.45 { 19.5 } else { ABYSS_LIMIT };
@@ -2810,6 +2834,7 @@ impl Room {
         self.moon_put(&mut state);
         self.hour_put(&mut state);
         self.finery_put(&mut state);
+        self.glass_put(&mut state);
         state["players"] = Value::Array(players);
         if let Some(archive) = self.photos.snapshot() {
             state["photo_archive"] = archive;
@@ -2838,7 +2863,8 @@ mod terrain_regression {
             .physics
             .colliders
             .iter()
-            .filter(|(_, c)| c.shape().as_trimesh().is_some())
+            // The estate's own: the snow behind the glass (winter_glass.rs) is in the other space.
+            .filter(|(_, c)| c.shape().as_trimesh().is_some() && c.collision_groups() == door_groups(false))
             .collect();
         assert!(surfaces.len() >= 3);
         assert_eq!(surfaces.len(), map.meshes.len());
@@ -3800,6 +3826,7 @@ include!("moon_threads.rs");
 include!("hour_wheel.rs");
 include!("hour_wheel_tests.rs");
 include!("finery.rs");
+include!("winter_glass.rs");
 include!("glade_owl.rs");
 include!("hall_lights.rs");
 include!("host_hall.rs");

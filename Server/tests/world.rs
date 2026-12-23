@@ -150,7 +150,7 @@ fn protocol_and_privileged_payload_validation() {
     // A privileged extra field is refused, and refused under the caller's id:
     // an anonymous id-0 reply makes the transport drop every room.
     let line = br#"{"v":1,"id":8,"command":{"op":"join","room":"x","actor":1,"name":"x","master":true}}"#;
-    let reply: serde_json::Value = serde_json::from_slice(&e.reply(line, 65536)).unwrap();
+    let reply: serde_json::Value = serde_json::from_slice(&e.reply(line, 524288)).unwrap();
     assert_eq!(reply, serde_json::json!({"v":1,"id":8,"ok":false,"error":"invalid_request"}));
     assert!(e.rooms.is_empty());
 }

@@ -1222,7 +1222,7 @@ mod throw_regression {
         let mut e = crate::engine::Engine::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
         let mut call = |command: Value| -> Value {
             let line = serde_json::to_vec(&json!({"v":1,"id":7,"command":command})).unwrap();
-            serde_json::from_slice(&e.reply(&line, 65536)).unwrap()
+            serde_json::from_slice(&e.reply(&line, 524288)).unwrap()
         };
         call(json!({"op":"create","room":"r"}));
         call(json!({"op":"open","room":"r","open":true}));

@@ -102,7 +102,7 @@ namespace StarlightCabaret
             SnowBurst.Struck += Struck;
         }
         System.Collections.IEnumerator BuildSteps() { yield return Build(); Built++; }
-        void OnDestroy() { UnbindDoor(); UnbindFlight(); SnowBurst.Struck -= Struck; if (instance == this) instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (readingPanel) Destroy(readingPanel); }
+        void OnDestroy() { UnbindDoor(); town?.Dispose(); town = null; UnbindFlight(); SnowBurst.Struck -= Struck; if (instance == this) instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (readingPanel) Destroy(readingPanel); }
 
         Material Paint(string name) => palette.TryGetValue(name, out var m) ? m : palette.TryGetValue("Oak", out m) ? m : null;
         static Vector3 V(JToken t) => new Vector3((float)t[0], (float)t[1], (float)t[2]);
@@ -774,6 +774,8 @@ namespace StarlightCabaret
             libraryAcoustics?.Tick(inLibrary, StagePA.Ears());
             if (workshop != null) { if (inLibrary) { workshop.Tick(); hourAwake = true; } else if (hourAwake) { workshop.Leave(); hourAwake = false; } }
             UpdateClockwork();
+            if (town == null && transform) town = new Town(this);
+            town.Tick();
             if (estate != null && estate.Visible) gladeOwl?.Fly(WinterNight.Clock, eye);
             Note looked = null;
             foreach (var site in sites)

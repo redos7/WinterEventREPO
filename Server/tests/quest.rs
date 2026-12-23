@@ -1142,7 +1142,7 @@ fn quest_is_described_once_and_decodes_from_the_wire() {
     let mut e = Engine::new(map());
     let mut call = |command: Value| -> Value {
         let line = serde_json::to_vec(&json!({"v":1,"id":3,"command":command})).unwrap();
-        serde_json::from_slice(&e.reply(&line, 65536)).unwrap()
+        serde_json::from_slice(&e.reply(&line, 524288)).unwrap()
     };
     call(json!({"op":"create","room":"r"}));
     let opened = call(json!({"op":"open","room":"r","open":true}));
@@ -2077,7 +2077,7 @@ fn the_level_is_set_and_shown_over_the_wire() {
     let mut e = Engine::new(map());
     let mut call = |command: Value| -> Value {
         let line = serde_json::to_vec(&json!({"v":1,"id":3,"command":command})).unwrap();
-        serde_json::from_slice(&e.reply(&line, 65536)).unwrap()
+        serde_json::from_slice(&e.reply(&line, 524288)).unwrap()
     };
     call(json!({"op":"create","room":"r"}));
     let opened = call(json!({"op":"open","room":"r","open":true}));

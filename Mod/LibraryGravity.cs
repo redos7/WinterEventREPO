@@ -37,6 +37,7 @@ namespace StarlightCabaret
         // axis keeps local -Z tangent to the path, even at the vertical.
         internal static Quaternion Frame(Vector3 world)
         {
+            if(Places.BehindGlass(world))return Quaternion.identity;
             var q=world-Well;
             if(Wheel(q) && q.z>=34)
             {
