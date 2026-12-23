@@ -91,7 +91,7 @@ namespace StarlightCabaret
         internal float Confidence { get; private set; }
         /// 0..1: how much is on bars of three, and on beat k of the clock being the bar's first (HallBeat settles it with more).
         internal float Three { get; private set; }
-        internal readonly float[] OneAt = new float[4];
+        internal readonly float[] OneAt = new float[4]; float threes;
         /// The confidence over the last second: music's stays up, a voice's comes and goes with its syllables.
         internal float Steady { get; private set; }
         internal float NoBeat => none * rescale;
@@ -106,7 +106,7 @@ namespace StarlightCabaret
             fastDb = slowDb = peakDb = -90; heard = -100; Energy = Drive = 0;
         }
 
-        void NewClock() { Epoch++; age = 0; onSum = onN = 0; }
+        void NewClock() { Epoch++; age = 0; onSum = onN = 0; threes = .3f; }
 
         // Heard or not, as odds: how much likelier a rise this strong is when something was struck than when nothing was.
         static float Odds(float rise, ref float peak, ref float mean)
@@ -247,6 +247,8 @@ namespace StarlightCabaret
                 float one = x * x + y * y, two = beat / 2 >= Four0 / 4f ? .5f * (x2 * x2 + y2 * y2) : 0; if (one > top) { top = one; best = l; half = false; } if (two > top) { top = two; best = l; half = true; }
             }
             if (best < 0) return;
+            // A waltz's beats go two at a time as well as any: held in threes and still finding its strokes, it is not given up for half.
+            if (!half && phased && threes > .3f && OnBeat > 2.2f && Math.Abs(s.Length[best] / (float)s.Beats[best] / (2 * period) - 1) < .045f && bx[best] * bx[best] + by[best] * by[best] > .3f * sums[best] * sums[best]) half = true;
             double c = 0, z = 0, w = 0, len = 0; { float beat = s.Length[best] / (float)s.Beats[best]; for (int l = 0; l < Lines; l++) { float each = s.Length[l] / (float)s.Beats[l]; if (sums[l] < 1e-4f || Math.Abs(each / beat - 1) > .035f) continue; c += half ? bx[l] : ax[l]; z += half ? by[l] : ay[l]; w += sums[l]; len += each * sums[l]; } }
             double each1 = len / w / (half ? 2 : 1); Confidence = (float)Math.Sqrt(c * c + z * z);
             if (Confidence < .3f) return;
@@ -275,6 +277,7 @@ namespace StarlightCabaret
                 if (s.Beats[l] == 3) { Three += sums[l]; continue; }
                 int at = s.Start[l], m = s.Length[l]; for (int i = 0, r = turned[l] == 0 ? 0 : m - turned[l]; i < m; i++) { float v = p[at + r] * rescale; if (++r == m) r = 0; if (v < 1e-6f) continue; long one = (long)Math.Round(nowB - i / (double)each); OneAt[(int)((one % 4 + 4) % 4)] += v; }
             }
+            if (all > .05f) threes += (Three / all - threes) * .02f;
             if (all > 0) { Three /= all; for (int k = 0; k < 4; k++) OneAt[k] /= all; }
         }
         // Windows from a drum's stroke to where its rise is read (measured, ci/tempo).
