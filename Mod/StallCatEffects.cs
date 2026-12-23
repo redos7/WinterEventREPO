@@ -79,6 +79,29 @@ namespace StarlightCabaret
         internal void Emit(StallCatRig rig, StallCatCues cues)
         {
             tracks?.Step(rig,cues);
+            if (powder && cues.Shaken)
+                for (int k=0;k<14;k++)
+                {
+                    var spoke=Quaternion.Euler(0,k*137.5f,0)*rig.Root.forward;
+                    float u=(k*.618034f)%1;
+                    powder.Emit(new ParticleSystem.EmitParams {
+                        position=rig.Root.position+Vector3.up*(.17f+.06f*u)+spoke*.07f, velocity=spoke*(.42f+.34f*u)+Vector3.up*(.16f+.3f*u),
+                        startSize=.05f+.032f*u, startLifetime=.42f+.2f*u, rotation=k*77
+                    },1);
+                }
+            if (powder && cues.Thrown)
+                for (int i=0;i<2;i++)
+                {
+                    if ((cues.SnowPaws & (1<<i))==0) continue;
+                    for (int k=0;k<5;k++)
+                    {
+                        var fan=Quaternion.Euler(0,(k-2)*13,0)*-rig.Root.forward;
+                        powder.Emit(new ParticleSystem.EmitParams {
+                            position=rig.PawAt(i)+fan*.03f, velocity=fan*(.62f+.11f*k)+Vector3.up*(.3f+.09f*(k%3)),
+                            startSize=.052f+.01f*(k%2), startLifetime=.4f+.05f*k, rotation=k*61
+                        },1);
+                    }
+                }
             if (powder && cues.SnowPaws!=0)
             {
                 bool landing=cues.SnowLanding;

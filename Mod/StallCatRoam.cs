@@ -21,7 +21,8 @@ namespace StarlightCabaret
         Vector3 from, to, correction;
         double start;
         float pivot, duration, yaw, heading, side, yawError, lead, leadRest;
-        float bend, scent, entrySlope;
+        float bend, scent, entrySlope, beat;
+        Activity act;
         float blendDuration, angleOffset, spinOffset, redirect;
         Vector3 positionOffset, speedOffset;
         bool rolling, loaded;
@@ -52,11 +53,17 @@ namespace StarlightCabaret
         internal Pose Indoor(StallCatRoute route,double phase,float dt,bool sharedReturn=false)
         {
             var p=route.Sample(phase);
+            p.Arriving=p.Act==Activity.Greet && !p.OnCounter && !p.Jumping;
+            return Indoor(p,dt,sharedReturn);
+        }
+
+        internal Pose Indoor(Pose p,float dt,bool sharedReturn=false)
+        {
             if (!atCounter)
             {
                 // A client arriving after the Home path has no approach yaw.
                 // The room resumes Greet facing the jump, skipping its greeting.
-                if (sharedReturn && p.Act==Activity.Greet && !p.OnCounter && !p.Jumping)
+                if (sharedReturn && p.Arriving)
                 {
                     p.Yaw=p.ExitYaw;
                     p.Rest=p.Turn=p.LookAhead=0;
@@ -64,7 +71,7 @@ namespace StarlightCabaret
                 }
                 return p;
             }
-            if (p.Jumping || p.OnCounter || p.Act!=Activity.Greet)
+            if (!p.Arriving)
             {
                 atCounter=false;
                 gait.Reset();
@@ -79,7 +86,7 @@ namespace StarlightCabaret
             return p;
         }
 
-        void Read(JObject plan,StallCatRoute route,double house)
+        void Read(JObject plan,StallCatRoute route,double house,JObject stay)
         {
             Vector3 At(string key) => new Vector3((float)plan[key][0],.016f,(float)plan[key][1]);
             float rate=NativeCabaretClient.TickHz;
@@ -99,14 +106,20 @@ namespace StarlightCabaret
             from=At("from"); to=At("to");
             Actor=(int)plan["actor"]; Prop=(int)plan["prop"];
             Mode=System.Enum.Parse<Intent>((string)plan["mode"]);
+            // Rooms from before the habits only tell a sniff from a rest.
+            // Stay on all four paws for a quick look around.
+            act=Known((string)plan["act"],Mode==Intent.Sniff ? Activity.Sniff :
+                Mode==Intent.Rest && duration>=1.6f ? Activity.Greet : Activity.Look);
+            beat=(float?)plan["beat"]??.5f;
+            if (side==0) side=-1;
             // The room leaves the indoor route part-way through the sniff on
             // the apron. Continue that stop's clock, so the scoop already in
             // progress finishes once instead of snapping back and repeating.
             lead=0;
-            if (route!=null && Mode==Intent.Sniff && from==to)
+            if (route!=null && CanPlay && from==to)
             {
-                var stop=route.Sample(start-house);
-                if (stop.Act==Activity.Sniff && stop.Remaining>=0 && (stop.At-from).sqrMagnitude<.000001f)
+                var stop=stay!=null ? route.Sample(stay,start) : route.Sample(start-house);
+                if (stop.Act==act && stop.Remaining>=0 && (stop.At-from).sqrMagnitude<.000001f)
                     Continue(stop);
             }
         }
@@ -173,13 +186,13 @@ namespace StarlightCabaret
                 rest=Mathf.Lerp(leadRest,1,Ease(age/.3f))*Ease(remaining/.47f);
                 elapsed+=lead;
             }
+            // The crouch before a pounce runs up to the spring at zero.
+            if (act==Activity.Stalk) elapsed-=Mathf.Max(0,duration-Spring);
             return new Pose {
-                At=position, Yaw=angle, LookAhead=Mathf.DeltaAngle(angle,gaze), Mode=Mode, Side=side,
+                At=position, Yaw=angle, LookAhead=Mathf.DeltaAngle(angle,gaze), Mode=Mode, Side=side, Beat=beat,
                 TrailSniff=noseDown*noseDown,
                 Elapsed=elapsed, Remaining=remaining, Progress=u, PathAge=age,
-                Rest=rest,
-                // Stay on all four paws for a quick look around.
-                Act=Mode==Intent.Sniff ? Activity.Sniff : Mode==Intent.Rest && duration>=1.6f ? Activity.Greet : Activity.Look
+                Rest=rest, Act=act
             };
         }
 
@@ -252,7 +265,9 @@ namespace StarlightCabaret
             gait.Interpolate(prior?.Tick==tick-1 ? prior.Feet : a.Feet,
                 a.Feet,b.Feet,steps[(tick+2)%History].Feet,u);
             p.Gait=gait;
-            p.Stride=Mathf.Lerp(a.Pose.Stride,b.Pose.Stride,u);
+            // The count starts again as the cat sets off. Only its fraction
+            // matters, so take the short way round.
+            p.Stride=a.Pose.Stride+u*(Mathf.Repeat(b.Pose.Stride-a.Pose.Stride+.5f,1)-.5f);
             p.Walk=Mathf.Lerp(a.Pose.Walk,b.Pose.Walk,u);
             p.Run=Mathf.Lerp(a.Pose.Run,b.Pose.Run,u);
             p.Turn=Mathf.Lerp(a.Pose.Turn,b.Pose.Turn,u);
@@ -262,7 +277,9 @@ namespace StarlightCabaret
             if (tick>lastPresented || lastPresented-tick>=History) lastPresented=tick;
         }
 
-        internal bool Prepare(JObject plan,StallCatRoute route=null,double house=0)
+        const float Spring=1.35f;
+
+        internal bool Prepare(JObject plan,StallCatRoute route=null,double house=0,JObject stay=null)
         {
             if (plan==source) return false;
             source=plan;
@@ -279,12 +296,14 @@ namespace StarlightCabaret
             }
             if (loaded && changed)
             {
-                long prior=first-1;
+                // The frames before the change have already led the feet up
+                // to its first tick. Carry on from there.
+                long prior=first;
                 if (prior>through) AdvanceFeet(prior);
                 else through=prior>=0 && steps[prior%History]?.Tick==prior ? prior : -1;
             }
             firstTick=first;
-            Read(plan,route,house);
+            Read(plan,route,house,stay);
             if (changed) blendDuration=0;
             if (handover)
             {
@@ -304,10 +323,10 @@ namespace StarlightCabaret
         }
 
         internal Pose Sample(JObject plan, double clock, float dt, Pose previous, bool ready,
-                             StallCatRoute route=null, double house=0)
+                             StallCatRoute route=null, double house=0, JObject stay=null)
         {
             atCounter=false;
-            if (Prepare(plan,route,house))
+            if (Prepare(plan,route,house,stay))
             {
                 if (ready && (clock-dt>=start || previous.Gait==null))
                 {
@@ -380,6 +399,14 @@ namespace StarlightCabaret
             {
                 ref Foot f=ref feet[i];
                 var w=prior.feet[i]; var x=a.feet[i]; var y=b.feet[i]; var z=next.feet[i];
+                // Indoors the gait goes on from this frame, not from the
+                // tick before it. Finish a step from where it is shown.
+                if (x.Duration>0 && y.Swing>x.Swing)
+                {
+                    f.Swing=Mathf.Lerp(x.Swing,y.Swing,u);
+                    f.End=Vector3.Lerp(x.End,y.End,u);
+                    f.Angle=Mathf.LerpAngle(x.Angle,y.Angle,u);
+                }
                 f.Plant=new Vector3(Curve(w.Plant.x,x.Plant.x,y.Plant.x,z.Plant.x),last.y,
                                     Curve(w.Plant.z,x.Plant.z,y.Plant.z,z.Plant.z));
                 f.Offset=inverse*(f.Plant-last)/StallCatRig.Scale-Neutral(i);
@@ -433,13 +460,13 @@ namespace StarlightCabaret
             float run=Ease((speed-.63f)/.77f);
             // Pivot with short diagonal steps. A long stride lets the
             // trailing foot rotate into the path of the one stepping across.
-            float cadence=Mathf.Max(speed/Mathf.Lerp(.316f,.43f,run),Mathf.Abs(spin)/72);
+            float cadence=Mathf.Max(speed/Mathf.Lerp(.316f,.36f,run),Mathf.Abs(spin)/72);
             // A relaxed walk alternates longer, reaching steps with shorter
             // ones. Vary the interval and predicted print together, fading
             // the variation through pivots, sprints and stops.
             float stroll=(1-run)*Ease((speed-.22f)/.26f)*(1-Ease(Mathf.Abs(spin)/60));
             float rhythm=.056f*Mathf.Sin(phase*1.73f+.7f)+.029f*Mathf.Sin(phase*3.52f);
-            float frequency=Mathf.Clamp(cadence*(1+stroll*rhythm),1.24f,4.45f);
+            float frequency=Mathf.Clamp(cadence*(1+stroll*rhythm),1.24f,4.9f);
             float advance=dt*frequency*Ease(drive/.086f);
             bool pivot=Mathf.Abs(spin)*.00255f>speed;
             // Leave a pivot on the free diagonal. Waiting for the next beat
@@ -471,7 +498,7 @@ namespace StarlightCabaret
             p.Turn=Mathf.Clamp(spin/285,-1,1);
             p.Gait=this;
             p.Run=run;
-            float period=Mathf.Lerp(.427f,.531f,run)/frequency;
+            float period=Mathf.Lerp(.427f,.565f,run)/frequency;
             Quaternion inverse=Quaternion.Inverse(rotation);
             for(int i=0;i<4;i++)
             {
@@ -486,12 +513,13 @@ namespace StarlightCabaret
                 Vector3 motion=velocity+Vector3.Cross(Vector3.up,home-p.At)*(spin*Mathf.Deg2Rad);
                 Vector3 lag=home-f.Plant;
                 // Ease the last few millimetres into a repeatable resting
-                // stance before another guest can join the next walk.
-                float tolerance=p.Rest>0?.0005f:.008f;
+                // stance before another guest can join the next walk, and
+                // before the leap home.
+                float tolerance=p.Rest>0 || p.Arriving?.0005f:.008f;
                 bool settle=!moving && lag.sqrMagnitude>tolerance*tolerance && feet[i^1].Duration==0;
                 // A paw in front of the body has just landed. Only a trailing
                 // paw can need a recovery step when the path changes suddenly.
-                float limit=Mathf.Lerp(front?.109f:.123f,front?.12f:.174f,run);
+                float limit=Mathf.Lerp(front?.109f:.123f,front?.112f:.136f,run);
                 bool trailing=lag.sqrMagnitude>limit*limit && Vector3.Dot(lag,motion)>0;
                 float elapsed=dt;
                 if (f.Duration==0 && (settle || lift || trailing))
@@ -522,15 +550,18 @@ namespace StarlightCabaret
                     float until=(1-f.Swing)*f.Duration-elapsed;
                     f.Swing=Mathf.Min(1,f.Swing+Mathf.Min(.68f,elapsed/f.Duration));
                     Vector3 landing=moving ? Landing(neutral,until) : home;
-                    // A slow pivot can become a sprint before the next
-                    // footprint. Limit the forward reach using the predicted
-                    // shoulder position at touchdown.
-                    if (path!=null && moving && front && Vector3.Dot(landing-home,rotation*Vector3.forward)>0)
+                    // Where the shoulder or hip will be at touchdown. A leg
+                    // can only reach so far from there, whatever the plan
+                    // that aimed this step has turned into since.
+                    Vector3 socket=home;
+                    if (path!=null)
                     {
                         var contact=path.Evaluate(clock+Mathf.Max(until,0));
-                        var socket=contact.At+Quaternion.Euler(0,contact.Yaw,0)*neutral*scale;
-                        landing=Vector3.MoveTowards(socket,landing,.1f+.032f*run);
+                        socket=contact.At+Quaternion.Euler(0,contact.Yaw,0)*neutral*scale;
                     }
+                    else if (moving) socket+=motion*Mathf.Max(until,0);
+                    float stretch=(front ? .1f : .09f)+.012f*run;
+                    landing=Vector3.MoveTowards(socket,landing,stretch);
                     if (first)
                     {
                         f.End=landing;
@@ -540,14 +571,13 @@ namespace StarlightCabaret
                     {
                         // A new plan can arrive half way through a step. Bend
                         // the swing over time, then commit before touching down.
-                        var aim=Vector3.SmoothDamp(f.End,landing,ref f.LandingSpeed,.042f,1.05f,dt);
+                        var aim=Vector3.SmoothDamp(f.End,landing,ref f.LandingSpeed,.042f,1.9f,dt);
                         f.End=Vector3.Lerp(f.End,aim,Ease((1-f.Swing)/.39f));
                     }
                     // A stride aimed at a fast path can become unreachable
                     // when the next plan slows. Shorten it before touchdown.
-                    float radius=Mathf.Lerp(front?.135f:.105f,.17f,run)+Mathf.Max(0,until)*2.08f;
-                    var withinReach=Vector3.MoveTowards(home,f.End,radius);
-                    f.End=Vector3.Lerp(f.End,withinReach,Ease((.92f-f.Swing)/.3f));
+                    var withinReach=Vector3.MoveTowards(socket,f.End,stretch+.02f);
+                    f.End=Vector3.Lerp(f.End,withinReach,Ease((.97f-f.Swing)/.25f));
                     float u=f.Swing;
                     arc=4*u*(1-u);
                     arc*=arc;

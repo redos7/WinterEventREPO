@@ -59,7 +59,7 @@ namespace StarlightCabaret
             if (!RoomCat && d<36 && Mathf.Abs(at.y-Root.parent.position.y)<1.6f)
             {
                 var spot=Root.parent.InverseTransformPoint(at);
-                roam.Walker(spot);
+                roam.Walker(spot,Root.parent.InverseTransformDirection(velocity));
                 // Keep a companion through a pass. A spectator joining the
                 // room must not steal a step just by being listed last.
                 float score=d*(id==preferred ? .65f : 1);
@@ -178,7 +178,7 @@ namespace StarlightCabaret
             Attend(kind,at,t,sale ? 2.1f : steam ? 1.85f : 1.54f);
         }
 
-        bool Dozing(float t) => pose.Act==StallCatRoute.Activity.Blanket && pose.Elapsed<8.02f
+        bool Dozing(float t) => pose.Act==StallCatRoute.Activity.Blanket && pose.Remaining>1.98f
             && !paused && (t>=interestedUntil || reaction==Reaction.Stir) && candidate<0;
 
         Vector3? Attention(float t)
@@ -362,12 +362,14 @@ namespace StarlightCabaret
             if (!RoomCat)
                 pose=roam.Local(route,renderTime,dt,localGuest,guestFacing,guestPace,NativeCabaretClient.Active,paused,selected);
             else if (playback.Current?["roam"] is JObject plan)
-                pose=roam.Sample(plan,renderTime,dt,pose,ready,route,house);
+                pose=roam.Sample(plan,renderTime,dt,pose,ready,route,house,playback.Current["stay"] as JObject);
             else
             {
                 if (roam.Outside) roam.Reset(true);
-                pose=roam.Indoor(route,renderTime-house,dt,house!=0);
+                pose=playback.Current?["stay"] is JObject stay ? roam.Indoor(route.Sample(stay,renderTime),dt)
+                    : roam.Indoor(route,renderTime-house,dt,house!=0);
             }
+            if (RoomCat) pose.Mood=StallCatRoute.Temper.From(playback.Current?["temper"]);
             // Derive the rhythm from the beginning of this stop. It stays
             // fixed through pauses, late joins and different frame rates.
             pose.Rhythm=Mathf.Repeat((float)(System.Math.Round(renderTime-pose.Elapsed,1)%503)*.618034f,1);

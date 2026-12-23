@@ -51,7 +51,10 @@ namespace StarlightCabaret
             lastTick=0;
         }
 
-        static long? Start(JObject cat) => (long?)(cat["roam"] as JObject)?["start"];
+        // A stay that is cut short or extended keeps its start. `made` is
+        // the tick of the decision, which is when it takes effect.
+        static long? Start(JObject cat) => cat["roam"] is JObject path ? (long?)path["start"]
+            : (long?)(cat["stay"] as JObject)?["made"];
 
         internal double Sample(JObject snapshot, ulong received, double estimate, float hz, StallCatRoam feet=null,
                                StallCatRoute route=null)
@@ -76,6 +79,8 @@ namespace StarlightCabaret
                     if (path["span"]!=null)
                         end=Math.Max(end,(double)path["start"]+(double)path["turn"]+(double)path["span"]+(double)snapshot["delay"]);
                 }
+                else if (snapshot["stay"] is JObject stay)
+                    end=Math.Max(end,(double)stay["start"]+(double)stay["hold"]+(double)stay["travel"]+(double)snapshot["delay"]);
                 else end=Math.Max(end,received+hz);
                 limit=Math.Max(limit,Math.Min(end,received+1.5*hz));
             }
@@ -90,7 +95,7 @@ namespace StarlightCabaret
                 // A burst may replace a whole path before a frame presents it.
                 // The next stride still needs that segment's last footholds.
                 if (Current["roam"] is JObject path && Start(Current)!=Start(next))
-                    feet?.Prepare(path,route,((long?)Current["house"]??0)/(double)hz);
+                    feet?.Prepare(path,route,((long?)Current["house"]??0)/(double)hz,Current["stay"] as JObject);
                 Current=next;
             }
             return now;
@@ -125,12 +130,43 @@ namespace StarlightCabaret
     // Times are multiples of one room tick. The server samples the same stops for reach and pauses.
     internal sealed class StallCatRoute
     {
-        internal enum Activity { Blanket, Sniff, Greet, Wash, Look, Bell }
+        internal enum Activity { Blanket, Sniff, Greet, Wash, Look, Bell, Loaf, Stretch, Dig, Scratch, Shake, Flick, Swat, Stalk }
         sealed class Stop
         {
             internal Vector3 At;
             internal float Yaw, Hold, Travel;
             internal Activity Act;
+        }
+        // One visit to a stop, with the way in and the way out. The room
+        // chooses these as the cat goes along. Prev is negative on arriving
+        // from the snow on foot.
+        internal sealed class Stay
+        {
+            internal int Prev, At, Next;
+            internal Activity Act;
+            internal double Start;
+            internal float Hold, Travel, Side=-1, Beat=.5f;
+            internal double End => Start+Hold+Travel;
+        }
+        // The body language of a mood. All zero is an ordinary day.
+        internal struct Temper
+        {
+            internal float Weary, Fond, Lively, Wary;
+            internal static Temper From(JToken t)
+            {
+                return t==null ? default : Of((float)t[0]/100,(float)t[1]/100,(float)t[2]/100,(float)t[3]/100);
+            }
+            internal static Temper Of(float energy,float trust,float play,float fear)
+            {
+                return new Temper {
+                    Weary=Ease((.42f-energy)/.36f), Fond=Mathf.Clamp01(trust*1.5f),
+                    Lively=Mathf.Clamp01((play-.35f)*1.7f)*Mathf.Clamp01(energy*1.6f), Wary=Ease(fear/.8f)
+                };
+            }
+            internal static Temper Lerp(Temper a,Temper b,float t) => new Temper {
+                Weary=Mathf.Lerp(a.Weary,b.Weary,t), Fond=Mathf.Lerp(a.Fond,b.Fond,t),
+                Lively=Mathf.Lerp(a.Lively,b.Lively,t), Wary=Mathf.Lerp(a.Wary,b.Wary,t)
+            };
         }
         readonly Stop[] stops;
         internal readonly double Period;
@@ -160,10 +196,11 @@ namespace StarlightCabaret
             internal StallCatFootwork Steps;
             internal StallCatGait Gait;
             internal StallCatRoam.Intent Mode;
-            internal float Side, Progress, Run, PathAge;
+            internal float Side, Beat, Progress, Run, PathAge;
+            internal Temper Mood;
             internal int Falls;
             internal Activity Act;
-            internal bool Jumping, Inside, OnCounter, AtCounterCentre;
+            internal bool Jumping, Inside, OnCounter, AtCounterCentre, OnBlanket, Arriving;
         }
 
         static float Heading(Vector3 d) => Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
@@ -188,25 +225,92 @@ namespace StarlightCabaret
                 t -= stops[i].Hold + stops[i].Travel;
                 i++;
             }
-            var a = stops[i]; var b = stops[(i + 1) % stops.Length];
-            var prev = stops[(i + stops.Length - 1) % stops.Length];
+            var p=Sample(stops[(i + stops.Length - 1) % stops.Length],stops[i],stops[(i + 1) % stops.Length],
+                stops[i].Act,stops[i].Hold,stops[i].Travel,t);
+            p.Side=-1;
+            p.Beat=.5f;
+            return p;
+        }
+
+        JObject read;
+        Stay stay;
+        internal Pose Sample(JObject plan,double seconds)
+        {
+            if (plan!=read)
+            {
+                float hz=NativeCabaretClient.TickHz;
+                stay=new Stay {
+                    Prev=(int)plan["prev"], At=(int)plan["at"], Next=(int)plan["next"],
+                    Act=Known((string)plan["act"],Activity.Look),
+                    Start=(double)plan["start"]/hz, Hold=(float)plan["hold"]/hz, Travel=(float)plan["travel"]/hz,
+                    Side=(float)plan["side"], Beat=(float)plan["beat"]
+                };
+                read=plan;
+            }
+            return Sample(stay,seconds);
+        }
+
+        internal Pose Sample(Stay s,double seconds)
+        {
+            var p=Sample(s.Prev<0 ? null : stops[s.Prev],stops[s.At],stops[s.Next],s.Act,s.Hold,s.Travel,
+                Mathf.Max(0,(float)(seconds-s.Start)));
+            p.Side=s.Side;
+            p.Beat=s.Beat;
+            return p;
+        }
+
+        internal Stay At(double seconds)
+        {
+            double t=seconds%Period, start=seconds-t;
+            int i=0;
+            while (i<stops.Length-1 && t>=stops[i].Hold+stops[i].Travel)
+            {
+                t-=stops[i].Hold+stops[i].Travel;
+                start+=stops[i].Hold+stops[i].Travel;
+                i++;
+            }
+            return new Stay {
+                Prev=(i+stops.Length-1)%stops.Length, At=i, Next=(i+1)%stops.Length,
+                Act=stops[i].Act, Start=start, Hold=stops[i].Hold, Travel=stops[i].Travel
+            };
+        }
+
+        // Each leg has clearance both ways, along the same curve.
+        internal float Leg(int a,int b)
+        {
+            for (int i=0;i<stops.Length;i++)
+            {
+                var from=stops[i].At; var to=stops[(i+1)%stops.Length].At;
+                if (from==stops[a].At && to==stops[b].At || from==stops[b].At && to==stops[a].At) return stops[i].Travel;
+            }
+            throw new ArgumentException($"No leg from stop {a} to {b}");
+        }
+
+        // A newer room may name a habit that this version does not have.
+        internal static Activity Known(string name,Activity otherwise) =>
+            Enum.TryParse(name,out Activity act) ? act : otherwise;
+
+        static Pose Sample(Stop prev,Stop a,Stop b,Activity act,float hold,float travelTime,float t)
+        {
             var delta = b.At - a.At;
             bool leap = Mathf.Abs(delta.y) > .01f;
-            float heading = Heading(delta), left = a.Hold - t;
-            var p = new Pose { At = a.At, Act = a.Act, Elapsed = t, Remaining = left,
+            float heading = Heading(delta), left = hold - t;
+            var p = new Pose { At = a.At, Act = act, Elapsed = t, Remaining = left, OnBlanket = a.At.y == .384f,
                                Inside = a.At.z > 0, OnCounter = a.At.y == .75f, Yaw = heading, ExitYaw = heading };
             if (left >= 0)
             {
-                float arrival = Heading(a.At-prev.At);
-                float entry = Mathf.DeltaAngle(arrival,a.Yaw), exit = Mathf.DeltaAngle(a.Yaw,heading);
+                // On foot the cat has already turned towards the jump.
+                float arrival = prev==null ? heading : Heading(a.At-prev.At);
+                float facing = prev==null ? heading : a.Yaw;
+                float entry = Mathf.DeltaAngle(arrival,facing), exit = Mathf.DeltaAngle(facing,heading);
                 float Duration(float angle, float other) =>
-                    Mathf.Min(a.Hold*(Mathf.Abs(other)<1 ? .84f : .46f), .40f + Mathf.Abs(angle)*.00345f);
+                    Mathf.Min(hold*(Mathf.Abs(other)<1 ? .84f : .46f), .40f + Mathf.Abs(angle)*.00345f);
                 float enterTime = Duration(entry,exit), exitTime = Duration(exit,entry);
                 bool entering = t < enterTime;
                 float uTurn = entering ? t/enterTime : 1-left/exitTime;
                 float turn = entering ? entry : exit;
                 float fraction = Ease(uTurn);
-                p.Yaw = (entering ? arrival : a.Yaw) + turn*fraction;
+                p.Yaw = (entering ? arrival : facing) + turn*fraction;
                 // Look into the next turn before the paws start to pivot.
                 // Include the end of the entry turn on short stops.
                 float ahead=arrival+entry*Ease((t+.23f)/enterTime)+exit*Ease(1-(left-.23f)/exitTime);
@@ -226,14 +330,19 @@ namespace StarlightCabaret
                     p.Gather = Ease((.49f-left)/.34f)*Ease(left/.16f);
                     p.Push = Ease((.17f-left)/.17f);
                 }
-                if (prev.At.y != a.At.y)
+                if (prev==null)
+                {
+                    p.Arriving = true;
+                    p.Rest = 0;
+                }
+                else if (prev.At.y != a.At.y)
                 {
                     p.Land = 1-Ease(t/.18f);
                     p.Crouch = Ease(t/.091f)*(1-Ease((t-.091f)/.254f));
                 }
                 return p;
             }
-            float u = Mathf.Clamp01(-left / a.Travel);
+            float u = Mathf.Clamp01(-left / travelTime);
             if (leap)
             {
                 p.Jumping = true;
@@ -248,7 +357,7 @@ namespace StarlightCabaret
                 if (a.At.y == .75f && a.At.x == 0) p.At += CounterOffset(heading)*(1-along);
                 if (b.At.y == .75f && b.At.x == 0) p.At += CounterOffset(heading)*along;
                 // Constant gravity, with the peak shifted towards the higher surface.
-                p.At.y += .5f * 9.81f * a.Travel * a.Travel * u * (1 - u);
+                p.At.y += .5f * 9.81f * travelTime * travelTime * u * (1 - u);
                 p.Hop = Mathf.Sin(Mathf.PI * u);
                 p.Pitch = p.Hop * Mathf.Clamp(42 * (u - .5f) - 25 * delta.y, -28, 28);
             }
