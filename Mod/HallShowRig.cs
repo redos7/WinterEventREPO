@@ -413,7 +413,7 @@ namespace StarlightCabaret
                     // A wash up the glass and its rib: a band on the wall, brightest low.
                     // (inside the glass: its inner face is at 7.345)
                     float wx = side * (UpX + .06f);
-                    Quad(new Vector3(wx, .15f, z + .5f), new Vector3(wx, .15f, z - .5f), new Vector3(wx, 4.4f, z - 1f), new Vector3(wx, 4.4f, z + 1f), c, .75f * upL, false);
+                    Quad(new Vector3(wx, .15f, z + .5f), new Vector3(wx, .15f, z - .5f), new Vector3(wx, 4.4f, z - 1f), new Vector3(wx, 4.4f, z + 1f), c, Mathf.Min(1, .85f * upL), false);
                     Pool(new Vector3(side * (UpX - .25f), .01f, z), .45f, .45f, c, .25f * upL);
                 }
             }
