@@ -15,7 +15,7 @@ namespace StarlightCabaret
         internal void Attach(string model, string socket, GameObject root)
         {
             bool foot = socket == "Cosmetic Parent - Leg Left" || socket == "Cosmetic Parent - Leg Right";
-            // Positions are in the baked socket mesh, at the apron pocket, toe, basket and skate blade.
+            // Positions are in the baked socket mesh, at the apron pocket, toe, basket, hem and skate blade.
             switch (model)
             {
                 case "Bram" when socket == "Cosmetic Parent - Body Bottom":
@@ -29,6 +29,18 @@ namespace StarlightCabaret
                 case "Alba" when socket == "Cosmetic Parent - Body Top":
                     Add(root, Shape.Petal, new Vector3(0, .275f, -.46f), new Vector3(0, .4f, -1),
                         new Color32(220, 56, 70, 250), spacing: .68f, size: .054f, lifetime: .89f, gravity: .12f);
+                    break;
+                case "Runa" when foot:
+                    Add(root, Shape.Sugar, new Vector3(0, -.5f, -.05f), new Vector3(0, .7f, -1),
+                        new Color32(120, 255, 200, 220), spacing: .21f, size: .058f, lifetime: .62f, gravity: -.04f);
+                    break;
+                case "Clementine" when socket == "Cosmetic Parent - Body Bottom":
+                    Add(root, Shape.Petal, new Vector3(0, .02f, -.5f), new Vector3(0, .4f, -1),
+                        new Color32(255, 246, 226, 250), spacing: .62f, size: .05f, lifetime: .9f, gravity: .11f);
+                    break;
+                case "Bijou" when socket == "Cosmetic Parent - Body Bottom":
+                    Add(root, Shape.Sugar, new Vector3(0, -.24f, -.42f), new Vector3(0, .3f, -1),
+                        new Color32(255, 221, 140, 235), spacing: .3f, size: .055f, lifetime: .5f, gravity: .03f);
                     break;
                 case "Mochi" when foot:
                 case "Yelena" when foot:

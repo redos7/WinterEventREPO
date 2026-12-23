@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Five new costumes for everyone, in the third row of the Lady guests tab: Penny the penguin letter carrier, Runa the northern lights fox, Clementine the New Year mandarin, Bijou the glass tree bauble and Dasha the nesting doll.
+- Update both the mod and the Event Server. The new costumes need the new server.
+- Пять новых костюмов для всех, в третьем ряду вкладки «Гостьи»: пингвин-почтальон Penny, лисица северного сияния Runa, новогодний мандарин Clementine, стеклянный ёлочный шар Bijou и матрёшка Dasha.
+- Обновить нужно и мод, и сервер. Для новых костюмов нужен новый сервер.
+
 ## 2.34.54
 
 - Small improvements to the estate.

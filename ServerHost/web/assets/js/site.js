@@ -181,7 +181,7 @@
   }
 
   // ---------------------------------------------------------------- costumes
-  var SKINS_TOTAL = 43;   // costumes in the mod; the page shows the portraits it has art for
+  var SKINS_TOTAL = 48;   // costumes in the mod; the page shows the portraits it has art for
   function renderSkins() {
     var line = $('lineup');
     clear(line);

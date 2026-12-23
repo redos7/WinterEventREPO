@@ -46,7 +46,10 @@ def check(directory):
               'Marta': ['aprontie']*2, 'Vesper': ['mothwing']*2,
               'Belle': ['carousel']*4 + ['windup'],
               'Kitty': ['cattail'], 'Pixie': ['pickme'], 'Ruby': ['silkfan'],
-              'Cleo': ['bagcharm','hoop','hoop'], 'Nyx': ['pigtail']*2}
+              'Cleo': ['bagcharm','hoop','hoop'], 'Nyx': ['pigtail']*2,
+              'Penny': ['bagcharm','flipper','flipper'], 'Runa': ['bunnyear','bunnyear','cattail'],
+              'Clementine': ['bagcharm','plume'], 'Bijou': ['hoop']*3,
+              'Dasha': ['aprontie','aprontie','pickme']}
     for name, motions in guests.items():
         model = data[name]
         nodes = model['nodes']
@@ -73,7 +76,8 @@ def check(directory):
                 assert sorted(indices) == list(range(motions.count(kind))), (name,kind)
             assert len({n['extras']['cosmeticParent'] for n in nodes if n['extras'].get('illuminated')}) >= 2, name
     atlas = (directory / 'SkinPortraits.png').read_bytes()
-    assert struct.unpack_from('>II', atlas, 16) == (128 * len(data), 128), 'One square tile per costume'
+    # Tiles follow the saved IDs, and one ID is unused.
+    assert struct.unpack_from('>II', atlas, 16) == (128 * (len(data) + 1), 128), 'One square tile per ID'
     kaspar = data['Kaspar']
     plume = next(n for n in kaspar['nodes'] if n['extras'].get('motion') == 'plume')
     slots = [p['material'] for p in kaspar['meshes'][plume['mesh']]['primitives']]

@@ -274,7 +274,7 @@ namespace StarlightCabaret
                 int body = Mathf.Min(NativeGuestView.ColourAt(code, false), palette - 1), head = Mathf.Min(NativeGuestView.ColourAt(code, true), palette - 1);
                 int preset = (int?)row["costume"] ?? 0, hat = -1;
                 if (((int?)row["finery"] ?? 0) > 1) hat = palette + Gold;
-                else if (preset > 0 && preset <= 43) hat = palette + ChristmasWardrobe.Category(preset) switch { 2 => Teal, 3 => Blue, 4 => Gold, _ => preset % 3 == 0 ? Green : preset % 3 == 1 ? Red : White };
+                else if (ChristmasWardrobe.Exists(preset)) hat = palette + ChristmasWardrobe.Category(preset) switch { 2 => Teal, 3 => Blue, 4 => Gold, _ => preset % 3 == 0 ? Green : preset % 3 == 1 ? Red : White };
                 // How wide and how high, off the hat they wear.
                 if (guest)
                 {

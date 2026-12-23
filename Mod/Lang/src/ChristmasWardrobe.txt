@@ -96,3 +96,13 @@
 > Cabaret Diva
 = Ведущая · джаз
 > Host · jazz
+= Почтальон Санты
+> Santa's Letter Carrier
+= Лисица сияния
+> Northern Lights Fox
+= Новогодний мандарин
+> New Year Mandarin
+= Ёлочный шар
+> Tree Bauble
+= Матрёшка
+> Nesting Doll
