@@ -7,13 +7,21 @@ namespace StarlightCabaret
 {
     // Light for the lamps. The estate's bulbs are small unlit shapes that share a dozen
     // materials: from across the hall they are dots, and they can only brighten together.
-    // This gives every bulb its own soft glow that twinkles on its own, and makes the tree
-    // the centre of the hall: a body under its branches, light from inside, sparkle through
-    // the needles, a star that shines, and slow programmes that run up the string.
+    // This gives every bulb its own light, and makes the tree the centre of the hall: a body
+    // under its branches, light from inside, sparkle through the needles, a star that shines,
+    // and slow programmes that run up the string.
+    //
+    // A garland's bulb (2.35, owner: «выделяются очень слабо»; it was one pale soft spot) is a
+    // glass one can see: a pear of coloured glass under a brass cap, dark but still coloured
+    // when it is out; a hot filament in it when it is lit; and light around it, added to what
+    // is behind, that stays a few pixels wide across the estate. No two neighbours on a wire
+    // are of one colour. In the hall the strings play patterns, on the beat when there is
+    // music (HallMoves.GarlandAt); out of doors they only breathe.
     //
     // Bulbs are found in the venue's own meshes (anything painted "Tree lamp" or "Filament"),
     // so a new garland in the map glows without being listed here, and lamps on the train
-    // travel with it. Everything is one mesh of camera-facing sprites rebuilt each frame.
+    // travel with it. Everything is one mesh of camera-facing sprites rebuilt each frame, in
+    // two draw calls: what covers (glass, filaments, the soft glows) and what adds (halos).
     [DefaultExecutionOrder(15700)]
     internal sealed class FestiveLights : MonoBehaviour
     {
@@ -22,6 +30,8 @@ namespace StarlightCabaret
         {
             internal Light Post; internal float PostLevel;
             internal Transform Parent; internal Vector3 Local; internal Color Tint; internal float Size, Seed, Order; internal Kind Kind; internal byte Circuit;
+            // Which bulb along its wire, and what it hangs from (an index into `holders`).
+            internal int Place, Holder;
         }
         static readonly Dictionary<string, Color> Palette = new Dictionary<string, Color>
         {
@@ -29,12 +39,19 @@ namespace StarlightCabaret
             {"Tree lamp 0",Hex(0xffc17a)},{"Tree lamp 1",Hex(0xfff2c9)},{"Tree lamp 2",Hex(0xec9179)},{"Tree lamp 3",Hex(0xffdda0)},
             {"Tree lamp 4",Hex(0x98caba)},{"Tree lamp 5",Hex(0xffe2b0)},{"Tree lamp 6",Hex(0xe58884)},{"Tree lamp 7",Hex(0xfff0c4)},
         };
+        // The glass of the garlands: seven colours in the hall, and out of doors the quieter five of a winter's evening.
+        static readonly Color[] Glass = { Hex(0xffb02e), Hex(0xff4d5e), Hex(0x35d488), Hex(0x4f9dff), Hex(0xff7f1f), Hex(0xb871ff), Hex(0xffe2a6) };
+        static readonly Color[] WinterGlass = { Hex(0xffb84a), Hex(0xffe4b0), Hex(0x7fc4ff), Hex(0xff6d62), Hex(0x62cf9b) };
         static Color Hex(int rgb) => new Color((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, 1);
         const float Tall = 4.3f;          // the tree's height above its base
         const int DustCount = 300, MoteCount = 44;
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         Lamp[] lamps = Array.Empty<Lamp>();
         Mesh mesh; Vector3[] vertices; Color32[] colours; MeshRenderer glowRenderer;
+        // The lamps with a glass of their own (garlands, the tree): after the lamps' quads come their filaments, then their halos.
+        int[] glassOf = Array.Empty<int>(); int glasses;
+        // What the lamps hang from: its place and whether it is shown, asked once a frame.
+        Transform[] holders = Array.Empty<Transform>(); Matrix4x4[] held = Array.Empty<Matrix4x4>(); bool[] holds = Array.Empty<bool>();
         // The tree, measured from its own lamps: foot, height of the star, canopy radius at the foot.
         bool hasTree; Vector3 treeFoot, starAt; float treeRadius;
         readonly List<(Material paint, Color emission)> treePaints = new List<(Material, Color)>();
@@ -83,13 +100,14 @@ namespace StarlightCabaret
                     {
                         // A bulb is a few centimetres; bigger shapes in these paints are fixtures (a lamp housing, the tree's star).
                         if (onTree) tree.Add(found.Count);
-                        found.Add(new Lamp { Parent = filter.transform, Local = centre, Tint = tint, Size = onTree ? Mathf.Clamp(radius * 5.5f, .19f, .30f) : Mathf.Clamp(radius * 6f, .24f, .42f), Seed = found.Count * 1.618f, Kind = onTree ? Kind.Tree : Kind.String, Circuit = (byte)(Mathf.Abs(paint.name.GetHashCode()) % 4) });
+                        found.Add(new Lamp { Parent = filter.transform, Local = centre, Tint = tint, Size = onTree ? Mathf.Clamp(radius * 5.5f, .19f, .30f) : Mathf.Clamp(radius * 2.5f, .10f, .15f), Seed = found.Count * 1.618f, Kind = onTree ? Kind.Tree : Kind.String, Circuit = (byte)(Mathf.Abs(paint.name.GetHashCode()) % 4) });
                     }
                 }
             }
             // Order along each garland for travelling waves: position along its longer horizontal axis.
             for (int i = 0; i < found.Count; i++) { var l = found[i]; var p = transform.InverseTransformPoint(l.Parent.TransformPoint(l.Local)); l.Order = (p.x + p.z) * .35f; found[i] = l; }
             yield return null;
+            yield return Thread(found);
             if (tree.Count >= 20) yield return MeasureTree(found, tree);
             yield return null;
             Balance(found);
@@ -101,40 +119,88 @@ namespace StarlightCabaret
             if (lamps.Length == 0) yield break;
             yield return null;
 
-            // Keep the garlands soft and give the fir a smaller, brighter
-            // filament on the right half of the same sprite sheet.
-            var sprite = new Texture2D(128, 64, TextureFormat.RGBA32, true) { name = "Lamp glow", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear }; owned.Add(sprite);
-            var pixels = new Color32[128 * 64];
+            // Four pictures side by side: the soft glow, the fir's filament, a garland's glass (grey: the tint colours it) and what
+            // burns in it.
+            var sprite = new Texture2D(256, 64, TextureFormat.RGBA32, true) { name = "Lamp glow", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear }; owned.Add(sprite);
+            var pixels = new Color32[256 * 64];
             for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
             {
-                float d = Mathf.Sqrt((x - 31.5f) * (x - 31.5f) + (y - 31.5f) * (y - 31.5f)) / 31.5f;
+                float u = (x - 31.5f) / 31.5f, v = (y - 31.5f) / 31.5f, d = Mathf.Sqrt(u * u + v * v);
                 // A long soft skirt and a small hot centre; nothing at the edge of the quad.
                 float skirt = Mathf.Pow(Mathf.Clamp01(1 - d), 2.3f), core = Mathf.Exp(-(d / .17f) * (d / .17f));
-                pixels[y * 128 + x] = new Color(1, 1, 1, Mathf.Clamp01(.50f * skirt + .50f * core));
+                pixels[y * 256 + x] = new Color(1, 1, 1, Mathf.Clamp01(.50f * skirt + .50f * core));
                 float filament = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.135f, .07f, d));
-                pixels[y * 128 + x + 64] = new Color(1, 1, 1, Mathf.Clamp01(.26f * skirt + .38f * core + filament));
+                pixels[y * 256 + x + 64] = new Color(1, 1, 1, Mathf.Clamp01(.26f * skirt + .38f * core + filament));
+                // The pear: a ball low in the picture, its shoulders drawn in to the neck; the brass cap over it.
+                float ball = Mathf.Sqrt(u * u + (v + .24f) * (v + .24f)) - .60f, neck = Mathf.Abs(u) - Mathf.Lerp(.50f, .19f, Mathf.InverseLerp(.02f, .52f, v)); if (v < 0 || v > .54f) neck = 1;
+                float shell = Mathf.Min(ball, neck), cap = Mathf.Max(Mathf.Abs(u) - .23f, Mathf.Abs(v - .69f) - .19f);
+                float glass = Mathf.Clamp01(.5f - shell * 18), brass = Mathf.Clamp01(.5f - cap * 18);
+                float rim = Mathf.Clamp01(1 + shell * 5f), shine = Mathf.Exp(-((u + .24f) * (u + .24f) + (v + .02f) * (v + .02f)) / .012f);
+                float grey = Mathf.Lerp(.96f - .30f * rim + .3f * shine, .34f + .16f * (Mathf.Repeat(v * 9, 1) > .5f ? 1 : 0), brass);
+                pixels[y * 256 + x + 128] = new Color(Mathf.Clamp01(grey), Mathf.Clamp01(grey), Mathf.Clamp01(grey), Mathf.Max(glass, brass));
+                float fire = Mathf.Sqrt(u * u + (v + .24f) * (v + .24f)) / .52f;
+                pixels[y * 256 + x + 192] = new Color(1, 1, 1, Mathf.Clamp01(1.25f * Mathf.Exp(-fire * fire * 2.6f) - .09f));
             }
             sprite.SetPixels32(pixels); sprite.Apply(true, true);
             var shader = Shader.Find("Sprites/Default"); if (!shader || !shader.isSupported) shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
             if (!shader) { lamps = Array.Empty<Lamp>(); yield break; }
             yield return null;
             var glow = new Material(shader) { name = "Festive glow", mainTexture = sprite, renderQueue = 3100 }; owned.Add(glow);
+            var halo = HallShowRig.Additive(sprite, "Festive halo", 3095, out _); owned.Add(halo);
             var go = new GameObject("Festive glow"); go.transform.SetParent(transform, false);
             mesh = new Mesh { name = "Festive glow" }; mesh.MarkDynamic(); owned.Add(mesh);
-            int n = lamps.Length; vertices = new Vector3[n * 4]; colours = new Color32[n * 4];
-            var uv = new Vector2[n * 4]; var triangles = new int[n * 6];
+            glassOf = Enumerable.Range(0, lamps.Length).Where(i => lamps[i].Kind == Kind.String || lamps[i].Kind == Kind.Tree).ToArray(); glasses = glassOf.Length;
+            holders = lamps.Select(l => l.Parent).Distinct().ToArray(); held = new Matrix4x4[holders.Length]; holds = new bool[holders.Length];
+            { var index = new Dictionary<Transform, int>(); for (int i = 0; i < holders.Length; i++) index[holders[i]] = i; for (int i = 0; i < lamps.Length; i++) lamps[i].Holder = index[lamps[i].Parent]; }
+            int n = lamps.Length + 2 * glasses; vertices = new Vector3[n * 4]; colours = new Color32[n * 4];
+            var uv = new Vector2[n * 4]; var triangles = new int[(lamps.Length + glasses) * 6]; var halos = new int[glasses * 6];
             for (int i = 0; i < n; i++)
             {
-                float u = lamps[i].Kind == Kind.Tree ? .5f : 0;
-                uv[i * 4] = new Vector2(u, 0); uv[i * 4 + 1] = new Vector2(u+.5f, 0);
-                uv[i * 4 + 2] = new Vector2(u+.5f, 1); uv[i * 4 + 3] = new Vector2(u, 1);
-                triangles[i * 6] = i * 4; triangles[i * 6 + 1] = i * 4 + 2; triangles[i * 6 + 2] = i * 4 + 1; triangles[i * 6 + 3] = i * 4; triangles[i * 6 + 4] = i * 4 + 3; triangles[i * 6 + 5] = i * 4 + 2;
+                float u = i < lamps.Length ? lamps[i].Kind == Kind.Tree ? .25f : lamps[i].Kind == Kind.String ? .5f : 0 : i < lamps.Length + glasses ? .75f : 0;
+                uv[i * 4] = new Vector2(u, 0); uv[i * 4 + 1] = new Vector2(u + .25f, 0);
+                uv[i * 4 + 2] = new Vector2(u + .25f, 1); uv[i * 4 + 3] = new Vector2(u, 1);
+                var t = i < lamps.Length + glasses ? triangles : halos; int k = i < lamps.Length + glasses ? i : i - lamps.Length - glasses;
+                t[k * 6] = i * 4; t[k * 6 + 1] = i * 4 + 2; t[k * 6 + 2] = i * 4 + 1; t[k * 6 + 3] = i * 4; t[k * 6 + 4] = i * 4 + 3; t[k * 6 + 5] = i * 4 + 2;
             }
-            mesh.vertices = vertices; mesh.uv = uv; mesh.colors32 = colours; mesh.triangles = triangles; mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 2000);
+            mesh.vertices = vertices; mesh.uv = uv; mesh.colors32 = colours; mesh.subMeshCount = 2; mesh.SetTriangles(triangles, 0, false); mesh.SetTriangles(halos, 1, false); mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 2000);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            glowRenderer = go.AddComponent<MeshRenderer>(); glowRenderer.sharedMaterial = glow; glowRenderer.shadowCastingMode = ShadowCastingMode.Off; glowRenderer.receiveShadows = false;
+            glowRenderer = go.AddComponent<MeshRenderer>(); glowRenderer.sharedMaterials = new[] { glow, halo }; glowRenderer.shadowCastingMode = ShadowCastingMode.Off; glowRenderer.receiveShadows = false;
             glowRenderer.lightProbeUsage = LightProbeUsage.Off; glowRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
             Debug.Log("[Starlight Cabaret] Festive lights: " + lamps.Count(l => l.Kind == Kind.String) + " garland lamps, " + lamps.Count(l => l.Kind == Kind.Tree) + " tree lamps" + (hasTree ? ", tree " + Tall.ToString("F1") + " m at " + treeFoot : ", no tree"));
+        }
+
+        // Along each wire, bulb after bulb: the number of each (its Place, what a pattern counts by) and a glass unlike the ones
+        // that hang near it.
+        System.Collections.IEnumerator Thread(List<Lamp> found)
+        {
+            var strings = new List<int>(); for (int i = 0; i < found.Count; i++) if (found[i].Kind == Kind.String) strings.Add(i);
+            var at = new Vector3[found.Count]; foreach (int i in strings) at[i] = transform.InverseTransformPoint(found[i].Parent.TransformPoint(found[i].Local));
+            const float cell = 1.4f; var grid = new Dictionary<Vector3Int, List<int>>();
+            Vector3Int Key(Vector3 p) => new Vector3Int(Mathf.FloorToInt(p.x / cell), Mathf.FloorToInt(p.y / cell), Mathf.FloorToInt(p.z / cell));
+            foreach (int i in strings) { var k = Key(at[i]); if (!grid.TryGetValue(k, out var list)) grid[k] = list = new List<int>(); list.Add(i); }
+            var done = new HashSet<int>(); var hue = new Dictionary<int, int>(); int place = 0, work = 0; var weight = new float[8];
+            IEnumerable<int> Near(Vector3 p) { var k = Key(p); for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) if (grid.TryGetValue(k + new Vector3Int(x, y, z), out var list)) foreach (int j in list) yield return j; }
+            foreach (int start in strings)
+            {
+                if (done.Contains(start)) continue;
+                place += 3;
+                for (int i = start; i >= 0;)
+                {
+                    done.Add(i); var l = found[i]; l.Place = place; bool hall = HallLightScenes.InHall(at[i]); var glass = hall ? Glass : WinterGlass;
+                    // The colour least seen around it; between equals the next one round, so that a wire goes through them all.
+                    for (int c = 0; c < glass.Length; c++) weight[c] = .02f * ((c - place % glass.Length + glass.Length) % glass.Length);
+                    int next = -1; float best = 1.3f * 1.3f;
+                    foreach (int j in Near(at[i]))
+                    {
+                        if (j == i) continue; float d = (at[j] - at[i]).sqrMagnitude;
+                        if (hue.TryGetValue(j, out int h)) { if (h < glass.Length) weight[h] += 1 / (.05f + d); }
+                        if (!done.Contains(j) && d < best) { best = d; next = j; }
+                    }
+                    int pick = 0; for (int c = 1; c < glass.Length; c++) if (weight[c] < weight[pick]) pick = c;
+                    hue[i] = pick; l.Tint = glass[pick]; l.Circuit = (byte)(place & 3); found[i] = l; place++; i = next;
+                    if (++work % 60 == 0) yield return null;
+                }
+            }
         }
 
         // The rest of the estate. Every lantern and lamp gets a soft glow of its own colour, and the few
@@ -390,22 +456,32 @@ namespace StarlightCabaret
             Debug.Log("[Starlight Cabaret] Garland light: " + pools.Length + " lamps follow " + poolOf.Count(x => x >= 0) + " bulbs of the hall");
         }
         // Five programmes take turns on the strings, each fading into the next: a steady glow, lights running
-        // along the wire, the four colour circuits in turn, a sparkle, and a slow tide through the hall.
-        static float Strand(float t, float order, float seed, int circuit)
+        // along the wire, the four circuits in turn, a sparkle, and a slow tide. In the hall they are the
+        // patterns the music plays (HallMoves), at a walking pace; out of doors a quiet breath of the same.
+        static float Strand(float t, int place, float order, float seed, bool hall)
         {
             float turn = t / StrandEach; int now = Mathf.FloorToInt(turn) % 5; float within = turn - Mathf.Floor(turn);
             float mix = Mathf.SmoothStep(0, 1, Mathf.Clamp01((within - .86f) / .14f));
-            return Mathf.Lerp(OneStrand(now, t, order, seed, circuit), OneStrand((now + 1) % 5, t, order, seed, circuit), mix);
+            float a = OneStrand(now, t, place, order, seed, hall);
+            return mix <= 0 ? a : Mathf.Lerp(a, OneStrand((now + 1) % 5, t, place, order, seed, hall), mix);
         }
-        static float OneStrand(int programme, float t, float order, float seed, int circuit)
+        static float OneStrand(int programme, float t, int place, float order, float seed, bool hall)
         {
+            if (!hall)
+                switch (programme)
+                {
+                    case 1: return .52f + .48f * Mathf.Pow(.5f + .5f * Mathf.Cos(Mathf.PI * 2 * (order * .55f - t * .20f)), 2f);
+                    case 2: return .50f + .50f * (.5f + .5f * Mathf.Cos(Mathf.PI * 2 * (t * .14f - place * .25f)));
+                    case 4: return .54f + .46f * (.5f + .5f * Mathf.Sin(order * .7f - t * .7f));
+                    default: return .82f + .13f * Mathf.Sin(t * .7f + seed) + .05f * Mathf.Sin(t * 2.1f + seed * 4.1f);
+                }
             switch (programme)
             {
-                case 0: return .80f + .12f * Mathf.Sin(t * .7f + seed) + .05f * Mathf.Sin(t * 2.6f + seed * 4.1f);
-                case 1: return .26f + .74f * Mathf.Pow(.5f + .5f * Mathf.Cos(Mathf.PI * 2 * (order * .55f - t * .42f)), 3f);
-                case 2: return .20f + .80f * Mathf.Pow(.5f + .5f * Mathf.Cos(Mathf.PI * 2 * (t * .27f - circuit * .25f)), 2f);
-                case 3: return .38f + .62f * Mathf.Pow(Mathf.Abs(Mathf.Sin(t * (1.5f + .21f * (seed % 5)) + seed * 3.7f)), 8f) + .12f * Mathf.Sin(t * .6f + seed);
-                default: return .34f + .66f * (.5f + .5f * Mathf.Sin(order * .7f - t * 1.25f));
+                case 1: return .10f + .90f * HallMoves.OnePattern(0, t * .85f, place, order);
+                case 2: return .10f + .90f * HallMoves.OnePattern(2, t * .55f, place, order);
+                case 3: return .16f + .84f * Mathf.Pow(Mathf.Abs(Mathf.Sin(t * (.8f + .13f * (seed % 5)) + seed * 3.7f)), 5f);
+                case 4: return .10f + .90f * HallMoves.OnePattern(3, t * .5f, place, order);
+                default: return .86f + .10f * Mathf.Sin(t * .7f + seed) + .04f * Mathf.Sin(t * 2.6f + seed * 4.1f);
             }
         }
         // Four slow programmes take turns on the tree; one lamp is never fully dark.
@@ -426,6 +502,25 @@ namespace StarlightCabaret
             }
         }
 
+        void Blank(int v) { vertices[v] = vertices[v + 1] = vertices[v + 2] = vertices[v + 3] = Vector3.zero; }
+        void Unlit(int glass) { Blank((lamps.Length + glass) * 4); Blank((lamps.Length + glasses + glass) * 4); }
+        void Quad(int v, Vector3 at, Vector3 a, Vector3 b, Color tint, float alpha)
+        {
+            vertices[v] = at - a - b; vertices[v + 1] = at + a - b; vertices[v + 2] = at + a + b; vertices[v + 3] = at - a + b;
+            colours[v] = colours[v + 1] = colours[v + 2] = colours[v + 3] = new Color32((byte)(Mathf.Clamp01(tint.r) * 255), (byte)(Mathf.Clamp01(tint.g) * 255), (byte)(Mathf.Clamp01(tint.b) * 255), (byte)(Mathf.Clamp01(alpha) * 255));
+        }
+        // A garland's bulb: glass, filament, halo.
+        void Bulb(int v, int glass, in Lamp lamp, Vector3 at, Vector3 eye, float far, float light, Vector3 right, Vector3 up)
+        {
+            // The glass stands a little in front of the map's own small shape. Far off it is held at a pixel or two of the game's
+            // picture and the halo at a few: the string stays a string of colours across the whole estate.
+            at += (eye - at) * Mathf.Min(.4f, .13f / Mathf.Max(.2f, far));
+            float body = Mathf.Max(lamp.Size, far * .0044f), wide = Mathf.Max(lamp.Size * 3.1f, far * .0125f) * (.80f + .20f * light); var tint = lamp.Tint;
+            Quad(v, at, right * body, up * body, tint * (.26f + .84f * light), 1);
+            Quad((lamps.Length + glass) * 4, at, right * body, up * body, Color.Lerp(tint, Color.white, .78f), light * light * (3 - 2 * light));
+            Quad((lamps.Length + glasses + glass) * 4, at - up * (body * .24f), right * wide, up * wide, tint, .58f * light);
+        }
+
         void LateUpdate()
         {
             if (lamps.Length == 0 || !glowRenderer) return;
@@ -444,10 +539,13 @@ namespace StarlightCabaret
             // The music's lift, already eased (HallMusic): no flash.
             HallMusic.Tick(); beat = Beat;
             for (int k = 0; k < poolSum.Length; k++) poolSum[k] = Vector4.zero;
+            for (int k = 0; k < holders.Length; k++) { var h = holders[k]; holds[k] = h && h.gameObject.activeInHierarchy; if (holds[k]) held[k] = h.localToWorldMatrix; }
+            Vector3 ahead = cam.transform.forward; int glass = -1;
             for (int i = 0; i < lamps.Length; i++)
             {
-                var lamp = lamps[i]; int v = i * 4; float size = lamp.Size, light = 1; Vector3 at;
-                if (size <= 0 || !lamp.Parent || !lamp.Parent.gameObject.activeInHierarchy) { vertices[v] = vertices[v + 1] = vertices[v + 2] = vertices[v + 3] = Vector3.zero; continue; }
+                ref var lamp = ref lamps[i]; int v = i * 4; float size = lamp.Size, light = 1; Vector3 at;
+                bool bulb = lamp.Kind == Kind.String || lamp.Kind == Kind.Tree; if (bulb) glass++;
+                if (size <= 0 || !holds[lamp.Holder]) { Blank(v); if (bulb) Unlit(glass); continue; }
                 Vector3 across = right, along = up; float length = 1;
                 switch (lamp.Kind)
                 {
@@ -459,46 +557,51 @@ namespace StarlightCabaret
                         light = Mathf.Sin(fall * Mathf.PI) * (.35f + .65f * Mathf.Pow(Mathf.Abs(Mathf.Sin(t * 2.3f + lamp.Seed * 5)), 3f));
                         break;
                     case Kind.Dust:
-                        at = lamp.Parent.TransformPoint(lamp.Local);
+                        at = held[lamp.Holder].MultiplyPoint3x4(lamp.Local);
                         light = .30f + .70f * Mathf.Pow(Mathf.Abs(Mathf.Sin(t * (.7f + .11f * (lamp.Seed % 7)) + lamp.Seed)), 4f); light *= .55f + .45f * Programme(t, lamp.Order, lamp.Seed);
                         break;
                     case Kind.Halo:
-                        at = lamp.Parent.TransformPoint(lamp.Local); light = (lamp.Size > 1.6f ? .20f : lamp.Size > .5f ? .34f : .95f) * starPulse; size *= .94f + .06f * starPulse;
+                        at = held[lamp.Holder].MultiplyPoint3x4(lamp.Local); light = (lamp.Size > 1.6f ? .20f : lamp.Size > .5f ? .34f : .95f) * starPulse; size *= .94f + .06f * starPulse;
                         break;
                     case Kind.Ray:
-                        at = lamp.Parent.TransformPoint(lamp.Local);
+                        at = held[lamp.Holder].MultiplyPoint3x4(lamp.Local);
                         float angle = lamp.Order + t * .11f; across = right * Mathf.Cos(angle) + up * Mathf.Sin(angle); along = up * Mathf.Cos(angle) - right * Mathf.Sin(angle);
                         length = .055f; light = .78f * starPulse * (.8f + .2f * Mathf.Sin(t * .9f + lamp.Seed * 1.7f)); size *= .9f + .1f * starPulse;
                         break;
                     case Kind.Tree:
-                        at = lamp.Parent.TransformPoint(lamp.Local); light = 1.22f * Programme(t, lamp.Order, lamp.Seed);
+                        at = held[lamp.Holder].MultiplyPoint3x4(lamp.Local); light = 1.22f * Programme(t, lamp.Order, lamp.Seed);
                         break;
                     case Kind.Lantern:
                         // A post goes dark with its glass and the snow underneath it.
-                        at = lamp.Parent.position; light = .46f + .07f * Mathf.Sin(t * 1.9f + lamp.Seed * 3) + .04f * Mathf.Sin(t * 5.3f + lamp.Seed * 7);
+                        at = held[lamp.Holder].GetColumn(3); light = .46f + .07f * Mathf.Sin(t * 1.9f + lamp.Seed * 3) + .04f * Mathf.Sin(t * 5.3f + lamp.Seed * 7);
                         if (lamp.Post && lamp.PostLevel > 0) light *= lamp.Post.intensity / lamp.PostLevel;
                         break;
                     default:
-                        at = lamp.Parent.TransformPoint(lamp.Local);
-                        // Garlands: the programme of the moment, and the stage's loudness on top of it.
-                        light = Strand(t, lamp.Order, lamp.Seed, lamp.Circuit) * (1 + .45f * beat);
-                        if (scene[i] == 1) light = HallLightScenes.GarlandBulb(light, t, lamp.Order, lamp.Seed, beat);
+                        at = held[lamp.Holder].MultiplyPoint3x4(lamp.Local);
+                        // Garlands: the programme of the moment; in the hall the music's pattern over it.
+                        light = Strand(t, lamp.Place, lamp.Order, lamp.Seed, scene[i] == 1);
+                        if (scene[i] == 1) light = HallLightScenes.GarlandBulb(light, t, lamp.Place, lamp.Order, lamp.Seed);
                         if (poolOf[i] >= 0) { float w = Mathf.Clamp01(light); poolSum[poolOf[i]] += new Vector4(lamp.Tint.r * w, lamp.Tint.g * w, lamp.Tint.b * w, 1); }
                         break;
                 }
                 if (scene[i] > 1) light = HallLightScenes.Sprite(scene[i], light);
-                float far = (at - eye).magnitude; if (far > 140f || light <= .01f) { vertices[v] = vertices[v + 1] = vertices[v + 2] = vertices[v + 3] = Vector3.zero; continue; }
+                var away = at - eye; float far = away.magnitude;
+                // Behind the camera, over the hills, or out (a garland's glass is still there when it is out).
+                if (far > 140f || Vector3.Dot(away, ahead) < -1 || light <= .01f && lamp.Kind != Kind.String) { Blank(v); if (bulb) Unlit(glass); continue; }
+                if (lamp.Kind == Kind.String) { Bulb(v, glass, in lamp, at - home, eye - home, far, Mathf.Clamp01(light), right, up); continue; }
                 // From across the hall a lamp would be thinner than a pixel of the game's picture: keep it a visible point.
-                if (lamp.Kind == Kind.Lantern) size = Mathf.Max(size, far * .011f); else if (lamp.Kind != Kind.Ray && lamp.Kind != Kind.Halo) size = Mathf.Max(size, far * (lamp.Kind == Kind.String ? .016f : lamp.Kind == Kind.Tree ? .0125f : .0048f));
+                if (lamp.Kind == Kind.Lantern) size = Mathf.Max(size, far * .011f); else if (lamp.Kind != Kind.Ray && lamp.Kind != Kind.Halo) size = Mathf.Max(size, far * (lamp.Kind == Kind.Tree ? .0125f : .0048f));
                 size *= .82f + .18f * Mathf.Clamp01(light);
                 // Drawn a little toward the eye so the bulb's own shape does not cut the glow in half.
                 // A lantern's flame sits inside its glass: its glow is drawn in front of the housing.
                 at += (eye - at) * Mathf.Min(.5f, (lamp.Kind == Kind.Lantern ? .34f : .07f) / Mathf.Max(.2f, far)); at -= home;
                 Vector3 a = across * size, b = along * size * length;
                 vertices[v] = at - a - b; vertices[v + 1] = at + a - b; vertices[v + 2] = at + a + b; vertices[v + 3] = at - a + b;
-                var tint = lamp.Tint; float alpha = Mathf.Clamp01(light) * (lamp.Kind == Kind.String ? .78f : 1f);
+                var tint = lamp.Tint; float alpha = Mathf.Clamp01(light);
                 var colour = new Color32((byte)(tint.r * 255), (byte)(tint.g * 255), (byte)(tint.b * 255), (byte)(alpha * 255));
                 colours[v] = colours[v + 1] = colours[v + 2] = colours[v + 3] = colour;
+                // The fir's lamps: the same light around them, smaller, so that the needles near it take the colour.
+                if (bulb) { Blank((lamps.Length + glass) * 4); Quad((lamps.Length + glasses + glass) * 4, at, right * (size * 2.1f), up * (size * 2.1f), tint, .30f * alpha); }
             }
             mesh.vertices = vertices; mesh.colors32 = colours;
             for (int k = 0; k < pools.Length; k++)

@@ -14,11 +14,12 @@ namespace StarlightCabaret
     // (about 60 quads). Three draw calls in all, no shadows, no colliders. On the game's lowest shadow setting only the
     // lenses glow (no beams, pools or flares: the fill they cost is the expensive part on a weak card).
     //
-    // Everything follows the scene's levels (HallLightScenes.Level: Heads, Foot, Up, Blinder, Crowd) and the music the same
-    // way the scene's movers do (HallMusic.Moves: the beat-locked spots, the colour steps, the calm breathing), so every
-    // listener sees the same picture within the voice latency. Caps as for the movers: heads turn at most 120 degrees a
-    // second (slower in the calm scenes), colours cross-fade, the intensity breathes under 2.5 Hz; the blinders are one swell
-    // (0.5 s up, 1.8 s down) at a drop, at most one every 12 s: nothing flashes.
+    // Everything follows the scene's levels (HallLightScenes.Level: Heads, Foot, Up, Blinder, Crowd) and the music
+    // (HallMusic.Moves, 2.35): the five heads over the stage strike with the kick, the four on the ring and the wall uplights
+    // answer the snare, the audience washes swell with the bar, the footlights hold. Every listener sees the same picture within
+    // the voice latency. Caps as for the movers: heads turn at most 120 degrees a second (slower in the calm scenes), colours
+    // cross-fade, beats of light are a third of a second apart at least; the blinders are one swell (0.5 s up, 1.8 s down) at a
+    // drop, at most one every 12 s.
     [DefaultExecutionOrder(16310)]
     internal sealed class HallShowRig : MonoBehaviour
     {
@@ -60,7 +61,7 @@ namespace StarlightCabaret
             ["dance"] = new Style { Palette = new[] { H(.88f), H(.52f), H(.09f), H(.74f) }, Aim = AimFloor, Beam = .26f },
             ["slow_dance"] = new Style { Palette = new[] { new Color(1f, .55f, .62f), new Color(1f, .72f, .42f), new Color(.72f, .62f, 1f) }, Aim = AimFloor, Turn = 30, Beam = .18f, Spread = .7f, Pool = 1.1f },
             ["full_light"] = new Style { Palette = new[] { new Color(1f, .92f, .8f) }, Aim = AimStage, Turn = 25 },
-            ["disco"] = new Style { Palette = new[] { H(0f), H(.08f), H(.15f), H(.33f), H(.5f), H(.62f), H(.8f), H(.9f) }, Aim = AimFloor, Beam = .30f, Spread = 1.15f },
+            ["disco"] = new Style { Palette = new[] { H(.97f, .72f), H(.08f), H(.15f), H(.33f), H(.5f), H(.62f), H(.8f), H(.9f) }, Aim = AimFloor, Beam = .30f, Spread = 1.15f },
             ["club"] = new Style { Palette = new[] { H(.9f, 1), H(.62f, 1), H(.52f, 1), H(.76f, 1) }, Aim = AimFan, Beam = .38f, Pool = .6f, Lens = 1.2f, Foot = new Color(.55f, .25f, 1f) },
             ["romance"] = new Style { Palette = new[] { new Color(1f, .50f, .26f), new Color(1f, .36f, .48f), new Color(1f, .66f, .34f) }, Aim = AimFloor, Turn = 22, Beam = .26f, Spread = .75f, Pool = 1.4f, Foot = new Color(1f, .62f, .36f) },
             ["show"] = new Style { Palette = new[] { new Color(1f, .93f, .80f), new Color(1f, .84f, .60f) }, Aim = AimStage, Turn = 35, Beam = .18f, Pool = 1f, Foot = new Color(1f, .86f, .64f) },
@@ -87,7 +88,7 @@ namespace StarlightCabaret
         readonly Quaternion[] aim = new Quaternion[HeadAt.Length];
         readonly Color[] colour = new Color[HeadAt.Length], upColour = new Color[UpZ.Length * 2];
         Color footColour = new Color(1f, .78f, .48f), crowdColour = new Color(1f, .8f, .55f);
-        bool aimed, spent; float lowCheck = -10, swellAt = -100, peak, armPeak, armedAt = -1, musicAt = -100;
+        bool aimed, heardDrop; int opened; float lowCheck = -10, swellAt = -100;
         const float MinSwellGap = 12f, SwellUp = .5f, SwellHold = .25f, SwellDown = 1.8f;
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         // the heads' mesh (built once, moved each frame) and the glow's (rebuilt each frame)
@@ -123,27 +124,27 @@ namespace StarlightCabaret
         }
         // Additive (light adds to what is behind it, as light in haze does), by whichever shader the game carries: the legacy
         // particle shaders where present, else the standard particle shader set to add, else the sprites' blend (the haze's).
-        static Material GlowMaterial(out string how)
+        static Material GlowMaterial(out string how) => Additive(Atlas(), "Show rig glow", 3070, out how);
+        internal static Material Additive(Texture tex, string label, int queue, out string how)
         {
             how = "";
-            var tex = Atlas();
             foreach (var name in new[] { "Legacy Shaders/Particles/Additive", "Mobile/Particles/Additive" })
             {
                 var sh = Shader.Find(name); if (!sh) continue;
-                var m = new Material(sh) { name = "Show rig glow", mainTexture = tex, renderQueue = 3070 };
+                var m = new Material(sh) { name = label, mainTexture = tex, renderQueue = queue };
                 if (m.HasProperty("_TintColor")) m.SetColor("_TintColor", new Color(.5f, .5f, .5f, .5f));
                 return m;
             }
             var standard = Shader.Find("Particles/Standard Unlit");
             if (standard)
             {
-                var m = new Material(standard) { name = "Show rig glow", mainTexture = tex };
+                var m = new Material(standard) { name = label, mainTexture = tex };
                 m.SetFloat("_Mode", 4); m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)BlendMode.One); m.SetFloat("_ZWrite", 0);
-                m.EnableKeyword("_ALPHABLEND_ON"); m.SetColor("_Color", Color.white); m.renderQueue = 3070; m.SetOverrideTag("RenderType", "Transparent");
+                m.EnableKeyword("_ALPHABLEND_ON"); m.SetColor("_Color", Color.white); m.renderQueue = queue; m.SetOverrideTag("RenderType", "Transparent");
                 how = " (additive)"; return m;
             }
             how = " (blend)";
-            return new Material(Shader.Find("Sprites/Default")) { name = "Show rig glow", mainTexture = tex, renderQueue = 3070 };
+            return new Material(Shader.Find("Sprites/Default")) { name = label, mainTexture = tex, renderQueue = queue };
         }
         MeshRenderer Part(string name, Mesh mesh, Material material)
         {
@@ -269,20 +270,11 @@ namespace StarlightCabaret
                 stageWarmth = warmth;
                 stageFinish.SetColor("_EmissionColor", Color.white * warmth);
             }
-            // A drop: music with a held beat breaks down (its energy, the loudness over ~3 s on a 28 dB scale, falls 0.2 = ~6 dB
-            // under its recent peak) and its loudness over the last ~0.16 s is back within ~1.5 dB of that peak (the first beats
-            // of the drop) within 30 s, while a deck still plays. Each
-            // listener hears the same mix, so the swells agree to within the voice's latency. Talking after a track (no deck
-            // playing) or silence never fire it; one swell per MinSwellGap at most.
-            float energy = HallMusic.Energy, realDt = Time.unscaledDeltaTime;
-            if (HallMusic.Locked) musicAt = now;
-            peak = Mathf.Max(energy, peak - realDt * .01f);
-            bool playing = HallMusic.Tempo.Playing;
-            if (spent && peak - energy < .1f) spent = false;
-            if (armedAt < 0) { if (!spent && playing && peak > .45f && peak - energy > .2f && now - musicAt < 8) { armedAt = now; armPeak = peak; } }
-            else if (!playing || now - armedAt > 30) armedAt = -1;
-            else if (now - armedAt > 1.5f && HallMusic.Tempo.Loud >= armPeak - .05f) { armedAt = -1; spent = true; if (blindL > .05f) Fire(); }
-            Drop = "energy " + energy.ToString("F2") + " loud " + HallMusic.Tempo.Loud.ToString("F2") + " peak " + peak.ToString("F2") + (armedAt >= 0 ? " armed" : "") + (HallMusic.Locked ? " locked" : "") + (playing ? " deck" : "");
+            // A drop, as HallBeat hears it: the bass back on a beat after a break. Every listener hears the same mix.
+            var moves = HallMusic.Moves;
+            if (moves.Opened != opened) { opened = moves.Opened; if (heardDrop && blindL > .05f) Fire(); }
+            heardDrop = true;
+            Drop = "drops " + opened + " tension " + moves.Tension.ToString("F2") + " dark " + moves.Dark.ToString("F2");
             Swelling = SwellAt(now - swellAt) * Mathf.Clamp01(blindL);
             var cam = Camera.main;
             bool near = cam && Near(transform.InverseTransformPoint(cam.transform.position));
@@ -293,7 +285,6 @@ namespace StarlightCabaret
             if (glowR.enabled != on) glowR.enabled = on;
             if (!near) { Quads = 0; return; }
             var style = StyleOf(HallLightScenes.Shown);
-            var moves = HallMusic.Moves;
             var singer = style.Aim == AimSinger ? KaraokeFx.SingerAt : null; singerKnown = singer.HasValue; if (singerKnown) singerLocal = transform.InverseTransformPoint(singer.Value);
             float blend = 1 - Mathf.Exp(-dt / .25f), slowBlend = 1 - Mathf.Exp(-dt / 1.2f);
             // The heads: aim (eased, capped) and colour (the scene's palette, stepping round with the music as the movers do).
@@ -377,13 +368,13 @@ namespace StarlightCabaret
             var eye = transform.InverseTransformPoint(cam.transform.position);
             var right = inv * cam.transform.right; var up = inv * cam.transform.up;
             bool full = !Low;
-            // The breathing of the music (the movers' factor: 0.8 at rest, ±20 % at most, under 2.5 Hz).
-            float pulse = moves.Intensity / HallMoves.RestIntensity;
+            // The kick's heads and the ring's answer.
+            float struck = moves.Intensity / HallMoves.RestIntensity, answered = moves.RingIntensity;
             if (headsL > .003f)
             {
-                float f = headsL * pulse;
                 for (int i = 0; i < HeadAt.Length; i++)
                 {
+                    float f = headsL * (i < StageHeads ? struck : answered);
                     var p = HeadAt[i]; var dir = inv * aim[i] * Vector3.forward; var lens = p + dir * .26f;
                     float facing = Mathf.Clamp01(Vector3.Dot(dir, (eye - lens).normalized));
                     Spot(lens, .17f + .07f * facing, colour[i] * style.Lens, f * (.5f + .5f * facing), right, up);
@@ -398,6 +389,7 @@ namespace StarlightCabaret
             }
             if (footL > .003f)
             {
+                footL *= 1 - .6f * moves.Dark;
                 foreach (float x in FootX)
                 {
                     var p = new Vector3(x, StageTop + .063f, Edge(x) + .043f);
@@ -409,6 +401,7 @@ namespace StarlightCabaret
             }
             if (upL > .003f)
             {
+                upL *= Mathf.Lerp(1, (.52f + .62f * moves.Back) * (1 - .85f * moves.Dark) * (1 + .3f * moves.Burst), moves.Activity);
                 int k = 0;
                 foreach (float side in new[] { -1f, 1f }) foreach (float z in UpZ)
                 {
@@ -434,6 +427,7 @@ namespace StarlightCabaret
             }
             if (crowdL > .003f)
             {
+                crowdL *= Mathf.Lerp(1, (.6f + .5f * moves.Bar) * (1 - .9f * moves.Dark), moves.Activity);
                 for (int i = 0; i < CrowdAt.Length; i++)
                 {
                     var p = CrowdAt[i] + new Vector3(0, 0, .16f); var dir = (CrowdAim[i] - p).normalized;
