@@ -14,12 +14,16 @@ namespace StarlightCabaret
     // place and whether there is a beat come out together, after three or four beats, and a half or double tempo is told by
     // where kick and snare fall.
     //
-    // Cost: one pass over 26 thousand numbers a window, about 30 us; nothing is allocated after the start.
+    // Cost: one pass over 20 thousand numbers a window; nothing is allocated after the start. In the game it runs on a thread of
+    // its own (HallBeat.Post), the frame only reads.
     internal sealed class HallTempo
     {
         internal const float Hz = 50f;
-        // Bars of four beats, 63 to 200 windows long (190 to 60 BPM), and of three, 48 to 135.
-        const int Four0 = 63, Four1 = 200, Three0 = 48, Three1 = 135, Lines = Four1 - Four0 + 1 + Three1 - Three0 + 1;
+        // Bars of four beats, 63 to 200 windows long (190 to 60 BPM), and of three, 48 to 135: every length where a window is more
+        // than a hundred-and-fortieth of the bar, every second and third above.
+        const int Four0 = 63, Four1 = 200, Three0 = 48, Three1 = 135;
+        static readonly int[] Fours = Lengths(Four0, Four1), Threes = Lengths(Three0, Three1); static readonly int Lines = Fours.Length + Threes.Length;
+        static int[] Lengths(int from, int to) { var l = new System.Collections.Generic.List<int>(); for (int m = from; m <= to; m += m < 140 ? 1 : m < 170 ? 2 : 3) l.Add(m); return l.ToArray(); }
         internal sealed class Shape { internal int[] Start, Length, Beats; internal byte[] Class; internal float[] Prior, Even; internal float NoneEven; internal int States; }
         internal static Shape shape;
         internal static double Given = .4, None = 1.0, Temper = .68, OnAt = .66, OffAt = .45, Hit = 1.9, HitOff = 1.35, Bend = .7, Mid = .45; // SWEEP
@@ -30,17 +34,17 @@ namespace StarlightCabaret
         static readonly float[] LowAt = {     .78f, .62f,  .36f,  .20f,  .12f,  .025f, .20f,   .10f,   .80f,  .22f };
         static readonly float[] MidAt = {     .36f, .36f,  .74f,  .20f,  .14f,  .025f, .10f,   .22f,   .50f,  .28f };
         static readonly float[] AnyAt = {     .85f, .80f,  .82f,  .28f,  .16f,  .035f, .26f,   .26f,   .85f,  .55f };
-        readonly float[] p, q, sums = new float[Lines]; readonly float[] like = new float[Classes];
+        readonly float[] p, sums = new float[Lines]; readonly int[] turned = new int[Lines]; readonly float[] edge = new float[4 * 400]; readonly float[] like = new float[Classes];
         float none = .5f, noneEven;
 
         static Shape Make()
         {
             var s = new Shape { Start = new int[Lines], Length = new int[Lines], Beats = new int[Lines], Even = new float[Lines] }; int at = 0, l = 0;
-            for (int three = 0; three < 2; three++) for (int m = three == 0 ? Four0 : Three0; m <= (three == 0 ? Four1 : Three1); m++, l++) { s.Start[l] = at; s.Length[l] = m; s.Beats[l] = three == 0 ? 4 : 3; at += m; }
+            for (; l < Lines; l++) { bool four = l < Fours.Length; int m = four ? Fours[l] : Threes[l - Fours.Length]; s.Start[l] = at; s.Length[l] = m; s.Beats[l] = four ? 4 : 3; at += m; }
             s.States = at; s.Class = new byte[at]; s.Prior = new float[at]; double all = 0;
             for (l = 0; l < Lines; l++)
             {
-                int m = s.Length[l], n = s.Beats[l]; double beat = m / (double)n, bpm = 60 * Hz / beat, o = Math.Log(bpm / 128, 2) / .45, w = Math.Exp(-.5 * o * o) / m / beat * (n == 3 ? 2 : 1) + 1e-7;
+                int m = s.Length[l], n = s.Beats[l]; double beat = m / (double)n, bpm = 60 * Hz / beat, o = Math.Log(bpm / 128, 2) / .45, gap = m < 140 ? 1 : m < 170 ? 2 : 3, w = (Math.Exp(-.5 * o * o) / m / beat * (n == 3 ? 2 : 1) + 1e-7) * gap;
                 for (int i = 0; i < m; i++)
                 {
                     s.Prior[s.Start[l] + i] = (float)w; all += w;
@@ -59,14 +63,14 @@ namespace StarlightCabaret
                 double quiet = 0; for (int i = 0; i < s.Length[l]; i++) { int c = s.Class[s.Start[l] + i]; quiet += Math.Log((1 - LowAt[c]) * (1 - MidAt[c]) * (1 - AnyAt[c])); }
                 s.Even[l] = (float)Math.Exp(-Temper * Given * quiet / s.Length[l]);
             }
-            s.NoneEven = s.Even[100 - Four0];
+            s.NoneEven = s.Even[Array.IndexOf(Fours, 100)];
             return s;
         }
 
         long n; double origin; float period; bool phased; int off; float peakLow, peakMid, peakAny, meanLow, meanMid, meanAny;
         float fastDb = -90, peakDb = -90, slowDb = -90; double heard = -100, sure = 0, unsure = 0;
-        internal HallTempo() { shape = shape ?? Make(); p = new float[shape.States]; q = new float[shape.States]; noneEven = (float)Math.Pow(shape.NoneEven, None); Start(); }
-        void Start() { for (int i = 0; i < p.Length; i++) p[i] = .5f * shape.Prior[i]; none = .5f; peakLow = peakMid = .8f; peakAny = 1; meanLow = meanMid = meanAny = .08f; }
+        internal HallTempo() { shape = shape ?? Make(); p = new float[shape.States]; noneEven = (float)Math.Pow(shape.NoneEven, None); Start(); }
+        void Start() { for (int i = 0; i < p.Length; i++) p[i] = .5f * shape.Prior[i]; Array.Clear(turned, 0, Lines); rescale = 1; none = .5f; peakLow = peakMid = .8f; peakAny = 1; meanLow = meanMid = meanAny = .08f; }
 
         /// Seconds of audio analysed so far (the clock everything below is in).
         internal double Clock => n / (double)Hz;
@@ -90,7 +94,7 @@ namespace StarlightCabaret
         internal readonly float[] OneAt = new float[4];
         /// The confidence over the last second: music's stays up, a voice's comes and goes with its syllables.
         internal float Steady { get; private set; }
-        internal float NoBeat => none;
+        internal float NoBeat => none * rescale;
         double age;
         /// 0..1, fast and loud music lately (2 s).
         internal float Drive { get; private set; }
@@ -112,8 +116,16 @@ namespace StarlightCabaret
             return Math.Min(22f, .06f + (float)Math.Exp(9.5 * (a - Mid)) * .9f);
         }
 
+        // The filter's own numbers: nobody else reads them, so a reader need not wait for this part.
+        float struck;
+        internal void Weigh(float any, float low, float mid)
+        {
+            float al = Odds(Good(low), ref peakLow, ref meanLow), am = Odds(Good(mid), ref peakMid, ref meanMid); struck = Odds(Good(any), ref peakAny, ref meanAny); Step(al, am, struck);
+        }
+        /// One window, both parts (the tests).
+        internal void Window(float any, float rms, float low, float mid, float bass) { Weigh(any, low, mid); Take(rms, bass); }
         /// One 20 ms window: onset strengths (all, the bass's, the middle's, >= 0) and RMS level (linear, full scale 1).
-        internal void Window(float any, float rms, float low, float mid, float bass)
+        internal void Take(float rms, float bass)
         {
             n++;
             float db = 20f * (float)Math.Log10(Math.Max(1e-6f, rms));
@@ -122,8 +134,7 @@ namespace StarlightCabaret
             Energy = Clamp01((slowDb + 42f) / 28f);
             peakDb = Math.Max(db, peakDb - 20f / Hz);
             if (db > -64f) heard = Clock;
-            float al = Odds(Good(low), ref peakLow, ref meanLow), am = Odds(Good(mid), ref peakMid, ref meanMid), aa = Odds(Good(any), ref peakAny, ref meanAny);
-            Step(al, am, aa); Struck(aa); Listen(rms, bass);
+            Struck(struck); Listen(rms, bass);
             if (n % 2 == 0) Look();
             double silent = Clock - heard;
             bool loud = peakDb > (Music ? -58f : -50f) && silent < Math.Max(.4, period > 0 ? 1.13 * period / Hz + .06 : 0);
@@ -169,7 +180,9 @@ namespace StarlightCabaret
         internal float OnBeat { get; private set; }
         static float Good(float v) => float.IsNaN(v) || v < 0 ? 0 : v;
 
-        // Every bar a window on, weighed by what was heard. Kept in place: a bar's start turns instead of its numbers moving.
+        // Every bar a window on, weighed by what was heard. In place: a bar's start turns (`turned`) instead of its numbers moving,
+        // and the sum of them all is put right with the next window's weights.
+        float rescale = 1;
         void Step(float low, float mid, float any)
         {
             var s = shape;
@@ -183,34 +196,33 @@ namespace StarlightCabaret
             float ln = (float)Math.Exp(Temper * Math.Log((1 - ml + ml * low) * (1 - mm + mm * mid) * (1 - ma + ma * any))) * noneEven;
             // A thousandth of it all starts again somewhere every window: that is how another song is found.
             const float leak = .0012f, toBeat = .0035f, toNone = .0012f; double total = 0;
-            float fresh = leak + none * toBeat;
-            int four = Four1 - Four0 + 1;
+            float was = none * rescale, fresh = leak + was * toBeat, keep = (1 - leak - toNone) * rescale;
+            // What comes to each beat of every length, before anything is moved on.
+            int four = Fours.Length;
+            for (int l = 0; l < Lines; l++) { int at = s.Start[l], m = s.Length[l], n = s.Beats[l], t = turned[l]; for (int k = 0; k < n; k++) { int i = k * m / n - 1 - t; while (i < 0) i += m; edge[4 * l + k] = p[at + i]; } }
             for (int l = 0; l < Lines; l++)
             {
-                int at = s.Start[l], m = s.Length[l], beats = s.Beats[l];
-                Array.Copy(p, at, q, at + 1, m - 1); q[at] = p[at + m - 1];
-                // At each beat a bar may turn out a window longer or shorter (a drummer, or a tempo between two lengths).
-                float turn = .0024f * m / beats;
-                bool up = l > 0 && l != four, down = l < Lines - 1 && l != four - 1;
+                int at = s.Start[l], m = s.Length[l], beats = s.Beats[l], t = turned[l] = (turned[l] + 1) % m;
+                // At each beat a bar may turn out a window longer or shorter (a drummer, or a tempo between two lengths); the share
+                // grows with the beat, so that no tempo loses more of itself a second than another.
+                float turn = .0024f * m / beats; bool up = l > 0 && l != four, down = l < Lines - 1 && l != four - 1;
                 for (int k = 0; k < beats; k++)
                 {
-                    int i = k * m / beats; float stay = q[at + i]; float got = 0;
-                    if (up) { int m2 = m - 1, i2 = k * m2 / beats; got += turn * Before(s.Start[l - 1], m2, i2); }
-                    if (down) { int m2 = m + 1, i2 = k * m2 / beats; got += turn * Before(s.Start[l + 1], m2, i2); }
-                    q[at + i] = (1 - 2 * turn) * stay + got;
+                    int i = k * m / beats - t; if (i < 0) i += m;
+                    p[at + i] = (1 - 2 * turn) * edge[4 * l + k] + turn * ((up ? edge[4 * (l - 1) + k] : 0) + (down ? edge[4 * (l + 1) + k] : 0));
                 }
-                float sum = 0, even = s.Even[l];
-                for (int i = at, e = at + m; i < e; i++) { float v = (q[i] * (1 - leak - toNone) + fresh * s.Prior[i]) * like[s.Class[i]] * even; q[i] = v; sum += v; }
+                // Place i of the bar is kept at i - t: two runs.
+                float even = s.Even[l], add = fresh * s.Prior[at], sum = 0; var cls = s.Class;
+                for (int k = 0; k < Classes; k++) weigh[k] = like[k] * even;
+                for (int i = at + m - t, c = at, e = at + m; i < e; i++, c++) { float v = (p[i] * keep + add) * weigh[cls[c]]; p[i] = v; sum += v; }
+                for (int i = at, c = at + t, e = at + m; c < e; i++, c++) { float v = (p[i] * keep + add) * weigh[cls[c]]; p[i] = v; sum += v; }
                 sums[l] = sum; total += sum;
             }
-            float no = (none * (1 - toBeat) + toNone * (1 - none)) * ln; total += no;
-            float scale = (float)(1 / Math.Max(1e-30, total));
-            for (int i = 0; i < q.Length; i++) { float v = q[i] * scale; p[i] = v < 1e-20f ? 0 : v; }
-            for (int l = 0; l < Lines; l++) sums[l] *= scale;
-            none = no * scale;
+            float no = (was * (1 - toBeat) + toNone * (1 - was)) * ln; total += no;
+            rescale = (float)(1 / Math.Max(1e-30, total)); none = no;
+            for (int l = 0; l < Lines; l++) sums[l] *= rescale;
         }
-        // What stood a window before place i of the bar at `at`.
-        float Before(int at, int m, int i) => p[at + (i == 0 ? m - 1 : i - 1)];
+        readonly float[] weigh = new float[Classes];
 
         // The beat the bars agree on: for every length, how much of it stands at one place of the beat (a turn of the circle a beat, the
         // probabilities added up as arrows); the tempo whose arrows make the longest, three and four beats to the bar alike.
@@ -222,8 +234,8 @@ namespace StarlightCabaret
             {
                 ax[l] = ay[l] = bx[l] = by[l] = 0; if (sums[l] < 1e-4f) continue;
                 int at = s.Start[l], m = s.Length[l]; double turn = 2 * Math.PI * s.Beats[l] / m; float cs = (float)Math.Cos(turn), sn = (float)Math.Sin(turn), a = 1, b = 0, cc = 0, zz = 0, dd = 0, yy = 0;
-                for (int i = 0; i < m; i++) { float v = p[at + i]; cc += v * a; zz += v * b; dd += v * (a * a - b * b); yy += v * 2 * a * b; float t = a * cs - b * sn; b = a * sn + b * cs; a = t; }
-                ax[l] = cc; ay[l] = zz; bx[l] = dd; by[l] = yy;
+                for (int i = 0, r = turned[l] == 0 ? 0 : m - turned[l]; i < m; i++) { float v = p[at + r]; if (++r == m) r = 0; cc += v * a; zz += v * b; dd += v * (a * a - b * b); yy += v * 2 * a * b; float t = a * cs - b * sn; b = a * sn + b * cs; a = t; }
+                ax[l] = cc * rescale; ay[l] = zz * rescale; bx[l] = dd * rescale; by[l] = yy * rescale;
             }
             // Even strokes held at half their tempo: every second one may as well be the beat, and the two stories cancel out. Their
             // half-beats agree all the same (the second arrow, twice round a beat): that is the beat.
@@ -261,7 +273,7 @@ namespace StarlightCabaret
             {
                 float each = s.Length[l] / (float)s.Beats[l]; if (Math.Abs(each / period - 1) > .035f || sums[l] < 1e-5f) continue; all += sums[l];
                 if (s.Beats[l] == 3) { Three += sums[l]; continue; }
-                int at = s.Start[l], m = s.Length[l]; for (int i = 0; i < m; i++) { float v = p[at + i]; if (v < 1e-6f) continue; long one = (long)Math.Round(nowB - i / (double)each); OneAt[(int)((one % 4 + 4) % 4)] += v; }
+                int at = s.Start[l], m = s.Length[l]; for (int i = 0, r = turned[l] == 0 ? 0 : m - turned[l]; i < m; i++) { float v = p[at + r] * rescale; if (++r == m) r = 0; if (v < 1e-6f) continue; long one = (long)Math.Round(nowB - i / (double)each); OneAt[(int)((one % 4 + 4) % 4)] += v; }
             }
             if (all > 0) { Three /= all; for (int k = 0; k < 4; k++) OneAt[k] /= all; }
         }

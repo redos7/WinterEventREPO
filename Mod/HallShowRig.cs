@@ -284,7 +284,9 @@ namespace StarlightCabaret
             if (headsR.enabled != near) headsR.enabled = near;
             if (glowR.enabled != on) glowR.enabled = on;
             if (!near) { Quads = 0; return; }
-            var style = StyleOf(HallLightScenes.Shown);
+            // The evening's own style is a few warm lamps on the stage; with music it dances (HallLightScenes.WithMusic).
+            string shown = HallLightScenes.Shown; if ((shown == "evening" || shown == "cinema") && HallMusic.Moves.Activity > .02f) shown = "dance";
+            var style = StyleOf(shown);
             var singer = style.Aim == AimSinger ? KaraokeFx.SingerAt : null; singerKnown = singer.HasValue; if (singerKnown) singerLocal = transform.InverseTransformPoint(singer.Value);
             float blend = 1 - Mathf.Exp(-dt / .25f), slowBlend = 1 - Mathf.Exp(-dt / 1.2f);
             // The heads: aim (eased, capped) and colour (the scene's palette, stepping round with the music as the movers do).
@@ -383,8 +385,8 @@ namespace StarlightCabaret
                     float floorY = Mathf.Abs(p.x) < 3.9f && p.z > 3.5f && dir.z > 0 ? StageTop : 0;
                     float run = dir.y < -.08f ? Mathf.Min(9f, (p.y - floorY) / -dir.y) : 7f; var end = lens + dir * run;
                     float wide = run * Mathf.Tan(10f * Mathf.Deg2Rad) * (style.Aim == AimFan ? .6f : 1);
-                    Beam(lens, end, .09f, wide, colour[i], style.Beam * f, eye);
-                    if (dir.y < -.08f && run < 9f) Pool(end + Vector3.up * .012f, wide * style.Pool * 1.4f, wide * style.Pool * 1.4f / Mathf.Max(.35f, -dir.y), colour[i], .38f * f);
+                    Beam(lens, end, .09f, wide, colour[i], Mathf.Min(.75f, style.Beam * f * (1 + .55f * moves.Activity)), eye);
+                    if (dir.y < -.08f && run < 9f) Pool(end + Vector3.up * .012f, wide * style.Pool * 1.4f, wide * style.Pool * 1.4f / Mathf.Max(.35f, -dir.y), colour[i], (.38f + .22f * moves.Activity) * f);
                 }
             }
             if (footL > .003f)
@@ -401,7 +403,7 @@ namespace StarlightCabaret
             }
             if (upL > .003f)
             {
-                upL *= Mathf.Lerp(1, (.52f + .62f * moves.Back) * (1 - .85f * moves.Dark) * (1 + .3f * moves.Burst), moves.Activity);
+                upL *= Mathf.Lerp(1, (.40f + .85f * moves.Back) * (1 - .85f * moves.Dark) * (1 + .3f * moves.Burst), moves.Activity);
                 int k = 0;
                 foreach (float side in new[] { -1f, 1f }) foreach (float z in UpZ)
                 {

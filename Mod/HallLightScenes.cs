@@ -291,15 +291,25 @@ namespace StarlightCabaret
             return (byte)(kind == 6 && chandelier ? 4 : 0);
         }
         internal static float Sprite(byte group, float light) => instance ? light * instance.lit[group == 2 ? Tree : group == 3 ? Star : House] : light;
-        /// A garland bulb of the hall: its own programme at rest (the concert breathes, the dance runs), the music's pattern with music.
-        internal static float GarlandBulb(float own, float t, int place, float order, float seed)
+        /// How the hall's garlands stand this frame: asked once, used for every bulb.
+        internal readonly struct GarlandState
         {
-            if (!instance) return own;
-            var l = instance.lit; var moves = HallMusic.Moves; float a = moves.Activity;
-            if (l[Breathe] > 0) own = Mathf.Lerp(own, .22f + .33f * (.5f + .5f * Mathf.Sin(t * 1.25f + order * .3f + seed * .05f)), l[Breathe]);
-            if (l[Chase] > 0) own = Mathf.Lerp(own, HallMoves.OnePattern(0, moves.Chase, place, order), l[Chase]);
-            return (a > 0 ? Mathf.Lerp(own, moves.GarlandAt(place, order), a) : own) * l[Garland];
+            readonly float breathe, chase, all; internal readonly float Music; readonly HallMoves moves;
+            internal GarlandState(float[] l, HallMoves m) { moves = m; breathe = l[HallLightScenes.Breathe]; chase = l[HallLightScenes.Chase]; all = l[HallLightScenes.Garland]; Music = m.Activity; }
+            /// A bulb of the hall: its own programme at rest (the concert breathes, the dance runs), the music's pattern with music.
+            internal float Bulb(float own, float t, int place, float order, float seed)
+            {
+                if (Music < 1)
+                {
+                    if (breathe > 0) own = Mathf.Lerp(own, .22f + .33f * (.5f + .5f * Mathf.Sin(t * 1.25f + order * .3f + seed * .05f)), breathe);
+                    if (chase > 0) own = Mathf.Lerp(own, HallMoves.OnePattern(0, moves.Chase, place, order), chase);
+                    if (Music > 0) own = Mathf.Lerp(own, moves.GarlandAt(place, order), Music);
+                }
+                else own = moves.GarlandAt(place, order);
+                return own * all;
+            }
         }
+        internal static GarlandState Garlands() => new GarlandState(instance ? instance.lit : Looks[0], HallMusic.Moves);
 
         // ---- the host's page
         static readonly Dictionary<string, JToken> pending = new Dictionary<string, JToken>();
@@ -591,7 +601,7 @@ namespace StarlightCabaret
                 int h = moves.HueStep;
                 Color was = Color.HSVToRGB(MoverHue[((i + h - 1) % 4 + 4) % 4], moves.Saturation, 1), now = Color.HSVToRGB(MoverHue[((i + h) % 4 + 4) % 4], moves.Saturation, 1);
                 m.color = Color.Lerp(was, now, moves.HueBlend);
-                Set(m, 10f * lit[Movers] * moves.Intensity);
+                Set(m, (10f + 3f * moves.Activity) * lit[Movers] * moves.Intensity);
             }
             r.moversAimed = lit[Movers] > .003f;
             float ball = lit[Ball];
