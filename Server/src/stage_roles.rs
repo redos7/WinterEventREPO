@@ -257,7 +257,7 @@ mod dj_track_regression {
 /// Guest additions follow the existing staff IDs so saved outfits keep their roles.
 pub(crate) fn costume_allowed(preset:u8, role:StageRole)->bool {
     match preset {
-        0..=10 | 29..=43 => true,
+        0..=10 | 29..=43 | 45..=49 => true,
         11..=13 | 20..=21 | 26 => role == StageRole::Dj,
         14..=16 | 22..=23 | 27 => role == StageRole::Operator,
         17..=19 | 24..=25 | 28 => role == StageRole::Host,
@@ -293,10 +293,12 @@ mod staff_wardrobe_tests {
                     assert_eq!(room.action(1,Action::Costume{preset}).is_ok(),role==required);
                 }
             }
-            for preset in (0..=10).chain(29..=43) {room.action(1,Action::Costume{preset}).unwrap();}
+            for preset in (0..=10).chain(29..=43).chain(45..=49) {room.action(1,Action::Costume{preset}).unwrap();}
             room.set_role(1,StageRole::Guest).unwrap();
-            assert_eq!(room.players[&1].costume,43);
+            assert_eq!(room.players[&1].costume,49);
         }
-        assert_eq!(room.action(1,Action::Costume{preset:MAX_COSTUME_PRESET + 2}).unwrap_err(), "invalid_costume");
+        for preset in [FINERY_PRESET, MAX_COSTUME_PRESET + 1, MAX_COSTUME_PRESET + 2] {
+            assert_eq!(room.action(1,Action::Costume{preset}).unwrap_err(), "invalid_costume");
+        }
     }
 }

@@ -636,6 +636,91 @@
     "en": "Neon e-girl",
     "ru": "Неоновая e-girl"
    }
+  },
+  {
+   "key": "penny",
+   "file": "skin-penny.webp",
+   "fallback": "skin-penny.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Penny — Santa's letter carrier costume",
+    "ru": "Penny — костюм «Почтальон Санты»"
+   },
+   "name": "Penny",
+   "role": {
+    "en": "Santa's letter carrier",
+    "ru": "Почтальон Санты"
+   }
+  },
+  {
+   "key": "runa",
+   "file": "skin-runa.webp",
+   "fallback": "skin-runa.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Runa — Northern lights fox costume",
+    "ru": "Runa — костюм «Лисица сияния»"
+   },
+   "name": "Runa",
+   "role": {
+    "en": "Northern lights fox",
+    "ru": "Лисица сияния"
+   }
+  },
+  {
+   "key": "clementine",
+   "file": "skin-clementine.webp",
+   "fallback": "skin-clementine.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Clementine — New Year mandarin costume",
+    "ru": "Clementine — костюм «Новогодний мандарин»"
+   },
+   "name": "Clementine",
+   "role": {
+    "en": "New Year mandarin",
+    "ru": "Новогодний мандарин"
+   }
+  },
+  {
+   "key": "bijou",
+   "file": "skin-bijou.webp",
+   "fallback": "skin-bijou.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Bijou — Tree bauble costume",
+    "ru": "Bijou — костюм «Ёлочный шар»"
+   },
+   "name": "Bijou",
+   "role": {
+    "en": "Tree bauble",
+    "ru": "Ёлочный шар"
+   }
+  },
+  {
+   "key": "dasha",
+   "file": "skin-dasha.webp",
+   "fallback": "skin-dasha.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Dasha — Nesting doll costume",
+    "ru": "Dasha — костюм «Матрёшка»"
+   },
+   "name": "Dasha",
+   "role": {
+    "en": "Nesting doll",
+    "ru": "Матрёшка"
+   }
   }
  ]
 }
