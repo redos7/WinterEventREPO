@@ -1859,6 +1859,7 @@ namespace StarlightCabaret
                     if (!w.Guest) w.Guest = rig.GetComponent<NativeGuestView>();
                     bool tumbling = (bool?)guest["tumbling"] == true;
                     var at = guest["position"] as JArray;
+                    if (Places.Below(rig.position)) continue; // no snow there
                     float centre = at != null && at.Count == 3 ? (float)at[1] : rig.position.y + .85f;
                     bool crouched = (bool?)guest["crouched"] == true;
                     var sole = rig.position; sole.y = centre - (crouched ? .50f : .85f);
@@ -1886,6 +1887,7 @@ namespace StarlightCabaret
             var mod = CabaretPlugin.Active;
             if (!avatar.isActiveAndEnabled || Disabled(avatar) || mod.Seated(avatar) ||
                 (avatar == PlayerAvatar.instance && StageRoles.Supported && !Visible(StageRoles.Mine))) return;
+            if (avatar == PlayerAvatar.instance && Places.InWater) return;
             var sole = avatar.transform.position - Vector3.up * pivotToSole;
             if ((sole - eye).sqrMagnitude > Reach * Reach) return;
             var visual = avatar.playerAvatarVisuals ? avatar.playerAvatarVisuals.transform : avatar.transform;

@@ -1,0 +1,16 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "Windows/D3D11",
+  "bundle": "881ec494c851c2e90536ffdf15007c22ba2a42b972b5d573b0ed58c95d76d08a",
+  "sources": {
+    "Assets/Editor/BuildWater.cs": "b60b77f92b915d0d1239e03932d07321913fca3139b73341dd9a8a6ae604b462",
+    "Assets/StillGlow.shader": "606b72b2ccea04c02c50f0a4eddc2ab806e5fd5de43d71b49de7ccbc802643a7",
+    "Assets/StillIce.shader": "d2b0e4b7699ed1fbd8d8ccd90ac863308a6cedd08912ffa503770c9430b26d4b",
+    "Assets/StillLand.shader": "556791f0e4364ddbe1011e75ef420950ea93d4fec4b7e020a3a16bd23b0bfc3e",
+    "Assets/StillSky.shader": "232b03180b1219f50b393982d7eaf543b18a1df2b0d8d03d71191e099488a974",
+    "Assets/StillSurface.shader": "4346df28ef2e5031b43b55ddd09189c1284d7dfe9162c97ecfeaa97776e3ad28",
+    "Assets/StillUnder.shader": "7da93695735cd134829ba3087f6b6117e4c933600d553d0ce5536c34eb3ea9e9",
+    "Assets/StillVeil.shader": "902acb86ad2cbb81572cc4fd49e8116ee73c3b583a5b7faf65c30d67a0f7c504",
+    "Assets/StillWell.shader": "f0c21ab9e34a7126d0aeb3c15f8edabbab90ab8e3c02ce316c96b779fd14e267"
+  }
+}

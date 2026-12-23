@@ -9108,6 +9108,10 @@
    "ru": "Пружина натянута. Теперь ключ снаружи.",
    "en": "The spring is wound. Now the key outside."
   },
+  "water.jump": {
+   "ru": "Прыгни в воду",
+   "en": "Jump into the water"
+  },
   "glass.sit": {
    "ru": "   Войти в вагон",
    "en": "   Step aboard"

@@ -64,7 +64,7 @@ namespace StarlightCabaret
         internal static System.Func<Vector3,bool> Ice;
         public Materials.Type At(Vector3 world)
         {
-            if(Ice!=null && Ice(world))return Materials.Type.Ice;
+            if(Ice!=null && !Places.InWater && Ice(world))return Materials.Type.Ice;
             if(snowArea.HasValue)
             {
                 var local=venue.InverseTransformPoint(world);

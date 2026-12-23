@@ -335,7 +335,7 @@ namespace StarlightCabaret
                     {
                         var guest = pair.Value;
                         if (!guest || !guest.Valid || !guest.gameObject.activeInHierarchy) continue;
-                        Stand(pair.Key, guest, Who != null ? Who(pair.Key) : Here != null ? Here(guest.transform.position) : guest.InsideNow && !BehindGlass(guest.transform.position) && !LibraryGravity.Workshop(room.doorFrame.InverseTransformPoint(guest.transform.position) - room.lipAt), guest.transform.position, guest.transform.rotation, dt);
+                        Stand(pair.Key, guest, Who != null ? Who(pair.Key) : Here != null ? Here(guest.transform.position) : guest.InsideNow && !Elsewhere(guest.transform.position) && !LibraryGravity.Workshop(room.doorFrame.InverseTransformPoint(guest.transform.position) - room.lipAt), guest.transform.position, guest.transform.rotation, dt);
                     }
                 var pc = PlayerController.instance;
                 var camera = Camera.main;

@@ -965,6 +965,7 @@ pub struct Room {
     hour: HourWheel,
     finery_bell: u64,
     glass: WinterGlass,
+    water: StillWater,
     owl: GladeOwl,
     star_door: Option<RigidBodyHandle>,
     station_door: Option<RigidBodyHandle>,
@@ -1119,6 +1120,7 @@ impl Room {
             hour: HourWheel::default(),
             finery_bell: 0,
             glass: WinterGlass { centre: install_glass(&mut physics, &map)?, ..Default::default() },
+            water: StillWater { centre: install_water(&mut physics, &map)?, ..Default::default() },
             owl: GladeOwl::default(),
             map,
             physics,
@@ -1501,6 +1503,12 @@ impl Room {
         }
         let position = self.physics.bodies[p.body].translation();
         if p.role.flying && !matches!(action,Action::FestiveUse { mode: Some(FestiveMode::Stow), .. }|Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::RoleGoto{..}|Action::RoleFollow{..}|Action::Quest{..}|Action::Screen{..}|Action::Expression{..}|Action::Costume{..}|Action::Colors{..}) {return Err("land_before_interaction".into());}
+        if (matches!(&action, Action::FestiveUse { kind, .. } if *kind != BONFIRE) && !matches!(action, Action::FestiveUse { mode: Some(FestiveMode::Stow), .. })
+            || matches!(action, Action::SnowMake | Action::PropThrow { .. }))
+            && p.under_ice(self.library_door, position)
+        {
+            return Err("out_of_reach".into());
+        }
         if self.visit_refuses(actor, &action) {
             return Err("visiting".into());
         }
@@ -1517,6 +1525,9 @@ impl Room {
             }
             if key == FINERY_KEY {
                 return self.finery_ask(actor, value.as_i64().unwrap_or(-1));
+            }
+            if key == WATER_ENTER {
+                return self.water_enter(actor);
             }
             if key == GLASS_ENTER {
                 return self.glass_enter(actor);
@@ -2431,6 +2442,7 @@ impl Room {
         self.hour_tick();
         self.finery_tick();
         self.glass_tick();
+        self.water_tick();
         self.owl_tick();
         self.props_hold();
         #[cfg(test)]
@@ -2641,6 +2653,7 @@ impl Room {
                     }
                     if let Some(door) = self.library_door
                         && !p.behind_glass(library_door, self.physics.bodies[p.body].translation())
+                        && !p.under_ice(library_door, self.physics.bodies[p.body].translation())
                         && p.walk_doorway(&mut self.physics, door, before)
                     {
                         self.revision += 1;
@@ -2666,7 +2679,8 @@ impl Room {
             let wing = p.wing.and_then(|room| self.map.quest.as_ref().map(|q| (q, room)));
             let mut library = self.library_door.filter(|_| p.in_doorway());
             let town = p.behind_glass(library, pos);
-            let recovery_y = if town { self.map.origin[1] + GLASS_AT[1] - 12. } else { library.map_or(origin[1] - 15., |door| door.y + LIBRARY_RECOVERY_Y) };
+            let water = p.under_ice(library, pos);
+            let recovery_y = if water { self.map.origin[1] - 20. } else if town { self.map.origin[1] + GLASS_AT[1] - 12. } else { library.map_or(origin[1] - 15., |door| door.y + LIBRARY_RECOVERY_Y) };
             if !pos.is_finite() || pos.y < recovery_y {
                 if library.take().is_some() {
                     p.set_doorway(&mut self.physics, false);
@@ -2683,7 +2697,11 @@ impl Room {
                 p.footing = None;
             }
             // The deep galleries extend beyond the estate fence.
-            if town && library.is_some() {
+            if water && library.is_some() {
+                let centre = self.map.point(WATER_AT);
+                pos.x = pos.x.clamp(centre.x - WATER_REACH, centre.x + WATER_REACH);
+                pos.z = pos.z.clamp(centre.z - WATER_REACH, centre.z + WATER_REACH);
+            } else if town && library.is_some() {
                 let centre = self.map.point(GLASS_AT);
                 pos.x = pos.x.clamp(centre.x - GLASS_REACH, centre.x + GLASS_REACH);
                 pos.z = pos.z.clamp(centre.z - GLASS_REACH, centre.z + GLASS_REACH);
@@ -2835,6 +2853,7 @@ impl Room {
         self.hour_put(&mut state);
         self.finery_put(&mut state);
         self.glass_put(&mut state);
+        self.water_put(&mut state);
         state["players"] = Value::Array(players);
         if let Some(archive) = self.photos.snapshot() {
             state["photo_archive"] = archive;
@@ -3827,6 +3846,7 @@ include!("hour_wheel.rs");
 include!("hour_wheel_tests.rs");
 include!("finery.rs");
 include!("winter_glass.rs");
+include!("still_water.rs");
 include!("glade_owl.rs");
 include!("hall_lights.rs");
 include!("host_hall.rs");

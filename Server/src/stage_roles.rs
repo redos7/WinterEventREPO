@@ -56,7 +56,7 @@ impl Room {
     }
     fn role_return_point(&self,actor:i32) -> Result<Vector> {
         let p=self.players.get(&actor).ok_or("not_joined")?;
-        if let Some(pos)=p.role.return_position { if self.role_clear(actor,pos) {return Ok(pos);} }
+        if let Some(pos)=p.role.return_position { if self.role_clear(actor,pos)&&!self.beyond(pos) {return Ok(pos);} }
         self.map.arrivals.iter().map(|v|self.map.point(*v)+Vector::Y*0.4)
             .find(|v|self.role_clear(actor,*v)).ok_or("no_spawn".into())
     }
