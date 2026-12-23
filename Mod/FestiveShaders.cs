@@ -23,6 +23,7 @@ namespace StarlightCabaret
                 SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Direct3D11) return;
             LoadBundle("CabaretShaders.festive");
             LoadBundle("CabaretShaders.librarySky");
+            LoadBundle("CabaretShaders.finery");
         }
         static void LoadBundle(string resource)
         {

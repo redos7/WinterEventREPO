@@ -2557,7 +2557,7 @@ impl Room {
                     // Everyone in the room wears a different one of the drawn costumes (as many were drawn as
                     // there were members: the whole set while all are there) and shows the face. One sent home
                     // or dropped takes theirs along; counted over the team, the rest could never match the set.
-                    let mut worn: Vec<u8> = here.iter().filter_map(|(a, _)| self.players.get(a)).map(|p| p.costume).collect();
+                    let mut worn: Vec<u8> = here.iter().filter_map(|(a, _)| self.players.get(a)).map(|p| if p.finery_on { 0 } else { p.costume }).collect();
                     worn.sort();
                     worn.dedup();
                     let faces = here.iter().filter_map(|(a, _)| self.players.get(a)).all(|p| p.expressions[*face] >= 50);

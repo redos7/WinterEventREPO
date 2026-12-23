@@ -634,6 +634,12 @@ pub(crate) struct Player {
     /// (2.35, hour_wheel.rs) The workshop's gate is open for them; they have a gear from it.
     hour_open: bool,
     brass_gear: bool,
+    /// (2.35, finery.rs)
+    finery_own: bool,
+    finery_on: bool,
+    finery_told: bool,
+    /// Their client has spoken of it, so it can also take it off.
+    finery_knows: bool,
     seat: Option<usize>,
     arrival: usize,
     // Movement envelope (see `Room::step`): where the body was before this step's physics, the
@@ -957,6 +963,7 @@ pub struct Room {
     library_door: Option<Vector>,
     moon: MoonThreads,
     hour: HourWheel,
+    finery_bell: u64,
     owl: GladeOwl,
     star_door: Option<RigidBodyHandle>,
     station_door: Option<RigidBodyHandle>,
@@ -1109,6 +1116,7 @@ impl Room {
             library_door: install_library(&mut physics, &map),
             moon: MoonThreads::default(),
             hour: HourWheel::default(),
+            finery_bell: 0,
             owl: GladeOwl::default(),
             map,
             physics,
@@ -1360,6 +1368,10 @@ impl Room {
                 doorway_at_warp: None,
                 hour_open: false,
                 brass_gear: false,
+                finery_own: false,
+                finery_on: false,
+                finery_told: false,
+                finery_knows: false,
                 seat: None,
                 arrival: slot,
             },
@@ -1501,6 +1513,9 @@ impl Room {
             if key == HOUR_GEAR_KEY {
                 return self.hour_gear(actor);
             }
+            if key == FINERY_KEY {
+                return self.finery_ask(actor, value.as_i64().unwrap_or(-1));
+            }
             if let Some(k) = key.strip_prefix("StarlightCabaret.skyRide.") {
                 self.sky_intent(actor, k, expected, value)?;
                 self.revision += 1;
@@ -1557,11 +1572,14 @@ impl Room {
                 self.players.get_mut(&actor).unwrap().expressions = weights;
             }
             Action::Costume { preset } => {
+                if preset == FINERY_PRESET {
+                    return self.finery_wear(actor, true);
+                }
                 if preset > MAX_COSTUME_PRESET {
                     return Err("invalid_costume".into());
                 }
                 if !costume_allowed(preset, p.role.kind) { return Err("costume_role_required".into()); }
-                if p.costume == preset {
+                if p.costume == preset || p.finery_on {
                     return Ok(());
                 }
                 self.players.get_mut(&actor).unwrap().costume = preset;
@@ -2394,6 +2412,7 @@ impl Room {
         self.route_tick();
         self.moon_tick();
         self.hour_tick();
+        self.finery_tick();
         self.owl_tick();
         self.props_hold();
         #[cfg(test)]
@@ -2734,6 +2753,7 @@ impl Room {
                     row["moon_light"] = json!(spot);
                 }
                 self.hour_row(*actor, p, &mut row);
+                self.finery_row(p, &mut row);
             }
             // A local contact is constant throughout a hold. Send it once per change,
             // including an explicit null on release for incremental player patches.
@@ -2789,6 +2809,7 @@ impl Room {
         }
         self.moon_put(&mut state);
         self.hour_put(&mut state);
+        self.finery_put(&mut state);
         state["players"] = Value::Array(players);
         if let Some(archive) = self.photos.snapshot() {
             state["photo_archive"] = archive;
@@ -3778,6 +3799,7 @@ include!("library_gravity.rs");
 include!("moon_threads.rs");
 include!("hour_wheel.rs");
 include!("hour_wheel_tests.rs");
+include!("finery.rs");
 include!("glade_owl.rs");
 include!("hall_lights.rs");
 include!("host_hall.rs");

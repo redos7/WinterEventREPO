@@ -262,8 +262,53 @@ fn session(
     Ok(())
 }
 
+/// The one thing there is one of: whether somebody has it, and letting it go again. For the server's own user, on its own
+/// machine; the running world answers, a stopped one's save is only read.
+fn finery(dir: &std::path::Path, what: &str) -> Result<(), Box<dyn std::error::Error>> {
+    if what != "status" && what != "release" {
+        return Err("Usage: red-native-world finery <private-state-dir> status|release".into());
+    }
+    if fs::metadata(dir)?.uid() != unsafe { libc::geteuid() } {
+        return Err("wrong_state_owner".into());
+    }
+    let (ask, said) = (dir.join("finery.ask"), dir.join("finery.said"));
+    let _ = fs::remove_file(&said);
+    fs::write(&ask, what)?;
+    for _ in 0..50 {
+        std::thread::sleep(Duration::from_millis(100));
+        if let Ok(answer) = fs::read_to_string(&said) {
+            let _ = fs::remove_file(&said);
+            println!("{answer}");
+            return Ok(());
+        }
+    }
+    let _ = fs::remove_file(&ask);
+    if what == "release" {
+        return Err("the world is not running: start it, then ask again (nothing was changed)".into());
+    }
+    // The estate's own file has it; a world stopped before there was one has nothing to tell.
+    let save: serde_json::Value = match fs::read(dir.join("worlds.estate.json")) {
+        Ok(bytes) => serde_json::from_slice(&bytes)?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => serde_json::Value::Null,
+        Err(e) => return Err(e.into()),
+    };
+    fn find(v: &serde_json::Value) -> Option<&serde_json::Value> {
+        match v {
+            serde_json::Value::Object(o) => o.get("finery").or_else(|| o.values().find_map(find)),
+            serde_json::Value::Array(a) => a.iter().find_map(find),
+            _ => None,
+        }
+    }
+    let f = find(&save);
+    println!("{}", serde_json::json!({"claimed": f.is_some(), "at": f.map(|f| f["at"].clone()), "taken": f.map(|f| f["taken"].clone()), "world": "stopped"}));
+    Ok(())
+}
+
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = env::args().collect();
+    if args.len() == 4 && args[1] == "finery" {
+        return finery(&PathBuf::from(&args[2]), &args[3]);
+    }
     if args.len() != 3 {
         return Err("Usage: red-native-world <private-state-dir> <cabaret-map.json>".into());
     }
@@ -303,6 +348,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if let Err(e) = engine.attach_photos(dir.join("photos")) {
         eprintln!("photo_archive_unavailable: {e}");
     }
+    engine.attach_desk(dir.clone());
     let path = dir.join("bridge.sock");
     if let Ok(meta) = fs::symlink_metadata(&path) {
         if !meta.file_type().is_socket() || meta.uid() != unsafe { libc::geteuid() } {

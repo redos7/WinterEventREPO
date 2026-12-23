@@ -245,12 +245,14 @@ namespace StarlightCabaret
         internal float Hip(int preset) => preset > 0 && preset <= cache.Length ? cache[preset - 1]?.Hip ?? HourGear.Bare : HourGear.Bare;
         internal GameObject[] Attach(int preset, PlayerCosmetics target)
         {
-            var roots=Attach(preset,socket=>target.cosmeticParents.FirstOrDefault(p=>p.parent&&p.parent.name==socket)?.parent);
             var rig=target.playerAvatarVisuals;
+            Func<string,Transform> mounts=socket=>target.cosmeticParents.FirstOrDefault(p=>p.parent&&p.parent.name==socket)?.parent;
+            var roots=preset==Finery.Preset?Fine(mounts,rig.transform,rig.playerAvatar&&rig.playerAvatar==PlayerAvatar.instance||rig.isMenuAvatar):Attach(preset,mounts);
             if(rig&&rig.playerAvatar&&rig.playerAvatar==PlayerAvatar.instance)rig.ApplyLocalVisibilityBody();
             return roots;
         }
-        internal GameObject[] Attach(int preset, Transform rig) => Attach(preset,socket=>rig.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==socket));
+        internal GameObject[] Attach(int preset, Transform rig) => preset==Finery.Preset ? Fine(socket=>rig.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==socket),rig,!rig.GetComponentInParent<NativeGuestView>()) : Attach(preset,socket=>rig.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==socket));
+        GameObject[] Fine(Func<string,Transform> mounts,Transform rig,bool own)=>Finery.Ready?Finery.Attach(mounts,rig,own):Attach(Finery.Cover,mounts);
         GameObject[] Attach(int preset, Func<string,Transform> mountFor)
         {
             int index = preset - 1;

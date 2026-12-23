@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.52
+
+- Small improvements to the estate.
+- Update both the mod and the Event Server.
+- Небольшие улучшения поместья.
+- Обновить нужно и мод, и сервер.
+
 ## 2.34.51
 
 - The market cat has moods now. Petting and biscuits win its trust, a snowball or a firecracker frightens it, and it plays more when it is lively and rests more when it is tired.

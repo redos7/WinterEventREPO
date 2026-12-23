@@ -117,8 +117,20 @@ pub struct Activities {
     /// (2.35) Who has a gear from the workshop (hour_wheel.rs), as hashes: saved like the tree's lights.
     #[serde(skip)]
     pub gears: Vec<u64>,
+    #[serde(skip)]
+    pub finery: Option<Finery>,
 }
 /// Everybody keeps theirs; only past any number that ever came would the oldest be forgotten.
+/// (2.35, finery.rs) Whose the one thing is, as a hash, and since when.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Finery {
+    pub who: u64,
+    pub at: u64,
+    #[serde(default)]
+    pub taken: bool,
+    #[serde(default)]
+    pub on: bool,
+}
 pub fn keep_gear(gears: &mut Vec<u64>, who: u64) {
     if !gears.contains(&who) {
         if gears.len() >= 2048 {
@@ -209,14 +221,17 @@ pub struct EstateSave {
     pub tree: Vec<TreeLight>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub gears: Vec<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finery: Option<Finery>,
 }
 impl Activities {
     pub fn estate(&self) -> EstateSave {
-        EstateSave { night: self.night.clone(), owl_sorted: self.owl_sorted.clone(), owl_sent: self.owl_sent.clone(), owl_reply: self.owl_reply.clone(), owl_trace: self.owl_trace.clone(), owl_wind: self.owl_wind.clone(), owl_notes: self.owl_notes.clone(), owl_carousel: self.owl_carousel.clone(), owl_deer: self.owl_deer.clone(), owl_sleigh: self.owl_sleigh.clone(), owl_parcels: self.owl_parcels.clone(), valves: self.valves.clone(), chart: self.chart.clone(), star_open: self.star_open.clone(), moon_points: self.moon_points.clone(), mini_run: self.mini_run.clone(), first_run: self.first_run.clone(), tree: self.tree.clone(), gears: self.gears.clone() }
+        EstateSave { finery: self.finery.clone(), night: self.night.clone(), owl_sorted: self.owl_sorted.clone(), owl_sent: self.owl_sent.clone(), owl_reply: self.owl_reply.clone(), owl_trace: self.owl_trace.clone(), owl_wind: self.owl_wind.clone(), owl_notes: self.owl_notes.clone(), owl_carousel: self.owl_carousel.clone(), owl_deer: self.owl_deer.clone(), owl_sleigh: self.owl_sleigh.clone(), owl_parcels: self.owl_parcels.clone(), valves: self.valves.clone(), chart: self.chart.clone(), star_open: self.star_open.clone(), moon_points: self.moon_points.clone(), mini_run: self.mini_run.clone(), first_run: self.first_run.clone(), tree: self.tree.clone(), gears: self.gears.clone() }
     }
     pub fn set_estate(&mut self, e: EstateSave) {
         self.tree = TreeLight::kept(e.tree);
         self.gears = e.gears;
+        self.finery = e.finery;
         self.night = e.night; self.owl_sorted = e.owl_sorted; self.owl_sent = e.owl_sent; self.owl_reply = e.owl_reply; self.owl_trace = e.owl_trace; self.owl_wind = e.owl_wind; self.owl_notes = e.owl_notes; self.owl_carousel = e.owl_carousel; self.owl_deer = e.owl_deer; self.owl_sleigh = e.owl_sleigh; self.owl_parcels = e.owl_parcels; self.valves = e.valves; self.chart = e.chart; self.star_open = e.star_open; self.moon_points = e.moon_points; self.mini_run = e.mini_run; self.first_run = e.first_run; 
     }
 }

@@ -97,6 +97,7 @@ pub struct Engine {
     /// The stage screen's fetcher (screen_video.rs), when the world has a state directory for it.
     screen: Option<crate::world::ScreenLink>,
     photos: Option<Arc<crate::world::photo_archive::Writer>>,
+    desk: Option<std::path::PathBuf>,
 }
 impl Engine {
     pub fn new(map: Map) -> Self {
@@ -113,6 +114,7 @@ impl Engine {
             steps: 0,
             screen: None,
             photos: None,
+            desk: None,
         }
     }
     pub fn load(&mut self, path: &Path) -> Result<()> {
@@ -180,6 +182,9 @@ impl Engine {
             room.step();
         }
         self.steps += 1;
+        if self.steps % crate::ticks(1.) == 0 {
+            self.desk_look();
+        }
         if self.steps % crate::ticks(2.) == 0 && self.rooms.values().any(|r| r.len() > 0) {
             self.dirty = true;
         }
@@ -202,6 +207,25 @@ impl Engine {
     pub fn attach_screen(&mut self, dir: std::path::PathBuf) -> std::io::Result<()> {
         self.screen = Some(crate::world::ScreenLink::start(dir)?);
         Ok(())
+    }
+    /// (2.35) A word from this machine only: `red-native-world finery <state-dir> status|release` leaves it in the private
+    /// state directory and waits for the answer beside it.
+    pub fn attach_desk(&mut self, dir: std::path::PathBuf) {
+        self.desk = Some(dir);
+    }
+    fn desk_look(&mut self) {
+        let Some(dir) = &self.desk else { return };
+        let ask = dir.join("finery.ask");
+        let Ok(what) = std::fs::read_to_string(&ask) else { return };
+        let _ = std::fs::remove_file(&ask);
+        let mut said = serde_json::Map::new();
+        for (name, room) in &mut self.rooms {
+            if what.trim() == "release" {
+                self.dirty |= room.finery_release();
+            }
+            said.insert(name.clone(), room.finery_status());
+        }
+        let _ = std::fs::write(dir.join("finery.said"), Value::Object(said).to_string());
     }
     /// Twice a second: tell the fetcher what the queues hold, and the rooms what it has made of them.
     pub fn screen_sync(&mut self) {
@@ -299,6 +323,7 @@ impl Engine {
                 if let Some(old) = self.rooms.get_mut(&room) {
                     fresh.ledger_carry(old);
                     fresh.gears_carry(old);
+                    fresh.finery_carry(old);
                 }
                 let state = fresh.snapshot();
                 self.rooms.insert(room, fresh);
