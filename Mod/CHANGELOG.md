@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.34.51
+
+- The market cat has moods now. Petting and biscuits win its trust, a snowball or a firecracker frightens it, and it plays more when it is lively and rests more when it is tired.
+- It has new habits around the stall: it digs in the snow, scratches, stretches, shakes the snow off, lies down with its paws tucked in and stalks before it pounces.
+- It steps aside for people who walk at it, and follows you round corners in curves without stopping to turn.
+- It moves more naturally: its shoulders, back and tail hold together through turns, sits and naps.
+- Update both the mod and the Event Server. With an older server the cat keeps its old round.
+- У кота на рынке теперь есть настроение. Ласка и печенье завоёвывают его доверие, снежок или петарда пугают, бодрый кот больше играет, а уставший больше отдыхает.
+- У кота появились новые привычки: он копается в снегу, чешется, потягивается, стряхивает снег, ложится, подобрав лапы, и подкрадывается перед прыжком.
+- Кот отходит с дороги, если идти прямо на него. За вами он поворачивает по дуге, не останавливаясь на углах.
+- Кот двигается естественнее: плечи, спина и хвост не ломаются на поворотах, когда он садится и когда спит.
+- Обновить нужно и мод, и сервер. Со старым сервером кот ходит по-прежнему.
+
 ## 2.34.50
 
 - Small improvements to the estate.
