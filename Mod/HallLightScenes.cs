@@ -51,6 +51,20 @@ namespace StarlightCabaret
             new float[]{ .10f, .08f, 1.8f, .30f, .25f, .50f, .40f, .80f, .70f, .60f, 0,    0,    0,    0,    .80f, 0,    .40f, 0,     1,    .60f, 1,    0,    .55f },  // romance
             new float[]{ .02f, 0,    .35f, 1.9f, 2.1f, .30f, .12f, .35f, 1,    .45f, 1,    1,    0,    0,    0,    0,    0,    0,     .60f, 1,    .35f, 0,    0 },     // show
         };
+        // (2.35) What music makes of a scene that has no show of its own, by the mode (calm, lively): the evening's lamps step back a
+        // little and the rig comes in, by HallMoves.Activity, so that a guest sees the beat whatever scene the host left on. The
+        // cinema a video brings (screen_auto) stays dark for a film; a clip with a beat gets the garlands and a few beams back.
+        static readonly float[][] Evening =
+        {
+            //          House Amber Cand  Wash  Key   Garl  Pool  Tree  Star  Amb   Back  Foll  Movr  Ball  Colr  Flood Brth  Chase  Heads Foot  Up    Blind Crowd
+            new float[]{ .70f, .65f, 1,    .90f, .90f, 1,    .90f, .90f, 1,    .85f, 0,    0,    .20f, 0,    0,    0,    0,    0,     .35f, .50f, .70f, 0,    .15f },
+            new float[]{ .34f, .25f, .85f, .60f, .60f, 1,    .70f, .75f, 1,    .68f, 0,    0,    .62f, 0,    0,    0,    0,    0,     .90f, .75f, 1,    .80f, .40f },
+        };
+        static readonly float[][] Clip =
+        {
+            new float[]{ .02f, 0,    .55f, 0,    0,    .50f, .22f, .30f, .15f, .42f, 0,    0,    0,    0,    0,    0,    0,    0,     .15f, .10f, .40f, 0,    0 },
+            new float[]{ .02f, 0,    .50f, 0,    0,    .85f, .32f, .40f, .30f, .45f, 0,    0,    .35f, 0,    0,    0,    0,    0,     .55f, .25f, .80f, .50f, .15f },
+        };
         internal const float FadeSeconds = 2.5f, BrightnessSeconds = 1f, FilmHold = 4f;
 
         static HallLightScenes instance;
@@ -62,12 +76,13 @@ namespace StarlightCabaret
         internal static float FadeStartedAt = -100, FadeLength;
         internal static int FollowActor;
         internal static Vector3 FollowAim;
-        static float chaseClock, aimTurned, aimTime;
+        static float aimTurned, aimTime;
         /// The movers' fastest turn (mover 0, degrees a second over a quarter second of game time) since the probe last reset it.
         internal static float AimRateMax;
 
         VenueModel hall;
-        readonly float[] level = new float[Channels], from = new float[Channels], target = new float[Channels];
+        // The scene's own levels as they fade; `lit` is what the fixtures get: those, or what the music makes of them.
+        readonly float[] level = new float[Channels], lit = new float[Channels], from = new float[Channels], target = new float[Channels];
         float fadeAt = -100, fadeFor = 1, filmEnded = -1, inHall, ambient = 1, missing = -1;
         bool seeded, filmShown;
         int brightnessShown = 100;
@@ -96,7 +111,7 @@ namespace StarlightCabaret
         }
 
         internal void Bind(VenueModel venue) { hall = venue; }
-        void Awake() { instance = this; for (int c = 0; c < Channels; c++) level[c] = from[c] = target[c] = Looks[0][c]; }
+        void Awake() { instance = this; for (int c = 0; c < Channels; c++) level[c] = lit[c] = from[c] = target[c] = Looks[0][c]; }
         void OnDestroy()
         {
             foreach (var o in owned) if (o) Destroy(o);
@@ -155,28 +170,26 @@ namespace StarlightCabaret
             float now = Time.unscaledTime, k = Mathf.Clamp01((now - fadeAt) / fadeFor);
             Fading = k < 1; k = k * k * (3 - 2 * k);
             for (int c = 0; c < Channels; c++) level[c] = Mathf.Lerp(from[c], target[c], k);
-            // The music's beat (HallMusic, 2.30): the chase runs at its own pace, a bar a turn while a beat is held. Before 2.30 it
-            // ran faster the louder the speakers were, and so raced with every syllable.
             HallMusic.Tick();
-            chaseClock += Time.unscaledDeltaTime * HallMusic.Moves.Chase;
+            float music = WithMusic(now);
             bool visible = hall == null || hall.Visible;
             // Settled in the evening's light at full brightness, there is nothing to scale: after one pass that put every
             // lamp back to its own, the lamps and the fixtures are left alone.
-            bool idle = !Fading && Shown == "evening" && brightnessShown == 100;
+            bool idle = !Fading && Shown == "evening" && brightnessShown == 100 && music <= .001f;
             // SetVisible changes every fixture's enabled flag, including the ones
             // that should stay dark. Reconcile the rig even when the look is idle.
             if (idle && settled && visible == lastVisible) { ambient = 1; return; }
             lastVisible = visible;
             settled = idle;
             // The star over the stage (its own paint, see Start) goes down with its glow.
-            if (stageStar) { float star = Mathf.Lerp(.12f, 1, Mathf.Clamp01(level[Star])); if (star != starShown) { starShown = star; stageStar.SetColor("_EmissionColor", starGlow * star); } }
+            if (stageStar) { float star = Mathf.Lerp(.12f, 1, Mathf.Clamp01(lit[Star])); if (star != starShown) { starShown = star; stageStar.SetColor("_EmissionColor", starGlow * star); } }
             // The embroidered thread borrows the existing curtain wash and goes dark for films.
-            if (velvet && washShown != level[Wash])
+            if (velvet && washShown != lit[Wash])
             {
-                washShown = level[Wash];
+                washShown = lit[Wash];
                 velvet.SetColor("_EmissionColor", velvetGlow * Mathf.Min(washShown, 1.35f));
             }
-            foreach (var lamp in lamps) lamp.Apply(level[lamp.Channel], visible);
+            foreach (var lamp in lamps) lamp.Apply(lit[lamp.Channel], visible);
             var cam = Camera.main;
             if (cam)
             {
@@ -184,7 +197,7 @@ namespace StarlightCabaret
                 bool inside = InHall(p);
                 inHall = Mathf.MoveTowards(inHall, inside ? 1 : 0, Time.unscaledDeltaTime * 2);
             }
-            ambient = Mathf.Lerp(1, level[Ambient], inHall);
+            ambient = Mathf.Lerp(1, lit[Ambient], inHall);
             try { Drive(visible, cam); }
             catch (Exception e)
             {
@@ -192,6 +205,24 @@ namespace StarlightCabaret
                 settled = false;
                 if (now >= nextRigWarning) { nextRigWarning = now + 5; Debug.LogWarning("[Starlight Cabaret] Hall light frame skipped: " + e); }
             }
+        }
+        float clip; float clipSince = -1;
+        float WithMusic(float now)
+        {
+            float a = HallMusic.Moves.Activity; int mode = HallMusic.ModeIndex; float[] look = null;
+            if (mode < HallMoves.Off && Shown == "evening") look = Evening[mode];
+            else if (mode < HallMoves.Off && Shown == "cinema" && Film && HallMusic.FromScreen)
+            {
+                // A link's video with a beat that has held for four seconds; a film from the library never.
+                bool song = HallMusic.Locked && (string)(NativeCabaretClient.World?["screen_play"] as JObject)?["source"] != "plex";
+                if (!song) clipSince = -1; else if (clipSince < 0) clipSince = now;
+                look = Clip[mode];
+            }
+            else clipSince = -1;
+            clip = Mathf.MoveTowards(clip, clipSince >= 0 && now - clipSince > 4 ? 1 : 0, Time.unscaledDeltaTime / 3f);
+            if (Shown == "cinema") a *= clip;
+            for (int c = 0; c < Channels; c++) lit[c] = look == null ? level[c] : Mathf.Lerp(level[c], look[c] * (Dimmable[c] ? brightnessShown / 100f : 1), a);
+            return look == null ? 0 : a;
         }
         internal static bool InHall(Vector3 p) => Mathf.Abs(p.x) < 8.6f && p.z > -7.6f && p.z < 8.6f && p.y > -1.5f && p.y < 8.5f;
 
@@ -246,7 +277,7 @@ namespace StarlightCabaret
         // ---- what the other lights code asks
         /// The players' ambient under the hall's roof, for the scene (CabaretPlugin sets the game's ambient with it).
         internal static Color Indoors(Color c) => instance ? c * instance.ambient : c;
-        internal static float Level(int channel) => instance ? instance.level[channel] : Looks[0][channel];
+        internal static float Level(int channel) => instance ? instance.lit[channel] : Looks[0][channel];
         /// The hall is drawn (the venue is not hidden).
         internal static bool Visible => !instance || instance.hall == null || instance.hall.Visible;
         /// FestiveLights' sprites, by where they are: 1 a garland of the hall, 2 the tree, 3 the star over the stage, 4 a
@@ -259,15 +290,15 @@ namespace StarlightCabaret
             if (kind == 0) return 1;
             return (byte)(kind == 6 && chandelier ? 4 : 0);
         }
-        internal static float Sprite(byte group, float light) => instance ? light * instance.level[group == 2 ? Tree : group == 3 ? Star : House] : light;
-        /// A garland bulb of the hall: its own programme, the concert's breathing with the music, the dance's chase.
-        internal static float GarlandBulb(float own, float t, float order, float seed, float beat)
+        internal static float Sprite(byte group, float light) => instance ? light * instance.lit[group == 2 ? Tree : group == 3 ? Star : House] : light;
+        /// A garland bulb of the hall: its own programme at rest (the concert breathes, the dance runs), the music's pattern with music.
+        internal static float GarlandBulb(float own, float t, int place, float order, float seed)
         {
             if (!instance) return own;
-            var l = instance.level;
-            float breathe = (.40f + .60f * (.5f + .5f * Mathf.Sin(t * 1.25f + order * .3f + seed * .05f))) * (.55f + .9f * beat);
-            float chase = .10f + .90f * Mathf.Pow(.5f + .5f * Mathf.Cos(Mathf.PI * 2 * (order * .8f - chaseClock)), 6f) * (.75f + .5f * beat);
-            return Mathf.Lerp(Mathf.Lerp(own, breathe, l[Breathe]), chase, l[Chase]) * l[Garland];
+            var l = instance.lit; var moves = HallMusic.Moves; float a = moves.Activity;
+            if (l[Breathe] > 0) own = Mathf.Lerp(own, .22f + .33f * (.5f + .5f * Mathf.Sin(t * 1.25f + order * .3f + seed * .05f)), l[Breathe]);
+            if (l[Chase] > 0) own = Mathf.Lerp(own, HallMoves.OnePattern(0, moves.Chase, place, order), l[Chase]);
+            return (a > 0 ? Mathf.Lerp(own, moves.GarlandAt(place, order), a) : own) * l[Garland];
         }
 
         // ---- the host's page
@@ -527,9 +558,9 @@ namespace StarlightCabaret
             // The concert: a cool back light on the stage, and the follow spot on whoever is on the microphone, else the DJ
             // at the desk, else resting on the microphone.
             // Both beams meet at the microphone. Leave headroom for the key and follow spot.
-            Set(r.Back1, 1.6f * level[Back]); Set(r.Back2, 1.6f * level[Back]);
+            Set(r.Back1, 1.6f * lit[Back]); Set(r.Back2, 1.6f * lit[Back]);
             Vector3 aim = transform.TransformPoint(Microphone); FollowActor = 0;
-            if (level[Follow] > .003f)
+            if (lit[Follow] > .003f)
             {
                 var world = NativeCabaretClient.World; int mic = (int?)(world?["stage_roles"] as JObject)?["microphone"] ?? 0;
                 int dj = mic > 0 ? 0 : (int?)(world?["players"] as JArray)?.OfType<JObject>().FirstOrDefault(p => p["role"] is JObject role && (string)role["kind"] == "dj" && (bool?)role["at_desk"] == true)?["actor"] ?? 0;
@@ -543,10 +574,9 @@ namespace StarlightCabaret
             r.followAim = Vector3.SmoothDamp(r.followAim, aim, ref r.followSpeed, sweeping ? .55f : .2f, sweeping ? 9 : 40, Mathf.Max(dt, 1e-4f));
             FollowAim = r.followAim;
             r.FollowSpot.transform.LookAt(r.followAim);
-            Set(r.FollowSpot, 12f * level[Follow] * (FollowActor > 0 ? 1 : .6f));
-            // Dancing: four coloured spots sweeping the floor and the mirror ball down from the vault. With the music (HallMoves,
-            // 2.30) the spots move on at the beats, one change a bar (calm) or per two beats (lively), eased; the colours pass
-            // round the movers, cross-faded. Up to 2.29 the sweep was t x (a speed that rose with the loudness): every change
+            Set(r.FollowSpot, 12f * lit[Follow] * (FollowActor > 0 ? 1 : .6f));
+            // Dancing: four coloured spots sweeping the floor and the mirror ball down from the vault. With the music (HallMoves)
+            // they strike on the kick, move on and pass their colours round at the bar (twice a bar in the lively mode), eased. Up to 2.29 the sweep was t x (a speed that rose with the loudness): every change
             // of loudness threw the spots by the evening's whole time, hundreds of metres a second half an hour in.
             var moves = HallMusic.Moves;
             for (int i = 0; i < r.Movers.Length; i++)
@@ -556,31 +586,31 @@ namespace StarlightCabaret
                 // Turned toward its spot at most 120 degrees a second, whatever the frame rate.
                 var want = Quaternion.LookRotation(transform.TransformPoint(DanceFloor + new Vector3(sx, 0, sz)) - m.transform.position);
                 var before = m.transform.rotation;
-                m.transform.rotation = level[Movers] > .003f && r.moversAimed ? Quaternion.RotateTowards(m.transform.rotation, want, 120f * Mathf.Max(dt, 1e-4f)) : want;
+                m.transform.rotation = lit[Movers] > .003f && r.moversAimed ? Quaternion.RotateTowards(m.transform.rotation, want, 120f * Mathf.Max(dt, 1e-4f)) : want;
                 if (i == 0 && r.moversAimed) { aimTurned += Quaternion.Angle(before, m.transform.rotation); aimTime += dt; if (aimTime >= .25f) { AimRateMax = Mathf.Max(AimRateMax, aimTurned / aimTime); aimTurned = aimTime = 0; } }
                 int h = moves.HueStep;
                 Color was = Color.HSVToRGB(MoverHue[((i + h - 1) % 4 + 4) % 4], moves.Saturation, 1), now = Color.HSVToRGB(MoverHue[((i + h) % 4 + 4) % 4], moves.Saturation, 1);
                 m.color = Color.Lerp(was, now, moves.HueBlend);
-                Set(m, 10f * level[Movers] * moves.Intensity);
+                Set(m, 10f * lit[Movers] * moves.Intensity);
             }
-            r.moversAimed = level[Movers] > .003f;
-            float ball = level[Ball];
+            r.moversAimed = lit[Movers] > .003f;
+            float ball = lit[Ball];
             r.Ball.localPosition = Vector3.Lerp(BallUp, BallAt, Mathf.SmoothStep(0, 1, ball));
             r.Ball.localRotation = Quaternion.Euler(0, t * 22f % 360f, 0);
             float rod = Mathf.Max(.02f, BallUp.y + .3f - r.Ball.localPosition.y - .28f);
             r.Rod.localPosition = r.Ball.localPosition + Vector3.up * (.28f + rod / 2); r.Rod.localScale = new Vector3(.018f, rod / 2, .018f);
             bool shown = visible && ball > .02f;
             foreach (var part in r.BallParts) if (part.enabled != shown) part.enabled = shown;
-            Set(r.BallLight, 16f * ball);
+            Set(r.BallLight, 16f * ball * (1 - .7f * moves.Dark) * (1 + .25f * moves.Back));
             if (shown && cam) Glints(r, cam, ball);
             // The slow dance: two soft washes drifting through rose, amber and lavender.
             for (int i = 0; i < r.Washes.Length; i++)
             {
                 float phase = t * .045f + i * .5f, k = Mathf.Repeat(phase, 1) * 3; int a = (int)k;
                 r.Washes[i].color = Color.Lerp(WashHues[a % 3], WashHues[(a + 1) % 3], Mathf.SmoothStep(0, 1, k - a));
-                Set(r.Washes[i], 4.5f * level[Colour]);
+                Set(r.Washes[i], 4.5f * lit[Colour]);
             }
-            Set(r.Flood1, 2.56f * level[Flood]); Set(r.Flood2, 2.56f * level[Flood]);
+            Set(r.Flood1, 2.56f * lit[Flood]); Set(r.Flood2, 2.56f * lit[Flood]);
             Haze(r, cam, visible);
         }
         // Where a player is drawn (the local one by the game, the rest by the native client), feet.
@@ -600,7 +630,7 @@ namespace StarlightCabaret
             var centre = r.Ball.position; var view = (centre - cam.transform.position).normalized; var turn = r.Ball.rotation;
             var pin = (r.FollowSpot.transform.position - centre).normalized;
             int count = r.Movers.Length; if (moverDirs == null || moverDirs.Length != count) { moverDirs = new Vector3[count]; moverColours = new Color[count]; }
-            for (int i = 0; i < count; i++) { moverDirs[i] = (r.Movers[i].transform.position - centre).normalized; moverColours[i] = r.Movers[i].color * level[Movers]; }
+            for (int i = 0; i < count; i++) { moverDirs[i] = (r.Movers[i].transform.position - centre).normalized; moverColours[i] = r.Movers[i].color * lit[Movers]; }
             for (int f = 0; f < r.FacetNormals.Length; f += 4)
             {
                 var n = turn * r.FacetNormals[f]; var reflect = Vector3.Reflect(view, n);
@@ -615,7 +645,7 @@ namespace StarlightCabaret
         }
         void Haze(Rig r, Camera cam, bool visible)
         {
-            bool any = visible && cam && (level[Follow] > .003f || level[Movers] > .003f);
+            bool any = visible && cam && (lit[Follow] > .003f || lit[Movers] > .003f);
             if (r.BeamRenderer.enabled != any) r.BeamRenderer.enabled = any;
             if (!any) return;
             var eye = cam.transform.position; var home = transform.position;
@@ -629,11 +659,11 @@ namespace StarlightCabaret
                 r.BeamColour[v] = r.BeamColour[v + 1] = r.BeamColour[v + 2] = r.BeamColour[v + 3] = c32;
             }
             float far = Vector3.Distance(r.FollowSpot.transform.position, r.followAim);
-            Beam(0, r.FollowSpot, r.followAim - Vector3.up * .6f, .06f, far * Mathf.Tan(r.FollowSpot.spotAngle * .5f * Mathf.Deg2Rad) * .8f, .15f * level[Follow]);
+            Beam(0, r.FollowSpot, r.followAim - Vector3.up * .6f, .06f, far * Mathf.Tan(r.FollowSpot.spotAngle * .5f * Mathf.Deg2Rad) * .8f, .15f * lit[Follow]);
             for (int i = 0; i < r.Movers.Length; i++)
             {
                 var m = r.Movers[i]; var floor = m.transform.position + m.transform.forward * 6.2f;
-                Beam(1 + i, m, floor, .05f, 6.2f * Mathf.Tan(m.spotAngle * .5f * Mathf.Deg2Rad), .24f * level[Movers]);
+                Beam(1 + i, m, floor, .05f, 6.2f * Mathf.Tan(m.spotAngle * .5f * Mathf.Deg2Rad), .30f * lit[Movers] * HallMusic.Moves.Intensity);
             }
             r.Beams.vertices = r.BeamAt; r.Beams.colors32 = r.BeamColour;
         }

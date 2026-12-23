@@ -17,6 +17,11 @@ namespace StarlightCabaret
         // 2.30: per 20 ms window, the onset strength (rise of the log bass and broadband power) and the level, for the
         // hall's tempo (HallTempo). Window w is at [w & 255]; Windows is bumped after it is written.
         internal readonly float[] OnsetRing = new float[256], LevelRing = new float[256];
+        // (2.35) The same window by register, for the light show (HallBeat): how much the bass (kick), the middle (snare, clap)
+        // and the top (hats) rose, the bass's own level, the top's, and the seven bands' log levels (a change of chord).
+        internal readonly float[] LowRing = new float[256], MidRing = new float[256], HighRing = new float[256], BassRing = new float[256], TopRing = new float[256];
+        internal readonly float[][] BandRing = NewBands();
+        static float[][] NewBands() { var r = new float[256][]; for (int i = 0; i < r.Length; i++) r[i] = new float[7]; return r; }
         float logBass, logWide;
         readonly float[] logBand = new float[7];
         // Onset weights per band (63 Hz .. 4 kHz): the snare's body and crack (500 Hz .. 1 kHz) most, the kick a little less (a
@@ -97,11 +102,13 @@ namespace StarlightCabaret
                 float wide = broadband / count;
                 peakPower = Math.Max(wide, peakPower * .98f);
                 float scale = Math.Min(256, Math.Max(1, .0004f / (peakPower + 1e-9f)));
-                float flux = 0;
+                float flux = 0, mid = 0, high = 0; int slot = Windows & 255; var tint = BandRing[slot];
+                TopRing[slot] = (float)Math.Sqrt(bands[5].Power(count) + bands[6].Power(count));
                 for (int k = 0; k < bands.Length; k++)
                 {
-                    float lv = (float)Math.Log(1 + 2e4 * scale * bands[k].Power(count));
-                    flux += BandWeight[k] * Math.Max(0, lv - logBand[k]);
+                    float lv = (float)Math.Log(1 + 2e4 * scale * bands[k].Power(count)), rise = Math.Max(0, lv - logBand[k]);
+                    flux += BandWeight[k] * rise; tint[k] = lv;
+                    if (k == 3 || k == 4 || k == 5) mid += rise; else if (k == 6) high = rise;
                     logBand[k] = lv;
                 }
                 int spectrum = 0;
@@ -113,6 +120,7 @@ namespace StarlightCabaret
                 float onset = .3f * Math.Max(0, lb - logBass) + .2f * Math.Max(0, lw - logWide) + .4f * flux;
                 OnsetRing[Windows & 255] = onset;
                 LevelRing[Windows & 255] = Rms;
+                LowRing[slot] = Math.Max(0, lb - logBass); MidRing[slot] = mid / 3; HighRing[slot] = high; BassRing[slot] = (float)Math.Sqrt(power);
                 logBass = lb; logWide = lw;
                 ++Windows;
                 if (lockout > 0) --lockout;

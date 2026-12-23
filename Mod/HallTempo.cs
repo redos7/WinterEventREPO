@@ -2,347 +2,279 @@ using System;
 
 namespace StarlightCabaret
 {
-    // The beat of the music on the hall's speakers, for the hall's lights (2.30). Up to 2.29 the lights took the loudness
-    // of whoever was on the speakers frame by frame (times six, so nearly always at the top) and sped the movers up with it:
-    // every syllable and every hi-hat moved them. This finds the tempo instead, locks to the beats and says when a change
-    // may happen, so the lights move on the beat and at most a couple of times a second.
+    // The beat of the music on the hall's speakers, for the hall's lights. Fed one 20 ms window at a time (DjBeat's), never a
+    // frame: the result is the same at 4 and at 144 frames a second. No Unity here, so the tests feed it tracks (ci/tempo).
     //
-    // Fed one 20 ms window at a time (DjBeat's: an onset strength and a level), never a frame: the result is the same at 4
-    // and at 144 frames a second. No Unity here, so the tests feed it synthetic tracks (ci/tempo).
+    // 2.30 took the best lag of the onsets' autocorrelation, then looked for the phase: four seconds and more to a lock, five to
+    // seven after a change of track, and a syncopated song (hip-hop, a break) could hold a lag of three quarters of a beat for
+    // good. 2.35 keeps a probability for every bar the music could be in instead (a bar-pointer filter): each length of bar from
+    // 60 to 190 BPM (four beats to it, and three), each place in it. A window moves every bar on by 20 ms and weighs it by what
+    // was heard: a kick is likely on the one and the three, a snare on two and four, something on the eighths, little between.
+    // Beside them stands «no beat at all», which explains talk and noise better than any bar does. So tempo, phase, the bar's
+    // place and whether there is a beat come out together, after three or four beats, and a half or double tempo is told by
+    // where kick and snare fall.
     //
-    // Tempo: the onset envelope of the last 6.4 s, autocorrelated over 56-200 BPM every quarter second, the lag and its double
-    // summed (a beat repeats a bar later too), with a soft preference for 80-150 BPM. A new tempo is taken only after it has
-    // won for 2 s (4 s for the half or double of the current one), so it does not flip between octaves bar by bar.
-    // Phase: a comb over the last 4 s finds where the beats fall; the beat clock is pulled a third of the way to it at each
-    // look. Locked once three looks in a row agree within a tenth of a beat.
-    // Music or not: loud enough, and the last 2 s have their onsets on the predicted beats (speech and noise do not), both
-    // with hysteresis; silence drops it within 0.3 s, talking over a stopped track within about a second.
+    // Cost: one pass over 26 thousand numbers a window, about 30 us; nothing is allocated after the start.
     internal sealed class HallTempo
     {
         internal const float Hz = 50f;
-        const int N = 320, MinLag = 15, MaxLag = 54, Every = 12;
-        /// No look changes faster than this (aim, colour), at any tempo and in any mode.
-        internal const float MinStepSeconds = .34f;
-        /// Intensity breathing: one pulse per beat up to this tempo, every other beat above it (always under 2.5 Hz).
-        internal const float PulseMaxBpm = 150f;
+        // Bars of four beats, 63 to 200 windows long (190 to 60 BPM), and of three, 48 to 135.
+        const int Four0 = 63, Four1 = 200, Three0 = 48, Three1 = 135, Lines = Four1 - Four0 + 1 + Three1 - Three0 + 1;
+        internal sealed class Shape { internal int[] Start, Length, Beats; internal byte[] Class; internal float[] Prior, Even; internal float NoneEven; internal int States; }
+        internal static Shape shape;
+        internal static double Given = .4, None = 1.0, Temper = .68, OnAt = .66, OffAt = .45, Hit = 1.9, HitOff = 1.35, Bend = .7, Mid = .45; // SWEEP
+        const int Classes = 10;
+        // How likely something is heard at each place of a bar: the bass, the middle, anything. Places: the one, the three (two
+        // later), the backbeat, an eighth, a sixteenth, between; the windows beside a beat; the one and the others of three.
+        //                                    one   three  back   8th    16th   none   besideA besideB one/3  else/3
+        static readonly float[] LowAt = {     .78f, .62f,  .36f,  .20f,  .12f,  .025f, .20f,   .10f,   .80f,  .22f };
+        static readonly float[] MidAt = {     .36f, .36f,  .74f,  .20f,  .14f,  .025f, .10f,   .22f,   .50f,  .28f };
+        static readonly float[] AnyAt = {     .85f, .80f,  .82f,  .28f,  .16f,  .035f, .26f,   .26f,   .85f,  .55f };
+        readonly float[] p, q, sums = new float[Lines]; readonly float[] like = new float[Classes];
+        float none = .5f, noneEven;
 
-        readonly float[] onset = new float[N];
-        readonly float[] x = new float[N], ac = new float[4 * MaxLag + 2];
-        long n;
-        float fastDb = -90, peakDb = -90, slowDb = -90; double heard = -100;
-        float period, candidate; int votes, octaveVotes, agree;
-        double origin; bool phased;
-        float conf, regular, predicted, density; int offBeat;
-        readonly float[] comb = new float[2 * MaxLag + 4];
-        bool loud, periodic;
+        static Shape Make()
+        {
+            var s = new Shape { Start = new int[Lines], Length = new int[Lines], Beats = new int[Lines], Even = new float[Lines] }; int at = 0, l = 0;
+            for (int three = 0; three < 2; three++) for (int m = three == 0 ? Four0 : Three0; m <= (three == 0 ? Four1 : Three1); m++, l++) { s.Start[l] = at; s.Length[l] = m; s.Beats[l] = three == 0 ? 4 : 3; at += m; }
+            s.States = at; s.Class = new byte[at]; s.Prior = new float[at]; double all = 0;
+            for (l = 0; l < Lines; l++)
+            {
+                int m = s.Length[l], n = s.Beats[l]; double beat = m / (double)n, bpm = 60 * Hz / beat, o = Math.Log(bpm / 128, 2) / .45, w = Math.Exp(-.5 * o * o) / m / beat * (n == 3 ? 2 : 1) + 1e-7;
+                for (int i = 0; i < m; i++)
+                {
+                    s.Prior[s.Start[l] + i] = (float)w; all += w;
+                    double b = i / beat; int near = (int)Math.Round(b); double off = Math.Abs(b - near) * beat, e = b * 2, off8 = Math.Abs(e - Math.Round(e)) * beat / 2, x = b * 4, off16 = Math.Abs(x - Math.Round(x)) * beat / 4; int k = near % n; byte c;
+                    if (off <= .75) c = (byte)(n == 3 ? k == 0 ? 8 : 9 : k == 0 ? 0 : k == 2 ? 1 : 2);
+                    else if (off <= 1.75) c = (byte)(n == 3 ? k == 0 ? 6 : 7 : (k & 1) == 0 ? 6 : 7);
+                    else if (off8 <= .75) c = 3; else if (off16 <= .75) c = 4; else c = 5;
+                    s.Class[s.Start[l] + i] = c;
+                }
+            }
+            for (int i = 0; i < at; i++) s.Prior[i] = (float)(s.Prior[i] / all);
+            // Silence where a stroke may come counts against a bar, and a quick bar has more such places a second: without this
+            // every plain four-on-the-floor would be taken at half its tempo. Most of the difference is given back.
+            for (l = 0; l < Lines; l++)
+            {
+                double quiet = 0; for (int i = 0; i < s.Length[l]; i++) { int c = s.Class[s.Start[l] + i]; quiet += Math.Log((1 - LowAt[c]) * (1 - MidAt[c]) * (1 - AnyAt[c])); }
+                s.Even[l] = (float)Math.Exp(-Temper * Given * quiet / s.Length[l]);
+            }
+            s.NoneEven = s.Even[100 - Four0];
+            return s;
+        }
+
+        long n; double origin; float period; bool phased; int off; float peakLow, peakMid, peakAny, meanLow, meanMid, meanAny;
+        float fastDb = -90, peakDb = -90, slowDb = -90; double heard = -100, sure = 0, unsure = 0;
+        internal HallTempo() { shape = shape ?? Make(); p = new float[shape.States]; q = new float[shape.States]; noneEven = (float)Math.Pow(shape.NoneEven, None); Start(); }
+        void Start() { for (int i = 0; i < p.Length; i++) p[i] = .5f * shape.Prior[i]; none = .5f; peakLow = peakMid = .8f; peakAny = 1; meanLow = meanMid = meanAny = .08f; }
 
         /// Seconds of audio analysed so far (the clock everything below is in).
         internal double Clock => n / (double)Hz;
         /// Beats per minute, 0 until a tempo was found.
         internal float Bpm => period > 0 ? 60f * Hz / period : 0;
-        internal bool Locked => agree >= 3 && period > 0;
-        /// Music with a beat on the speakers now (loud enough, periodic, locked).
+        internal bool Locked => phased;
+        /// Music with a beat on the speakers now (loud enough, and a bar explains it better than none).
         internal bool Music { get; private set; }
         /// 0..1, how loud the programme has been over the last seconds (-42 to -14 dBFS).
         internal float Energy { get; private set; }
-        /// (2.30.2) The loudness over ~0.16 s on Energy's scale: the show rig's blinders hear a drop with it.
+        /// (2.30.2) The loudness over ~0.16 s on Energy's scale.
         internal float Loud => Clamp01((fastDb + 42f) / 28f);
-        /// 0..1, how much the lights follow the music now: up over 1.5 s once a beat is found, down within 0.6 s.
-        internal float Activity { get; private set; }
-        /// Counts the look's changes; StepAt is when the last one began (Clock seconds).
-        internal int Step { get; private set; }
-        internal double StepAt { get; private set; } = -100;
-        /// Beats between changes: 4 calm (one a bar), 2 lively; doubled while that would be quicker than MinStepSeconds.
-        internal int StepBeats = 4;
-        /// False when the world says no deck is playing (the DJ stopped the track, or there is no DJ): no beat, at once,
-        /// whatever the speakers carry (the DJ or the host talking).
+        /// Changes whenever the beat clock starts anew (another phase or tempo): beats counted before it mean nothing after.
+        internal int Epoch { get; private set; }
+        /// False when the world says nothing is playing: no beat, at once, whatever the speakers carry (somebody talking).
         internal bool Playing = true;
-        internal float Confidence => conf;
-        internal float Regularity => regular;
-        internal float OnBeat => predicted;
-        /// Onsets a second lately (a kick-snare ballad 3-4, a break or drum and bass with hats 6 and more).
-        internal float Density => density;
+        /// 0..1: how much of the probability is on this beat (tempo and phase), against every other bar and no beat at all.
+        internal float Confidence { get; private set; }
+        /// 0..1: how much is on bars of three, and on beat k of the clock being the bar's first (HallBeat settles it with more).
+        internal float Three { get; private set; }
+        internal readonly float[] OneAt = new float[4];
+        /// The confidence over the last second: music's stays up, a voice's comes and goes with its syllables.
+        internal float Steady { get; private set; }
+        internal float NoBeat => none;
+        double age;
+        /// 0..1, fast and loud music lately (2 s).
+        internal float Drive { get; private set; }
 
-        // A new deck or room should not inherit a previous track's phase or confidence.
-        // Keep the absolute audio clock and step counter monotonic for HallMoves.
+        // A new song or room should not inherit the previous one's beat. The audio clock runs on.
         internal void ResetRhythm()
         {
-            Array.Clear(onset, 0, onset.Length);
-            period = candidate = conf = regular = predicted = density = musicFor = 0;
-            votes = octaveVotes = agree = offBeat = 0;
-            paceX = 1;
-            phased = loud = periodic = Music = Busy = false;
-            fastDb = slowDb = peakDb = -90;
-            heard = -100;
-            Energy = Drive = 0;
+            Start(); period = 0; phased = false; Music = false; NewClock(); Confidence = Steady = 0; sure = unsure = 0;
+            fastDb = slowDb = peakDb = -90; heard = -100; Energy = Drive = 0;
         }
 
-        /// One 20 ms window: onset strength (>= 0) and RMS level (linear, full scale 1).
-        internal void Window(float onsetStrength, float rms)
+        void NewClock() { Epoch++; age = 0; onSum = onN = 0; }
+
+        // Heard or not, as odds: how much likelier a rise this strong is when something was struck than when nothing was.
+        static float Odds(float rise, ref float peak, ref float mean)
         {
-            onset[n % N] = float.IsNaN(onsetStrength) ? 0 : Math.Max(0, onsetStrength);
+            peak = Math.Max(peak * .9965f, rise); float a = (float)Math.Pow(rise / Math.Max(.6f, peak), Bend);
+            mean += (Math.Min(1, a * 1.4f) - mean) * .012f;
+            return Math.Min(22f, .06f + (float)Math.Exp(9.5 * (a - Mid)) * .9f);
+        }
+
+        /// One 20 ms window: onset strengths (all, the bass's, the middle's, >= 0) and RMS level (linear, full scale 1).
+        internal void Window(float any, float rms, float low, float mid, float bass)
+        {
             n++;
             float db = 20f * (float)Math.Log10(Math.Max(1e-6f, rms));
-            fastDb += (db - fastDb) * .12f;                       // ~0.16 s
-            slowDb += (db - slowDb) * (db > slowDb ? .008f : .006f); // ~2.5-3 s
+            fastDb += (db - fastDb) * .12f;                          // ~0.16 s
+            slowDb += (db - slowDb) * (db > slowDb ? .012f : .006f); // ~1.7 s up, 3 s down
             Energy = Clamp01((slowDb + 42f) / 28f);
-            // The loudest window lately, falling 20 dB a second: the gaps between a kick's hits are not a pause.
             peakDb = Math.Max(db, peakDb - 20f / Hz);
             if (db > -64f) heard = Clock;
-            if (n % Every == 0) Look();
-            // A sparse arrangement can be silent between notes. Bridge only a known
-            // slow pulse, never a stopped deck or an unconfirmed rhythm.
-            double gap = Locked && period > 32 ? Math.Min(1.13, period / Hz + .06) : .4;
-            if (Clock - heard > gap) { Music = false; loud = false; }
-            if (!Playing) { Music = false; periodic = false; }
-            float target = Music ? 1 : 0;
-            Activity = target > Activity ? Math.Min(target, Activity + 1 / (1.5f * Hz)) : Math.Max(target, Activity - 1 / (.6f * Hz));
-            // Fast and loud (a pace of 110 BPM and up, rising to 140; the programme over -28 dBFS): the lights get busier, over
-            // about two seconds, with hysteresis. Slow music never does, however loud.
-            float drive = Music ? Clamp01((PaceBpm - 110f) / 30f) * Clamp01((Energy - .45f) / .3f) : 0;
+            float al = Odds(Good(low), ref peakLow, ref meanLow), am = Odds(Good(mid), ref peakMid, ref meanMid), aa = Odds(Good(any), ref peakAny, ref meanAny);
+            Step(al, am, aa); Struck(aa); Listen(rms, bass);
+            if (n % 2 == 0) Look();
+            double silent = Clock - heard;
+            bool loud = peakDb > (Music ? -58f : -50f) && silent < Math.Max(.4, period > 0 ? 1.13 * period / Hz + .06 : 0);
+            // Taken once it has been the likely story for half a second, dropped after a second of doubt; at once in silence.
+            Steady += ((phased ? Confidence : 0) - Steady) * (1 / (.7f * Hz)); age += 1 / Hz;
+            bool good = phased && (Music ? Steady > OffAt && OnBeat > (Drums ? HitOff : 2) && (Voice < .5f || Steady > .8f) : Steady > (Drums && OnBeat > 3.6f ? .5f : OnAt) && OnBeat > Hit && age > .8 && (Voice < .5f || Steady > .8f && OnBeat > 3.2f && age > 5) && (Drums || Steady > .75f && OnBeat > 3.2f && age > 2.5));
+            if (good) { sure += 1 / Hz; unsure = 0; } else { unsure += 1 / Hz; if (unsure > .25) sure = 0; }
+            if (!loud || !Playing) Music = false; else if (!Music) Music = sure > .4; else if (unsure > .6) Music = false;
+            float drive = Music ? Clamp01((Bpm - 110f) / 30f) * Clamp01((Energy - .45f) / .3f) : 0;
             Drive += (drive - Drive) * (1 / (2f * Hz));
-            if (Drive > .6f) Busy = true; else if (Drive < .4f) Busy = false;
-            musicFor = Music ? musicFor + 1 / Hz : 0;
-            // A beat held for a second before the first change: a moment of chance regularity in talk or noise changes nothing.
-            if (Music && Locked && musicFor >= 1f)
+        }
+        // The strokes against the clock as it stood before they came: how much more of them falls on its beats than anywhere, over
+        // the last few seconds. Any run of syllables can be given a tempo after the fact; none keeps to it.
+        void Struck(float odds)
+        {
+            float v = Math.Min(8, odds); const float keep = .991f; allSum = allSum * keep + v; allN = allN * keep + 1; onSum *= keep; onN *= keep;
+            if (phased) { double b = ((n - .5) / Hz - origin) * Hz / period, off = Math.Abs(b - Math.Round(b)) * period; if (off < 1.6) { onSum += v; onN++; } }
+            OnBeat = onN > 0 ? (onSum + 2.5f) / (onN + 2.5f) / Math.Max(.05f, (allSum + 6) / (allN + 6)) : 0;
+        }
+        float allSum, allN, onSum, onN;
+        // Is this somebody talking? A drum track carries a third or more of its power in the bass, a voice a tenth to a quarter; and
+        // a voice stops between its words, where the pads and strings of a song without drums do not. (Measured: ci/tempo, voices of
+        // the system's speech and forty tracks. The two together part them all.)
+        void Listen(float rms, float bass)
+        {
+            bassPower = bassPower * .993f + bass * bass; allPower = allPower * .993f + rms * rms; bassLate = bassLate * .97f + bass * bass; allLate = allLate * .97f + rms * rms;
+            level += (rms - level) * .5f; levels[n % levels.Length] = level;
+            if (n % 10 != 0) return;
+            int len = (int)Math.Min(n, levels.Length); float mean = 0; for (int i = 0; i < len; i++) mean += levels[i]; mean /= len;
+            int low = 0; for (int i = 0; i < len; i++) if (levels[i] < .35f * mean) low++;
+            float share = allPower > 1e-9f ? bassPower / allPower : 0; Drums = share > .28f;
+            float voice = Drums || len < 50 ? 0 : Clamp01((low / (float)len - .05f) / .08f); Voice += (voice - Voice) * .3f;
+            // The last second alone: a song that ends in talk is let go of at once.
+            int late = 0, tail = Math.Min(len, 60); for (int i = 0; i < tail; i++) if (levels[((n - i) % levels.Length + levels.Length) % levels.Length] < .35f * mean) late++;
+            Talk = allLate > 1e-9f && bassLate / allLate < .24f && late > .08f * tail ? Math.Min(1, Talk + .25f) : Math.Max(0, Talk - .25f);
+        }
+        readonly float[] levels = new float[125]; float level, bassPower, allPower, bassLate, allLate;
+        /// The bass is a drum track's; 0..1, how much this is like talk.
+        internal bool Drums { get; private set; }
+        internal float Voice { get; private set; }
+        internal float Talk { get; private set; }
+        /// How many times more is struck on the beats than on average (1: no beat; a drum track 3 and more).
+        internal float OnBeat { get; private set; }
+        static float Good(float v) => float.IsNaN(v) || v < 0 ? 0 : v;
+
+        // Every bar a window on, weighed by what was heard. Kept in place: a bar's start turns instead of its numbers moving.
+        void Step(float low, float mid, float any)
+        {
+            var s = shape;
+            for (int c = 0; c < Classes; c++)
             {
-                double beats = PaceBeats(Clock);
-                int each = StepBeats < 1 ? 1 : StepBeats;
-                if (Busy && each > 1) each /= 2;
-                float beat = 60f / PaceBpm;
-                while (each * beat < MinStepSeconds) each *= 2;
-                stepEach = each;
-                // On a beat that ends a group of `each` (within one window), and never sooner than MinStepSeconds.
-                double into = beats - Math.Floor(beats / each) * each;
-                if (into < 1.2 / Hz * PaceBpm / 60 && Clock - StepAt >= Math.Max(MinStepSeconds, each * beat * .75f)) { Step++; StepAt = Clock; }
+                float l = (1 - LowAt[c] + LowAt[c] * low) * (1 - MidAt[c] + MidAt[c] * mid) * (1 - AnyAt[c] + AnyAt[c] * any);
+                like[c] = (float)Math.Exp(Temper * Math.Log(l));   // the three hear much of the same
             }
+            // No beat: the same number of strokes, anywhere.
+            float ml = .03f + .9f * meanLow, mm = .03f + .9f * meanMid, ma = .04f + .9f * meanAny;
+            float ln = (float)Math.Exp(Temper * Math.Log((1 - ml + ml * low) * (1 - mm + mm * mid) * (1 - ma + ma * any))) * noneEven;
+            // A thousandth of it all starts again somewhere every window: that is how another song is found.
+            const float leak = .0012f, toBeat = .0035f, toNone = .0012f; double total = 0;
+            float fresh = leak + none * toBeat;
+            int four = Four1 - Four0 + 1;
+            for (int l = 0; l < Lines; l++)
+            {
+                int at = s.Start[l], m = s.Length[l], beats = s.Beats[l];
+                Array.Copy(p, at, q, at + 1, m - 1); q[at] = p[at + m - 1];
+                // At each beat a bar may turn out a window longer or shorter (a drummer, or a tempo between two lengths).
+                float turn = .0024f * m / beats;
+                bool up = l > 0 && l != four, down = l < Lines - 1 && l != four - 1;
+                for (int k = 0; k < beats; k++)
+                {
+                    int i = k * m / beats; float stay = q[at + i]; float got = 0;
+                    if (up) { int m2 = m - 1, i2 = k * m2 / beats; got += turn * Before(s.Start[l - 1], m2, i2); }
+                    if (down) { int m2 = m + 1, i2 = k * m2 / beats; got += turn * Before(s.Start[l + 1], m2, i2); }
+                    q[at + i] = (1 - 2 * turn) * stay + got;
+                }
+                float sum = 0, even = s.Even[l];
+                for (int i = at, e = at + m; i < e; i++) { float v = (q[i] * (1 - leak - toNone) + fresh * s.Prior[i]) * like[s.Class[i]] * even; q[i] = v; sum += v; }
+                sums[l] = sum; total += sum;
+            }
+            float no = (none * (1 - toBeat) + toNone * (1 - none)) * ln; total += no;
+            float scale = (float)(1 / Math.Max(1e-30, total));
+            for (int i = 0; i < q.Length; i++) { float v = q[i] * scale; p[i] = v < 1e-20f ? 0 : v; }
+            for (int l = 0; l < Lines; l++) sums[l] *= scale;
+            none = no * scale;
         }
+        // What stood a window before place i of the bar at `at`.
+        float Before(int at, int m, int i) => p[at + (i == 0 ? m - 1 : i - 1)];
 
-        /// The tempo the lights keep: the locked tempo, or twice it when the lock is a slow half (under 95) of a dense, fast
-        /// groove (an amen break or jungle felt at half time: 3.5 onsets a beat and more).
-        internal float PaceBpm => Bpm * paceX;
-        internal double PaceBeats(double at) => Beats(at) * paceX;
-        /// 0..1, fast and loud music lately (2 s); Busy: it is (hysteresis .6 / .4), the lights change twice as often.
-        internal float Drive { get; private set; }
-        internal bool Busy { get; private set; }
-        int paceX = 1, stepEach = 4; float musicFor;
-        /// The beat clock at `at` (Clock seconds): whole numbers are beats.
-        internal double Beats(double at) => period > 0 ? (at - origin) * Hz / period : 0;
-        /// 0..1, the breathing of the lights' intensity: 1 on the beat, a smooth cosine between (every other beat over
-        /// PulseMaxBpm), so never faster than 2.5 Hz and never a flash.
-        internal float Pulse(double at)
-        {
-            if (!Locked) return 0;
-            int every = PaceBpm > PulseMaxBpm ? 2 : 1;
-            double b = PaceBeats(at) / every; double f = b - Math.Floor(b);
-            float c = .5f + .5f * (float)Math.Cos(2 * Math.PI * f);
-            return c * c;
-        }
-        /// 0..1, the eased progress of the last change (smoothstep over up to 0.6 s), for blending the previous look to the new.
-        internal float StepBlend(double at)
-        {
-            float len = Math.Min(.6f, Bpm > 0 ? stepEach * 60f / PaceBpm * .5f : .6f);
-            float k = Clamp01((float)((at - StepAt) / Math.Max(.05f, len)));
-            return k * k * (3 - 2 * k);
-        }
-
+        // The beat the bars agree on: for every length, how much of it stands at one place of the beat (a turn of the circle a beat, the
+        // probabilities added up as arrows); the tempo whose arrows make the longest, three and four beats to the bar alike.
+        readonly float[] ax = new float[Lines], ay = new float[Lines], bx = new float[Lines], by = new float[Lines];
         void Look()
         {
-            int len = (int)Math.Min(n, N);
-            if (len < 150) return;
-            float mean = 0;
-            // Smoothed over five windows (1 2 3 2 1), so a beat that falls between whole lags still lines up with itself.
-            for (int k = 0; k < len; k++)
+            var s = shape;
+            for (int l = 0; l < Lines; l++)
             {
-                float v = 0;
-                for (int d = -2; d <= 2; d++) { int j = Math.Min(len - 1, Math.Max(0, k + d)); v += (3 - Math.Abs(d)) * onset[(n - len + j) % N]; }
-                x[k] = v / 9f; mean += x[k];
+                ax[l] = ay[l] = bx[l] = by[l] = 0; if (sums[l] < 1e-4f) continue;
+                int at = s.Start[l], m = s.Length[l]; double turn = 2 * Math.PI * s.Beats[l] / m; float cs = (float)Math.Cos(turn), sn = (float)Math.Sin(turn), a = 1, b = 0, cc = 0, zz = 0, dd = 0, yy = 0;
+                for (int i = 0; i < m; i++) { float v = p[at + i]; cc += v * a; zz += v * b; dd += v * (a * a - b * b); yy += v * 2 * a * b; float t = a * cs - b * sn; b = a * sn + b * cs; a = t; }
+                ax[l] = cc; ay[l] = zz; bx[l] = dd; by[l] = yy;
             }
-            mean /= len;
-            float a0 = 0;
-            for (int k = 0; k < len; k++) { x[k] -= mean; a0 += x[k] * x[k]; }
-            a0 /= len;
-            if (a0 < 1e-9f) { conf = 0; regular = 0; Gate(); return; }
-            int top = Math.Min(4 * MaxLag + 1, len - 40);
-            for (int lag = MinLag / 2; lag <= top; lag++)
+            // Even strokes held at half their tempo: every second one may as well be the beat, and the two stories cancel out. Their
+            // half-beats agree all the same (the second arrow, twice round a beat): that is the beat.
+            int best = -1; bool half = false; float top = 0;
+            for (int l = 0; l < Lines; l++)
             {
-                float s = 0; for (int k = lag; k < len; k++) s += x[k] * x[k - lag];
-                ac[lag] = s / (len - lag) / a0;
+                if (sums[l] < 1e-3f) continue; float x = 0, y = 0, x2 = 0, y2 = 0, beat = s.Length[l] / (float)s.Beats[l];
+                for (int k = 0; k < Lines; k++) if (sums[k] >= 1e-4f && Math.Abs(s.Length[k] / (float)s.Beats[k] / beat - 1) <= .035f) { x += ax[k]; y += ay[k]; x2 += bx[k]; y2 += by[k]; }
+                float one = x * x + y * y, two = beat / 2 >= Four0 / 4f ? .5f * (x2 * x2 + y2 * y2) : 0; if (one > top) { top = one; best = l; half = false; } if (two > top) { top = two; best = l; half = true; }
             }
-            // Every quarter of a window from MinLag to MaxLag, the multiples read between whole lags.
-            float found = 0, bestScore = float.MinValue;
-            for (float lag = MinLag; lag <= MaxLag; lag += .25f)
+            if (best < 0) return;
+            double c = 0, z = 0, w = 0, len = 0; { float beat = s.Length[best] / (float)s.Beats[best]; for (int l = 0; l < Lines; l++) { float each = s.Length[l] / (float)s.Beats[l]; if (sums[l] < 1e-4f || Math.Abs(each / beat - 1) > .035f) continue; c += half ? bx[l] : ax[l]; z += half ? by[l] : ay[l]; w += sums[l]; len += each * sums[l]; } }
+            double each1 = len / w / (half ? 2 : 1); Confidence = (float)Math.Sqrt(c * c + z * z);
+            if (Confidence < .3f) return;
+            double now = Math.Atan2(z, c) / (2 * Math.PI);   // beats past the last one, at this window
+            // The window heard last covers the 20 ms before Clock; a rise shows in the window it falls in.
+            double at0 = n - .5 + Bias;
+            if (!phased || Math.Abs(each1 / period - 1) > .06)
             {
-                // The lag and its multiples: a beat repeats after two, three and four beats too, a lag of a beat and a half
-                // (syncopation) mostly does not.
-                float score = Ac(lag), weights = 1;
-                for (int m = 2; m <= 4; m++) if (m * lag <= top) { float w = m == 3 ? .25f : .5f; score += w * Ac(m * lag); weights += w; }
-                score /= weights;
-                // A soft preference for 115 BPM; 140-180 is not forbidden (the octave check below decides it).
-                double bpm = 60.0 * Hz / lag, o = Math.Log(bpm / 115.0, 2) / .9;
-                score *= (float)(.55 + .45 * Math.Exp(-.5 * o * o));
-                if (score > bestScore) { bestScore = score; found = lag; }
+                if (Confidence < .45f) { return; }
+                if (phased && ++off < 12) return;
+                period = (float)each1; origin = (at0 - now * period) / Hz; phased = true; off = 0; NewClock();
             }
-            found = Octave(found, len);
-            int best = (int)Math.Round(found);
-            // The beat's own periodicity, or its bar's (two beats) where the octave check moved the lag off the autocorrelation's peak.
-            conf = Math.Max(0, Math.Max(Ac(found), 2 * found <= top ? Ac(2 * found) : 0));
-            // Onsets a second: peaks of the smoothed envelope over the mean plus half its spread, in the last 6.4 s.
+            else
             {
-                float sd = (float)Math.Sqrt(a0), th = .5f * sd; int peaks = 0;
-                for (int k = 1; k < len - 1; k++) if (x[k] > th && x[k] >= x[k - 1] && x[k] > x[k + 1]) peaks++;
-                density += (peaks / (len / Hz) - density) * .3f;
-                float perBeat = Bpm > 0 ? density / (Bpm / 60f) : 0;
-                if (paceX == 1 && Bpm > 0 && Bpm < 95 && perBeat >= 3.5f) paceX = 2;
-                else if (paceX == 2 && (Bpm >= 95 || perBeat < 3f)) paceX = 1;
+                double b = (at0 / Hz - origin) * Hz / period, err = now - b; err -= Math.Round(err);
+                if (Math.Abs(err) > .2 && Confidence > .5f) { if (++off >= 12) { origin = (at0 - now * each1) / Hz; period = (float)each1; NewClock(); off = 0; } return; }
+                if (off > 0) off--;
+                // The clock is drawn to it, never set: about a third of a second for the phase, a second for the tempo.
+                double count = b + err * .10; period += (float)(.04 * (each1 - period)); origin = at0 / Hz - count * period / Hz;
             }
-            if (conf > .08f) Adopt(found);
-            if (period > 0) Phase();
-            Gate();
+            // Which beat of the clock the bars begin on.
+            double nowB = (at0 / Hz - origin) * Hz / period; Three = 0; for (int k = 0; k < 4; k++) OneAt[k] = 0; float all = 0;
+            for (int l = 0; l < Lines; l++)
+            {
+                float each = s.Length[l] / (float)s.Beats[l]; if (Math.Abs(each / period - 1) > .035f || sums[l] < 1e-5f) continue; all += sums[l];
+                if (s.Beats[l] == 3) { Three += sums[l]; continue; }
+                int at = s.Start[l], m = s.Length[l]; for (int i = 0; i < m; i++) { float v = p[at + i]; if (v < 1e-6f) continue; long one = (long)Math.Round(nowB - i / (double)each); OneAt[(int)((one % 4 + 4) % 4)] += v; }
+            }
+            if (all > 0) { Three /= all; for (int k = 0; k < 4; k++) OneAt[k] /= all; }
         }
+        // Windows from a drum's stroke to where its rise is read (measured, ci/tempo).
+        internal const float Bias = 0f;
 
-        // Where the onsets of the last 4 s fall on a comb of period `lag` (windows): how much the best phase stands out from
-        // the average (`contrast`), and how strong the points half-way between its teeth are against the teeth (`mid`).
-        void Comb(float lag, int len, out float contrast, out float mid)
-        {
-            float best = -1, sum = 0, bestMid = 0; int steps = 0;
-            for (float phi = 0; phi < lag; phi += .5f, steps++)
-            {
-                float on = 0, half = 0;
-                for (float at = phi; at < len - 2; at += lag) { on += Near(at); if (at + lag / 2 < len - 2) half += Near(at + lag / 2); }
-                sum += on;
-                if (on > best) { best = on; bestMid = half; }
-            }
-            contrast = sum > 1e-9f ? best / (sum / steps) : 0;
-            mid = best > 1e-9f ? bestMid / best : 0;
-        }
-        // The strongest onset within a window either side of `at` windows ago.
-        float Near(float at)
-        {
-            int i = (int)Math.Round(at); float m = 0;
-            for (int j = Math.Max(0, i - 1); j <= i + 1; j++) m = Math.Max(m, onset[(n - 1 - j) % N]);
-            return m;
-        }
-        // The autocorrelation's best lag may be a beat and a half (a syncopated kick), or twice or half the beat. A 2/3 lag
-        // whose comb stands out nearly as well is the beat; then faster while the half-way points are nearly as strong as the
-        // teeth (a snare on the off-beats of a half tempo, a click on every beat), slower while they are nearly empty.
-        internal static Action<string> Trace;
-        float Octave(float lag, int len)
-        {
-            if (len < 150) return lag;
-            Comb(lag, len, out float c, out float m);
-            if (Trace != null) { Comb(lag * 2 / 3, len, out float tc, out float tm); Comb(lag / 2, len, out float hc, out float hm); Comb(lag * 2, len, out float dc, out float dm); Trace($"ac {60 * Hz / lag:F1}: c {c:F2} m {m:F2} | 3/2 {60 * Hz / (lag * 2 / 3):F1}: c {tc:F2} m {tm:F2} | x2: c {hc:F2} m {hm:F2} | /2: c {dc:F2} m {dm:F2}"); }
-            float two = lag * 2 / 3;
-            if (two >= MinLag) { Comb(two, len, out float c2, out _); if (c2 >= .9f * c) { lag = two; Comb(lag, len, out c, out m); } }
-            for (int k = 0; k < 2; k++)
-            {
-                if (lag / 2 >= MinLag && m >= .3f) { lag /= 2; Comb(lag, len, out c, out m); continue; }
-                if (lag * 2 <= MaxLag) { Comb(lag * 2, len, out float c2, out float m2); if (m2 < .2f) { lag *= 2; c = c2; m = m2; continue; } }
-                break;
-            }
-            return lag;
-        }
-        float Ac(float lag) { int i = (int)lag; float f = lag - i; return ac[i] * (1 - f) + ac[Math.Min(i + 1, ac.Length - 1)] * f; }
-        void Adopt(float found)
-        {
-            if (period <= 0)
-            {
-                if (candidate > 0 && Math.Abs(found / candidate - 1) < .04f) { if (++votes >= 2) { period = found; phased = false; votes = 0; } }
-                else { candidate = found; votes = 0; }
-                return;
-            }
-            float ratio = found / period;
-            if (Math.Abs(ratio - 1) < .04f) { Retime(period + .25f * (found - period)); votes = octaveVotes = 0; return; }
-            bool octave = Math.Abs(ratio - 2) < .12f || Math.Abs(ratio - .5f) < .03f;
-            if (candidate > 0 && Math.Abs(found / candidate - 1) < .04f) { if (octave) octaveVotes++; else votes++; }
-            else { candidate = found; votes = octaveVotes = 0; }
-            // A new track (the old tempo no longer finds its beats): 3 looks are enough.
-            if (octaveVotes >= 16 || votes >= (periodic ? 8 : 3)) { Retime(found); agree = 0; votes = octaveVotes = 0; phased = false; }
-        }
-        // A new period keeps the beat count where it is now (no jump of the beat clock).
-        void Retime(float next)
-        {
-            double now = Clock, beats = Beats(now);
-            period = next;
-            origin = now - beats * period / Hz;
-        }
-
-        void Phase()
-        {
-            int len = (int)Math.Min(n, 200);
-            // At the pace's period when the lock is a half of a dense groove: on the full beat a break's backbeat outweighs
-            // its syncopated kicks once the snare is half the kick, on the half beat only once it is louder than the kick.
-            float p = period / paceX;
-            float bestS = -1, sum = 0; int steps = 0;
-            for (float phi = 0; phi < p && steps < comb.Length; phi += .5f, steps++)
-            {
-                float s = 0;
-                for (float at = phi; at < len - 1; at += p)
-                {
-                    int i = (int)at; float f = at - i;
-                    s += onset[(n - 1 - i) % N] * (1 - f) + onset[(n - 2 - i) % N] * f;
-                }
-                comb[steps] = s; sum += s;
-                if (s > bestS) bestS = s;
-            }
-            // Of the phases nearly as strong as the best (a beat and its off-beat, a half tempo's two halves), the one nearest
-            // the beat clock: a tie does not throw the lock from one to the other.
-            float bestPhi = 0; double nearest = double.MaxValue;
-            for (int k = 0; k < steps; k++)
-            {
-                if (comb[k] < .93f * bestS) continue;
-                double e = phased ? PaceBeats((n - 1 - k * .5f) / Hz) : 0; e = Math.Abs(e - Math.Round(e));
-                if (comb[k] == bestS && !phased) { bestPhi = k * .5f; break; }
-                if (e < nearest) { nearest = e; bestPhi = k * .5f; }
-            }
-            float meanS = steps > 0 ? sum / steps : 0;
-            // How strongly the onsets sit on one phase: about 1 for speech or noise, 2 and more for a beat.
-            float ratio = meanS > 1e-9f ? bestS / meanS : 0;
-            regular += (ratio - regular) * .5f;
-            // The last 1.5 s against the beats as predicted (no best-of-many bias): talking over a stopped track drops it at once.
-            if (phased)
-            {
-                float on = 0, all = 0; int beats = 0;
-                for (int i = 0; i < 75; i++) all += onset[(n - 1 - i) % N];
-                // On the pace's beats (twice the locked ones for a half lock): four or more in the 1.5 s, not two.
-                double first = Math.Ceiling(PaceBeats((n - 75) / (double)Hz));
-                for (double b = first; ; b++)
-                {
-                    double w = origin * Hz + b * period / paceX; long at = (long)Math.Round(w);
-                    if (at > n - 1) break;
-                    for (long j = at - 1; j <= at + 1; j++) if (j >= n - 75 && j <= n - 1) on += onset[j % N];
-                    beats++;
-                }
-                predicted = all > 1e-9f && beats > 0 ? on / (3f * beats) / (all / 75f) : 0;
-                Trace?.Invoke($"pred: first {first} beats {beats} on {on:F2} all {all:F2} origin {origin * Hz:F1} n {n} period {period:F2}");
-            }
-            double lastBeat = (n - 1 - bestPhi) / Hz;
-            if (!phased) { origin = lastBeat; phased = true; agree = 0; return; }
-            double ph = PaceBeats(lastBeat), err = ph - Math.Round(ph);
-            Trace?.Invoke($"phase: best {bestS:F2} mean {meanS:F2} phi {bestPhi:F1}/{period:F1} err {err:F2} agree {agree} onbeat {predicted:F2}");
-            origin += err * p / Hz * .35;
-            agree = Math.Abs(err) < .1 ? agree + 1 : Math.Max(0, agree - 2);
-        }
-
-        void Gate()
-        {
-            bool strongPulse = Locked && conf > .4f && regular > 6 && predicted > 2.6f;
-            if (peakDb > -45f || strongPulse && peakDb > -61f) loud = true;
-            else if (peakDb < -52f && !strongPulse) loud = false;
-            // Measured on synthetic tracks (ci/tempo): a beat gives conf .24-1 (an amen break .24) and regular 6-30; talking, noise and a pad with a
-            // voice give conf .08-.14 and regular 2-5.
-            // A groove held on the beat (locked, its onsets on the predicted beats) may have a modest autocorrelation (jungle .15).
-            if ((conf > .2f && predicted >= 2.6f || conf > .1f && Locked && predicted >= 2.3f) && (regular > 5.5f || Locked && regular > 4.5f)) periodic = true;
-            else if (conf < .07f || regular < 4f) periodic = false;
-            // On the predicted beats less than 1.7 times the average for three looks running (0.75 s; a dense break sits near 2,
-            // talk near 1.5 and never gets in: its regularity is under 4): not a beat any more.
-            offBeat = predicted < 1.7f ? offBeat + 1 : 0;
-            if (offBeat >= 3) periodic = false;
-            Music = loud && periodic && Locked;
-            Trace?.Invoke($"gate: loud {loud} periodic {periodic} locked {Locked} conf {conf:F2} regular {regular:F1} pred {predicted:F2} off {offBeat}");
-        }
+        internal double Origin => origin;
+        internal float PaceBpm => Bpm;
+        /// A beat, seconds (0: none), when beat b falls, and the beat clock at `at` (Clock seconds): whole numbers are beats.
+        internal float PacePeriod => period > 0 ? period / Hz : 0;
+        internal double PaceTime(double b) => origin + b * PacePeriod;
+        internal double PaceBeats(double at) => period > 0 ? (at - origin) * Hz / period : 0;
 
         static float Clamp01(float v) => v < 0 ? 0 : v > 1 ? 1 : v;
-        static float Clamp(float v, float lo, float hi) => v < lo ? lo : v > hi ? hi : v;
     }
 }
