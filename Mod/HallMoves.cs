@@ -60,8 +60,9 @@ namespace StarlightCabaret
             mode = mode < 0 || mode > Off ? Calm : mode;
             float rise = Rise[mode]; depth = mode == Lively ? 1 : .5f;
             var now = music != null && mode != Off ? music.Read(at) : default;
-            // A light that takes `rise` to come up starts that much before the beat, so that it is up on it.
-            var soon = now.Held ? music.Read(at + rise * .7) : now;
+            // A light that takes `rise` to come up starts that much before the beat (and half a frame more, till it is on the
+            // screen), so that it is up on it.
+            var soon = now.Held ? music.Read(at + rise * .7 + .012) : now;
             float want = now.Music ? 1 : now.Held ? .6f : 0;
             activity = want > activity ? Math.Min(want, activity + dt / .7f) : Math.Max(want, activity - dt / (now.Held ? 2f : .6f));
             float a = activity, energy = now.Energy;
