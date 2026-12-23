@@ -38,6 +38,7 @@ namespace StarlightCabaret
         internal static Quaternion Frame(Vector3 world)
         {
             if(Places.BehindGlass(world))return Quaternion.identity;
+            if(Places.UnderIce(world))return Places.Below(world)?new Quaternion(1,0,0,0):Quaternion.identity;
             var q=world-Well;
             if(Wheel(q) && q.z>=34)
             {
@@ -83,12 +84,13 @@ namespace StarlightCabaret
         [HarmonyPatch(typeof(CameraPosition),"Update"),HarmonyPostfix]
         internal static void PoseCamera(CameraPosition __instance)
         {
-            if(!Places.UnderLibraryRoof || !__instance.playerTransform)return;
+            bool diving=Places.DivePose(out float pitch,out float drop);
+            if(!Places.UnderLibraryRoof && !Places.InWater && !diving || !__instance.playerTransform)return;
             var pc=PlayerController.instance;
             if(!pc || !pc.rb || !MoonDoorPlayers.Walking(PlayerAvatar.instance))return;
             var feet=pc.rb.position;
             var turn=Frame(feet);
-            if(turn.x==0)return;
+            if(turn.x==0&&!diving)return;
             var rig=__instance.transform;
             if((rig.position-feet).sqrMagnitude>9)return;
             restPosition=rig.position;
@@ -97,6 +99,11 @@ namespace StarlightCabaret
             var offset=__instance.playerOffset;
             if(rig.parent)offset=rig.parent.TransformVector(offset);
             rig.SetPositionAndRotation(restPosition+turn*offset-offset,turn*restRotation);
+            if(!diving||!Camera.main)return;
+            // Head over heels about the guest's own ears: down to the ice, and up out of the water (StillWaterDive.cs).
+            var eye=Camera.main.transform;var at=eye.position;
+            var over=Quaternion.AngleAxis(pitch,eye.right);
+            rig.SetPositionAndRotation(at+over*(rig.position-at)+turn*(Vector3.up*drop),over*rig.rotation);
         }
     }
 }

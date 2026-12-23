@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.56
+
+- Small improvements to the estate.
+- The mod and the server go on working with an older one of the other.
+- Небольшие улучшения поместья.
+- Мод и сервер по-прежнему работают и с прежней версией друг друга.
+
 ## 2.34.55
 
 - Five new costumes for everyone, in the third row of the Lady guests tab: Penny the penguin letter carrier, Runa the northern lights fox, Clementine the New Year mandarin, Bijou the glass tree bauble and Dasha the nesting doll.

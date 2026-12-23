@@ -50,7 +50,7 @@ namespace StarlightCabaret
         // velocity changes. Only contact with a closed wall stops the walker.
         internal static void Step(Vector3 before, float half, ref Vector3 position, ref Vector3 velocity, ref bool inside)
         {
-            if (Places.BehindGlass(before)) return;
+            if (inside && Places.Elsewhere(before)) return;
             var door = CabaretPlugin.Origin + Local;
             if (!inside && !Enters(before, position, door)) return;
             var p = position - door;
@@ -365,6 +365,7 @@ namespace StarlightCabaret
         {
             var p = instance;
             if (BehindGlass(camera) || BehindGlass(head)) return BehindGlass(camera) == BehindGlass(head);
+            if (InWater || guestInside && UnderIce(head)) return InWater && (Below(head) || OwnWater(head).y < 0 && (OwnWater(head).x * OwnWater(head).x + OwnWater(head).z * OwnWater(head).z) < 64);
             if (!p || !p.doorFrame) return guestInside == NativeCabaretClient.InLibrary;
             Vector3 eye = p.doorFrame.InverseTransformPoint(camera), at = p.doorFrame.InverseTransformPoint(head);
             bool through = false;

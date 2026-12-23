@@ -101,7 +101,7 @@ namespace StarlightCabaret
                 source.SetAudible(view&&NativeCabaretClient.Viewing&&LevelGenerator.Instance&&LevelGenerator.Instance.Generated);
                 var pa=entry.Key.GetComponent<StagePA>();if(!pa){pa=entry.Key.gameObject.AddComponent<StagePA>();pa.Bind(actor,source);}
                 var guest=view?view.GetComponent<NativeGuestView>():null;
-                if(view)entry.Key.transform.position=guest&&guest.VisualScale<1?guest.Head:view.position+Vector3.up*1.2f;
+                if(view)entry.Key.transform.position=guest&&guest.VisualScale<1?guest.Head:view.position+LibraryGravity.Frame(view.position)*Vector3.up*1.2f;
                 // (2.35) The glass between us: the voice comes from where the guest is seen, through a filter.
                 Vector3 heardAt=default;bool giant=false,through=view&&Places.VoiceThrough(entry.Key.transform.position,out heardAt,out giant);
                 if(through)entry.Key.transform.position=heardAt;

@@ -187,7 +187,7 @@ namespace StarlightCabaret
             int falling = 0;
             // Only the person through the frame has a roof here. Leave the
             // approach snowy so flakes are still visible through the exit.
-            bool library = Places.UnderLibraryRoof || (eye.z < MoonDoor.Local.z && eye.z > MoonDoor.Local.z - 1.5f
+            bool library = Places.UnderLibraryRoof || Places.InWater || (eye.z < MoonDoor.Local.z && eye.z > MoonDoor.Local.z - 1.5f
                 && Mathf.Abs(eye.x - MoonDoor.Local.x) < MoonDoor.EntranceHalfWidth && eye.y < MoonDoor.Local.y + MoonDoor.Height);
             for (int i = 0; i < Count; i++)
             {

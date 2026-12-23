@@ -204,7 +204,7 @@ namespace StarlightCabaret
             // Ice is where the map says it is, for the server and for this alike.
             var turn=Axes;
             Velocity=Quaternion.Inverse(turn)*Velocity;
-            bool ice=grounded&&Ice!=null&&Ice(Position-Up*feet);bool wasSliding=walk.Sliding;
+            bool ice=grounded&&Ice!=null&&!(InLibrary&&Places.UnderIce(Position))&&Ice(Position-Up*feet);bool wasSliding=walk.Sliding;
             walk.S[4]=Velocity.x;walk.S[5]=Velocity.z;
             // Keep the wire input normalized. Only the active chaser gets the server's extra pace.
             walk.Tick(PartyGame.Boost?keys*1.08f:keys,yaw,Crouched,sprint,grounded,ice);
@@ -572,7 +572,7 @@ namespace StarlightCabaret
         void Begin(Command c)
         {
             const float Step=NativeStockMotor.Step;
-            if(hasDoor) Places.PredictLibraryFloor(InLibrary);
+            if(hasDoor) {Places.PredictLibraryFloor(InLibrary);Places.PredictWaterFloor(InLibrary,Position);}
             flyingTick=c.Fly;
             riderTick=hasAck&&Ticked&&(Deck>=0||RidersOnGround)?lastTick+(ulong)Math.Max(1,(int)(c.Index-AckedCommand)):0;
             crouchHold=Mathf.Max(0,crouchHold-Step);crouchRest=Mathf.Max(0,crouchRest-Step);TumbleLock=Mathf.Max(0,TumbleLock-Step);
@@ -647,7 +647,7 @@ namespace StarlightCabaret
         }
         void Step(Sample s)
         {
-            if(hasDoor) Places.PredictLibraryFloor(InLibrary);
+            if(hasDoor) {Places.PredictLibraryFloor(InLibrary);Places.PredictWaterFloor(InLibrary,Position);}
             if(Stock2&&!s.Fly){StockStep(s);GroundFence();return;}
             if(s.Fly){Crouched=false;Velocity=Vector3.ClampMagnitude(new Vector3(s.Move.x,s.Vertical,s.Move.y),1)*6;Position+=Velocity*s.Dt;Position=new Vector3(Mathf.Clamp(Position.x,FlightMin.x,FlightMax.x),Mathf.Clamp(Position.y,FlightMin.y,FlightMax.y),Mathf.Clamp(Position.z,FlightMin.z,FlightMax.z));HostHall.Fence(ref Position,ref Velocity,true);return;}
             if(s.Crouch!=Crouched)

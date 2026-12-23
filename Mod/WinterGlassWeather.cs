@@ -173,6 +173,7 @@ namespace StarlightCabaret
         internal static bool VoiceThrough(Vector3 head, out Vector3 at, out bool giant)
         {
             at = head; giant = false;
+            if (instance && instance.water != null && instance.water.Through(head)) { giant = true; return true; }
             return instance && instance.town != null && instance.town.Through(head, out at, out giant);
         }
     }

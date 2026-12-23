@@ -33,8 +33,8 @@ namespace StarlightCabaret
         internal static bool Viewing => Instance && Instance.viewing;
         internal static bool StockMovement => Instance && Instance.prediction.Stock2;
         internal static bool Grounded => !StockMovement || Instance.prediction.Grounded;
-        /// The library, and not the other place that has its flag (WinterGlass.cs).
-        internal static bool InLibrary => InDoorway && !(PlayerController.instance && PlayerController.instance.rb && Places.BehindGlass(PlayerController.instance.rb.position));
+        /// The library, and not the other place that has its flag (WinterGlass.cs, StillWater.cs).
+        internal static bool InLibrary => InDoorway && !(PlayerController.instance && PlayerController.instance.rb && Places.Elsewhere(PlayerController.instance.rb.position));
         internal static bool InDoorway => Active && (Instance.predictionSupported && Instance.prediction.Ready
             ? Instance.prediction.InLibrary : (bool?)Instance.PlayerFor(Client.LocalPlayer.ActorNumber)?["doorway"] == true);
         internal static bool LibraryAvailable => !Active ||
@@ -429,7 +429,7 @@ namespace StarlightCabaret
                 {
                     var pc=PlayerController.instance;bool seated=player["seat"].Type!=JTokenType.Null||riding;bool crouched=seated||(predictionSupported?prediction.Crouched:(bool?)player["crouched"]==true);
                     if(predictionSupported&&prediction.Ready&&!ownTumbling){pos=prediction.VisualPosition;velocity=prediction.Velocity;}
-                    var axes=!ownTumbling&&!seated&&InLibrary&&!StageRoles.Flying?LibraryGravity.Frame(pos):Quaternion.identity;
+                    var axes=!ownTumbling&&!seated&&InDoorway&&!StageRoles.Flying?LibraryGravity.Frame(pos):Quaternion.identity;
                     if(predictionSupported&&prediction.Ready&&!ownTumbling)pos+=axes*(Vector3.up*prediction.WireLift);
                     if(ownTumbling)tumbleAt=pos;
                     if(anchored){pos=riderCenter;velocity=Vector3.zero;}
@@ -559,7 +559,7 @@ namespace StarlightCabaret
                 var cam=Camera.main;
                 if(!cam)return 0;
                 var pc=PlayerController.instance;
-                var axes=InLibrary&&pc&&pc.rb?LibraryGravity.Frame(pc.rb.position):Quaternion.identity;
+                var axes=InDoorway&&pc&&pc.rb?LibraryGravity.Frame(pc.rb.position):Quaternion.identity;
                 return Mathf.Clamp(Mathf.DeltaAngle(0,(Quaternion.Inverse(axes)*cam.transform.rotation).eulerAngles.x),-90,90);
             }
         }
@@ -743,6 +743,7 @@ namespace StarlightCabaret
         // (2.35) A light of one's own on the tree below (StarThreads.cs), in the message the adapter relays for every toy of the estate.
         internal static void TakeHourGear(){if(Active)Instance.SendProperty("StarlightCabaret.hour.gear",0,1);}
         internal static void AskProperty(string key,int value){if(Active)Instance.SendProperty(key,0,value);}
+        internal static void SendWater(string what){if(Active)Instance.SendProperty("StarlightCabaret.water."+what,0,1);}
         internal static void SendGlass(string what,int value=1){if(Active)Instance.SendProperty("StarlightCabaret.glass."+what,0,value);}
         internal static void TouchTree(){if(Active)Instance.SendProperty("StarlightCabaret.moon.touch",0,1);}
         void ApplyProperties(JObject set,JObject changed=null)

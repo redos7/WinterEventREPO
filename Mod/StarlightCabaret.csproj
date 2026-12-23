@@ -4,7 +4,7 @@
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>StarlightCabaret</AssemblyName>
-    <Version>2.34.55</Version>
+    <Version>2.34.56</Version>
     <Deterministic>true</Deterministic>
     <!-- The debug file is named in the DLL by its path: keep the builder's own folders out of what is published. -->
     <PathMap>$(MSBuildProjectDirectory)=/StarlightCabaret</PathMap>
@@ -34,6 +34,9 @@
     <EmbeddedResource Include="WinterGlass/winter-glass" LogicalName="CabaretShaders.winterGlass" />
     <EmbeddedResource Include="WinterGlass/town.glb" LogicalName="WinterGlass.town.glb" />
     <EmbeddedResource Include="../Server/data/winter_glass.json" LogicalName="WinterGlass.plan" />
+    <EmbeddedResource Include="StillWater/still-water" LogicalName="CabaretShaders.stillWater" />
+    <EmbeddedResource Include="../Server/data/still_water.json" LogicalName="StillWater.plan" />
+    <EmbeddedResource Include="StillWater/garden.bin" LogicalName="StillWater.garden" />
     <EmbeddedResource Include="LibrarySky/library-sky" LogicalName="CabaretShaders.librarySky" />
     <EmbeddedResource Include="Finery/finery-d3d11" LogicalName="CabaretShaders.finery" />
     <EmbeddedResource Include="Finery/suit.bin" LogicalName="Finery.suit" />
