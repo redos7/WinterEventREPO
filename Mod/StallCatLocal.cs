@@ -1,5 +1,6 @@
 using UnityEngine;
 using Pose = StarlightCabaret.StallCatRoute.Pose;
+using static StarlightCabaret.StallCatRoute;
 
 namespace StarlightCabaret
 {
@@ -9,15 +10,224 @@ namespace StarlightCabaret
     {
         System.Random random=new System.Random();
         readonly System.Collections.Generic.List<Vector3> walkers=new System.Collections.Generic.List<Vector3>(4);
-        internal void BeginWalkers() => walkers.Clear();
-        internal void Walker(Vector3 at) => walkers.Add(Ground(at));
-        double localHouse=double.NaN, check, home, nextRub, nextChase, ignoreUntil;
-        Vector3 toy, toySpeed;
+        readonly System.Collections.Generic.List<Vector3> strides=new System.Collections.Generic.List<Vector3>(4);
+        internal void BeginWalkers() { walkers.Clear(); strides.Clear(); }
+        internal void Walker(Vector3 at,Vector3 speed=default)
+        {
+            walkers.Add(Ground(at));
+            strides.Add(new Vector3(speed.x,0,speed.z));
+        }
+        double localHouse=double.NaN, check, watch, home, nextRub, nextChase, ignoreUntil;
+        Vector3 toy, toySpeed, guestPace;
         Vector3? approachCentre;
         Vector3 approachFacing;
         int approachActor;
         int toyIndex=-1;
         float toyTime=-10, toyRadius;
+
+        // A short version of the room's CatMood, CatMemory and CatStay in
+        // stall_cat_mood.rs, for one visitor. Keep the weights in step.
+        StallCatRoute.Stay inside;
+        float energy=.7f, trust, play=.35f, snow;
+        double felt=double.NaN, rang=double.NegativeInfinity;
+        bool bed;
+        int dash, chain;
+        readonly Activity?[] recent=new Activity?[3];
+        readonly Vector3[] past=new Vector3[3];
+        static readonly Vector3 Apron=new Vector3(-1.93f,.016f,-1.97f), Gate=new Vector3(-.04f,.016f,-2.28f);
+        float Pick() => (float)random.NextDouble();
+
+        void Feel(double now,Pose p)
+        {
+            float dt=double.IsNaN(felt) ? 0 : Mathf.Clamp((float)(now-felt),0,60);
+            felt=now;
+            float effort=p.Act==Activity.Blanket && !Outside ? .045f : p.Act==Activity.Loaf ? .014f :
+                Outside && !CanPlay && Mode!=Intent.Pounce ? -.006f-.024f*Mathf.Clamp01(((to-from).magnitude/duration-.95f)/.65f) :
+                Mode==Intent.Pounce ? -.015f : -.004f;
+            trust*=Mathf.Exp(-dt/240);
+            snow*=Mathf.Exp(-dt/90);
+            play=Mathf.Min(1,play+dt*.006f*(.4f+.6f*energy));
+            energy=Mathf.Clamp01(energy+dt*effort);
+        }
+
+        // A weighted draw. The last habit is out and the two before it are
+        // unlikely.
+        Activity Draw(params (Activity act,float weight)[] options)
+        {
+            float left=0;
+            for (int i=0;i<options.Length;i++)
+            {
+                int seen=System.Array.IndexOf(recent,options[i].act);
+                if (seen>=0) options[i].weight*=seen==0 ? 0 : .3f;
+                left+=options[i].weight;
+            }
+            left*=Pick();
+            var act=options[0].act;
+            foreach (var option in options)
+            {
+                if (option.weight<=0) continue;
+                act=option.act;
+                left-=option.weight;
+                if (left<0) break;
+            }
+            Did(act);
+            return act;
+        }
+
+        void Did(Activity act) { recent[2]=recent[1]; recent[1]=recent[0]; recent[0]=act; }
+
+        Activity NextHabit(bool company)
+        {
+            float tired=(1-energy)*(1-energy), alone=company ? 0 : 1;
+            return Draw((Activity.Look,.55f),(Activity.Greet,.6f+1.1f*tired+(company ? .7f : 0)),(Activity.Wash,.3f+2.2f*snow),
+                (Activity.Loaf,.06f+1.9f*tired),(Activity.Scratch,.34f),(Activity.Stretch,.3f),(Activity.Shake,.08f+2.2f*snow),
+                (Activity.Flick,.2f+1.3f*snow),(Activity.Swat,.12f+.6f*play),(Activity.Sniff,.95f*alone),
+                (Activity.Dig,(.2f+.7f*play)*(.25f+.75f*energy)*alone),(Activity.Stalk,1.3f*play*energy*alone));
+        }
+
+        static (Intent mode,float least,float more) Length(Activity act) => act switch {
+            Activity.Sniff => (Intent.Sniff,2.1f,3.2f), Activity.Dig => (Intent.Sniff,2,1.5f), Activity.Stalk => (Intent.Pounce,2.5f,.9f),
+            Activity.Look => (Intent.Rest,.95f,.6f), Activity.Greet => (Intent.Rest,2.4f,3.2f), Activity.Wash => (Intent.Rest,4.2f,3.4f),
+            Activity.Loaf => (Intent.Rest,6,8), Activity.Stretch => (Intent.Rest,2.4f,.5f), Activity.Scratch => (Intent.Rest,2.6f,1.2f),
+            Activity.Shake => (Intent.Rest,1.3f,.2f), Activity.Flick => (Intent.Rest,1.4f,.4f), _ => (Intent.Rest,2.4f,1.2f)
+        };
+
+        void Perform(Activity kind,Pose p,double now,Vector3? guest=null)
+        {
+            var (mode,least,more)=Length(kind);
+            if (!Go(mode,p,p.At,now,hold:least+more*Pick())) return;
+            Prop=-1;
+            act=kind;
+            side=Pick()<.5f ? -1 : 1;
+            beat=Pick();
+            float turn=0;
+            if (guest.HasValue)
+            {
+                var d=guest.Value-p.At;
+                turn=Mathf.Clamp(Mathf.DeltaAngle(p.Yaw,Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg),-120,120);
+            }
+            else if (kind==Activity.Look || kind==Activity.Stalk || kind==Activity.Dig || kind==Activity.Swat || kind==Activity.Sniff)
+                turn=side*(16+52*Pick());
+            if (Mathf.Abs(turn)>12 && Pick()<.6f)
+            {
+                heading=yaw+turn;
+                pivot=.09f+Mathf.Abs(turn)/300;
+            }
+            switch (kind)
+            {
+                case Activity.Dig: snow=Mathf.Min(1,snow+.3f); break;
+                case Activity.Stalk: snow=Mathf.Min(1,snow+.4f); play*=.72f; break;
+                case Activity.Shake: snow*=.4f; break;
+                case Activity.Flick: snow*=.7f; break;
+                case Activity.Wash: snow*=.15f; break;
+            }
+        }
+
+        void Land(StallCatRoute route,double now,bool waiting)
+        {
+            var from=inside;
+            float tired=1-energy;
+            // The counter and the room behind it each appear twice.
+            int Place(int stop) => stop==6 ? 4 : stop==7 ? 3 : stop;
+            int place=Place(from.Next), at=place, next;
+            Activity kind;
+            float hold;
+            switch (place)
+            {
+                case 0:
+                    next=1;
+                    kind=Pick()<.12f+1.3f*tired ? Activity.Blanket : Activity.Loaf;
+                    hold=kind==Activity.Blanket ? 8.5f+14*tired+5*Pick() : 5+7*Pick();
+                    break;
+                case 1: case 2:
+                    next=3-place;
+                    kind=Pick()<.3f ? Activity.Look : Activity.Sniff;
+                    hold=2.4f;
+                    break;
+                case 4:
+                    kind=Activity.Look;
+                    if (Place(from.At)==3 && Pick()<.62f) { next=5; hold=1.4f+.8f*Pick(); }
+                    else { at=6; next=3; hold=1.5f+1.8f*Pick(); }
+                    break;
+                case 5: next=4; kind=Activity.Sniff; hold=2+2.6f*Pick(); break;
+                case 8: next=9; kind=Activity.Look; hold=.76f; break;
+                case 9:
+                    next=0; kind=Activity.Bell; hold=4.4f+1.4f*Pick();
+                    play*=.8f;
+                    rang=now;
+                    break;
+                default:
+                    kind=Draw((Activity.Look,.35f+.3f*play),(Activity.Greet,.6f+(waiting ? 1.2f+trust : 0)),
+                        (Activity.Wash,.6f+1.6f*snow),(Activity.Loaf,.15f+1.4f*tired));
+                    at=kind==Activity.Wash ? 3 : 7;
+                    bool blocked=walkers.Exists(w => (w-Gate).sqrMagnitude<.51f*.51f);
+                    float room=.6f*(Place(from.At)==4 ? .15f : 1)*Pick();
+                    float shelf=(.4f+.4f*play+.7f*tired)*Mathf.Clamp01((float)(now-rang)/120)*Pick();
+                    float gate=blocked ? 0 : (.45f+.9f*play*energy)*Pick();
+                    next=gate>room && gate>shelf ? 2 : shelf>room ? 8 : 4;
+                    hold=kind==Activity.Wash ? 5.4f+3*Pick() : kind==Activity.Loaf ? 6.5f+(3+9*tired)*Pick() :
+                        kind==Activity.Look ? 2.8f+2.4f*Pick() : 3.8f+4.6f*Pick();
+                    if (kind==Activity.Wash) snow*=.15f;
+                    break;
+            }
+            inside=new StallCatRoute.Stay {
+                Prev=from.At, At=at, Next=next, Act=kind, Start=now, Hold=hold, Travel=route.Leg(at,next),
+                Side=Pick()<.5f ? -1 : 1, Beat=Pick()
+            };
+        }
+
+        void Leave(StallCatRoute route,double now)
+        {
+            var step=route.Sample(inside,inside.Start+.98);
+            Go(Length(step.Act).mode,step,step.At,now);
+            var (_,least,more)=Length(step.Act);
+            duration=least+more*Pick();
+            act=step.Act; side=step.Side; beat=step.Beat;
+            Did(act);
+            Continue(route.Sample(inside,now));
+            home=now+20+30*energy+12*play+20*Pick();
+            chain=0;
+        }
+
+        Pose Routine(StallCatRoute route,double now,float dt,Vector3? visitor,Vector3 velocity,bool paused)
+        {
+            inside??=new StallCatRoute.Stay { Prev=9, At=0, Next=1, Act=Activity.Blanket, Start=now, Hold=10, Travel=route.Leg(0,1) };
+            if (!paused)
+            {
+                bool slow=visitor.HasValue && velocity.sqrMagnitude<.16f, waiting=false;
+                if (slow)
+                {
+                    var delta=Ground(visitor.Value)-new Vector3(0,.016f,-1.105f);
+                    waiting=delta.z<0 && delta.sqrMagnitude<1.55f*1.55f;
+                }
+                // Keep the beat of the routine unless the game was asleep.
+                while (now>=inside.End) Land(route,now<inside.End+1 ? inside.End : now,waiting);
+                float age=(float)(now-inside.Start), left=inside.Hold-age;
+                if (inside.Prev>=0 && (inside.At==1 || inside.At==2))
+                {
+                    if (age>=.979f) Leave(route,now);
+                }
+                else if (inside.At==0)
+                {
+                    // A quiet spectator beyond the blanket can stay through
+                    // a full nap. A close footstep or a ball wakes the cat.
+                    var bed=Ground(route.Sample(inside,now).At);
+                    var offset=visitor.HasValue ? bed-Ground(visitor.Value) : Vector3.zero;
+                    float range=offset.magnitude;
+                    bool rushed=visitor.HasValue && (range<.85f || range<2.8f && Vector3.Dot(velocity,offset)>1.6f*range);
+                    if (age>1.5f && left>3.5f && (rushed || Time.time-toyTime<.35f && Vector3.Distance(bed,toy)<4.45f))
+                        inside.Hold=age+1.88f;
+                }
+                else if ((inside.At==3 || inside.At==7) && waiting && left>1.7f && left<2.3f && age<22+14*trust)
+                {
+                    inside.Hold+=3.2f+2.8f*Pick();
+                    if (inside.Act==Activity.Look || inside.Act==Activity.Wash) inside.Act=Activity.Greet;
+                    trust=Mathf.Min(1,trust+.02f);
+                }
+            }
+            return Outside ? default : Indoor(route.Sample(inside,now),dt);
+        }
+
         static Vector3 Ground(Vector3 p) => new Vector3(p.x,.016f,p.z);
         static bool Open(Vector3 p,float pad=0) => Mathf.Abs(p.x)<=3.46f-pad && p.z>=-5.3f+pad && p.z<=3.35f-pad &&
             (p.x<=-2.56f-pad || p.x>=2.76f+pad || p.z>=2.17f+pad || p.z<=(p.x>1.39f-pad?-2.23f:-1.87f)-pad);
@@ -106,18 +316,47 @@ namespace StarlightCabaret
             return Clear(at,corner) && (at-corner).sqrMagnitude>.01f ? corner : at;
         }
 
-        void Go(Intent kind, Pose p, Vector3 dest, double now, float pace=0, float hold=2, float flank=0)
+        // False when a running cat has to slow down first. It then runs out
+        // its last strides and chooses again, as in StallCat::brake.
+        bool Go(Intent kind, Pose p, Vector3 dest, double now, float pace=0, float hold=2, float flank=0, bool sudden=false)
         {
             Vector3 d=dest-p.At;
             float angle=d.sqrMagnitude<.0001f?0:Mathf.DeltaAngle(p.Yaw,Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg);
             // Evaluate returns an unanimated pose. Carry velocity from the
             // outgoing segment instead of restarting a walk on every retarget.
             double oldAge=now-start-pivot;
-            bool moving=pace>0 && Outside && (to-from).sqrMagnitude>.01f && oldAge>.12 && oldAge<duration-.06f;
-            bend=Bend(kind,p.At,dest,angle,moving);
-            entrySlope=Mathf.Atan(bend)*Mathf.Rad2Deg;
-            if (bend!=0) angle=Mathf.DeltaAngle(0,angle+entrySlope);
-            rolling=moving && Mathf.Abs(angle)<38;
+            bool stride=Outside && (to-from).sqrMagnitude>.01f && oldAge>.12 && oldAge<duration-.06f, moving=pace>0 && stride;
+            float slope=Bend(kind,p.At,dest,angle,moving), entry=Mathf.Atan(slope)*Mathf.Rad2Deg;
+            if (slope!=0) angle=Mathf.DeltaAngle(0,angle+entry);
+            bool flows=moving && Mathf.Abs(angle)<38;
+            if (kind==Intent.Follow && Outside && !flows && d.sqrMagnitude>.0001f && oldAge>0 && oldAge<duration)
+            {
+                float speed=(p.At-Evaluate(now-.02).At).magnitude*50;
+                if (speed>.2f && Swing(p,dest+.4f*guestPace,out var bay,out float half))
+                {
+                    dest=bay; d=dest-p.At;
+                    slope=-Mathf.Tan(half*Mathf.Deg2Rad); entry=-half; angle=0; flows=true;
+                    pace=Mathf.Clamp(speed,.8f,1.25f)*(1+slope*slope/6)/Mathf.Sqrt(1+slope*slope);
+                }
+            }
+            if (Outside && Mode!=Intent.Rub && !sudden && oldAge>0 && oldAge<duration && !(flows && d.sqrMagnitude>.0001f))
+            {
+                var speed=(p.At-Evaluate(now-.02).At)*50;
+                bool Free(Vector3 stop) => Clear(p.At,stop) && (Mode!=Intent.Chase || Vector3.Distance(stop,toy)>toyRadius+.2f);
+                if (speed.magnitude>.12f)
+                {
+                    if ((oldAge<=.12 || oldAge>duration-.45f) && Free(to)) return false;
+                    foreach (float s in new[]{.28f,.2f,.14f})
+                    {
+                        if (!Free(p.At+speed*s)) continue;
+                        Go(Mode,p,p.At+speed*s,now,speed.magnitude,flank:side,sudden:true);
+                        return false;
+                    }
+                }
+            }
+            bend=slope;
+            entrySlope=entry;
+            rolling=flows;
             pivot=rolling || Mathf.Abs(angle)<4?0:.09f+Mathf.Abs(angle)/300;
             start=now; from=p.At; to=dest; yaw=p.Yaw; heading=yaw+angle; side=flank; lead=0;
             float length=d.magnitude*(rolling && kind==Intent.Explore ? Mathf.Sqrt(1+bend*bend) : 1+bend*bend/6);
@@ -130,17 +369,105 @@ namespace StarlightCabaret
             }
             Prop=kind==Intent.Chase || kind==Intent.Pounce?toyIndex:-1;
             Mode=kind;
-            check=now+(kind==Intent.Follow || kind==Intent.Chase?.34:.12);
+            act=kind==Intent.Sniff ? Activity.Sniff : kind==Intent.Rest && duration>=1.6f ? Activity.Greet : Activity.Look;
+            beat=.5f;
+            if (side==0) side=-1;
+            // Look again before a short leg starts to brake.
+            check=now+(kind==Intent.Follow ? Mathf.Clamp(pivot+duration-.3f,.12f,.34f) : kind==Intent.Chase ? .34f : .12f);
+            return true;
+        }
+
+        // A short arc from the present heading that ends facing the goal,
+        // unless that lies inside the tightest circle. See StallCat::swing.
+        bool Swing(Pose p,Vector3 goal,out Vector3 to,out float half)
+        {
+            float Bearing(Vector3 from) => Mathf.DeltaAngle(p.Yaw,Mathf.Atan2(goal.x-from.x,goal.z-from.z)*Mathf.Rad2Deg);
+            Vector3 Along(float angle,float reach) => p.At+Quaternion.Euler(0,p.Yaw+angle,0)*Vector3.forward*reach;
+            float side=Mathf.Sign(Bearing(p.At));
+            foreach (float chord in new[]{.62f,.5f,.4f})
+            {
+                float radius=chord/1.232f; // 2 sin 38°
+                if (Vector3.Distance(goal,Along(90*side,radius))<radius) continue;
+                half=38;
+                for (int i=0;i<4;i++) half=Mathf.Clamp(Mathf.Repeat(Bearing(Along(side*half,chord))*side,360)*.5f,8,38);
+                half*=side;
+                to=Along(half,chord);
+                if (ClearArc(p.At,to,-Mathf.Tan(half*Mathf.Deg2Rad))) return true;
+            }
+            to=p.At; half=0;
+            return false;
+        }
+
+        // Somebody is about to tread on the cat. Take the smallest step that
+        // gets it out from under them. See StallCat::make_way.
+        void MakeWay(double now,Pose p)
+        {
+            double age=now-start-pivot;
+            // A stalking cat can still get up until it springs.
+            if (Mode==Intent.Pounce && age<duration && (act!=Activity.Stalk || age>duration-Spring)) return;
+            float Miss(System.Func<float,Vector3> cat,float seconds)
+            {
+                float least=1;
+                for (int i=0;i<walkers.Count;i++)
+                {
+                    if (strides[i].sqrMagnitude<.1225f) continue;
+                    float gap=float.PositiveInfinity;
+                    for (float t=0;t<=seconds;t+=.06f) gap=Mathf.Min(gap,Vector3.Distance(cat(t),walkers[i]+strides[i]*t));
+                    if (gap<Vector3.Distance(p.At,walkers[i])-.03f) least=Mathf.Min(least,gap);
+                }
+                return least;
+            }
+            var speed=(p.At-Evaluate(now-.02).At)*50;
+            // On the run it takes longer to swerve than to step aside.
+            float kept=Miss(t => Evaluate(now+t).At,speed.magnitude>.5f ? 1.1f : .7f);
+            if (kept>.34f) return;
+            bool moving=age>0 && age<duration && speed.magnitude>.12f;
+            float best=float.NegativeInfinity, miss=0, pace=0;
+            var goal=p.At;
+            void Try(Vector3 to,float turn,float run)
+            {
+                if (!Clear(p.At,to)) return;
+                bool flows=moving && turn<38;
+                float wait=flows ? 0 : turn/420, reach=Vector3.Distance(p.At,to);
+                float gap=Miss(t => {
+                    t=Mathf.Max(0,t-wait);
+                    return Vector3.MoveTowards(p.At,to,run*(flows ? t : t<.26f ? t*t/.52f : t-.13f));
+                },1.2f);
+                float score=5*Mathf.Min(gap,.46f)-.4f*turn/180-.3f*reach-(moving && !flows ? .8f : 0);
+                if (score<=best) return;
+                best=score; miss=gap; pace=run; goal=to;
+            }
+            for (int i=0;i<16;i++)
+            {
+                float turn=Mathf.DeltaAngle(0,22.5f*i);
+                foreach (float reach in new[]{.45f,.62f,.8f})
+                    Try(p.At+Quaternion.Euler(0,p.Yaw+turn,0)*Vector3.forward*reach,Mathf.Abs(turn),Mathf.Max(1.35f,speed.magnitude));
+            }
+            if (moving)
+            {
+                foreach (float turn in new[]{-35f,-18,18,35})
+                    Try(p.At+Quaternion.Euler(0,p.Yaw+turn,0)*Vector3.forward*1.25f,Mathf.Abs(turn),Mathf.Max(1,speed.magnitude));
+                Try(p.At+.2f*speed,0,speed.magnitude);
+            }
+            if (miss<kept+.06f) return;
+            Go(Intent.Explore,p,goal,now,pace,sudden:true);
+            if (pivot>0) pivot=Mathf.Abs(heading-yaw)/420;
+            check=now+pivot+duration;
         }
 
         internal void Stay(double now,bool playing)
         {
             if (Outside && Mode!=Intent.Home) home=System.Math.Max(home,now+(playing ? 9 : 5));
+            trust=Mathf.Min(1,trust+.15f);
+            if (!playing) return;
+            play*=.55f;
+            energy=Mathf.Max(0,energy-.08f);
         }
 
         void Choose(double now,Pose p,Vector3? visitor, Vector3 facing, Vector3 velocity,int visitorId)
         {
             check=now+.1;
+            guestPace=Vector3.ProjectOnPlane(velocity,Vector3.up);
             var anchor=approachCentre;
             approachCentre=null;
             bool done=now>=start+pivot+duration;
@@ -157,9 +484,10 @@ namespace StarlightCabaret
                     {
                         var goal=p.At+dir*.33f+side*((i==0?.97f:-.97f)*Mathf.Sign(offset));
                         if (!Clear(p.At,goal)) continue;
-                        Go(Intent.Explore,p,goal,now,1.62f);
+                        Go(Intent.Explore,p,goal,now,1.62f,sudden:true);
                         check=now+pivot+duration;
                         nextRub=now+4;
+                        dash=0;
                         return;
                     }
                 }
@@ -173,7 +501,8 @@ namespace StarlightCabaret
             }
             // Finish an accepted return trip even if another guest moves
             // nearby. Recheck a blocked segment before taking the next step.
-            var gate=new Vector3(-.04f,.016f,-2.28f);
+            if (Mode!=Intent.Home) bed=inside!=null && energy<.3f+.2f*Pick();
+            var gate=bed ? Apron : Gate;
             bool coasting=p.Remaining>=.26f && p.Remaining<=.38f;
             if (Mode==Intent.Home && !done && Clear(p.At,to))
             {
@@ -197,7 +526,7 @@ namespace StarlightCabaret
                 {
                     if (done || Mode!=Intent.Chase || Vector3.Distance(to,retreat)>.035f)
                     {
-                        Go(Intent.Chase,p,retreat,now,Mathf.Min(closing+.55f,1.7f));
+                        if (!Go(Intent.Chase,p,retreat,now,Mathf.Min(closing+.55f,1.7f))) return;
                         pivot=0;
                         heading=yaw+Mathf.DeltaAngle(yaw,Mathf.Atan2(-away.x,-away.z)*Mathf.Rad2Deg);
                     }
@@ -205,10 +534,12 @@ namespace StarlightCabaret
                 }
                 if (rangeToBall<stop+.047f && rangeToBall>stop-.018f && toySpeed.magnitude<.1f)
                 {
-                    Go(Intent.Pounce,p,p.At,now,hold:1.35f);
+                    if (!Go(Intent.Pounce,p,p.At,now,hold:1.35f)) return;
                     heading=yaw+Mathf.DeltaAngle(yaw,Quaternion.LookRotation(toy-p.At+Vector3.forward*.001f).eulerAngles.y);
                     pivot=Mathf.Abs(heading-yaw)/360;
                     nextChase=now+3.7;
+                    play*=.7f;
+                    snow=Mathf.Min(1,snow+.35f);
                     return;
                 }
                 Vector3 projected=toy+.48f*toySpeed;
@@ -250,8 +581,7 @@ namespace StarlightCabaret
                     {
                         if (Vector3.Distance(p.At,a)<.018f)
                         {
-                            Go(Intent.Rub,p,b,now,.295f,flank:-dir*sign);
-                            nextRub=now+9+9*random.NextDouble();
+                            if (Go(Intent.Rub,p,b,now,.295f,flank:-dir*sign)) nextRub=now+9+9*random.NextDouble();
                         }
                         else
                         {
@@ -278,9 +608,24 @@ namespace StarlightCabaret
                     return;
                 }
             }
+            // Swing out of one leg of a run into the next at full tilt.
+            if (Mode==Intent.Explore && dash>0 && coasting && now<home)
+            {
+                float speed=Vector3.Distance(p.At,Evaluate(now-.02).At)*50, sign=Pick()<.5f ? -1 : 1;
+                for (int i=0;i<12;i++)
+                {
+                    float turn=sign*(i%2==0 ? 1 : -1)*(34-2.5f*i);
+                    var goal=p.At+Quaternion.Euler(0,p.Yaw+turn,0)*Vector3.forward*(1.4f+.9f*Pick());
+                    float slope=-Mathf.Tan(turn*Mathf.Deg2Rad);
+                    if (Mathf.Abs(slope)>Mathf.Min(.8f,2.16f/Vector3.Distance(p.At,goal)) || !Clear(p.At,goal) || !ClearArc(p.At,goal,slope)) continue;
+                    dash--;
+                    Go(Intent.Explore,p,goal,now,speed);
+                    return;
+                }
+            }
             // Flow through an open patch of snow before the braking ramp.
             // Match the tangent and pace, and only extend a stroll once.
-            if (Mode==Intent.Explore && !rolling && scent==0 && coasting && now+4<home)
+            if (Mode==Intent.Explore && !rolling && scent==0 && coasting && dash==0 && now+4<home)
             {
                 float speed=Vector3.Distance(p.At,Evaluate(now-.02).At)*50;
                 float turn=(random.Next(2)==0?-1:1)*(18+16*(float)random.NextDouble());
@@ -296,38 +641,94 @@ namespace StarlightCabaret
             if (!done && Mode!=Intent.Home && Mode!=Intent.Follow && Mode!=Intent.Chase && Mode!=Intent.Rub) return;
             if (now>=home)
             {
-                if (Vector3.Distance(p.At,gate)<.03f) { Reset(true); localHouse=now-18.3; return; }
+                if (Vector3.Distance(p.At,gate)<.03f)
+                {
+                    Reset(true);
+                    localHouse=now-18.3;
+                    arrived=true;
+                    return;
+                }
                 var next=Waypoint(p.At,gate);
                 if (next==p.At) Go(Intent.Home,p,p.At,now,hold:.5f);
                 else Go(Intent.Home,p,next,now,.84f);
                 return;
             }
-            if (Mode==Intent.Rest || Mode==Intent.Sniff)
+            bool still=CanPlay || Mode==Intent.Pounce;
+            if (dash>0 || CanPlay && play*energy>.3f && Pick()<.34f)
             {
-                for (int i=0;i<24;i++)
+                if (dash==0)
                 {
-                    var aim=new Vector3((float)random.NextDouble()*6.8f-3.4f,.016f,(float)random.NextDouble()*8.5f-5.2f);
-                    if (Vector3.Distance(p.At,aim)>.8f && Clear(p.At,aim))
-                    {
-                        // Let a self-initiated walk start before reconsidering
-                        // the same idle visitor. Motion or a ball can interrupt.
-                        if (!walking && visitor.HasValue) ignoreUntil=System.Math.Max(ignoreUntil,now+1.4);
-                        Go(Intent.Explore,p,aim,now,.55f+.28f*(float)random.NextDouble());
-                        return;
-                    }
+                    dash=2+random.Next(3);
+                    play*=.6f;
+                }
+                dash--;
+                for (int i=0;i<16;i++)
+                {
+                    var aim=Anywhere();
+                    if (Vector3.Distance(p.At,aim)<1.5f || !Clear(p.At,aim)) continue;
+                    if (!walking && visitor.HasValue) ignoreUntil=System.Math.Max(ignoreUntil,now+1.4);
+                    Go(Intent.Explore,p,aim,now,1.5f+.25f*Pick());
+                    return;
+                }
+                dash=0;
+            }
+            bool company=visitor.HasValue && !walking && Vector3.Distance(p.At,Ground(visitor.Value))<1.1f;
+            bool again=still && chain<2 && Pick()<.2f+.5f*snow;
+            if (still && !again)
+            {
+                chain=0;
+                float best=float.NegativeInfinity;
+                var goal=p.At;
+                for (int i=0,found=0;i<24 && found<3;i++)
+                {
+                    var aim=Anywhere();
+                    float range=Vector3.Distance(p.At,aim);
+                    if (range<=.8f || !Clear(p.At,aim)) continue;
+                    // Prefer somewhere it has not just been. A tired cat
+                    // stays close.
+                    float fresh=3;
+                    foreach (var spot in past) fresh=Mathf.Min(fresh,Vector3.Distance(aim,spot));
+                    float score=fresh-.8f*(1-energy)*range;
+                    found++;
+                    if (score<=best) continue;
+                    best=score; goal=aim;
+                }
+                if (goal!=p.At)
+                {
+                    past[2]=past[1]; past[1]=past[0]; past[0]=goal;
+                    // Let a self-initiated walk start before reconsidering
+                    // the same idle visitor. Motion or a ball can interrupt.
+                    if (!walking && visitor.HasValue) ignoreUntil=System.Math.Max(ignoreUntil,now+1.4);
+                    Go(Intent.Explore,p,goal,now,(.5f+.33f*Pick())*(.84f+.3f*energy));
+                    return;
                 }
             }
-            if (Mode==Intent.Explore && random.Next(4)==0)
-                Go(Intent.Rest,p,p.At,now,hold:.95f+(float)random.NextDouble()*.6f);
-            else Go(random.Next(2)==0?Intent.Rest:Intent.Sniff,p,p.At,now,hold:2.4f+(float)random.NextDouble()*2);
+            if (again) chain++;
+            Perform(NextHabit(company),p,now,company ? Ground(visitor.Value) : null);
         }
+
+        Vector3 Anywhere() => new Vector3(Pick()*6.8f-3.4f,.016f,Pick()*8.5f-5.2f);
+        bool arrived;
 
         internal Pose Local(StallCatRoute route,double now,float dt,Vector3? visitor,Vector3 facing,Vector3 velocity,
                             bool network=false,bool paused=false,int visitorId=0)
         {
             // Start legacy rooms on the public clock, even on a late join.
             if (double.IsNaN(localHouse)) localHouse=network ? 0 : now;
-            if (!Outside)
+            Pose Felt(Pose p)
+            {
+                if (!paused) Feel(now,p);
+                p.Mood=Temper.Of(energy,trust,play,0);
+                return p;
+            }
+            if (!Outside && !network)
+            {
+                var p=Routine(route,now,dt,visitor,velocity,paused);
+                if (!Outside) return Felt(p);
+            }
+            // Visitors to an older room only share its clock. Follow the
+            // fixed route there, or each would see the cat somewhere else.
+            else if (!Outside)
             {
                 double phase=(now-localHouse)%route.Period;
                 // Match the room's wake distance and closing speed. A quiet
@@ -355,18 +756,31 @@ namespace StarlightCabaret
                         phase=39.22;
                     }
                 }
-                if (phase<11.54 || phase>=12.36) return Indoor(route,phase,dt);
+                if (phase<11.54 || phase>=12.36) return Felt(Indoor(route,phase,dt));
                 var step=route.Sample(11.54);
                 Go(Intent.Sniff,step,step.At,now);
                 Continue(route.Sample(phase));
                 if (network) random=new System.Random((int)System.Math.Round(now/5));
                 home=now+32+random.NextDouble()*24;
             }
+            if (!paused && now>=watch)
+            {
+                watch=now+.1;
+                MakeWay(now,Evaluate(now));
+            }
             if (!paused && now>=check) Choose(now,Evaluate(now),visitor,facing,velocity,visitorId);
-            if (!Outside) return Indoor(route,now-localHouse,dt);
+            if (arrived)
+            {
+                arrived=false;
+                inside=network ? null : new StallCatRoute.Stay {
+                    Prev=-1, At=bed ? 1 : 2, Next=bed ? 0 : 3, Act=Activity.Look, Start=now, Hold=2.16f, Travel=route.Leg(bed ? 1 : 2,bed ? 0 : 3)
+                };
+                bed=false;
+            }
+            if (!Outside) return Felt(inside!=null ? Indoor(route.Sample(inside,now),dt) : Indoor(route,now-localHouse,dt));
             Pose pose=Evaluate(now);
             gait.Apply(ref pose,dt,this,now);
-            return pose;
+            return Felt(pose);
         }
     }
 }

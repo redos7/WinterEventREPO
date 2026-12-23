@@ -16,6 +16,8 @@ namespace StarlightCabaret
         internal bool OnSnow { get; private set; }
         internal float Time { get; private set; }
         internal bool Heart { get; private set; }
+        internal bool Thrown { get; private set; } // Snow flung back by a digging paw.
+        internal bool Shaken { get; private set; } // Snow leaving the coat.
         internal bool YarnHit { get; private set; }
         internal static string Resource(Sound s) => "stall-cat-" + (s switch
         {
@@ -32,8 +34,18 @@ namespace StarlightCabaret
 
         internal void Hide() { ready = false; voiceStart = rubUntil = -10; }
 
-        internal static float Yawn(Pose p) => p.Act == Activity.Blanket
-            ? Ease((p.Elapsed - 6.55f) / .47f) * Ease((8.02f - p.Elapsed) / .46f) : 0;
+        // Yawn on waking, and a tired cat also does as it settles down.
+        static float YawnAge(Pose p) => p.Act == Activity.Blanket ? 3.45f - p.Remaining
+            : (p.Act == Activity.Loaf || p.Act == Activity.Greet && p.Mode != StallCatRoam.Intent.Follow) && p.Mood.Weary > .35f
+                && p.Elapsed + p.Remaining > 4.4f ? p.Elapsed - 2.1f : -1;
+        internal static float Yawn(Pose p)
+        {
+            float age = YawnAge(p);
+            return Ease(age / .47f) * Ease((1.47f - age) / .46f);
+        }
+        // When the paw reaches the snow in a sniff, and never on some days.
+        internal static float Scoop(Pose p) => p.Beat < .3f ? 99 : 1.01f + 1.3f * Mathf.Abs(p.Beat - .5f);
+        internal static float Stroke(float time, float beat) => Mathf.Max(0, time - .42f) / (.34f + .1f * beat);
         internal static float Groom(Pose p) => Mathf.Repeat(Mathf.Max(0, p.Elapsed - 1.15f) / (1.38f+.34f*p.Rhythm), 1);
 
         internal float Step(Pose p, double clock, float t, bool visitor, bool attentive, bool stroke, bool sold, bool startled,
@@ -41,7 +53,7 @@ namespace StarlightCabaret
         {
             // Never catch up on missed sounds after a join, a clock correction or a hidden shop.
             SnowPaws=0;
-            SnowLanding=Heart=YarnHit=false;
+            SnowLanding=Heart=YarnHit=Thrown=Shaken=false;
             Time=t;
             OnSnow=!p.Jumping && !p.OnCounter && !p.Inside && p.Act!=Activity.Blanket;
             if (ready && clock >= previous && clock - previous < .25)
@@ -97,12 +109,32 @@ namespace StarlightCabaret
                     if (snow) { SnowPaws=3; SnowLanding=true; }
                     Play?.Invoke(Sound.LandSnow,.32f);
                 }
-                if (!attentive && !stroke && p.Act == Activity.Sniff && !p.Inside &&
-                    last.Elapsed < 1.01f && p.Elapsed >= 1.01f)
+                bool Reached(float at) => last.Act == p.Act && last.Elapsed < at && p.Elapsed >= at;
+                int near = p.Side > 0 ? 1 : 0;
+                if (!attentive && !stroke && p.Act == Activity.Sniff && !p.Inside && Reached(Scoop(p)))
                 {
-                    if (snow) SnowPaws |= 1;
+                    if (snow) SnowPaws |= 1<<near;
                     Play?.Invoke(Sound.Snow2, .14f);
                 }
+                if (!stroke && p.Act == Activity.Dig && last.Act == p.Act && p.Remaining > .5f)
+                    for (int i=0; i<2; i++)
+                    {
+                        float half = i*.5f-.2f;
+                        if (Mathf.Floor(Stroke(p.Elapsed,p.Beat)+half) <= Mathf.Floor(Stroke(last.Elapsed,p.Beat)+half)) continue;
+                        if (snow) { SnowPaws |= 1<<(near^i); Thrown = true; }
+                        Play?.Invoke(i==0 ? Sound.Snow1 : Sound.Snow2, .15f);
+                    }
+                if (!stroke && p.Act == Activity.Shake && Reached(.36f))
+                {
+                    Shaken = snow;
+                    Play?.Invoke(Sound.Charm, .2f);
+                    Play?.Invoke(Sound.Brush, .17f);
+                }
+                if (!stroke && p.Act == Activity.Scratch && p.Remaining > .7f &&
+                    Mathf.Floor((p.Elapsed-.6f)/.31f) > Mathf.Floor((last.Elapsed-.6f)/.31f) && p.Elapsed > .7f)
+                    Play?.Invoke(Sound.Brush, .075f);
+                if (!stroke && p.Act == Activity.Flick && Reached(.5f)) Play?.Invoke(Sound.Brush, .09f);
+                if (!attentive && !stroke && p.Act == Activity.Swat && Reached(1.02f+.45f*p.Beat)) Play?.Invoke(Sound.Brush, .11f);
                 if (!attentive && !stroke && p.Act == Activity.Wash &&
                     p.Remaining > 1.65f && Groom(last) < .56f && Groom(p) >= .56f)
                     Play?.Invoke(Sound.Brush, .1f);
@@ -113,9 +145,9 @@ namespace StarlightCabaret
                     // A visitor can advance the blanket pose straight to waking.
                     // Skip the missed yawn and wait for a pause to greet outdoors.
                     bool waking = p.Act == Activity.Blanket && last.Act == p.Act
-                        && last.Elapsed < 6.55f && p.Elapsed >= 8.02f;
+                        && last.Remaining > 3.45f && p.Remaining <= 1.98f;
                     const float settleTime = .82f;
-                    bool settled = p.Mode == StallCatRoam.Intent.Rest && last.Mode == p.Mode
+                    bool settled = p.Mode == StallCatRoam.Intent.Rest && last.Mode == p.Mode && p.Mood.Wary < .4f
                         && last.Elapsed < settleTime && p.Elapsed >= settleTime;
                     bool greet = settled || (p.Mode == StallCatRoam.Intent.None && (!guest || waking));
                     if (reaction.Event==StallCatReaction.Kind.Play && Passed(2.22f)) Call(Sound.Chirp,.43f,3,t);
@@ -127,8 +159,7 @@ namespace StarlightCabaret
                         Call(Sound.Hi, .52f, 1.25f, t);
                         nextGreeting = t + 19;
                     }
-                    else if (!attentive && !stroke && p.Act == Activity.Blanket && last.Act == p.Act
-                        && p.Elapsed >= 6.55f && last.Elapsed < 6.55f && p.Elapsed - last.Elapsed < .25f)
+                    else if (!attentive && !stroke && last.Act == p.Act && YawnAge(p) >= 0 && YawnAge(p) < .25f && YawnAge(last) < 0)
                         Call(Sound.Yawn, .39f, 1.8f, t);
                 }
             }

@@ -1,5 +1,6 @@
 // Shared travel and interactions use ticks with the accepted pauses removed.
 include!("stall_cat_motion.rs");
+include!("stall_cat_mood.rs");
 
 #[derive(Default, Serialize)]
 struct StallCat {
@@ -10,7 +11,9 @@ struct StallCat {
     feeding: bool,
     familiar: bool,
     house: i64,
+    stay: CatStay,
     roam: Option<CatPath>,
+    temper: [i8; 4],
     #[serde(skip)]
     memory: CatMemory,
 }
@@ -18,6 +21,7 @@ struct StallCat {
 #[derive(Deserialize)]
 struct CatStop {
     at: [f32; 3],
+    yaw: f32,
     hold: f64,
     travel: f64,
 }
@@ -26,10 +30,6 @@ fn cat_stops() -> &'static [CatStop] {
     static ROUTE: std::sync::OnceLock<Vec<CatStop>> = std::sync::OnceLock::new();
     ROUTE.get_or_init(|| serde_json::from_slice(include_bytes!("../../Mod/Grounds/StallCat.json")).unwrap())
 }
-fn cat_period() -> u64 {
-    cat_stops().iter().map(|s| crate::ticks(s.hold + s.travel)).sum()
-}
-
 impl StallCat {
     const PET: u64 = crate::ticks(2.4);
 
@@ -37,43 +37,34 @@ impl StallCat {
 
     // Match StallCatRoute.Sample. A hop and the shopkeeper's aisle are out of reach.
     fn reachable(&self, tick: u64, play: bool) -> Option<Vector> {
-        let time = tick.max(self.until) - self.delay;
+        let time = self.now(tick);
         if let Some(path) = self.roam {
             if play && !path.playable(time) {
                 return None;
             }
             return Some(path.sample(time).0 + Vector::Y * 0.016);
         }
-        let mut phase = (time as i64 - self.house) as u64 % cat_period();
-        let stops = cat_stops();
-        for (i, stop) in stops.iter().enumerate() {
-            let hold = crate::ticks(stop.hold);
-            let travel = crate::ticks(stop.travel);
-            if phase >= hold + travel {
-                phase -= hold + travel;
-                continue;
-            }
-            let at = Vector::from_array(stop.at);
-            if at.z > 0.0 {
-                return None;
-            }
-            // Keep the lure out of the displays and leave room for the cat to land and turn.
-            if play && (phase < crate::ticks(1.) || phase + crate::ticks(1.) > hold || (at.y > 0.7 && at.x != 0.)) {
-                return None;
-            }
-            if phase < hold {
-                return Some(at);
-            }
-            let next = Vector::from_array(stops[(i + 1) % stops.len()].at);
-            if at.y != next.y {
-                return None;
-            }
-            let u = (phase - hold) as f32 / travel as f32;
-            let ramp = u.min(1.0 - u);
-            let d = if ramp < 0.15 { ramp * ramp / 0.30 } else { ramp - 0.075 } / 0.85;
-            return Some(at.lerp(next, if u < 0.5 { d } else { 1.0 - d }));
+        let stay = self.stay;
+        let age = time.saturating_sub(stay.start);
+        let at = Vector::from_array(cat_stops()[stay.at].at);
+        if at.z > 0.0 {
+            return None;
         }
-        None
+        // Keep the lure out of the displays and leave room for the cat to land and turn.
+        if play && (age < crate::ticks(1.) || age + crate::ticks(1.) > stay.hold || (at.y > 0.7 && at.x != 0.)) {
+            return None;
+        }
+        if age < stay.hold {
+            return Some(at);
+        }
+        let next = Vector::from_array(cat_stops()[stay.next].at);
+        if at.y != next.y {
+            return None;
+        }
+        let u = ((age - stay.hold) as f32 / stay.travel as f32).min(1.);
+        let ramp = u.min(1.0 - u);
+        let d = if ramp < 0.15 { ramp * ramp / 0.30 } else { ramp - 0.075 } / 0.85;
+        Some(at.lerp(next, if u < 0.5 { d } else { 1.0 - d }))
     }
 }
 
@@ -107,6 +98,26 @@ impl Room {
             bag.treats = bag.treats.checked_sub(1).ok_or("no_item")?;
         }
         cat.memory.bat_at = None;
+        let mood = &mut cat.memory.mood;
+        let fondness = match visit {
+            CatVisit::Pet => {
+                mood.warm(0.12);
+                0.15
+            }
+            CatVisit::Play => {
+                mood.warm(0.1);
+                mood.play *= 0.55;
+                mood.energy = (mood.energy - 0.08).max(0.);
+                0.15
+            }
+            CatVisit::Feed => {
+                mood.warm(0.3);
+                mood.energy = (mood.energy + 0.05).min(1.);
+                0.45
+            }
+        };
+        cat.memory.befriend(actor, fondness);
+        cat.temper = cat.memory.mood.temper();
         let duration = if play { StallCat::PLAY } else { StallCat::PET };
         cat.familiar = feeding || cat.actor == actor && cat.until > 0 && self.tick < cat.until + crate::ticks(120.);
         cat.memory.friend = actor;
@@ -147,11 +158,17 @@ mod stall_cat_tests {
             r.physics.bodies[body].set_translation(near, true);
         }
         let cat = &r.festive.cat;
-        for t in [0.4, 9.9, 10.2, 13., 30., 46.] {
+        for t in [0.4, 9.9, 10.2] {
             assert!(cat.reachable(crate::ticks(t), true).is_none());
         }
-        for t in [2., 17., 24., 40.] {
-            assert!(cat.reachable(crate::ticks(t), true).is_some());
+        assert!(cat.reachable(crate::ticks(2.), true).is_some());
+        for (at, next, open) in [
+            (CAT_COUNTER, CAT_ROOM, true), (CAT_COUNTER_BACK, CAT_GATE, true), (CAT_GATE, CAT_APRON, true),
+            (CAT_ROOM, CAT_TILL, false), (CAT_TILL, CAT_ROOM, false), (CAT_SHELF, CAT_BELL, false), (CAT_BELL, CAT_BLANKET, false),
+        ] {
+            let stay = CatStay { at, next, hold: crate::ticks(5.), travel: cat_leg(at, next).unwrap(), ..Default::default() };
+            let cat = StallCat { stay, ..Default::default() };
+            assert_eq!(cat.reachable(crate::ticks(2.), true).is_some(), open, "{stay:?}");
         }
         r.festive.bags.entry(1).or_default().held = Some(0);
         assert_eq!(r.action(1, action("cat_play")).unwrap_err(), "cannot_use");
@@ -200,10 +217,13 @@ mod stall_cat_tests {
         assert_eq!(after, before);
         r.tick = crate::ticks(12.6); // 10.2 s on the route, mid-hop
         assert_eq!(r.action(1, pet()).unwrap_err(), "out_of_reach");
-        assert!(r.festive.cat.reachable(crate::ticks(32.), false).is_none());
-        r.tick = crate::ticks(15.4); // walking in front of the stall
+        r.festive.cat.stay = CatStay {
+            at: CAT_COUNTER, next: CAT_SHELF, start: crate::ticks(9.), hold: crate::ticks(3.),
+            travel: cat_leg(CAT_COUNTER, CAT_SHELF).unwrap(), ..Default::default()
+        };
+        r.tick = crate::ticks(15.45); // walking along the counter
         let stop = r.festive.cat.reachable(r.tick, false);
-        assert!(stop.is_some_and(|p| (p.x + 1.64).abs() < 0.02));
+        assert!(stop.is_some_and(|p| (p.x + 0.65).abs() < 0.02), "{stop:?}");
         r.action(2, pet()).unwrap();
         assert_eq!(r.festive.cat.reachable(r.tick + 50, false), stop);
         assert_eq!(r.festive.cat.reachable(r.tick + StallCat::PET, false), stop);
@@ -237,8 +257,9 @@ mod stall_cat_tests_motion {
             r.physics.bodies[body].set_linvel(frame.forward * speed, true);
             r.step_stall_cat();
             if speed < 1.6 {
-                assert_eq!(r.festive.cat.house, 0);
+                assert_eq!(r.festive.cat.stay.hold, crate::ticks(10.));
             } else {
+                assert_eq!(r.festive.cat.stay.hold - r.tick, crate::ticks(1.88));
                 assert_eq!(r.tick as i64 - r.festive.cat.house, crate::ticks(8.12) as i64);
             }
         }
@@ -251,7 +272,7 @@ mod stall_cat_tests_motion {
         cat.roam = Some(CatPath::new(Rest, 0, at, 0., at, 0., false, &[]));
         cat.memory.home = crate::ticks(60.);
         let guest = CatVisitor { id: 1, at: at - Vector::Z * 1.8, velocity: Vector::Z * 3., right: Vector::X };
-        let block = CatObstacle { at: at + Vector::X * 0.86, radius: 0.46 };
+        let block = CatObstacle { at: at + Vector::X * 0.86, radius: 0.46, velocity: Vector::ZERO };
         let path = cat.decide(1, Some(guest), None, &[block]).unwrap();
         assert_eq!(path.mode, Explore);
         assert!(path.to[0] < -0.75 && cat_clear(at, cat_flat(path.to)));
@@ -269,14 +290,25 @@ mod stall_cat_tests_motion {
         let actor = r.players[&1].body;
         let front = frame.centre - frame.forward * 1.88 + Vector::Y * 0.8;
         r.physics.bodies[actor].set_translation(front, true);
-        r.tick = crate::ticks(26.56);
+        let hold = crate::ticks(6.);
+        r.festive.cat.stay = CatStay {
+            prev: 2, at: CAT_COUNTER, next: CAT_ROOM, act: CatAct::Wash, hold,
+            travel: cat_leg(CAT_COUNTER, CAT_ROOM).unwrap(), ..Default::default()
+        };
+        r.tick = crate::ticks(4.);
         let before = r.festive.cat.reachable(r.tick, false).unwrap();
         r.step_stall_cat();
-        assert_eq!(r.festive.cat.reachable(r.tick, false), Some(before));
-        assert_eq!(r.tick as i64 - r.festive.cat.house, crate::ticks(39.22) as i64);
-        r.tick += crate::ticks(1.);
+        let stay = r.festive.cat.stay;
+        assert!(stay.hold > hold + crate::ticks(3.) && stay.act == CatAct::Greet);
+        assert_eq!((stay.start, stay.made), (0, r.tick));
+        r.tick += crate::ticks(2.5);
         assert_eq!(r.festive.cat.reachable(r.tick, true), Some(before));
-        assert_eq!(r.festive_snapshot()["cat"]["house"], r.festive.cat.house);
+        // Nobody can hold it there all night.
+        for _ in 0..crate::ticks(60.) {
+            r.tick += 1;
+            r.step_stall_cat();
+        }
+        assert_ne!(r.festive.cat.stay.start, 0);
     }
 
     #[test]
@@ -327,7 +359,7 @@ mod stall_cat_tests_motion {
                 }
             }
             // The chord clears both boots, but the curve would clip one.
-            let boot = |sign| CatObstacle { at: cat_point(0., -3.25 - sign * 0.5), radius: 0.465 };
+            let boot = |sign| CatObstacle { at: cat_point(0., -3.25 - sign * 0.5), radius: 0.465, velocity: Vector::ZERO };
             assert!(walk(&[boot(side)]).bend * side < 0.);
             assert_eq!(walk(&[boot(side), boot(-side)]).bend, 0.);
         }
@@ -386,7 +418,7 @@ mod stall_cat_tests_motion {
         let mut last = None;
         let mut pose = None;
         let mut returned = false;
-        for tick in 1..crate::ticks(70.) {
+        for tick in 1..crate::ticks(110.) {
             r.tick = tick;
             if tick == crate::ticks(16.) {
                 r.physics.bodies[second].set_translation(guest - Vector::X * 0.91, true);
@@ -517,7 +549,7 @@ mod stall_cat_tests_motion {
     fn occupied_counter_approach_waits_then_resumes_without_spinning() {
         let from = cat_point(0.219, -2.196);
         let gate = cat_point(-0.04, -2.28);
-        let boot = [CatObstacle { at: cat_point(-0.41, -2.20), radius: 0.465 }];
+        let boot = [CatObstacle { at: cat_point(-0.41, -2.20), radius: 0.465, velocity: Vector::ZERO }];
         let mut cat = StallCat::default();
         cat.roam = Some(CatPath::new(Home, 0, from, 90., from, 0., false, &[]));
         for t in 2..12 {
@@ -536,7 +568,7 @@ mod stall_cat_tests_motion {
     fn a_chase_goes_around_a_guest_between_the_cat_and_the_ball() {
         let start = cat_point(-0.51, -2.95);
         let destination = cat_point(1.33, -3.62);
-        let leg = CatObstacle { at: cat_point(-0.04, -3.07), radius: 0.465 };
+        let leg = CatObstacle { at: cat_point(-0.04, -3.07), radius: 0.465, velocity: Vector::ZERO };
         let obstacles = [leg];
         let mut cat = start;
         for _ in 0..6 {
@@ -562,6 +594,10 @@ mod stall_cat_tests_motion {
         let index = r.snow.lumps[0].prop;
         let body = r.props[index].body;
         r.physics.bodies[body].set_body_type(RigidBodyType::Dynamic, true);
+        r.festive.cat.stay = CatStay {
+            prev: 0, at: CAT_APRON, next: CAT_GATE, act: CatAct::Sniff, start: crate::ticks(10.56),
+            hold: crate::ticks(2.4), ..Default::default()
+        };
         let mut seen = 0;
         let mut previous = None;
         let trace = std::env::var_os("CABARET_CAT_TRACE").is_some();
@@ -609,6 +645,179 @@ mod stall_cat_tests_motion {
         }
         assert_eq!(seen, 15);
         assert_eq!(r.tokens(1), 3);
+    }
+
+    #[test]
+    fn running_after_a_guest_slows_down_before_it_stops() {
+        for halt in 0..24 {
+            let mut r = room();
+            let frame = CatFrame::for_room(&r).unwrap();
+            let actor = r.players[&1].body;
+            let at = cat_point(-3., -4.);
+            r.tick = crate::ticks(20.);
+            r.festive.cat.memory.home = r.tick + crate::ticks(60.);
+            r.festive.cat.memory.rub_after = u64::MAX;
+            r.festive.cat.memory.seed = halt;
+            r.festive.cat.roam = Some(CatPath::new(Explore, r.tick - 60, at, 90., at, 0., false, &[]));
+            let begun = r.tick;
+            let (mut before, mut last, mut fastest) = (0., at, 0f32);
+            for _ in 0..crate::ticks(6.) {
+                r.tick += 1;
+                let t = (r.tick - begun) as f32 / TICK_HZ as f32;
+                let walked = 1.7 * t.min(1.2 + 0.06 * halt as f32);
+                let guest = cat_point(-1.7 + walked, -4.2);
+                r.physics.bodies[actor].set_translation(frame.centre + frame.right * guest.x + frame.forward * guest.z + Vector::Y * 0.8, true);
+                let pace = if t < 1.2 + 0.06 * halt as f32 { 1.7 } else { 0. };
+                r.physics.bodies[actor].set_linvel(frame.right * pace, true);
+                r.step_stall_cat();
+                let path = r.festive.cat.roam.unwrap();
+                let (now, _) = path.sample(r.tick);
+                let speed = now.distance(last) * TICK_HZ as f32;
+                assert!(speed > 0.05 || before < 0.3, "from {before} to {speed} m/s in one tick, {t} s after a halt at {halt}: {path:?}");
+                (before, last, fastest) = (speed, now, fastest.max(speed));
+            }
+            assert!(fastest > 1.2, "never ran, {fastest} m/s");
+            assert!(matches!(r.festive.cat.roam.unwrap().mode, Rest | Explore), "{:?}", r.festive.cat.roam);
+        }
+    }
+
+    #[test]
+    fn a_running_cat_does_not_freeze_to_turn_or_stop() {
+        let (mut plans, mut frozen, mut worst) = (0, 0, 0f32);
+        for take in 0..12u32 {
+            let mut r = room();
+            let frame = CatFrame::for_room(&r).unwrap();
+            let actor = r.players[&1].body;
+            let mut seed = 7919 * (take + 1);
+            let mut pick = || {
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                (seed >> 8) as f32 / 16777216.
+            };
+            let mut spot = cat_point(2., -4.);
+            let (mut goal, mut pace) = (spot, 0.);
+            let (mut old, mut before): (Option<CatPath>, f32) = (None, 0.);
+            for tick in 1..crate::ticks(180.) {
+                r.tick = tick;
+                if spot.distance(goal) < 0.05 && pick() < 0.01 {
+                    goal = cat_point(pick() * 7. - 3.5, -2.9 - 2.5 * pick());
+                    pace = [0.8, 1.7, 1.7, 2.6][(pick() * 4.) as usize];
+                }
+                let velocity = if spot.distance(goal) > 0.05 { (goal - spot).normalize() * pace } else { Vector::ZERO };
+                spot += velocity / TICK_HZ as f32;
+                let world = |v: Vector| frame.right * v.x + frame.forward * v.z;
+                r.physics.bodies[actor].set_translation(frame.centre + world(spot) + Vector::Y * 0.8, true);
+                r.physics.bodies[actor].set_linvel(world(velocity), true);
+                r.step_stall_cat();
+                let path = r.festive.cat.roam;
+                if let Some((_, p)) = old.zip(path).filter(|(o, p)| o.start != p.start) {
+                    plans += 1;
+                    // Stopping short of a boot, or bolting, may be sudden.
+                    if before > 0.3 && (p.turn > 0 || p.from == p.to) && r.festive.cat.memory.startled_until <= tick
+                        && cat_flat(p.from).distance(spot) > 0.55
+                    {
+                        frozen += 1;
+                        worst = worst.max(before);
+                    }
+                }
+                before = path.map_or(0., |p| p.sample(tick).0.distance(p.sample(tick - 1).0) * TICK_HZ as f32);
+                old = path;
+            }
+        }
+        assert!(plans > 1500 && frozen == 0, "{frozen} of {plans} plans froze the cat, from up to {worst} m/s");
+    }
+
+    // Moves the first guest at `velocity`, in stall coordinates, for one tick.
+    fn stride(r: &mut Room, spot: &mut Vector, velocity: Vector) {
+        let frame = CatFrame::for_room(r).unwrap();
+        let world = |v: Vector| frame.right * v.x + frame.forward * v.z;
+        *spot += velocity / TICK_HZ as f32;
+        let body = r.players[&1].body;
+        r.physics.bodies[body].set_translation(frame.centre + world(*spot) + Vector::Y * 0.8, true);
+        r.physics.bodies[body].set_linvel(world(velocity), true);
+        r.tick += 1;
+        r.step_stall_cat();
+    }
+
+    #[test]
+    fn a_cat_moves_over_for_somebody_walking_at_it() {
+        use CatAct::*;
+        let habits = [Look, Greet, Wash, Loaf, Scratch, Stretch, Shake, Flick, Swat, Sniff, Dig, Stalk];
+        for case in 0..16 * habits.len() as u64 {
+            let (act, case) = (habits[case as usize / 16], case % 16);
+            let mut r = room();
+            let at = cat_point(0.4, -3.9);
+            r.tick = crate::ticks(20.);
+            r.festive.cat.memory.home = r.tick + crate::ticks(60.);
+            r.festive.cat.memory.seed = case;
+            r.festive.cat.roam = Some(CatPath::stop(act, r.tick, at, case as f32 * 45., 1., 0.5, 1.));
+            let fear = r.festive.cat.memory.mood.fear;
+            let (x, z) = ((case / 2) as f32 * 0.36 - 1.25 + if case % 2 == 0 { 0. } else { std::f32::consts::PI }).sin_cos();
+            let dir = cat_point(z, x);
+            let mut spot = at - dir * 3.;
+            let mut gap = 9f32;
+            for _ in 0..crate::ticks(3.) {
+                stride(&mut r, &mut spot, dir * 2.);
+                gap = gap.min(r.festive.cat.roam.unwrap().sample(r.tick).0.distance(spot));
+            }
+            assert!(gap > 0.3, "{act:?} {case}: walked through the cat, {gap} m from its middle");
+            assert!(r.festive.cat.memory.mood.fear <= fear + 0.01, "a walk is nothing to fear");
+        }
+    }
+
+    #[test]
+    fn a_running_cat_swerves_around_somebody_coming_the_other_way() {
+        for case in 0..60 {
+            let mut r = room();
+            let at = cat_point(-3.12 + 0.12 * (case % 6) as f32, -3.98);
+            r.tick = crate::ticks(20.);
+            r.festive.cat.memory.home = r.tick + crate::ticks(60.);
+            let run = CatPath::new(Follow, r.tick, at, 98., at + cat_point(3.61, -0.37), 1.52, true, &[]);
+            r.festive.cat.roam = Some(run);
+            let walk = cat_point(-1.81, 0.57);
+            let mut spot = at + cat_point(2.7 + 0.1 * (case / 6) as f32, -0.81);
+            let (mut gap, mut last) = (9f32, run);
+            for _ in 0..crate::ticks(2.4) {
+                stride(&mut r, &mut spot, walk);
+                let path = r.festive.cat.roam.unwrap();
+                gap = gap.min(path.sample(r.tick).0.distance(spot));
+                let speed = last.sample(r.tick).0.distance(last.sample(r.tick - 1).0) * TICK_HZ as f32;
+                assert!(path.start == last.start || path.turn == 0 || speed < 0.3, "case {case} froze at {speed} m/s, {gap} m away: {path:?}");
+                last = path;
+            }
+            assert!(gap > 0.3, "case {case}: walked through the cat, {gap} m from its middle");
+        }
+    }
+
+    #[test]
+    fn a_cat_follows_around_corners_without_stopping_to_turn() {
+        for case in 0..24 {
+            let mut r = room();
+            let side = if case % 2 == 0 { 1. } else { -1. };
+            let corner = (55. + 10. * (case / 2 % 4) as f32).to_radians();
+            let at = cat_point(-2.6 * side, -3.);
+            r.tick = crate::ticks(20.);
+            r.festive.cat.memory.home = r.tick + crate::ticks(60.);
+            r.festive.cat.memory.rub_after = u64::MAX;
+            r.festive.cat.memory.seed = case;
+            r.festive.cat.roam = Some(CatPath::new(Rest, r.tick - 100, at, 90. * side, at, 0., false, &[]));
+            let mut spot = cat_point(-1.8 * side, -3.);
+            let (straight, slow) = (0.85 + 0.12 * (case / 8) as f64, 1.6);
+            let begun = r.tick;
+            let mut last = r.festive.cat.roam.unwrap();
+            let mut followed = 0;
+            while r.tick < begun + crate::ticks(straight + 1.3) {
+                let t = (r.tick - begun) as f64 / TICK_HZ as f64;
+                let heading = if t < straight { 0. } else { corner };
+                stride(&mut r, &mut spot, cat_point(side * heading.cos(), -heading.sin()) * slow);
+                let path = r.festive.cat.roam.unwrap();
+                if path.start != last.start && t > 0.6 {
+                    followed += (path.mode == Follow) as u32;
+                    assert!(path.turn < crate::ticks(0.2) && path.from != path.to, "case {case} at {t:.2} s stopped to turn: {path:?}");
+                }
+                last = path;
+            }
+            assert!(followed >= 2, "case {case} did not follow");
+        }
     }
 
     #[test]
