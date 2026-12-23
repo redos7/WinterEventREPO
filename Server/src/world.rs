@@ -631,6 +631,10 @@ pub(crate) struct Player {
     warp: u32,
     // The freestanding door changes space without ever changing the warp counter.
     doorway_at_warp: Option<u32>,
+    /// Come by the high road's foot; with its floors under them; or gliding down from it (high_road.rs).
+    high: bool,
+    aloft_now: bool,
+    gliding: bool,
     /// (2.35, hour_wheel.rs) The workshop's gate is open for them; they have a gear from it.
     hour_open: bool,
     brass_gear: bool,
@@ -966,6 +970,7 @@ pub struct Room {
     finery_bell: u64,
     glass: WinterGlass,
     water: StillWater,
+    road: HighRoad,
     owl: GladeOwl,
     star_door: Option<RigidBodyHandle>,
     station_door: Option<RigidBodyHandle>,
@@ -1121,6 +1126,7 @@ impl Room {
             finery_bell: 0,
             glass: WinterGlass { centre: install_glass(&mut physics, &map)?, ..Default::default() },
             water: StillWater { centre: install_water(&mut physics, &map)?, ..Default::default() },
+            road: HighRoad { here: install_road(&mut physics, &map)?, ..Default::default() },
             owl: GladeOwl::default(),
             map,
             physics,
@@ -1370,6 +1376,9 @@ impl Room {
                 wing: None,
                 warp: 0,
                 doorway_at_warp: None,
+                high: false,
+                aloft_now: false,
+                gliding: false,
                 hour_open: false,
                 brass_gear: false,
                 finery_own: false,
@@ -1398,6 +1407,7 @@ impl Room {
         self.festive_leave(actor);
         let p = self.players.remove(&actor).ok_or("not_joined")?;
         self.quest.party.leave(actor);
+        self.road.ready.remove(&actor);
         self.party_check_host();
         if self.broadcast == actor { self.broadcast = 0; }
         if self.microphone_owner == actor { self.microphone_owner = 0; }
@@ -1505,7 +1515,7 @@ impl Room {
         if p.role.flying && !matches!(action,Action::FestiveUse { mode: Some(FestiveMode::Stow), .. }|Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::RoleGoto{..}|Action::RoleFollow{..}|Action::Quest{..}|Action::Screen{..}|Action::Expression{..}|Action::Costume{..}|Action::Colors{..}) {return Err("land_before_interaction".into());}
         if (matches!(&action, Action::FestiveUse { kind, .. } if *kind != BONFIRE) && !matches!(action, Action::FestiveUse { mode: Some(FestiveMode::Stow), .. })
             || matches!(action, Action::SnowMake | Action::PropThrow { .. }))
-            && p.under_ice(self.library_door, position)
+            && (p.under_ice(self.library_door, position) || p.aloft(self.library_door, position))
         {
             return Err("out_of_reach".into());
         }
@@ -1525,6 +1535,9 @@ impl Room {
             }
             if key == FINERY_KEY {
                 return self.finery_ask(actor, value.as_i64().unwrap_or(-1));
+            }
+            if key == ROAD_READY {
+                return self.road_ready(actor);
             }
             if key == WATER_ENTER {
                 return self.water_enter(actor);
@@ -1914,7 +1927,7 @@ impl Room {
             let taken = p.commands.take(at_rest, stride.is_some());
             if p.commands.guesses != guesses {
                 let rb = &self.physics.bodies[p.body];
-                let undo = Undo { at: rb.translation(), v: rb.linvel(), motor: p.motor.clone(), grounded: p.grounded, launch: p.launch, ground_hold: p.ground_hold, ground_off: p.ground_off, coyote: p.coyote, jump_buffer: p.jump_buffer, jump_cooldown: p.jump_cooldown, jump_pending: p.jump_pending, gravity: p.gravity, crouched: p.crouched, crouch_hold: p.crouch_hold, crouch_rest: p.crouch_rest, tumble_lock: p.tumble_lock, footing: p.footing, warp: p.warp, doorway: p.in_doorway() };
+                let undo = Undo { at: rb.translation(), v: rb.linvel(), motor: p.motor.clone(), grounded: p.grounded, launch: p.launch, ground_hold: p.ground_hold, ground_off: p.ground_off, coyote: p.coyote, jump_buffer: p.jump_buffer, jump_cooldown: p.jump_cooldown, jump_pending: p.jump_pending, gravity: p.gravity, crouched: p.crouched, crouch_hold: p.crouch_hold, crouch_rest: p.crouch_rest, tumble_lock: p.tumble_lock, footing: p.footing, warp: p.warp, doorway: p.in_doorway(), high: p.high, aloft: p.aloft_now, gliding: p.gliding };
                 p.guess_log.push_back((p.commands.executed, undo));
                 if p.guess_log.len() > 16 {
                     p.guess_log.pop_front();
@@ -2136,6 +2149,8 @@ impl Room {
             let up = frame.up();
             // ---- lying where they fell
             if let Some(mut fallen) = p.tumble {
+                let aloft = p.aloft(self.library_door, self.physics.bodies[p.body].translation());
+                Self::road_fallen(&self.road, self.map.origin, p, aloft, &mut self.physics);
                 // Held by an impact: nothing else happens to the body until it is let go.
                 if Self::tumble_hold(p, &mut self.physics) {
                     p.jump_buffer = 0.;
@@ -2423,6 +2438,7 @@ impl Room {
             if frame.rotation != Rotation::IDENTITY {
                 impulse = frame.rotation * impulse + frame.gravity_impulse(GRAVITY);
             }
+            Self::road_legs(&self.road, self.map.origin, p, p.aloft(self.library_door, at), at, velocity, &mut impulse);
             // (Nothing given, nothing woken: a body at rest is let go to sleep.)
             if impulse != Vector::ZERO {
                 self.physics.bodies[p.body].apply_impulse(impulse, true);
@@ -2443,6 +2459,7 @@ impl Room {
         self.finery_tick();
         self.glass_tick();
         self.water_tick();
+        self.road_tick();
         self.owl_tick();
         self.props_hold();
         #[cfg(test)]
@@ -2532,7 +2549,7 @@ impl Room {
                         kept.x = before.x;
                         kept.z = before.z;
                     }
-                    let library = library_door.is_some() && p.in_doorway();
+                    let library = library_door.is_some() && p.in_doorway() && !p.aloft(library_door, before);
                     if !clamped && (!fast || library) && p.tumble.is_none() && p.deck.is_none() && p.deck_carry == Vector::ZERO {
                         let v = old.local(self.physics.bodies[p.body].linvel());
                         let pace = paces.iter().find(|(a, _)| a == actor).map_or(0., |(_, pace)| *pace);
@@ -2654,6 +2671,7 @@ impl Room {
                     if let Some(door) = self.library_door
                         && !p.behind_glass(library_door, self.physics.bodies[p.body].translation())
                         && !p.under_ice(library_door, self.physics.bodies[p.body].translation())
+                        && !p.aloft(library_door, self.physics.bodies[p.body].translation())
                         && p.walk_doorway(&mut self.physics, door, before)
                     {
                         self.revision += 1;
@@ -2680,6 +2698,15 @@ impl Room {
             let mut library = self.library_door.filter(|_| p.in_doorway());
             let town = p.behind_glass(library, pos);
             let water = p.under_ice(library, pos);
+            if p.aloft(library, pos) {
+                // Over the estate and nowhere else; what is under it is the estate's own.
+                library = None;
+                if Self::road_cross(&self.road, origin, !self.quest.party.running() && !p.role.flying && p.tumble.is_none(), tick, &mut self.physics, p, *actor, self.library_door) {
+                    self.revision += 1;
+                }
+            } else if library.is_none() && wing.is_none() && Self::road_cross(&self.road, origin, !self.quest.party.running() && !p.role.flying && p.tumble.is_none() && p.seat.is_none(), tick, &mut self.physics, p, *actor, self.library_door) {
+                self.revision += 1;
+            }
             let recovery_y = if water { self.map.origin[1] - 20. } else if town { self.map.origin[1] + GLASS_AT[1] - 12. } else { library.map_or(origin[1] - 15., |door| door.y + LIBRARY_RECOVERY_Y) };
             if !pos.is_finite() || pos.y < recovery_y {
                 if library.take().is_some() {
@@ -2854,6 +2881,7 @@ impl Room {
         self.finery_put(&mut state);
         self.glass_put(&mut state);
         self.water_put(&mut state);
+        self.road_put(&mut state);
         state["players"] = Value::Array(players);
         if let Some(archive) = self.photos.snapshot() {
             state["photo_archive"] = archive;
@@ -3042,6 +3070,9 @@ struct Undo {
     footing: Option<(f32, u32)>,
     warp: u32,
     doorway: bool,
+    high: bool,
+    aloft: bool,
+    gliding: bool,
 }
 
 /// (2.24 int) A step was run on a guessed tick that came otherwise (a press, a turn, keys let go): the player is put
@@ -3058,7 +3089,13 @@ fn undo_guess(p: &mut Player, physics: &mut PhysicsWorld, index: u32) {
     }
     if u.doorway != p.in_doorway() {
         p.set_doorway(physics, u.doorway);
+        p.high = u.high;
+        if u.aloft {
+            p.aloft_now = true;
+            physics.colliders[p.collider].set_collision_groups(p.walk_groups());
+        }
     }
+    p.gliding = u.gliding;
     let rb = &mut physics.bodies[p.body];
     rb.set_translation(u.at, true);
     rb.set_linvel(u.v, true);
@@ -3846,6 +3883,7 @@ include!("hour_wheel.rs");
 include!("hour_wheel_tests.rs");
 include!("finery.rs");
 include!("winter_glass.rs");
+include!("high_road.rs");
 include!("still_water.rs");
 include!("glade_owl.rs");
 include!("hall_lights.rs");

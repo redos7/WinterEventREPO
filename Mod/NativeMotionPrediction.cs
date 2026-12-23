@@ -17,6 +17,8 @@ namespace StarlightCabaret
         internal Vector3 Position,Velocity;
         internal bool Crouched,Ready;
         internal bool InLibrary;
+        // On the high road or gliding from it (HighRoad.cs): its floors alone are met there, and no fall is a fast one.
+        bool gliding,glidingAck,passing;bool OnHigh=>InLibrary&&Places.Aloft(Position);
         // All network poses and collision queries stay in the same world.
         // Only the motor's scalar speeds and input use the walking axes.
         Quaternion Axes => InLibrary ? LibraryGravity.Frame(Position) : Quaternion.identity;
@@ -143,11 +145,11 @@ namespace StarlightCabaret
         }
         uint highestSent;
         int actor;
-        internal void Reset(){history.Clear();motor.Reset();walk.Reset();phase=0;grounded=false;launch=true;groundHold=groundOff=coyote=jumpBuffer=jumpCooldown=crouchHold=crouchRest=TumbleLock=0;Deck=-1;deckAir=0;hasLeftTurn=false;Ready=false;highestSent=0;correction=correctionVelocity=Vector3.zero;elapsed=consumedTime=0;hasAck=false;lastTick=0;Commands.Clear();pressPending=skipEnd=false;pushedBy.Clear();metAt.Clear();leaning.Clear();freePace.Clear();classified.Clear();answers.Clear();riderTick=0;}
+        internal void Reset(){gliding=glidingAck=passing=false;history.Clear();motor.Reset();walk.Reset();phase=0;grounded=false;launch=true;groundHold=groundOff=coyote=jumpBuffer=jumpCooldown=crouchHold=crouchRest=TumbleLock=0;Deck=-1;deckAir=0;hasLeftTurn=false;Ready=false;highestSent=0;correction=correctionVelocity=Vector3.zero;elapsed=consumedTime=0;hasAck=false;lastTick=0;Commands.Clear();pressPending=skipEnd=false;pushedBy.Clear();metAt.Clear();leaning.Clear();freePace.Clear();classified.Clear();answers.Clear();riderTick=0;}
         bool Own(Collider c)
         {
             var pc=PlayerController.instance;var avatar=PlayerAvatar.instance;
-            return !c||c.isTrigger||(pc&&(c==pc.col||c.transform.IsChildOf(pc.transform)))||(avatar&&c.transform.IsChildOf(avatar.transform));
+            return !c||c.isTrigger||Places.OtherFloor(c,OnHigh)||passing||(pc&&(c==pc.col||c.transform.IsChildOf(pc.transform)))||(avatar&&c.transform.IsChildOf(avatar.transform));
         }
         bool Cast(Vector3 center,float half,Vector3 movement,out RaycastHit closest)
         {
@@ -236,6 +238,7 @@ namespace StarlightCabaret
             else if(!grounded&&!clock)Velocity.y-=CustomGravity*Step/BodyMass;
             jumpBuffer=Mathf.Max(0,jumpBuffer-Step);
             Velocity.y-=(clock&&!grounded ? LibraryGravity.ClockGravity : Gravity)*Step;
+            if(OnHigh||gliding)Places.EaseHigh(Position,feet,grounded,OnHigh,ref Velocity);
             if(turn.x==0)RiderContact(walk.S[8]>0&&!ice&&grounded);
             FloorContact(walk.S[8]>0&&!ice&&grounded);
             Velocity=turn*Velocity;
@@ -428,7 +431,7 @@ namespace StarlightCabaret
             // library, whose floors the world levels in its own way.
             floorNormal=Vector3.up;floorGo=new Vector3(Velocity.x,floorMove,Velocity.z);
             var n=Quaternion.Inverse(Axes)*floor.normal;
-            if(gripped||n.y>.9999f||InLibrary||Deck>=0)return;
+            if(gripped||n.y>.9999f||InLibrary&&!OnHigh||Deck>=0)return;
             float apart=gap*n.y,into=Vector3.Dot(Velocity,n);
             floorNormal=n;
             floorGo=Velocity+n*(Mathf.Max(into,apart<0?-apart*.8f/Step:-apart/Step)-into);
@@ -518,7 +521,8 @@ namespace StarlightCabaret
             groundHold-=Step;bool was=grounded;
             if(groundOff<=0&&stood){groundHold=.1f;grounded=true;launch=supported;}
             if(groundHold<0)grounded=false;
-            if(live&&grounded&&!was&&falling<-4f)Landed=-falling;
+            if(live&&grounded&&!was&&falling<-4f&&!gliding)Landed=-falling;
+            if(hasDoor){Places.CrossHigh(Position,feet,grounded,ref InLibrary,ref gliding);passing=OnHigh&&Places.PassHigh(Position,feet,grounded);}
         }
         // ---- Movement by the tick (a world that says "tick_input"; Server/src/commands.rs). The client's own 20 ms ticks
         // are numbered and sent; the world runs exactly one of them a step, and its answer names the last it ran. That
@@ -764,6 +768,8 @@ namespace StarlightCabaret
                 int k=NativeStockMotor.Size;walk.Load(motorState);
                 grounded=motorState[k]>0;groundHold=motorState[k+1];groundOff=motorState[k+2];coyote=motorState[k+3];jumpBuffer=motorState[k+4];jumpCooldown=motorState[k+5];
                 crouchHold=motorState[k+7];crouchRest=motorState[k+8];TumbleLock=motorState[k+9];launch=supported;
+                // Whether the world's own answer is of a guest coming down: this picture may have landed already.
+                gliding=glidingAck=!grounded&&(glidingAck||OnHigh);passing=OnHigh&&Places.PassHigh(Position,Crouched?CrouchHalf:.85f,grounded);
                 phase=0;skipEnd=false;history.Clear();consumedTime=elapsed;lastTick=tick;hasAck=true;
                 // (The ticks go on being counted from where the frame is in one.)
                 if(seated){walk.Reset();correction=correctionVelocity=Vector3.zero;phase=present;Deck=-1;return;}
