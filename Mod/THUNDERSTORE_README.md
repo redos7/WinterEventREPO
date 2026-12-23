@@ -1,4 +1,4 @@
-![Starlight Cabaret](https://raw.githubusercontent.com/redos7/WinterEventREPO/2e51a95b6604dd7ad34aeb62c4938002a70fb7ac/ServerHost/web/assets/art/hero-wide.jpg)
+![Starlight Cabaret](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/hero-wide.jpg)
 
 # Starlight Cabaret
 
@@ -10,18 +10,18 @@
 
 | | |
 |:---:|:---:|
-| ![The stage](https://raw.githubusercontent.com/redos7/WinterEventREPO/2e51a95b6604dd7ad34aeb62c4938002a70fb7ac/ServerHost/web/assets/art/screen-hall-stage.jpg) | ![Karaoke on the hall screen](https://raw.githubusercontent.com/redos7/WinterEventREPO/2e51a95b6604dd7ad34aeb62c4938002a70fb7ac/ServerHost/web/assets/art/screen-karaoke-hall.jpg) |
+| ![The stage](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/screen-hall-stage.jpg) | ![Karaoke on the hall screen](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/screen-karaoke-hall.jpg) |
 | **Shows on stage** with a host, a DJ and light scenes | **Karaoke and films** on the big hall screen |
-| ![The station](https://raw.githubusercontent.com/redos7/WinterEventREPO/2e51a95b6604dd7ad34aeb62c4938002a70fb7ac/ServerHost/web/assets/art/screen-station-court.jpg) | ![The hall](https://raw.githubusercontent.com/redos7/WinterEventREPO/2e51a95b6604dd7ad34aeb62c4938002a70fb7ac/ServerHost/web/assets/art/screen-hall-door.jpg) |
+| ![The station](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/screen-station-court.jpg) | ![The hall](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/screen-hall-door.jpg) |
 | **A train ride** from the station around the estate | **Tables and drinks** with your friends |
-| ![Quest rooms](https://raw.githubusercontent.com/redos7/WinterEventREPO/2e51a95b6604dd7ad34aeb62c4938002a70fb7ac/ServerHost/web/assets/art/feature-quests.jpg) | ![Snowball fight](https://raw.githubusercontent.com/redos7/WinterEventREPO/2e51a95b6604dd7ad34aeb62c4938002a70fb7ac/ServerHost/web/assets/art/feature-snow.jpg) |
+| ![Quest rooms](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/feature-quests.jpg) | ![Snowball fight](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/feature-snow.jpg) |
 | **23 quest rooms** for teams, with three difficulties | **Snowball fights**, fireworks, tag, hide and seek |
 
 There is also a photo booth, a market with a cat, and a few places nobody will tell you about.
 
 ### 48 costumes
 
-![Costumes](https://raw.githubusercontent.com/redos7/WinterEventREPO/2e51a95b6604dd7ad34aeb62c4938002a70fb7ac/ServerHost/web/assets/art/skins-strip.jpg)
+![Costumes](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/skins-strip.jpg)
 
 Dress up right from the pause menu; a few outfits are kept for hosts and staff.
 
