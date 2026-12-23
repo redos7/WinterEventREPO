@@ -258,7 +258,7 @@
   "Mod/CabaretMenuPointer.cs": "18eced91ccf58c4962c314e9c27d8858981587d1b2118ea3624316d4db19ed11",
   "Mod/CabaretNetwork.cs": "10ed88e88287908b658d00f5f35e33ca152bbad3455935a578847ece048d0fa6",
   "Mod/CabaretPauseMenu.cs": "2c953a0bcb56c2ac6fd0dbb2e23f32e11ecd53f8a9e35ddbfd51ddf0c94e02e7",
-  "Mod/CabaretPlugin.cs": "65c1229988a06d98c6ef0e12304f9aaa24d8c40d56158dbb344ef099a32d4475",
+  "Mod/CabaretPlugin.cs": "d456644c0bc1d8992f58e1e3539daeeefe4daf3bcbb29e079cc51088f1d8b5c3",
   "Mod/CabaretSeats.cs": "c17c2f05e6107de4171346163bf1124dc0d9ff934b70858609d9e917233fd380",
   "Mod/CabaretServerConfig.cs": "9ae7904efdd56da246a64c3a1bc8ca7de9e1235437d0baaec96c03d79d494436",
   "Mod/CabaretServerJoin.cs": "a6f230499e08d53c5c634a384d46fefa74f20f308daea13c663e65d94ef737a9",
@@ -605,7 +605,7 @@
   "Mod/Places/winterplaces.bin": "7917dbfc06833c907d22c28ae954ec72dd75031c8fbe3fb951fcafd5570055c0",
   "Mod/Places.cs": "f77aa56b83119889f17e356f32ba92060d8c6052500395abbf38fb28d2924f27",
   "Mod/PlayerList.cs": "aace3c2687d8bb0e745c55902d9ba963f63ca4e0966dd725c599609d2c263691",
-  "Mod/PocketLibrary.cs": "cf7e403a4d6d09c012d3a33fdf34dd1593566681753e51569b2187d0ae3d7ce8",
+  "Mod/PocketLibrary.cs": "4cfeac3d9715fd7deec9db5e0f81d362778794aba36ba9080b6b358e45f20d49",
   "Mod/PocketOrrery.cs": "edda5999e0342e73a6d1e8f9b7d700bbb89fbfc163faec282704a0f9228bda77",
   "Mod/PostRules.cs": "386f0fe32346c337685e259e3f84157d6fb7c0bde8deaafacf0ec99b844233a7",
   "Mod/PropThrow.cs": "af76c3172298cbbd1ac039b414ca4b619a39ccb11707ff21f1fe6236f4d5231d",
@@ -712,7 +712,7 @@
   "Mod/StarTide.cs": "1f1eeefd7c47a91181094e7460e7b54f4c6f06e6e15ab3a447ac5232c15770ee",
   "Mod/Starfall.cs": "3ce6c7fb92eeaa53e9eb0445e20b098f25f358fdbbcac4b2e22f02f0f766164f",
   "Mod/StarfallSleigh.cs": "47b307259be4e2323505ee97ec57a446fc23f62ef8703a69f91d932c73381932",
-  "Mod/StarlightCabaret.csproj": "ee442838b72bd5c893f43a5ea840a137e03d2c1ebea218dce25e09f719466363",
+  "Mod/StarlightCabaret.csproj": "39782bb276c02fcfd7d52a0b4b1b5d7209ac36e1a677b6e940ed33f24867eced",
   "Mod/StaticGltf.cs": "b25940af8ce2dc3fa3b229702bd82bf24b1b80623ca2ce10671125a48ef24d72",
   "Mod/StillWater.cs": "d655406000b0e96449d0d6ccb3db3010c42b5adc25af92a79f07bed7a4e67082",
   "Mod/StillWaterDive.cs": "fc6baf664cb10dc308b2587b035a31de03adee9386fdea26aa64b494a5279e32",
@@ -836,5 +836,5 @@
   "Server/data/library.json": "d1c70be32db2063fbb6c037ec8ed7de3331eaf75a64e887c9d9590a1a3a98c50",
   "Server/data/library_stairs.json": "596eb387c35c216452aeb210cf69e387c590f52730a7e6d671635e5780e0318b",
   "Server/data/snow_roofs.json": "abb7b395bbb281e1266f5c89b0415d5088e8c028d1040ddf8cc3b2555ef7c81f",
-  "ci/plugin/StarlightCabaret.dll": "7fda5c67f84feda7ec9353393edd867c72982439b28e2b2498aaf552755a7e87"
+  "ci/plugin/StarlightCabaret.dll": "ca4fd5e89aaae03bb3ae12035d5fba6d4f86953797ba926329ce55b7740825f5"
 }
