@@ -103,7 +103,7 @@ namespace StarlightCabaret
                 twin.Set(at, 180 - turn, new Vector3(-then.pace.x, 0, -then.pace.z), "Reflection", low);
                 arm.Wave = wave; arm.LookUp = up;
                 // From the guest's side of it, so that it shows its face and not only its soles.
-                var towards = new Vector3(foot.x - at.x, 0, foot.z - at.z); glimmer.transform.position = at + Vector3.ClampMagnitude(towards, 1.1f) + Vector3.down * .75f; glimmer.intensity = 1.5f + .5f * up;
+                var towards = new Vector3(foot.x - at.x, 0, foot.z - at.z); glimmer.transform.position = at + Vector3.ClampMagnitude(towards, 1.1f) + Vector3.down * .75f; glimmer.intensity = 1.5f + .5f * up + .8f * wave;
             }
 
             // Down there, at a lantern with nobody: the winter's own you comes along the ice to stand against your soles.
@@ -138,9 +138,12 @@ namespace StarlightCabaret
                 if (!Bone || !View) return;
                 if (!known) { var d = Bone.InverseTransformPoint(View.FestiveGrip()); if (d.sqrMagnitude < 1e-6f) return; along = d.normalized; known = true; }
                 if (Wave <= .001f) return;
-                var up = View.transform.up; var side = View.transform.right; var ahead = View.transform.forward;
-                var now = Bone.TransformDirection(along); float swing = 26 * Mathf.Sin(Time.time * 8.5f);
-                var want = Quaternion.AngleAxis(swing, ahead) * (up * .92f + side * .34f + ahead * .18f).normalized;
+                // Short arms: it is the whole robot that waves, rocking from foot to foot with the arm out to the side.
+                float beat = Time.time * 7.4f; var t = View.transform;
+                t.rotation = Quaternion.AngleAxis(9 * Wave * Mathf.Sin(beat), t.forward) * t.rotation;
+                var up = t.up; var side = t.right; var ahead = t.forward;
+                var now = Bone.TransformDirection(along); float swing = 44 * Mathf.Sin(beat + .5f);
+                var want = Quaternion.AngleAxis(swing, ahead) * (up * .62f + side * .78f + ahead * .22f).normalized;
                 Bone.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(now, want), Wave) * Bone.rotation;
             }
         }

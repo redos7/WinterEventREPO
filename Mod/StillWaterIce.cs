@@ -103,7 +103,7 @@ namespace StarlightCabaret
                 float now = Time.time;
                 for (int i = 0; i < drifting.Count; i++)
                 {
-                    float a = i * 1.26f + now * .02f * (i % 2 == 0 ? 1 : -1), r = .45f + .23f * i;
+                    float a = i * 1.26f + now * .02f, r = i % 2 == 0 ? 1.28f : .95f + .07f * i; // round whoever stands there, not before them
                     drifting[i].localPosition = new Vector3(r * Mathf.Cos(a), -.55f - .11f * i, r * Mathf.Sin(a)); drifting[i].localRotation = Quaternion.Euler(180, i * 77 + now * 3, 0);
                 }
                 int g = 0;
