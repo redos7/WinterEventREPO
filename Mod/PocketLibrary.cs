@@ -390,6 +390,8 @@ namespace StarlightCabaret
                 var guest = pair.Value;
                 if (!guest || !guest.gameObject.activeInHierarchy) continue;
                 bool inside = guest.ShownInside((bool?)NativeCabaretClient.PlayerRow(pair.Key)?["doorway"] == true, doorFrame.position);
+                // Under the ice or behind the glass: the flag is the same, the library's door has nothing to do with them.
+                if (inside && Elsewhere(guest.transform.position)) continue;
                 var p = guest.transform.position - doorFrame.position;
                 // Render both halves of a crossing. The door camera clips at
                 // the sill and the opaque aperture depth-tests the snow side.
