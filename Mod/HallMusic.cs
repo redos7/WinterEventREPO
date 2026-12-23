@@ -48,6 +48,8 @@ namespace StarlightCabaret
         internal static HallBeat.Now Heard => heard;
         static HallBeat.Now heard;
         internal static bool FromScreen => now == video;
+        /// 0..1, how much music there is in the hall, without its beats: what is out of doors (the aurora) takes this.
+        internal static float Swell => .7f * Moves.Activity * Energy;
         /// The garlands' extra glow, 0..HallMoves.GlowMax (FestiveLights).
         internal static float Glow => Moves.Glow;
         internal static string Role => (string)(StageRoles.Mine?["role"] as JObject)?["kind"] ?? "guest";

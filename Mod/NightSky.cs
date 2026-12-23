@@ -208,7 +208,7 @@ namespace StarlightCabaret
             if (veils.Length > 0)
             {
                 surge = Mathf.MoveTowards(surge, 0, Time.deltaTime / 9f);
-                float lift = Mathf.Max(surge, .35f * FestiveLights.Beat);
+                float lift = Mathf.Max(surge, .35f * HallMusic.Swell);
                 for (int k = 0; k < veils.Length; k++)
                 {
                     if (!veils[k]) continue;
