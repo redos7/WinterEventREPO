@@ -18,7 +18,7 @@ impl Room {
 
     fn party_eligible(&self, actor: i32) -> bool {
         self.players.get(&actor).is_some_and(|p| {
-            p.role.kind == StageRole::Guest
+            p.role.kind.plays()
                 && !p.removed
                 && !p.role.flying
                 && p.wing.is_none()

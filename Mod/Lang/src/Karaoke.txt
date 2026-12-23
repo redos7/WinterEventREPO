@@ -368,3 +368,35 @@
 > Withdraw
 = Примите заявку из очереди
 > Approve a request in the queue
+= Жюри
+> Jury
+= жюри
+> jury
+= ЖЮРИ
+> JURY
+= жюри 
+> jury 
+=  · жюри 
+>  · jury 
+= жюри: 
+> jury: 
+= Оценки от 1 до 10 ставит только жюри
+> Only the jury gives marks from 1 to 10
+= Жюри и зрители ставят оценку
+> The jury and the audience are voting
+= Жюри, ваша оценка
+> Jury, your mark
+= Оцените выступление · решает жюри
+> Rate the performance · the jury decides
+= клавиши 1–9, 0 — это 10 · 
+> keys 1–9, 0 means 10 · 
+= ОЦЕНКИ ЖЮРИ
+> THE JURY'S MARKS
+= Жюри · после каждой песни поставьте оценку от 1 до 10
+> Jury · after each song, give a mark from 1 to 10
+= оценки жюри
+> jury's marks
+= Ждём жюри: 
+> Waiting for: 
+= Жюри поставило все оценки
+> The jury has marked

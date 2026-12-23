@@ -62,7 +62,7 @@ namespace StarlightCabaret
         {
             var quest=NativeCabaretClient.Quest;var defs=NativeCabaretClient.QuestDefs;var world=NativeCabaretClient.World;
             var players=Players;var teams=Teams;
-            int guests=players.Count(p=>((string)p["role"]?["kind"]??"guest")=="guest"),loose=players.Count(p=>((string)p["role"]?["kind"]??"guest")=="guest"&&TeamOf(teams,(int)p["actor"])==0);
+            int guests=players.Count(p=>PlayerList.Plays(PlayerList.Role(p))),loose=players.Count(p=>PlayerList.Plays(PlayerList.Role(p))&&TeamOf(teams,(int)p["actor"])==0);
             DeskKit.Say(hall,L.T("в зале ")+players.Length+(teams.Length>0&&loose>0?L.T(" · без команды ")+loose:"")+(guests!=players.Length?L.T(" · гостей ")+guests:""));
             if(quest!=null&&defs!=null)
             {

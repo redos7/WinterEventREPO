@@ -19,6 +19,14 @@ pub(crate) const KARAOKE_ASKS: usize = 40;
 /// The listeners' vote after a song, and how long the result stays up.
 pub(crate) const KARAOKE_VOTE_TICKS: u64 = crate::ticks(20.);
 pub(crate) const KARAOKE_RESULT_TICKS: u64 = crate::ticks(12.);
+/// How much longer it stays up when the jury's marks are shown one by one first.
+pub(crate) const KARAOKE_REVEAL_TICKS: u64 = crate::ticks(5.);
+/// How long the points stay out of the snapshots: until the client has shown the last mark (KReveal in Mod/KaraokeCore.cs).
+fn karaoke_hold_ticks(marks: usize) -> u64 {
+    if marks == 0 { 0 } else { crate::ticks(1. + (0.9 * (marks - 1) as f64).min(3.2)) }
+}
+/// The vote does not close early this soon after a mark: a gamepad steps to it, and a keyboard's 10 may start with a 1.
+const KARAOKE_MARK_GRACE_TICKS: u64 = crate::ticks(2.);
 /// Pitch lines may arrive a little after the video ends (the last line's report).
 const KARAOKE_PITCH_GRACE_TICKS: u64 = crate::ticks(4.);
 /// One reaction a person per this long; the last few seconds of reactions are sent.
@@ -80,6 +88,8 @@ pub enum KaraokeCommand {
     Settings { #[serde(default)] delay_ms: Option<u16>, #[serde(default)] hush: Option<u8>, #[serde(default)] weight: Option<u8>, #[serde(default)] vote: Option<bool> },
     /// Anybody but the singer, while the vote is open: 1 to 5 stars (a second vote replaces the first).
     Vote { run: u32, stars: u8 },
+    /// A juror, while the vote is open: 1 to 10 (a second mark replaces the first).
+    Judge { run: u32, mark: u8 },
     /// Anybody: applause (1) or a cheer (2), while somebody is on.
     React { kind: u8 },
     /// The singer's client: what one line of the notes scored (0 to that line's most).
@@ -244,9 +254,19 @@ pub(crate) struct KaraokeRun {
     pub since: u64,
     pub sung_until: u64,
     pub votes: BTreeMap<i32, u8>,
+    pub marks: BTreeMap<i32, u8>,
+    pub marked_at: u64,
     pub lines: BTreeMap<u16, u32>,
     pub last_line: Option<(u16, u32, u32)>,
     pub result: Option<KaraokeResult>,
+    /// The result's line in the ledger: its seq and how many points it gave.
+    pub booked: Option<(u64, i32)>,
+}
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct JuryMark {
+    pub actor: i32,
+    pub name: String,
+    pub mark: u8,
 }
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct KaraokeResult {
@@ -257,6 +277,11 @@ pub(crate) struct KaraokeResult {
     /// Average stars times 100 (0 with no votes).
     pub stars: u32,
     pub votes: u32,
+    /// The jury's marks and their average times 100, which then counts instead of the stars.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub jury: Vec<JuryMark>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mark: Option<u32>,
     /// The notes' score, 0 to 10000; None without notes.
     pub pitch: Option<u32>,
     pub total: u32,
@@ -286,12 +311,18 @@ impl Default for Karaoke {
 /// The result of a song: the stars scaled to 0..10000 (5 stars = 10000), the notes' score, mixed by the host's weight
 /// (the notes' share in percent). Without notes the stars alone; without votes the notes alone; with neither 0.
 pub(crate) fn karaoke_total(stars_x100: u32, votes: u32, pitch: Option<u32>, weight: u8) -> u32 {
-    let stars = if votes > 0 { (stars_x100 as u64 * KARAOKE_MAX_SCORE as u64 / 500) as u32 } else { 0 };
-    match (pitch, votes > 0) {
-        (Some(p), true) => ((p.min(KARAOKE_MAX_SCORE) as u64 * weight as u64 + stars as u64 * (100 - weight as u64) + 50) / 100) as u32,
-        (Some(p), false) => p.min(KARAOKE_MAX_SCORE),
-        (None, _) => stars,
+    karaoke_mix((votes > 0).then(|| (stars_x100 as u64 * KARAOKE_MAX_SCORE as u64 / 500) as u32), pitch, weight)
+}
+/// What people gave (the stars or the jury's marks, 0 to 10000) and the notes' score, by the host's weight.
+fn karaoke_mix(people: Option<u32>, pitch: Option<u32>, weight: u8) -> u32 {
+    match (pitch.map(|p| p.min(KARAOKE_MAX_SCORE)), people) {
+        (Some(p), Some(s)) => ((p as u64 * weight as u64 + s as u64 * (100 - weight as u64) + 50) / 100) as u32,
+        (p, s) => p.or(s).unwrap_or(0),
     }
+}
+fn karaoke_average(votes: &BTreeMap<i32, u8>) -> Option<u32> {
+    let n = votes.len() as u32;
+    (n > 0).then(|| (votes.values().map(|v| *v as u32).sum::<u32>() * 100 + n / 2) / n)
 }
 
 impl Room {
@@ -316,7 +347,8 @@ impl Room {
     }
     pub fn karaoke_command(&mut self, actor: i32, command: KaraokeCommand) -> Result<()> {
         let now = self.tick;
-        let name = self.players.get(&actor).ok_or("not_joined")?.name.clone();
+        let p = self.players.get(&actor).ok_or("not_joined")?;
+        let (name, juror) = (p.name.clone(), p.role.kind == StageRole::Jury);
         match command {
             KaraokeCommand::Ask { song } => {
                 self.karaoke_song(song)?;
@@ -338,7 +370,17 @@ impl Room {
                 let r = self.karaoke.run.as_mut().ok_or("no_song")?;
                 if r.n != run || r.phase != KaraokePhase::Voting { return Err("vote_closed".into()); }
                 if r.actor == actor { return Err("own_song".into()); }
+                if juror { return Err("jury_marks".into()); }
                 if r.votes.insert(actor, stars) == Some(stars) { return Ok(()); }
+            }
+            KaraokeCommand::Judge { run, mark } => {
+                if !(1..=10).contains(&mark) { return Err("invalid_mark".into()); }
+                if !juror { return Err("jury_required".into()); }
+                let r = self.karaoke.run.as_mut().ok_or("no_song")?;
+                if r.n != run || r.phase != KaraokePhase::Voting { return Err("vote_closed".into()); }
+                if r.actor == actor { return Err("own_song".into()); }
+                if r.marks.insert(actor, mark) == Some(mark) { return Ok(()); }
+                r.marked_at = self.tick;
             }
             KaraokeCommand::React { kind } => {
                 if !(1..=2).contains(&kind) { return Err("invalid_reaction".into()); }
@@ -445,7 +487,7 @@ impl Room {
                     self.karaoke.asks.insert(0, KaraokeAsk { actor: r.actor, name: r.name, song: r.song, admitted: true });
                 }
                 self.karaoke.run_serial += 1;
-                self.karaoke.run = Some(KaraokeRun { n: self.karaoke.run_serial, actor: a.actor, name: a.name, song: a.song, phase: KaraokePhase::Called, since: now, sung_until: 0, votes: BTreeMap::new(), lines: BTreeMap::new(), last_line: None, result: None });
+                self.karaoke.run = Some(KaraokeRun { n: self.karaoke.run_serial, actor: a.actor, name: a.name, song: a.song, phase: KaraokePhase::Called, since: now, sung_until: 0, votes: BTreeMap::new(), marks: BTreeMap::new(), marked_at: 0, lines: BTreeMap::new(), last_line: None, result: None, booked: None });
             }
             KaraokeCommand::Start => {
                 let r = self.karaoke.run.as_ref().ok_or("nobody_called")?;
@@ -475,7 +517,7 @@ impl Room {
                 let (who, name, song) = (r.actor, r.name.clone(), r.song);
                 self.karaoke_song(song)?;
                 self.karaoke.run_serial += 1;
-                self.karaoke.run = Some(KaraokeRun { n: self.karaoke.run_serial, actor: who, name, song, phase: KaraokePhase::Called, since: now, sung_until: 0, votes: BTreeMap::new(), lines: BTreeMap::new(), last_line: None, result: None });
+                self.karaoke.run = Some(KaraokeRun { n: self.karaoke.run_serial, actor: who, name, song, phase: KaraokePhase::Called, since: now, sung_until: 0, votes: BTreeMap::new(), marks: BTreeMap::new(), marked_at: 0, lines: BTreeMap::new(), last_line: None, result: None, booked: None });
             }
             KaraokeCommand::Settings { delay_ms, hush, weight, vote } => {
                 if delay_ms.is_some_and(|d| d > KARAOKE_DELAY_MAX_MS) || hush.is_some_and(|h| h > 100) || weight.is_some_and(|w| w > 100) { return Err("invalid_setting".into()); }
@@ -509,11 +551,17 @@ impl Room {
         let has_notes = song.is_some_and(|s| s.notes.is_some());
         let title = song.map(|s| self.screen.queue.iter().find(|i| i.item == s.screen_item).map_or_else(|| s.title.clone(), |i| if s.title.is_empty() { i.title.clone() } else { s.title.clone() })).unwrap_or_default();
         let votes = r.votes.len() as u32;
-        let stars = if votes > 0 { (r.votes.values().map(|s| *s as u32).sum::<u32>() * 100 + votes / 2) / votes } else { 0 };
+        let stars = karaoke_average(&r.votes).unwrap_or(0);
+        let mark = karaoke_average(&r.marks);
+        let decided = if r.marks.is_empty() { r.votes.len() } else { r.marks.len() };
+        let jury = r.marks.iter().map(|(a, m)| JuryMark { actor: *a, name: self.players.get(a).map(|p| p.name.clone()).unwrap_or_default(), mark: *m }).collect();
         let pitch = has_notes.then(|| r.lines.values().sum::<u32>().min(KARAOKE_MAX_SCORE));
-        let total = karaoke_total(stars, votes, pitch, weight);
+        let total = match mark {
+            Some(m) => karaoke_mix(Some(m * KARAOKE_MAX_SCORE / 1000), pitch, weight),
+            None => karaoke_total(stars, votes, pitch, weight),
+        };
         let points = (total * KARAOKE_POINTS_AT_MAX + KARAOKE_MAX_SCORE / 2) / KARAOKE_MAX_SCORE;
-        let result = KaraokeResult { n: r.n, actor: r.actor, name: r.name.clone(), title, stars, votes, pitch, total, points };
+        let result = KaraokeResult { n: r.n, actor: r.actor, name: r.name.clone(), title, stars, votes, jury, mark, pitch, total, points };
         r.phase = KaraokePhase::Result;
         r.since = now;
         r.result = Some(result.clone());
@@ -521,7 +569,10 @@ impl Room {
         // TODO(2.30 players): when red/230-players is merged, its per-player score list shows these points as they are
         // (quest.scores keyed by actor is the same path); nothing to switch here unless it adds a karaoke column.
         // (2.31 score ledger) The ONE call where karaoke points are added (merge note: keep it the only one).
-        if add > 0 { let _ = self.points_book(who, |was| (was + add).clamp(0, 9999), PointSource::new("karaoke", result.title.clone(), format!("{votes}"))); }
+        let seq = self.ledger.seq();
+        if add > 0 { let _ = self.points_book(who, |was| (was + add).clamp(0, 9999), PointSource::new("karaoke", result.title.clone(), decided.to_string())); }
+        let booked = self.ledger.entries().last().filter(|e| e.seq > seq).map(|e| (e.seq, e.delta));
+        if let Some(r) = self.karaoke.run.as_mut() { r.booked = booked; }
         self.karaoke.results.insert(0, result);
         self.karaoke.results.truncate(KARAOKE_RESULTS);
         self.revision += 1;
@@ -555,18 +606,29 @@ impl Room {
             }
             KaraokePhase::Voting => {
                 let eligible = self.players.keys().filter(|a| **a != r.actor).count();
-                if now >= r.since + KARAOKE_VOTE_TICKS || (eligible > 0 && r.votes.len() >= eligible && now >= r.sung_until + KARAOKE_PITCH_GRACE_TICKS) { self.karaoke_close(); }
+                let everybody = eligible > 0 && r.votes.len() + r.marks.len() >= eligible && now >= r.sung_until + KARAOKE_PITCH_GRACE_TICKS
+                    && (r.marks.is_empty() || now >= r.marked_at + KARAOKE_MARK_GRACE_TICKS);
+                if now >= r.since + KARAOKE_VOTE_TICKS || everybody { self.karaoke_close(); }
             }
             KaraokePhase::Result => {
-                if now >= r.since + KARAOKE_RESULT_TICKS { self.karaoke.run = None; self.revision += 1; }
+                if now == r.since + karaoke_hold_ticks(r.marks.len()) { self.revision += 1; }
+                let reveal = if r.marks.is_empty() { 0 } else { KARAOKE_REVEAL_TICKS };
+                if now >= r.since + KARAOKE_RESULT_TICKS + reveal { self.karaoke.run = None; self.revision += 1; }
             }
         }
     }
+    /// While the vote is open, this player's say is taken back (they left, joined the jury or left it).
+    pub(crate) fn karaoke_drop_vote(&mut self, actor: i32) {
+        if let Some(r) = self.karaoke.run.as_mut().filter(|r| r.phase == KaraokePhase::Voting) {
+            r.votes.remove(&actor);
+            r.marks.remove(&actor);
+        }
+    }
     pub(crate) fn karaoke_leave(&mut self, actor: i32) {
+        self.karaoke_drop_vote(actor);
         self.karaoke.asks.retain(|a| a.actor != actor);
         self.karaoke.last_react.remove(&actor);
         if let Some(r) = self.karaoke.run.as_mut() {
-            r.votes.remove(&actor);
             if r.actor == actor {
                 match r.phase {
                     KaraokePhase::Called => self.karaoke.run = None,
@@ -580,8 +642,18 @@ impl Room {
             }
         }
     }
+    /// The run whose marks are being shown. Its points are booked already, but no snapshot tells of them yet.
+    fn karaoke_held(&self) -> Option<&KaraokeRun> {
+        self.karaoke.run.as_ref().filter(|r| r.phase == KaraokePhase::Result && self.tick < r.since + karaoke_hold_ticks(r.marks.len()))
+    }
+    /// The points not to be told yet: whose, how many and the seq of their ledger line.
+    pub(crate) fn karaoke_held_points(&self) -> Option<(i32, i32, u64)> {
+        self.karaoke_held().and_then(|r| r.booked.map(|(seq, points)| (r.actor, points, seq)))
+    }
     pub(crate) fn karaoke_snapshot(&self) -> Value {
         let k = &self.karaoke;
+        let held = self.karaoke_held().map(|r| r.n);
+        let results: Vec<&KaraokeResult> = k.results.iter().filter(|r| Some(r.n) != held).collect();
         let songs: Vec<Value> = k.songs.iter().map(|s| {
             let item = self.screen.queue.iter().find(|i| i.item == s.screen_item);
             let state = item.map_or("gone", |i| match i.state { ScreenState::Preparing => "preparing", ScreenState::Ready => "ready", ScreenState::Error => "error" });
@@ -594,7 +666,7 @@ impl Room {
         let run = k.run.as_ref().map(|r| {
             let pitch: u32 = r.lines.values().sum();
             let mut v = json!({"n": r.n, "actor": r.actor, "name": r.name, "song": r.song, "phase": r.phase.name(), "since": r.since,
-                "votes": r.votes.len(), "pitch": pitch, "lines": r.lines.len()});
+                "votes": r.votes.len(), "marked": r.marks.keys().collect::<Vec<_>>(), "pitch": pitch, "lines": r.lines.len()});
             if r.phase == KaraokePhase::Voting { v["vote_until"] = json!(r.since + KARAOKE_VOTE_TICKS); }
             if let Some((line, points, most)) = r.last_line { v["last_line"] = json!([line, points, most]); }
             if let Some(res) = &r.result { v["result"] = json!(res); }
@@ -602,7 +674,7 @@ impl Room {
         });
         let reactions: Vec<Value> = k.reactions.iter().map(|(a, kind, t)| json!([a, kind, t])).collect();
         json!({"v": 1, "songs": songs, "asks": asks, "run": run, "delay_ms": k.delay_ms, "hush": k.hush, "weight": k.weight, "vote": k.vote,
-            "results": k.results, "reactions": reactions, "max": KARAOKE_MAX_SCORE, "points_at_max": KARAOKE_POINTS_AT_MAX})
+            "results": results, "reactions": reactions, "max": KARAOKE_MAX_SCORE, "points_at_max": KARAOKE_POINTS_AT_MAX})
     }
     /// The notes of the song on (called or singing) for every client to draw its lyrics; null otherwise. A key of its own:
     /// the adapter patches the state key by key, so the notes travel once a song and not with every vote.

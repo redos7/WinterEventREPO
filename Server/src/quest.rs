@@ -1282,7 +1282,7 @@ impl Room {
                 if self.quest.runs.iter().any(Option::is_some) {
                     return Err("team_is_playing".into());
                 }
-                let guests: Vec<i32> = self.players.iter().filter(|(_, p)| p.role.kind == StageRole::Guest).map(|(a, _)| *a).collect();
+                let guests: Vec<i32> = self.players.iter().filter(|(_, p)| p.role.kind.plays()).map(|(a, _)| *a).collect();
                 if guests.len().div_ceil(size as usize) > MAX_TEAMS {
                     return Err("too_many_teams".into());
                 }
@@ -1527,7 +1527,7 @@ impl Room {
                         let at = self.physics.bodies[p.body].translation() - hall;
                         // Guests only: the host, the DJ and the operator are where their part of the evening has
                         // them, landed or not; one of them is sent with `Home` when that is meant.
-                        p.role.kind == StageRole::Guest && p.wing.is_none() && !p.role.flying && !self.activities.riding(who) && (at.x.abs() > 7.5 || at.z.abs() > 7.5)
+                        p.role.kind.plays() && p.wing.is_none() && !p.role.flying && !self.activities.riding(who) && (at.x.abs() > 7.5 || at.z.abs() > 7.5)
                     })
                     .map(|(who, _)| *who)
                     .collect();
@@ -3247,9 +3247,12 @@ impl Room {
         // Everybody who is here, and everybody who earned something and left.
         let mut scores: Vec<(i32, Score, bool)> = self.quest.scores.iter().map(|(a, s)| (*a, s.clone(), self.players.contains_key(a))).collect();
         for (actor, p) in &self.players {
-            if !self.quest.scores.contains_key(actor) && p.role.kind == StageRole::Guest {
+            if !self.quest.scores.contains_key(actor) && p.role.kind.plays() {
                 scores.push((*actor, Score { name: p.name.clone(), ..Default::default() }, true));
             }
+        }
+        if let Some((who, points, _)) = self.karaoke_held_points() {
+            if let Some((_, s, _)) = scores.iter_mut().find(|s| s.0 == who) { s.points = (s.points - points).max(0); }
         }
         scores.sort_by(|a, b| b.1.points.cmp(&a.1.points).then(a.0.cmp(&b.0)));
         let scores: Vec<Value> = scores.into_iter().map(|(actor, s, here)| json!({"actor":actor,"name":s.name,"points":s.points,"finds":s.finds,"rooms":s.rooms,"coins":s.coins,"here":here})).collect();

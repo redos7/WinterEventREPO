@@ -59,6 +59,10 @@ namespace StarlightCabaret
                     float dx = Mathf.Max(0, Mathf.Abs(x-5.5f)-3.5f);
                     float dy = Mathf.Max(0, Mathf.Abs(y-8)-3);
                     return dx*dx + dy*dy <= 4 || x >= 12 && Mathf.Abs(y-8) <= x - 10.5f;
+                case "jury":
+                    float along = (x + y - 10) * .707f, across = Mathf.Abs(x - y) * .707f;
+                    return Mathf.Abs(along) <= 2.6f && across <= 4.4f || Mathf.Abs(along) <= 3.4f && across >= 3.6f && across <= 5.6f ||
+                           along >= 0 && along <= 13 && across <= 1.4f;
                 default:
                     return false;
             }
@@ -66,7 +70,7 @@ namespace StarlightCabaret
 
         Sprite RoleIcon(string role)
         {
-            if (role is not ("host" or "dj" or "operator")) return null;
+            if (role is not ("host" or "dj" or "operator" or "jury")) return null;
             if (icons.TryGetValue(role, out var sprite)) return sprite;
 
             // Tint the white shape with the nickname color. Keep the lower shadow black.

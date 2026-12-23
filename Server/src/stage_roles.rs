@@ -1,7 +1,11 @@
 // Trusted control commands assign roles; player actions cannot assign them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all="snake_case")]
-pub enum StageRole { #[default] Guest, Dj, Operator, Host }
+pub enum StageRole { #[default] Guest, Dj, Operator, Host, Jury }
+impl StageRole {
+    /// Takes part in the evening's rooms, teams and games. The jury plays like the guests between songs.
+    pub fn plays(self) -> bool { matches!(self, Self::Guest | Self::Jury) }
+}
 /// (2.34.30) What `role_set` sets: the role's own switch (the operator unseen, the DJ at the desk, the host holding the
 /// microphone), the operator's flight, the operator's picture on the stage screen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -86,8 +90,10 @@ impl Room {
         if self.microphone_owner==actor{self.microphone_owner=0;}
         if self.dj_track.as_ref().is_some_and(|t|t.actor==actor){self.dj_track=None;}
         let p=self.players.get_mut(&actor).unwrap();
+        let was=p.role.kind;
         p.role=StageRoleState{kind:role,..Default::default()};
         if !costume_allowed(p.costume,role) { p.costume=1; }
+        if was==StageRole::Jury||role==StageRole::Jury{self.karaoke_drop_vote(actor);}
         self.party_check_host();
         self.revision+=1;Ok(())
     }
@@ -100,7 +106,7 @@ impl Room {
             (RoleSwitch::Primary,StageRole::Operator)=>p.role.hidden,
             (RoleSwitch::Primary,StageRole::Dj)=>p.role.at_desk,
             (RoleSwitch::Primary,StageRole::Host)=>self.microphone_owner==actor,
-            (RoleSwitch::Primary,StageRole::Guest)=>return Err("role_required".into()),
+            (RoleSwitch::Primary,StageRole::Guest|StageRole::Jury)=>return Err("role_required".into()),
             (_,k) if k!=StageRole::Operator=>return Err("operator_required".into()),
             (RoleSwitch::Flight,_)=>p.role.flying,
             (RoleSwitch::Broadcast,_)=>self.broadcast==actor,
@@ -115,7 +121,7 @@ impl Room {
     fn role_primary(&mut self,actor:i32)->Result<()> {
         let p=self.players.get(&actor).ok_or("not_joined")?;
         match p.role.kind {
-            StageRole::Guest=>return Err("role_required".into()),
+            StageRole::Guest|StageRole::Jury=>return Err("role_required".into()),
             StageRole::Operator=>{self.players.get_mut(&actor).unwrap().role.hidden=!p.role.hidden;},
             StageRole::Dj=>{
                 let active=p.role.at_desk;
@@ -280,7 +286,7 @@ mod staff_wardrobe_tests {
                 room.set_role(1,StageRole::Guest).unwrap();assert_eq!(room.players[&1].costume,1);
             }
         }
-        for role in [StageRole::Guest,StageRole::Dj,StageRole::Operator,StageRole::Host] {
+        for role in [StageRole::Guest,StageRole::Jury,StageRole::Dj,StageRole::Operator,StageRole::Host] {
             room.set_role(1,role).unwrap();
             for (required, presets) in staff {
                 for preset in presets {

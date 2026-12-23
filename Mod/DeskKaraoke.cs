@@ -309,12 +309,19 @@ namespace StarlightCabaret
             foreach(var r in results)
             {
                 var pitch=r["pitch"];int votes=(int?)r["votes"]??0;var badges=new List<(string,Color)>();
-                if(votes>0)badges.Add((Karaoke.Stars((int?)r["stars"]??0)+"★ ×"+votes,KUi.Gold));
+                if(Karaoke.Mark(r) is int jury)badges.Add((L.T("жюри ")+Karaoke.Stars(jury),PlayerList.RoleColour("jury")));
+                else if(votes>0)badges.Add((Karaoke.Stars((int?)r["stars"]??0)+"★ ×"+votes,KUi.Gold));
                 if(pitch!=null&&pitch.Type==JTokenType.Integer)badges.Add((L.T("ноты ")+(int)pitch,KUi.Vk));
                 badges.Add(("+"+(int?)r["points"],KUi.Ready));
                 res.Add(new KRows.Item{Key="res"+(int?)r["n"],Lead=((int?)r["total"]??0).ToString(),Text=(string)r["name"],Detail=(string)r["title"],Badges=badges.ToArray()});
             }
             kResults.Set(res);
+        }
+        string JuryLine()
+        {
+            var names=Karaoke.StillToMark().Select(a=>Short(Name(a),14)).ToList();
+            if(names.Count==0)return L.T("Жюри поставило все оценки");
+            return KReveal.Names(L.T("Ждём жюри: "),names,s=>kNowMore.GetPreferredValues(s).x<=kNowMore.rectTransform.rect.width);
         }
         void RefreshKaraoke(bool force)
         {
@@ -373,12 +380,13 @@ namespace StarlightCabaret
             {
                 var song=Karaoke.RunSong;
                 kNowBadge.Set(Karaoke.PhaseLabel(phase),Karaoke.PhaseColour(phase),KRight+12+Mathf.Ceil(kNowCaption.GetPreferredValues(kNowCaption.text).x),c+10);
-                DeskKit.Say(kNowLine,(string)run["name"]);DeskKit.Say(kNowMore,Karaoke.Title(song));
+                DeskKit.Say(kNowLine,(string)run["name"]);DeskKit.Say(kNowMore,phase=="voting"&&Karaoke.Jurors>0?JuryLine():Karaoke.Title(song));
                 double t=Karaoke.VideoTime,length=(double?)song?["duration"]??0;
                 DeskKit.Say(kNowTime,phase=="voting"?Karaoke.VoteSeconds()+L.T(" с"):
                     (phase=="singing"&&!double.IsNaN(t)?Karaoke.Clock(t)+" / ":"")+Karaoke.Clock(length));
                 var r=run["result"] as JObject;
-                if(phase=="result"&&r!=null){DeskKit.Say(kNowScore,((int?)r["total"]??0).ToString());DeskKit.Say(kNowScoreSays,L.T("итог · +")+(int?)r["points"]+L.T(" очков"));}
+                if(Karaoke.Revealing){DeskKit.Say(kNowScore,"");DeskKit.Say(kNowScoreSays,L.T("оценки жюри"));}
+                else if(phase=="result"&&r!=null){DeskKit.Say(kNowScore,((int?)r["total"]??0).ToString());DeskKit.Say(kNowScoreSays,L.T("итог · +")+(int?)r["points"]+L.T(" очков"));}
                 else if(phase=="voting"){DeskKit.Say(kNowScore,((int?)run["votes"]??0).ToString());DeskKit.Say(kNowScoreSays,L.T("голосов"));}
                 else if(song?["notes"] is JObject&&phase=="singing"){var kn=Karaoke.Notes;double kt=Karaoke.VideoTime;int kl=kn!=null&&!double.IsNaN(kt)?kn.LineAt(kn.BeatAt(kt)):-1;DeskKit.Say(kNowScore,((int?)run["pitch"]??0).ToString());DeskKit.Say(kNowScoreSays,kn!=null&&kl>=0?L.T("строка ")+(kl+1)+L.T(" из ")+kn.Lines.Length:L.T("по нотам · строк ")+(int?)run["lines"]);}
                 else

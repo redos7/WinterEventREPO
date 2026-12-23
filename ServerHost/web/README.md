@@ -25,7 +25,7 @@ endpoints the page reads. Everything else on the page is static.
   `public_names` is disabled. With `public_photos` disabled both routes return 404 and the page hides the album.
 - `GET /api/public/status` — schema 1 (documented with the web server that serves it). The live block shows online/offline,
   server name and join address, players now / capacity, room, uptime, version; when `players.names_public` is true, a
-  table of players (name, role badge for host/DJ/operator, team colour, where, score — phones get compact rows); during an
+  table of players (name, role badge for host/DJ/operator/jury, team colour, where, score — phones get compact rows); during an
   evening, the team scoreboard and the time it started; and what is on the hall screen when something plays. Missing
   values show as «—»; with no version the version tile is hidden. Polled every 5 s while visible and online, 15 s while the world is offline, 60 s while the tab is
   hidden; on errors (and 429) 5 → 10 → 20 → 40 → 60 s, keeping the last good state. If it never answers, the page says so.

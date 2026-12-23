@@ -372,6 +372,7 @@ p { margin: 0; }
 .badge--host { color: #241503; background: var(--gold); border-color: var(--gold); }
 .badge--dj { color: #ffd9e0; background: rgba(176, 36, 61, .45); border-color: rgba(255, 160, 180, .5); }
 .badge--operator { color: #c9fff1; background: rgba(79, 216, 189, .14); border-color: rgba(79, 216, 189, .5); }
+.badge--jury { color: #eadcff; background: rgba(168, 120, 240, .2); border-color: rgba(190, 150, 250, .55); }
 .c-team { white-space: nowrap; color: var(--ink-2); }
 .swatch { display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; margin-right: .45rem; background: var(--team); vertical-align: -.02em; }
 .p__none { color: var(--ink-3); }

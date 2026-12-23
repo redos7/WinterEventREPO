@@ -112,7 +112,7 @@ namespace StarlightCabaret
             if(!WorldKeys.Live||MenuManager.instance&&Current(MenuManager.instance)||
                !PlayerController.instance||!PlayerController.instance.isActiveAndEnabled||!PlayerAvatar.instance||SemiFunc.IsSpectating()||Time.unscaledTime<nextKey)return;
             var bag=MyBag(state);int stock=StockKinds;
-            PadWalk(state);
+            PadWalk(state);if(Karaoke.Judging)return;
             var keyboard=UnityEngine.InputSystem.Keyboard.current;
             if(Kits(bag)>0 && (BagPress(KeyCode.Alpha0)||Input.GetKeyDown(KeyCode.Alpha0)||Input.GetKeyDown(KeyCode.Keypad0)||
                 keyboard!=null&&(keyboard.digit0Key.wasPressedThisFrame||keyboard.numpad0Key.wasPressedThisFrame)))

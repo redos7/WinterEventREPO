@@ -368,3 +368,271 @@ fn karaoke_singer_called_up_needs_no_pass_and_one_with_a_pass_stays_after_the_so
     k.r.quest_command(1, serde_json::from_value(json!({"do":"stage_pass","actor":2,"on":false})).unwrap()).unwrap();
     assert!(!on_stage([k.at(2).x, k.at(2).z]), "the pass taken back: off");
 }
+
+impl K {
+    /// p2 has sung song one for 8000 by the notes, these players are the jury, and the vote is open.
+    fn judged(jury: &[i32]) -> (Self, u32) {
+        let mut k = Self::new();
+        for a in jury { k.r.set_role(*a, StageRole::Jury).unwrap(); }
+        let n = k.singing();
+        k.k(2, json!({"op": "pitch", "run": n, "line": 0, "points": 5000})).unwrap();
+        k.k(2, json!({"op": "pitch", "run": n, "line": 1, "points": 3000})).unwrap();
+        k.k(1, json!({"op": "finish"})).unwrap();
+        assert_eq!(k.r.karaoke.run.as_ref().unwrap().phase, KaraokePhase::Voting);
+        (k, n)
+    }
+    fn judge(&mut self, actor: i32, n: u32, mark: u8) { self.k(actor, json!({"op": "judge", "run": n, "mark": mark})).unwrap(); }
+    fn stars(&mut self, actor: i32, n: u32, stars: u8) { self.k(actor, json!({"op": "vote", "run": n, "stars": stars})).unwrap(); }
+    fn closed(&mut self) -> Value {
+        self.ticks(KARAOKE_VOTE_TICKS + 2);
+        self.snap()["karaoke"]["run"]["result"].clone()
+    }
+}
+
+#[test]
+fn jury_marks_replace_the_stars_in_the_total() {
+    let (mut k, n) = K::judged(&[3, 4]);
+    k.judge(3, n, 2);
+    k.judge(3, n, 7);
+    k.judge(4, n, 10);
+    k.stars(5, n, 1);
+    let res = k.closed();
+    // The jury 8.50 -> 8500, the notes 8000, half each.
+    assert_eq!((res["mark"].as_u64(), res["total"].as_u64(), res["points"].as_u64()), (Some(850), Some(8250), Some(83)), "{res}");
+    assert_eq!(res["jury"], json!([{"actor": 3, "name": "p3", "mark": 7}, {"actor": 4, "name": "p4", "mark": 10}]));
+    assert_eq!((res["stars"].as_u64(), res["votes"].as_u64()), (Some(100), Some(1)), "the audience's stars are still shown");
+}
+
+#[test]
+fn jury_alone_decides_a_song_without_notes() {
+    let mut k = K::new();
+    k.r.set_role(4, StageRole::Jury).unwrap();
+    k.k(1, json!({"op": "song_add", "link": VK})).unwrap();
+    k.fetcher(&[(VK_ID, 10.)]);
+    k.k(3, json!({"op": "ask", "song": 1})).unwrap();
+    k.k(1, json!({"op": "admit", "actor": 3, "yes": true})).unwrap();
+    k.k(1, json!({"op": "call"})).unwrap();
+    k.k(1, json!({"op": "start"})).unwrap();
+    k.ticks(crate::ticks(2.));
+    let n = k.r.karaoke.run.as_ref().unwrap().n;
+    k.k(1, json!({"op": "finish"})).unwrap();
+    k.judge(4, n, 9);
+    assert_eq!(k.closed()["total"], 9000);
+}
+
+#[test]
+fn jury_and_audience_each_have_their_own_ballot() {
+    let (mut k, n) = K::judged(&[3]);
+    assert_eq!(k.err(4, json!({"op": "judge", "run": n, "mark": 5})), "jury_required");
+    assert_eq!(k.err(3, json!({"op": "vote", "run": n, "stars": 5})), "jury_marks");
+    for mark in [0, 11] { assert_eq!(k.err(3, json!({"op": "judge", "run": n, "mark": mark})), "invalid_mark"); }
+    assert_eq!(k.err(3, json!({"op": "judge", "run": n + 1, "mark": 5})), "vote_closed");
+    k.closed();
+    assert_eq!(k.err(3, json!({"op": "judge", "run": n, "mark": 5})), "vote_closed");
+}
+
+#[test]
+fn jury_that_does_not_mark_leaves_the_result_to_the_audience() {
+    let (mut k, n) = K::judged(&[3]);
+    k.stars(4, n, 4);
+    let res = k.closed();
+    assert_eq!(res["total"], 8000);
+    assert!(res.get("mark").is_none() && res.get("jury").is_none(), "{res}");
+}
+
+#[test]
+fn jury_member_who_sings_does_not_mark_their_own_song() {
+    let (mut k, n) = K::judged(&[2]);
+    assert_eq!(k.err(2, json!({"op": "judge", "run": n, "mark": 10})), "own_song");
+    k.stars(3, n, 4);
+    assert_eq!(k.closed()["total"], 8000);
+}
+
+#[test]
+fn jury_ledger_line_counts_the_marks_that_decided() {
+    let (mut k, n) = K::judged(&[3, 4]);
+    k.judge(3, n, 9);
+    k.judge(4, n, 9);
+    k.stars(5, n, 1);
+    k.closed();
+    let line = k.r.ledger.entries().last().unwrap();
+    assert_eq!((line.kind.as_str(), line.by.as_str()), ("karaoke", "2"));
+}
+
+#[test]
+fn jury_marks_stay_secret_until_the_result() {
+    let (mut k, n) = K::judged(&[3, 4]);
+    assert_eq!(k.snap()["karaoke"]["run"]["marked"], json!([]));
+    k.judge(3, n, 7);
+    let run = k.snap()["karaoke"]["run"].clone();
+    assert_eq!(run["marked"], json!([3]), "who has marked, not what");
+    assert_eq!(run["votes"], 0);
+    assert!(run.get("result").is_none());
+}
+
+#[test]
+fn vote_closes_early_once_the_jury_and_the_audience_are_done() {
+    let (mut k, n) = K::judged(&[3, 4]);
+    k.judge(3, n, 7);
+    k.judge(4, n, 8);
+    k.stars(1, n, 5);
+    k.ticks(KARAOKE_PITCH_GRACE_TICKS + 2);
+    assert_eq!(k.r.karaoke.run.as_ref().unwrap().phase, KaraokePhase::Voting, "p5 has not voted yet");
+    k.stars(5, n, 5);
+    k.ticks(2);
+    assert_eq!(k.r.karaoke.run.as_ref().unwrap().phase, KaraokePhase::Result);
+}
+
+#[test]
+fn last_juror_has_time_to_step_to_their_mark() {
+    let (mut k, n) = K::judged(&[3, 4]);
+    k.judge(4, n, 8);
+    k.stars(1, n, 5);
+    k.stars(5, n, 5);
+    k.ticks(KARAOKE_PITCH_GRACE_TICKS + 2);
+    for mark in [5, 6, 7, 8] {
+        k.judge(3, n, mark);
+        k.ticks(crate::ticks(1.));
+    }
+    assert_eq!(k.r.karaoke.run.as_ref().unwrap().phase, KaraokePhase::Voting, "still choosing");
+    k.ticks(crate::ticks(1.5));
+    assert_eq!(k.r.karaoke.run.as_ref().unwrap().phase, KaraokePhase::Result, "settled, so no waiting out the 20 s");
+    assert_eq!(k.snap()["karaoke"]["run"]["result"]["mark"], 800);
+}
+
+#[test]
+fn jury_mark_goes_with_the_juror_or_the_role() {
+    let (mut k, n) = K::judged(&[3, 4]);
+    k.judge(3, n, 1);
+    k.judge(4, n, 1);
+    k.r.leave(3).unwrap();
+    k.r.set_role(4, StageRole::Guest).unwrap();
+    k.stars(4, n, 4);
+    let res = k.closed();
+    assert!(res.get("mark").is_none(), "{res}");
+    assert_eq!((res["total"].as_u64(), res["votes"].as_u64()), (Some(8000), Some(1)));
+}
+
+#[test]
+fn guest_made_a_juror_during_the_vote_has_one_say() {
+    let (mut k, n) = K::judged(&[]);
+    k.stars(3, n, 1);
+    k.r.set_role(3, StageRole::Jury).unwrap();
+    k.judge(3, n, 6);
+    let res = k.closed();
+    assert_eq!((res["votes"].as_u64(), res["mark"].as_u64(), res["total"].as_u64()), (Some(0), Some(600), Some(7000)), "{res}");
+}
+
+#[test]
+fn result_stays_up_longer_for_the_jury_reveal() {
+    let (mut k, n) = K::judged(&[3]);
+    k.judge(3, n, 7);
+    k.closed();
+    k.ticks(KARAOKE_RESULT_TICKS + 2);
+    assert!(!k.snap()["karaoke"]["run"].is_null(), "the marks were being shown");
+    k.ticks(KARAOKE_REVEAL_TICKS);
+    assert!(k.snap()["karaoke"]["run"].is_null());
+}
+
+impl K {
+    /// The vote has just closed with these marks for p2's song; the tick at which its points may be seen.
+    fn revealing(marks: &[(i32, u8)]) -> (Self, u64) {
+        let (mut k, n) = K::judged(&marks.iter().map(|m| m.0).collect::<Vec<_>>());
+        for (a, m) in marks { k.judge(*a, n, *m); }
+        k.closed();
+        let r = k.r.karaoke.run.as_ref().unwrap();
+        assert_eq!(r.phase, KaraokePhase::Result);
+        let until = r.since + karaoke_hold_ticks(marks.len());
+        (k, until)
+    }
+    /// What everybody is sent of p2's song: the points, the ledger's karaoke lines and the evening's results.
+    fn seen(&self) -> (i64, usize, usize) {
+        let s = self.snap();
+        let points = s["quest"]["scores"].as_array().unwrap().iter().find(|l| l["actor"] == 2).unwrap()["points"].as_i64().unwrap();
+        let lines = s["ledger"]["tail"].as_array().unwrap().iter().filter(|l| l[8] == "karaoke").count();
+        (points, lines, s["karaoke"]["results"].as_array().unwrap().len())
+    }
+}
+
+#[test]
+fn points_stay_hidden_until_the_last_mark_is_shown() {
+    let (mut k, until) = K::revealing(&[(3, 9), (4, 9)]);
+    assert_eq!(k.r.quest.scores[&2].points, 85, "booked at once, so nothing can lose them");
+    while k.r.tick + 1 < until {
+        assert_eq!(k.seen(), (0, 0, 0), "at {} of {until}", k.r.tick);
+        k.ticks(1);
+    }
+    let revision = k.r.revision;
+    k.ticks(1);
+    assert_eq!(k.seen(), (85, 1, 1));
+    assert!(k.r.revision > revision, "told to everybody");
+}
+
+#[test]
+fn points_are_seen_at_once_without_a_jury() {
+    let (mut k, n) = K::judged(&[]);
+    k.stars(3, n, 5);
+    k.closed();
+    assert_eq!(k.seen(), (90, 1, 1));
+}
+
+#[test]
+fn points_are_seen_once_the_reveal_is_cut_short() {
+    let (mut k, _) = K::revealing(&[(3, 9), (4, 9)]);
+    k.k(1, json!({"op": "again"})).unwrap();
+    assert_eq!(k.seen(), (85, 1, 1));
+}
+
+#[test]
+fn points_hidden_do_not_give_the_place_away() {
+    let (mut k, until) = K::revealing(&[(3, 9), (4, 9)]);
+    k.r.points_book(5, |_| 40, PointSource::new("host", "+40", "host")).unwrap();
+    let first = |k: &K| k.snap()["quest"]["scores"][0]["actor"].clone();
+    assert_eq!(first(&k), 5);
+    while k.r.tick < until { k.ticks(1); }
+    assert_eq!(first(&k), 2);
+}
+
+#[test]
+fn ledger_never_counts_back_while_points_are_hidden() {
+    // A client that is told a smaller seq than it knows forgets the whole ledger.
+    let (mut k, until) = K::revealing(&[(3, 9), (4, 9)]);
+    let hidden = k.r.ledger.seq();
+    k.r.points_book(5, |_| 40, PointSource::new("host", "+40", "host")).unwrap();
+    k.r.ledger_request(1, 0, String::new()).unwrap();
+    let l = k.snap()["ledger"].clone();
+    assert_eq!(l["seq"], hidden - 1);
+    for rows in [&l["tail"], &l["page"]["rows"]] {
+        assert!(rows.as_array().unwrap().iter().all(|r| r[0].as_u64().unwrap() < hidden), "{rows}");
+    }
+    while k.r.tick < until { k.ticks(1); }
+    let l = k.snap()["ledger"].clone();
+    assert_eq!((l["seq"].as_u64(), l["tail"].as_array().unwrap().len()), (Some(hidden + 1), 2));
+}
+
+#[test]
+fn points_hold_lies_between_the_last_mark_and_the_total() {
+    // The same table is in ci/karaoke-tests (Reveal), against the times the client shows them.
+    for (marks, seconds) in [(0, 0.), (1, 1.), (2, 1.9), (3, 2.8), (5, 4.2), (12, 4.2)] {
+        assert_eq!(karaoke_hold_ticks(marks), crate::ticks(seconds), "{marks} marks");
+    }
+}
+
+#[test]
+fn jury_plays_the_evening_as_a_guest() {
+    let mut k = K::new();
+    k.r.set_role(3, StageRole::Jury).unwrap();
+    k.r.set_role(4, StageRole::Dj).unwrap(); // the staff, for contrast
+    let scores = k.snap()["quest"]["scores"].clone();
+    let listed = |a: i32| scores.as_array().unwrap().iter().any(|l| l["actor"] == a);
+    assert_eq!((listed(3), listed(4)), (true, false), "in the points list from the start: {scores}");
+    assert_eq!((k.r.party_eligible(3), k.r.party_eligible(4)), (true, false), "may join the host's games");
+    k.put(3, 0., 1.2, 30.);
+    k.put(4, 2., 1.2, 30.);
+    k.r.quest_command(1, serde_json::from_value(json!({"do": "gather"})).unwrap()).unwrap();
+    assert_eq!((k.at(3).z.abs() < 7.5, k.at(4).z.abs() < 7.5), (true, false), "gathered with the guests");
+    k.r.quest_command(1, serde_json::from_value(json!({"do": "deal", "size": 2})).unwrap()).unwrap();
+    let teams = k.snap()["quest"]["teams"].clone();
+    let dealt = |a: i32| teams.as_array().unwrap().iter().any(|t| t["members"].as_array().unwrap().contains(&json!(a)));
+    assert_eq!((dealt(3), dealt(4)), (true, false), "dealt into a team: {teams}");
+}
