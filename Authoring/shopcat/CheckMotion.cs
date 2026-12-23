@@ -9,7 +9,7 @@ using Reaction = StarlightCabaret.StallCatReaction.Kind;
 namespace StarlightCabaret
 {
     // Editor-only motion regression check. See README for the runtime files to sample.
-    public static class CheckMotion
+    public static partial class CheckMotion
     {
         static void CheckPlayback()
         {
@@ -1179,7 +1179,10 @@ namespace StarlightCabaret
             Debug.Log("PASS paired prints, landing powder and uninterrupted yarn chirp");
         }
 
-        public static void Run()
+        // The two halves do not depend on each other.
+        public static void Run() { Movement(); Habits(); Poses(); }
+
+        public static void Movement()
         {
             CheckPlayback();
             CheckSharedSteps();

@@ -270,6 +270,7 @@ impl Room {
             if hand != 0 && self.petard_hand(hand, at) { downed.push(hand); }
             self.petard_kick_props(at, prop, power);
             self.petard_snow(at, power);
+            self.cat_hears(at, 0.95 * power);
             // (2.25 int, PETARDS.md: a bang blows out a candle within 1.2 m; fire.rs relights it from a sparkler.)
             for i in 0..self.fires.state.len() {
                 if self.fire_defs_cache()[i].kind == FireKind::Candle && self.fires.state[i].out.is_none() && self.fire_foot(i).distance(at) < 1.2 * power {
