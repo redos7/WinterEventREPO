@@ -118,15 +118,25 @@ namespace StarlightCabaret
                 if (room.hourGate) room.hourGate.enabled = true;
                 dark = 0; if (veil) veil.gameObject.SetActive(false);
                 foreach (var r in drawn) r.forceRenderingOff = true;
+                Fine(false, default);
             }
 
             // ---- by hand
             static readonly Vector3 GearAt = new(15.8f, -26.03f, 55.05f), NoteAt = new(15.86f, -26.035f, 55.85f);
             static bool Mine => (bool?)NativeCabaretClient.PlayerRow(CabaretNetwork.Actor)?["brass_gear"] == true;
-            Note note;
+            Note note, plate;
+            FineryStand fine;
+            void Fine(bool visible, Vector3 eye)
+            {
+                if (fine == null && visible && Finery.Known && Finery.Ready) fine = new FineryStand(room.doorFrame, lip);
+                if (fine != null && (visible || fineShown)) fine.Draw(visible, eye);
+                fineShown = visible;
+            }
+            bool fineShown;
             internal Note Looked(Transform eye)
             {
                 if (!inside || !eye || built < 4) return null;
+                if (fine != null && fine.Reads(eye)) return plate ??= new Note { Text = Finery.Plate };
                 var to = room.doorFrame.TransformPoint(lip + NoteAt) - eye.position;
                 if (to.sqrMagnitude > 2 * 2 || Vector3.Angle(eye.forward, to) > 11) return null;
                 return note ??= new Note { Text = L.T("Тому, кто пришёл против стрелок.\n\nДвенадцать часов я собрал для всех: для гостей, для поездов, для снега. Тринадцатый оставил себе. В нём ничего не происходит, и поэтому в нём всё успеваешь.\n\nСова почти готова. Дорогу она уже знает. Не знает только, кому нести письмо.\n\nВозьми шестерёнку, она здесь лишняя. А когда часы пойдут, не пугайся: это значит, что я уже") };
@@ -134,6 +144,7 @@ namespace StarlightCabaret
             internal bool Take(Transform eye, bool pressed, KeyCode key, out string hint)
             {
                 hint = "";
+                if (inside && Open && fine != null && fine.Take(eye, pressed, key, out hint)) return true;
                 if (!inside || !Open || Mine || built < 4) return false;
                 var to = room.doorFrame.TransformPoint(lip + GearAt) - eye.position;
                 if (to.sqrMagnitude > 2.1f * 2.1f || Vector3.Angle(eye.forward, to) > 13) return false;
@@ -205,6 +216,7 @@ namespace StarlightCabaret
                 wheel.Gate.transform.localPosition = lip + Vector3.down * (1.35f * open);
                 bool visible = gate > .001f && built >= 5;
                 foreach (var r in drawn) r.forceRenderingOff = !visible;
+                Fine(visible, eye);
                 if (!visible) return;
                 wheel.Gate.forceRenderingOff |= gate >= 1;
                 gear.forceRenderingOff = Mine;

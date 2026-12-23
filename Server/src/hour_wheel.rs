@@ -70,6 +70,8 @@ struct HourWalk {
     laps: i32,
     struck: u64,
     entered: u64,
+    /// How far they had come when it struck: who of a company was first.
+    lead: f32,
     /// They have been behind the gate themselves, this hour.
     arrived: bool,
     /// Once anything was said of them it is always said: a patch never takes a key away.
@@ -229,6 +231,7 @@ impl Room {
         if hour.walks.values().any(|w| w.struck == 0 && -w.wound >= HOUR_LAPS * LOOP) {
             for walk in hour.walks.values_mut() {
                 if walk.struck == 0 && -walk.wound >= (HOUR_LAPS - HOUR_BEHIND) * LOOP {
+                    walk.lead = -walk.wound;
                     (walk.struck, walk.laps, walk.wound, walk.told) = (now, HOUR_LAPS as i32, 0., true);
                     walk.marks.clear();
                 }
@@ -255,6 +258,10 @@ impl Room {
             }
         }
         arrived.sort_by(|a, b| b.1.total_cmp(&a.1));
+        // Of several at once the one whose third lap was done first.
+        let first = |a: i32| hour.walks.get(&a).map_or((u64::MAX, 0.), |w| (w.struck, -w.lead));
+        let mut finders: Vec<i32> = arrived.iter().map(|a| a.0).collect();
+        finders.sort_by(|a, b| { let (a, b) = (first(*a), first(*b)); a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)) });
         for walk in hour.walks.values_mut().filter(|w| w.struck != 0) {
             let over = if walk.entered != 0 { now >= walk.entered + HOUR_STAY } else { now >= walk.struck + HOUR_OPEN + HOUR_WAIT };
             if over {
@@ -270,6 +277,9 @@ impl Room {
             }
         }
         self.hour = hour;
+        for actor in finders {
+            self.finery_arrived(actor);
+        }
         for (actor, _) in arrived {
             self.hour_arrived(actor);
         }

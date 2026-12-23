@@ -291,6 +291,6 @@ mod staff_wardrobe_tests {
             room.set_role(1,StageRole::Guest).unwrap();
             assert_eq!(room.players[&1].costume,43);
         }
-        assert_eq!(room.action(1,Action::Costume{preset:MAX_COSTUME_PRESET + 1}).unwrap_err(), "invalid_costume");
+        assert_eq!(room.action(1,Action::Costume{preset:MAX_COSTUME_PRESET + 2}).unwrap_err(), "invalid_costume");
     }
 }

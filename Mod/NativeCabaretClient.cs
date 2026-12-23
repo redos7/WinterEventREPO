@@ -154,7 +154,7 @@ namespace StarlightCabaret
         }
         void OnDisable() => ReleaseBody();
         internal static string NameFor(int actor)=>Active?(string)Instance.PlayerFor(actor)?["name"]:null;
-        internal static int CostumeFor(int actor)=>Active?(int?)Instance.PlayerFor(actor)?["costume"]??0:0;
+        internal static int CostumeFor(int actor)=>Active?Finery.Shown(Instance.PlayerFor(actor)):0;
         Vector3 bodyOffset;
         Rigidbody controlled;
         readonly Dictionary<int,NativeGuestView> guests = new Dictionary<int,NativeGuestView>();
@@ -498,7 +498,7 @@ namespace StarlightCabaret
                         int deck=ExcursionTrain.ToDeck(middle,V(player["velocity"]),out var inDeck,out var overDeck);
                         if(deck>=0||prediction.RidersOnGround)prediction.Riders.Add(new NativeMotionPrediction.Rider{Id=actor,Deck=deck,At=inDeck,Pace=held?Vector3.zero:overDeck,Tick=motionTick,Fixed=held,Crouched=(bool?)player["crouched"]==true,Low=low,InLibrary=(bool?)player["doorway"]==true});
                     }
-                    guest.Costume((int?)player["costume"]??0);guest.Colours((string)player["colors"]);
+                    guest.Costume(Finery.Shown(player));guest.Colours((string)player["colors"]);
                     guest.Expression(player["expressions"] as JArray);
                     guest.gameObject.SetActive((bool?)player["role"]?["hidden"]!=true);
                     if(guest.gameObject.activeSelf)drawn++;
@@ -740,6 +740,7 @@ namespace StarlightCabaret
         void SendProperty(string key,object expected,object value)=>Send(new JObject{{"op","action"},{"value",new JObject{{"action","property"},{"key",key},{"expected",expected==null?JValue.CreateNull():JToken.FromObject(expected)},{"value",JToken.FromObject(value)}}}});
         // (2.35) A light of one's own on the tree below (StarThreads.cs), in the message the adapter relays for every toy of the estate.
         internal static void TakeHourGear(){if(Active)Instance.SendProperty("StarlightCabaret.hour.gear",0,1);}
+        internal static void AskProperty(string key,int value){if(Active)Instance.SendProperty(key,0,value);}
         internal static void TouchTree(){if(Active)Instance.SendProperty("StarlightCabaret.moon.touch",0,1);}
         void ApplyProperties(JObject set,JObject changed=null)
         {

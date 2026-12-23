@@ -355,6 +355,7 @@ namespace StarlightCabaret
 
     internal sealed class CabaretRoster : MonoBehaviourPunCallbacks
     {
+        static Texture avatarSheet;
         static readonly AccessTools.FieldRef<MenuSliderPlayerMicGain, Player> RowPlayer =
             AccessTools.FieldRefAccess<MenuSliderPlayerMicGain, Player>("playerPhoton");
         readonly Dictionary<int, GameObject> rows = new Dictionary<int, GameObject>();
@@ -603,7 +604,7 @@ namespace StarlightCabaret
                 if(nameLabel){string name=NativeCabaretClient.Active?NativeCabaretClient.NameFor(player.ActorNumber):player.NickName;if(string.IsNullOrWhiteSpace(name))name=string.IsNullOrWhiteSpace(player.NickName)?$"Player {player.ActorNumber}":player.NickName;nameLabel.text=name+(player.IsLocal?" (you)":"");}
                 var nativeRow=row.GetComponent<NativeRosterRow>();if(nativeRow)nativeRow.Index=i;
                 var avatarImage=row.transform.Find("Avatar")?.GetComponent<RawImage>();
-                if(avatarImage){int preset=NativeCabaretClient.Active?NativeCabaretClient.CostumeFor(player.ActorNumber):0;if(player.IsLocal&&preset==0){int selected=CabaretPlugin.Active?.Wardrobe?.Selected??1;preset=ChristmasWardrobe.Allowed(selected)?selected:1;}int index=Mathf.Clamp(preset-1,0,ChristmasWardrobe.Options.Count-1);avatarImage.uvRect=new Rect((float)index/ChristmasWardrobe.Options.Count,0,1f/ChristmasWardrobe.Options.Count,1);}
+                if(avatarImage){int preset=NativeCabaretClient.Active?NativeCabaretClient.CostumeFor(player.ActorNumber):0;if(player.IsLocal&&preset==0){int selected=CabaretPlugin.Active?.Wardrobe?.Selected??1;preset=ChristmasWardrobe.Allowed(selected)?selected:1;}bool fine=preset==Finery.Preset;if(!Finery.IsPortrait(avatarImage.texture))avatarSheet=avatarImage.texture;if(fine)avatarImage.texture=Finery.Portrait;else if(avatarSheet)avatarImage.texture=avatarSheet;int index=Mathf.Clamp(preset-1,0,ChristmasWardrobe.Options.Count-1);avatarImage.uvRect=fine?new Rect(0,0,1,1):new Rect((float)index/ChristmasWardrobe.Options.Count,0,1f/ChristmasWardrobe.Options.Count,1);}
                 var rect = (RectTransform)row.transform;
                 rect.anchorMin = rect.anchorMax = new Vector2(.5f, 1f);
                 // The stock row is drawn left of its own middle (the portrait hangs out to the left); in the list it is

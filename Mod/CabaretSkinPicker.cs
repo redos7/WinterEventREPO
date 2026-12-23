@@ -15,7 +15,11 @@ namespace StarlightCabaret
         // Dimensions in the pause menu's native 720 × 405 canvas.
         const int GuestColumns = 5;
         const float GridLeft = -338f, GridWidth = 458f, PreviewLeft = 137f, PreviewWidth = 196f;
-        static int Columns(int tab) => tab <= 1 ? GuestColumns : 3;
+        // One more place on the first page for whoever has something to put there.
+        bool fine;
+        int Columns(int tab) => tab == 0 && fine ? GuestColumns + 1 : tab <= 1 ? GuestColumns : 3;
+        static int Sheet => ChristmasWardrobe.Options.Count;
+        static (string Name, string Role, string Model) Option(int preset) => preset == Finery.Preset ? (Finery.Name, Finery.Role, "") : ChristmasWardrobe.Options[preset - 1];
         const float GridHeight = 226f, Gap = 6f, GridTop = 110f;
         static readonly AccessTools.FieldRef<MenuManager, RectTransform> Focused =
             AccessTools.FieldRefAccess<MenuManager, RectTransform>("currentMenuIDTransform");
@@ -25,16 +29,17 @@ namespace StarlightCabaret
             L.T("Олений глашатай"), L.T("Фонарщица сияния"), L.T("Цветочница"), L.T("Рождественский дед"), L.T("Снегурочка"),
         };
         static readonly string[] TabNames = { L.T("Гости"), L.T("Гостьи"), "DJ", L.T("Оператор"), L.T("Ведущий") };
-        static readonly int[][] Pages = Enumerable.Range(0, TabNames.Length).Select(tab =>
+        int[][] Pages;
+        static readonly int[][] Always = Enumerable.Range(0, TabNames.Length).Select(tab =>
             Enumerable.Range(0, ChristmasWardrobe.Options.Count)
                 .Where(i => ChristmasWardrobe.Category(i + 1) == tab).ToArray()).ToArray();
         static readonly AccessTools.FieldRef<MenuPage, MenuPage.PageState> PageState =
             AccessTools.FieldRefAccess<MenuPage, MenuPage.PageState>("currentPageState");
         static CabaretSkinPicker openPicker;
         MenuPage menuPage;
-        readonly MenuButton[] cards = new MenuButton[ChristmasWardrobe.Options.Count];
-        readonly TextMeshProUGUI[] equipped = new TextMeshProUGUI[ChristmasWardrobe.Options.Count];
-        readonly Image[] frames = new Image[ChristmasWardrobe.Options.Count];
+        readonly MenuButton[] cards = new MenuButton[ChristmasWardrobe.Options.Count + 1];
+        readonly TextMeshProUGUI[] equipped = new TextMeshProUGUI[ChristmasWardrobe.Options.Count + 1];
+        readonly Image[] frames = new Image[ChristmasWardrobe.Options.Count + 1];
         int category, previewPreset, hoveredPreset;
         float hoverSince;
         CabaretFittingPreview preview;
@@ -42,13 +47,14 @@ namespace StarlightCabaret
         TextMeshProUGUI previewName, previewRole;
         MenuButton turnLeft, step, turnRight;
         bool livePreview;
-        string observedRole;
+        string observedRole; int observedWorn;
         void Update()
         {
             if (!popup) return;
             if (Closing) { ReleasePreview(); return; }
             var role = NativeCabaretClient.Active ? (string)StageRoles.Mine?["role"]?["kind"] : null;
             if (role != observedRole) { observedRole = role; Refresh(); }
+            if (observedWorn != wardrobe.Worn) { observedWorn = wardrobe.Worn; Refresh(); }
         }
         readonly MenuButton[] tabs = new MenuButton[TabNames.Length];
         Texture2D portraits;
@@ -76,6 +82,8 @@ namespace StarlightCabaret
         void Build(MenuPagePopUp popup)
         {
             this.popup = popup;
+            fine = Finery.Mine && Finery.Ready;
+            Pages = Always.Select((page, tab) => tab == 0 && fine ? page.Append(Finery.Preset - 1).ToArray() : page).ToArray();
             var page = menuPage = popup.GetComponent<MenuPage>();
             popup.bodyTextMesh.raycastTarget = false;
             // Stretch the native sliced dialog behind the grid. Keep its sprite, tint and scaling.
@@ -96,7 +104,7 @@ namespace StarlightCabaret
                 portraits.wrapMode = TextureWrapMode.Clamp;
             }
 
-            for (int i = 0; i < cards.Length; i++) BuildCard(popup.okButton, i);
+            for (int i = 0; i < cards.Length; i++) if (i < Sheet || fine) BuildCard(popup.okButton, i);
             float tabWidth = (GridWidth + Gap) / tabs.Length - Gap;
             for (int i=0;i<tabs.Length;i++) {
                 int tab=i; var button=tabs[i]=Instantiate(popup.okButton,transform,false); button.resizeButton=false;
@@ -109,7 +117,7 @@ namespace StarlightCabaret
             Place((RectTransform)back.transform, GridLeft + GridWidth / 2 - 56f, GridTop - GridHeight - Gap - 35f, 112f, 30f);
             CabaretPauseMenu.SetAction(back, L.T("Назад"), popup.ButtonEvent);
             BuildPreview(back);
-            SwitchCategory(ChristmasWardrobe.Allowed(wardrobe.Selected) ? ChristmasWardrobe.Category(wardrobe.Selected) : 0);
+            SwitchCategory(ChristmasWardrobe.Allowed(wardrobe.Worn) ? ChristmasWardrobe.Category(wardrobe.Worn) : 0);
             if (selectionBox) selectionBox.transform.SetAsLastSibling();
             Transform Worn() => cards[previewPreset - 1].transform;
             var pad = PadPage.On(popup); pad.OwnWiring = true; pad.Start = Worn;
@@ -134,8 +142,8 @@ namespace StarlightCabaret
             card.customHoverArea = true;
             card.holdLogic = false;
             Place((RectTransform)card.transform, rowLeft + column * (cardWidth + Gap), GridTop - cardHeight - row * (cardHeight + Gap), cardWidth, cardHeight);
-            var option = ChristmasWardrobe.Options[index];
-            CabaretPauseMenu.SetAction(card, option.Name, () => { ShowPreview(preset); wardrobe.Select(preset); Refresh(); });
+            var option = Option(preset);
+            CabaretPauseMenu.SetAction(card, preset == Finery.Preset ? Finery.Card : option.Name, () => { ShowPreview(preset); wardrobe.Select(preset); Refresh(); });
 
             // A thin frame behind the picture: gold on the costume that is on.
             var frame = frames[index] = new GameObject("Frame", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
@@ -146,8 +154,7 @@ namespace StarlightCabaret
             portrait.transform.SetParent(card.transform, false);
             portrait.raycastTarget = false;
             Inside(portrait.rectTransform, (cardWidth - size) / 2, cardHeight - size - 4, size, size);
-            portrait.texture = portraits;
-            portrait.uvRect = new Rect((float)index / cards.Length, 0, 1f / cards.Length, 1);
+            portrait.texture = Picture(preset, out var part); portrait.uvRect = part;
 
             // The native button pins its label to the bottom. The three-row guest grid
             // keeps the description above the live preview to leave room for the portrait.
@@ -188,6 +195,13 @@ namespace StarlightCabaret
             status.text = L.T("<mark=#000000C0> НАДЕТ </mark>");
         }
 
+        Texture Picture(int preset, out Rect part)
+        {
+            bool own = preset == Finery.Preset;
+            part = own ? new Rect(0, 0, 1, 1) : new Rect((float)(preset - 1) / Sheet, 0, 1f / Sheet, 1);
+            return own ? Finery.Portrait : portraits;
+        }
+
         void BuildPreview(MenuButton template)
         {
             previewImage = new GameObject("Live costume", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
@@ -226,7 +240,7 @@ namespace StarlightCabaret
         {
             category = tab;
             hoveredPreset = 0;
-            int selected = wardrobe.Selected;
+            int selected = wardrobe.Worn;
             ShowPreview(ChristmasWardrobe.Category(selected) == tab ? selected : Pages[tab][0] + 1);
             Refresh();
         }
@@ -249,10 +263,11 @@ namespace StarlightCabaret
                     Debug.LogWarning("[Starlight Cabaret] Fitting costume " + preset + ": " + e.Message);
                 }
             }
-            previewImage.texture = livePreview ? (Texture)preview.Image : portraits;
-            previewImage.uvRect = livePreview ? new Rect(0,0,1,1) : new Rect((float)(preset-1)/cards.Length,0,1f/cards.Length,1);
+            var flat = Picture(preset, out var whole);
+            previewImage.texture = livePreview ? (Texture)preview.Image : flat;
+            previewImage.uvRect = livePreview ? new Rect(0,0,1,1) : whole;
             Place(previewImage.rectTransform, PreviewLeft, -101f, PreviewWidth, livePreview ? PreviewWidth * 400f / 384f : PreviewWidth);
-            var option = ChristmasWardrobe.Options[preset - 1];
+            var option = Option(preset);
             bool guest = ChristmasWardrobe.Category(preset) == 0;
             previewName.text = option.Name;
             Place(previewName.rectTransform, PreviewLeft, guest ? 118 : 109, PreviewWidth, 23);
@@ -284,12 +299,13 @@ namespace StarlightCabaret
         {
             for (int i = 0; i < cards.Length; i++)
             {
+                if (!cards[i]) continue;
                 int group = ChristmasWardrobe.Category(i + 1);
                 bool visible = group == category;
                 cards[i].GetComponent<MenuSelectableElement>().interactable = visible;
                 cards[i].gameObject.SetActive(visible);
                 bool allowed=ChristmasWardrobe.Allowed(i+1);
-                bool selected = i + 1 == wardrobe.Selected && allowed;
+                bool selected = i + 1 == wardrobe.Worn && allowed;
                 equipped[i].text=allowed ? L.T("<mark=#000000C0> НАДЕТ </mark>") : L.T("<mark=#000000C0> НУЖНА РОЛЬ </mark>");
                 cards[i].colorNormal = selected ? popup.okButton.colorHover : allowed ? popup.okButton.colorNormal : new Color(.25f,.27f,.30f,1);
                 equipped[i].enabled = selected || !allowed;
@@ -369,8 +385,8 @@ namespace StarlightCabaret
             if (!preview) return;
             if (previewImage && previewPreset > 0)
             {
-                previewImage.texture = portraits;
-                previewImage.uvRect = new Rect((float)(previewPreset - 1) / cards.Length, 0, 1f / cards.Length, 1);
+                previewImage.texture = Picture(previewPreset, out var part);
+                previewImage.uvRect = part;
             }
             preview.DisposeStage();
             preview = null;
