@@ -10,7 +10,7 @@ namespace StarlightCabaret
     // Keep my request and the running order visible even when I'm browsing a different page.
     internal sealed class KaraokeCard : MonoBehaviour
     {
-        const float W=644,H=358,Left=16,LibraryW=386,Right=414,QueueW=W-Right-16;
+        const float W=644,H=358,Left=16,LibraryW=386,Right=414,QueueW=W-Right-16,MarksLeft=W-16-277;
         MenuPagePopUp popup;
         MenuPage page;
         DeskKit kit;
@@ -19,7 +19,7 @@ namespace StarlightCabaret
         TextMeshProUGUI now,request,queueTitle,feedback;
         KBadge mine,phase;
         KPlate withdraw,clear;
-        readonly List<KPlate> votes=new List<KPlate>();
+        readonly List<KPlate> votes=new List<KPlate>(),marks=new List<KPlate>();
         DeskPlate back;
         float nextRefresh,requestAt=-100;
         int lastSong;
@@ -89,6 +89,14 @@ namespace StarlightCabaret
                 vote.At(Right+(i-1)*44,337);
                 votes.Add(vote);
             }
+            for(int i=1;i<=10;i++)
+            {
+                int mark=i;
+                var plate=new KPlate(kit,layer,i.ToString(),()=>{Karaoke.Vote(mark);Refresh();},25,KUi.SectionScale,19);
+                plate.Plate.On=()=>Karaoke.VoteFor(Karaoke.RunN)==mark;
+                plate.At(MarksLeft+(i-1)*28,337);
+                marks.Add(plate);
+            }
             feedback=kit.Text("Action hint",layer,110,337,W-126,16,12,DeskKit.Dim,TextAlignmentOptions.Right);
             var button=popup.okButton;
             button.transform.SetParent(layer,false);
@@ -120,6 +128,7 @@ namespace StarlightCabaret
             withdraw.Frame();
             back.Frame();
             foreach(var vote in votes)vote.Frame();
+            foreach(var mark in marks)mark.Frame();
             if(!QuestConsole.Typing)
             {
                 int dir=Input.GetKeyDown(KeyCode.PageDown)?1:Input.GetKeyDown(KeyCode.PageUp)?-1:0;
@@ -191,8 +200,10 @@ namespace StarlightCabaret
                 songs.FlashKey("s"+picked);
             }
             lastSong=picked;
-            foreach(var v in votes)v.Show(voting);
-            feedback.rectTransform.sizeDelta=new Vector2((voting?Right-10:W-16)-110,28);
+            bool juror=Karaoke.IAmJuror;
+            foreach(var v in votes)v.Show(voting&&!juror);
+            foreach(var m in marks)m.Show(voting&&juror);
+            feedback.rectTransform.sizeDelta=new Vector2((voting?(juror?MarksLeft:Right)-10:W-16)-110,28);
             string error=NativeCabaretClient.LastErrorAt>=requestAt&&Time.unscaledTime-requestAt<4?
                 Karaoke.Refusal(NativeCabaretClient.LastError):null;
             DeskKit.Tint(feedback,asking?KUi.Gold:error!=null?KUi.Bad:voting?KUi.Gold:DeskKit.Dim);

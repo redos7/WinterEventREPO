@@ -304,7 +304,7 @@ namespace StarlightCabaret
         internal void Bind(int who, MenuSlider volume, MenuButton button, TextMeshProUGUI name, TextMeshProUGUI role, TextMeshProUGUI score, TextMeshProUGUI ping, TextMeshProUGUI loss, TextMeshProUGUI place, Image stripe, Image band, Image talk, CabaretRoster owner)
         { actor=who;slider=volume;template=button;nameText=name;roleText=role;scoreText=score;pingText=ping;lossText=loss;placeText=place;this.stripe=stripe;this.band=band;this.talk=talk;roster=owner; }
         static void Host(JObject command)=>NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",command}});
-        internal static string RoleName(string kind)=>kind=="host"?L.T("Ведущий"):kind=="dj"?"DJ":kind=="operator"?L.T("Оператор"):L.T("Гость");
+        internal static string RoleName(string kind)=>kind=="host"?L.T("Ведущий"):kind=="dj"?"DJ":kind=="operator"?L.T("Оператор"):kind=="jury"?L.T("Жюри"):L.T("Гость");
         void Update()
         {
             if(!slider)return;
@@ -324,12 +324,12 @@ namespace StarlightCabaret
             string where=PlayerList.Where(p);
             bool host=Hosting(me);
             DeskKit.Say(placeText,host||me&&kind=="host"?"":where);
-            string line=(kind=="guest"?(team==0?L.T("Гость"):PlayerList.Short(PlayerList.TeamLabel(teams,team),14)):RoleName(kind))+(me?L.T(" · вы"):"")+((host||me&&kind=="host")&&where.Length>0?" · "+where:"")+(all<100?" · "+(all==0?L.T("Заглушён"):L.T("Всем ")+all+"%"):"");
+            string line=(kind=="guest"?(team==0?L.T("Гость"):PlayerList.Short(PlayerList.TeamLabel(teams,team),14)):RoleName(kind)+(kind=="jury"&&team!=0?" · "+PlayerList.Short(PlayerList.TeamLabel(teams,team),8):""))+(me?L.T(" · вы"):"")+((host||me&&kind=="host")&&where.Length>0?" · "+where:"")+(all<100?" · "+(all==0?L.T("Заглушён"):L.T("Всем ")+all+"%"):"");
             DeskKit.Say(roleText,line);DeskKit.Tint(roleText,all<100?new Color(1,.65f,.4f):colour);
             DeskKit.Tint(stripe,kind=="guest"?DeskKit.TeamColour(team):colour);
             DeskKit.Tint(band,me?DeskKit.Faded(DeskKit.Gold,.13f):kind!="guest"?DeskKit.PanelHi:Index%2==0?DeskKit.Panel:DeskKit.Faded(DeskKit.Panel,.025f));
             int? points=PlayerList.Points(actor);
-            DeskKit.Say(scoreText,points!=null?points.ToString():NativeCabaretClient.Quest!=null&&kind!="guest"?"":"—");DeskKit.Tint(scoreText,points>0?DeskKit.Gold:DeskKit.Dim);
+            DeskKit.Say(scoreText,points!=null?points.ToString():NativeCabaretClient.Quest!=null&&!PlayerList.Plays(kind)?"":"—");DeskKit.Tint(scoreText,points>0?DeskKit.Gold:DeskKit.Dim);
             DeskKit.Say(pingText,PlayerList.PingText(p));DeskKit.Tint(pingText,PlayerList.PingColour(p));
             int? loss=PlayerList.Loss(p);
             DeskKit.Say(lossText,PlayerList.LossText(loss));DeskKit.Tint(lossText,PlayerList.LossColour(loss));

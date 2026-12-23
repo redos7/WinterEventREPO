@@ -113,7 +113,7 @@ namespace StarlightCabaret
             {
                 // The same search and order as the Players tab: staff first, then by name.
                 lines.Add((filter.Length>0?L.T("Поиск: «")+filter+L.Close:L.T("Найти игрока по имени"),filter.Length>0?new (string,UnityAction)[]{(L.T("Найти…"),()=>ask(L.T("Найти игрока"),filter,s=>{filter=s;refresh();})),(L.T("Сбросить"),()=>{filter="";refresh();})}:new (string,UnityAction)[]{(L.T("Найти…"),()=>ask(L.T("Найти игрока"),filter,s=>{filter=s;refresh();}))}));pinned=3;
-                int Rank(JToken p){string k=(string)p["role"]?["kind"]??"guest";return k=="host"?0:k=="operator"?1:k=="dj"?2:3;}
+                int Rank(JToken p){string k=(string)p["role"]?["kind"]??"guest";return k=="host"?0:k=="operator"?1:k=="dj"?2:k=="jury"?3:4;}
                 var shown=(Players?.Cast<JObject>()??Enumerable.Empty<JObject>()).Where(p=>filter.Length==0||Name((int)p["actor"]).IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0)
                     .OrderBy(Rank).ThenBy(p=>Name((int)p["actor"]),StringComparer.CurrentCultureIgnoreCase).ToArray();
                 if(shown.Length==0)lines.Add((L.T("  Никого с таким именем"),none));

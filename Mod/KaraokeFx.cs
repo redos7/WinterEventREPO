@@ -67,21 +67,21 @@ namespace StarlightCabaret
                 if(n!=seenRun)sawSong=false;
                 seenRun=n;seenPhase=phase;PhaseAt=now;
                 if(phase=="singing"||phase=="voting")sawSong=true;
-                // The result, seen as it happened (not arriving late into it): the burst, the cheer, maybe the new best.
-                if(phase=="result"&&sawSong&&burstRun!=n&&run?["result"] is JObject r)
+            }
+            // The result, seen as it happened (not arriving late into it): the burst, the cheer, maybe the new best. After the jury's marks.
+            if(phase=="result"&&sawSong&&burstRun!=n&&!Karaoke.Revealing&&run?["result"] is JObject r)
+            {
+                burstRun=n;int total=(int?)r["total"]??0;
+                int best=-1,others=0;if(state["results"] is JArray all)foreach(var x in all){if((int?)x["n"]==n)continue;others++;best=Math.Max(best,(int?)x["total"]??0);}
+                bool record=others>0&&total>best&&total>0;
+                if(record){BestRun=n;BestWas=best;BestNow=total;BestAt=now;}
+                if(On)
                 {
-                    burstRun=n;int total=(int?)r["total"]??0;
-                    int best=-1,others=0;if(state["results"] is JArray all)foreach(var x in all){if((int?)x["n"]==n)continue;others++;best=Math.Max(best,(int?)x["total"]??0);}
-                    bool record=others>0&&total>best&&total>0;
-                    if(record){BestRun=n;BestWas=best;BestNow=total;BestAt=now;}
-                    if(On)
-                    {
-                        float part=Mathf.Clamp01(total/10000f);KaraokeParticles.Confetti(part,record);
-                        KaraokeSounds.Crowd(part,record);
-                    }
+                    float part=Mathf.Clamp01(total/10000f);KaraokeParticles.Confetti(part,record);
+                    KaraokeSounds.Crowd(part,record);
                 }
             }
-            bool look=On&&run!=null&&(phase=="singing"||phase=="voting"||phase=="result"&&now-PhaseAt<6);
+            bool look=On&&run!=null&&(phase=="singing"||phase=="voting"||phase=="result"&&now-PhaseAt<6+KReveal.Length(Karaoke.Marks?.Count??0));
             if(look&&!StageLook){LookSince=now;sweepPending=Full;}
             StageLook=look;Singer=look?Karaoke.Singer:0;
         }

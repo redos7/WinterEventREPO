@@ -40,7 +40,7 @@ CSRF = secrets.token_urlsafe(32)          # LAN mode: one token per panel proces
 LOCK = threading.Lock()
 NATIVE_APP, NATIVE_VERSION = "99515094-45b7-4c98-ab70-a448c548c83d", "v0.5.4.net3.native1"
 STARTED = time.time()
-ROLES = ("guest", "dj", "operator", "host")
+ROLES = ("guest", "jury", "dj", "operator", "host")
 # Room passwords: the adapter verifies on its event loop, so the rounds are bounded (native_password.hpp: 5000 ≈ 5 ms).
 ROOM_KDF_ROUNDS = 5000
 PANEL_KDF_ROUNDS = 200_000                # the panel's own login: checked here, in a request thread
@@ -865,7 +865,7 @@ const T={ru:{
  pwNote:'Смена или снятие пароля никого не выгоняет: кто уже внутри, остаётся. Пароль хранится на сервере только в виде хеша; панель его не показывает.',
  pwOld:'Этот адаптер не поддерживает пароли комнат (нужно обновить сервер).',pwShow:'Показать',
  playersH:'Игроки',name:'Игрок',role:'Роль',team:'Команда',place:'Где',noPlayers:'В комнате никого.',hall:'зал',
- roles:{guest:'Гость',dj:'DJ',operator:'Оператор',host:'Ведущий'},kick:'Отключить',kickQ:'Отключить игрока?',kickT:n=>'«'+n+'» будет отключён. Он сможет зайти снова, пока вход открыт (это не бан).',
+ roles:{guest:'Гость',jury:'Жюри',dj:'DJ',operator:'Оператор',host:'Ведущий'},kick:'Отключить',kickQ:'Отключить игрока?',kickT:n=>'«'+n+'» будет отключён. Он сможет зайти снова, пока вход открыт (это не бан).',
  roleOk:(n,r)=>'«'+n+'»: роль «'+r+'»',evening:'Вечер',difficulty:'Сложность',solved:'Пройдено',teams:'Команды',noTeams:'Команд пока нет.',hunt:'Поиск',left:'осталось',
  diff:{easy:'лёгкая',normal:'обычная',hard:'сложная'},stage:'Сцена',nowPlaying:'Сейчас',nothing:'ничего не идёт',paused:'пауза',waiting:'ждёт загрузки',
  queue:'Очередь',empty:'пусто',films:'Фильмов в каталоге',fetcher:'сборщик фильмов',seen:'на связи',unseen:'не отвечает',noFilms:'Фильмы для сцены не настроены (сборщик фильмов не запущен) — это необязательно.',dj:'DJ-трек',lights:'Свет',
@@ -895,7 +895,7 @@ const T={ru:{
  pwNote:'Changing or removing the password kicks nobody: players already inside stay. The server keeps only a hash; the panel never shows it.',
  pwOld:'This adapter has no room passwords (update the server).',pwShow:'Show',
  playersH:'Players',name:'Player',role:'Role',team:'Team',place:'Where',noPlayers:'Nobody in the room.',hall:'hall',
- roles:{guest:'Guest',dj:'DJ',operator:'Operator',host:'Host'},kick:'Disconnect',kickQ:'Disconnect player?',kickT:n=>'“'+n+'” will be disconnected. They can come back while entry is open (this is not a ban).',
+ roles:{guest:'Guest',jury:'Jury',dj:'DJ',operator:'Operator',host:'Host'},kick:'Disconnect',kickQ:'Disconnect player?',kickT:n=>'“'+n+'” will be disconnected. They can come back while entry is open (this is not a ban).',
  roleOk:(n,r)=>'“'+n+'”: role “'+r+'”',evening:'Evening',difficulty:'Difficulty',solved:'Solved',teams:'Teams',noTeams:'No teams yet.',hunt:'Hunt',left:'left',
  diff:{easy:'easy',normal:'normal',hard:'hard'},stage:'Stage',nowPlaying:'Now',nothing:'nothing on',paused:'paused',waiting:'loading',
  queue:'Queue',empty:'empty',films:'Films in the library',fetcher:'film fetcher',seen:'connected',unseen:'not answering',noFilms:'Stage films are not set up (no film fetcher running) — that is optional.',dj:'DJ track',lights:'Lights',
@@ -979,7 +979,7 @@ function renderRoom(){const r=data.rooms.find(x=>x.room===selected);const box=$(
   const rows=[h('div',{class:'prow head'},h('span',{text:L.name}),h('span',{text:L.team}),h('span',{text:L.place}),h('span',{text:L.role}),h('span'))];
   const ps=sbox('players:'+r.room);
   for(const p of r.players.filter(p=>!p.server)){const rs=sbox('row:'+r.room+':'+p.actor,'rs');const nm=p.name||('#'+p.actor);
-   const sel=h('select',cmd(p.role==null,{'aria-label':L.role+': '+nm}),...['guest','dj','operator','host'].map(v=>{const o=h('option',{value:v,text:L.roles[v]});if(v===(p.role||'guest'))o.selected=true;return o}));
+   const sel=h('select',cmd(p.role==null,{'aria-label':L.role+': '+nm}),...['guest','jury','dj','operator','host'].map(v=>{const o=h('option',{value:v,text:L.roles[v]});if(v===(p.role||'guest'))o.selected=true;return o}));
    sel.addEventListener('change',async()=>{const v=sel.value,grant=L.grantT[v];if(grant&&!await ask(L.grantQ(L.roles[v]),grant(nm),L.grantBtn)){sel.value=p.role||'guest';sel.blur();return}
     if(await post({action:'role',actor:p.actor,role:v,...ident(r)},rs))status(rs,'ok','✓ '+L.roleOk(nm,L.roles[v]));else sel.value=p.role||'guest';sel.blur()});
    rows.push(h('div',{class:'prow'},h('span',{class:'name',text:nm}),h('span',{class:'meta',text:p.team||'—'}),h('span',{class:'meta',text:p.place||L.hall}),sel,

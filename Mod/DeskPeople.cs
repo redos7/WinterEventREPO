@@ -80,21 +80,21 @@ namespace StarlightCabaret
         {
             var teams=Teams;var players=Players;var quest=NativeCabaretClient.Quest;
             for(int i=0;i<4;i++)DeskKit.Colour(whoButtons[i],(int)who==i?DeskKit.Gold:new Color(.7f,.76f,.82f));
-            int Rank(JObject p){string k=(string)p["role"]?["kind"]??"guest";return k=="host"?0:k=="operator"?1:k=="dj"?2:3;}
+            int Rank(JObject p){string k=(string)p["role"]?["kind"]??"guest";return k=="host"?0:k=="operator"?1:k=="dj"?2:k=="jury"?3:4;}
             bool InRoom(JObject p)=>RoomTitle(p["wing"])!=null;
             // «Не в зале»: on foot outside the hall and not playing a room (the ones «Собрать всех» brings back).
             bool Away(JObject p){var at=p["position"] as JArray;return !InRoom(p)&&at!=null&&at.Count>=3&&!InHall((float)at[0],(float)at[2]);}
             var shown=players.Where(p=>Matches(Name((int)p["actor"]),peopleFilter))
-                .Where(p=>who==Who.All||who==Who.Loose&&((string)p["role"]?["kind"]??"guest")=="guest"&&TeamOf(teams,(int)p["actor"])==0||who==Who.Rooms&&InRoom(p)||who==Who.Away&&Away(p))
+                .Where(p=>who==Who.All||who==Who.Loose&&PlayerList.Plays(PlayerList.Role(p))&&TeamOf(teams,(int)p["actor"])==0||who==Who.Rooms&&InRoom(p)||who==Who.Away&&Away(p))
                 .OrderBy(Rank).ThenBy(p=>{int t=TeamOf(teams,(int)p["actor"]);return t==0?99:t;}).ThenBy(p=>Name((int)p["actor"]),StringComparer.CurrentCultureIgnoreCase).ToArray();
             var items=new List<DeskRows.Item>();
             foreach(var p in shown)
             {
                 int actor=(int)p["actor"];string role=(string)p["role"]?["kind"]??"guest";int current=TeamOf(teams,actor);
-                string tag=role=="guest"?(current==0?L.T("без команды"):TeamLabel(teams,current)):role=="host"?L.T("ведущий"):role=="operator"?L.T("оператор"):L.T("диджей");
+                bool plays=PlayerList.Plays(role);string tag=plays?(role=="jury"?L.T("жюри")+" · ":"")+(current==0?L.T("без команды"):TeamLabel(teams,current)):role=="host"?L.T("ведущий"):role=="operator"?L.T("оператор"):L.T("диджей");
                 string room=RoomTitle(p["wing"]);if(room!=null)tag+=" · "+L.Open+Short(room,14)+L.Close;else if(Away(p))tag+=L.T(" · вне зала");
                 int a=actor;
-                items.Add(new DeskRows.Item{Key=actor.ToString(),Text=Name(actor),Tag=tag,Swatch=role=="guest"?DeskKit.TeamColour(current):DeskKit.Gold,Colour=role=="guest"?(Color?)null:DeskKit.Gold,Selected=actor==picked,Select=()=>{picked=a;Refresh(true);},Drag=role=="guest"?new PlayerDrag{Actor=a}:null,
+                items.Add(new DeskRows.Item{Key=actor.ToString(),Text=Name(actor),Tag=tag,Swatch=plays?DeskKit.TeamColour(current):DeskKit.Gold,Colour=role=="guest"?(Color?)null:plays?PlayerList.RoleColour(role):DeskKit.Gold,Selected=actor==picked,Select=()=>{picked=a;Refresh(true);},Drag=plays?new PlayerDrag{Actor=a}:null,
                     Buttons=new (string,UnityAction)[]{(L.T("В зал"),()=>Do(new JObject{{"do","home"},{"actor",a}}))}});
             }
             var roster=new List<DeskRows.Item>();
@@ -103,15 +103,15 @@ namespace StarlightCabaret
                 int actor=(int)p["actor"];string role=(string)p["role"]?["kind"]??"guest";int current=TeamOf(teams,actor);int a=actor;
                 string place=(string)teams.FirstOrDefault(t=>(int)t["id"]==current)?["place"];string room=RoomTitle(p["wing"]);
                 string where=room!=null?L.Open+Short(room,9)+L.Close:place=="train"?L.T("поезд"):Away(p)?L.T("вне зала"):L.T("зал");
-                string tag=role!="guest"?(role=="host"?L.T("ВЕДУЩИЙ"):role=="operator"?L.T("ОПЕРАТОР"):L.T("ДИДЖЕЙ")):(current==0?L.T("без команды"):Short(TeamLabel(teams,current),10))+" · "+where;
+                bool plays=PlayerList.Plays(role);string tag=!plays?(role=="host"?L.T("ВЕДУЩИЙ"):role=="operator"?L.T("ОПЕРАТОР"):L.T("ДИДЖЕЙ")):(role=="jury"?L.T("ЖЮРИ")+" · ":"")+(current==0?L.T("без команды"):Short(TeamLabel(teams,current),10))+" · "+where;
                 // (2.30) The evening's points beside the place (the same number as «Очки» and the pause list).
-                if(PlayerList.Points(actor) is int pts&&(role=="guest"||pts>0))tag+=" · "+pts;
-                roster.Add(new DeskRows.Item{Key=actor.ToString(),Text=Name(actor),Tag=tag,Swatch=role=="guest"?DeskKit.TeamColour(current):DeskKit.Gold,Colour=role=="guest"?(Color?)null:DeskKit.Gold,
-                    Select=()=>{picked=a;seekPicked=true;Refresh(true);PadMenu.Want(PadStart);},Drag=role=="guest"?new PlayerDrag{Actor=a}:null});
+                if(PlayerList.Points(actor) is int pts&&(plays||pts>0))tag+=" · "+pts;
+                roster.Add(new DeskRows.Item{Key=actor.ToString(),Text=Name(actor),Tag=tag,Swatch=plays?DeskKit.TeamColour(current):DeskKit.Gold,Colour=role=="guest"?(Color?)null:plays?PlayerList.RoleColour(role):DeskKit.Gold,
+                    Select=()=>{picked=a;seekPicked=true;Refresh(true);PadMenu.Want(PadStart);},Drag=plays?new PlayerDrag{Actor=a}:null});
             }
             rosterRows.Empty=peopleFilter.Length>0?L.T("Никого с именем «")+peopleFilter+L.Close:who==Who.Loose?L.T("Все гости в командах"):who==Who.Rooms?L.T("Никто не играет комнату"):who==Who.Away?L.T("Все в зале"):L.T("Никого");
             rosterRows.Set(roster);
-            int loose=players.Count(p=>((string)p["role"]?["kind"]??"guest")=="guest"&&TeamOf(teams,(int)p["actor"])==0);
+            int loose=players.Count(p=>PlayerList.Plays(PlayerList.Role(p))&&TeamOf(teams,(int)p["actor"])==0);
             DeskKit.Say(rosterCaption,L.T("ВСЕ ИГРОКИ · ")+shown.Length+(shown.Length!=players.Length?L.T(" из ")+players.Length:"")+(teams.Length>0?L.T(" · без команды ")+loose:"")+L.T(" · полоска — цвет команды · нажмите имя, чтобы выбрать"));
             peopleRows.Empty=peopleFilter.Length>0?L.T("Никого с именем «")+peopleFilter+L.Close:who==Who.Loose?L.T("Все гости в командах"):who==Who.Rooms?L.T("Никто не играет комнату"):who==Who.Away?L.T("Все в зале"):L.T("Никого");
             if(seekPicked){seekPicked=false;int at=items.FindIndex(i=>i.Key==picked.ToString());if(at>=0)peopleRows.From=Math.Max(0,at-5);}
@@ -142,15 +142,15 @@ namespace StarlightCabaret
             var me=players.FirstOrDefault(p=>(int)p["actor"]==picked);if(me==null)picked=0;
             if(me!=null)
             {
-                string role=(string)me["role"]?["kind"]??"guest";int current=TeamOf(teams,picked);string room=RoomTitle(me["wing"]);
+                string role=PlayerList.Role(me);bool plays=PlayerList.Plays(role);int current=TeamOf(teams,picked);string room=RoomTitle(me["wing"]);
                 DeskKit.Say(pickName,Name(picked));
-                DeskKit.Say(pickLine,(role=="guest"?(current==0?L.T("без команды"):TeamLabel(teams,current)):NativeRosterRow.RoleName(role))+" · "+(room!=null?L.T("в «")+room+L.Close:L.T("в усадьбе"))+(Gain(picked)<100?L.T(" · голос ")+Gain(picked)+"%":""));
-                DeskKit.Say(pickHint,role!="guest"?L.T("У ролей нет команды: роль даёт хозяин сервера"):teams.Length==0?L.T("Команд пока нет — раздайте гостей в «Комнатах»"):"");
+                DeskKit.Say(pickLine,(role=="guest"?"":NativeRosterRow.RoleName(role)+(plays?" · ":""))+(!plays?"":current==0?L.T("без команды"):TeamLabel(teams,current))+" · "+(room!=null?L.T("в «")+room+L.Close:L.T("в усадьбе"))+(Gain(picked)<100?L.T(" · голос ")+Gain(picked)+"%":""));
+                DeskKit.Say(pickHint,!plays?L.T("У ролей нет команды: роль даёт хозяин сервера"):teams.Length==0?L.T("Команд пока нет — раздайте гостей в «Комнатах»"):"");
                 foreach(var c in assignChips){string place=(string)teams.FirstOrDefault(t=>(int)t["id"]==c.Team)?["place"];bool away=c.Team!=0&&place!=null&&place!="hall"&&place!="train";
                     DeskKit.Colour(c.Button,c.Team==current?DeskKit.Gold:away?new Color(.45f,.48f,.52f):new Color(.7f,.76f,.82f));}
-                var mates=players.Where(p=>(int)p["actor"]!=picked&&((string)p["role"]?["kind"]??"guest")=="guest"&&TeamOf(teams,(int)p["actor"])==current).OrderBy(p=>Name((int)p["actor"]),StringComparer.CurrentCultureIgnoreCase).ToArray();
-                DeskKit.Say(mateCaption,role!="guest"?"":(current==0?L.T("ТОЖЕ БЕЗ КОМАНДЫ"):L.T("В ")+TeamLabel(teams,current).ToUpper())+" · "+mates.Length+(mates.Length>12?L.T(" (колесо)"):""));
-                mateRows.Set(role!="guest"?new List<DeskRows.Item>():mates.Select(p=>{int a=(int)p["actor"];string room=RoomTitle(p["wing"]);return new DeskRows.Item{Key=a.ToString(),Text=Name(a),Tag=room!=null?"«"+Short(room,8)+"»":"",Swatch=DeskKit.TeamColour(current),Select=()=>{picked=a;seekPicked=true;Refresh(true);},Drag=new PlayerDrag{Actor=a}};}).ToList());
+                var mates=players.Where(p=>(int)p["actor"]!=picked&&PlayerList.Plays(PlayerList.Role(p))&&TeamOf(teams,(int)p["actor"])==current).OrderBy(p=>Name((int)p["actor"]),StringComparer.CurrentCultureIgnoreCase).ToArray();
+                DeskKit.Say(mateCaption,!plays?"":(current==0?L.T("ТОЖЕ БЕЗ КОМАНДЫ"):L.T("В ")+TeamLabel(teams,current).ToUpper())+" · "+mates.Length+(mates.Length>12?L.T(" (колесо)"):""));
+                mateRows.Set(!plays?new List<DeskRows.Item>():mates.Select(p=>{int a=(int)p["actor"];string room=RoomTitle(p["wing"]);return new DeskRows.Item{Key=a.ToString(),Text=Name(a),Tag=room!=null?"«"+Short(room,8)+"»":"",Swatch=DeskKit.TeamColour(current),Select=()=>{picked=a;seekPicked=true;Refresh(true);},Drag=new PlayerDrag{Actor=a}};}).ToList());
             }
             else
             {
@@ -162,7 +162,7 @@ namespace StarlightCabaret
             // The pass toggle: a guest (or the operator) picked, a world that has passes, my desk a host's.
             {
                 string kind=(string)me?["role"]?["kind"]??"guest";
-                bool on=me!=null&&host&&HostHall.PassesSupported&&picked!=CabaretNetwork.Actor&&(kind=="guest"||kind=="operator");
+                bool on=me!=null&&host&&HostHall.PassesSupported&&picked!=CabaretNetwork.Actor&&(PlayerList.Plays(kind)||kind=="operator");
                 DeskKit.Enable(pickPass,on);DeskKit.Show(pickPassBack,on);DeskKit.Show(pickPassLamp,on);
                 float lineW=pw-16;
                 if(on)

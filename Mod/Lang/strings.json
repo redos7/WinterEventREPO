@@ -4084,6 +4084,10 @@
    "ru": "ноты…",
    "en": "notes…"
   },
+  "karaoke.23b2802d": {
+   "ru": "жюри",
+   "en": "jury"
+  },
   "karaoke.23e3f5a3": {
    "ru": " · без нот",
    "en": " · no notes"
@@ -4172,6 +4176,14 @@
    "ru": " стр.",
    "en": " lines"
   },
+  "karaoke.407f4f21": {
+   "ru": " · жюри ",
+   "en": " · jury "
+  },
+  "karaoke.40f72223": {
+   "ru": "клавиши 1–9, 0 — это 10 · ",
+   "en": "keys 1–9, 0 means 10 · "
+  },
   "karaoke.4462f008": {
    "ru": "Оцените выступление",
    "en": "Rate the performance"
@@ -4179,6 +4191,10 @@
   "karaoke.44cb8d62": {
    "ru": " очков, строк ",
    "en": " points, lines "
+  },
+  "karaoke.463843f1": {
+   "ru": "Жюри, ваша оценка",
+   "en": "Jury, your mark"
   },
   "karaoke.465fc9a0": {
    "ru": "Мимо нот",
@@ -4336,6 +4352,10 @@
    "ru": "Результатов пока нет",
    "en": "No results yet"
   },
+  "karaoke.6bd3264d": {
+   "ru": "оценки жюри",
+   "en": "jury's marks"
+  },
   "karaoke.6e1a1d08": {
    "ru": "Очередь пуста",
    "en": "The queue is empty"
@@ -4344,9 +4364,17 @@
    "ru": "Зал, пока поют",
    "en": "Hall while singing"
   },
+  "karaoke.6eb58f2b": {
+   "ru": "Оцените выступление · решает жюри",
+   "en": "Rate the performance · the jury decides"
+  },
   "karaoke.6ecf0e9b": {
    "ru": "Эта песня уже в списке",
    "en": "This song is already on the list"
+  },
+  "karaoke.6f432f67": {
+   "ru": "жюри: ",
+   "en": "jury: "
   },
   "karaoke.736074e8": {
    "ru": "НОТЫ · сначала выберите песню",
@@ -4392,6 +4420,10 @@
    "ru": "КАРАОКЕ",
    "en": "KARAOKE"
   },
+  "karaoke.7d6eeba4": {
+   "ru": "Жюри · после каждой песни поставьте оценку от 1 до 10",
+   "en": "Jury · after each song, give a mark from 1 to 10"
+  },
   "karaoke.81405213": {
    "ru": "ноты · ",
    "en": "notes · "
@@ -4424,6 +4456,14 @@
    "ru": "− раньше   ·   + позже   ·   шаг 50 мс",
    "en": "− earlier   ·   + later   ·   50 ms steps"
   },
+  "karaoke.885944a1": {
+   "ru": "Жюри и зрители ставят оценку",
+   "en": "The jury and the audience are voting"
+  },
+  "karaoke.88fbd9d3": {
+   "ru": "жюри ",
+   "en": "jury "
+  },
   "karaoke.8b9ab481": {
    "ru": "Принять",
    "en": "Approve"
@@ -4439,6 +4479,10 @@
   "karaoke.8ed4d672": {
    "ru": " · ноты не прочитаны: ",
    "en": " · notes not read: "
+  },
+  "karaoke.8f716843": {
+   "ru": "Жюри поставило все оценки",
+   "en": "The jury has marked"
   },
   "karaoke.8f924b57": {
    "ru": "ноты",
@@ -4511,6 +4555,10 @@
   "karaoke.a6308c06": {
    "ru": "строка ",
    "en": "line "
+  },
+  "karaoke.a7b71f87": {
+   "ru": "Жюри",
+   "en": "Jury"
   },
   "karaoke.a8cd139a": {
    "ru": "Оцените выступление: ",
@@ -4608,6 +4656,10 @@
    "ru": "ждёт",
    "en": "waiting"
   },
+  "karaoke.c2dc2946": {
+   "ru": "Ждём жюри: ",
+   "en": "Waiting for: "
+  },
   "karaoke.c92aa863": {
    "ru": "убрать песню и её заявки",
    "en": "remove this song and its requests"
@@ -4644,6 +4696,10 @@
    "ru": " (было ",
    "en": " (was "
   },
+  "karaoke.d7f7c374": {
+   "ru": "Оценки от 1 до 10 ставит только жюри",
+   "en": "Only the jury gives marks from 1 to 10"
+  },
   "karaoke.d9619a60": {
    "ru": " — клавиши 1–5",
    "en": " — keys 1–5"
@@ -4668,6 +4724,10 @@
    "ru": "принят",
    "en": "approved"
   },
+  "karaoke.e1e13694": {
+   "ru": "ЖЮРИ",
+   "en": "JURY"
+  },
   "karaoke.e7f8d0d8": {
    "ru": "«Старт песни» включит видео на экране",
    "en": "«Start song» puts the video on the screen"
@@ -4691,6 +4751,10 @@
   "karaoke.f0fe6835": {
    "ru": "Выберите песню — ведущий решит, кто поёт",
    "en": "Pick a song — the host decides who sings"
+  },
+  "karaoke.f1904bcb": {
+   "ru": "ОЦЕНКИ ЖЮРИ",
+   "en": "THE JURY'S MARKS"
   },
   "karaoke.f3967825": {
    "ru": "снять певца без оценки",

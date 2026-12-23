@@ -17,6 +17,32 @@ Assignments belong to the current connection, not a claimed nickname/Steam ID.
   Host speech near the dock or while holding it is routed through hall speakers;
   the avatar's original spatial source is reduced to 35% while amplified.
 
+- jury: no stage powers. Plays rooms, hunts and games like a guest (`StageRole::plays`)
+  and marks each karaoke song from 1 to 10.
+
+## The karaoke jury
+
+While the vote is open a juror sends `{"op":"judge","run":N,"mark":1..10}`; a second mark
+replaces the first. Refusals: `invalid_mark`, `jury_required`, `vote_closed`, `own_song`.
+A juror's `vote` is refused with `jury_marks`: jurors give marks, everybody else gives stars.
+
+- With at least one mark, the jury's average replaces the stars in the total, mixed with the
+  notes by the host's weight. The audience's stars are still collected and shown.
+- With no marks (no jury, or a jury that stayed silent) the stars count as before.
+- A juror who sings does not mark their own song.
+- The vote still closes early once everybody has voted, but not within 2 s of a mark, so a
+  gamepad can step to the one meant.
+- During the vote the snapshot has only `run.marked`, the actors who have marked. The marks
+  come with the result: `result.jury` (`actor`, `name`, `mark`) and `result.mark`, the average
+  times 100. Both are left out when nobody marked.
+- The result then stays up 5 s longer, while clients show the marks one by one before the total.
+- The singer's points are booked as soon as the vote closes, but the snapshot leaves them out until
+  the last mark has been shown (`karaoke_hold_ticks`): the score, the evening's results, and the
+  ledger from that line on.
+- The host's desk names the jurors still to mark.
+- Leaving, or joining or leaving the jury during the vote, takes that player's vote or mark back.
+- With the host's «Голосование» switched off there is no vote at all, for the jury either.
+
 The host desk's «Фейерверк» button sends `{"action":"quest","command":{"do":"fireworks","seconds":16}}`.
 Only a current host can launch the show. The duration is an integer from 8 to 60 seconds and defaults
 to 16 when omitted. An out-of-range value returns `fireworks_duration`. A second launch during the

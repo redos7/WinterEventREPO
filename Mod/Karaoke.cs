@@ -25,6 +25,19 @@ namespace StarlightCabaret
         /// Called to the stage or singing: the singer may pass the host's locked stage (the world lets them).
         internal static bool OnStageMe=>IAmSinger&&(Phase=="called"||Phase=="singing");
         internal static bool SingingMe=>IAmSinger&&Phase=="singing";
+        // ---- the jury: marks of 1 to 10 in place of the stars, shown one by one before the total
+        internal static bool IAmJuror=>(string)StageRoles.Mine?["role"]?["kind"]=="jury";
+        internal static int Jurors=>(NativeCabaretClient.World?["players"] as JArray)?.Count(p=>(string)p["role"]?["kind"]=="jury"&&(int?)p["actor"]!=Singer)??0;
+        internal static int Marked=>(Run?["marked"] as JArray)?.Count??0;
+        internal static List<int> StillToMark()
+        {
+            var marked=new HashSet<int>((Run?["marked"] as JArray)?.Select(a=>(int)a)??Enumerable.Empty<int>());
+            return (NativeCabaretClient.World?["players"] as JArray)?.Where(p=>(string)p["role"]?["kind"]=="jury").Select(p=>(int)p["actor"]).Where(a=>a!=Singer&&!marked.Contains(a)).ToList()??new List<int>();
+        }
+        internal static int? Mark(JToken result)=>(int?)result?["mark"];
+        internal static JArray Marks=>Phase=="result"?Run?["result"]?["jury"] as JArray:null;
+        internal static double ResultAge=>NativeProps.TickNow() is var tick&&tick<0?99:(tick-((double?)Run?["since"]??0))/NativeCabaretClient.TickHz;
+        internal static bool Revealing=>Marks is JArray m&&ResultAge<KReveal.Length(m.Count);
         internal static JObject Song(int id)=>State?["songs"]?.FirstOrDefault(s=>(int?)s["id"]==id) as JObject;
         internal static JObject RunSong=>Song((int?)Run?["song"]??0);
         internal static string Title(JObject song){if(song==null)return "";string t=(string)song["title"];if(string.IsNullOrEmpty(t))t=(string)song["video"];return string.IsNullOrEmpty(t)?L.T("песня ")+(int?)song["id"]:t;}
@@ -49,6 +62,7 @@ namespace StarlightCabaret
                 case "queue_full":return L.T("Очередь заполнена. Попробуйте позже.");
                 case "not_asked":return L.T("Заявки уже нет в очереди");
                 case "vote_closed":return L.T("Голосование окончено");
+                case "jury_required":case "jury_marks":return L.T("Оценки от 1 до 10 ставит только жюри");
                 case "already_listed":return L.T("Эта песня уже в списке");
                 case "list_full":return L.T("В списке уже 16 песен. Уберите одну.");
                 case "no_song":case "not_singing":return L.T("Сейчас никто не поёт");
@@ -110,10 +124,13 @@ namespace StarlightCabaret
         }
         // ---- the listeners' keys: B applause, V cheer, 1-5 the vote (only while it is open)
         internal const KeyCode ApplauseKey=KeyCode.B,CheerKey=KeyCode.V;
-        static float nextReact;internal static int MyVote;static int myVoteRun;
-        internal static int VoteFor(int run)=>myVoteRun==run?MyVote:0;
+        static float nextReact;internal static int MyVote;static int myVoteRun;static bool myVoteMark;
+        internal static int VoteFor(int run)=>myVoteRun==run&&myVoteMark==IAmJuror?MyVote:0;
+        internal static int MostVote=>IAmJuror?10:5;
         internal static bool CanReact{get{if(!Supported||Run==null)return false;string p=Phase;return p=="singing"||p=="called"||p=="voting"||p=="result";}}
         internal static bool CanVote=>Supported&&Run!=null&&Phase=="voting"&&!IAmSinger;
+        /// A juror's digits are marks: the bag and the cat's treat, on the same keys, wait.
+        internal static bool Judging=>CanVote&&IAmJuror;
         internal static void Keys(bool accepting)
         {
             if(!accepting||!Supported||Run==null||QuestConsole.DeskOpen)return;
@@ -130,12 +147,16 @@ namespace StarlightCabaret
                 if(kind>0){nextReact=Time.unscaledTime+.45f;Send(new JObject{{"op","react"},{"kind",kind}});}
             }
             // A pad has no row of digits: the bumpers take a star off or add one, from three the first time.
-            if(CanVote){int by=Pad.Down(PadKey.BagNext)?1:Pad.Down(PadKey.BagPrev)?-1:0;if(by!=0){int mine=VoteFor(RunN);Vote(mine==0?3:Mathf.Clamp(mine+by,1,5));}}
+            if(CanVote){int by=Pad.Down(PadKey.BagNext)?1:Pad.Down(PadKey.BagPrev)?-1:0;if(by!=0){int mine=VoteFor(RunN);Vote(mine==0?(MostVote+1)/2:Mathf.Clamp(mine+by,1,MostVote));}}
             if(phase=="voting"&&!IAmSinger)
-                for(int i=1;i<=5;i++)
-                    if(Down(KeyCode.Alpha0+i,UnityEngine.InputSystem.Key.Digit1+i-1)||Down(KeyCode.Keypad0+i,UnityEngine.InputSystem.Key.Numpad1+i-1)){Vote(i);break;}
+                for(int i=1;i<=MostVote;i++)
+                {
+                    bool ten=i==10;
+                    if(Down(ten?KeyCode.Alpha0:KeyCode.Alpha0+i,ten?UnityEngine.InputSystem.Key.Digit0:UnityEngine.InputSystem.Key.Digit1+i-1)||
+                        Down(ten?KeyCode.Keypad0:KeyCode.Keypad0+i,ten?UnityEngine.InputSystem.Key.Numpad0:UnityEngine.InputSystem.Key.Numpad1+i-1)){Vote(i);break;}
+                }
         }
-        internal static void Vote(int stars){int run=RunN;if(run<=0||IAmSinger||Phase!="voting"||stars<1||stars>5)return;MyVote=stars;myVoteRun=run;Send(new JObject{{"op","vote"},{"run",run},{"stars",stars}});}
+        internal static void Vote(int stars){int run=RunN;if(run<=0||IAmSinger||Phase!="voting"||stars<1||stars>MostVote)return;MyVote=stars;myVoteRun=run;myVoteMark=IAmJuror;Send(myVoteMark?new JObject{{"op","judge"},{"run",run},{"mark",stars}}:new JObject{{"op","vote"},{"run",run},{"stars",stars}});}
         internal static string Stars(int x100)=>(x100/100f).ToString("0.0");
     }
 
@@ -159,6 +180,7 @@ namespace StarlightCabaret
         // into the singer's score; the evening's new best.
         Image head,nowGlow,sweep;readonly List<Image> sparks=new List<Image>();readonly List<(int k,float born,Vector2 at,Vector2 vel)> sparkOn=new List<(int,float,Vector2,Vector2)>();
         TextMeshProUGUI popText,countText;Image popBack,countBack;Image voteRing,voteRingBack;TextMeshProUGUI voteRingText;
+        Image[] markBacks;TextMeshProUGUI[] markDigits;const int RevealMost=12;readonly List<TextMeshProUGUI> revealMarks=new List<TextMeshProUGUI>(),revealNames=new List<TextMeshProUGUI>();readonly List<Image> revealBacks=new List<Image>();
         Image resultNotesBar,resultStarsBar,resultNotesBack,resultStarsBack;TextMeshProUGUI resultFly;RectTransform best;TextMeshProUGUI bestText,bestSays;Image bestShine;
         readonly KWipe hudWipe=new KWipe(),bandWipe=new KWipe();
         readonly List<UnityEngine.Object> sounds=new List<UnityEngine.Object>();
@@ -286,6 +308,13 @@ namespace StarlightCabaret
                 voteStars[i]=Box("Key",r,new Vector2(0,-46),new Vector2(30,26),new Color(.62f,.66f,.74f,1));voteCaps[i]=Box("Fill",voteStars[i].transform,Vector2.zero,new Vector2(28,24),new Color(.13f,.14f,.18f,1));
                 voteDigits[i]=Text("Digit",voteStars[i].transform,new Vector2(0,0),new Vector2(28,24),17,new Color(.9f,.92f,.95f));voteDigits[i].fontStyle=FontStyles.Bold;voteDigits[i].overflowMode=TextOverflowModes.Overflow;voteDigits[i].text=(i+1).ToString();
             }
+            markBacks=new Image[10];markDigits=new TextMeshProUGUI[10];
+            for(int i=0;i<10;i++)
+            {
+                markBacks[i]=Box("Mark "+(i+1),vote,new Vector2(-225+i*50,-16),new Vector2(44,54),Color.clear);
+                markDigits[i]=Text("Digit",markBacks[i].transform,Vector2.zero,new Vector2(44,40),28,Color.white);markDigits[i].fontStyle=FontStyles.Bold;markDigits[i].overflowMode=TextOverflowModes.Overflow;markDigits[i].text=(i+1).ToString();
+                markBacks[i].gameObject.SetActive(false);
+            }
             voteTime=Text("Time",vote,new Vector2(0,-79),new Vector2(1000,24),18,new Color(.80f,.83f,.90f));voteTime.overflowMode=TextOverflowModes.Overflow;
             voteBarBack=Box("Countdown",vote,new Vector2(0,-98),new Vector2(360,5),new Color(1,1,1,.12f));voteBar=Box("Left",voteBarBack.transform,new Vector2(-180,0),new Vector2(360,5),new Color(1f,.80f,.38f,.9f),new Vector2(0,.5f));
             ((RectTransform)voteBar.transform).anchorMin=((RectTransform)voteBar.transform).anchorMax=new Vector2(0,.5f);((RectTransform)voteBar.transform).anchoredPosition=Vector2.zero;
@@ -299,6 +328,12 @@ namespace StarlightCabaret
             resultWho=Text("Who",result,new Vector2(0,66),new Vector2(1000,32),27,new Color(1f,.84f,.42f));resultWho.fontStyle=FontStyles.Bold;resultWho.overflowMode=TextOverflowModes.Overflow;
             resultSong=Text("Song",result,new Vector2(0,37),new Vector2(1000,26),19,new Color(.90f,.92f,.96f));resultSong.overflowMode=TextOverflowModes.Overflow;
             resultTotal=Text("Total",result,new Vector2(0,-6),new Vector2(600,62),60,new Color(1f,.90f,.55f));resultTotal.fontStyle=FontStyles.Bold;resultTotal.overflowMode=TextOverflowModes.Overflow;
+            for(int i=0;i<RevealMost;i++)
+            {
+                var b=Box("Jury mark",result,Vector2.zero,new Vector2(60,60),new Color(.42f,.32f,.10f,1));revealBacks.Add(b);
+                var m=Text("Mark",b.transform,Vector2.zero,new Vector2(60,50),40,new Color(1f,.90f,.55f));m.fontStyle=FontStyles.Bold;m.overflowMode=TextOverflowModes.Overflow;revealMarks.Add(m);
+                revealNames.Add(Text("Juror",b.transform,new Vector2(0,-46),new Vector2(90,20),15,new Color(.88f,.90f,.94f)));b.gameObject.SetActive(false);
+            }
             resultNotes=Text("Notes",result,new Vector2(-112,-56),new Vector2(220,30),24,Color.white,TextAlignmentOptions.Center);resultNotes.overflowMode=TextOverflowModes.Overflow;
             resultStars=Text("Stars",result,new Vector2(112,-56),new Vector2(220,30),24,Color.white,TextAlignmentOptions.Center);resultStars.overflowMode=TextOverflowModes.Overflow;
             resultPointsBack=Box("Points",result,new Vector2(0,-94),new Vector2(200,28),new Color(.20f,.50f,.27f,.55f));
@@ -498,11 +533,12 @@ namespace StarlightCabaret
             var run=Karaoke.Run;string name=(string)run?["name"]??"";int mine=Karaoke.VoteFor(Karaoke.RunN);float now=Time.unscaledTime;bool fx=KaraokeFx.On,full=KaraokeFx.Full;
             if(Karaoke.RunN!=voteRun){voteRun=Karaoke.RunN;voteAt=now;lastMine=mine;bounceAt=-10;}
             if(mine!=lastMine){lastMine=mine;if(mine>0)bounceAt=now;}
-            DeskKit.Say(voteText,singer?L.T("Зрители ставят оценку"):L.T("Оцените выступление"));
+            bool juror=Karaoke.Judging;int jurors=Karaoke.Jurors;
+            DeskKit.Say(voteText,singer?jurors>0?L.T("Жюри и зрители ставят оценку"):L.T("Зрители ставят оценку"):juror?L.T("Жюри, ваша оценка"):jurors>0?L.T("Оцените выступление · решает жюри"):L.T("Оцените выступление"));
             DeskKit.Say(voteWho,"<color=#ffd76a>"+name+"</color> — «"+Karaoke.Title(Karaoke.RunSong)+"»");
             for(int i=0;i<5;i++)
             {
-                var holder=voteStars[i].transform.parent;DeskKit.Show(holder,!singer);var raw=holder.GetComponent<RawImage>();
+                var holder=voteStars[i].transform.parent;DeskKit.Show(holder,!singer&&!juror);var raw=holder.GetComponent<RawImage>();
                 bool lit=mine>i;var c=lit?new Color(1f,.82f,.3f):new Color(.40f,.43f,.50f,.85f);if(raw.color!=c)raw.color=c;
                 bool chosen=mine==i+1;DeskKit.Tint(voteStars[i],chosen?new Color(1f,.84f,.42f,1):new Color(.62f,.66f,.74f,1));DeskKit.Tint(voteCaps[i],chosen?new Color(.42f,.32f,.10f,1):new Color(.13f,.14f,.18f,1));
                 // (2.41) The stars come in one by one; the chosen one bounces, the lit ones before it ripple.
@@ -510,9 +546,15 @@ namespace StarlightCabaret
                 if(chosen)s*=KaraokeFx.Pop(now-bounceAt,.42f,.5f);else if(lit)s*=KaraokeFx.Pop(now-bounceAt-.05f*(mine-1-i),.3f,.18f);
                 Scale(holder,Mathf.Max(.01f,s));
             }
+            for(int i=0;i<10;i++)
+            {
+                DeskKit.Show(markBacks[i],juror);if(!juror)continue;bool chosen=mine==i+1;
+                DeskKit.Tint(markBacks[i],chosen?new Color(1f,.80f,.38f,1):new Color(.17f,.18f,.24f,1));DeskKit.Tint(markDigits[i],chosen?new Color(.16f,.09f,.02f,1):new Color(.92f,.94f,.97f,1));
+                Scale(markBacks[i],Mathf.Max(.01f,(full?KaraokeFx.OutBack((now-voteAt-.05f*i)/.3f):1)*(chosen?KaraokeFx.Pop(now-bounceAt,.42f,.3f):1)));
+            }
             ulong until=(ulong?)run?["vote_until"]??0;double left=until>0?(until-NativeProps.TickNow())/(double)NativeCabaretClient.TickHz:0;
             int votes=(int?)run?["votes"]??0;
-            DeskKit.Say(voteTime,(singer?"":mine>0?L.T("ваша оценка: ")+mine+"★ · ":Pad.On?Pad.Word("dpad/down")+" + "+Pad.Word("leftShoulder")+"/"+Pad.Word("rightShoulder")+" · ":L.T("клавиши 1–5 · "))+L.T("голосов: ")+votes+(left>0?" · "+Mathf.CeilToInt((float)left)+L.T(" с"):""));
+            DeskKit.Say(voteTime,(singer?"":mine>0?L.T("ваша оценка: ")+mine+(juror?" · ":"★ · "):Pad.On?Pad.Word("dpad/down")+" + "+Pad.Word("leftShoulder")+"/"+Pad.Word("rightShoulder")+" · ":juror?L.T("клавиши 1–9, 0 — это 10 · "):L.T("клавиши 1–5 · "))+(jurors>0?L.T("жюри: ")+Karaoke.Marked+L.T(" из ")+jurors+" · ":"")+L.T("голосов: ")+votes+(left>0?" · "+Mathf.CeilToInt((float)left)+L.T(" с"):""));
             float part=Mathf.Clamp01((float)left/20f);var bar=(RectTransform)voteBar.transform;bar.sizeDelta=new Vector2(360*part,5);
             // The countdown ring (the listeners' card; the singer's compact one keeps the bar).
             bool ring=fx&&!singer;DeskKit.Show(voteRingBack,ring);DeskKit.Show(voteBarBack,!ring);
@@ -529,7 +571,7 @@ namespace StarlightCabaret
                 float top=h/2;((RectTransform)voteText.transform).anchoredPosition=new Vector2(0,top-27);((RectTransform)voteWho.transform).anchoredPosition=new Vector2(0,top-60);
                 ((RectTransform)voteTime.transform).anchoredPosition=new Vector2(0,-top+26);((RectTransform)voteBarBack.transform).anchoredPosition=new Vector2(0,-top+7);
             }
-            Widen(vote,singer?520:560,voteText,voteWho,voteTime);
+            Widen(vote,singer?520:juror?680:560,voteText,voteWho,voteTime);
             // The card itself comes up from a little smaller.
             Scale(vote,full?Mathf.Lerp(.92f,1f,KaraokeFx.OutBack((now-voteAt)/.3f)):1);
         }
@@ -537,22 +579,26 @@ namespace StarlightCabaret
         {
             var r=Karaoke.Run?["result"];if(r==null){foreach(var t in new[]{resultWho,resultSong,resultTotal,resultNotes,resultStars,resultPoints})DeskKit.Say(t,"");return;}
             float now=Time.unscaledTime;bool fx=KaraokeFx.On,full=KaraokeFx.Full;if(Karaoke.RunN!=resultRun){resultRun=Karaoke.RunN;resultAt=now;}float age=fx?now-resultAt:99;
+            var marks=Karaoke.Marks;int? jury=Karaoke.Mark(r);bool revealing=Karaoke.Revealing;if(marks!=null&&fx)age=(float)(Karaoke.ResultAge-KReveal.Length(marks.Count));
+            RevealCard(marks,revealing);
             int votes=(int?)r["votes"]??0;var pitch=r["pitch"];bool notes=pitch!=null&&pitch.Type==JTokenType.Integer;int total=(int?)r["total"]??0,points=(int?)r["points"]??0;
-            DeskKit.Say(resultCaption,L.T("ИТОГ ВЫСТУПЛЕНИЯ"));
-            DeskKit.Say(resultWho,(string)r["name"]);DeskKit.Say(resultSong,"«"+(string)r["title"]+"»");
+            DeskKit.Say(resultCaption,revealing?L.T("ОЦЕНКИ ЖЮРИ"):L.T("ИТОГ ВЫСТУПЛЕНИЯ"));
+            DeskKit.Say(resultWho,(string)r["name"]);DeskKit.Say(resultSong,"«"+(string)r["title"]+"»"+(jury!=null&&votes>0&&!revealing?L.T(" · зрители ")+Karaoke.Stars((int?)r["stars"]??0)+"★ ("+votes+")":""));
+            foreach(var part in new Component[]{resultTotal,resultNotes,resultStars})DeskKit.Show(part,!revealing);
+            if(revealing){foreach(var part in new Component[]{resultNotesBack,resultStarsBack,resultFly,resultPointsBack})DeskKit.Show(part,false);Widen(result,620,resultWho,resultSong);Scale(result,full?Mathf.Lerp(.92f,1f,KaraokeFx.OutBack((now-resultAt)/.3f)):1);return;}
             // (2.41) The total counts up; then the points fly down into the singer's score.
             float up=KaraokeFx.OutCubic((age-.15f)/1.3f);
             DeskKit.Say(resultTotal,((int)Math.Round(total*up)).ToString("N0").Replace(',',' '));Scale(resultTotal,KaraokeFx.Pop(age-1.45f,.3f,.14f));
             const string dim="<color=#a9b1c0><size=78%>";
             DeskKit.Say(resultNotes,dim+L.T("ноты")+"</size></color>  "+(notes?((int)pitch).ToString("N0").Replace(',',' '):"—"));
-            DeskKit.Say(resultStars,dim+L.T("зрители")+"</size></color>  "+(votes>0?Karaoke.Stars((int?)r["stars"]??0)+"★ ("+votes+")":"—"));
+            DeskKit.Say(resultStars,dim+(jury!=null?L.T("жюри"):L.T("зрители"))+"</size></color>  "+(jury!=null?Karaoke.Stars(jury.Value)+" ("+marks?.Count+")":votes>0?Karaoke.Stars((int?)r["stars"]??0)+"★ ("+votes+")":"—"));
             // The notes against the audience, each as a bar of its own most.
             DeskKit.Show(resultNotesBack,fx);DeskKit.Show(resultStarsBack,fx);
             if(fx)
             {
                 float grow1=KaraokeFx.OutCubic((age-.35f)/.8f),grow2=KaraokeFx.OutCubic((age-.55f)/.8f);
                 ((RectTransform)resultNotesBar.transform).sizeDelta=new Vector2(180*Mathf.Clamp01(notes?(int)pitch/10000f:0)*grow1,5);
-                ((RectTransform)resultStarsBar.transform).sizeDelta=new Vector2(180*Mathf.Clamp01(votes>0?((int?)r["stars"]??0)/500f:0)*grow2,5);
+                ((RectTransform)resultStarsBar.transform).sizeDelta=new Vector2(180*Mathf.Clamp01(jury!=null?jury.Value/1000f:votes>0?((int?)r["stars"]??0)/500f:0)*grow2,5);
             }
             // The singer's score in the evening (the world has already added these points): «+N очков · всего M», M counting up as the points land.
             int all=(int?)NativeCabaretClient.World?["quest"]?["scores"]?.FirstOrDefault(l=>(int?)l["actor"]==(int?)r["actor"])?["points"]??-1;
@@ -564,7 +610,19 @@ namespace StarlightCabaret
             DeskKit.Say(resultPoints,"+"+points+L.T(" очков")+tail);Scale(resultPointsBack,KaraokeFx.Pop(age-1.9f,.32f,.3f));
             var pb=(RectTransform)resultPointsBack.transform;float pw=Mathf.Ceil(resultPoints.GetPreferredValues(resultPoints.text).x)+28;if(Mathf.Abs(pb.sizeDelta.x-pw)>.5f)pb.sizeDelta=new Vector2(pw,28);
             Widen(result,620,resultWho,resultSong);
-            Scale(result,full?Mathf.Lerp(.92f,1f,KaraokeFx.OutBack(age/.3f)):1);
+            Scale(result,full&&marks==null?Mathf.Lerp(.92f,1f,KaraokeFx.OutBack(age/.3f)):1);
+        }
+        void RevealCard(JArray marks,bool on)
+        {
+            int count=marks?.Count??0,n=Math.Min(count,RevealMost);double age=Karaoke.ResultAge;int shown=on?KReveal.Shown(count,age):0;float pitch=n>0?Mathf.Min(96,580f/n):0,size=Mathf.Min(60,pitch*.86f);
+            for(int i=0;i<RevealMost;i++)
+            {
+                bool seen=i<n&&i<shown;DeskKit.Show(revealBacks[i],seen);if(!seen)continue;
+                var box=(RectTransform)revealBacks[i].transform;box.anchoredPosition=new Vector2((i-(n-1)/2f)*pitch,-18);box.sizeDelta=new Vector2(size,60);
+                DeskKit.Say(revealMarks[i],((int?)marks[i]["mark"]??0).ToString());revealMarks[i].fontSize=Mathf.Min(40,size*.7f);
+                revealNames[i].rectTransform.sizeDelta=new Vector2(pitch-6,20);DeskKit.Say(revealNames[i],StageRoles.Clean((string)marks[i]["name"]));
+                Scale(box,KaraokeFx.Pop((float)(age-KReveal.At(count,i)),.35f,.35f));
+            }
         }
         /// The evening's new best: a gold plate over the result for everybody, a shine passing over it, gone after 8 s.
         void Best(string phase,bool covered)
@@ -646,12 +704,13 @@ namespace StarlightCabaret
             if(!stageRoles&&Time.unscaledTime>=stageLook){stageLook=Time.unscaledTime+2;stageRoles=FindObjectOfType<StageRoles>();}
             var stage=stageRoles?stageRoles.transform:null;float now=Time.unscaledTime;
             // (2.41) After a song, the strip shows its result for a few seconds (and the evening's new best).
-            var result=Karaoke.Run?["result"] as JObject;bool resultMode=KaraokeFx.On&&Karaoke.Phase=="result"&&result!=null&&now-KaraokeFx.PhaseAt<8&&stage;
+            var result=Karaoke.Run?["result"] as JObject;var marks=Karaoke.Marks;bool revealing=Karaoke.Revealing;float reveal=marks!=null?(float)KReveal.Length(marks.Count):0;
+            bool resultMode=(KaraokeFx.On||revealing)&&Karaoke.Phase=="result"&&result!=null&&now-KaraokeFx.PhaseAt<8+reveal&&stage;
             bool on=notes!=null&&!double.IsNaN(t)&&stage||resultMode;
             if(!on){if(band&&band.activeSelf)band.SetActive(false);bandLineRef=null;return;}
             if(!band)
             {
-                band=new GameObject("Karaoke lyrics");band.transform.SetParent(stage,false);band.transform.localPosition=new Vector3(0,2.95f,7.15f);
+                bandMarks.Clear();band=new GameObject("Karaoke lyrics");band.transform.SetParent(stage,false);band.transform.localPosition=new Vector3(0,2.95f,7.15f);
                 var panel=GameObject.CreatePrimitive(PrimitiveType.Quad);panel.name="Band";Destroy(panel.GetComponent<Collider>());panel.transform.SetParent(band.transform,false);panel.transform.localScale=new Vector3(6.6f,1.2f,1);
                 var r=panel.GetComponent<Renderer>();r.sharedMaterial=new Material(Shader.Find("Sprites/Default")){color=new Color(.02f,.03f,.07f,.9f),renderQueue=3000};r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 // The screen's picture is a transparent material too (queue 3000), and transparent things are drawn far to
@@ -675,6 +734,7 @@ namespace StarlightCabaret
                 bandName=Line("Name",new Vector3(-1.70f,-.84f,-.02f),new Vector2(2.0f,.4f),3.4f,new Color(1f,.86f,.48f));bandName.alignment=TextAlignmentOptions.Left;bandName.fontStyle=FontStyles.Bold;
             }
             if(!band.activeSelf)band.SetActive(true);
+            RevealBand(marks,resultMode&&revealing);
             bool fx=KaraokeFx.On,full=KaraokeFx.Full;var run=Karaoke.Run;
             DeskKit.Show(bandPlate,fx);DeskKit.Show(bandMic,fx);DeskKit.Show(bandName,fx);
             if(fx){string who=(string)run?["name"]??"";if(bandName.text!=who)bandName.text=who;}
@@ -684,8 +744,10 @@ namespace StarlightCabaret
                 // The screen is drawn up after the song: the strip steps forward off its plane (else the drop behind it hides it).
                 bandResult=true;bandLineRef=null;bandWipe.Reset();band.transform.localPosition=new Vector3(0,2.95f,6.75f);string Num(int v)=>v.ToString("N0").Replace(',',' ');
                 bool record=KaraokeFx.BestRun==Karaoke.RunN;int votes=(int?)result["votes"]??0;
+                if(revealing){bandLine.text=bandNext.text=bandMeter.text="";var quiet=bandGlow.color;quiet.a=glowShown=0;bandGlow.color=quiet;return;}
+                int? jury=Karaoke.Mark(result);
                 string line="<color=#ffd76a>"+(string)result["name"]+"</color>  "+Num((int?)result["total"]??0);
-                string under=record?"<color=#ffd76a>★ "+L.T("НОВЫЙ РЕКОРД ВЕЧЕРА")+" ★</color>":"«"+(string)result["title"]+"»"+(votes>0?"  ·  "+Karaoke.Stars((int?)result["stars"]??0)+"★":"");
+                string under=record?"<color=#ffd76a>★ "+L.T("НОВЫЙ РЕКОРД ВЕЧЕРА")+" ★</color>":"«"+(string)result["title"]+"»"+(jury!=null?L.T(" · жюри ")+Karaoke.Stars(jury.Value):votes>0?"  ·  "+Karaoke.Stars((int?)result["stars"]??0)+"★":"");
                 if(bandLine.text!=line){bandLine.fontSize=6;bandLine.text=line;float w=bandLine.GetPreferredValues(line).x;if(w>5.6f)bandLine.fontSize=6*5.6f/w;}
                 if(bandNext.text!=under)bandNext.text=under;if(bandMeter.text!="")bandMeter.text="";
                 float target=record&&full?.35f+.25f*Mathf.Sin(now*5):record?.4f:0;glowShown=Mathf.Lerp(glowShown,target,1-Mathf.Exp(-Time.unscaledDeltaTime/.15f));var gc=bandGlow.color;gc.a=glowShown;bandGlow.color=gc;
@@ -712,6 +774,29 @@ namespace StarlightCabaret
             float want=fx&&note!=null&&note.Golden?(full?.30f+.22f*Mathf.Sin(now*9):.35f):0;glowShown=Mathf.Lerp(glowShown,want,1-Mathf.Exp(-Time.unscaledDeltaTime/.12f));
             var c=bandGlow.color;if(Mathf.Abs(c.a-glowShown)>.003f){c.a=glowShown;bandGlow.color=c;}
             if(fx&&bandMic){float q=(float)(beat/4.0);float ph=q-Mathf.Floor(q);float bob=full?Mathf.Sin(ph*Mathf.PI*2):0;bandMic.localRotation=Quaternion.Euler(0,0,bob*9);bandMic.localScale=new Vector3(.40f,.40f,1)*(1+(full?.10f*Mathf.Exp(-ph*6):0));}
+        }
+        readonly List<(Transform back,TextMeshPro mark,TextMeshPro name)> bandMarks=new List<(Transform,TextMeshPro,TextMeshPro)>();
+        void RevealBand(JArray marks,bool on)
+        {
+            int count=on?marks.Count:0,n=Math.Min(count,RevealMost);double age=on?Karaoke.ResultAge:0;int shown=on?KReveal.Shown(count,age):0;float pitch=n>0?Mathf.Min(1.1f,6.2f/n):0,width=pitch*.84f;
+            while(bandMarks.Count<n)
+            {
+                var root=new GameObject("Jury mark").transform;root.SetParent(band.transform,false);
+                var q=GameObject.CreatePrimitive(PrimitiveType.Quad);q.name="Plate";Destroy(q.GetComponent<Collider>());q.transform.SetParent(root,false);
+                var r=q.GetComponent<Renderer>();r.sharedMaterial=new Material(Shader.Find("Sprites/Default")){color=new Color(.42f,.32f,.10f,1),renderQueue=3000};r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;r.sortingOrder=11;
+                TextMeshPro Word(string name,float y,Color colour){var go=new GameObject(name);go.transform.SetParent(root,false);go.transform.localPosition=new Vector3(0,y,-.02f);var t=go.AddComponent<TextMeshPro>();if(font)t.font=font;t.color=colour;t.alignment=TextAlignmentOptions.Center;t.textWrappingMode=TextWrappingModes.NoWrap;t.overflowMode=TextOverflowModes.Overflow;t.enableAutoSizing=true;t.fontSizeMin=.5f;t.sortingOrder=12;return t;}
+                var mark=Word("Mark",0,new Color(1f,.90f,.55f));mark.fontStyle=FontStyles.Bold;mark.fontSizeMax=6;
+                var name2=Word("Juror",-.5f,new Color(.88f,.90f,.94f));name2.fontSizeMax=1.8f;
+                bandMarks.Add((q.transform,mark,name2));
+            }
+            for(int i=0;i<bandMarks.Count;i++)
+            {
+                var (back,mark,name)=bandMarks[i];var root=back.parent;bool seen=i<n&&i<shown;DeskKit.Show(root,seen);if(!seen)continue;
+                root.localPosition=new Vector3((i-(n-1)/2f)*pitch,.14f,-.01f);back.localScale=new Vector3(width,.74f,1);
+                mark.rectTransform.sizeDelta=new Vector2(width*.9f,.66f);name.rectTransform.sizeDelta=new Vector2(pitch*.94f,.2f);
+                string m=((int?)marks[i]["mark"]??0).ToString(),who=PlayerList.Short(StageRoles.Clean((string)marks[i]["name"]),14);if(mark.text!=m)mark.text=m;if(name.text!=who)name.text=who;
+                Scale(root,KaraokeFx.Pop((float)(age-KReveal.At(count,i)),.35f,.35f));
+            }
         }
         void OnDisable(){KaraokeSounds.Stop();}
         void OnDestroy()

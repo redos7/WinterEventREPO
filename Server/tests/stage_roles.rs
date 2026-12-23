@@ -162,3 +162,15 @@ fn fireworks_duration_is_bounded_and_locked_for_the_entire_show() {
     assert!(set(&mut r,3,"flight",true).is_err());
     for _ in 0..2{set(&mut r,3,"primary",false).unwrap();}assert_eq!(role(&r,2)["at_desk"],false);
 }
+
+#[test]
+fn jury_has_no_stage_powers() {
+    let mut r = room();
+    r.set_role(1, StageRole::Jury).unwrap();
+    assert_eq!(r.snapshot()["players"][0]["role"]["kind"], "jury");
+    assert_eq!(r.action(1, Action::RolePrimary).unwrap_err(), "role_required");
+    assert_eq!(r.action(1, Action::RoleFlight).unwrap_err(), "operator_required");
+    assert_eq!(r.action(1, Action::RoleBroadcast).unwrap_err(), "operator_required");
+    let role: StageRole = serde_json::from_str("\"jury\"").unwrap();
+    assert_eq!(role, StageRole::Jury, "the admin panel's word for it");
+}
