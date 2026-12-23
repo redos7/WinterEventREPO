@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.34.53
+
+- The market cat moves more smoothly. Its tail unrolls gently when it gets up and curves up from its back without a kink, and it tucks its paws in before it curls up to nap.
+- Karaoke can have a jury now. The admin panel makes a player a juror, who marks each song from 1 to 10, and the jury's average replaces the audience's stars in the total. The marks stay secret until the vote closes.
+- Update both the mod and the Event Server. The jury needs the new server.
+- Кот на рынке двигается плавнее. Когда он встаёт, хвост мягко разворачивается и поднимается от спины без излома, а перед сном кот сначала подбирает лапы.
+- В караоке теперь может быть жюри. В панели администратора игрока можно назначить в жюри: он ставит каждой песне оценку от 1 до 10, и средняя оценка жюри заменяет в итоге звёзды зрителей. До конца голосования оценки скрыты.
+- Обновить нужно и мод, и сервер. Для жюри нужен новый сервер.
+
 ## 2.34.52
 
 - Small improvements to the estate.
