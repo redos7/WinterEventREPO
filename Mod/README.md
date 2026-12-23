@@ -2,6 +2,16 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.55
+
+- Пять новых костюмов для всех, в третьем ряду вкладки «Гостьи»: пингвин-почтальон Penny, лисица северного сияния Runa, новогодний мандарин Clementine, стеклянный ёлочный шар Bijou и матрёшка Dasha.
+- Обновить нужно и мод, и сервер. Для новых костюмов нужен новый сервер.
+
+### English
+
+- Five new costumes for everyone, in the third row of the Lady guests tab: Penny the penguin letter carrier, Runa the northern lights fox, Clementine the New Year mandarin, Bijou the glass tree bauble and Dasha the nesting doll.
+- Update both the mod and the Event Server. The new costumes need the new server.
+
 ## 2.34.54
 
 - Небольшие улучшения поместья.
@@ -965,7 +975,7 @@ shown as typed; players on 2.28.x cannot enter a password room.
 
 Полный эффект — с миром сервера 2.28.0. Игроки 2.24.0 и 2.27.0 тоже могут играть в нём, но новые места видят коробками. 2.28.0 играет и в мире 2.24.0, без новинок мира.
 
-## New Year guests
+## New Year guests in 2.34.55
 
 Open **Esc → Костюмы → Гостьи** and look in the third row. Penny carries Santa’s letters in a swinging mailbag and flaps her flippers. Runa’s fox tail glows with the northern lights. Clementine wears a mandarin-peel skirt and a string bag of fruit. Bijou’s gown is a glass bauble that sways like one on a branch. Dasha is a nesting doll with two smaller dolls stacked on her head.
 
