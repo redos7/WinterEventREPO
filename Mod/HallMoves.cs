@@ -10,7 +10,7 @@ namespace StarlightCabaret
     //  - the garlands run: their pattern takes a step on each beat and changes every eight bars (GarlandAt);
     //  - a break is calm (no beats, a slow drift), a build-up draws the spots in and brightens, the beat before the drop is dark
     //    and the drop opens everything (Burst; the rig's blinders swell with it).
-    // calm: the same, soft (a third of the depth, slower rise, no dark); lively: all of it; off: the hall at rest (the 2.29 look).
+    // calm: the same, soft (half the depth or so, slower rise, no dark); lively: all of it; off: the hall at rest (the 2.29 look).
     //
     // Light that repeats is a danger to some people. Beats of light, all groups taken together, are at least MinBeatSeconds
     // apart (under three a second; two beats of four above PulseMaxBpm), nothing goes to black and back on a beat, and no
@@ -23,7 +23,7 @@ namespace StarlightCabaret
         /// Two beats of light are never closer than this, whatever the tempo and whichever groups they are of.
         internal const float MinBeatSeconds = .34f, PulseMaxBpm = 150f;
         static readonly float[] StepAngle = { .85f, 1.35f, 0 }, SpotSpeed = { 4f, 7f, 4f };
-        static readonly float[] Floor = { .74f, .34f, 1 }, Rise = { .085f, .045f, .1f };
+        static readonly float[] Floor = { .62f, .34f, 1 }, Rise = { .085f, .045f, .1f };
 
         float drift, offset, offsetFrom, offsetTo, activity, hueT = 1, hueLen = .5f, sinceBeat = 100, burst;
         long lastBeat = long.MinValue, lastBar = long.MinValue; int epoch = -1, drops = -1; double dropBar;
@@ -58,7 +58,7 @@ namespace StarlightCabaret
             if (dt <= 0) return;
             if (dt > .25f) dt = .25f;
             mode = mode < 0 || mode > Off ? Calm : mode;
-            float rise = Rise[mode]; depth = mode == Lively ? 1 : .5f;
+            float rise = Rise[mode]; depth = mode == Lively ? 1 : .65f;
             var now = music != null && mode != Off ? music.Read(at) : default;
             // A light that takes `rise` to come up starts that much before the beat (and half a frame more, till it is on the
             // screen), so that it is up on it.
@@ -96,7 +96,7 @@ namespace StarlightCabaret
             Intensity = RestIntensity * room * (floor + (lift - Floor[mode]) * Kick);
             RingIntensity = room * (floor + ((mode == Lively ? 1.55f : 1.25f) - Floor[mode]) * Back);
             Glow = Math.Min(GlowMax, a * (.12f * energy + (mode == Lively ? .34f : .18f) * Kick) + .2f * Burst) * (1 - Dark);
-            Spill = (1 + a * ((mode == Lively ? -.35f : -.1f) + (mode == Lively ? 2.1f : .8f) * Kick) + .8f * Burst) * (1 - .8f * Dark); Wash = ((mode == Lively ? 1 : .4f) * Kick * (now.Music ? 1 : 0) + .7f * Burst) * (1 - Dark);
+            Spill = (1 + a * ((mode == Lively ? -.35f : -.2f) + (mode == Lively ? 2.1f : 1.4f) * Kick) + .8f * Burst) * (1 - .8f * Dark); Wash = ((mode == Lively ? 1 : .55f) * Kick * (now.Music ? 1 : 0) + .7f * Burst) * (1 - Dark);
             float sweep = drift + offset, limit = SpotSpeed[mode] * dt;
             for (int i = 0; i < Movers; i++)
             {

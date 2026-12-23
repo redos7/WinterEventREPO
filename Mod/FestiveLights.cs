@@ -529,11 +529,11 @@ namespace StarlightCabaret
             // The glass stands a little in front of the map's own small shape. Far off it is held at a pixel or two of the game's
             // picture and the halo at a few: the string stays a string of colours across the whole estate.
             at += (eye - at) * Mathf.Min(.4f, .13f / Mathf.Max(.2f, far));
-            float body = Mathf.Max(own, far * .0060f); int shade = hue * Shades + (int)(light * (Shades - 1) + .5f); Vector3 a = right * body, b = up * body;
+            float body = Mathf.Max(own, far * .0072f); int shade = hue * Shades + (int)(light * (Shades - 1) + .5f); Vector3 a = right * body, b = up * body;
             Quad(at, a, b, glassShade[shade], .5f);
             if (light < .04f) return;
             if (far < 45) Quad(at, a, b, fireShade[shade], .75f);
-            float wide = Mathf.Max(own * 3.3f, far * .0175f) * (.78f + .22f * light); Halo(at - b * .24f, right * wide, up * wide, haloShade[shade]);
+            float wide = Mathf.Max(own * 3.3f, far * .0210f) * (.78f + .22f * light); Halo(at - b * .24f, right * wide, up * wide, haloShade[shade]);
         }
         static void Send(Mesh m, Vector3[] at, Color32[] paint, Vector2[] uv, int count, ref int sent)
         {
@@ -637,7 +637,7 @@ namespace StarlightCabaret
                 Vector3 a = across * size, b = along * size * length; var tint = lamp.Tint; tint.a = Mathf.Clamp01(light);
                 Quad(at, a, b, tint, lamp.Kind == Kind.Tree ? .25f : 0);
                 // The fir's lamps: the same light around them, smaller, so that the needles near it take the colour.
-                if (lamp.Kind == Kind.Tree) { tint.a *= .42f; Halo(at, a * 2.1f, b * 2.1f, tint); }
+                if (lamp.Kind == Kind.Tree) { tint.a *= .13f; Halo(at, a * 1.7f, b * 1.7f, tint); }
             }
             Send(mesh, vertices, colours, uvs, quads, ref quadsSent); Send(haloMesh, haloAt, haloColours, null, halos, ref halosSent);
             for (int k = 0; k < pools.Length; k++)
