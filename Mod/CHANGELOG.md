@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.61
+
+- Nicknames: a name now always stays right above its own guest's costume. When people stood close together the names used to be stacked, some a whole row or several rows higher than others. Where two names cross, the nearer guest's is drawn on top and the farther one fades a little.
+- Никнеймы: имя теперь всегда висит прямо над костюмом своего гостя. Раньше, когда люди стояли рядом, имена складывались в столбик, и одни оказывались на ряд или несколько рядов выше других. Там, где имена пересекаются, ближнее рисуется поверх, а дальнее немного бледнеет.
+
 ## 2.34.60
 
 - Small improvements to the estate.
