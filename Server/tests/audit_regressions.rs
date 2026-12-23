@@ -207,7 +207,7 @@ fn engine_with_player() -> Engine {
         (3, json!({"op":"join","room":"r","actor":1,"name":"a"})),
     ] {
         let line = serde_json::to_vec(&json!({"v":1,"id":id,"command":command})).unwrap();
-        assert_eq!(decode(e.reply(&line, 65536))["ok"], true);
+        assert_eq!(decode(e.reply(&line, 524288))["ok"], true);
     }
     e
 }
@@ -228,12 +228,12 @@ fn undecodable_player_payload_is_rejected_under_its_own_id() {
     for (n, command) in bad.into_iter().enumerate() {
         let id = 100 + n as u64;
         let line = serde_json::to_vec(&json!({"v":1,"id":id,"command":command})).unwrap();
-        let reply = decode(e.reply(&line, 65536));
+        let reply = decode(e.reply(&line, 524288));
         assert_eq!(reply, json!({"v":1,"id":id,"ok":false,"error":"invalid_request"}));
     }
     // The world is untouched and still answers.
     let line = br#"{"v":1,"id":200,"command":{"op":"snapshot","room":"r"}}"#;
-    let reply = decode(e.reply(line, 65536));
+    let reply = decode(e.reply(line, 524288));
     assert_eq!(reply["id"], 200);
     assert_eq!(reply["data"]["players"].as_array().unwrap().len(), 1);
     assert_eq!(reply["data"]["players"][0]["ack"], 0);
@@ -243,11 +243,11 @@ fn undecodable_player_payload_is_rejected_under_its_own_id() {
 fn only_an_unreadable_envelope_falls_back_to_id_zero() {
     let mut e = Engine::new(map());
     for line in [&b"not json\n"[..], b"{\"v\":1,\"command\":{\"op\":\"ping\"}}\n", b"[]\n", b"\n"] {
-        let reply = decode(e.reply(line, 65536));
+        let reply = decode(e.reply(line, 524288));
         assert_eq!(reply, json!({"v":1,"id":0,"ok":false,"error":"invalid_request"}));
     }
     // Trailing newline, as framed on the socket, is a normal request.
-    let reply = decode(e.reply(b"{\"v\":1,\"id\":9,\"command\":{\"op\":\"ping\"}}\n", 65536));
+    let reply = decode(e.reply(b"{\"v\":1,\"id\":9,\"command\":{\"op\":\"ping\"}}\n", 524288));
     assert_eq!(reply["id"], 9);
     assert_eq!(reply["ok"], true);
 }
@@ -256,7 +256,7 @@ fn only_an_unreadable_envelope_falls_back_to_id_zero() {
 fn oversized_reply_is_an_error_for_that_request_only() {
     let mut e = engine_with_player();
     let line = br#"{"v":1,"id":7,"command":{"op":"status"}}"#;
-    let full = e.reply(line, 65536);
+    let full = e.reply(line, 524288);
     assert_eq!(decode(full.clone())["ok"], true);
     let reply = decode(e.reply(line, full.len() - 1));
     assert_eq!(reply, json!({"v":1,"id":7,"ok":false,"error":"response_too_large"}));

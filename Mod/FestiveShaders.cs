@@ -24,6 +24,7 @@ namespace StarlightCabaret
             LoadBundle("CabaretShaders.festive");
             LoadBundle("CabaretShaders.librarySky");
             LoadBundle("CabaretShaders.finery");
+            LoadBundle("CabaretShaders.winterGlass");
         }
         static void LoadBundle(string resource)
         {

@@ -9080,6 +9080,18 @@
    "ru": "Луна",
    "en": "Moon"
   },
+  "glass.turnkey": {
+   "ru": "   Повернуть ключ",
+   "en": "   Turn the key"
+  },
+  "glass.sprung": {
+   "ru": "Пружина натянута. Теперь ключ снаружи.",
+   "en": "The spring is wound. Now the key outside."
+  },
+  "glass.sit": {
+   "ru": "   Войти в вагон",
+   "en": "   Step aboard"
+  },
   "starthreads.leavelight": {
    "ru": "   Оставить огонёк",
    "en": "   Leave a light"

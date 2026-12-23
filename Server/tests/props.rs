@@ -423,7 +423,7 @@ fn wire_actions_decode_and_authoring_is_validated() {
     let mut e = Engine::new(map);
     let mut call = |command: Value| -> Value {
         let line = serde_json::to_vec(&json!({"v":1,"id":7,"command":command})).unwrap();
-        serde_json::from_slice(&e.reply(&line, 65536)).unwrap()
+        serde_json::from_slice(&e.reply(&line, 524288)).unwrap()
     };
     assert_eq!(call(json!({"op":"create","room":"r"}))["ok"], true);
     let opened = call(json!({"op":"open","room":"r","open":true}));

@@ -33,7 +33,9 @@ namespace StarlightCabaret
         internal static bool Viewing => Instance && Instance.viewing;
         internal static bool StockMovement => Instance && Instance.prediction.Stock2;
         internal static bool Grounded => !StockMovement || Instance.prediction.Grounded;
-        internal static bool InLibrary => Active && (Instance.predictionSupported && Instance.prediction.Ready
+        /// The library, and not the other place that has its flag (WinterGlass.cs).
+        internal static bool InLibrary => InDoorway && !(PlayerController.instance && PlayerController.instance.rb && Places.BehindGlass(PlayerController.instance.rb.position));
+        internal static bool InDoorway => Active && (Instance.predictionSupported && Instance.prediction.Ready
             ? Instance.prediction.InLibrary : (bool?)Instance.PlayerFor(Client.LocalPlayer.ActorNumber)?["doorway"] == true);
         internal static bool LibraryAvailable => !Active ||
             Instance.PlayerFor(Client.LocalPlayer.ActorNumber)?["doorway"]?.Type == JTokenType.Boolean;
@@ -741,6 +743,7 @@ namespace StarlightCabaret
         // (2.35) A light of one's own on the tree below (StarThreads.cs), in the message the adapter relays for every toy of the estate.
         internal static void TakeHourGear(){if(Active)Instance.SendProperty("StarlightCabaret.hour.gear",0,1);}
         internal static void AskProperty(string key,int value){if(Active)Instance.SendProperty(key,0,value);}
+        internal static void SendGlass(string what,int value=1){if(Active)Instance.SendProperty("StarlightCabaret.glass."+what,0,value);}
         internal static void TouchTree(){if(Active)Instance.SendProperty("StarlightCabaret.moon.touch",0,1);}
         void ApplyProperties(JObject set,JObject changed=null)
         {

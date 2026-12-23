@@ -102,6 +102,15 @@ namespace StarlightCabaret
                 var pa=entry.Key.GetComponent<StagePA>();if(!pa){pa=entry.Key.gameObject.AddComponent<StagePA>();pa.Bind(actor,source);}
                 var guest=view?view.GetComponent<NativeGuestView>():null;
                 if(view)entry.Key.transform.position=guest&&guest.VisualScale<1?guest.Head:view.position+Vector3.up*1.2f;
+                // (2.35) The glass between us: the voice comes from where the guest is seen, through a filter.
+                Vector3 heardAt=default;bool giant=false,through=view&&Places.VoiceThrough(entry.Key.transform.position,out heardAt,out giant);
+                if(through)entry.Key.transform.position=heardAt;
+                var muffle=entry.Key.GetComponent<AudioLowPassFilter>();
+                if(through&&!muffle)muffle=entry.Key.gameObject.AddComponent<AudioLowPassFilter>();
+                if(muffle){muffle.enabled=through&&giant;muffle.cutoffFrequency=780;}
+                var thin=entry.Key.GetComponent<AudioHighPassFilter>();
+                if(through&&!giant&&!thin)thin=entry.Key.gameObject.AddComponent<AudioHighPassFilter>();
+                if(thin){thin.enabled=through&&!giant;thin.cutoffFrequency=1300;}
                 pa.Trim=LocalGain(actor)*HostGain(actor)*HostHall.VoiceGain(actor);pa.Frame(actor);
                 // The server sends a voice only to its zone. Somebody who becomes audible again after a silence (walked into
                 // my room, or their room went on the stage screen) would otherwise be mute for up to 2.5 s: see Resync.

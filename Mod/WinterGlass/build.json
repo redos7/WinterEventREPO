@@ -1,0 +1,9 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "Windows/D3D11",
+  "bundle": "8b373d82b0f413cdae83193edf80212489ce29900c9074606b7ae008809e5164",
+  "sources": {
+    "Assets/Editor/BuildGlass.cs": "393cbc4aee90bdc2dc26631d2fe4bd773078755fb573cc7064576b5e44989389",
+    "Assets/Pane.shader": "4da95efc54531c8933ddacb3e3f7f66140f91a5ad3240b89ee6d8a6b68cf26b3"
+  }
+}

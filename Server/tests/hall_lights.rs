@@ -176,7 +176,7 @@ fn the_wire_and_the_disk() {
     let mut e = Engine::new(map());
     let mut call = |command: Value| -> Value {
         let line = serde_json::to_vec(&json!({"v":1,"id":3,"command":command})).unwrap();
-        serde_json::from_slice(&e.reply(&line, 65536)).unwrap()
+        serde_json::from_slice(&e.reply(&line, 524288)).unwrap()
     };
     call(json!({"op":"create","room":"r"}));
     call(json!({"op":"open","room":"r","open":true}));
@@ -202,7 +202,7 @@ fn the_wire_and_the_disk() {
     let line = |c: Value| serde_json::to_vec(&json!({"v":1,"id":4,"command":c})).unwrap();
     for c in [json!({"op":"create","room":"r"}), json!({"op":"open","room":"r","open":true}), json!({"op":"join","room":"r","actor":1,"name":"a"}), json!({"op":"role","room":"r","actor":1,"role":"host"}),
         json!({"op":"action","room":"r","actor":1,"action":{"action":"hall_lights","scene":"slow_dance","brightness":80}})] {
-        let reply: Value = serde_json::from_slice(&e.reply(&line(c), 65536)).unwrap();
+        let reply: Value = serde_json::from_slice(&e.reply(&line(c), 524288)).unwrap();
         assert!(reply["error"].is_null(), "{reply}");
     }
     e.save(&path).unwrap();

@@ -119,6 +119,12 @@ pub struct Activities {
     pub gears: Vec<u64>,
     #[serde(skip)]
     pub finery: Option<Finery>,
+    /// (2.35) Snowmen by the house behind the glass (winter_glass.rs), kept in the same way.
+    #[serde(skip)]
+    pub glass: Vec<TreeLight>,
+    /// Who sits in the small train there, and where: not saved.
+    #[serde(skip)]
+    pub glass_riders: std::collections::BTreeMap<i32, usize>,
 }
 /// Everybody keeps theirs; only past any number that ever came would the oldest be forgotten.
 /// (2.35, finery.rs) Whose the one thing is, as a hash, and since when.
@@ -159,14 +165,17 @@ impl TreeLight {
     }
     /// False when this person already has one.
     pub fn add(tree: &mut Vec<TreeLight>, who: u64, colour: u8) -> bool {
+        Self::add_to(tree, Self::MOST, who, colour)
+    }
+    pub fn add_to(tree: &mut Vec<TreeLight>, most: usize, who: u64, colour: u8) -> bool {
         if tree.iter().any(|l| l.who == who) {
             return false;
         }
-        let spot = if tree.len() >= Self::MOST {
+        let spot = if tree.len() >= most {
             tree.remove(0).spot
         } else {
             // The free place furthest along a stride through all of them, so that a few lights are spread over the tree.
-            (0..Self::MOST).map(|i| (i * 89 % Self::MOST) as u16).find(|s| tree.iter().all(|l| l.spot != *s)).unwrap_or(0)
+            (0..most).map(|i| (i * 89 % most) as u16).find(|s| tree.iter().all(|l| l.spot != *s)).unwrap_or(0)
         };
         tree.push(TreeLight { who, colour, spot });
         true
@@ -223,15 +232,26 @@ pub struct EstateSave {
     pub gears: Vec<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finery: Option<Finery>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub glass: Vec<TreeLight>,
 }
 impl Activities {
+    /// When the globe in the keeper's room was last wound.
+    #[cfg(test)]
+    pub(crate) fn wind_for_test(&mut self, tick: u64) {
+        self.rail[6] = Self::clock(tick);
+    }
+    pub fn globe_wound(&self) -> i32 {
+        self.rail[6]
+    }
     pub fn estate(&self) -> EstateSave {
-        EstateSave { finery: self.finery.clone(), night: self.night.clone(), owl_sorted: self.owl_sorted.clone(), owl_sent: self.owl_sent.clone(), owl_reply: self.owl_reply.clone(), owl_trace: self.owl_trace.clone(), owl_wind: self.owl_wind.clone(), owl_notes: self.owl_notes.clone(), owl_carousel: self.owl_carousel.clone(), owl_deer: self.owl_deer.clone(), owl_sleigh: self.owl_sleigh.clone(), owl_parcels: self.owl_parcels.clone(), valves: self.valves.clone(), chart: self.chart.clone(), star_open: self.star_open.clone(), moon_points: self.moon_points.clone(), mini_run: self.mini_run.clone(), first_run: self.first_run.clone(), tree: self.tree.clone(), gears: self.gears.clone() }
+        EstateSave { finery: self.finery.clone(), night: self.night.clone(), owl_sorted: self.owl_sorted.clone(), owl_sent: self.owl_sent.clone(), owl_reply: self.owl_reply.clone(), owl_trace: self.owl_trace.clone(), owl_wind: self.owl_wind.clone(), owl_notes: self.owl_notes.clone(), owl_carousel: self.owl_carousel.clone(), owl_deer: self.owl_deer.clone(), owl_sleigh: self.owl_sleigh.clone(), owl_parcels: self.owl_parcels.clone(), valves: self.valves.clone(), chart: self.chart.clone(), star_open: self.star_open.clone(), moon_points: self.moon_points.clone(), mini_run: self.mini_run.clone(), first_run: self.first_run.clone(), tree: self.tree.clone(), gears: self.gears.clone(), glass: self.glass.clone() }
     }
     pub fn set_estate(&mut self, e: EstateSave) {
         self.tree = TreeLight::kept(e.tree);
         self.gears = e.gears;
         self.finery = e.finery;
+        self.glass = TreeLight::kept(e.glass);
         self.night = e.night; self.owl_sorted = e.owl_sorted; self.owl_sent = e.owl_sent; self.owl_reply = e.owl_reply; self.owl_trace = e.owl_trace; self.owl_wind = e.owl_wind; self.owl_notes = e.owl_notes; self.owl_carousel = e.owl_carousel; self.owl_deer = e.owl_deer; self.owl_sleigh = e.owl_sleigh; self.owl_parcels = e.owl_parcels; self.valves = e.valves; self.chart = e.chart; self.star_open = e.star_open; self.moon_points = e.moon_points; self.mini_run = e.mini_run; self.first_run = e.first_run; 
     }
 }
@@ -352,8 +372,10 @@ impl Activities {
     pub fn riding(&self, actor: &i32) -> bool {
         self.berths.contains(actor) || self.night.seats.contains(actor)
             || self.sky.is_some_and(|s| s.actor == *actor)
+            || self.glass_riders.contains_key(actor)
     }
     pub fn detach(&mut self, actor: i32) {
+        self.glass_riders.remove(&actor);
         if self.sky.is_some_and(|s| s.actor == actor) { self.sky = None; }
         for owner in &mut self.night.seats {
             if *owner == actor { *owner = 0; }
@@ -390,7 +412,7 @@ impl Activities {
             if n == 0 { 1 } else { n }
         }
     }
-    fn age(now: i32, stamp: i32) -> f32 {
+    pub(crate) fn age(now: i32, stamp: i32) -> f32 {
         if stamp == 0 {
             f32::INFINITY
         } else {
