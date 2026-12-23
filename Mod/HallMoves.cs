@@ -40,6 +40,8 @@ namespace StarlightCabaret
         internal float Widen = 1, Saturation = .82f, Intensity = RestIntensity, RingIntensity = 1, Glow;
         /// The garlands' pattern (0..Patterns-1), the one before it and how far it is through the change; its steps, eased.
         internal int Pattern, PatternWas; internal float PatternBlend = 1, Chase;
+        /// What the garlands' light on the room is multiplied by (1 at rest), and the wide wash of the floor on the kick, 0..1.
+        internal float Spill = 1, Wash;
         /// The movers' colours: mover i takes hue (i + HueStep) % 4, cross-faded from (i + HueStep - 1) by HueBlend.
         internal int HueStep;
         internal float HueBlend = 1;
@@ -93,6 +95,7 @@ namespace StarlightCabaret
             Intensity = RestIntensity * room * (floor + (lift - Floor[mode]) * Kick);
             RingIntensity = room * (floor + ((mode == Lively ? 1.55f : 1.25f) - Floor[mode]) * Back);
             Glow = Math.Min(GlowMax, a * (.12f * energy + (mode == Lively ? .34f : .18f) * Kick) + .2f * Burst) * (1 - Dark);
+            Spill = (1 + a * ((mode == Lively ? -.35f : -.1f) + (mode == Lively ? 2.1f : .8f) * Kick) + .8f * Burst) * (1 - .8f * Dark); Wash = ((mode == Lively ? 1 : .4f) * Kick * (now.Music ? 1 : 0) + .7f * Burst) * (1 - Dark);
             float sweep = drift + offset, limit = SpotSpeed[mode] * dt;
             for (int i = 0; i < Movers; i++)
             {
@@ -119,8 +122,8 @@ namespace StarlightCabaret
             {
                 float hit = music.Kick(b), snare = music.Snare(b);
                 // A beat nobody plays is not lit as hard as a drummed one, but it is lit: the ear hears it too.
-                if (kick) { kickFrom = Kick / Math.Max(.05f, activity); kickTo = (one ? 1f : .76f) * (.35f + .65f * hit); kickAge = 0; }
-                if (back) { backFrom = Back / Math.Max(.05f, activity); backTo = .3f + .7f * snare; backAge = 0; }
+                if (kick) { kickFrom = Kick / Math.Max(.05f, activity); kickTo = (one ? 1f : .80f) * (.40f + .60f * (float)Math.Sqrt(hit)); kickAge = 0; }
+                if (back) { backFrom = Back / Math.Max(.05f, activity); backTo = .35f + .65f * (float)Math.Sqrt(snare); backAge = 0; }
                 sinceBeat = 0; BeatsLit++; BeatOfBar = q; LastWasBack = back && !kick;
             }
             // The change of place and colour: each bar, twice a bar in the lively mode (not twice in a second when fast).

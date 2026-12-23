@@ -222,6 +222,8 @@ namespace StarlightCabaret
             clip = Mathf.MoveTowards(clip, clipSince >= 0 && now - clipSince > 4 ? 1 : 0, Time.unscaledDeltaTime / 3f);
             if (Shown == "cinema") a *= clip;
             for (int c = 0; c < Channels; c++) lit[c] = look == null ? level[c] : Mathf.Lerp(level[c], look[c] * (Dimmable[c] ? brightnessShown / 100f : 1), a);
+            // Whatever the scene, the garlands light the room when they play, and the walls answer.
+            if (look == null && mode < HallMoves.Off && Shown != "cinema" && a > 0) { lit[Pools] = Mathf.Lerp(level[Pools], Mathf.Max(level[Pools], (mode == HallMoves.Lively ? 1f : .6f) * brightnessShown / 100f), a); lit[Up] = Mathf.Lerp(level[Up], Mathf.Max(level[Up], mode == HallMoves.Lively ? .9f : .6f), a); return a; }
             return look == null ? 0 : a;
         }
         internal static bool InHall(Vector3 p) => Mathf.Abs(p.x) < 8.6f && p.z > -7.6f && p.z < 8.6f && p.y > -1.5f && p.y < 8.5f;
@@ -618,7 +620,10 @@ namespace StarlightCabaret
             {
                 float phase = t * .045f + i * .5f, k = Mathf.Repeat(phase, 1) * 3; int a = (int)k;
                 r.Washes[i].color = Color.Lerp(WashHues[a % 3], WashHues[(a + 1) % 3], Mathf.SmoothStep(0, 1, k - a));
-                Set(r.Washes[i], 4.5f * lit[Colour]);
+                // With music they flood the floor on the kick, in the colours the spots have.
+                float beat = moves.Wash * (Shown == "karaoke" ? 0 : Shown == "cinema" ? .35f * clip : 1);
+                if (beat > .001f) { var hue = r.Movers[(i * 2 + 1) % r.Movers.Length].color; r.Washes[i].color = Color.Lerp(r.Washes[i].color, hue, 1 - lit[Colour] * .5f); }
+                Set(r.Washes[i], 4.5f * lit[Colour] + 4.2f * beat);
             }
             Set(r.Flood1, 2.56f * lit[Flood]); Set(r.Flood2, 2.56f * lit[Flood]);
             Haze(r, cam, visible);

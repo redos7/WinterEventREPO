@@ -46,9 +46,9 @@ namespace StarlightCabaret
                 }
                 if (tr.MusicUntil < 1e6 && t > tr.MusicUntil && res.Settle < 0 && moves.Activity < .05f) res.Settle = t - tr.MusicUntil;
                 // The whole field's light as the lively disco has it: the four spots and the stage's heads, the ring and the uplights, the
-                // garlands and their pools, over the lamps that stay (weights from the fixtures' intensities; the tree and candles do not move).
+                // garlands and the light they throw, the floor's wash, over the lamps that stay (weights from the fixtures' intensities; the tree and candles do not move).
                 double g = 0; for (int i = 0; i < 60; i++) g += moves.GarlandAt(i, i * .11f) / 60; g = .5 + (g - .5) * moves.Activity;
-                field.Add((t, .22 + .36 * moves.Intensity / HallMoves.RestIntensity + .22 * moves.RingIntensity + .20 * g));
+                field.Add((t, .22 + .30 * moves.Intensity / HallMoves.RestIntensity + .20 * moves.RingIntensity + .16 * g * moves.Spill + .12 * moves.Wash));
                 moves.Spot(0, out float nx, out float nz); { double dx = nx + 3.4, dy = -5.55, dz = nz - .7, l = Math.Sqrt(dx * dx + dy * dy + dz * dz); aims.Add((t, dx / l, dy / l, dz / l)); }
             }
             res.Bpm = music.Tempo.Bpm; res.InTempo = counted > 0 ? right / counted : 0; res.ActivityEnd = moves.Activity; res.Flashes = Flashes(field, out res.Depth);
