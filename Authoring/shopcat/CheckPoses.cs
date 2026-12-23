@@ -34,7 +34,11 @@ namespace StarlightCabaret
                     Try($"{act} rests its rump and tail on the snow",()=>CheckSeat(scene.transform,owned,act));
                 Try("a scratching leg reaches the neck around the outside",()=>CheckScratchReach(scene.transform,owned));
                 Try("a swat stays in the air",()=>CheckSwatHeight(scene.transform,owned));
-                Try("a tail curves up from a seat on the counter",()=>CheckCounterTail(scene.transform,owned));
+                Try("a tail curves up from the rump on the counter and the blanket",()=>CheckCounterTail(scene.transform,owned));
+                Try("a tail curves up from a seat beside somebody's boots",()=>CheckBesideTail(scene.transform,owned));
+                foreach (var act in new[]{Activity.Greet,Activity.Wash,Activity.Scratch,Activity.Loaf})
+                    Try($"a tail unrolls gently as the cat gets up from {act}",()=>CheckTailRise(scene.transform,owned,act));
+                Try("shoulders stay in their sockets through a nap",()=>CheckNapShoulders(scene.transform,owned));
                 Try("the offline cat slows down before it stops",CheckOfflineHalt);
                 Try("the offline cat moves over for somebody walking at it",CheckOfflineWay);
                 Try("the offline cat follows around corners without stopping to turn",CheckOfflineCorner);
@@ -53,16 +57,19 @@ namespace StarlightCabaret
         {
             var rig=new StallCatRig(scene,owned);
             var route=new StallCatRoute();
-            var tail=new Transform[12];
-            for (int i=0;i<12;i++) tail[i]=Named(rig,"Tail"+i)[0];
+            var tail=TailOf(rig);
             var rump=Named(rig,"Rump")[0];
             float bend=0, when=0, standing=0, seated=0;
-            int seats=0;
+            int seats=0, joint=0;
             for (int frame=0;frame<route.Period*60;frame++)
             {
                 float time=frame/60f;
                 var p=route.Sample(time);
                 rig.Animate(p,time,1/60f,null,0,0,true);
+                if (!p.OnCounter && !p.OnBlanket) continue;
+                bool curled=p.Act==Activity.Blanket && p.Elapsed>.8f && p.Remaining>1.5f;
+                float angle=SharpestBend(rump,tail,out int at);
+                if (!curled && angle>bend) { bend=angle; when=time; joint=at; }
                 if (!p.OnCounter || p.Jumping) continue;
                 float reach=0;
                 foreach (var bone in tail) reach=Mathf.Max(reach,-rig.Root.InverseTransformPoint(bone.position).z);
@@ -70,18 +77,110 @@ namespace StarlightCabaret
                 if (p.Rest<.95f || p.Act!=Activity.Greet && p.Act!=Activity.Wash) continue;
                 seats++;
                 seated=Mathf.Max(seated,reach);
-                var last=-rump.forward;
-                for (int i=0;i<11;i++)
-                {
-                    var next=tail[i+1].position-tail[i].position;
-                    float angle=Vector3.Angle(last,next);
-                    if (angle>bend) { bend=angle; when=time; }
-                    last=next;
-                }
             }
-            string seen=$"sharpest bend {bend:F0} degrees at {when:F2} s over {seats} frames, reaching back {seated*1000:F0} mm against {standing*1000:F0} standing";
-            if (seats<200 || bend>62 || seated>standing) throw new Exception(seen);
+            string seen=$"sharpest bend {bend:F0} degrees in joint {joint} at {when:F2} s, {seats} seated frames, reaching back {seated*1000:F0} mm against {standing*1000:F0} standing";
+            if (seats<200 || bend>62 || seated>standing || standing>.245f) throw new Exception(seen);
             return seen;
+        }
+
+        static float SharpestBend(Transform rump,Transform[] tail,out int joint)
+        {
+            float bend=0;
+            joint=0;
+            var last=-rump.forward;
+            for (int i=0;i<11;i++)
+            {
+                var next=tail[i+1].position-tail[i].position;
+                float angle=Vector3.Angle(last,next);
+                if (angle>bend) { bend=angle; joint=i; }
+                last=next;
+            }
+            return bend;
+        }
+
+        // It keeps the tail up and out from under their feet.
+        static string CheckBesideTail(Transform scene,List<Object> owned)
+        {
+            string worst="";
+            float most=0;
+            foreach (var act in new[]{Activity.Greet,Activity.Wash,Activity.Scratch,Activity.Loaf})
+            {
+                Transform[] tail=null;
+                Transform rump=null;
+                Perform(scene,owned,act,1,.4f,rig=>
+                {
+                    rig.LegDistance=.4f;
+                    tail=TailOf(rig);
+                    rump=Named(rig,"Rump")[0];
+                },(rig,p,time)=>
+                {
+                    float bend=SharpestBend(rump,tail,out int joint);
+                    if (bend>most) { most=bend; worst=$"sharpest bend {bend:F0} degrees in joint {joint}, {time:F2} s into {act}"; }
+                });
+            }
+            if (most>62) throw new Exception(worst);
+            return worst;
+        }
+
+        static Transform[] TailOf(StallCatRig rig)
+        {
+            var tail=new Transform[12];
+            for (int i=0;i<12;i++) tail[i]=Named(rig,"Tail"+i)[0];
+            return tail;
+        }
+
+        // It gets up when its rest is over, or walks off in the middle of it.
+        static string CheckTailRise(Transform scene,List<Object> owned,Activity act)
+        {
+            const int hz=60;
+            string worst="";
+            float most=0;
+            foreach (float turn in new[]{0f,-60f,60f})
+            {
+                var rig=new StallCatRig(scene,owned);
+                var tail=TailOf(rig);
+                var was=new Vector3[12];
+                var stand=Habit(Activity.Look,0,1,Vector2.zero,0,0,1,.5f);
+                int cut=(int)stand["span"];
+                var rest=Habit(act,cut,.5f,Vector2.zero,0,0,1,.4f);
+                int end=cut+(int)rest["span"]-(turn==0 ? 0 : 60);
+                var after=turn==0 ? Habit(Activity.Look,end,1,Vector2.zero,0,0,1,.5f)
+                    : Leg("Explore",end,15,150,Vector2.zero,Along(turn,1.1f),0,turn);
+                float fast=0, when=0, forward=1;
+                Follow(rig,new List<JObject>{stand,rest,after},end/50f+1.1f,(p,time)=>
+                {
+                    float since=time-end/50f;
+                    for (int i=0;i<12;i++)
+                    {
+                        var at=rig.Root.InverseTransformPoint(tail[i].position)*StallCatRig.Scale;
+                        float speed=(at-was[i]).magnitude*hz;
+                        if (since>-.8f && speed>fast) { fast=speed; when=since; }
+                        was[i]=at;
+                    }
+                    forward=was[11].z;
+                });
+                string seen=$"{fast:F2} m/s at {when:F2} s with a turn of {turn}, its tip {-forward*1000:F0} mm behind the middle a second later";
+                if (fast>1.5f || forward>-.1f) throw new Exception(seen);
+                if (fast>most) { most=fast; worst=seen; }
+                Object.DestroyImmediate(rig.Root.gameObject);
+            }
+            return worst;
+        }
+
+        static string CheckNapShoulders(Transform scene,List<Object> owned)
+        {
+            var rig=new StallCatRig(scene,owned);
+            var route=new StallCatRoute();
+            Sockets curl=new Sockets(rig), bow=new Sockets(rig);
+            for (int frame=0;frame<11*60;frame++)
+            {
+                float time=frame/60f;
+                var p=route.Sample(time);
+                rig.Animate(p,time,1/60f,null,0,0,true);
+                if (p.Act!=Activity.Blanket || p.Jumping) continue;
+                (p.Elapsed>.9f && p.Remaining>2.5f ? curl : bow).Sample(time);
+            }
+            return "asleep "+curl.Judge("asleep",.016f,.02f)+", otherwise "+bow.Judge("arriving or stretching",.026f,.026f);
         }
 
         // A guest runs off with the cat behind, then turns back past it.

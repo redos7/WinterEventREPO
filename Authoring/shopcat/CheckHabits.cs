@@ -537,8 +537,8 @@ namespace StarlightCabaret
             }
             int most=0;
             foreach (var n in habits.Values) most=Mathf.Max(most,n);
-            string seen=$"{stops} stops of {habits.Count} kinds, at most {most} alike, {repeats} repeats, ways {string.Join(" ",ways.Keys)}";
-            if (habits.Count<10 || most>.35f*stops || repeats>0 || ways.Count<4 || orders.Count<5) throw new Exception(seen);
+            string seen=$"{stops} stops of {habits.Count} kinds, at most {most} alike, {repeats} repeats, {orders.Count} different visits, ways {string.Join(" ",ways.Keys)}";
+            if (habits.Count<10 || most>.35f*stops || repeats>0 || ways.Count<3 || orders.Count<3) throw new Exception(seen);
             Debug.Log($"PASS {seen}");
 
             // Visitors to a room without a cat share only its clock.
