@@ -2,6 +2,14 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.61
+
+- Никнеймы: имя теперь всегда висит прямо над костюмом своего гостя. Раньше, когда люди стояли рядом, имена складывались в столбик, и одни оказывались выше других. Там, где имена пересекаются, ближнее рисуется поверх, а дальнее немного бледнеет.
+
+### English
+
+- Nicknames: a name now always stays right above its own guest's costume. When people stood close together the names used to be stacked, some higher than others. Where two names cross, the nearer guest's is drawn on top and the farther one fades a little.
+
 ## 2.34.60
 
 - Небольшие улучшения поместья.

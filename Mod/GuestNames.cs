@@ -15,6 +15,11 @@ namespace StarlightCabaret
     internal sealed class GuestNames : MonoBehaviour
     {
         const float Height = 26, Gap = 3, IconSpace = 20;
+        // Every name keeps its place right above its own costume, whoever stands beside it. Where two cross, the nearer guest's
+        // lies on top and the farther one fades, down to this much of itself.
+        const float Covered = .42f;
+        // Two guests about as far away as each other do not swap over at every step.
+        const float SwapMetres = .3f;
         // Size by distance like the game's own names (font 20 - metres), but with a floor
         // so a far guest stays readable, a cap so a near one is never huge, and a fade-out.
         internal const float Near = 6, MinScale = .62f, MaxScale = 1.15f, FadeFrom = 34, FadeTo = 48;
@@ -29,15 +34,18 @@ namespace StarlightCabaret
             internal string name, role;
             internal Rect bounds;
             internal CanvasGroup fade;
+            internal float metres, alpha, cover;
+            internal int frame = -1;
         }
 
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager, MenuPage> Menu =
             HarmonyLib.AccessTools.FieldRefAccess<MenuManager, MenuPage>("currentMenuPage");
         readonly List<Plate> plates = new();
+        // The names in view, the farthest first: the order they are drawn in, kept from frame to frame.
+        readonly List<Plate> shown = new();
         readonly Dictionary<string, Sprite> icons = new();
         TextMeshProUGUI playerName;
         RectTransform screen;
-        int used;
         bool logged;
 
         // The same crown, notes and camera as the earlier badges, on a 16-unit grid.
@@ -118,6 +126,7 @@ namespace StarlightCabaret
             if (screen) Destroy(screen.gameObject);
             screen = null;
             plates.Clear();
+            shown.Clear();
             if (!parent) return null;
             var layer = new GameObject("Guest names", typeof(RectTransform));
             layer.layer = parent.gameObject.layer;
@@ -189,7 +198,6 @@ namespace StarlightCabaret
 
         void LateUpdate()
         {
-            used = 0;
             var camera = Camera.main;
             // Labels sit above the game's frame, so keep them off an open menu.
             if (MenuManager.instance && Menu(MenuManager.instance)) camera = null;
@@ -230,7 +238,52 @@ namespace StarlightCabaret
                         rig.headUpTransform ? rig.headUpTransform.position : head);
                 }
             }
-            for (int i = used; i < plates.Count; i++) if (plates[i].box) DeskKit.Show(plates[i].box, false);
+            foreach (var plate in plates) if (plate.frame != Time.frameCount && plate.box) DeskKit.Show(plate.box, false);
+            Arrange();
+        }
+
+        void Arrange()
+        {
+            for (int i = shown.Count - 1; i >= 0; i--) if (shown[i].frame != Time.frameCount) shown.RemoveAt(i);
+            // In order already, but for whoever has walked past somebody since the last frame.
+            for (int i = 1; i < shown.Count; i++)
+            {
+                var plate = shown[i];
+                int k = i - 1;
+                for (; k >= 0 && shown[k].metres < plate.metres - SwapMetres; k--) shown[k + 1] = shown[k];
+                shown[k + 1] = plate;
+            }
+            float ease = 1 - Mathf.Exp(-Time.unscaledDeltaTime * 8);
+            for (int i = 0; i < shown.Count; i++)
+            {
+                var plate = shown[i];
+                if (plate.box.GetSiblingIndex() != i) plate.box.SetSiblingIndex(i);
+                var a = plate.bounds;
+                float cover = 0;
+                for (int k = i + 1; k < shown.Count; k++)
+                {
+                    var b = shown[k].bounds;
+                    float w = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin), h = Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin);
+                    if (w > 0 && h > 0) cover = Mathf.Max(cover, w * h / Mathf.Max(1, a.width * a.height));
+                }
+                // Touching corners are nothing; with a third of it covered the two cannot both be read.
+                cover = Mathf.InverseLerp(.05f, .33f, cover);
+                plate.cover = plate.cover < 0 ? cover : Mathf.Lerp(plate.cover, cover, ease);
+                plate.fade.alpha = plate.alpha * Mathf.Lerp(1, Covered, plate.cover);
+            }
+        }
+
+        // A guest keeps their own plate while in view, so the order and the fade belong to them, not to a place in the list.
+        Plate PlateOf(int actor)
+        {
+            Plate free = null;
+            foreach (var plate in plates)
+            {
+                if (plate.actor == actor && plate.frame != Time.frameCount) return plate;
+                if (free == null && plate.frame < Time.frameCount - 1) free = plate;
+            }
+            if (free == null) plates.Add(free = CreatePlate());
+            return free;
         }
 
         static float Top(Camera camera, Vector3 head, NativeGuestView guest)
@@ -264,8 +317,11 @@ namespace StarlightCabaret
             float alpha = AlphaAt(metres);
             if (alpha <= .01f) return;
 
-            if (used == plates.Count) plates.Add(CreatePlate());
-            var plate = plates[used];
+            var plate = PlateOf(actor);
+            if (plate.frame != Time.frameCount - 1) plate.cover = -1;
+            plate.frame = Time.frameCount;
+            plate.metres = metres;
+            plate.alpha = alpha;
             DeskKit.Show(plate.box, true);
             if (plate.actor != actor || plate.name != name || plate.role != role)
             {
@@ -292,7 +348,6 @@ namespace StarlightCabaret
             // The HUD's units follow the frame texture, so size against a 720-line screen.
             float scale = ScaleAt(metres) * screen.rect.height / 720;
             plate.box.localScale = new Vector3(scale, scale, 1);
-            plate.fade.alpha = alpha;
             float top = Top(camera, head, guest);
             // Use the centre of the head for alignment, even when the eyes turn sideways.
             var centre = camera.WorldToViewportPoint(pivot);
@@ -302,23 +357,12 @@ namespace StarlightCabaret
             float x = Mathf.Clamp(anchorX * size.x - w * .5f, gap, size.x - w - gap);
             float y = Mathf.Min(top * size.y + gap, size.y - h - gap);
             var bounds = new Rect(x, y, w, h);
-            // Stack only guests whose labels would cover one another.
-            bool below = false;
-            for (int i = 0; i < used; i++)
-            {
-                var other = plates[i].bounds;
-                if (!bounds.Overlaps(other)) continue;
-                bounds.y = below ? other.yMin - h - gap : other.yMax + gap;
-                if (bounds.yMax > size.y) { below = true; bounds.y = y; }
-                if (bounds.y < 0) { bounds.y = y; break; }
-                i = -1;
-            }
             // Keep the anchor relative to the viewport even on a canvas resize.
             var anchor = new Vector2(anchorX, top);
             plate.box.anchorMin = plate.box.anchorMax = anchor;
             plate.box.anchoredPosition = bounds.position - Vector2.Scale(anchor, size);
             plate.bounds = bounds;
-            used++;
+            if (!shown.Contains(plate)) shown.Add(plate);
         }
     }
 }
