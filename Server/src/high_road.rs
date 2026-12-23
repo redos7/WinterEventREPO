@@ -362,7 +362,7 @@ impl Room {
         if !self.road.here {
             return;
         }
-        state["implemented"].as_array_mut().unwrap().push(json!("high_road"));
+        state["implemented"].as_array_mut().unwrap().push(json!("high_road2"));
         let clock = |t: u64| if t == 0 { 0 } else { crate::activities::Activities::clock(t) };
         let r = &self.road;
         let flare = self.tick / FLARE_EVERY * FLARE_EVERY;

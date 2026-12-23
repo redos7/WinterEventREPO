@@ -190,7 +190,7 @@ namespace StarlightCabaret
             internal Road(Places places) { room = places; Camera.onPreCull += Before; }
             internal void Dispose() { Camera.onPreCull -= Before; Clear(); ClearFigure(); ClearSparks(); }
 
-            static bool Known => NativeCabaretClient.Implements("high_road");
+            static bool Known => NativeCabaretClient.Implements("high_road2");
             static int[] Row => NativeCabaretClient.Client?.CurrentRoom?.CustomProperties[Key] as int[];
             static int Stamp(int i) => Row is int[] a && a.Length > i ? a[i] : 0;
             static float Since(int i) => Stamp(i) == 0 ? float.PositiveInfinity : PostRules.Age(EstateCue.Clock, Stamp(i));
