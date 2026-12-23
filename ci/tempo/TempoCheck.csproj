@@ -12,6 +12,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="ProgrammeChecks.cs" />
     <Compile Include="ShowChecks.cs" />
+    <Compile Include="NoEar.cs" />
     <Compile Include="../../Mod/DjBeat.cs" />
     <Compile Include="../../Mod/HallTempo.cs" />
     <Compile Include="../../Mod/HallBeat.cs" />

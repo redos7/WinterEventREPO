@@ -19,7 +19,7 @@ namespace StarlightCabaret
     //
     // Every client works the beat out by itself from the same sound: the tempo, the bars and the changes on them agree to within
     // the voice's delay (about a tenth of a second), for a video to within its sync (30 ms); the mode, the scene and whether a
-    // track plays come from the world. Cost: about 0.1 ms per 20 ms of sound and source, the rest a few dozen operations a frame.
+    // track plays come from the world. The listening itself is done on a thread of its own (HallEar); a frame reads the result.
     internal static class HallMusic
     {
         internal static readonly string[] ModeIds = { "calm", "lively", "off" };
@@ -84,25 +84,12 @@ namespace StarlightCabaret
         // ---- the screen's video
         /// How far ahead of the playhead its sound is listened to.
         internal const float VideoLead = 3f;
-        static DjBeat videoBeat; static int videoRead; static double videoFrom; static bool videoPlays; static float videoHeardAt = -100;
-        /// The next sound of the video wanted, seconds of its time (the lead is ScreenVideo's to keep).
-        internal static double VideoNext => videoFrom + (videoBeat == null ? 0 : videoSamples / 48000.0);
-        static long videoSamples;
-        /// Another video, or a jump in this one: listen afresh from `at`.
-        internal static void VideoBegin(double at) { videoBeat = new DjBeat(48000); videoRead = 0; videoSamples = 0; video.Clear(); videoFrom = at; videoBase = video.Clock; videoHeardAt = -100; }
-        static double videoBase;
-        internal static void VideoEnd() { if (videoBeat == null) return; videoBeat = null; video.Clear(); videoPlays = false; }
-        internal static bool VideoOn => videoBeat != null;
-        /// Its sound as the file has it (mono, before the volume), in order from VideoNext on.
-        internal static void VideoSound(float[] mono)
-        {
-            if (videoBeat == null) return;
-            videoBeat.Read(mono, 1, 1); videoSamples += mono.Length;
-            for (int have = videoBeat.Windows; videoRead < have; videoRead++) video.Window(videoBeat, videoRead);
-        }
+        static bool videoPlays; static float videoHeardAt = -100; static double videoMedia;
+        /// A video has come on: HallEar follows its sound (as the file has it) from the playhead on.
+        internal static void VideoBegin(ScreenStream stream, double seg, double duration) { HallEar.Begin(stream, seg, duration, video); videoHeardAt = -100; }
+        internal static void VideoEnd() { if (!HallEar.Watching) return; HallEar.End(); videoPlays = false; }
         /// Every frame: where the video is at the loudspeakers, whether it runs, and whether the host has it on at all.
         internal static void VideoAt(double media, bool runs, bool audible) { videoMedia = media; videoPlays = runs && audible; }
-        static double videoMedia;
 
         // How long a sound just mixed takes to the ear: the blocks the engine keeps ready. The light of a beat waits for it.
         static double latency = -1;
@@ -128,7 +115,7 @@ namespace StarlightCabaret
             if (room != current)
             {
                 room = current; asked = null; lastSent = -100;
-                source = null; dj.Clear(); now = dj;
+                source = null; dj.Blank(); now = dj; HallEar.Follow(dj);
             }
             string mode = (string)world?["hall_music"];
             Mode = Array.IndexOf(ModeIds, mode) >= 0 ? mode : "calm";
@@ -137,7 +124,7 @@ namespace StarlightCabaret
             // The world says whether a deck plays (stage_roles.dj_track, 2.19); a world that does not say is not asked.
             var stage = world?["stage_roles"] as JObject;
             bool playing = world != null && (stage == null || !stage.ContainsKey("dj_track") || ((int?)(stage["dj_track"] as JObject)?["decks"] ?? 0) != 0);
-            if (dj.Tempo.Playing && !playing) dj.Clear();
+            if (dj.Tempo.Playing && !playing) dj.Blank();
             dj.Tempo.Playing = playing;
             var stream = heardNow; heardNow = null; heardRank = 0;
             // Keep the cursor over a missed frame. On a new stream include its first DSP
@@ -153,18 +140,18 @@ namespace StarlightCabaret
                 int have = source.Windows;
                 if (have - readWindow > 200) readWindow = have - 200;
                 if (readWindow < have) { lastFed = t; silenceOwed = 0; }
-                for (; readWindow < have; readWindow++) { dj.Window(source, readWindow); if (source.LevelRing[readWindow & 255] > .003f) djLoudAt = t; }
+                for (; readWindow < have; readWindow++) { dj.Post(source, readWindow); if (source.LevelRing[readWindow & 255] > .003f) djLoudAt = t; }
             }
             // Nothing on the speakers: silence, window by window as the time passes (no beat, the lights settle).
             if (t - lastFed > .1f)
             {
                 silenceOwed = Math.Min(silenceOwed + Time.unscaledDeltaTime * HallTempo.Hz, 50);
-                for (; silenceOwed >= 1; silenceOwed--) dj.Silence();
+                for (; silenceOwed >= 1; silenceOwed--) if (dj.Busy) dj.Post(null, 0);
             }
             // Between two windows the beat clock runs on with the frame's time (at most a tenth of a second).
-            double djAt = dj.Clock + Math.Min(.1f, Math.Max(0, t - lastFed)) - OutputLatency;
-            double videoClock = videoBase + (videoMedia - videoFrom) - OutputLatency;
-            if (videoBeat == null || !videoPlays) videoHeardAt = -100; else if (video.Read(videoClock).Loud > .02f) videoHeardAt = t;
+            double djAt = dj.Posted + Math.Min(.1f, Math.Max(0, t - lastFed)) - OutputLatency;
+            double videoClock = HallEar.Clock(videoMedia) - OutputLatency;
+            if (!HallEar.Watching || !videoPlays) videoHeardAt = -100; else if (video.Read(videoClock).Loud > .02f) videoHeardAt = t;
 
             // Whose lights they are.
             bool djHeard = playing && t - djLoudAt < 1.5f, videoHeard = videoPlays && t - videoHeardAt < 1.5f;

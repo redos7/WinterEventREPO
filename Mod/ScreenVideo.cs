@@ -28,7 +28,7 @@ namespace StarlightCabaret {
   internal static float FirstFrameAt=-1,ShownAt=-1,SwitchGapMs,SwitchGapMax,DriftMax;internal static long Bytes;internal static int Underruns,DecoderRestarts;internal static string FetchError="";
   internal static float LevelNow;internal static bool Ready;
   const int Rate=48000;
-  Transform stage;ScreenStream stream;string streamKey,streamBase;ScreenDecoder decoder,listener;string cache;int item=-1;double seg=2,duration;bool running;
+  Transform stage;ScreenStream stream;string streamKey,streamBase;ScreenDecoder decoder;string cache;int item=-1;double seg=2,duration;bool running;
   // ---- the card on the screen while the picture loads, and the operator's note
   GameObject card;TextMeshPro cardText,cardNote;
   internal void Bind(Transform stageRoot){stage=stageRoot;Instance=this;cache=Path.Combine(Application.temporaryCachePath,"StarlightCabaret-screen");try{if(Directory.Exists(cache))Directory.Delete(cache,true);}catch{}}
@@ -62,14 +62,14 @@ namespace StarlightCabaret {
   }
   void Begin(int it,string baseUrl,string key){
    bool another=it!=item;End();item=it;Item=it;streamKey=key;streamBase=baseUrl;
-   if(key.Length>0&&baseUrl.Length>0){stream=new ScreenStream(baseUrl,key,seg,cache);decoder=new ScreenDecoder(stream);listener=new ScreenDecoder(stream);}
+   if(key.Length>0&&baseUrl.Length>0){stream=new ScreenStream(baseUrl,key,seg,cache);decoder=new ScreenDecoder(stream);HallMusic.VideoBegin(stream,seg,duration);}
    // (The same video getting its segments' address once the server knows it is not another video.)
    if(another){Frames=0;Resyncs=0;ResetStats();FirstFrameAt=-1;ShownAt=Time.unscaledTime;sentItem=-1;}
    synced=false;
   }
   float begunLogAt=-10;int begun;
   void End(){
-   stream?.Dispose();stream=null;decoder?.Dispose();decoder=null;listener?.Dispose();listener=null;HallMusic.VideoEnd();
+   stream?.Dispose();stream=null;decoder?.Dispose();decoder=null;HallMusic.VideoEnd();
    for(int i=0;i<2;i++){if(players[i])players[i].Stop();loaded[i]=-1;rolling[i]=holding[i]=false;}
    showing=-1;Picture=null;lastK=-1;lastFrame=-1;
   }
@@ -134,26 +134,9 @@ namespace StarlightCabaret {
    var a=new float[first2];Array.Copy(processed,0,a,0,first2);ring.SetData(a,at);
    if(n>first2){var b=new float[n-first2];Array.Copy(processed,first2,b,0,n-first2);ring.SetData(b,0);}
    written+=n;}
-  // ---- the lights' ear (2.35): the same sound as the file has it, before the PA's processing and the host's volume, handed to
-  // HallMusic up to VideoLead ahead of the playhead, from the moment the first segment is here (so the beat is held when the
-  // picture starts). A decoder of its own: it reads ahead of the one that plays. A segment not here yet is waited for, never
-  // taken for silence; catching up goes at six times the speed, a few milliseconds of work spread over the frames.
-  readonly float[] ear=new float[960];
-  void Listen(double target,float volume){
-   if(listener==null||duration<=0){return;}
-   double at=running&&synced?Media:target;
-   // The start, a seek, a late arrival: from where the video is now.
-   if(!HallMusic.VideoOn||at<HallMusic.VideoNext-HallMusic.VideoLead-1.5||at>HallMusic.VideoNext+.5)HallMusic.VideoBegin(Math.Max(0,at));
-   HallMusic.VideoAt(at,running&&synced,volume>.001f);
-   int most=Mathf.Clamp((int)(Time.unscaledDeltaTime*6*50)+1,2,24);
-   while(most-->0){
-    double next=HallMusic.VideoNext;if(next>at+HallMusic.VideoLead||next>=duration)break;
-    int k=(int)Math.Floor((next+.021)/seg);
-    // (A segment that failed for good is a hole: silence, and on.)
-    if(stream.SoundOf(k)==null||stream.SoundOf((int)Math.Floor(next/seg))==null){if(!stream.Lost(k)||next>at+.2)break;Array.Clear(ear,0,ear.Length);}
-    else listener.Read((long)Math.Round(next*Rate),ear,0,ear.Length);
-    HallMusic.VideoSound(ear);}
-  }
+  // The lights' ear (2.35, HallEar): the same sound as the file has it, before the PA's processing and the host's volume, followed
+  // ahead of the playhead from the moment the first segment is here, so that the beat is held when the picture starts.
+  void Listen(double target,float volume){double at=running&&synced?Media:target;HallEar.At(at);HallMusic.VideoAt(at,running&&synced,volume>.001f);}
   void Speakers(float volume){
    var ears=StagePA.Ears();var p=ears?ears.position-CabaretPlugin.Origin:new Vector3(0,1.6f,0);float inside=StagePA.Inside(p),outside=(1-inside)*(StagePA.InWing()?0:1);
    float programme=volume;var hall=StagePA.Hall;

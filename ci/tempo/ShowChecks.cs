@@ -70,7 +70,7 @@ namespace StarlightCabaret
             // How deep it beats: the light's swing over a second, the middle one of them all.
             var swing = new List<double>(); for (int i = 0; i < s.Count;) { double lo = 9, hi = 0, from = s[i].t; for (; i < s.Count && s[i].t < from + 1; i++) { lo = Math.Min(lo, s[i].v); hi = Math.Max(hi, s[i].v); } swing.Add((hi - lo) / top); } swing.Sort(); depth = swing[swing.Count / 2];
             int most = 0; for (int i = 0, j = 0; i < turns.Count; i++) { while (turns[i] - turns[j] >= 1) j++; most = Math.Max(most, i - j + 1); }
-            return (most + 1) / 2;
+            return most / 2;
         }
 
         static double Pct(List<double> l, double p) { if (l.Count == 0) return 0; var s = l.Select(Math.Abs).OrderBy(x => x).ToList(); return s[(int)(p * (s.Count - 1))]; }

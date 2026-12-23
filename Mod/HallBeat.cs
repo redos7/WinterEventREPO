@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 
 namespace StarlightCabaret
 {
@@ -15,7 +16,38 @@ namespace StarlightCabaret
         internal readonly HallTempo Tempo = new HallTempo();
         /// Seconds the windows run ahead of what is heard (0 for a live stream).
         internal readonly float Lead;
-        internal HallBeat(float lead = 0) { Lead = lead; Clear(); }
+        internal HallBeat(float lead = 0) { Lead = lead; ClearNow(); }
+
+        // ---- one thread listens (HallEar), the frame reads
+        readonly object gate = new object();
+        struct Heard { internal float Onset, Rms, Low, Mid, Bass, Top, B0, B1, B2, B3, B4, B5, B6; internal bool Bands; }
+        readonly Heard[] post = new Heard[256]; int posted, taken; volatile bool blank;
+        /// Everything posted so far, seconds: the clock of a live stream, whether or not it has been worked through yet.
+        internal double Posted => (base0 + Volatile.Read(ref posted)) / (double)HallTempo.Hz;
+        long base0;
+        /// There is something to settle: music lately, or windows to come.
+        internal bool Busy => Volatile.Read(ref taken) != Volatile.Read(ref posted) || Tempo.Bpm > 0 || Tempo.Energy > 0;
+        /// A window of a live stream, for the listening thread (null: silence).
+        internal void Post(DjBeat from, int w)
+        {
+            int at = posted & 255; if (posted - Volatile.Read(ref taken) > 250) return; var h = new Heard();
+            if (from != null) { int k = w & 255; var b = from.BandRing[k]; h = new Heard { Onset = from.OnsetRing[k], Rms = from.LevelRing[k], Low = from.LowRing[k], Mid = from.MidRing[k], Bass = from.BassRing[k], Top = from.TopRing[k], B0 = b[0], B1 = b[1], B2 = b[2], B3 = b[3], B4 = b[4], B5 = b[5], B6 = b[6], Bands = true }; }
+            post[at] = h; Volatile.Write(ref posted, posted + 1); HallEar.Wake();
+        }
+        readonly float[] seven = new float[7];
+        /// The listening thread: up to `most` of the posted windows; true while some are left.
+        internal bool Work(int most)
+        {
+            if (blank) ClearNow();
+            for (; most > 0 && taken != Volatile.Read(ref posted); most--)
+            {
+                var h = post[taken & 255]; seven[0] = h.B0; seven[1] = h.B1; seven[2] = h.B2; seven[3] = h.B3; seven[4] = h.B4; seven[5] = h.B5; seven[6] = h.B6;
+                Window(h.Onset, h.Rms, h.Low, h.Mid, h.Bass, h.Top, h.Bands ? seven : null); Volatile.Write(ref taken, taken + 1);
+            }
+            return taken != Volatile.Read(ref posted);
+        }
+        /// Nothing learnt so far holds: readers have silence from now on, the listening thread starts afresh with its next window.
+        internal void Blank() { blank = true; HallEar.Wake(); }
 
         // ---- what was known at each window, for reading behind the last one
         struct Moment { internal bool Music, Held; internal int Epoch; internal double Origin; internal float Period, Energy, Loud, Tension, Dark, Drive; internal double Offset; internal int Meter; }
@@ -40,7 +72,8 @@ namespace StarlightCabaret
         internal double BreakAt => broken ? brokenAt : -100;
 
         /// A new song or a jump in this one: nothing learnt so far holds.
-        internal void Clear()
+        internal void ClearNow() { lock (gate) { Clear(); blank = false; } }
+        void Clear()
         {
             Tempo.ResetRhythm(); epoch = Tempo.Epoch; Array.Clear(line, 0, Kept); loudFrom = Clock;
             Array.Clear(rl, 0, Kept); Array.Clear(rm, 0, Kept); Array.Clear(rloud, 0, Kept);
@@ -65,9 +98,15 @@ namespace StarlightCabaret
         internal void Silence() => Window(0, 0, 0, 0, 0, 0, null);
         void Window(float onset, float rms, float lowRise, float midRise, float bass, float top, float[] bands)
         {
+            // The long part needs nobody else's numbers; the lock is held for the short one.
+            Tempo.Weigh(onset, lowRise, midRise);
+            lock (gate) Take(onset, rms, lowRise, midRise, bass, top, bands);
+        }
+        void Take(float onset, float rms, float lowRise, float midRise, float bass, float top, float[] bands)
+        {
             int at = (int)(windows % Kept); rl[at] = lowRise; rm[at] = midRise; rloud[at] = rms;
             bool was = Tempo.Music;
-            Tempo.Window(onset, rms, lowRise, midRise, bass); windows++;
+            Tempo.Take(rms, bass); windows++;
             if (Tempo.Epoch != epoch) { epoch = Tempo.Epoch; Forget(); }
             if (rms < .0016f) quiet += 1 / HallTempo.Hz; else { if (quiet > .4f) loudFrom = Clock - .02; quiet = 0; }
             Song(lowRise, bass, rms, top);
@@ -188,7 +227,8 @@ namespace StarlightCabaret
             internal float Bpm, Energy, Loud, Tension, Dark, Drive;
         }
         /// The music at `at` (Clock seconds): between the last windows kept and a little past the last one.
-        internal Now Read(double at)
+        internal Now Read(double at) { if (blank) return default; lock (gate) return ReadNow(at); }
+        Now ReadNow(double at)
         {
             long w = (long)Math.Floor(at * HallTempo.Hz); if (w > windows - 1) w = windows - 1; if (w < windows - Kept) w = windows - Kept;
             if (windows == 0 || w < 0) return default;
@@ -202,9 +242,9 @@ namespace StarlightCabaret
         }
         /// 0..1: how hard the kick falls on beat b of the current epoch, as it fell (a beat already heard, or ahead of the
         /// playhead) or as it fell at this place of the bars before.
-        internal float Kick(long b) => Strength(low, peakLow, b);
+        internal float Kick(long b) { lock (gate) return Strength(low, peakLow, b); }
         /// 0..1: the same for the backbeat (snare, clap).
-        internal float Snare(long b) => Strength(mid, peakMid, b);
+        internal float Snare(long b) { lock (gate) return Strength(mid, peakMid, b); }
         float Strength(float[] of, float peak, long b)
         {
             int i = (int)(b & (Beats - 1)); if (stamp[i] == b) return Clamp01(of[i] / peak);

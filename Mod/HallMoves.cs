@@ -23,11 +23,11 @@ namespace StarlightCabaret
         /// Two beats of light are never closer than this, whatever the tempo and whichever groups they are of.
         internal const float MinBeatSeconds = .34f, PulseMaxBpm = 150f;
         static readonly float[] StepAngle = { .85f, 1.35f, 0 }, SpotSpeed = { 4f, 7f, 4f };
-        static readonly float[] Floor = { .80f, .46f, 1 }, Rise = { .085f, .045f, .1f };
+        static readonly float[] Floor = { .74f, .34f, 1 }, Rise = { .085f, .045f, .1f };
 
         float drift, offset, offsetFrom, offsetTo, activity, hueT = 1, hueLen = .5f, sinceBeat = 100, burst;
         long lastBeat = long.MinValue, lastBar = long.MinValue; int epoch = -1, drops = -1; double dropBar;
-        float kickFrom, kickAge = 100, kickTo, backFrom, backAge = 100, backTo, spacing = .5f, chaseFrom, chaseTo, chaseT = 1;
+        float kickFrom, kickAge = 100, kickTo, backFrom, backAge = 100, backTo, spacing = .5f, chaseFrom, chaseTo, chaseT = 1, depth;
         readonly float[] sx = new float[Movers], sz = new float[Movers];
         bool placed;
 
@@ -56,7 +56,7 @@ namespace StarlightCabaret
             if (dt <= 0) return;
             if (dt > .25f) dt = .25f;
             mode = mode < 0 || mode > Off ? Calm : mode;
-            float rise = Rise[mode];
+            float rise = Rise[mode]; depth = mode == Lively ? 1 : .5f;
             var now = music != null && mode != Off ? music.Read(at) : default;
             // A light that takes `rise` to come up starts that much before the beat, so that it is up on it.
             var soon = now.Held ? music.Read(at + rise * .7) : now;
@@ -88,11 +88,11 @@ namespace StarlightCabaret
             Widen = 1 + a * (-wide + 2 * wide * energy) - .55f * Tension + .25f * Burst;
             Saturation = .82f + a * (energy - .3f) * (mode == Lively ? .25f : .15f);
             // Beaten light: the floor between two beats, the whole on the beat; a little over the rest's level when loud.
-            float floor = 1 + (Floor[mode] - 1) * a * (now.Music ? 1 : .35f), lift = 1.08f + .22f * energy;
+            float floor = 1 + (Floor[mode] - 1) * a * (now.Music ? 1 : .35f), lift = (mode == Lively ? 1.32f : 1.08f) + .22f * energy;
             float room = (1 - .8f * Dark) * (1 + .35f * Tension + .25f * Burst);
             Intensity = RestIntensity * room * (floor + (lift - Floor[mode]) * Kick);
-            RingIntensity = room * (floor + (1.3f - Floor[mode]) * Back);
-            Glow = Math.Min(GlowMax, a * (.12f * energy + (mode == Lively ? .30f : .16f) * Kick) + .2f * Burst) * (1 - Dark);
+            RingIntensity = room * (floor + ((mode == Lively ? 1.55f : 1.25f) - Floor[mode]) * Back);
+            Glow = Math.Min(GlowMax, a * (.12f * energy + (mode == Lively ? .34f : .18f) * Kick) + .2f * Burst) * (1 - Dark);
             float sweep = drift + offset, limit = SpotSpeed[mode] * dt;
             for (int i = 0; i < Movers; i++)
             {
@@ -145,11 +145,13 @@ namespace StarlightCabaret
         /// Each pattern moves one step a beat and keeps about the same number of bulbs lit, so the hall does not blink with it.
         internal float GarlandAt(int place, float order)
         {
+            float swing = kickAge < 3 * spacing ? depth : 0;
             float v = OnePattern(Pattern, Chase, place, order);
             if (PatternBlend < 1) v = OnePattern(PatternWas, Chase, place, order) * (1 - PatternBlend) + v * PatternBlend;
             // The drop lights them all; the build-up fills them in; the dark takes them down to embers.
             v += (1 - v) * Math.Max(.85f * Burst, .5f * Tension);
-            return v * (1 - .85f * Dark) * (.86f + .14f * Kick);
+            // The lit ones flare on the kick and sink between, the others stay embers.
+            return v * (1 - .85f * Dark) * (1 - .34f * swing * (1 - Kick / Math.Max(.05f, activity)));
         }
         static float Wrap(float v, float m) { v %= m; return v < 0 ? v + m : v; }
         static float Lit(float distance, float width) => Smooth(1 - Math.Abs(distance) / width);
