@@ -157,7 +157,8 @@ namespace StarlightCabaret
 
             // Whose lights they are.
             bool djHeard = playing && t - djLoudAt < 1.5f, videoHeard = videoPlays && t - videoHeardAt < 1.5f;
-            var want = djHeard ? dj : videoHeard ? video : now == video && !videoPlays ? dj : now;
+            // (A video that stalls or is paused keeps them: only a DJ who is heard, or an empty screen, takes them from it.)
+            var want = djHeard ? dj : videoHeard || now == video && HallEar.Watching ? video : now == video ? dj : now;
             if (want == now) wantedNext = null;
             else
             {

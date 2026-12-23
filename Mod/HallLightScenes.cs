@@ -57,7 +57,7 @@ namespace StarlightCabaret
         static readonly float[][] Evening =
         {
             //          House Amber Cand  Wash  Key   Garl  Pool  Tree  Star  Amb   Back  Foll  Movr  Ball  Colr  Flood Brth  Chase  Heads Foot  Up    Blind Crowd
-            new float[]{ .70f, .65f, 1,    .90f, .90f, 1,    .90f, .90f, 1,    .85f, 0,    0,    .20f, 0,    0,    0,    0,    0,     .35f, .50f, .70f, 0,    .15f },
+            new float[]{ .58f, .50f, 1,    .85f, .85f, 1,    .90f, .90f, 1,    .80f, 0,    0,    .38f, 0,    0,    0,    0,    0,     .55f, .50f, .80f, 0,    .20f },
             new float[]{ .34f, .25f, .85f, .60f, .60f, 1,    .70f, .75f, 1,    .68f, 0,    0,    .62f, 0,    0,    0,    0,    0,     .90f, .75f, 1,    .80f, .40f },
         };
         static readonly float[][] Clip =
@@ -222,8 +222,8 @@ namespace StarlightCabaret
             clip = Mathf.MoveTowards(clip, clipSince >= 0 && now - clipSince > 4 ? 1 : 0, Time.unscaledDeltaTime / 3f);
             if (Shown == "cinema") a *= clip;
             for (int c = 0; c < Channels; c++) lit[c] = look == null ? level[c] : Mathf.Lerp(level[c], look[c] * (Dimmable[c] ? brightnessShown / 100f : 1), a);
-            // Whatever the scene, the garlands light the room when they play, and the walls answer.
-            if (look == null && mode < HallMoves.Off && Shown != "cinema" && a > 0) { lit[Pools] = Mathf.Lerp(level[Pools], Mathf.Max(level[Pools], (mode == HallMoves.Lively ? 1f : .6f) * brightnessShown / 100f), a); lit[Up] = Mathf.Lerp(level[Up], Mathf.Max(level[Up], mode == HallMoves.Lively ? .9f : .6f), a); return a; }
+            // Whatever the scene, the garlands light the room when they play, and the walls answer (a karaoke song keeps its hall dark).
+            if (look == null && mode < HallMoves.Off && Shown != "cinema" && Shown != "karaoke" && a > 0) { lit[Pools] = Mathf.Lerp(level[Pools], Mathf.Max(level[Pools], (mode == HallMoves.Lively ? 1f : .6f) * brightnessShown / 100f), a); lit[Up] = Mathf.Lerp(level[Up], Mathf.Max(level[Up], mode == HallMoves.Lively ? .9f : .6f), a); return a; }
             return look == null ? 0 : a;
         }
         internal static bool InHall(Vector3 p) => Mathf.Abs(p.x) < 8.6f && p.z > -7.6f && p.z < 8.6f && p.y > -1.5f && p.y < 8.5f;

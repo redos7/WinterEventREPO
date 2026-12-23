@@ -2,6 +2,22 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.62
+
+- Свет в зале теперь танцует и под видео на экране сцены: любой ролик с ритмом управляет им при любой громкости, с паузами, перемоткой и следующим видео. Раньше свет слушал только пульт диджея. Если слышно и то и другое, светом управляет диджей.
+- Светомузыка сделана заново, и бит в ней видно: прожекторы на полу и головы над сценой бьют вместе с бочкой, на первую долю сильнее; кольцо у зеркального шара и подсветка стен отвечают на малый барабан; цвета и места меняются по тактам. В проигрышах спокойно, на нарастании свет собирается, перед дропом на долю темнеет, на дропе раскрывается всё. Ритм находится примерно за две секунды вместо четырёх, в том числе в синкопированной, быстрой и трёхдольной музыке, а на разговоры свет не мигает.
+- «Спокойно» — в ритм, но мягко, «Живо» — всё шоу, «Выкл» — выключено. Сцена «Вечер» теперь тоже участвует. Вспышки света никогда не чаще чем раз в треть секунды.
+- Новые лампочки гирлянд: цветное стекло под латунным цоколем, яркая нить и ореол, который видно через всю усадьбу; соседние лампочки разного цвета, а погасшая остаётся цветным стеклом. В зале гирлянды играют узоры, под музыку — в ритм; на улице они горят спокойно.
+- С «Свет под экран: авто» ролик с ровным ритмом возвращает в тёмный зал гирлянды и часть лучей; фильмы идут в темноте.
+
+### English
+
+- The hall's lights now follow a video on the stage screen too: any clip with a beat drives them, at any volume, through pauses, jumps and the next video. Until now only the DJ's decks did. When both are heard, the DJ has the lights.
+- The light show was made anew and one can see the beat in it: the floor spots and the heads over the stage strike with the kick, harder on the first beat of the bar; the ring round the mirror ball and the wall uplights answer the snare; colours and places change with the bars. Breaks are calm, a build-up gathers, the beat before a drop goes dark and the drop opens everything. The beat is found in about two seconds instead of four, also in syncopated, fast and three-beat music, and talking lights nothing.
+- «Calm» is on the beat but soft, «Lively» is the whole show, «Off» is off. The evening scene joins in as well. Beats of light are never closer than a third of a second.
+- New garland bulbs: coloured glass under a brass cap, a bright filament and a halo that can be seen across the estate; neighbours differ in colour, and a bulb that is out is still coloured glass. In the hall the garlands play patterns, on the beat when there is music; out of doors they stay quiet.
+- With «Light for the screen: auto» a clip with a steady beat brings the garlands and some beams back into the darkened hall; films stay in the dark.
+
 ## 2.34.61
 
 - Никнеймы: имя теперь всегда висит прямо над костюмом своего гостя. Раньше, когда люди стояли рядом, имена складывались в столбик, и одни оказывались выше других. Там, где имена пересекаются, ближнее рисуется поверх, а дальнее немного бледнеет.

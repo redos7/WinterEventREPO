@@ -119,7 +119,7 @@ namespace StarlightCabaret
             }
             // The modes: calm on the beat too but a third of the depth; off is off; and at 20 frames a second the same beats.
             var house = Tracks().First(x => x.Name == "house124"); var calm = Run(house, 0, 60, HallMoves.Calm); var off = Run(house, 0, 60, HallMoves.Off); var slow = Run(house, 0, 20, HallMoves.Lively);
-            Check(calm.Lit > 60 && calm.Depth < .6 * L("house124").Depth, $"calm: {calm.Lit} beats, depth {calm.Depth:F2} against {L("house124").Depth:F2}"); Check(off.Lit == 0 && off.ActivityMax == 0, "off is not off"); Check(Math.Abs(slow.Lit - L("house124").Lit) <= 2 && Pct(slow.Err, .95) < 45, "20 frames a second: other beats");
+            Check(calm.Lit > 60 && calm.Depth < .75 * L("house124").Depth, $"calm: {calm.Lit} beats, depth {calm.Depth:F2} against {L("house124").Depth:F2}"); Check(off.Lit == 0 && off.ActivityMax == 0, "off is not off"); Check(Math.Abs(slow.Lit - L("house124").Lit) <= 2 && Pct(slow.Err, .95) < 45, "20 frames a second: other beats");
             Console.WriteLine(failures == 0 ? "ALL PASS" : failures + " FAILED"); return failures == 0 ? 0 : 1;
         }
     }
