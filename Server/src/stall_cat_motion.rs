@@ -28,6 +28,8 @@ struct CatPath {
     rolling: bool,
     bend: f32,  // Signed slope at departure, relative to the straight chord.
     scent: f32, // Centre of a short investigation, in fractions of travel time.
+    act: CatAct,
+    beat: f32, // 0 to 1. Varies the timing of the same habit.
 }
 
 fn cat_point(x: f32, z: f32) -> Vector {
@@ -108,6 +110,12 @@ impl CatPath {
             actor: 0,
             prop: -1,
             side: 0.,
+            act: match mode {
+                CatIntent::Sniff => CatAct::Sniff,
+                CatIntent::Rest => CatAct::Greet,
+                _ => CatAct::Look,
+            },
+            beat: 0.5,
         }
     }
 
@@ -154,6 +162,44 @@ fn cat_bend(mode: CatIntent, a: Vector, b: Vector, angle: f32, moving: bool, obs
         }
     }
     0.
+}
+
+// A short arc that leaves along the present heading and turns twice `half`
+// degrees by its end, half of that in the chord and half in the bend.
+fn cat_swing(mode: CatIntent, time: u64, at: Vector, yaw: f32, half: f32, chord: f32, speed: f32, obstacles: &[CatObstacle]) -> Option<CatPath> {
+    let (x, z) = (yaw + half).to_radians().sin_cos();
+    let to = at + cat_point(x, z) * chord;
+    let bend = -half.to_radians().tan();
+    let mut prev = at;
+    for i in 1..=8 {
+        let next = cat_arc(at, to, bend, i as f32 / 8.);
+        if !cat_clear_padded(prev, next, bend.abs() * chord / 256.) || !cat_can_pass(prev, next, obstacles) {
+            return None;
+        }
+        prev = next;
+    }
+    // Keep the incoming speed at the tangent.
+    let pace = speed * (1. + bend * bend / 6.) / (1. + bend * bend).sqrt();
+    let mut path = CatPath::new(mode, time, at, yaw, to, pace, true, obstacles);
+    (path.bend, path.turn, path.rolling) = (bend, 0, true);
+    path.span = crate::ticks((chord * (1. + bend * bend / 6.) / pace + 0.13).max(0.36) as f64);
+    Some(path)
+}
+
+// How near anybody walking comes to the cat within `seconds`. Somebody who
+// gets no nearer than they are now does not count.
+fn cat_miss(path: &CatPath, time: u64, seconds: f64, obstacles: &[CatObstacle]) -> f32 {
+    let at = path.sample(time).0;
+    let mut least = 1f32;
+    for o in obstacles.iter().filter(|o| o.velocity.length() > 0.35) {
+        let gap = (0..=crate::ticks(seconds)).step_by(3)
+            .map(|t| path.sample(time + t).0.distance(o.at + o.velocity * (t as f32 / TICK_HZ as f32)))
+            .fold(f32::INFINITY, f32::min);
+        if gap < at.distance(o.at) - 0.03 {
+            least = least.min(gap);
+        }
+    }
+    least
 }
 
 // Padded outlines in stall coordinates. The front right corner includes
@@ -236,6 +282,7 @@ fn cat_gap(from: Vector, to: Vector, centre: Vector) -> f32 {
 struct CatObstacle {
     at: Vector,
     radius: f32,
+    velocity: Vector, // Only of somebody on their feet.
 }
 
 fn cat_can_pass(from: Vector, to: Vector, obstacles: &[CatObstacle]) -> bool {
@@ -271,7 +318,7 @@ fn cat_around(from: Vector, goal: Vector, obstacles: &[CatObstacle]) -> Vector {
     best
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct CatMemory {
     next: u64,
     home: u64,
@@ -284,12 +331,35 @@ struct CatMemory {
     bored: u64,
     seed: u64,
     destination: Option<[f32; 2]>,
+    mood: CatMood,
+    bonds: Vec<(i32, f32)>,
+    recent: [Option<CatAct>; 3],
+    past: [[f32; 2]; 3],
+    scare: Option<Vector>,
+    bed: bool, // Go home by way of the blanket.
+    dash: u8,  // Legs left of a run around the snow.
+    chain: u8,
+    rang: u64,
 }
 impl CatMemory {
     fn pick(&mut self) -> f32 {
         self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
         ((self.seed >> 40) as u32) as f32 / 16777216.
     }
+}
+
+// The clearest way out, provided it leads away.
+fn cat_flee(at: Vector, from: Vector, reach: f32, obstacles: &[CatObstacle]) -> Option<Vector> {
+    let far = |goal: &Vector| goal.distance(from);
+    (0..32)
+        .map(|i| {
+            let (x, z) = ((i % 16) as f32 * std::f32::consts::TAU / 16.).sin_cos();
+            at + cat_point(x, z) * reach * if i < 16 { 1. } else { 0.6 }
+        })
+        .filter(|&goal| cat_clear(at, goal) && cat_can_pass(at, goal, obstacles)
+            && obstacles.iter().all(|o| goal.distance(o.at) >= o.radius))
+        .max_by(|a, b| far(a).total_cmp(&far(b)))
+        .filter(|goal| far(goal) > at.distance(from) + 0.35)
 }
 
 struct CatFrame {
@@ -353,7 +423,7 @@ impl Room {
             }
             // Keep one visitor through a pass. Only a substantially nearer guest
             // can attract attention while the cat is still approaching.
-            let rank = distance - if id == fav { 1.7 } else { 0. };
+            let rank = distance - if id == fav { 1.7 } else { 0. } - 1.1 * self.festive.cat.memory.bond(id);
             if rank < score {
                 let (s, c) = p.input.as_ref().map_or(0., |i| i.yaw).to_radians().sin_cos();
                 score = rank;
@@ -365,20 +435,21 @@ impl Room {
 
     fn cat_obstacles(&self, frame: &CatFrame, chasing: i32) -> Vec<CatObstacle> {
         let mut nearby = Vec::new();
-        let mut add = |at: Vector, radius| {
+        let mut add = |at: Vector, radius, velocity| {
             let spot = frame.ground(at);
             if (-4.1..8.3).contains(&spot.x) && (-6.0..4.0).contains(&spot.z) && (0.0..1.65).contains(&(at.y - frame.centre.y)) {
-                nearby.push(CatObstacle { at: spot, radius });
+                nearby.push(CatObstacle { at: spot, radius, velocity: frame.flat(velocity) });
             }
         };
         for p in self.players.values() {
             if !p.removed && !p.role.flying {
-                add(self.physics.bodies[p.body].translation(), 0.465);
+                let body = &self.physics.bodies[p.body];
+                add(body.translation(), 0.465, body.linvel());
             }
         }
         let mut ball = |index: usize, radius: f32| {
             if index as i32 != chasing {
-                add(self.physics.bodies[self.props[index].body].translation(), radius + 0.264);
+                add(self.physics.bodies[self.props[index].body].translation(), radius + 0.264, Vector::ZERO);
             }
         };
         for lump in &self.snow.lumps {
@@ -488,6 +559,154 @@ impl StallCat {
     }
 
     fn decide(&mut self, time: u64, guest: Option<CatVisitor>, ball: Option<CatBall>, obstacles: &[CatObstacle]) -> Option<CatPath> {
+        let before = self.memory.clone();
+        let next = self.choose(time, guest, ball, obstacles);
+        if next.is_some() && time < self.memory.startled_until {
+            return next;
+        }
+        // Keep to the present plan while a new one would cross somebody's path.
+        let clear = |p: &CatPath| cat_miss(p, time, 1.1, obstacles) > 0.34;
+        if self.roam.is_some_and(|old| time + crate::ticks(0.3) < old.end() && clear(&old)) && !next.as_ref().is_none_or(clear) {
+            self.memory = before;
+            return None;
+        }
+        if let Some(way) = self.make_way(time, next, obstacles) {
+            let kept = std::mem::replace(&mut self.memory, before);
+            self.memory.startled_until = kept.startled_until;
+            self.memory.destination = kept.destination;
+            return Some(way);
+        }
+        let next = next?;
+        if let Some(arc) = self.swing(time, &next, guest, obstacles) {
+            return Some(arc);
+        }
+        let Some(brake) = self.brake(time, &next, ball, obstacles) else { return Some(next) };
+        self.memory = before;
+        brake
+    }
+
+    // Somebody is about to tread on the cat. Take the smallest step that gets
+    // it out from under them, or slow down and let them pass in front.
+    fn make_way(&mut self, time: u64, next: Option<CatPath>, obstacles: &[CatObstacle]) -> Option<CatPath> {
+        let old = self.roam?;
+        let kept = next.unwrap_or(old);
+        // A stalking cat can still get up until it springs.
+        let leaping = old.mode == CatIntent::Pounce && (old.act != CatAct::Stalk || time + crate::ticks(1.35) > old.end());
+        if leaping && time < old.end() {
+            return None;
+        }
+        let (at, yaw) = old.sample(time);
+        let step = (at - old.sample(time.saturating_sub(1)).0) * TICK_HZ as f32;
+        let speed = step.length();
+        let moving = speed > 0.12 && time < old.end();
+        // On the run it takes longer to swerve than to step aside.
+        let now = cat_miss(&kept, time, if speed > 0.5 { 1.1 } else { 0.7 }, obstacles);
+        if now > 0.34 {
+            return None;
+        }
+        let still = |to: Vector| obstacles.iter().filter(|o| o.velocity.length() <= 0.35)
+            .all(|o| cat_gap(at, to, o.at) + 0.001 >= o.radius.min(at.distance(o.at)) && to.distance(o.at) >= o.radius);
+        let mut ways = Vec::new();
+        for i in 0..16 {
+            let (x, z) = (yaw + i as f32 * 22.5).to_radians().sin_cos();
+            for reach in [0.45, 0.62, 0.8] {
+                let to = at + cat_point(x, z) * reach;
+                if cat_clear(at, to) && still(to) {
+                    let mut p = CatPath::new(CatIntent::Explore, time, at, yaw, to, speed.max(1.35), moving, &[]);
+                    if p.turn > 0 {
+                        p.turn = crate::ticks(cat_angle(p.heading - yaw).abs() as f64 / 420.);
+                    }
+                    ways.push(p);
+                }
+            }
+        }
+        if moving {
+            for turn in [-35f32, -18., 18., 35.] {
+                let (x, z) = (yaw + turn).to_radians().sin_cos();
+                let to = at + cat_point(x, z) * 1.25;
+                if cat_clear(at, to) && still(to) {
+                    ways.push(CatPath::new(CatIntent::Explore, time, at, yaw, to, speed.max(1.), true, &[]));
+                }
+            }
+            for half in [-38., -26., 26., 38.] {
+                ways.extend(cat_swing(CatIntent::Explore, time, at, yaw, half, 0.5, speed.clamp(0.9, 1.3), &[]).filter(|p| still(cat_flat(p.to))));
+            }
+            let to = at + step * 0.2;
+            if cat_clear(at, to) && still(to) {
+                ways.push(CatPath::new(CatIntent::Explore, time, at, yaw, to, speed, true, &[]));
+            }
+        }
+        let (miss, _, way) = ways.into_iter().map(|p| {
+            let miss = cat_miss(&p, time, 1.2, obstacles);
+            let turn = cat_angle(p.heading - yaw).abs() / 180.;
+            let sudden = moving && p.turn > 0;
+            let cost = 0.4 * turn + 0.3 * at.distance(cat_flat(p.to)) + if sudden { 0.8 } else { 0. };
+            (miss, 5. * miss.min(0.46) - cost, p)
+        }).max_by(|a, b| a.1.total_cmp(&b.1))?;
+        if miss < now + 0.06 {
+            return None;
+        }
+        self.memory.startled_until = way.end();
+        self.memory.destination = Some(way.to);
+        Some(way)
+    }
+
+    // A guest turned a corner. Curve after them instead of stopping to turn,
+    // unless they are inside the tightest circle the cat can run.
+    fn swing(&self, time: u64, next: &CatPath, guest: Option<CatVisitor>, obstacles: &[CatObstacle]) -> Option<CatPath> {
+        let old = self.roam?;
+        let (at, yaw) = old.sample(time);
+        let speed = at.distance(old.sample(time.saturating_sub(1)).0) * TICK_HZ as f32;
+        if next.mode != CatIntent::Follow || next.turn == 0 || next.from == next.to || speed < 0.2 || time >= old.end() {
+            return None;
+        }
+        // Aim for where the guest will be by the end of the arc.
+        let goal = cat_flat(next.to) + guest.filter(|g| g.id == next.actor).map_or(Vector::ZERO, |g| g.velocity * 0.4);
+        let bearing = |from: Vector| cat_angle((goal.x - from.x).atan2(goal.z - from.z).to_degrees() - yaw);
+        let side = bearing(at).signum();
+        let (s, c) = yaw.to_radians().sin_cos();
+        [0.62, 0.5, 0.4].into_iter().find_map(|chord| {
+            let radius = chord / 1.232; // 2 sin 38°
+            if goal.distance(at + cat_point(c, -s) * side * radius) < radius {
+                return None;
+            }
+            let mut half = 38f32;
+            for _ in 0..4 {
+                let (x, z) = (yaw + side * half).to_radians().sin_cos();
+                let rest = (bearing(at + cat_point(x, z) * chord) * side).rem_euclid(360.);
+                half = (rest * 0.5).clamp(8., 38.);
+            }
+            let mut path = cat_swing(CatIntent::Follow, time, at, yaw, side * half, chord, speed.clamp(0.8, 1.25), obstacles)?;
+            path.actor = next.actor;
+            Some(path)
+        })
+    }
+
+    // A plan that starts with a stop or a turn on the spot would freeze a
+    // running cat in mid-step. Run out the last strides, then choose again.
+    // Some(None) keeps the present path, None has nothing to slow down for.
+    fn brake(&self, time: u64, next: &CatPath, ball: Option<CatBall>, obstacles: &[CatObstacle]) -> Option<Option<CatPath>> {
+        let old = self.roam?;
+        let (at, yaw) = old.sample(time);
+        let step = at - old.sample(time.saturating_sub(1)).0;
+        let speed = step.length() * TICK_HZ as f32;
+        if time >= old.end() || speed < 0.12 || old.mode == CatIntent::Rub || next.rolling && next.from != next.to {
+            return None;
+        }
+        // It may pull up as close to a boot as it passes when rubbing.
+        let clear = |to: Vector| cat_clear(at, to)
+            && obstacles.iter().all(|o| cat_gap(at, to, o.at) + 0.001 >= (o.radius - 0.062).min(at.distance(o.at)))
+            && ball.is_none_or(|b| cat_gap(at, to, b.at) > b.radius + 0.2);
+        if old.end() <= time + crate::ticks(0.45) && clear(cat_flat(old.to)) {
+            return Some(None);
+        }
+        let to = [0.28, 0.2, 0.14, 0.1].map(|s| at + step * (s * TICK_HZ as f32)).into_iter().find(|&to| clear(to))?;
+        let mut p = CatPath::new(old.mode, time, at, yaw, to, speed, true, obstacles);
+        (p.actor, p.prop, p.side) = (old.actor, old.prop, old.side);
+        Some(Some(p))
+    }
+
+    fn choose(&mut self, time: u64, guest: Option<CatVisitor>, ball: Option<CatBall>, obstacles: &[CatObstacle]) -> Option<CatPath> {
         use CatIntent::*;
         let old = self.roam?;
         let (at, yaw) = old.sample(time);
@@ -500,6 +719,16 @@ impl StallCat {
         let same_goal = |kind, to: Vector| !finished && old.mode == kind && cat_flat(old.to).distance(to) < 0.23;
         if old.mode == Pounce && !finished || time < memory.startled_until && !finished {
             return None;
+        }
+        if let Some(from) = memory.scare.take() {
+            memory.dash = 0;
+            memory.rub_after = memory.rub_after.max(time + crate::ticks(9.));
+            if let Some(goal) = cat_flee(at, from, 2.1, obstacles) {
+                let path = travel(Explore, goal, 1.7);
+                memory.destination = Some(path.to);
+                memory.startled_until = path.end();
+                return Some(path);
+            }
         }
         // Step out of a runner's path instead of greeting their boots.
         // Only commit to a clear sidestep. Give the paws time to settle
@@ -524,11 +753,15 @@ impl StallCat {
                     memory.destination = Some(path.to);
                     memory.startled_until = path.end();
                     memory.rub_after = time + crate::ticks(4.);
+                    memory.dash = 0;
+                    memory.mood.startle(0.4);
+                    memory.befriend(g.id, -0.12);
                     return Some(path);
                 }
             }
         }
-        if old.mode != Home && time >= memory.chase_after {
+        let mood = memory.mood;
+        if old.mode != Home && time >= memory.chase_after && mood.fear < 0.6 {
             if let Some(b) = ball {
                 let offset = b.radius + 0.277;
                 let away = (at - b.at).normalize_or_zero();
@@ -559,6 +792,8 @@ impl StallCat {
                     p.prop = b.index;
                     memory.chase_after = time + crate::ticks(3.7);
                     memory.bored = time + crate::ticks(1.);
+                    memory.mood.play *= 0.7;
+                    memory.mood.snow = (mood.snow + 0.35).min(1.);
                     return Some(p);
                 }
                 // Reserve braking distance while a ball rolls towards us.
@@ -591,9 +826,22 @@ impl StallCat {
                 }
             }
         }
+        // Give a wide berth to somebody rough, and to everybody after a fright.
+        let wary = mood.fear > 0.45 || guest.is_some_and(|g| memory.bond(g.id) < -0.3);
+        if let Some(g) = guest.filter(|_| wary && old.mode != Home && time < memory.home) {
+            if at.distance(g.at) < 1.5 && (finished || old.mode != Explore) {
+                if let Some(goal) = cat_flee(at, g.at, 1.5, obstacles) {
+                    let path = travel(Explore, goal, 0.98);
+                    memory.destination = Some(path.to);
+                    return Some(path);
+                }
+            }
+        }
         // A stationary guest gets a flank pass. Approach along the outside of
         // one boot, then brush past it. Abort if the guest moves out from under us.
-        if let Some(g) = guest.filter(|_| old.mode != Home && time < memory.home) {
+        if let Some(g) = guest.filter(|_| !wary && old.mode != Home && time < memory.home) {
+            let fond = (0.5 * mood.trust + memory.bond(g.id)).clamp(-1., 1.) as f64;
+            let drowsy = mood.energy < 0.12;
             if memory.friend != g.id || g.velocity.length() > 0.25 {
                 memory.friend = g.id;
                 memory.bored = time + crate::ticks(8.);
@@ -603,7 +851,7 @@ impl StallCat {
             if old.mode == Rub && !finished && old.actor == g.id && slow && near < 0.58 {
                 return None;
             }
-            if slow && time >= memory.rub_after {
+            if slow && !drowsy && time >= memory.rub_after {
                 // A player tracking the approaching cat turns their camera on every
                 // step. Keep the chosen approach until their feet actually move.
                 let g = approach
@@ -623,7 +871,8 @@ impl StallCat {
                         let mut p = travel(Rub, end, 0.295);
                         p.side = -side * forward;
                         p.actor = g.id;
-                        memory.rub_after = time + crate::ticks(9. + 9. * memory.pick() as f64);
+                        memory.rub_after = time + crate::ticks((9. + 9. * memory.pick() as f64) * (1.2 - 0.6 * fond));
+                        memory.mood.warm(0.03);
                         memory.bored = time + crate::ticks(3.3 + 2.2 * memory.pick() as f64);
                         return Some(p);
                     }
@@ -649,7 +898,7 @@ impl StallCat {
             if !slow && (at - g.at).dot(behind) < 0.56 && near < 0.83 && old.mode == Rest {
                 return None;
             }
-            if cat_safe(target) && at.distance(target) > 0.21 && (!slow || near > 0.72) {
+            if !drowsy && cat_safe(target) && at.distance(target) > 0.21 && (!slow || near > 0.72) {
                 let next = waypoint(target);
                 if same_goal(Follow, next) && old.actor == g.id {
                     return None;
@@ -659,16 +908,19 @@ impl StallCat {
                 return Some(p);
             }
             if near < 0.93 && (finished || !matches!(old.mode, Rest | Sniff)) {
-                let mut p = travel(Rest, at, 0.);
+                let act = memory.habit(true);
+                let mut p = memory.stop(act, time, at, yaw, Some(g.at));
                 p.actor = g.id;
-                p.span = crate::ticks(2.4 + 2.7 * memory.pick() as f64);
                 return Some(p);
             }
         }
 
         // Once the next leg is visible past a corner, start steering onto
         // it before the braking ramp. Keep a full stop for a tight reversal.
-        let gate = cat_flat([-0.04, -2.28]);
+        if old.mode != Home && time >= memory.home {
+            memory.bed = mood.energy < 0.3 + 0.2 * memory.pick() || mood.fear > 0.55;
+        }
+        let gate = cat_flat(if memory.bed { [-1.93, -1.97] } else { [-0.04, -2.28] });
         let coasting = moving && time + crate::ticks(0.26) <= old.end() && time + crate::ticks(0.38) >= old.end();
         if coasting && (old.mode == Home || old.mode == Explore && time < memory.home) {
             let target = if old.mode == Home { Some(cat_pair(gate)) } else { memory.destination };
@@ -683,9 +935,28 @@ impl StallCat {
                 }
             }
         }
+        // Swing out of one leg of a run into the next at full tilt.
+        if coasting && old.mode == Explore && memory.dash > 0 && time < memory.home {
+            let speed = at.distance(old.sample(time - 1).0) * TICK_HZ as f32;
+            let sign = if memory.pick() < 0.5 { -1. } else { 1. };
+            for i in 0..12 {
+                let turn = sign * if i % 2 == 0 { 1. } else { -1. } * (34. - 2.5 * i as f32);
+                let (x, z) = (yaw + turn).to_radians().sin_cos();
+                let goal = at + cat_point(x, z) * (1.4 + 0.9 * memory.pick());
+                if !cat_clear(at, goal) || !cat_can_pass(at, goal, obstacles) {
+                    continue;
+                }
+                let next = travel(Explore, goal, speed);
+                if next.rolling && (next.bend.atan().to_degrees() + turn).abs() < 1. {
+                    memory.dash -= 1;
+                    memory.destination = Some(next.to);
+                    return Some(next);
+                }
+            }
+        }
         // Sometimes carry the last stride into another sweep. Guest and
         // snowball interrupts take priority. Extend a free walk only once.
-        if coasting && old.mode == Explore && !old.rolling && old.scent == 0.
+        if coasting && old.mode == Explore && !old.rolling && old.scent == 0. && memory.dash == 0
             && memory.destination == Some(old.to) && time + crate::ticks(4.) < memory.home
         {
             let speed = at.distance(old.sample(time - 1).0) * TICK_HZ as f32;
@@ -710,10 +981,7 @@ impl StallCat {
         }
         if time >= memory.home {
             if at.distance(gate) < 0.03 {
-                // Resume on the counter approach. The blanket and interior still
-                // use the tested jump clearances, independently of time spent out.
-                self.house = time as i64 - crate::ticks(18.3) as i64;
-                self.roam = None;
+                self.come_in(time);
                 return None;
             }
             // A boot or snowball can cover the jump point itself. Once near
@@ -734,29 +1002,63 @@ impl StallCat {
                 }
             }
         }
-        if matches!(old.mode, Explore | Follow | Chase | Rub | Pounce) {
-            let choice = memory.pick();
-            let glance = old.mode == Explore && choice > 0.78;
-            let mut p = travel(if choice < 0.58 { Sniff } else { Rest }, at, 0.);
-            let duration = memory.pick() as f64;
-            p.span = crate::ticks(if glance { 0.95 + duration * 0.6 } else { 2.1 + duration * 3.2 });
-            return Some(p);
+        let still = matches!(old.mode, Rest | Sniff);
+        if memory.dash > 0 || still && mood.play * mood.energy > 0.3 && memory.pick() < 0.34 {
+            if memory.dash == 0 {
+                memory.dash = 2 + (3. * memory.pick()) as u8;
+                memory.mood.play *= 0.6;
+            }
+            memory.dash -= 1;
+            for _ in 0..16 {
+                let goal = cat_point(memory.pick() * 6.8 - 3.4, memory.pick() * 8.5 - 5.22);
+                if at.distance(goal) < 1.5 || !cat_clear(at, goal) || !cat_can_pass(at, goal, obstacles) {
+                    continue;
+                }
+                memory.destination = Some(cat_pair(goal));
+                return Some(travel(Explore, goal, 1.5 + 0.25 * memory.pick()));
+            }
+            memory.dash = 0;
         }
+        // One thing leads to another, such as a shake after digging.
+        let again = still && memory.chain < 2 && memory.pick() < 0.2 + 0.5 * mood.snow;
+        if !still || again {
+            memory.chain += again as u8;
+            let act = memory.habit(false);
+            return Some(memory.stop(act, time, at, yaw, None));
+        }
+        memory.chain = 0;
+        let mut best: Option<(f32, Vector, Vector)> = None;
+        let mut found = 0;
         for _ in 0..16 {
             let goal = cat_point(memory.pick() * 6.8 - 3.4, memory.pick() * 8.5 - 5.22);
             if !cat_safe(goal) || at.distance(goal) < 0.76 {
                 continue;
             }
             let next = waypoint(goal);
-            if at.distance(next) > 0.15 {
-                memory.destination = Some(cat_pair(goal));
-                let mut path = travel(Explore, next, 0.55 + 0.34 * memory.pick());
-                if path.span >= crate::ticks(2.25) && memory.pick() < 0.5 {
-                    path.scent = 0.32 + 0.36 * memory.pick();
-                    path.span += crate::ticks(0.56);
-                }
-                return Some(path);
+            if at.distance(next) <= 0.15 {
+                continue;
             }
+            // Prefer somewhere it has not just been. A tired cat stays close.
+            let fresh = memory.past.iter().map(|p| goal.distance(cat_flat(*p))).fold(3., f32::min);
+            let score = fresh - 0.8 * (1. - mood.energy) * at.distance(goal);
+            if best.is_none_or(|b| score > b.0) {
+                best = Some((score, goal, next));
+            }
+            found += 1;
+            if found == 3 {
+                break;
+            }
+        }
+        if let Some((_, goal, next)) = best {
+            memory.past = [cat_pair(goal), memory.past[0], memory.past[1]];
+            memory.destination = Some(cat_pair(goal));
+            let pace = (0.5 + 0.33 * memory.pick()) * (0.84 + 0.3 * mood.energy) + 0.14 * mood.fear;
+            let mut path = travel(Explore, next, pace);
+            if path.span >= crate::ticks(2.25) && memory.pick() < 0.5 {
+                path.scent = 0.32 + 0.36 * memory.pick();
+                path.span += crate::ticks(0.56);
+            }
+            return Some(path);
         }
         Some(travel(Sniff, at, 0.))
     }
@@ -793,52 +1095,21 @@ impl Room {
 
     fn step_stall_cat(&mut self) {
         let cat = &self.festive.cat;
-        if self.tick < cat.until || self.tick < cat.memory.next {
+        // Between decisions keep an eye out for somebody walking up.
+        let due = self.tick >= cat.memory.next;
+        if self.tick < cat.until || !due && (cat.roam.is_none() || self.tick % 5 != 0) {
             return;
         }
         let Some(frame) = CatFrame::for_room(self) else { return };
         let occupied = self.players.values().any(|p| self.portrait_position(p).is_some());
         let time = self.tick - cat.delay;
-        if cat.roam.is_none() {
-            let phase = (time as i64 - cat.house) as u64 % cat_period();
-            let apron = crate::ticks(11.54);
-            // A quiet observer can watch the nap. Wake for a close footstep,
-            // a fast approach or a moving ball, leaving time to uncurl.
-            if phase > crate::ticks(1.5) && phase < crate::ticks(6.5) {
-                let bed = cat_point(-1.90, -0.88);
-                let awake = occupied || self.cat_visitor(&frame, bed, 0, false).is_some_and(|g| {
-                    let offset = bed - g.at;
-                    let range = offset.length();
-                    range < 0.85 || (range < 2.8 && g.velocity.dot(offset) > 1.6 * range)
-                }) || self.cat_ball(&frame, bed, -1).is_some();
-                if awake {
-                    self.festive.cat.house -= (crate::ticks(8.12) - phase) as i64;
-                    self.revision += 1;
-                }
-            }
-            // Wash and Greet share the same seated counter pose. Once dry,
-            // keep a quiet guest company instead of always ducking behind
-            // the till. The new origin also drives reach and late joins.
-            if (crate::ticks(26.50)..crate::ticks(26.68)).contains(&phase) {
-                let counter = cat_point(0., -1.105);
-                if occupied || self.cat_visitor(&frame, counter, 0, false).is_some_and(|g|
-                    g.at.z < counter.z && g.at.distance(counter) < 1.55 && g.velocity.length() < 0.4)
-                {
-                    self.festive.cat.house -= (crate::ticks(39.22) - phase) as i64;
-                    self.revision += 1;
-                }
-            }
-            if phase < apron || phase >= crate::ticks(12.36) {
-                self.festive.cat.memory.next = self.tick + crate::ticks(0.1);
+        let effort = cat.effort();
+        self.festive.cat.memory.mood.advance(time, effort);
+        if self.festive.cat.roam.is_none() {
+            self.step_cat_indoors(&frame, time, occupied);
+            if self.festive.cat.roam.is_none() {
                 return;
             }
-            let cat = &mut self.festive.cat;
-            let start = cat_point(-1.93, -1.97);
-            cat.roam = Some(CatPath::new(CatIntent::Sniff, time, start, 125., start, 0., false, &[]));
-            cat.memory.seed ^= self.epoch ^ self.tick;
-            cat.memory.home = time + crate::ticks(32. + 24. * cat.memory.pick() as f64);
-            cat.memory.bored = time + crate::ticks(7.);
-            self.revision += 1;
         }
         let cat = &self.festive.cat;
         let path = cat.roam.unwrap();
@@ -850,10 +1121,18 @@ impl Room {
             }
         }
         let m = &self.festive.cat.memory;
-        let plan = if occupied || !cat_safe(at) {
+        let plan = if !due {
+            if occupied || !cat_safe(at) {
+                return;
+            }
+            let obstacles = self.cat_obstacles(&frame, path.prop);
+            let Some(way) = self.festive.cat.make_way(time, None, &obstacles) else { return };
+            Some(way)
+        } else if occupied || !cat_safe(at) {
             let centre = frame.ground(self.map.point(photobooth::CENTRE.to_array()));
             let obstacles = self.cat_obstacles(&frame, -1);
-            self.festive.cat.portrait_walk(time, centre, occupied, &obstacles)
+            let cat = &mut self.festive.cat;
+            cat.portrait_walk(time, centre, occupied, &obstacles).and_then(|p| cat.brake(time, &p, None, &obstacles).unwrap_or(Some(p)))
         } else {
             let guest = self.cat_visitor(&frame, at, m.friend, time >= m.bored);
             let ball = self.cat_ball(&frame, at, if path.mode == CatIntent::Chase { path.prop } else { -1 });
@@ -864,9 +1143,12 @@ impl Room {
         cat.memory.next = self.tick + crate::ticks(0.1);
         if let Some(plan) = plan {
             cat.roam = Some(plan);
-            cat.memory.bat_at = (plan.mode == CatIntent::Pounce).then_some(plan.start + plan.turn + crate::ticks(0.56));
-            cat.memory.next =
-                self.tick + crate::ticks(if plan.mode == CatIntent::Follow { 0.38 } else { 0.14 });
+            cat.temper = cat.memory.mood.temper();
+            cat.memory.bat_at = (plan.mode == CatIntent::Pounce && plan.prop >= 0).then_some(plan.start + plan.turn + crate::ticks(0.56));
+            // Look again before a short leg starts to brake.
+            let coast = (plan.turn + plan.span).saturating_sub(crate::ticks(0.3));
+            cat.memory.next = self.tick
+                + if plan.mode == CatIntent::Follow { coast.clamp(crate::ticks(0.14), crate::ticks(0.38)) } else { crate::ticks(0.14) };
             self.revision += 1;
         } else if cat.roam.is_none() {
             self.revision += 1;

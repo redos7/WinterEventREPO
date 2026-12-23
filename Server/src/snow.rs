@@ -893,6 +893,8 @@ impl Room {
     fn snow_by(&mut self, by: i32) {
         if let Some(p) = self.snow.puffs.last_mut() {
             p.by = by;
+            let at = Vector::from_array(p.at);
+            self.cat_snowed(at, by);
         }
     }
     /// A puff of snow (`kind` 0) or a lump broken (`kind` 1 to 3, how hard, into `pieces`), told to clients.
