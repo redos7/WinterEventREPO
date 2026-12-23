@@ -965,6 +965,12 @@ shown as typed; players on 2.28.x cannot enter a password room.
 
 Полный эффект — с миром сервера 2.28.0. Игроки 2.24.0 и 2.27.0 тоже могут играть в нём, но новые места видят коробками. 2.28.0 играет и в мире 2.24.0, без новинок мира.
 
+## New Year guests
+
+Open **Esc → Костюмы → Гостьи** and look in the third row. Penny carries Santa’s letters in a swinging mailbag and flaps her flippers. Runa’s fox tail glows with the northern lights. Clementine wears a mandarin-peel skirt and a string bag of fruit. Bijou’s gown is a glass bauble that sways like one on a branch. Dasha is a nesting doll with two smaller dolls stacked on her head.
+
+All five are available without a role. They occupy slots 45–49 and preserve every saved selection. Update the world and every player together: worlds up to 2.34.54 reject these slots, and earlier clients cannot draw them.
+
 ## Christmas party guests in 2.27.0
 
 Open **Esc → Костюмы → Гостьи** and look in the second row. Kitty wears a bell and a swishing calico tail. Pixie’s pink PICK ME marquee bounces on a spring. Ruby’s feather fan sways above a velvet gown with a satin train. Cleo wears gold hoops, a snowflake comb and a crossbody bag with a swinging bauble. Nyx has two-tone pigtails, lit antlers and a pixel heart.

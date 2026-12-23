@@ -19,7 +19,7 @@
 
 There is also a photo booth, a market with a cat, and a few places nobody will tell you about.
 
-### 43 costumes
+### 48 costumes
 
 ![Costumes](https://raw.githubusercontent.com/redos7/WinterEventREPO/2e51a95b6604dd7ad34aeb62c4938002a70fb7ac/ServerHost/web/assets/art/skins-strip.jpg)
 

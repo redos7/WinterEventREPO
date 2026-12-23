@@ -152,7 +152,9 @@ Worlds with the `throw_aim` capability accept a throw with a prop index, an obse
 
 Update the Rust world and all clients together to 2.27.0. The «Гостьи» tab adds Kitty, Pixie, Ruby, Cleo and Nyx (IDs 39–43). Earlier worlds reject these IDs. Existing costumes 1–38 keep their numbers and permissions.
 
-The wardrobe quest draws from all twenty-five public outfits (1–10 and 29–43). The transport still forwards the same `costume` action. Staff IDs and permissions stay unchanged.
+Penny, Runa, Clementine, Bijou and Dasha use IDs 45–49. Worlds up to 2.34.54 reject 45–49, so update the world before or together with the clients.
+
+The wardrobe quest draws from all thirty public outfits (1–10, 29–43 and 45–49). The transport still forwards the same `costume` action. Staff IDs and permissions stay unchanged.
 
 ## Stage wardrobe in 2.22.0
 

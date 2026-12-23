@@ -111,6 +111,23 @@ namespace StarlightCabaret
                 case "Nyx":
                     tint = Color.Lerp(new Color(.48f,1,1), new Color(1,.4f,.87f), Mathf.SmoothStep(0,1,wave));
                     break;
+                case "Penny":
+                    tint = new Color(1f, .82f + .18f * wave, .7f + .24f * wave) * (.92f + .16f * wave);
+                    break;
+                case "Runa":
+                    float drift = Mathf.SmoothStep(0, 1, .5f + .5f * Mathf.Sin(time * .83f + offset));
+                    tint = Color.Lerp(new Color(.62f,1f,.86f), new Color(1f,.72f,1f), drift) * (.94f + .2f * wave);
+                    break;
+                case "Clementine":
+                    tint = new Color(1f, .87f + .13f * wave, .72f + .2f * wave) * (.86f + .22f * wave);
+                    break;
+                case "Bijou":
+                    float bulb = .5f + .5f * Mathf.Sin(time * 3.7f + offset);
+                    tint = Color.Lerp(new Color(1f,.74f,.8f), Color.white, bulb) * (.74f + .42f * bulb * bulb);
+                    break;
+                case "Dasha":
+                    tint = new Color(1f, .8f + .2f * wave, .6f + .3f * wave) * (.9f + .15f * wave);
+                    break;
                 case "Pippa":
                     tint = Color.Lerp(new Color(.89f,.62f,1f), new Color(1f,.96f,1f), wave);
                     break;

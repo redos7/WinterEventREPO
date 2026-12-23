@@ -37,8 +37,13 @@ namespace StarlightCabaret
             ("Belle", L.T("Зимняя карусель"), "Belle"),
             ("Kitty", L.T("Кошка с бубенчиком"), "Kitty"), ("Pixie", L.T("Пикми"), "Pixie"),
             ("Ruby", L.T("Дива кабаре"), "Ruby"), ("Cleo", "Clean girl", "Cleo"),
-            ("Nyx", L.T("Неоновая e-girl"), "Nyx")
+            ("Nyx", L.T("Неоновая e-girl"), "Nyx"),
+            ("", "", ""), // Finery.Preset holds this ID. Exists() keeps it out of every list.
+            ("Penny", L.T("Почтальон Санты"), "Penny"), ("Runa", L.T("Лисица сияния"), "Runa"),
+            ("Clementine", L.T("Новогодний мандарин"), "Clementine"), ("Bijou", L.T("Ёлочный шар"), "Bijou"),
+            ("Dasha", L.T("Матрёшка"), "Dasha")
         });
+        internal static bool Exists(int preset) => preset >= 1 && preset <= Options.Count && preset != Finery.Preset;
         static readonly AccessTools.FieldRef<GameplayManager, bool> CosmeticsVisible =
             AccessTools.FieldRefAccess<GameplayManager, bool>("cosmetics");
         static readonly AccessTools.FieldRef<PlayerCosmetics, bool> AwaitingSetup =
@@ -60,17 +65,17 @@ namespace StarlightCabaret
             this.log = log;
             foreach(var preview in UnityEngine.Object.FindObjectsByType<PlayerAvatarMenu>(FindObjectsInactive.Include,FindObjectsSortMode.None))previews.Add(preview);
             choice = config.Bind("Wardrobe", "Selected costume", 1, new ConfigDescription(
-                string.Join(", ", Options.Select((option, index) => $"{index + 1} {option.Name}")) + ". Applies at Starlight Cabaret.",
+                string.Join(", ", Enumerable.Range(1, Options.Count).Where(Exists).Select(preset => $"{preset} {Options[preset - 1].Name}")) + ". Applies at Starlight Cabaret.",
                 new AcceptableValueRange<int>(1, Options.Count)));
         }
 
-        internal int Selected => choice.Value;
+        internal int Selected => Exists(choice.Value) ? choice.Value : 1;
         // Presets are persisted locally and sent over the wire. New releases append
         // costumes instead of renumbering the existing tabs.
         internal static int Category(int preset) => preset switch
         {
             >= 1 and <= 10 or >= 29 and <= 33 => 0,
-            >= 34 and <= 43 => 1,
+            >= 34 and <= 43 or >= 45 and <= 49 => 1,
             11 or 12 or 13 or 20 or 21 or 26 => 2,
             14 or 15 or 16 or 22 or 23 or 27 => 3,
             17 or 18 or 19 or 24 or 25 or 28 => 4,
@@ -82,7 +87,7 @@ namespace StarlightCabaret
             2 => "dj", 3 => "operator", 4 => "host", _ => null
         };
         internal static bool Allowed(int preset) => preset == Finery.Preset ? Finery.Mine : RequiredRole(preset) == null || NativeCabaretClient.Active && RequiredRole(preset) == (string)StageRoles.Mine?["role"]?["kind"];
-        int Chosen => Allowed(choice.Value) ? choice.Value : 1;
+        int Chosen => Allowed(Selected) ? Selected : 1;
         static bool Fine => Finery.On && Finery.Ready;
         int Effective => Fine ? Finery.Preset : Chosen;
         /// What is on, for the picker.
@@ -98,7 +103,7 @@ namespace StarlightCabaret
         internal void Select(int index)
         {
             if (index == Finery.Preset) { if (Finery.Mine && !Finery.On) Finery.Wear(true); return; }
-            if (index < 1 || index > Options.Count || !Allowed(index)) return;
+            if (!Exists(index) || !Allowed(index)) return;
             if (Finery.On) Finery.Wear(false);
             if (index == Selected) return;
             choice.Value = index;
@@ -157,7 +162,7 @@ namespace StarlightCabaret
                 {
                     if (avatar == PlayerAvatar.instance) preset = Effective;
                     else if (online && avatar.photonView && avatar.photonView.Owner?.CustomProperties[Property] is int remote &&
-                             remote > 0 && remote <= Options.Count) preset = remote;
+                             Exists(remote)) preset = remote;
                 }
                 Equip(target, preset);
                 if (avatar == PlayerAvatar.instance) Gear(target, preset);
@@ -178,7 +183,7 @@ namespace StarlightCabaret
         internal GameObject[] AttachPreview(int preset, Transform rig) => models.Attach(preset, rig);
         internal GameObject[] AttachGuest(int preset, Transform rig)
         {
-            if(preset<1||preset>Options.Count&&preset!=Finery.Preset||(!NativeCabaretClient.Active&&(!GameplayManager.instance||!CosmeticsVisible(GameplayManager.instance))))return Array.Empty<GameObject>();
+            if(!Exists(preset)&&preset!=Finery.Preset||(!NativeCabaretClient.Active&&(!GameplayManager.instance||!CosmeticsVisible(GameplayManager.instance))))return Array.Empty<GameObject>();
             try{return models.Attach(preset,rig);}
             catch(Exception ex){if(reported.Add(preset))log.LogError($"Could not equip remote {preset}: {ex}");return Array.Empty<GameObject>();}
         }

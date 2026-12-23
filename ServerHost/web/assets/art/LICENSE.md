@@ -18,7 +18,8 @@ the rest of this repository. `manifest.json` lists every file with its size, its
 - `skin-*`, `skins-strip` (`kind: render`) — the mod's own costume renders (from `Players/Christmas/*Lineup.png`,
   rendered by `Authoring/ChristmasWardrobe/preview.py` on the game's meshes with the shipping costume files), cut
   out and placed on a common backdrop. In these renders the robot body is white; in the game the default body is
-  silver and players can colour it.
+  silver and players can colour it. `skin-penny`, `skin-runa`, `skin-clementine`, `skin-bijou` and `skin-dasha` are
+  renders of the game's own avatar in these costumes, taken in the game on the same backdrop.
 
 The robot character is from R.E.P.O. (semiwork); the mod is a fan modification and these images are shown only
 to present it.
