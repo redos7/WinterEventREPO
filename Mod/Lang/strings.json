@@ -9112,6 +9112,10 @@
    "ru": "Прыгни в воду",
    "en": "Jump into the water"
   },
+  "high.jump": {
+   "ru": "Прыгай: вниз лететь мягко",
+   "en": "Jump: it is a soft way down"
+  },
   "glass.sit": {
    "ru": "   Войти в вагон",
    "en": "   Step aboard"

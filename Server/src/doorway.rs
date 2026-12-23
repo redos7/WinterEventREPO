@@ -116,6 +116,9 @@ impl Player {
 
     // What stops this walker: the estate or the library, and in there the workshop's gate unless it is open for them.
     fn walk_groups(&self) -> InteractionGroups {
+        if self.aloft_now {
+            return road_group();
+        }
         let mut groups = door_groups(self.in_doorway());
         if self.in_doorway() && !self.hour_open {
             groups.memberships = Group::GROUP_2 | Group::GROUP_3;
@@ -126,6 +129,7 @@ impl Player {
 
     fn set_doorway(&mut self, physics: &mut PhysicsWorld, inside: bool) {
         self.doorway_at_warp = inside.then_some(self.warp);
+        (self.high, self.aloft_now) = (false, false);
         physics.colliders[self.collider].set_collision_groups(self.walk_groups());
     }
 

@@ -1,0 +1,14 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "Windows/D3D11",
+  "bundle": "6f3ff112c897edf6b03895dee2cc06f33afdac94bc060bc62474deb1377bb6ac",
+  "sources": {
+    "Assets/Editor/BuildRoad.cs": "507313e16df9a21bd0888960acee94ac53383bf68be26a6d98d55a67f26cefcb",
+    "Assets/HighCloud.shader": "06ed554e7a6e52e5e9cd03853082f63f20c34bd44e193a693493d8a81f2680d0",
+    "Assets/HighCurtain.shader": "b7fadf6c61f52115836ce5a11b5526160dcf8a12cf3f53a17b1d52031118df93",
+    "Assets/HighGlow.shader": "958cf5b7e6555c6995051981cfba40c65de1ef1c39baeec6c51e87543e3a1ac4",
+    "Assets/HighIce.shader": "5ce18fe2909801d21dd648bbd538f56d80dea0e1c4a544e3f29ba2af18d88961",
+    "Assets/HighLight.cginc": "47cf49eea8a08a79065f5db81e9cb527984702bff35e025de298254c7133c884",
+    "Assets/HighRibbon.shader": "387456b7d3529824353ffa8df5e6b501c9e9a52c10733e4927ef6cc0175c4282"
+  }
+}

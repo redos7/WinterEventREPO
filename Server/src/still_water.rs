@@ -103,7 +103,7 @@ impl WalkFrame {
 }
 impl Player {
     fn under_ice(&self, door: Option<Vector>, at: Vector) -> bool {
-        self.in_doorway() && door.is_some_and(|d| under_ice(d, at))
+        self.in_doorway() && !self.aloft(door, at) && door.is_some_and(|d| under_ice(d, at))
     }
 }
 
@@ -111,7 +111,8 @@ impl Room {
     /// Under the ice or behind the glass: nowhere to be set down on foot without the flag.
     fn beyond(&self, at: Vector) -> bool {
         let q = water_out(Vector::ZERO, at - self.map.point(WATER_AT));
-        at.x - self.map.origin[0] < GLASS_WEST || self.water.centre.is_some() && q.y > 0. && q.y < 14. && q.x.hypot(q.z) < WATER_REACH + 1.
+        // (Nor in the air over the estate: high_road.rs.)
+        at.x - self.map.origin[0] < GLASS_WEST || at.y - self.map.origin[1] > 13. || self.water.centre.is_some() && q.y > 0. && q.y < 14. && q.x.hypot(q.z) < WATER_REACH + 1.
     }
     fn water_put(&self, state: &mut Value) {
         if self.water.centre.is_none() {

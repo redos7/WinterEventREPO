@@ -1007,6 +1007,7 @@ impl Room {
             p.role.return_position = None;
         }
         p.warp = p.warp.wrapping_add(1);
+        (p.high, p.aloft_now, p.gliding) = (false, false, false);
         p.role.follow = 0;
         let flying = p.role.flying;
         let body = &mut self.physics.bodies[p.body];
