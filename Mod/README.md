@@ -2,6 +2,22 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.51
+
+- У кота на рынке теперь есть настроение. Ласка и печенье завоёвывают его доверие, снежок или петарда пугают, бодрый кот больше играет, а уставший больше отдыхает.
+- У кота появились новые привычки: он копается в снегу, чешется, потягивается, стряхивает снег, ложится, подобрав лапы, и подкрадывается перед прыжком.
+- Кот отходит с дороги, если идти прямо на него. За вами он поворачивает по дуге, не останавливаясь на углах.
+- Кот двигается естественнее: плечи, спина и хвост не ломаются на поворотах, когда он садится и когда спит.
+- Обновить нужно и мод, и сервер. Со старым сервером кот ходит по-прежнему.
+
+### English
+
+- The market cat has moods now. Petting and biscuits win its trust, a snowball or a firecracker frightens it, and it plays more when it is lively and rests more when it is tired.
+- It has new habits around the stall: it digs in the snow, scratches, stretches, shakes the snow off, lies down with its paws tucked in and stalks before it pounces.
+- It steps aside for people who walk at it, and follows you round corners in curves without stopping to turn.
+- It moves more naturally: its shoulders, back and tail hold together through turns, sits and naps.
+- Update both the mod and the Event Server. With an older server the cat keeps its old round.
+
 ## 2.34.50
 
 - Небольшие улучшения поместья.
