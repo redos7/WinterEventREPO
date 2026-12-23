@@ -317,7 +317,7 @@ namespace StarlightCabaret
         (bool,bool,bool,bool,int,int,int,int,string,int) lastStatus;
         internal static bool CanJoin(JObject row)
         {
-            return row!=null && PlayerList.Role(row)=="guest" && (bool?)row["role"]?["flying"]!=true &&
+            return row!=null && PlayerList.Plays(PlayerList.Role(row)) && (bool?)row["role"]?["flying"]!=true &&
                 row["wing"]?.Type!=JTokenType.Integer && row["seat"]?.Type!=JTokenType.Integer &&
                 (bool?)row["riding"]!=true && (bool?)row["removed"]!=true;
         }

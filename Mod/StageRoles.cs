@@ -28,10 +28,10 @@ namespace StarlightCabaret {
   internal static void Keys(bool accepting){if(!Supported||!accepting||Time.unscaledTime<nextKey)return;string role=(string)Mine?["role"]?["kind"]??"guest";string action=null;
    // The old Input and the game's Input System both: whichever is live on this machine.
    var keys=UnityEngine.InputSystem.Keyboard.current;bool Down(KeyCode legacy,UnityEngine.InputSystem.Key key)=>Input.GetKeyDown(legacy)||keys!=null&&keys[key].wasPressedThisFrame;
-   if(role!="guest"&&Down(KeyCode.F,UnityEngine.InputSystem.Key.F))action="primary";
+   bool powers=!PlayerList.Plays(role);if(powers&&Down(KeyCode.F,UnityEngine.InputSystem.Key.F))action="primary";
    if(role=="operator"&&Down(KeyCode.Q,UnityEngine.InputSystem.Key.Q))action="flight";
    if(role=="operator"&&Down(KeyCode.R,UnityEngine.InputSystem.Key.R))action="broadcast";
-   if(role!="guest"&&Pad.Down(PadKey.Role))action="primary";else if(role=="operator")action=Pad.Down(PadKey.Leave)?"flight":Pad.Down(PadKey.Air)?"broadcast":action;
+   if(powers&&Pad.Down(PadKey.Role))action="primary";else if(role=="operator")action=Pad.Down(PadKey.Leave)?"flight":Pad.Down(PadKey.Air)?"broadcast":action;
    if(action!=null){nextKey=Time.unscaledTime+.25f;KeyAt=Time.unscaledTime;Flip(action);}
   }
   /// How one of my role's switches stands: "primary" (the operator unseen, the DJ at the desk, the host holding the
@@ -106,7 +106,7 @@ namespace StarlightCabaret {
    }
    return false;
   }
-  static string Clean(string text)=>(text??"").Replace("<","‹");
+  internal static string Clean(string text)=>(text??"").Replace("<","‹");
   /// The role's line at the bottom left: its state first (on air, whom the camera follows, the microphone), then its keys,
   /// each saying what it will do now; a key the server refused says why for a few seconds.
   static string Help(string role){
@@ -115,7 +115,7 @@ namespace StarlightCabaret {
     line=L.T("Оператор")+(shown==me?L.T(" · <color=#FF6A5A>В ЭФИРЕ</color>"):"")+(following>0?L.T(" · слежу за ")+Clean(NativeCabaretClient.NameFor(following)??(L.T("игроком ")+following)):"")
      +" · [F] "+(hidden?L.T("показаться"):L.T("невидимость"))+" · [Q] "+(flying?L.T("приземлиться"):L.T("полёт"))+" · [R] "+(shown==me?L.T("снять с эфира"):L.T("в эфир"))+(flying?L.T(" · [Пробел/Ctrl] выше/ниже"):"")+L.T(" · [Esc] → Оператор");}
    else if(role=="host")line=L.T("Ведущий")+((int?)stage?["microphone"]==me?L.T(" · микрофон у вас · [F] вернуть микрофон"):L.T(" · [F] взять микрофон"))+L.T(" · [Esc] → «Ведущий»");
-   else return "";
+   else return role=="jury"&&Karaoke.Supported?L.T("Жюри · после каждой песни поставьте оценку от 1 до 10"):"";
    float since=Time.unscaledTime-NativeCabaretClient.LastErrorAt;
    if(NativeCabaretClient.LastErrorAt>=KeyAt&&NativeCabaretClient.LastErrorAt-KeyAt<3&&since<4)line+="\n<color=#FF8C66>"+Clean(QuestConsole.Refusal(NativeCabaretClient.LastError))+"</color>";
    return line;}

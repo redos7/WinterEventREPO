@@ -772,7 +772,7 @@ namespace StarlightCabaret
             // The night run is not a room: its team is wherever the train is.
             NightRun=false;
             if(here<0)for(int i=0;i<views.Length&&i<runs.Count;i++)if(views[i].Type=="voyage"&&Member(quest,(int?)runs[i]["team"]??0)){here=i;NightRun=true;break;}
-            for(int i=0;i<views.Length&&i<runs.Count;i++)Present(views[i],(JObject)runs[i],quest,role!="guest",here==i,body);
+            for(int i=0;i<views.Length&&i<runs.Count;i++)Present(views[i],(JObject)runs[i],quest,!PlayerList.Plays(role),here==i,body);
             Announce(quest);
             Hunt(quest,here<0&&role!="host"&&role!="operator",body);
             var view=here>=0&&here<views.Length&&here<runs.Count?views[here]:null;

@@ -45,11 +45,14 @@ namespace StarlightCabaret
             return null;
         }
         internal static string Role(JObject row)=>(string)row?["role"]?["kind"]??"guest";
+        /// Plays the evening's rooms and games (the world's StageRole::plays): the jury does, the rest of the staff does not.
+        internal static bool Plays(string kind)=>kind is "guest" or "jury";
         internal static Color RoleColour(string kind) => kind switch
         {
             "host" => DeskKit.Gold,
             "dj" => new Color(.4f,.88f,.82f),
             "operator" => new Color(.57f,.76f,1),
+            "jury" => new Color(.80f,.68f,1),
             _ => DeskKit.Dim
         };
         internal static string DisplayName(int actor, string name)
@@ -64,7 +67,7 @@ namespace StarlightCabaret
             string display = text.ToString().Trim();
             return display.Length == 0 ? "#" + actor : display;
         }
-        internal static int Rank(string kind)=>kind=="host"?0:kind=="dj"?1:kind=="operator"?2:3;
+        internal static int Rank(string kind)=>kind=="host"?0:kind=="dj"?1:kind=="operator"?2:kind=="jury"?3:4;
         internal static JObject[] Teams=>(NativeCabaretClient.Quest?["teams"] as JArray)?.Cast<JObject>().ToArray()??new JObject[0];
         internal static int TeamOf(JObject[] teams,int actor){foreach(var t in teams)if(((t["members"] as JArray)??new JArray()).Any(m=>(int)m==actor))return (int)t["id"];return 0;}
         internal static string TeamLabel(JObject[] teams,int id){string name=(string)teams.FirstOrDefault(t=>(int)t["id"]==id)?["name"];return string.IsNullOrEmpty(name)?L.T("команда ")+id:name;}

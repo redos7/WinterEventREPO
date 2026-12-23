@@ -114,6 +114,7 @@
  "role.host": "Host",
  "role.dj": "DJ",
  "role.operator": "Operator",
+ "role.jury": "Jury",
  "role.guest": "Guest",
  "where.hall": "In the hall",
  "where.room": "In a quest room",

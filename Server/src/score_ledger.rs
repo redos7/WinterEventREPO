@@ -247,7 +247,8 @@ impl Room {
         let before = if before == 0 { u64::MAX } else { before };
         let mut rows = Vec::new();
         let mut more = false;
-        for e in self.ledger.entries.iter().rev().filter(|e| e.seq < before && (name.is_empty() || e.name == name)) {
+        let hidden = self.ledger_hidden();
+        for e in self.ledger.entries.iter().rev().filter(|e| e.seq < before && e.seq < hidden && (name.is_empty() || e.name == name)) {
             if rows.len() == LEDGER_PAGE {
                 more = true;
                 break;
@@ -264,13 +265,20 @@ impl Room {
             self.revision += 1;
         }
     }
+    /// Lines from this seq on wait for the karaoke jury's marks to be shown. All of them, not just the singer's: a client
+    /// told a smaller seq than it knows forgets its whole ledger.
+    fn ledger_hidden(&self) -> u64 {
+        self.karaoke_held_points().map_or(u64::MAX, |(_, _, seq)| seq)
+    }
     /// `ledger` in the snapshot: the last seq, the oldest kept, the newest LEDGER_TAIL lines (oldest first) and the
     /// page asked for, if any (null otherwise: patches never remove a key).
     pub(crate) fn ledger_snapshot(&self) -> Value {
         let l = &self.ledger;
-        let tail: Vec<Value> = l.entries.iter().skip(l.entries.len().saturating_sub(LEDGER_TAIL)).map(|e| e.row()).collect();
+        let hidden = self.ledger_hidden();
+        let told = l.entries.partition_point(|e| e.seq < hidden);
+        let tail: Vec<Value> = l.entries.iter().take(told).skip(told.saturating_sub(LEDGER_TAIL)).map(|e| e.row()).collect();
         let page = l.page.as_ref().map_or(Value::Null, |p| json!({"for":p.viewer,"name":p.name,"before":if p.before == u64::MAX { 0 } else { p.before },"rows":p.rows,"more":p.more}));
-        json!({"seq":l.seq,"first":l.entries.front().map_or(0, |e| e.seq),"tail":tail,"page":page})
+        json!({"seq":l.seq.min(hidden - 1),"first":l.entries.front().map_or(0, |e| e.seq),"tail":tail,"page":page})
     }
 
     /// Consume the page in the same serial request that authorized it. No later
