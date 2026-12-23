@@ -115,9 +115,34 @@ namespace StarlightCabaret
                 sc.Finish();Check(sc.Score>=lowest&&sc.Score<=highest,$"end to end, sung {name}: {sc.Score} ({lowest}..{highest})");
             }
         }
+        /// The jury's marks one by one, all of them before the total, and the total before the world takes the result down.
+        static void Reveal()
+        {
+            Check(KReveal.Length(0)==0&&KReveal.Shown(0,99)==0,"no jury: the total at once");
+            foreach(int n in new[]{1,2,5,12,40})
+            {
+                int most=0,step=0;for(double t=0;t<KReveal.Length(n);t+=.01){int k=KReveal.Shown(n,t);step=Math.Max(step,k-most);most=Math.Max(most,k);}
+                Check(KReveal.Shown(n,0)==0&&step==1&&most==n,$"{n} marks: from none, one at a time, all shown before the total");
+                Check(KReveal.Shown(n,KReveal.Length(n)-.8)==n,$"{n} marks: the last stands a moment before the total");
+                Check(KReveal.Length(n)<=5,$"{n} marks: {KReveal.Length(n):0.00} s, within the world's 5 s");
+            }
+            // The world's karaoke_hold_ticks (the same table in karaoke_tests.rs): when everybody may see the points.
+            foreach(var (n,hold) in new[]{(1,1.0),(2,1.9),(3,2.8),(5,4.2),(12,4.2)})
+                Check(KReveal.At(n,n-1)<hold&&hold<KReveal.Length(n),$"{n} marks: the points at {hold} s, after the last mark ({KReveal.At(n,n-1):0.00}) and before the total ({KReveal.Length(n):0.00})");
+        }
+        /// The jurors still to mark, as many names as the desk's line holds.
+        static void Waiting()
+        {
+            string Line(int most,params string[] names)=>KReveal.Names("wait: ",names,s=>s.Length<=most);
+            Check(Line(99,"Ann","Bob","Kim")=="wait: Ann, Bob, Kim","all the names when they fit");
+            Check(Line(18,"Ann","Bob","Kim")=="wait: Ann, Bob +1","what does not fit is counted");
+            Check(Line(13,"Ann","Bob","Kim")=="wait: Ann +2","one name and the count");
+            Check(Line(3,"Ann","Bob")=="wait: Ann +1","one name at least, however narrow");
+            Check(Line(99)=="","nobody to wait for: nothing");
+        }
         static int Main()
         {
-            Detector();Scorer();EndToEnd();
+            Detector();Scorer();EndToEnd();Reveal();Waiting();
             Console.WriteLine($"RESULT {passed} passed, {failed} failed");return failed;
         }
     }

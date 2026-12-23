@@ -32,6 +32,25 @@ namespace StarlightCabaret
             return null;
         }
     }
+    /// When each of the jury's marks is shown, in seconds after the vote closes; the total follows at Length.
+    internal static class KReveal
+    {
+        const double First=.5,Rest=1;
+        static double Gap(int marks)=>Math.Min(.9,3.2/Math.Max(1,marks-1));
+        public static double At(int marks,int i)=>First+i*Gap(marks);
+        /// The names after `lead`, as many as fit, the rest as a count.
+        public static string Names(string lead,System.Collections.Generic.IList<string> names,Func<string,bool> fits)
+        {
+            for(int n=names.Count;n>0;n--)
+            {
+                string line=lead+string.Join(", ",System.Linq.Enumerable.Take(names,n))+(n<names.Count?" +"+(names.Count-n):"");
+                if(n==1||fits(line))return line;
+            }
+            return "";
+        }
+        public static double Length(int marks)=>marks<=0?0:At(marks,marks-1)+Rest;
+        public static int Shown(int marks,double age)=>marks<=0||age<First?0:Math.Min(marks,1+(int)((age-First)/Gap(marks)+1e-6));
+    }
     internal static class KPitch
     {
         public static double Midi(double hz)=>69+12*Math.Log(hz/440.0,2);

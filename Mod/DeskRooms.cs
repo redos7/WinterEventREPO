@@ -292,7 +292,7 @@ namespace StarlightCabaret
             int fitting=cards.Count(c=>Free(c.Index)&&Fits(c.Index,team));
             if(sending>0&&!pickedPlaying&&fitting==0&&cards.Any(c=>Free(c.Index))){DeskKit.Say(teamLegend,L.T("в ")+sending+L.T(" чел. — ни одна свободная комната на странице"));DeskKit.Tint(teamLegend,Misfit);}
             else DeskKit.Tint(teamLegend,DeskKit.Dim);
-            int guests=players.Count(p=>((string)p["role"]?["kind"]??"guest")=="guest");
+            int guests=players.Count(p=>PlayerList.Plays(PlayerList.Role(p)));
             // Until the host moves the slider, it offers the smallest size that makes no more than eight teams.
             if(!sizeTouched&&!dealSize.Dragging)size=Mathf.Clamp(Math.Max(4,(guests+7)/8),1,8);
             int made=(guests+size-1)/Math.Max(1,size);
@@ -375,7 +375,7 @@ namespace StarlightCabaret
             }
             DeskKit.Say(teamCaption,teams.Length==0?L.T("КОМАНДЫ"):L.T("КОМАНДЫ — выберите или тяните на комнату"));
             DeskKit.Show(noTeams,teams.Length==0);DeskKit.Show(noTeamsHint,teams.Length==0);
-            if(teams.Length==0){int guests=players.Count(p=>((string)p["role"]?["kind"]??"guest")=="guest");DeskKit.Say(noTeamsHint,guests>0?L.T("гостей в зале: ")+guests+L.T(" — раздайте их ниже ↓"):L.T("гостей в зале нет"));}
+            if(teams.Length==0){int guests=players.Count(p=>PlayerList.Plays(PlayerList.Role(p)));DeskKit.Say(noTeamsHint,guests>0?L.T("гостей в зале: ")+guests+L.T(" — раздайте их ниже ↓"):L.T("гостей в зале нет"));}
             DeskKit.Say(teamLegend,teams.Length==0?"":L.T("белые — в зале · голубые — в поезде · жёлтые — в комнате"));
             foreach(var c in chips)
             {

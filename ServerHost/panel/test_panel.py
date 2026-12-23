@@ -211,6 +211,29 @@ class CommandOutcome(unittest.TestCase):
                 panel.rpc({"action": "role"})
 
 
+class Roles(unittest.TestCase):
+    def test_every_role_can_be_picked_and_is_named_in_both_languages(self):
+        self.assertIn("jury", panel.ROLES)
+        picker = re.search(r"\.\.\.\[([^\]]*)\]\.map\(v=>\{const o=h\('option'", panel.PAGE).group(1)
+        self.assertEqual(sorted(re.findall(r"'(\w+)'", picker)), sorted(panel.ROLES))
+        names = re.findall(r"roles:\{([^}]*)\}", panel.PAGE)
+        self.assertEqual(len(names), 2)
+        for table in names:
+            self.assertEqual(sorted(re.findall(r"(\w+):'", table)), sorted(panel.ROLES))
+
+    def test_the_site_knows_every_role(self):
+        web = HERE.parent / "web/assets"
+        script = (web / "js/site.js").read_text()
+        for name in ("ROLE_KEYS", "rank"):
+            table = re.search(r"var " + name + r" = \{([^}]*)\}", script).group(1)
+            self.assertEqual(sorted(re.findall(r"(\w+):", table)), sorted(panel.ROLES), name)
+        for lang in ("ru", "en"):
+            strings = json.loads((web / f"i18n/{lang}.json").read_text())
+            self.assertFalse([r for r in panel.ROLES if not strings.get("role." + r)], lang)
+        css = (web / "css/site.css").read_text()
+        self.assertFalse([r for r in panel.ROLES if r != "guest" and ".badge--" + r not in css])
+
+
 class PageControls(unittest.TestCase):
     def test_every_command_control_is_gated(self):
         """A control that sends a command is made with cmd() (or carries data-cmd), so busy and stale switch it off."""
@@ -261,6 +284,12 @@ class PublicStatus(unittest.TestCase):
         text = json.dumps(s)
         for leak in ("actor", "Closed one", "members", "/tmp", "/opt", "server\"}"):
             self.assertNotIn(leak, text, leak)
+
+    def test_a_juror_is_shown_as_one(self):
+        state = fake_state()
+        state["rooms"][1]["native_world"]["players"][0]["role"]["kind"] = "jury"
+        self.write(state)
+        self.assertEqual(panel.public_status(self.web)["players"]["list"][0]["role"], "jury")
 
     def test_where(self):
         state = fake_state()
