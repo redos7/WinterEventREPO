@@ -88,6 +88,8 @@ namespace StarlightCabaret
             void StepNote(Vector3 feet, bool own) => Say("step", CabaretPlugin.Origin + feet, own ? .26f : .20f, .5f * Note(Mathf.Clamp(Mathf.FloorToInt(feet.y / 5.2f), 0, 7) + Mathf.FloorToInt(Mathf.PerlinNoise(feet.x * .6f, feet.z * .6f) * 4.5f)));
             void StarNote(Vector3 at, int k) => Say("step", at, .55f, Note(k % 8));
             void LineSound(int n) { Say("shimmer", CabaretPlugin.Origin + (Vector3)Plan.Pads[1] + Vector3.up * 2, .5f + .05f * n, .75f + .07f * n); }
+            // The seven lines ring together, low and then high, as their stars leave the floor.
+            void RiseSound() { var ear = CabaretPlugin.Origin + Local(PlayerController.instance.rb.position); Say("shimmer", ear, .75f, .5f, true); Say("shimmer", ear, .5f, 1, true); Say("step", ear, .5f, .5f, true); Say("step", ear, .4f, .75f, true); }
             void OpenSound() => Say("open", CabaretPlugin.Origin + Local(PlayerController.instance.rb.position), .4f, 1, true);
             void ClearSound() { score.Clear(); wind = breath = sail = null; Array.Clear(voices, 0, voices.Length); }
         }

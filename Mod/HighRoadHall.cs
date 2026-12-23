@@ -142,6 +142,7 @@ namespace StarlightCabaret
                     // The same stars hang in the dome, small.
                     var high = Plan.Stars[k]; Glow((Vector3)Plan.Pads[1] + new Vector3(high.x * .62f, 5.3f - .10f * new Vector2(high.x, high.y).magnitude, high.y * .62f), .20f + .15f * warm[k], c * .8f, 1);
                 }
+                if (up < 1 && !rose) { rose = true; RiseSound(); } else if (up > 3) rose = false;
                 // At the end the figure goes up: every star of it, out through the dome and into the sky.
                 if (up > 0 && up < 9 && row != null)
                     for (int k = 0; k < 12; k++)
@@ -150,7 +151,7 @@ namespace StarlightCabaret
                         if (!part) continue;
                         float u = Mathf.Clamp01((up - .4f - k * .12f) / 6.5f); u = u * u * (3 - 2 * u); if (u <= 0 || u >= 1) continue;
                         var from = StarAt(k); var to = SkyAt + SkyWay(k); var mid = from + Vector3.up * 34; var p = Vector3.Lerp(Vector3.Lerp(from, mid, u), Vector3.Lerp(mid, to, u), u);
-                        for (int q = 0; q < 5; q++) { float z = Mathf.Max(0, u - q * .012f); var w = Vector3.Lerp(Vector3.Lerp(from, mid, z), Vector3.Lerp(mid, to, z), z); Glow(w, Mathf.Lerp(.7f, 3.6f, z) * (1 - q * .16f), new Color(1, .9f, .66f) * (1.3f - q * .22f), 1); }
+                        for (int q = 0; q < 5; q++) { float z = Mathf.Max(0, u - q * .012f); var w = Vector3.Lerp(Vector3.Lerp(from, mid, z), Vector3.Lerp(mid, to, z), z); Glow(w, Mathf.Lerp(1.3f, 8.5f, z) * (1 - q * .15f), new Color(1, .9f, .66f) * (1.7f - q * .28f), 1); }
                     }
                 End(starMesh);
             }
@@ -183,7 +184,8 @@ namespace StarlightCabaret
                 if (!sky) return;
                 float born = Mathf.Clamp01(up == float.PositiveInfinity ? 1 : (up - 7.2f) / 2.5f), beat = .82f + .18f * Mathf.Sin(Time.time * .5f), feast = up < 60 ? 1 + .8f * Mathf.SmoothStep(1, 0, (up - 24) / 30) : 1;
                 if (skyStars && skyStars.HasProperty(ShowId)) skyStars.SetFloat(ShowId, born * Mathf.Min(feast, 1.7f));
-                if (skyLines) { var c = Color.white * (.62f * born * beat * feast); c.a = 1; if (skyLines.HasProperty("_TintColor")) skyLines.SetColor("_TintColor", c); else skyLines.color = c; }
+                if (skyLines) { var c = Color.white * Mathf.Min(1, .62f * born * beat * feast); // (alpha too: this shader covers with what does not shine)
+                    if (skyLines.HasProperty("_TintColor")) skyLines.SetColor("_TintColor", c); else skyLines.color = c; }
             }
             void DrawFigure(int[] f)
             {
@@ -217,6 +219,7 @@ namespace StarlightCabaret
                 sky = null; skyStars = skyLines = null; skyStarMesh = skyLineMesh = null;
             }
             float surgeAt;
+            bool rose;
             /// The aurora of the estate's own sky flares when the road may be let down: that is all the hint there is.
             void Sky()
             {

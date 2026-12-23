@@ -13,7 +13,8 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent.parent
 X0, Z0, W, H = -46, -70, 95, 103
-FIRST = [(-23.9, .80, -63.7), (-23.2, .92, -64.6), (-21.6, 1.35, -66.0), (-17.5, 2.6, -67.3), (-10, 5.0, -67.6), (0, 8.2, -67), (9, 11.4, -63), (14.5, 14.2, -55),
+# From the knoll's shoulder beside the belfry: straight through it one walks into the bell.
+FIRST = [(-22.35, .45, -63.0), (-21.7, .62, -63.9), (-20.8, 1.0, -65.0), (-19.2, 1.65, -66.3), (-16, 2.9, -67.3), (-10, 5.0, -67.6), (0, 8.2, -67), (9, 11.4, -63), (14.5, 14.2, -55),
          (16.5, 16.8, -45), (16.2, 19.2, -35), (15, 21.4, -25), (14, 23.4, -14), (13, 25.4, -3), (8.5, 27.2, 8), (-2, 29.0, 13.5), (-12.5, 30.6, 9), (-16.5, 32.2, -2)]
 SECOND = [(-17.4, 31.9, -4.6), (-15.6, 32.0, -9.4), (-10, 32.4, -14.5), (-2, 33, -20), (7.2, 33.6, -25.0)]
 THIRD = [(17.3, 33.58, -30.4), (19.6, 34.1, -32.6), (22, 35.2, -36), (25.5, 36.8, -41.2), (28.6, 38.0, -46)]
@@ -55,7 +56,7 @@ def main(cells):
         c = curve(part)
         slope = np.diff(c[:, 1]) / np.hypot(np.diff(c[:, 0]), np.diff(c[:, 2]))
         print(f'part {i}: {len(c)/2:.0f} m, steepest {math.degrees(math.atan(np.abs(slope).max())):.1f} deg')
-        road += [[round(float(v), 3) for v in q] + [HALF if i else round(min(HALF, 1.0 + .1 * n), 2)] for n, q in enumerate(c)]
+        road += [[round(float(v), 3) for v in q] + [HALF if i else round(min(HALF, .9 + .1 * n), 2)] for n, q in enumerate(c)]
     d = np.load(cells)
     zz, xx = np.mgrid[0:H, 0:W]
     cx, cz = xx + X0 + .5, zz + Z0 + .5
