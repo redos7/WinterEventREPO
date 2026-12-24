@@ -59,8 +59,7 @@ namespace StarlightCabaret
                 flowers = Put("Flowers in the ice", ice, flowerMesh, frozen, new Vector3(0, .003f, 0)); flowerCount = -1;
                 yield return null;
                 var crowd = new GameObject("Skaters far off").transform; crowd.SetParent(room.transform, false); made.Add(crowd.gameObject);
-                beyond = new MiniatureGuests(room, crowd, default)
-                { Who = actor => light.Contains(actor), Where = feet => feet - CabaretPlugin.Origin, Size = 1, Shade = new Color(.42f, .44f, .5f) };
+                beyond = new GuestsAfar(crowd);
                 BuildTwin();
             }
             Mesh Disc(float r)
@@ -154,7 +153,7 @@ namespace StarlightCabaret
                 flowerMesh.SetVertices(v); flowerMesh.SetColors(c); flowerMesh.SetUVs(0, uv); flowerMesh.SetTriangles(t, 0); flowerMesh.RecalculateBounds();
             }
 
-            void ClearIce() { beyond?.Release(); beyond = null; ice = null; well = skin = ringPaint = null; glowMesh = flowerMesh = null; flowers = null; drifting.Clear(); flowerCount = -1; for (int k = 0; k < 7; k++) { risen[k] = null; risenPaper[k] = null; } ClearTwin(); }
+            void ClearIce() { beyond?.Clear(); beyond = null; ice = null; well = skin = ringPaint = null; glowMesh = flowerMesh = null; flowers = null; drifting.Clear(); flowerCount = -1; for (int k = 0; k < 7; k++) { risen[k] = null; risenPaper[k] = null; } ClearTwin(); }
         }
     }
 }
