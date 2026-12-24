@@ -17,7 +17,7 @@ namespace StarlightCabaret
         static readonly Suit[] suits = { new(), new(), new() };
         static readonly int[] covers = { 9, 8, 7 };
         /// How far what one looks through may fly from where it rests.
-        internal static readonly float[] Loose = { 0, .9f, 2.6f };
+        internal static readonly float[] Loose = { 0, .9f, 3.4f };
         static bool shaders;
 
         internal static bool Is(int preset) => preset >= First && preset < First + Count;
@@ -121,7 +121,7 @@ namespace StarlightCabaret
         const float FarAt = 13;
         const int Points = 10;
         static readonly int ClockId = Shader.PropertyToID("_Clock"), FlowId = Shader.PropertyToID("_Flow"), SwayId = Shader.PropertyToID("_Sway"), HemId = Shader.PropertyToID("_Hem"),
-            FloorId = Shader.PropertyToID("_Floor"), TuckId = Shader.PropertyToID("_Tuck"), LiveId = Shader.PropertyToID("_Live"), FillId = Shader.PropertyToID("_Fill"), RibId = Shader.PropertyToID("_Rib");
+            FloorId = Shader.PropertyToID("_Floor"), TuckId = Shader.PropertyToID("_Tuck"), LiveId = Shader.PropertyToID("_Live"), FillId = Shader.PropertyToID("_Fill"), RibId = Shader.PropertyToID("_Rib"), FanId = Shader.PropertyToID("_Fan");
         List<Renderer> near, far;
         Transform body; int kind;
         MaterialPropertyBlock block;
@@ -135,7 +135,7 @@ namespace StarlightCabaret
         {
             (kind, body, near, far, own, still) = (which, wearer, close, away, local, standing);
             block = new MaterialPropertyBlock(); flow = Mathf.Repeat(GetInstanceID() * .37f, 60);
-            if (kind == 2) { ribs = new Vector3[2 * Points]; was = new Vector3[2 * Points]; told = new Vector4[2 * Points]; }
+            if (kind == 2) { told = new Vector4[2 * Points]; fan = new Vector4[2 * Points]; if (!still && !GetComponentInParent<CabaretFittingPreview>()) ribbons = new KinRibbons(); }
             foreach (var r in far) r.enabled = false;
         }
         void OnEnable() => sampled = false;
@@ -181,57 +181,35 @@ namespace StarlightCabaret
             block.SetFloat(ClockId, Time.unscaledTime % 3600); block.SetFloat(FlowId, flow % 3600); block.SetFloat(LiveId, Live); block.SetFloat(FillId, Fill);
             block.SetVector(SwayId, new Vector4(sway.x, sway.y, sway.z, lag)); block.SetVector(HemId, new Vector4(hem.x, hem.y * .5f, hem.z, still ? .006f : .013f + .006f * Mathf.Min(along, 4)));
             block.SetVector(FloorId, ground); block.SetVector(TuckId, new Vector4(tuck * tuck * (3 - 2 * tuck), bell, .018f * rush, 0));
-            if (kind == 2) { Fly(fresh, dt, up); block.SetVectorArray(RibId, told); }
+            if (kind == 2) { Fly(fresh || unseen, dt, step); block.SetVectorArray(RibId, told); block.SetVectorArray(FanId, fan); }
             foreach (var r in distant ? far : near) if (r) r.SetPropertyBlock(block);
             // The fitting room has framed its picture by now, so the ribbons may have their room.
             if (worn >= 0 && (worn += dt) > 1) { worn = -1; float room = FineryKin.Loose[kind]; if (room > 0) foreach (var list in new[] { near, far }) foreach (var r in list) if (r && r.sharedMaterial == FineryKin.Model(kind)?.Clear) { var b = r.localBounds; b.Expand(room); r.localBounds = b; } }
         }
 
-        // ---- two ribbons: ten points each, held at the shoulders, slowed by the air, drawn back to a loose arc
-        const float Link = .122f;
-        Vector3[] ribs, was; Vector4[] told; float left_;
+        // ---- two ribbons, ten points each: a loose arc on show, KinRibbons on somebody who wears them
+        KinRibbons ribbons; Vector4[] told, fan; bool unseen;
         Vector3 Rest(int side, float u)
         {
             float x = side * 2 - 1, t = Time.unscaledTime, breath = Mathf.Sin(t * .9f + side * 2 + u * 3) * .05f * u;
             var p = new Vector3(x * (.355f + .40f * Mathf.Sin(u * 1.75f) + breath), 1.190f - .876f + .07f * Mathf.Sin(u * 4.2f) - .86f * Mathf.Pow(u, 1.7f), -.060f - .34f * u - .05f * Mathf.Sin(t * .7f + u * 5) * u);
-            return tuck > 0 ? Vector3.Lerp(p, new Vector3(x * (.355f + .10f * u), .30f - .42f * u, -.08f - .16f * u), tuck) : p;
+            return p;
         }
-        void Fly(bool fresh, float dt, float up)
+        void Fly(bool fresh, float dt, Vector3 step)
         {
-            // In the body's own frame when it stands on show; in the world's when somebody wears it.
-            if (still || fresh) for (int i = 0; i < ribs.Length; i++) { ribs[i] = was[i] = still ? Rest(i / Points, i % Points / (Points - 1f)) : transform.TransformPoint(Rest(i / Points, i % Points / (Points - 1f))); }
-            if (!still)
+            if (ribbons == null) { for (int i = 0; i < told.Length; i++) told[i] = Rest(i / Points, i % Points / (Points - 1f)); return; }
+            // Nobody looks (no mirror either): they stay as they were, and go on from there.
+            bool seen = false; foreach (var r in distant ? far : near) if (r && r.isVisible) { seen = true; break; }
+            unseen = !seen; if (unseen && worn < 0) return;
+            // (Somebody small has small ribbons.)
+            float size = Mathf.Max(transform.lossyScale.y, .05f); var pose = new KinRibbons.Pose { At = (transform.position - body.position) / size, Right = transform.right, Up = transform.up, Ahead = transform.forward, Sky = LibraryGravity.Frame(body.position) * Vector3.up };
+            float free = 1 - .85f * tuck;
+            ribbons.Step(fresh, dt, pose, step / size, tuck, sway * free, hem * free, bell);
+            for (int i = 0; i < told.Length; i++)
             {
-                left_ = Mathf.Min(left_ + dt, .1f); const float h = 1 / 60f; var top = body.up; float air = Mathf.Abs(up) > 1 ? 1 : 0;
-                for (; left_ >= h; left_ -= h)
-                {
-                    float t = Time.unscaledTime;
-                    for (int s = 0; s < 2; s++)
-                    {
-                        int o = s * Points; ribs[o] = was[o] = transform.TransformPoint(Rest(s, 0));
-                        for (int i = 1; i < Points; i++)
-                        {
-                            float u = i / (Points - 1f); var p = ribs[o + i]; var v = (p - was[o + i]) * .915f; was[o + i] = p;
-                            var wind = transform.right * (Mathf.Sin(t * 1.9f + u * 6 + s * 2.4f) * .9f) + transform.forward * (Mathf.Sin(t * 1.3f + u * 5) * .7f);
-                            ribs[o + i] = p + v + (wind * u + top * (air * 9 * u - .5f)) * (h * h) + (transform.TransformPoint(Rest(s, u)) - p) * (.015f - .0095f * u);
-                        }
-                        for (int pass = 0; pass < 3; pass++) for (int i = 1; i < Points; i++)
-                        {
-                            var d = ribs[o + i] - ribs[o + i - 1]; float l = d.magnitude; if (l < 1e-4f) continue;
-                            var fix = d * ((l - Link) / l); if (i == 1) ribs[o + i] -= fix; else { ribs[o + i] -= fix * .5f; ribs[o + i - 1] += fix * .5f; }
-                        }
-                        for (int i = 1; i < Points; i++)
-                        {
-                            // Beside the body, over the ground.
-                            var q = transform.InverseTransformPoint(ribs[o + i]); float r = Mathf.Sqrt(q.x * q.x + q.z * q.z), least = .40f + .05f * Mathf.Clamp01(-q.y * 2);
-                            if (r < least && r > .01f) { q.x *= least / r; q.z *= least / r; ribs[o + i] = transform.TransformPoint(q); }
-                            float low = Vector3.Dot(ribs[o + i] - body.position, top); if (low < .10f) ribs[o + i] += top * (.10f - low);
-                        }
-                    }
-                }
-                for (int s = 0; s < 2; s++) { var d = transform.TransformPoint(Rest(s, 0)) - ribs[s * Points]; for (int i = 0; i < Points; i++) { float k = 1 - i / (Points - 1f); ribs[s * Points + i] += d * k; was[s * Points + i] += d * k; } }
+                told[i] = pose.In(ribbons.P[i]); var b = ribbons.Broad[i];
+                fan[i] = new Vector4(Vector3.Dot(b, pose.Right), Vector3.Dot(b, pose.Up), Vector3.Dot(b, pose.Ahead), 1);
             }
-            for (int i = 0; i < ribs.Length; i++) told[i] = still ? ribs[i] : transform.InverseTransformPoint(ribs[i]);
         }
 
         /// Sitting, riding or fallen: the cloth is gathered in.
