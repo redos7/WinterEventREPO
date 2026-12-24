@@ -15,7 +15,7 @@ namespace StarlightCabaret
         // Fallen over there is no up and down of a costume: a little over the middle of the body, however it rolls.
         const float Fallen = .55f, Middle = .45f;
         // A bare robot's crown over its eyes, and the air over any costume.
-        const float Skull = .28f, Air = .055f;
+        const float Skull = .28f, Air = .03f;
         const float Settle = 11;
 
         // By costume, in the rig's metres: the height of its top over the neck.
