@@ -354,7 +354,7 @@ namespace StarlightCabaret
             bool timed=c.Time[0].gameObject.activeSelf;string laid=(timed?"+|":"")+string.Join("|",shown.Select(DeskKit.Label));if(laid==c.Laid)return;c.Laid=laid;
             LayCardLines(c,timed);
             float w=c.Rect.rect.width,right=w-6;
-            foreach(var b in shown){bool top=b==c.Start||b==c.Rival;float s=top?.5f:.44f;float bw=CabaretPauseMenu.Fit(b,kit.Type)*s;kit.Place(b,top?w-6-bw:right-bw,top?timed?18.5f:24:timed?50.5f:49);if(!top)right-=bw+8;}
+            foreach(var b in shown){bool top=b==c.Start||b==c.Rival;float s=top?.5f:.44f;float bw=CabaretPauseMenu.Fit(b,kit.Type)*s;kit.Place(b,top?w-6-bw:right-bw,top?timed?17.5f:24:timed?50:49);if(!top)right-=bw+8;}
             // The bottom words stop short of the buttons beside them.
             float used=shown.Where(b=>b!=c.Start&&b!=c.Rival).Sum(b=>CabaretPauseMenu.Fit(b,kit.Type)*.44f+8);
             c.Sub.rectTransform.sizeDelta=new Vector2(Mathf.Max(20,w-12-used),c.Sub.rectTransform.sizeDelta.y);
