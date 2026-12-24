@@ -357,6 +357,9 @@ namespace StarlightCabaret
                 case "coins_wallet_full":return L.T("Кошелёк полон (999 монет)");
                 case "coins_too_fast":return L.T("Монеты — не так часто: подождите пару секунд");
                 case "invalid_coins":return L.T("Монет за раз: до 100 игроку, до 10 каждому всем");
+                case "title_too_long":return L.T("Титул — до 24 знаков");
+                case "title_too_fast":return L.T("Титулы — не так часто: подождите несколько секунд");
+                case "invalid_title":return L.T("В титуле нет знаков, которые можно показать");
                 case "operator_required":return L.T("Нужна роль оператора");
                 case "target_not_joined":case "not_joined":return L.T("Игрок уже вышел");
                 default:return VisitRefusal(code)??TimeRefusal(code)??HallLightScenes.Refusal(code)??ScreenConsole.Refusal(code)??ShopRefusal(code)??L.T("Сервер отказал: ")+code;

@@ -88,7 +88,7 @@ namespace StarlightCabaret
             foreach(var entry in (quest["scores"] as JArray)??new JArray())
             {
                 int actor=(int)entry["actor"];rank++;string name=(string)entry["name"];if(string.IsNullOrWhiteSpace(name))name=L.T("Игрок ")+actor;
-                items.Add(new DeskRows.Item{Key=actor.ToString(),Text=rank+". "+name+" — "+(int)entry["points"],Tag=L.T("находок ")+(int)entry["finds"]+L.T(" · комнат ")+(int)entry["rooms"]+((bool?)entry["here"]==false?L.T(" · вышел"):""),
+                items.Add(new DeskRows.Item{Key=actor.ToString(),Text=rank+". "+name+" — "+(int)entry["points"],Title=Titles.Of(actor,(string)entry["name"]),Tag=L.T("находок ")+(int)entry["finds"]+L.T(" · комнат ")+(int)entry["rooms"]+((bool?)entry["here"]==false?L.T(" · вышел"):""),
                     Select=ScoreLedger.Supported?()=>OpenHistory(name):(System.Action)null,Colour=rank<=3?DeskKit.Gold:(Color?)null,Buttons=new (string,UnityAction)[]{("−",()=>Do(new JObject{{"do","score"},{"actor",actor},{"delta",-1}})),("+",()=>Do(new JObject{{"do","score"},{"actor",actor},{"delta",1}})),("=",()=>{scoreActor=actor;scoreField.Set("");scoreTyped="";scoreField.Focus(true);Refresh(true);})},Selected=actor==scoreActor});
             }
             scoreRows.Empty=can?L.T("Очков пока нет — их дают комнаты и находки"):L.T("Этот сервер ещё не умеет вести очки");
@@ -158,7 +158,7 @@ namespace StarlightCabaret
             if(marks!=null)foreach(var (actor,hits) in marks.Take(5))
             {
                 rank++;int team=TeamOf(teams,actor);
-                items.Add(new DeskRows.Item{Key=actor.ToString(),Text=rank+". "+Name(actor),Tag=hits+(hits%10==1&&hits%100!=11?L.T(" попадание"):hits%10>=2&&hits%10<=4&&(hits%100<12||hits%100>14)?L.T(" попадания"):L.T(" попаданий"))+((int?)downs?[actor.ToString()] is int d&&d>0?L.T(" · с ног ")+d:""),Swatch=DeskKit.TeamColour(team),Colour=rank==1?DeskKit.Gold:(Color?)null});
+                items.Add(new DeskRows.Item{Key=actor.ToString(),Text=rank+". "+Name(actor),Title=Titles.Of(actor),Tag=hits+(hits%10==1&&hits%100!=11?L.T(" попадание"):hits%10>=2&&hits%10<=4&&(hits%100<12||hits%100>14)?L.T(" попадания"):L.T(" попаданий"))+((int?)downs?[actor.ToString()] is int d&&d>0?L.T(" · с ног ")+d:""),Swatch=DeskKit.TeamColour(team),Colour=rank==1?DeskKit.Gold:(Color?)null});
             }
             markRows.Empty=marks==null?L.T("нет данных: этот сервер не считает попадания снежками"):L.T("пока никто ни в кого не попал");
             markRows.Set(items);

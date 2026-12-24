@@ -58,7 +58,11 @@ impl Engine {
         let history = (marks.ledger != previous.ledger).then(|| {
             self.rooms
                 .iter()
-                .map(|(name, r)| (name.clone(), r.ledger.checkpoint()))
+                .map(|(name, r)| {
+                    let mut ledger = r.ledger.checkpoint();
+                    ledger.titles = Some(r.titles_saved());
+                    (name.clone(), ledger)
+                })
                 .collect()
         });
         let estate = EstateFile {

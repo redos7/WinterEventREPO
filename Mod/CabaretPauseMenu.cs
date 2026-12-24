@@ -298,6 +298,7 @@ namespace StarlightCabaret
         static readonly AccessTools.FieldRef<MenuSlider, int> Value = AccessTools.FieldRefAccess<MenuSlider, int>("currentValue");
         internal const float NameX=-276,NameW=122,ScoreX=-151,ScoreW=39,PingX=-107,PingW=52,
             LossX=-49,LossW=47,VolumeX=20,ToolsX=144;
+        TextMeshProUGUI titleText; bool threeLines;
         int actor, shown=-1; MenuSlider slider; MenuButton template; TextMeshProUGUI nameText, roleText, scoreText, pingText, lossText, placeText; Image stripe, band, talk;
         CabaretRoster roster; readonly List<GameObject> tools=new List<GameObject>(); bool hostTools, placed; float nextText; internal int Index;
         internal int Actor=>actor;
@@ -321,6 +322,15 @@ namespace StarlightCabaret
             slider.elementName=name; // Keep native accessibility/focus naming, without its cramped visual label.
             var colour=PlayerList.RoleColour(kind);
             DeskKit.Say(nameText,name);DeskKit.Tint(nameText,colour);
+            // (The name's column is as wide as a name: a title stands between it and the role, the three lines closer together.)
+            var title=Titles.Of(actor);bool titled=title!=null;
+            if(titled&&!titleText){titleText=CabaretRoster.RowText(transform,nameText,"Player title",NameX,NameW,9.5f);titleText.rectTransform.anchoredPosition=new Vector2(NameX,-1);}
+            DeskKit.Show(titleText,titled);if(titled){DeskKit.Say(titleText,title.Text);DeskKit.Tint(titleText,title.Tint);}
+            if(threeLines!=titled)
+            {
+                threeLines=titled;nameText.fontSize=titled?12:13.5f;nameText.rectTransform.anchoredPosition=new Vector2(NameX,titled?9:6);
+                roleText.fontSize=titled?9:10;roleText.rectTransform.anchoredPosition=new Vector2(NameX,titled?-10:-8);
+            }
             string where=PlayerList.Where(p);
             bool host=Hosting(me);
             DeskKit.Say(placeText,host||me&&kind=="host"?"":where);
@@ -432,7 +442,7 @@ namespace StarlightCabaret
         float nextRefresh;
         void Update(){if(NativeCabaretClient.Active && Time.unscaledTime>=nextRefresh){nextRefresh=Time.unscaledTime+.5f;Refresh();}}
 
-        static TextMeshProUGUI RowText(Transform row,TextMeshProUGUI template,string name,float x,float width,float size)
+        internal static TextMeshProUGUI RowText(Transform row,TextMeshProUGUI template,string name,float x,float width,float size)
         {
             var go=new GameObject(name,typeof(RectTransform),typeof(TextMeshProUGUI));go.layer=5;go.transform.SetParent(row,false);var label=go.GetComponent<TextMeshProUGUI>();label.font=template.font;label.fontSharedMaterial=template.fontSharedMaterial;label.color=template.color;label.richText=false;label.raycastTarget=false;label.margin=Vector4.zero;
             label.enableAutoSizing=false;label.fontSize=size;label.textWrappingMode=TextWrappingModes.NoWrap;label.overflowMode=TextOverflowModes.Ellipsis;label.alignment=TextAlignmentOptions.MidlineLeft;

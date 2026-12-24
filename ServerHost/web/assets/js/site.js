@@ -296,17 +296,25 @@
     var labels = photo.names.map(function (name, i) {
       var point = photo.heads[i];
       var ok = Array.isArray(point) && isFinite(point[0]) && isFinite(point[1]);
-      return { name: name, i: i, x: ok ? +point[0] : (i + 1) * canvas.width / (photo.names.length + 1), top: ok ? +point[1] : 176 };
+      // A title the guest had that evening stands behind this mark (Server/src/photo_archive.rs).
+      var cut = name.indexOf(' \u2726 ');
+      return { name: cut > 0 ? name.slice(0, cut) : name, title: cut > 0 ? name.slice(cut + 3) : '', i: i, x: ok ? +point[0] : (i + 1) * canvas.width / (photo.names.length + 1), top: ok ? +point[1] : 176 };
     });
     labels.sort(function (a, b) { return a.x - b.x || a.i - b.i; });
     labels.forEach(function (label) {
-      var name = label.name, x = label.x, size = 44;
+      var name = label.name, title = label.title, x = label.x, size = title ? 32 : 44, small = 20;
       function measure() {
         ctx.font = '700 ' + size + 'px system-ui, sans-serif';
         return ctx.measureText(name).width;
       }
       while (measure() > 316 && size > 26) size -= 2;
       var width = Math.max(100, Math.min(368, Math.ceil(measure()) + 52));
+      // Under the name on the same plate, cut to it: a long title never moves another guest's plate far.
+      if (title) {
+        ctx.font = '600 ' + small + 'px system-ui, sans-serif';
+        while (title && ctx.measureText(title).width > 330) title = title.replace(/\u2026?$/, '').slice(0, -1).trim() + '\u2026';
+        width = Math.max(width, Math.min(368, Math.ceil(ctx.measureText(title).width) + 38));
+      }
       var spot = placeLabel(x, label.top, width, placed);
       placed.push(spot);
       var left = spot.left, y = spot.y;
@@ -320,13 +328,20 @@
       ctx.fillStyle = 'rgba(14,25,50,.96)'; ctx.fill();
       ctx.strokeStyle = '#f4cb72'; ctx.lineWidth = 3; ctx.stroke();
       ctx.fillStyle = '#fff5d3';
-      ctx.fillText(name, left + width / 2, y + 35, width - 38);
+      measure();
+      ctx.fillText(name, left + width / 2, y + (title ? 25 : 35), width - 38);
+      if (title) {
+        ctx.font = '600 ' + small + 'px system-ui, sans-serif';
+        ctx.fillStyle = '#ffd675';
+        ctx.fillText(title, left + width / 2, y + 51, width - 30);
+      }
     });
     img.src = canvas.toDataURL('image/jpeg', .96);
   }
+  function spoken(photo) { return photo.names.map(function (n) { return n.replace(' \u2726 ', ', '); }).join('; '); }
   function portraitImage(photo, lazy) {
     var img = el('img');
-    img.alt = photo.names.join(', ') || t('photos.guests');
+    img.alt = spoken(photo) || t('photos.guests');
     img.width = 1600; img.height = 1200; img.decoding = 'async';
     if (lazy) img.loading = 'lazy';
     if (photo.names.length) img.addEventListener('load', function () {
@@ -350,7 +365,7 @@
       var time = el('time', 'portrait__date', dateLabel(photo));
       time.dateTime = new Date(photo.taken_at * 1000).toISOString();
       b.appendChild(time);
-      b.setAttribute('aria-label', t('photos.open', { names: photo.names.join(', ') || t('photos.guests') }) + ', ' + time.textContent);
+      b.setAttribute('aria-label', t('photos.open', { names: spoken(photo) || t('photos.guests') }) + ', ' + time.textContent);
       b.addEventListener('click', function () { openLb(i, b, true); });
       li.appendChild(b); album.appendChild(li);
     });
@@ -596,7 +611,8 @@
     }
     var rows = list.filter(function (x) { return x && typeof x === 'object'; }).map(function (x) {
       var team = x.team && typeof x.team === 'object' ? { name: str(x.team.name, 40), color: safeColor(x.team.color) } : null;
-      return { name: str(x.name, 32) || '?', role: ROLE_KEYS[x.role] ? x.role : 'guest', team: team,
+      var title = x.title && typeof x.title === 'object' && str(x.title.text, 24) ? { text: str(x.title.text, 24), color: safeColor(x.title.color) } : null;
+      return { name: str(x.name, 32) || '?', title: title, role: ROLE_KEYS[x.role] ? x.role : 'guest', team: team,
         where: WHERE_KEYS[x.where] ? x.where : null, score: num(x.score) || 0 };
     });
     var rank = { host: 0, dj: 1, operator: 2, jury: 3, guest: 4 };
@@ -624,6 +640,11 @@
       var tdn = el('td', 'c-name');
       tdn.appendChild(el('span', 'p__name', r.name));
       if (r.role !== 'guest') tdn.appendChild(el('span', 'badge badge--' + r.role, t(ROLE_KEYS[r.role])));
+      if (r.title) {
+        var tt = el('span', 'p__title', r.title.text);
+        if (r.title.color) tt.style.color = r.title.color;
+        tdn.appendChild(tt);
+      }
       tr.appendChild(tdn);
       var tdt = el('td', 'c-team');
       if (r.team && r.team.name) {

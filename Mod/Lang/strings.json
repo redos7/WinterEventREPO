@@ -6084,6 +6084,62 @@
    "ru": "мешает другим",
    "en": "disturbing others"
   },
+  "playertitles.1637b040": {
+   "ru": "В титуле нет знаков, которые можно показать",
+   "en": "Nothing in that title can be shown"
+  },
+  "playertitles.3fc45dc2": {
+   "ru": "Ведущий снял ваш титул",
+   "en": "The host took your title away"
+  },
+  "playertitles.48b5b9bc": {
+   "ru": "НЕДАВНИЕ — нажмите, чтобы вписать снова",
+   "en": "RECENT — click to fill in again"
+  },
+  "playertitles.8c85a1c6": {
+   "ru": "Команда игрока",
+   "en": "Player's team"
+  },
+  "playertitles.9373c705": {
+   "ru": "Титул",
+   "en": "Title"
+  },
+  "playertitles.9b006046": {
+   "ru": "Титул — до 24 знаков",
+   "en": "A title has up to 24 characters"
+  },
+  "playertitles.a6fdebb4": {
+   "ru": "титул «",
+   "en": "title “"
+  },
+  "playertitles.bac0b5b5": {
+   "ru": "Ведущий дал вам титул: ",
+   "en": "The host gave you a title: "
+  },
+  "playertitles.d816587a": {
+   "ru": "Титулы — не так часто: подождите несколько секунд",
+   "en": "Titles: not so fast, wait a few seconds"
+  },
+  "playertitles.de0afad3": {
+   "ru": "впишите титул…",
+   "en": "type a title…"
+  },
+  "playertitles.dee37be9": {
+   "ru": "снял титул",
+   "en": "cleared the title"
+  },
+  "playertitles.eac14627": {
+   "ru": "; титулы останутся",
+   "en": "; titles stay"
+  },
+  "playertitles.f97918e0": {
+   "ru": "видят все · останется, пока не снимете",
+   "en": "everybody sees it · stays until you clear it"
+  },
+  "playertitles.fd029ff4": {
+   "ru": "титула нет",
+   "en": "no title"
+  },
   "questconsole.0656d6b8": {
    "ru": "Поиск уже изменился",
    "en": "The scavenger hunt has changed"

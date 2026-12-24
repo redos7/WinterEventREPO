@@ -298,6 +298,7 @@ fn display_name(name: &str) -> String {
         .map(|c| match c {
             '<' => '‹',
             '>' => '›',
+            super::TITLE_MARK => '✧',
             _ => c,
         })
         .take(64)
@@ -306,6 +307,23 @@ fn display_name(name: &str) -> String {
         "" => "Guest".to_owned(),
         name => name.to_owned(),
     }
+}
+
+/// The name as the caption keeps it, with the title it had that evening behind a mark no name has. One string, within
+/// the 64 characters a caption's name may have: the gallery checks the file's shape strictly, and an older page shows it
+/// as it is. The title gives way to a long name.
+fn titled(name: String, title: Option<&str>) -> String {
+    let Some(title) = title else { return name };
+    let room = 64usize.saturating_sub(name.chars().count() + 3);
+    if room < 4 {
+        return name;
+    }
+    let mut text: String = title.chars().take(room).collect();
+    if title.chars().count() > room {
+        text.pop();
+        text = format!("{}…", text.trim_end());
+    }
+    format!("{name} {} {text}", super::TITLE_MARK)
 }
 
 impl Room {
@@ -340,7 +358,9 @@ impl Room {
                 } else {
                     Pose::Standing
                 };
-                guests.push((pos.x, Guest::new(id, &p.name, pos, pose)));
+                let mut guest = Guest::new(id, &p.name, pos, pose);
+                guest.name = titled(guest.name, self.title_of(id).map(|t| t.text.as_str()));
+                guests.push((pos.x, guest));
             }
         }
         guests.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -697,6 +717,15 @@ mod jpeg {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_caption_keeps_name_and_title_within_what_the_gallery_reads() {
+        assert_eq!(super::titled("Анна".into(), None), "Анна");
+        assert_eq!(super::titled("Анна".into(), Some("Королева льда")), "Анна ✦ Королева льда");
+        let long = super::titled("н".repeat(45), Some("Хранитель зимнего фонаря"));
+        assert!(long.chars().count() <= 64 && long.starts_with(&"н".repeat(45)) && long.ends_with('…'), "{long}");
+        assert_eq!(super::titled("н".repeat(64), Some("Гость")), "н".repeat(64));
+        assert_eq!(super::display_name("a ✦ b"), "a ✧ b");
+    }
     use super::*;
     use crate::activities::photobooth::CENTRE;
     use crate::physics::Vector;

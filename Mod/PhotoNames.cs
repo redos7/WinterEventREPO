@@ -13,6 +13,7 @@ namespace StarlightCabaret
         {
             internal int actor,x,top;
             internal string name;
+            internal Titles.Title title;
         }
         readonly List<Guest> guests=new List<Guest>();
         readonly List<Renderer> costume=new List<Renderer>();
@@ -186,7 +187,7 @@ namespace StarlightCabaret
                 top=Mathf.Max(0,box.yMin);left=Mathf.Max(0,box.xMin);right=Mathf.Min(Width-1,box.xMax);how="bounds";
             }
             guests.Add(new Guest{
-                actor=actor,name=PlayerList.DisplayName(actor,name),
+                actor=actor,name=PlayerList.DisplayName(actor,name),title=Titles.Of(actor),
                 x=Mathf.Clamp(Mathf.RoundToInt((left+right)*.5f),0,Width-1),
                 top=Mathf.Clamp(Mathf.RoundToInt(top),0,Height-1)
             });
@@ -230,10 +231,20 @@ namespace StarlightCabaret
                 text.text=guest.name;
                 text.ForceMeshUpdate();
                 float w=Mathf.Clamp(text.textBounds.size.x+52,100,368);
+                // The host's title under the name on the same plate: the name gives it a third of the height, no width.
+                TextMeshPro below=null;
+                if(guest.title!=null){
+                    text.rectTransform.sizeDelta=new Vector2(318,40);text.fontSizeMin=200;text.fontSizeMax=340;text.ForceMeshUpdate();
+                    below=Instantiate(go,root.transform,false).GetComponent<TextMeshPro>();below.name="Title";
+                    below.rectTransform.sizeDelta=new Vector2(330,24);below.fontSizeMin=150;below.fontSizeMax=215;
+                    below.color=guest.title.Tint;below.text=guest.title.Text;below.ForceMeshUpdate();
+                    w=Mathf.Clamp(Mathf.Max(text.textBounds.size.x,below.textBounds.size.x)+44,100,368);
+                }
                 var rect=PortraitLabels.Place(guest.x,guest.top,w,used);
                 used.Add(rect);
                 var centre=new Vector3(rect.center.x-Width*.5f,Height*.5f-rect.center.y,0);
-                go.transform.localPosition=centre;
+                go.transform.localPosition=below?centre+Vector3.up*10:centre;
+                if(below)below.transform.localPosition=centre+Vector3.down*18;
                 Plate(root.transform,centre,w,Mathf.Clamp(guest.x-rect.center.x,-w*.5f+18,w*.5f-18));
             }
         }

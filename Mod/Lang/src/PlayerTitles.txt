@@ -1,0 +1,32 @@
+= Ведущий дал вам титул: 
+> The host gave you a title: 
+= Ведущий снял ваш титул
+> The host took your title away
+= Титул
+> Title
+= Команда игрока
+> Player's team
+= впишите титул…
+> type a title…
+= Дать
+> Give
+= НЕДАВНИЕ — нажмите, чтобы вписать снова
+> RECENT — click to fill in again
+=  из 
+>  of 
+= видят все · останется, пока не снимете
+> everybody sees it · stays until you clear it
+= титула нет
+> no title
+= титул «
+> title “
+= снял титул
+> cleared the title
+= ; титулы останутся
+> ; titles stay
+= Титул — до 24 знаков
+> A title has up to 24 characters
+= Титулы — не так часто: подождите несколько секунд
+> Titles: not so fast, wait a few seconds
+= В титуле нет знаков, которые можно показать
+> Nothing in that title can be shown

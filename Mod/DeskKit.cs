@@ -322,7 +322,7 @@ namespace StarlightCabaret
     /// outside its buttons selects it; a row may be dragged (to a team chip, a room card).
     internal sealed class DeskRows
     {
-        internal struct Item{internal string Key,Text,Tag;internal Color? Colour;internal (string label,UnityAction action)[] Buttons;internal Action Select;internal bool Selected;internal object Drag;internal string Poster;internal Color? Swatch;}
+        internal struct Item{internal string Key,Text,Tag;internal Color? Colour;internal (string label,UnityAction action)[] Buttons;internal Action Select;internal bool Selected;internal object Drag;internal string Poster;internal Color? Swatch;/** The player's title, beside the words. */internal Titles.Title Title;}
         sealed class Row{internal RectTransform Rect;internal Image Shade;internal TextMeshProUGUI Text,Tag;internal List<MenuButton> Buttons=new List<MenuButton>();internal string Shape;internal Item Item;internal RawImage Poster;internal string PosterUrl;internal Image Swatch;}
         readonly DeskKit kit;internal readonly RectTransform Area;readonly float rowHeight,textSize,buttonScale,tagWidth,columnWidth;readonly int visible,perColumn;readonly List<Row> rows=new List<Row>();
         internal int From;internal int Count{get;private set;}List<Item> items=new List<Item>();internal string Empty="";TextMeshProUGUI empty,more;bool hovering;
@@ -351,7 +351,7 @@ namespace StarlightCabaret
                 while(rows.Count<=i)rows.Add(new Row());var row=rows[i];
                 if(!row.Rect||row.Shape!=shape){Build(row,i,item,shape);rebuilt=true;}
                 DeskKit.Show(row.Rect,true);row.Item=item;if(item.Select!=null||item.Buttons==null||item.Buttons.Length==0)PadSpot.Make(row.Rect,null,new Vector2(5,rowHeight/2));
-                DeskKit.Say(row.Text,item.Text);DeskKit.Tint(row.Text,item.Colour??DeskKit.Ink);if(row.Tag)DeskKit.Say(row.Tag,item.Tag);
+                DeskKit.Say(row.Text,item.Text);DeskKit.Tint(row.Text,item.Colour??DeskKit.Ink);TitleTag.Set(row.Text,item.Title);if(row.Tag)DeskKit.Say(row.Tag,item.Tag);
                 DeskKit.Tint(row.Shade,item.Selected?new Color(1f,.84f,.42f,.16f):new Color(.6f,.72f,.9f,i%2==0?.055f:.02f));
                 for(int k=0;k<row.Buttons.Count&&item.Buttons!=null&&k<item.Buttons.Length;k++)DeskKit.Rebind(row.Buttons[k],item.Buttons[k].action);
                 if(row.Swatch)DeskKit.Tint(row.Swatch,item.Swatch??Color.clear);

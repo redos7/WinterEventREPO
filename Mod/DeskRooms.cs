@@ -76,7 +76,7 @@ namespace StarlightCabaret
             goalFader.Live=()=>GoalOpen;
             goalSure=kit.Button(p,"= 12",()=>{},.42f);
             midnight=kit.Button(p,L.T("Полночь"),()=>Confirmed("finale",L.T("пробить полночь — финал вечера для всех"),()=>Do(new JObject{{"do","finale"}})),.5f);
-            reset=kit.Button(p,L.T("Сброс вечера"),()=>Confirmed("reset",L.T("сбросить вечер: комнаты остановятся, команды и часы обнулятся, все вернутся в зал"),()=>Do(new JObject{{"do","reset"}})),.5f);
+            reset=kit.Button(p,L.T("Сброс вечера"),()=>Confirmed("reset",L.T("сбросить вечер: комнаты остановятся, команды и часы обнулятся, все вернутся в зал")+(Titles.Supported?L.T("; титулы останутся"):""),()=>Do(new JObject{{"do","reset"}})),.5f);
             float dx=x+14;dx+=kit.Place(midnight,dx,Main+258)+16;kit.Place(reset,dx,Main+258);
         }
         // ---- the enlarged room: its picture at the left, its words, the team to send and its commands at the right

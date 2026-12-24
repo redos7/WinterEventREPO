@@ -9,7 +9,7 @@ namespace StarlightCabaret
     internal sealed class MyPointsCard:MonoBehaviour
     {
         const float W=560,H=340,Top=34,Foot=H-30;const int Visible=11;
-        MenuPagePopUp popup;MenuPage page;DeskKit kit;RectTransform layer;DeskRows rows;TextMeshProUGUI title,now,note;MenuButton back;float nextRefresh;int version=-1;bool asked;
+        MenuPagePopUp popup;MenuPage page;DeskKit kit;RectTransform layer;DeskRows rows;TextMeshProUGUI title,now,note,mine;MenuButton back;float nextRefresh;int version=-1;bool asked;
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> CurrentPage=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         static string Me=>NativeCabaretClient.NameFor(Karaoke.Me)??"";
         internal static void Open()
@@ -27,7 +27,7 @@ namespace StarlightCabaret
             layer=new GameObject("My points card",typeof(RectTransform)).GetComponent<RectTransform>();layer.SetParent(popup.transform,false);
             layer.anchorMin=layer.anchorMax=new Vector2(.5f,.5f);layer.sizeDelta=new Vector2(W,H);layer.pivot=new Vector2(0,1);layer.anchoredPosition=new Vector2(-W/2,H/2);
             DeskKit.Box("Card plate",layer,0,0,W,H,new Color(.07f,.05f,.06f,.96f));DeskKit.Box("Card rule",layer,0,0,W,3,DeskKit.Gold);
-            title=kit.Text("Card title",layer,16,19,300,20,21,Color.white);title.font=header.font;title.text=L.T("МОИ ОЧКИ");
+            title=kit.Text("Card title",layer,16,19,300,20,21,Color.white);title.font=header.font;title.text=L.T("МОИ ОЧКИ");mine=kit.Text("Card title of mine",layer,316,19,W-332,16,14,DeskKit.Gold,TextAlignmentOptions.Right);
             now=kit.Text("Card now",layer,16,Top+12,W-32,14,12.5f,DeskKit.Ink);
             DeskKit.Box("Card header rule",layer,16,Top,W-32,1,DeskKit.Line);
             DeskKit.Box("Split",layer,16,Top+24,W-32,1,DeskKit.Line);
@@ -49,16 +49,16 @@ namespace StarlightCabaret
         }
         void Refresh()
         {
-            ScoreLedger.Pull();string me=Me;
+            ScoreLedger.Pull();string me=Me;var own0=Titles.Of(Karaoke.Me);DeskKit.Say(mine,own0?.Text??"");if(own0!=null)DeskKit.Tint(mine,own0.Tint);
             if(!ScoreLedger.Supported){DeskKit.Say(now,L.T("Этот сервер не ведёт историю очков"));rows.Set(new List<DeskRows.Item>());DeskKit.Say(note,"");return;}
             if(version==ScoreLedger.Version)return;version=ScoreLedger.Version;
-            var mine=ScoreLedger.Newest(l=>l.Name==me).ToList();
-            var items=mine.Select(l=>new DeskRows.Item{Key=l.Seq.ToString(),Text=ScoreLedger.When(l.At)+"   "+ScoreLedger.Change(l)+"   "+L.T("стало ")+ScoreLedger.Made(l),
+            var lines=ScoreLedger.Newest(l=>l.Name==me).ToList();
+            var items=lines.Select(l=>new DeskRows.Item{Key=l.Seq.ToString(),Text=ScoreLedger.When(l.At)+(ScoreLedger.IsTitle(l)?"":"   "+ScoreLedger.Change(l)+"   "+L.T("стало ")+ScoreLedger.Made(l)),
                 Tag=ScoreLedger.Source(l),Colour=ScoreLedger.DeltaColour(l.Delta),Swatch=ScoreLedger.KindColour(l.Kind)}).ToList();
             rows.Set(items);
             var own=(NativeCabaretClient.Quest?["scores"] as Newtonsoft.Json.Linq.JArray)?.FirstOrDefault(e=>(int?)e["actor"]==Karaoke.Me);
-            int points=(int?)own?["points"]??(mine.FirstOrDefault(l=>!ScoreLedger.IsCoins(l)).Total);
-            DeskKit.Say(now,L.T("Сейчас у вас ")+points+L.T(" очк.")+L.T(" · начислений ")+items.Count);
+            int points=(int?)own?["points"]??(lines.FirstOrDefault(l=>!ScoreLedger.IsCoins(l)).Total);
+            DeskKit.Say(now,L.T("Сейчас у вас ")+points+L.T(" очк.")+L.T(" · начислений ")+lines.Count(l=>!ScoreLedger.IsTitle(l)));
             DeskKit.Say(note,ScoreLedger.Waiting(me)?L.T("загружаю старые записи…"):ScoreLedger.MoreOf(me)?L.T("есть старые записи — прокрутите вниз"):L.T("видны только ваши начисления"));
         }
     }

@@ -276,6 +276,25 @@ class PublicStatus(unittest.TestCase):
         self.assertEqual(s["players"], {"count": 2, "names_public": True, "list": [
             {"name": "Petya", "role": "host", "team": owls, "where": "train", "score": 12},
             {"name": "Masha", "role": "guest", "team": owls, "where": "train", "score": 0}]})
+        # The host's titles: only of those in the room, as text, never more than the contract's two keys.
+        state = fake_state()
+        actors = [p["actor"] for p in state["rooms"][1]["players"] if not p.get("server")]
+        world = state["rooms"][1]["native_world"]
+        world.setdefault("stage_roles", {})["titles"] = [
+            [actors[0], "Petya", "<b>King\u202e \"&", 3], [actors[1], "Masha", "x" * 40, 99], [0, "Gone", "Away", 1], "junk", [7], [actors[1], "Masha", 5, 0]]
+        self.write(state)
+        people = panel.public_status(self.web)["players"]["list"]
+        self.assertEqual([p.get("title") for p in people], [{"text": 'bKing "&', "color": "#f2adbf"}, {"text": "x" * 24, "color": "#ffd675"}])
+        self.assertNotIn("Away", json.dumps(panel.public_status(self.web)))
+        self.assertEqual([p["title"]["text"] for p in panel.summary()["rooms"][1]["players"] if not p["server"]], ['bKing "&', "x" * 24])
+        settings = json.loads(self.web.read_text())
+        self.web.write_text(json.dumps({**settings, "public_names": False}))
+        panel._cache.clear()
+        self.assertNotIn("King", json.dumps(panel.public_status(self.web)))
+        self.web.write_text(json.dumps(settings))
+        world["stage_roles"]["titles"] = {"not": "a list"}
+        self.write(state)
+        self.assertNotIn("title", panel.public_status(self.web)["players"]["list"][0])
         self.assertEqual(s["evening"]["running"], True)
         self.assertRegex(s["evening"]["started_at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertEqual(s["evening"]["teams"], [{"name": "Owls", "color": "#e3b55b", "score": 12}])

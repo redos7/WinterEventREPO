@@ -26,7 +26,11 @@
      "color": "#4fd8bd"
     },
     "where": "room",
-    "score": 4
+    "score": 4,
+    "title": {
+     "text": "Хранитель зимнего фонаря",
+     "color": "#ffd675"
+    }
    },
    {
     "name": "Snegurka",
@@ -36,7 +40,11 @@
      "color": "#f0a04b"
     },
     "where": "room",
-    "score": 0
+    "score": 0,
+    "title": {
+     "text": "Снежная королева",
+     "color": "#badbf2"
+    }
    },
    {
     "name": "Marina_K",

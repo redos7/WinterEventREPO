@@ -156,7 +156,8 @@ namespace StarlightCabaret {
    if(!wanted||Time.unscaledTime<boardNext)return wanted;boardNext=Time.unscaledTime+.5f;
    var rows=((JArray)quest["scores"]).Where(e=>(bool?)e["here"]!=false||(int)e["points"]!=0).Take(16).ToArray();
    string Row(int i){var e=rows[i];string name=(string)e["name"];if(string.IsNullOrWhiteSpace(name))name=L.T("Игрок ")+(int)e["actor"];if(name.Length>17)name=name.Substring(0,16)+"…";
-    return "<color=#8FA3C8>"+(i+1)+".</color><pos=11%>"+name.Replace("<","‹")+"<pos=84%><color=#FFD15A>"+(int)e["points"]+"</color>";}
+    // (The title has what the name leaves of its column: the points keep their place.)
+    return "<color=#8FA3C8>"+(i+1)+".</color><pos=11%>"+name.Replace("<","‹")+Titles.Inline(Titles.Of((int)e["actor"],(string)e["name"]),(int)((17-name.Length)/.62f),58)+"<pos=84%><color=#FFD15A>"+(int)e["points"]+"</color>";}
    string title=L.T("ОЧКИ ВЕЧЕРА"),left=string.Join("\n",Enumerable.Range(0,Mathf.Min(8,rows.Length)).Select(Row)),right=string.Join("\n",Enumerable.Range(8,Mathf.Max(0,rows.Length-8)).Select(Row));
    var hunt=quest["hunt"] as JObject;int goal=(int?)NativeCabaretClient.QuestDefs?["goal"]??12;
    string note=hunt!=null&&(bool?)hunt["running"]==true?L.T("Поиск: ")+QuestRooms.HuntKind(hunt).name+L.T(" · найдено ")+((JArray)hunt["found"]).Count+L.T(" из ")+(int)hunt["count"]+" · "+((int?)hunt["remaining"]??0)/60+":"+(((int?)hunt["remaining"]??0)%60).ToString("00"):quest["solved"]!=null?((ulong?)quest["struck"]??0)!=0?L.T("Полночь пробила"):L.T("До полуночи: решено ")+(int)quest["solved"]+L.T(" комнат из ")+((int?)quest["goal"]??goal):L.T("Часы усадьбы: ")+((int?)quest["minutes"]??0)+L.T(" из ")+goal;
@@ -170,7 +171,7 @@ namespace StarlightCabaret {
    if(hasMarks&&page==pages-1)
    {
     string Mark(int i){var (actor,hits)=marks[i];string name=NativeCabaretClient.NameFor(actor);if(string.IsNullOrWhiteSpace(name))name=L.T("Игрок ")+actor;if(name.Length>17)name=name.Substring(0,16)+"…";
-     return (i+1)+". "+name.Replace("<","‹")+"<pos=80%><color=#FFD15A>"+hits+"</color>";}
+     return (i+1)+". "+name.Replace("<","‹")+Titles.Inline(Titles.Of(actor),(int)((17-name.Length)/.62f),58)+"<pos=80%><color=#FFD15A>"+hits+"</color>";}
     title=L.T("МЕТКИЙ СТРЕЛОК");left=string.Join("\n",Enumerable.Range(0,Mathf.Min(8,marks.Count)).Select(Mark));right=string.Join("\n",Enumerable.Range(8,Mathf.Max(0,Mathf.Min(16,marks.Count)-8)).Select(Mark));
     note=L.T("попаданий снежками за вечер: ")+marks.Sum(m=>m.hits);
    }

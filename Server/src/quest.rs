@@ -460,6 +460,8 @@ pub enum QuestCommand {
     /// (2.34, host_coins.rs) Coins of the wallet by the host's hand: `delta` ±1..=100 to one player (`to:"player"`,
     /// `actor`), ±1..=10 each to everybody in the hall (`to:"all"`); never below 0. `press` as for gifts.
     Coins { delta: i32, to: GiftTo, #[serde(default)] actor: i32, press: u32 },
+    /// (player_titles.rs) The host writes a player's title; an empty text takes it away. `press` as for gifts.
+    Title { actor: i32, text: String, #[serde(default)] colour: u8, press: u32 },
     /// A shared show behind the stage, independent of the midnight finale.
     Fireworks { #[serde(default = "default_fireworks_seconds")] seconds: u8 },
     /// Strike midnight now, whatever the clock says.
@@ -1399,6 +1401,7 @@ impl Room {
             }
             QuestCommand::Gift { kind, count, to, team, actor: target, press } => return self.festive_gift(actor, kind, count, to, team, target, press),
             QuestCommand::Coins { delta, to, actor: target, press } => return self.host_coins(actor, delta, to, target, press),
+            QuestCommand::Title { actor: target, text, colour, press } => return self.title_set(actor, target, &text, colour, press),
             QuestCommand::Reset => {
                 self.quest_def()?;
                 self.hour.forget_laps();
