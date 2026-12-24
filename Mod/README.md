@@ -2,6 +2,16 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.63
+
+- Небольшие улучшения поместья.
+- Мод и сервер по-прежнему работают и с прежней версией друг друга.
+
+### English
+
+- Small improvements to the estate.
+- The mod and the server go on working with an older one of the other.
+
 ## 2.34.62
 
 - Свет в зале теперь танцует и под видео на экране сцены: любой ролик с ритмом управляет им при любой громкости, с паузами, перемоткой и следующим видео. Раньше свет слушал только пульт диджея. Если слышно и то и другое, светом управляет диджей.

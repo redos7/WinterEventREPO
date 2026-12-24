@@ -13,75 +13,27 @@ namespace StarlightCabaret
             const int Lines = 7, StoodRow = 7, FirstLine = 8;
             static readonly Vector3 SkyAt = new(-64, 92, 34);
             const float SkySize = 6.6f;
-            Material ice, starLight, lineLight, skyStars, skyLines;
-            Mesh starMesh, lineMesh, skyStarMesh, skyLineMesh;
-            Transform sky;
+            Material ice, deep, starLight, skyStars, skyLines;
+            Mesh starMesh, drawMesh, skyStarMesh, skyLineMesh;
+            Transform sky, hangs;
             string drawn = "", figureDrawn = "";
-            int stoodBefore, linesBefore = -1;
-            float iceGlow = .5f;
-            readonly float[] warm = new float[12];
+            int stoodBefore, linesBefore = -1, ownLast = -1;
+            float iceGlow = .5f, lineAt = -99;
+            readonly float[] warm = new float[12], bloom = new float[7];
+            readonly HighRoadArt.Form pen = new();
             static float Finale => Since(5);
             static int[] FigureRow => NativeCabaretClient.Client?.CurrentRoom?.CustomProperties["StarlightCabaret.high.figure"] as int[];
+            const float Hangs = 7.35f;
 
             IEnumerator BuildHall()
             {
-                ice = Paint("HighIce", "Hall of ice", 2995);
-                var pad = Plan.Pads[1]; var middle = (Vector3)pad;
-                var v = new List<Vector3>(); var n = new List<Vector3>(); var c = new List<Color>(); var t = new List<int>();
-                void Tri(Vector3 a, Vector3 b, Vector3 d, Color ca, Color cb, Color cd) { var m = Vector3.Cross(b - a, d - a).normalized; int k = v.Count; v.Add(a); v.Add(b); v.Add(d); n.Add(m); n.Add(m); n.Add(m); c.Add(ca); c.Add(cb); c.Add(cd); t.Add(k); t.Add(k + 1); t.Add(k + 2); }
-                Color Ice(float h, float s, float a) { var q = Color.HSVToRGB(h, s, 1); q.a = a; return q; }
-                // A crystal: six sides, leaning a little, with a point; light at its foot.
-                void Crystal(Vector3 foot, float r, float tall, Vector3 lean, float hue, float glow)
-                {
-                    var low = Ice(hue, .45f, glow); var high = Ice(hue + .08f, .25f, .05f); float point = r * 2.1f;
-                    for (int i = 0; i < 6; i++)
-                    {
-                        Vector3 P(int k, float up, float w) { float a = k * Mathf.PI / 3 + foot.x; return foot + lean * up + new Vector3(Mathf.Sin(a) * r * w, up, Mathf.Cos(a) * r * w); }
-                        var a0 = P(i, -.4f, 1); var b0 = P(i + 1, -.4f, 1); var a1 = P(i, tall, .78f); var b1 = P(i + 1, tall, .78f); var top = foot + lean * (tall + point) + Vector3.up * (tall + point);
-                        Tri(a0, b0, a1, low, low, high); Tri(b0, b1, a1, low, high, high); Tri(a1, b1, top, high, high, Ice(hue, .1f, .55f));
-                    }
-                }
-                float gate = Mathf.Atan2(Plan.Samples[^1].x - pad.x, Plan.Samples[^1].z - pad.z);
-                var random = new System.Random(9);
-                for (int i = 0; i < 26; i++)
-                {
-                    float a = gate + 2 * Mathf.PI * (i + .5f) / 26, off = Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, gate * Mathf.Rad2Deg)); if (off < 24) continue;
-                    float far = Mathf.Abs(off - 180), tall = (i % 3 == 0 ? 4.4f : i % 3 == 1 ? 1.6f : 2.7f) * (1 + .85f * Mathf.InverseLerp(120, 0, far)); var d = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a));
-                    // Low in front of the finest view, over the estate, so that it is never shut out.
-                    if (Vector3.Dot(d, (new Vector3(0, 0, -10) - new Vector3(pad.x, 0, pad.z)).normalized) > .55f) tall = .5f + .25f * (i % 2);
-                    Crystal(middle + d * (pad.w - .15f + .25f * (i % 2)), .30f + .16f * (i % 3 == 0 ? 1 : (float)random.NextDouble()), tall, d * .05f, .46f + .20f * (i % 4) / 4f, .95f);
-                }
-                yield return null;
-                // Six thin arches meet over the middle: a dome one sees the stars through.
-                for (int k = 0; k < 6; k++)
-                {
-                    float a = gate + Mathf.PI / 6 + k * Mathf.PI / 3; var d = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)); var side = new Vector3(d.z, 0, -d.x);
-                    for (int i = 0; i < 18; i++)
-                    {
-                        Vector3 At(int q, float w, float inner) { float u = Mathf.PI * .5f * q / 18; return middle + d * (Mathf.Cos(u) * (7.7f - inner)) + Vector3.up * (Mathf.Sin(u) * (6.6f - inner) - .1f) + side * w; }
-                        float w0 = Mathf.Lerp(.17f, .05f, i / 18f), w1 = Mathf.Lerp(.17f, .05f, (i + 1) / 18f); var col = Ice(.47f + .2f * i / 18, .4f, .30f + .5f * i / 18);
-                        foreach (var (p, q) in new[] { ((-1, 0f), (1, 0f)), ((1, 0f), (0, .26f)), ((0, .26f), (-1, 0f)) })
-                        { var a0 = At(i, p.Item1 * w0, p.Item2); var b0 = At(i, q.Item1 * w0, q.Item2); var a1 = At(i + 1, p.Item1 * w1, p.Item2); var b1 = At(i + 1, q.Item1 * w1, q.Item2); Tri(a0, a1, b0, col, col, col); Tri(b0, a1, b1, col, col, col); }
-                    }
-                }
-                // The floor: twelve panes and a dark mirror's edge.
-                for (int i = 0; i < 48; i++)
-                {
-                    Vector3 P(int k, float r) { float a = k * Mathf.PI / 24; return middle + new Vector3(Mathf.Sin(a) * r, .012f, Mathf.Cos(a) * r); }
-                    foreach (var (r0, r1, g) in new[] { (0f, 2.2f, .10f), (2.2f, 4.6f, .03f), (4.6f, 7.4f, .07f), (7.4f, 7.62f, .8f) })
-                    { var col = Ice(.60f + .03f * (i / 4 % 2), .62f, g * .5f + .02f * (i / 4 % 2)); if (g < .5f) { col.r *= .20f; col.g *= .20f; col.b *= .26f; } Tri(P(i, r0), P(i, r1), P(i + 1, r1), col, col, col); if (r0 > 0) Tri(P(i, r0), P(i + 1, r1), P(i + 1, r0), col, col, col); }
-                }
-                var m = new Mesh { name = "Hall of ice", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; m.SetVertices(v); m.SetNormals(n); m.SetColors(c); m.SetTriangles(t, 0); m.RecalculateBounds(); made.Add(m);
-                upper.Add(Put("Hall of ice", root, m, ice));
-                yield return null;
-                starMesh = new Mesh { name = "Stars in the floor" }; starMesh.MarkDynamic(); made.Add(starMesh); starLight = Paint("HighGlow", "Stars in the floor", 3035); Put("Stars in the floor", root, starMesh, starLight);
-                lineMesh = new Mesh { name = "Lines in the floor" }; made.Add(lineMesh); lineLight = Thread("Lines in the floor", 3034); Put("Lines in the floor", root, lineMesh, lineLight);
-                drawn = ""; linesBefore = -1;
-            }
-            Material Thread(string name, int queue)
-            {
-                var shader = Shader.Find("Legacy Shaders/Particles/Additive"); if (!shader || !shader.isSupported) shader = Shader.Find("Sprites/Default");
-                return new Material(shader) { name = name, renderQueue = queue };
+                ice = Paint("HighIce", "Hall of ice", 2995); deep = Paint("HighDeep", "Floor of the hall", 2990); var middle = (Vector3)Plan.Pads[1];
+                upper.Add(Put("Hall of ice", root, Take(art.Hall), ice)); yield return null;
+                var floor = Put("Floor of the hall", root, Take(art.Floor), deep); floor.transform.localPosition = middle + Vector3.up * .012f; upper.Add(floor);
+                var star = Put("Star of the hall", root, Take(art.Star), ice); hangs = star.transform; hangs.localPosition = middle + Vector3.up * Hangs; upper.Add(star); yield return null;
+                starMesh = new Mesh { name = "Lights of the hall" }; starMesh.MarkDynamic(); made.Add(starMesh); starLight = Paint("HighGlow", "Lights of the hall", 3035); Put("Lights of the hall", root, starMesh, starLight);
+                drawMesh = new Mesh { name = "Drawing with light" }; drawMesh.MarkDynamic(); made.Add(drawMesh); Put("Drawing with light", root, drawMesh, drawPaint);
+                drawn = ""; linesBefore = -1; ownLast = -1; System.Array.Clear(bloom, 0, bloom.Length);
             }
 
             static Color Robot(int index)
@@ -90,20 +42,12 @@ namespace StarlightCabaret
                 var c = palette != null && index < palette.Count && palette[index] ? palette[index].color : Color.white;
                 Color.RGBToHSV(c, out float h, out float s, out _); return Color.HSVToRGB(h, Mathf.Min(s, .62f), 1);
             }
-            Vector3 StarAt(int k) => (Vector3)Plan.Pads[1] + new Vector3(Plan.Stars[k].x, .05f, Plan.Stars[k].y);
-
-            static void Strip(List<Vector3> v, List<Color> c, List<int> t, Vector3 a, Vector3 b, Vector3 across, float half, Color tint)
-            {
-                // Bright in the middle and nothing at its sides.
-                int k = v.Count; var none = tint; none.a = 0; none.r = none.g = none.b = 0;
-                foreach (var p in new[] { a, b }) { v.Add(p - across * half); c.Add(none); v.Add(p); c.Add(tint); v.Add(p + across * half); c.Add(none); }
-                foreach (int q in new[] { 0, 1 }) t.AddRange(new[] { k + q, k + 3 + q, k + q + 1, k + q + 1, k + 3 + q, k + q + 4 });
-            }
+            Vector3 StarAt(int k) => (Vector3)Plan.Pads[1] + new Vector3(Plan.Stars[k].x, .035f, Plan.Stars[k].y);
 
             void Observe()
             {
                 if (!starMesh) return;
-                var row = Row; int stood = Stamp(StoodRow); float t = Time.time, dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
+                var row = Row; int stood = Stamp(StoodRow); float t = Time.time, dt = Mathf.Min(Time.unscaledDeltaTime, .1f), up = Finale;
                 int lines = row == null ? 0 : Mathf.Max(0, row.Length - FirstLine);
                 string now = row == null ? "" : string.Join(",", new System.ArraySegment<int>(row, Mathf.Min(FirstLine, row.Length), lines));
                 bool shown = Inside && (Local(PlayerController.instance.rb.position) - (Vector3)Plan.Pads[1]).sqrMagnitude < 60 * 60;
@@ -111,58 +55,105 @@ namespace StarlightCabaret
                 stoodBefore = stood;
                 if (now != drawn)
                 {
-                    drawn = now;
-                    var v = new List<Vector3>(); var c = new List<Color>(); var tr = new List<int>();
-                    for (int i = 0; i < lines; i++)
-                    {
-                        int l = row[FirstLine + i]; var a = StarAt(l >> 16 & 15); var b = StarAt(l >> 8 & 15); var d = (b - a).normalized; var tint = Robot(l & 255);
-                        Strip(v, c, tr, a + d * .5f, b - d * .5f, new Vector3(d.z, 0, -d.x), .16f, tint); Strip(v, c, tr, a + d * .5f + Vector3.up * .004f, b - d * .5f + Vector3.up * .004f, new Vector3(d.z, 0, -d.x), .04f, Color.white * .8f);
-                    }
-                    lineMesh.Clear(); lineMesh.SetVertices(v); lineMesh.SetColors(c); lineMesh.SetTriangles(tr, 0); lineMesh.RecalculateBounds();
-                    if (linesBefore >= 0 && lines > linesBefore && shown) LineSound(lines);
-                    linesBefore = lines;
+                    drawn = now; if (linesBefore >= 0 && lines > linesBefore) { lineAt = Time.unscaledTime; if (shown) LineSound(lines); }
+                    if (lines < linesBefore) ownLast = -1; linesBefore = lines;
                 }
-                float up = Finale;
-                iceGlow = Mathf.MoveTowards(iceGlow, .42f + .07f * lines + (up < 30 ? .5f : 0) + .05f * Mathf.Sin(t * .7f), dt * .5f);
-                if (ice && ice.HasProperty("_Glow")) { ice.SetFloat("_Glow", iceGlow); ice.SetFloat(ShowId, within); }
-                if (!shown)
-                {
-                    // From afar the hall is a light on its cloud.
-                    if (within > .3f) { Begin(); Halo(); End(starMesh); } else if (starMesh.vertexCount > 0) starMesh.Clear();
-                    return;
-                }
-                Begin();
-                Halo();
-                for (int k = 0; k < 12; k++)
-                {
-                    bool on = (stood >> k & 1) != 0; warm[k] = Mathf.MoveTowards(warm[k], on ? 1 : 0, dt * 1.6f);
-                    // An empty star breathes, each in its turn round the ring: that is where one goes.
-                    float wave = Mathf.Pow(.5f + .5f * Mathf.Sin(t * .9f - k * .7f), 3); var c = Color.Lerp(new Color(.45f, .85f, 1), new Color(1, .86f, .55f), warm[k]) * (1.15f + .9f * wave + 1.3f * warm[k]);
-                    Glow(StarAt(k) + Vector3.up * .16f, .62f + .10f * wave + .38f * warm[k], c, 1);
-                    // The same stars hang in the dome, small.
-                    var high = Plan.Stars[k]; Glow((Vector3)Plan.Pads[1] + new Vector3(high.x * .62f, 5.3f - .10f * new Vector2(high.x, high.y).magnitude, high.y * .62f), .20f + .15f * warm[k], c * .8f, 1);
-                }
-                if (up < 1 && !rose) { rose = true; RiseSound(); } else if (up > 3) rose = false;
-                // At the end the figure goes up: every star of it, out through the dome and into the sky.
-                if (up > 0 && up < 9 && row != null)
+                iceGlow = Mathf.MoveTowards(iceGlow, .42f + .06f * lines + (up < 30 ? .45f : 0) + .05f * Mathf.Sin(t * .7f), dt * .5f);
+                foreach (var m in new[] { ice, deep }) if (m && m.HasProperty("_Glow")) { m.SetFloat("_Glow", iceGlow); m.SetFloat(ShowId, within); }
+                if (hangs) { hangs.localRotation = Quaternion.Euler(0, t * 5 % 360, 0); hangs.localScale = Vector3.one * (1 + .03f * Mathf.Sin(t * .8f)); }
+                pen.Clear(); Begin();
+                if (within > .02f || Down) Way();
+                if (within > .3f) { Halo(); Dust(); }
+                if (shown) { Drawn(row, stood, lines, up, dt, t); }
+                if (up < 1 && !rose) { rose = true; if (shown) RiseSound(); } else if (up > 3) rose = false;
+                if (up > 0 && up < 9 && row != null && shown)
+                    // At the end the figure goes up: every star of it, out through the crown and into the sky.
                     for (int k = 0; k < 12; k++)
                     {
-                        bool part = false; for (int i = FirstLine; i < row.Length; i++) part |= (row[i] >> 16 & 15) == k || (row[i] >> 8 & 15) == k;
-                        if (!part) continue;
+                        if (!PartOf(row, k)) continue;
                         float u = Mathf.Clamp01((up - .4f - k * .12f) / 6.5f); u = u * u * (3 - 2 * u); if (u <= 0 || u >= 1) continue;
-                        var from = StarAt(k); var to = SkyAt + SkyWay(k); var mid = from + Vector3.up * 34; var p = Vector3.Lerp(Vector3.Lerp(from, mid, u), Vector3.Lerp(mid, to, u), u);
-                        for (int q = 0; q < 5; q++) { float z = Mathf.Max(0, u - q * .012f); var w = Vector3.Lerp(Vector3.Lerp(from, mid, z), Vector3.Lerp(mid, to, z), z); Glow(w, Mathf.Lerp(1.3f, 8.5f, z) * (1 - q * .15f), new Color(1, .9f, .66f) * (1.7f - q * .28f), 1); }
+                        var from = StarAt(k); var to = SkyAt + SkyWay(k); var mid = from + Vector3.up * 34;
+                        for (int q = 0; q < 12; q++) { float z = Mathf.Max(0, u - q * .010f), l = 1 - q / 12f; var w = Vector3.Lerp(Vector3.Lerp(from, mid, z), Vector3.Lerp(mid, to, z), z); Glow(w, Mathf.Lerp(.9f, 7.0f, z) * (.35f + .65f * l), new Color(1, .9f, .66f) * (1.5f * l * l), q == 0 ? 1 : 0); }
                     }
-                End(starMesh);
+                End(starMesh); pen.Into(drawMesh); drawMesh.bounds = new Bounds(new Vector3(0, 20, -20), Vector3.one * 300);
+            }
+            static bool PartOf(int[] row, int k) { for (int i = FirstLine; i < row.Length; i++) if ((row[i] >> 16 & 15) == k || (row[i] >> 8 & 15) == k) return true; return false; }
+
+            // What lies in the floor: a cut star at each of the twelve places, the lines between them, dots that lead from whoever stands
+            // on one to where the next may be, and in the middle a snow crystal with an arm for every line.
+            void Drawn(int[] row, int stood, int lines, float up, float dt, float t)
+            {
+                var middle = (Vector3)Plan.Pads[1]; bool open = lines < Lines && up > 90; float grown = Mathf.SmoothStep(0, 1, (Time.unscaledTime - lineAt) / 1.1f);
+                int own = -1; var me = Local(PlayerController.instance.rb.position) - middle; if (Mathf.Abs(me.y) < 2.5f) for (int k = 0; k < 12; k++) if ((Plan.Stars[k] - new Vector2(me.x, me.z)).sqrMagnitude < .64f) own = k;
+                for (int k = 0; k < 12; k++)
+                {
+                    bool on = (stood >> k & 1) != 0; warm[k] = Mathf.MoveTowards(warm[k], on ? 1 : 0, dt * 1.6f); var c = Color.Lerp(new Color(.42f, .86f, 1), new Color(1, .80f, .46f), warm[k]) * (up < 30 ? 1.5f : 1.05f); c.a = warm[k];
+                    HighRoadArt.Mark(pen, StarAt(k), Vector3.right, Vector3.forward, .92f, c, 1, k);
+                    // A few sparks go round whoever stands on it, low, past their feet and not over them.
+                    if (warm[k] > 0) for (int i = 0; i < 5; i++) { float a = i * 1.2566f + t * .9f, h = Mathf.Repeat(t * .35f + i * .2f, 1); Glow(StarAt(k) + new Vector3(.78f * Mathf.Sin(a), .05f + .75f * h, .78f * Mathf.Cos(a)), .07f, new Color(1, .84f, .55f) * (1.6f * warm[k] * (1 - h)), 1); }
+                    // The same stars hang in the vault, small.
+                    var high = Plan.Stars[k]; float far = new Vector2(high.x, high.y).magnitude; Glow(middle + new Vector3(high.x * .80f, 7.6f - .34f * far, high.y * .80f), .16f + .12f * warm[k], c * .75f, 1);
+                }
+                bool Joined(int a, int b) { for (int i = 0; i < lines; i++) { int l = row[FirstLine + i], p = l >> 16 & 15, q = l >> 8 & 15; if (p == a && q == b || p == b && q == a) return true; } return false; }
+                void Line(int a, int b, Color tint, float kind, float half, float part = 1)
+                {
+                    var p = StarAt(a); var q = StarAt(b); var d = (q - p).normalized; p += d * .84f; q -= d * .84f; var across = new Vector3(d.z, 0, -d.x);
+                    if (part >= 1) { HighRoadArt.Line(pen, p, q, across, half, tint, kind); return; }
+                    var m = (p + q) / 2; HighRoadArt.Line(pen, p, Vector3.Lerp(p, m, part), across, half, tint, kind); HighRoadArt.Line(pen, q, Vector3.Lerp(q, m, part), across, half, tint, kind);
+                }
+                for (int i = 0; i < lines; i++) { int l = row[FirstLine + i]; var tint = Robot(l & 255) * (up < 30 ? 1.35f : 1.05f); tint.a = 1; Line(l >> 16 & 15, l >> 8 & 15, tint, 0, .30f, i == lines - 1 ? Mathf.Max(.02f, grown) : 1); }
+                if (open)
+                {
+                    int others = 0; for (int k = 0; k < 12; k++) if ((stood >> k & 1) != 0) for (int j = k + 1; j < 12; j++) if ((stood >> j & 1) != 0 && !Joined(k, j) && others < 4) { others++; Line(k, j, new Color(1, .86f, .55f, 1) * 1.1f, 2, .22f); }
+                    if (own >= 0)
+                    {
+                        // Alone: a line comes slowly from the star one was on before. With nobody else on a star, dots lead on to the nearest three.
+                        if (others == 0 && ownLast >= 0 && ownLast != own && !Joined(own, ownLast)) Line(ownLast, own, new Color(1, .86f, .55f, 1) * 1.1f, 2, .22f);
+                        else if (others == 0) for (int n = 0, done = -1; n < 3; n++) { int best = -1; float most = 99; for (int j = 0; j < 12; j++) { if (j == own || (done >= 0 && (done >> j & 1) != 0) || Joined(own, j)) continue; float d = (Plan.Stars[j] - Plan.Stars[own]).magnitude; if (d < most) { most = d; best = j; } } if (best < 0) break; done = (done < 0 ? 0 : done) | 1 << best; Line(own, best, new Color(.42f, .88f, 1, .6f), 2, .20f); }
+                        if (warm[own] >= 1) ownNow = own;
+                    }
+                    else if (ownNow >= 0) { ownLast = ownNow; ownNow = -1; }
+                }
+                for (int n = 0; n < Lines; n++) { bloom[n] = Mathf.MoveTowards(bloom[n], n < lines ? 1 : 0, dt * .8f); var c = n < lines ? Color.Lerp(Robot(row[FirstLine + n] & 255), new Color(.55f, .88f, 1), .35f) : new Color(.40f, .80f, 1); c *= up < 30 ? 1.2f : 1; c.a = bloom[n]; HighRoadArt.Petal(pen, middle + Vector3.up * .028f, n, c); }
+            }
+            int ownNow = -1;
+
+            // The gap: a string of sparks shows the leap before it is taken, and a bright line where each floor ends.
+            Vector3[] leaps, lips;
+            void Way()
+            {
+                var eye = Camera.main ? Local(Camera.main.transform.position) : Vector3.zero; float t = Time.time;
+                if (leaps == null)
+                {
+                    var s = Plan.Samples; var small = (Vector3)Plan.Pads[2]; int g = System.Array.FindIndex(s, q => q.w == 0); var a = (Vector3)s[g - 1]; var b = (Vector3)s[g + 1]; var list = new List<Vector3>();
+                    foreach (var (p, q) in new[] { (a, small + (a - small).normalized * .5f), (small + (b - small).normalized * .5f, b) }) for (int i = 0; i <= 7; i++) { float u = i / 7f; list.Add(Vector3.Lerp(p, q, u) + Vector3.up * (.25f + 3.0f * u * (1 - u))); }
+                    leaps = list.ToArray(); var ra = HighRoadArt.Side(s, g - 1) * s[g - 1].w * .86f; var rb = HighRoadArt.Side(s, g + 1) * s[g + 1].w * .86f; lips = new[] { a - ra, a + ra, b - rb, b + rb };
+                }
+                float near = within * Mathf.Clamp01((44 - (eye - leaps[8]).magnitude) / 14);
+                if (near > 0)
+                {
+                    for (int i = 0; i < leaps.Length; i++) { float run = Mathf.Pow(.5f + .5f * Mathf.Sin(t * 2.4f - i * .55f), 3); Glow(leaps[i], .09f + .07f * run, new Color(1, .86f, .52f) * (near * (.45f + 1.0f * run)), 1); }
+                    for (int i = 0; i < 4; i += 2) { var d = (lips[i + 1] - lips[i]).normalized; HighRoadArt.Line(pen, lips[i] - d * .2f + Vector3.up * .02f, lips[i + 1] + d * .2f + Vector3.up * .02f, new Vector3(d.z, 0, -d.x), .24f, new Color(1, .88f, .60f, 1) * near, 0); }
+                }
+                // While its foot comes down and until somebody has gone up, a thin breath of light stands over it: seen over the trees.
+                float beam = Down && !Shut ? show * Mathf.Clamp01(1.6f - lift * 1.2f) * (Inside ? 0 : 1) * Mathf.Clamp01(((eye - (Vector3)Plan.Samples[0]).magnitude - 2.5f) / 5) : 0;
+                if (beam > 0)
+                {
+                    var foot = (Vector3)Plan.Samples[0]; var look = foot - eye; look.y = 0; var across = Vector3.Cross(Vector3.up, look.normalized); float[] h = { -.1f, 3.5f, 11, 24 }, a = { .75f, .60f, .25f, 0 }; int k = pen.V.Count;
+                    for (int i = 0; i < 4; i++) foreach (int e in new[] { -1, 1 }) pen.Add(foot + Vector3.up * h[i] + across * (e * (1.5f + .05f * h[i])), Vector3.up, new Color(.30f, .95f, .80f, a[i] * beam), new Vector2(e, h[i]), new Vector2(4, 3));
+                    for (int i = 0; i < 3; i++) pen.Quad(k + 2 * i, k + 2 * i + 2, k + 2 * i + 1, k + 2 * i + 3);
+                    for (int i = 0; i < 16; i++) { float p = Mathf.Repeat(i * .37f + t * .10f, 1), q = i * 2.4f + t * .3f; Glow(foot + new Vector3(1.15f * Mathf.Sin(q), 6.5f * p, 1.15f * Mathf.Cos(q)), .06f + .03f * (i % 3), new Color(.60f, 1, .88f) * (1.3f * beam * Mathf.Sin(p * Mathf.PI)), 1); }
+                }
             }
 
             void Halo()
             {
-                var middle = (Vector3)Plan.Pads[1]; float t = Time.time, soft = .8f + .2f * Mathf.Sin(t * .6f);
+                var middle = (Vector3)Plan.Pads[1]; float t = Time.time, soft = .85f + .15f * Mathf.Sin(t * .6f), gate = HighRoadArt.Gate(Plan.Samples, Plan.Pads[1]);
                 float near = Mathf.Clamp01(((Camera.main ? Local(Camera.main.transform.position) : middle) - middle).magnitude / 14 - .75f);
-                Glow(middle + Vector3.up * 2.6f, 15, new Color(.20f, .62f, .70f) * (.55f * soft * near), 0);
-                for (int i = 0; i < 9; i++) { float a = i * 2 * Mathf.PI / 9 + .35f; Glow(middle + new Vector3(7.9f * Mathf.Sin(a), .55f + .06f * Mathf.Sin(t * 1.3f + i), 7.9f * Mathf.Cos(a)), 1.05f, new Color(1, .70f, .36f) * (.75f * (.85f + .15f * Mathf.Sin(t * 2.1f + i * 1.7f))), 0); }
-                Glow(middle + Vector3.up * 6.75f, 1.3f, new Color(.8f, 1, .95f) * soft, 1);
+                Glow(middle + Vector3.up * 3.4f, 15, new Color(.16f, .50f, .62f) * (.42f * soft * near * within), 0);
+                // A small warm light at the foot of every column.
+                for (int i = 0; i < HighRoadArt.Bays; i++) { float a = gate + (i + .5f) * 2 * Mathf.PI / HighRoadArt.Bays; Glow(middle + new Vector3(7.95f * Mathf.Sin(a), .42f, 7.95f * Mathf.Cos(a)), .62f, new Color(1, .68f, .34f) * (.62f * within * (.88f + .12f * Mathf.Sin(t * 1.7f + i * 1.7f))), 0); }
+                Glow(middle + Vector3.up * Hangs, 2.3f, new Color(1, .90f, .66f) * (.62f * soft * within), 1);
             }
 
             // ---- the evening's figure over the estate: two draws, there for everybody, whether or not the road is built
@@ -184,8 +175,7 @@ namespace StarlightCabaret
                 if (!sky) return;
                 float born = Mathf.Clamp01(up == float.PositiveInfinity ? 1 : (up - 7.2f) / 2.5f), beat = .82f + .18f * Mathf.Sin(Time.time * .5f), feast = up < 60 ? 1 + .8f * Mathf.SmoothStep(1, 0, (up - 24) / 30) : 1;
                 if (skyStars && skyStars.HasProperty(ShowId)) skyStars.SetFloat(ShowId, born * Mathf.Min(feast, 1.7f));
-                if (skyLines) { var c = Color.white * Mathf.Min(1, .62f * born * beat * feast); // (alpha too: this shader covers with what does not shine)
-                    if (skyLines.HasProperty("_TintColor")) skyLines.SetColor("_TintColor", c); else skyLines.color = c; }
+                if (skyLines && skyLines.HasProperty(ShowId)) skyLines.SetFloat(ShowId, .90f * born * beat * Mathf.Min(feast, 1.6f));
             }
             void DrawFigure(int[] f)
             {
@@ -194,20 +184,26 @@ namespace StarlightCabaret
                 {
                     sky = new GameObject("Evening figure").transform; sky.SetParent(room.transform, false); sky.localPosition = SkyAt;
                     var shader = FestiveShaders.Find("StarlightCabaret/HighGlow", Shader.Find("Sprites/Default"));
-                    skyStars = new Material(shader) { name = "Evening figure", renderQueue = 2900 }; skyLines = Thread("Evening figure lines", 2899);
+                    skyStars = new Material(shader) { name = "Evening figure", renderQueue = 2900 }; skyLines = new Material(FestiveShaders.Find("StarlightCabaret/HighThread", Shader.Find("Sprites/Default"))) { name = "Evening figure lines", renderQueue = 2899 }; if (skyLines.HasProperty("_Size")) skyLines.SetFloat("_Size", SkySize);
                     skyStarMesh = new Mesh { name = "Evening figure" }; skyLineMesh = new Mesh { name = "Evening figure lines" };
                     Put("Evening figure stars", sky, skyStarMesh, skyStars); Put("Evening figure lines", sky, skyLineMesh, skyLines);
                 }
-                var v = new List<Vector3>(); var c = new List<Color>(); var t = new List<int>(); var stars = new HashSet<int>(); var tint = new Dictionary<int, Color>();
-                foreach (int l in f)
+                var form = new HighRoadArt.Form(); var stars = new Dictionary<int, int>(); var tint = new Dictionary<int, Color>(); var random = new System.Random(f[0] ^ f.Length * 977); float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
+                // First a pale breath along every line, wide enough to run together: there is somebody in it, for whoever looks long enough.
+                for (int pass = 0; pass < 2; pass++) foreach (int l in f)
                 {
-                    int a = l >> 16 & 15, b = l >> 8 & 15; stars.Add(a); stars.Add(b); var col = Robot(l & 255); tint[a] = tint[b] = col;
+                    int a = l >> 16 & 15, b = l >> 8 & 15; var col = Robot(l & 255); if (pass == 0) { stars[a] = stars.TryGetValue(a, out int m) ? m + 1 : 1; stars[b] = stars.TryGetValue(b, out m) ? m + 1 : 1; tint[a] = tint[b] = col; }
                     var p = SkyWay(a); var q = SkyWay(b); var d = (q - p).normalized; var across = Vector3.Cross(d, SkyAt.normalized).normalized;
-                    Strip(v, c, t, p + d * 1.7f, q - d * 1.7f, across, 1.15f, col); Strip(v, c, t, p + d * 1.7f, q - d * 1.7f, across, .28f, Color.white);
+                    if (pass == 1) { var c = Color.Lerp(col, new Color(.42f, .84f, 1), .55f); c.a = 1; HighRoadArt.Line(form, p + d * 1.5f, q - d * 1.5f, across, 2.6f, c, 0); continue; }
+                    int k = form.V.Count; float lengthy = (q - p).magnitude; var pale = Color.Lerp(col, new Color(.20f, .60f, .85f), .65f) * .70f;
+                    foreach (var (u, a2) in new[] { (-.22f, 0f), (.12f, .8f), (.5f, 1f), (.88f, .8f), (1.22f, 0f) }) foreach (int e in new[] { -1, 1 }) { var c = pale; c.a = a2; form.Add(Vector3.LerpUnclamped(p, q, u) + across * (e * 13), Vector3.up, c, new Vector2(e, u * lengthy), new Vector2(4, a)); }
+                    for (int i = 0; i < 4; i++) form.Quad(k + 2 * i, k + 2 * i + 2, k + 2 * i + 1, k + 2 * i + 3);
                 }
-                skyLineMesh.SetVertices(v); skyLineMesh.SetColors(c); skyLineMesh.SetTriangles(t, 0); skyLineMesh.RecalculateBounds();
+                form.Into(skyLineMesh);
                 Begin();
-                foreach (int k in stars) Glow(SkyWay(k), 6.2f, Color.Lerp(Color.white, tint[k], .45f) * 1.5f, 1);
+                // The more lines meet in a star, the greater it is; and small ones that were always there, near them.
+                foreach (var (k, n) in stars) { var c = Color.Lerp(Color.white, tint[k], .42f); Glow(SkyWay(k), 4.4f + 1.9f * Mathf.Min(n, 4), c * (1.0f + .18f * n), 1); Glow(SkyWay(k), 11 + 3 * Mathf.Min(n, 4), c * .30f, 0); }
+                foreach (int l in f) for (int i = 0; i < 4; i++) { var p = Vector3.Lerp(SkyWay(l >> 16 & 15), SkyWay(l >> 8 & 15), R(.05f, .95f)) + SkyRight * R(-7, 7) + SkyUp * R(-7, 7); Glow(p, R(.7f, 1.5f), Color.Lerp(new Color(.75f, .86f, 1), new Color(1, .90f, .75f), R(0, 1)) * R(.5f, 1), .6f); }
                 End(skyStarMesh);
                 NightSky.Surge(1);
             }
@@ -227,7 +223,7 @@ namespace StarlightCabaret
                 if (!Shut && Flare > .05f) NightSky.Surge(.35f + .5f * Flare);
                 if (Finale < 25) NightSky.Surge(1);
             }
-            void ClearHall() { if (lineLight) Destroy(lineLight); ice = starLight = lineLight = null; starMesh = lineMesh = null; shadeMesh = null; silk = null; walkers.Clear(); drawn = ""; }
+            void ClearHall() { ice = deep = starLight = null; starMesh = drawMesh = null; hangs = null; ClearWalkers(); drawn = ""; }
         }
     }
 }

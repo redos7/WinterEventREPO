@@ -23,6 +23,26 @@ namespace StarlightCabaret
 
             void Before(Camera cam) { }
 
+            // The first look down on the whole estate used to cost a stumble: hundreds of things were drawn for the first time in one
+            // frame. So while the ribbon is on its way down, a small eye high over the estate looks at it a piece at a time.
+            const int Looks = 49; int looked; Camera scout; RenderTexture scouted;
+            void Foresee()
+            {
+                if (looked >= Looks || Time.frameCount % 2 != 0) return;
+                var main = Camera.main; if (!main) return;
+                if (!scout)
+                {
+                    scout = new GameObject("High scout").AddComponent<Camera>(); scout.enabled = false; scout.transform.SetParent(root, false); scout.cullingMask = main.cullingMask; scout.renderingPath = main.renderingPath; scout.allowHDR = main.allowHDR; scout.allowMSAA = false;
+                    scout.clearFlags = CameraClearFlags.SolidColor; scout.backgroundColor = Color.black; scout.nearClipPlane = 1; scout.farClipPlane = 170; scout.fieldOfView = 17; scout.useOcclusionCulling = false; scout.transform.localPosition = new Vector3(-2, 62, -20);
+                    scouted = new RenderTexture(64, 64, 24, main.allowHDR ? RenderTextureFormat.DefaultHDR : RenderTextureFormat.Default); scout.targetTexture = scouted;
+                }
+                int x = looked % 7 - 3, y = looked / 7 - 3; looked++;
+                scout.transform.localRotation = Quaternion.Euler(90, 0, 0) * Quaternion.Euler(y * 16, x * 16, 0);
+                try { scout.Render(); } catch (System.Exception) { looked = Looks; }
+                if (looked >= Looks) Unscout();
+            }
+            void Unscout() { if (scout) { scout.targetTexture = null; Destroy(scout.gameObject); } if (scouted) { scouted.Release(); Destroy(scouted); } scout = null; scouted = null; }
+
             void Thin(Vector3 body)
             {
                 if (Time.unscaledTime > againAt) { againAt = Time.unscaledTime + 25; branches.Clear(); nextBranch = 0; foreach (Transform t in room.transform.root) branches.Add(t); pieces.RemoveAll(r => !r); }
@@ -62,7 +82,7 @@ namespace StarlightCabaret
             readonly HashSet<int> light = new();
             MiniatureGuests beyond;
             float sortAt;
-            MiniatureGuests Small() => new(room, root, default) { Who = actor => light.Contains(actor), Where = feet => Local(feet), Size = 1, Shade = new Color(.62f, .64f, .74f) };
+            MiniatureGuests Small() => new(room, root, default) { Who = actor => light.Contains(actor), Where = feet => Local(feet), Size = 1, Shade = new Color(.78f, .92f, .98f) };
             void Sort(Vector3 body)
             {
                 if (Time.unscaledTime >= sortAt)
@@ -72,16 +92,24 @@ namespace StarlightCabaret
                     foreach (var pair in guests)
                         if (pair.Value && pair.Value.gameObject.activeInHierarchy) { float far = (pair.Value.transform.position - body).magnitude; order.Add((far - (plain.ContainsKey(pair.Key) ? 0 : 1.5f), pair.Key, pair.Value)); }
                     order.Sort((a, b) => a.far.CompareTo(b.far));
+                    // (A few at a time: a full house changed over in one frame was a stumble at the first step.)
+                    int turned = 0;
                     for (int i = 0; i < order.Count; i++)
                     {
                         var (far, actor, guest) = order[i];
-                        if (i < Whole && far < 60 || far < 9) { Back2(actor); continue; }
+                        if (i < Whole && far < 60 || far < 9) 
+                        {
+                            if (plain.ContainsKey(actor)) { if (turned >= 3 && far > 9) { light.Add(actor); continue; } turned++; Back2(actor); }
+                            continue;
+                        }
+                        if (plain.ContainsKey(actor)) { light.Add(actor); continue; }
+                        if (++turned > 3) continue;
                         light.Add(actor);
-                        if (plain.ContainsKey(actor)) continue;
                         var off = new List<Renderer>();
                         foreach (var r in guest.GetComponentsInChildren<Renderer>(true)) if (!r.forceRenderingOff) { r.forceRenderingOff = true; off.Add(r); }
                         plain[actor] = off;
                     }
+                    if (turned >= 3) sortAt = Time.unscaledTime + .03f;
                 }
                 if (light.Count > 0) { beyond ??= Small(); beyond.Draw(); } else beyond?.Hide();
             }
