@@ -954,6 +954,8 @@ pub struct Room {
     pub(crate) ledger: Ledger,
     /// (2.34) The host's coins: notes and rate limits (host_coins.rs); not checkpointed (the coins are, in the scores).
     host_coins: HostCoins,
+    /// The host's titles for players (player_titles.rs); kept in the ledger's side file.
+    titles: Titles,
     dj_track: Option<DjTrack>,
     /// The tick of the last title or crossfader the hall was shown (the rate limit outlives a stop).
     dj_track_at: Option<u64>,
@@ -1155,6 +1157,7 @@ impl Room {
             karaoke: Karaoke::default(),
             ledger: Ledger::default(),
             host_coins: HostCoins::default(),
+            titles: Titles::default(),
             dj_track: None,
             dj_track_at: None,
             hall: HallLightState::default(),
@@ -1392,6 +1395,7 @@ impl Room {
             },
         );
         self.evening_rejoin(actor);
+        self.title_rejoin(actor);
         self.festive_gifts_rejoin(actor);
         self.revision += 1;
         Ok(())
@@ -1431,6 +1435,7 @@ impl Room {
             night.trip = None;
         }
         self.quest_leave(actor, &p.name);
+        self.title_leave(actor, &p.name);
         self.screen_leave(actor);
         self.photos.leave(actor);
         self.karaoke_leave(actor);
@@ -2882,6 +2887,7 @@ impl Room {
         if self.library_door.is_some() {
             state["implemented"].as_array_mut().unwrap().extend([json!("clock_gravity"), json!("clock_tunnel")]);
         }
+        self.titles_put(&mut state);
         self.moon_put(&mut state);
         self.hour_put(&mut state);
         self.finery_put(&mut state);
@@ -3925,6 +3931,7 @@ include!("host_visit.rs");
 include!("karaoke.rs");
 include!("score_ledger.rs");
 include!("host_coins.rs");
+include!("player_titles.rs");
 
 #[cfg(test)]
 mod grounds_survey {
@@ -4268,6 +4275,9 @@ mod score_ledger_tests;
 #[cfg(test)]
 #[path = "host_coins_tests.rs"]
 mod host_coins_tests;
+#[cfg(test)]
+#[path = "player_titles_tests.rs"]
+mod player_titles_tests;
 #[cfg(test)]
 #[path = "quest_time_tests.rs"]
 mod quest_time_tests;

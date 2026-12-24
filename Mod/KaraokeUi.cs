@@ -124,7 +124,7 @@ namespace StarlightCabaret
     internal sealed class KRows
     {
         internal struct Act{internal string Label;internal UnityAction Do;internal DeskPlate.Kind Look;internal float Width;internal bool Lit;}
-        internal struct Item{internal string Key,Lead,Text,Detail;internal Color? Colour;internal (string text,Color tone)[] Badges;internal Act[] Acts;internal Action Select;internal bool Selected;}
+        internal struct Item{internal string Key,Lead,Text,Detail;internal Color? Colour;internal (string text,Color tone)[] Badges;internal Act[] Acts;internal Action Select;internal bool Selected;/** The player's title, beside the name. */internal Titles.Title Title;}
         sealed class Row{internal RectTransform Rect;internal Image Shade,Bar;internal TextMeshProUGUI Lead,Text,Detail;internal List<KBadge> Badges=new List<KBadge>();internal List<KPlate> Plates=new List<KPlate>();internal string Shape;internal Item Item;internal Color Base;internal float Offset,Flash=-10;}
         /// (2.41) Rows that move (the queue reordered) slide from their old place; a row under the pointer is lit a little.
         internal bool Slide;readonly Dictionary<string,int> slot=new Dictionary<string,int>();
@@ -226,7 +226,7 @@ namespace StarlightCabaret
                 DeskKit.Put(row.Detail.rectTransform,left,rowH-20,space,24);
                 DeskKit.Say(row.Detail,item.Detail);
             }
-            DeskKit.Say(row.Text,item.Text);DeskKit.Tint(row.Text,item.Colour??DeskKit.Ink);row.Text.fontStyle=item.Selected?FontStyles.Bold:FontStyles.Normal;
+            DeskKit.Say(row.Text,item.Text);DeskKit.Tint(row.Text,item.Colour??DeskKit.Ink);row.Text.fontStyle=item.Selected?FontStyles.Bold:FontStyles.Normal;TitleTag.Set(row.Text,item.Title);
         }
         internal void Frame()
         {

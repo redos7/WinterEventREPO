@@ -15,6 +15,8 @@ namespace StarlightCabaret
     internal sealed class GuestNames : MonoBehaviour
     {
         const float Height = 26, Gap = 3, IconSpace = 20;
+        // The host's title under the name, in one block with it (PlayerTitles.cs).
+        const float TitleHeight = 13, TitleSize = .58f;
         // Every name keeps its place right above its own costume, whoever stands beside it. Where two cross, the nearer guest's
         // lies on top and the farther one fades, down to this much of itself.
         const float Covered = .42f;
@@ -28,7 +30,9 @@ namespace StarlightCabaret
         sealed class Plate
         {
             internal RectTransform box;
-            internal TextMeshProUGUI text;
+            internal TextMeshProUGUI text, below;
+            internal Titles.Title title;
+            internal float height = Height;
             internal Image icon;
             internal int actor;
             internal string name, role;
@@ -157,6 +161,47 @@ namespace StarlightCabaret
         {
             var hud = HUDCanvas.instance ? HUDCanvas.instance.transform as RectTransform : null;
             if (hud && screen.sizeDelta != hud.sizeDelta) screen.sizeDelta = hud.sizeDelta;
+        }
+
+        // The name keeps its own size and stands over the title; the icon stays beside the name.
+        void LayTitle(Plate plate, Titles.Title title, float inset, float width)
+        {
+            plate.title = title;
+            if (title != null && !plate.below)
+            {
+                var below = plate.below = DeskKit.Node("Title", plate.box, 0, 0, 0, 0).gameObject.AddComponent<TextMeshProUGUI>();
+                below.font = plate.text.font;
+                below.fontSharedMaterial = plate.text.fontSharedMaterial;
+                below.fontStyle = plate.text.fontStyle;
+                below.characterSpacing = plate.text.characterSpacing;
+                below.fontSize = plate.text.fontSize * TitleSize;
+                below.alignment = TextAlignmentOptions.Baseline;
+                below.richText = below.parseCtrlCharacters = below.raycastTarget = false;
+                below.textWrappingMode = TextWrappingModes.NoWrap;
+                below.overflowMode = TextOverflowModes.Ellipsis;
+                below.gameObject.layer = plate.box.gameObject.layer;
+                var place = below.rectTransform;
+                place.anchorMin = Vector2.zero;
+                place.anchorMax = Vector2.right;
+                place.pivot = Vector2.one * .5f;
+                place.sizeDelta = new Vector2(0, 30);
+                place.anchoredPosition = Vector2.up * 4;
+            }
+            DeskKit.Show(plate.below, title != null);
+            float block = width + inset, whole = block;
+            if (title != null)
+            {
+                plate.below.color = title.Tint;
+                plate.below.text = title.Text;
+                whole = Mathf.Max(block, Mathf.Min(260, Mathf.Ceil(plate.below.preferredWidth) + 8));
+            }
+            float side = (whole - block) * .5f, lift = title != null ? TitleHeight : 0;
+            plate.height = Height + lift;
+            plate.box.sizeDelta = new Vector2(whole, plate.height);
+            var name = plate.text.rectTransform;
+            name.sizeDelta = new Vector2(-inset - 2 * side, 40);
+            name.anchoredPosition = new Vector2(inset * .5f, 4 + lift);
+            if (plate.icon) DeskKit.Put(plate.icon.rectTransform, 3 + side, 5, 18, 20);
         }
 
         Plate CreatePlate()
@@ -323,7 +368,8 @@ namespace StarlightCabaret
             plate.metres = metres;
             plate.alpha = alpha;
             DeskKit.Show(plate.box, true);
-            if (plate.actor != actor || plate.name != name || plate.role != role)
+            var title = Titles.Of(actor);
+            if (plate.actor != actor || plate.name != name || plate.role != role || !ReferenceEquals(plate.title, title))
             {
                 plate.actor = actor;
                 plate.name = name;
@@ -339,11 +385,10 @@ namespace StarlightCabaret
                 DeskKit.Show(plate.icon, icon);
                 // Reclaim the whole icon column when a pooled label returns to a guest.
                 float inset = icon ? IconSpace : 0;
-                plate.text.rectTransform.offsetMin = new Vector2(inset, plate.text.rectTransform.offsetMin.y);
                 plate.text.color = colour;
                 plate.text.text = PlayerList.DisplayName(actor, name);
                 float width = Mathf.Clamp(Mathf.Ceil(plate.text.preferredWidth) + 8, 22, 260);
-                plate.box.sizeDelta = new Vector2(width + inset, Height);
+                LayTitle(plate, title, inset, width);
             }
             // The HUD's units follow the frame texture, so size against a 720-line screen.
             float scale = ScaleAt(metres) * screen.rect.height / 720;
@@ -353,7 +398,7 @@ namespace StarlightCabaret
             var centre = camera.WorldToViewportPoint(pivot);
             float anchorX = centre.z > camera.nearClipPlane ? Mathf.Clamp01(centre.x) : eye.x;
             var size = screen.rect.size;
-            float w = plate.box.sizeDelta.x * scale, h = Height * scale, gap = Gap * scale;
+            float w = plate.box.sizeDelta.x * scale, h = plate.height * scale, gap = Gap * scale;
             float x = Mathf.Clamp(anchorX * size.x - w * .5f, gap, size.x - w - gap);
             float y = Mathf.Min(top * size.y + gap, size.y - h - gap);
             var bounds = new Rect(x, y, w, h);

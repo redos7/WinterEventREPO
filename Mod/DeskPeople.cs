@@ -49,7 +49,7 @@ namespace StarlightCabaret
             pickPassLamp=DeskKit.Box("Pass lamp",root,0,Main+29-4,8,8,DeskKit.Dim);
             pickTeamCaption=kit.Text("Team caption",root,px+8,Main+46,pw-16,11,10,DeskKit.Dim);pickTeamCaption.text=L.T("КОМАНДА — нажмите или перетащите строку");
             pickHint=kit.Text("Pick hint",root,px+8,Main+130,pw-16,11,10,DeskKit.Dim);
-            BuildCoins(root,px,pw);
+            BuildCoins(root,px,pw);BuildTitle(root);
             pickGain=new DeskFader(kit,root,"Voice gain",L.T("Голос"),px+8,Main+150,pw-16,12,44,20,()=>Gain(picked)/100f,f=>{if(picked!=0)Do(new JObject{{"do","gain"},{"actor",picked},{"gain",Mathf.RoundToInt(f*100)}});},f=>{int g=Mathf.RoundToInt(f*100);return g==0?L.T("заглушён"):g==100?"100%":g+"%";},null,70);
             pickGain.Live=()=>picked!=0&&Players.Any(p=>(int)p["actor"]==picked)&&picked!=CabaretNetwork.Actor;
             pickHome=kit.Button(root,L.T("В зал"),()=>{if(picked!=0)Do(new JObject{{"do","home"},{"actor",picked}});},.5f);
@@ -65,7 +65,7 @@ namespace StarlightCabaret
         static int Gain(int actor)=>(int?)StageRoles.Player(actor)?["gain"]??100;
         void FramePeople()
         {
-            peopleSearch.Frame();peopleRows.Frame();rosterRows.Frame();mateRows.Frame();pickGain.Frame();FrameCoins();
+            peopleSearch.Frame();peopleRows.Frame();rosterRows.Frame();mateRows.Frame();pickGain.Frame();FrameCoins();FrameTitle();
             // The first letter typed anywhere on the section starts the search (digits stay the section keys).
             if(DeskField.Typing==null&&SemiFunc.NoTextInputsActive())
             {
@@ -94,7 +94,7 @@ namespace StarlightCabaret
                 bool plays=PlayerList.Plays(role);string tag=plays?(role=="jury"?L.T("жюри")+" · ":"")+(current==0?L.T("без команды"):TeamLabel(teams,current)):role=="host"?L.T("ведущий"):role=="operator"?L.T("оператор"):L.T("диджей");
                 string room=RoomTitle(p["wing"]);if(room!=null)tag+=" · "+L.Open+Short(room,14)+L.Close;else if(Away(p))tag+=L.T(" · вне зала");
                 int a=actor;
-                items.Add(new DeskRows.Item{Key=actor.ToString(),Text=Name(actor),Tag=tag,Swatch=plays?DeskKit.TeamColour(current):DeskKit.Gold,Colour=role=="guest"?(Color?)null:plays?PlayerList.RoleColour(role):DeskKit.Gold,Selected=actor==picked,Select=()=>{picked=a;Refresh(true);},Drag=plays?new PlayerDrag{Actor=a}:null,
+                items.Add(new DeskRows.Item{Key=actor.ToString(),Text=Name(actor),Tag=tag,Swatch=plays?DeskKit.TeamColour(current):DeskKit.Gold,Colour=role=="guest"?(Color?)null:plays?PlayerList.RoleColour(role):DeskKit.Gold,Selected=actor==picked,Title=Titles.Of(actor),Select=()=>{picked=a;Refresh(true);},Drag=plays?new PlayerDrag{Actor=a}:null,
                     Buttons=new (string,UnityAction)[]{(L.T("В зал"),()=>Do(new JObject{{"do","home"},{"actor",a}}))}});
             }
             var roster=new List<DeskRows.Item>();
@@ -106,7 +106,7 @@ namespace StarlightCabaret
                 bool plays=PlayerList.Plays(role);string tag=!plays?(role=="host"?L.T("ВЕДУЩИЙ"):role=="operator"?L.T("ОПЕРАТОР"):L.T("ДИДЖЕЙ")):(role=="jury"?L.T("ЖЮРИ")+" · ":"")+(current==0?L.T("без команды"):Short(TeamLabel(teams,current),10))+" · "+where;
                 // (2.30) The evening's points beside the place (the same number as «Очки» and the pause list).
                 if(PlayerList.Points(actor) is int pts&&(plays||pts>0))tag+=" · "+pts;
-                roster.Add(new DeskRows.Item{Key=actor.ToString(),Text=Name(actor),Tag=tag,Swatch=plays?DeskKit.TeamColour(current):DeskKit.Gold,Colour=role=="guest"?(Color?)null:plays?PlayerList.RoleColour(role):DeskKit.Gold,
+                roster.Add(new DeskRows.Item{Key=actor.ToString(),Text=Name(actor),Title=Titles.Of(actor),Tag=tag,Swatch=plays?DeskKit.TeamColour(current):DeskKit.Gold,Colour=role=="guest"?(Color?)null:plays?PlayerList.RoleColour(role):DeskKit.Gold,
                     Select=()=>{picked=a;seekPicked=true;Refresh(true);PadMenu.Want(PadStart);},Drag=plays?new PlayerDrag{Actor=a}:null});
             }
             rosterRows.Empty=peopleFilter.Length>0?L.T("Никого с именем «")+peopleFilter+L.Close:who==Who.Loose?L.T("Все гости в командах"):who==Who.Rooms?L.T("Никто не играет комнату"):who==Who.Away?L.T("Все в зале"):L.T("Никого");
@@ -143,22 +143,23 @@ namespace StarlightCabaret
             if(me!=null)
             {
                 string role=PlayerList.Role(me);bool plays=PlayerList.Plays(role);int current=TeamOf(teams,picked);string room=RoomTitle(me["wing"]);
-                DeskKit.Say(pickName,Name(picked));
+                DeskKit.Say(pickName,Name(picked));TitleTag.Set(pickName,Titles.Of(picked),.74f);
                 DeskKit.Say(pickLine,(role=="guest"?"":NativeRosterRow.RoleName(role)+(plays?" · ":""))+(!plays?"":current==0?L.T("без команды"):TeamLabel(teams,current))+" · "+(room!=null?L.T("в «")+room+L.Close:L.T("в усадьбе"))+(Gain(picked)<100?L.T(" · голос ")+Gain(picked)+"%":""));
                 DeskKit.Say(pickHint,!plays?L.T("У ролей нет команды: роль даёт хозяин сервера"):teams.Length==0?L.T("Команд пока нет — раздайте гостей в «Комнатах»"):"");
                 foreach(var c in assignChips){string place=(string)teams.FirstOrDefault(t=>(int)t["id"]==c.Team)?["place"];bool away=c.Team!=0&&place!=null&&place!="hall"&&place!="train";
                     DeskKit.Colour(c.Button,c.Team==current?DeskKit.Gold:away?new Color(.45f,.48f,.52f):new Color(.7f,.76f,.82f));}
                 var mates=players.Where(p=>(int)p["actor"]!=picked&&PlayerList.Plays(PlayerList.Role(p))&&TeamOf(teams,(int)p["actor"])==current).OrderBy(p=>Name((int)p["actor"]),StringComparer.CurrentCultureIgnoreCase).ToArray();
                 DeskKit.Say(mateCaption,!plays?"":(current==0?L.T("ТОЖЕ БЕЗ КОМАНДЫ"):L.T("В ")+TeamLabel(teams,current).ToUpper())+" · "+mates.Length+(mates.Length>12?L.T(" (колесо)"):""));
-                mateRows.Set(!plays?new List<DeskRows.Item>():mates.Select(p=>{int a=(int)p["actor"];string room=RoomTitle(p["wing"]);return new DeskRows.Item{Key=a.ToString(),Text=Name(a),Tag=room!=null?"«"+Short(room,8)+"»":"",Swatch=DeskKit.TeamColour(current),Select=()=>{picked=a;seekPicked=true;Refresh(true);},Drag=new PlayerDrag{Actor=a}};}).ToList());
+                mateRows.Set(!plays?new List<DeskRows.Item>():mates.Select(p=>{int a=(int)p["actor"];string room=RoomTitle(p["wing"]);return new DeskRows.Item{Key=a.ToString(),Text=Name(a),Title=Titles.Of(a),Tag=room!=null?"«"+Short(room,8)+"»":"",Swatch=DeskKit.TeamColour(current),Select=()=>{picked=a;seekPicked=true;Refresh(true);},Drag=new PlayerDrag{Actor=a}};}).ToList());
             }
             else
             {
-                DeskKit.Say(pickName,L.T("Никто не выбран"));DeskKit.Say(pickLine,L.T("нажмите строку в списке"));
+                DeskKit.Say(pickName,L.T("Никто не выбран"));TitleTag.Set(pickName,null);DeskKit.Say(pickLine,L.T("нажмите строку в списке"));
                 DeskKit.Say(pickHint,teams.Length>0?L.T("или тяните строку на команду"):L.T("Команд пока нет — раздайте гостей в «Комнатах»"));
                 foreach(var c in assignChips)DeskKit.Colour(c.Button,new Color(.7f,.76f,.82f));
             }
             RefreshCoins(me);
+            bool shared=RefreshTitle(me);DeskKit.Show(mateCaption,!shared);DeskKit.Show(mateRows.Area,!shared||!titleTab);
             // The pass toggle: a guest (or the operator) picked, a world that has passes, my desk a host's.
             {
                 string kind=(string)me?["role"]?["kind"]??"guest";

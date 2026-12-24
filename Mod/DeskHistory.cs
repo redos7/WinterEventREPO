@@ -51,10 +51,10 @@ namespace StarlightCabaret
             {
                 historyVersion=ScoreLedger.Version;historyShape=shape;
                 var items=new List<DeskRows.Item>();
-                foreach(var l in ScoreLedger.Newest(l=>(historyKind.Length==0||l.Kind==historyKind||historyKind=="reset"&&l.Kind=="restore"||historyKind=="host"&&l.Kind=="coins")&&(historyName.Length==0||l.Name==historyName)&&(historyTeamId==0||l.Team==historyTeamId)))
+                foreach(var l in ScoreLedger.Newest(l=>(historyKind.Length==0||l.Kind==historyKind||historyKind=="reset"&&l.Kind=="restore"||historyKind=="host"&&(l.Kind=="coins"||l.Kind=="title"))&&(historyName.Length==0||l.Name==historyName)&&(historyTeamId==0||l.Team==historyTeamId)))
                 {
                     string who=string.IsNullOrWhiteSpace(l.Name)?L.T("Игрок ")+l.Actor:l.Name.Replace('\n',' ');string name=l.Name;
-                    items.Add(new DeskRows.Item{Key=l.Seq.ToString(),Text=ScoreLedger.When(l.At)+"   "+ScoreLedger.Change(l)+" → "+ScoreLedger.Made(l)+"   "+PlayerList.Short(who,22),
+                    items.Add(new DeskRows.Item{Key=l.Seq.ToString(),Text=ScoreLedger.When(l.At)+"   "+(ScoreLedger.IsTitle(l)?"":ScoreLedger.Change(l)+" → "+ScoreLedger.Made(l)+"   ")+PlayerList.Short(who,22),
                         Tag=ScoreLedger.Source(l)+(l.Team>0&&l.Kind!="quest"?" · "+TeamLabel(teams,l.Team):""),
                         Colour=ScoreLedger.DeltaColour(l.Delta),Swatch=ScoreLedger.KindColour(l.Kind),Selected=historyName.Length>0,
                         Select=()=>{historyName=historyName==name?"":name;RefreshHistory(true);}});

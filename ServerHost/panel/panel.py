@@ -188,7 +188,7 @@ def checkpoint_age():
 # ---------------------------------------------------------------- score history (2.31, the world's score ledger)
 # The world keeps every change of points with its source in a side file next to its save (world/worlds.ledger.json,
 # written with the checkpoint every few seconds; see Server/src/score_ledger.rs). Read here only, never written.
-LEDGER_KINDS = ("quest", "hunt", "karaoke", "host", "coins", "reset", "restore")  # coins (2.34): the wallet by the host's hand, delta/total in coins
+LEDGER_KINDS = ("quest", "hunt", "karaoke", "host", "coins", "title", "reset", "restore")  # coins (2.34): the wallet by the host's hand, delta/total in coins
 LEDGER_FIELDS = ("seq", "at", "solved", "room", "name", "actor", "team", "delta", "total", "kind", "detail", "by")
 
 
@@ -323,6 +323,7 @@ def summary():
                 team_of[actor] = t.get("name") or ("#%s" % t.get("id"))
         quest_rooms = quest.get("rooms") or []
         world_players = {p.get("actor"): p for p in (w.get("players") or [])}
+        titles = titles_of(w)
         players = []
         for p in r.get("players") or []:
             wp = world_players.get(p.get("actor"), {})
@@ -330,7 +331,8 @@ def summary():
             place = quest_rooms[wing]["id"] if isinstance(wing, int) and 0 <= wing < len(quest_rooms) else None
             players.append({"actor": p.get("actor"), "name": p.get("name") or "", "server": bool(p.get("server")),
                             "role": (wp.get("role") or {}).get("kind", "guest") if wp else None,
-                            "team": team_of.get(p.get("actor")), "place": place, "in_world": bool(wp)})
+                            "team": team_of.get(p.get("actor")), "place": place, "in_world": bool(wp),
+                            "title": titles.get(p.get("actor"))})
         hunt = quest.get("hunt") or None
         screen = w.get("screen") or {}
         play = w.get("screen_play") or None
@@ -422,6 +424,24 @@ def public_info(path):
     return {"schema": 1, **{k: w[k] for k in ("display_name", "description_ru", "description_en", "public_names", "discord", "site")}}
 
 
+# The host's titles for players (the world's player_titles.rs): stage_roles.titles = [[actor, name, title, colour], ...],
+# actor 0 for somebody who has left. The world's six colours, for the dark pages.
+TITLE_COLORS = ("#ffd675", "#badbf2", "#a1e0b8", "#f2adbf", "#c9b5f5", "#f2b580")
+
+
+def titles_of(world):
+    """{actor: {"text", "color"}} of everybody in the room who has a title; {} from a world without them."""
+    stage = world.get("stage_roles") if isinstance(world.get("stage_roles"), dict) else {}
+    out = {}
+    for row in stage.get("titles") if isinstance(stage.get("titles"), list) else []:
+        if not isinstance(row, list) or len(row) < 4 or int_or(row[0]) <= 0:
+            continue
+        text = UNSAFE_NAME.sub("", clean_text(row[2]))[:24].strip()
+        if text:
+            out[row[0]] = {"text": text, "color": TITLE_COLORS[int_or(row[3]) if 0 <= int_or(row[3]) < len(TITLE_COLORS) else 0]}
+    return out
+
+
 TEAM_COLORS = ("#e3b55b", "#6fb7ff", "#ff7a8a", "#7fd99a", "#c49bff", "#ffb36b", "#5fd6d0", "#f2f2f2")
 _evening_since = {}       # room -> when the panel first saw its evening running (the world keeps no wall clock for it)
 
@@ -474,6 +494,7 @@ def public_status(settings_path, now=None):
         for actor in t.get("members") or []:
             team_of[actor] = ({"name": clean_text(t.get("name"), 40), "color": team_color(t, i)}, t.get("place"))
     world_players = {p.get("actor"): p for p in w.get("players") or [] if isinstance(p, dict)}
+    titles = titles_of(w)
     people = []
     for p in room.get("players") or []:
         if not isinstance(p, dict) or p.get("server"):
@@ -485,6 +506,8 @@ def public_status(settings_path, now=None):
         where = "train" if place == "train" else "room" if isinstance(wp.get("wing"), int) else "hall"
         people.append({"name": clean_text(p.get("name"), 32) or "?", "role": role if role in ROLES else "guest",
                        "team": team, "where": where, "score": points.get(p.get("actor"), 0)})
+        if p.get("actor") in titles:
+            people[-1]["title"] = titles[p.get("actor")]
     hunt = quest.get("hunt") if isinstance(quest.get("hunt"), dict) else {}
     running = bool(teams) or bool(hunt.get("running"))
     name = clean_text(room.get("room"), 80)
@@ -803,6 +826,7 @@ input{width:100%;min-width:0;background:#101a21}label{display:block;font-size:14
 .prow{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) 150px auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .prow.head{border-top:0;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.04em;padding-top:0}
 .prow .name{font-weight:600;overflow-wrap:anywhere}.prow select{width:100%}
+.prow .ttl{display:block;font-weight:400;font-size:13px;color:var(--muted)}
 .prow .rs{grid-column:1/-1;margin:0}
 .empty{color:var(--muted);padding:8px 0}
 .lg-narrow{flex:0 1 170px}.lg-narrow select{width:100%}
@@ -982,7 +1006,7 @@ function renderRoom(){const r=data.rooms.find(x=>x.room===selected);const box=$(
    const sel=h('select',cmd(p.role==null,{'aria-label':L.role+': '+nm}),...['guest','jury','dj','operator','host'].map(v=>{const o=h('option',{value:v,text:L.roles[v]});if(v===(p.role||'guest'))o.selected=true;return o}));
    sel.addEventListener('change',async()=>{const v=sel.value,grant=L.grantT[v];if(grant&&!await ask(L.grantQ(L.roles[v]),grant(nm),L.grantBtn)){sel.value=p.role||'guest';sel.blur();return}
     if(await post({action:'role',actor:p.actor,role:v,...ident(r)},rs))status(rs,'ok','✓ '+L.roleOk(nm,L.roles[v]));else sel.value=p.role||'guest';sel.blur()});
-   rows.push(h('div',{class:'prow'},h('span',{class:'name',text:nm}),h('span',{class:'meta',text:p.team||'—'}),h('span',{class:'meta',text:p.place||L.hall}),sel,
+   rows.push(h('div',{class:'prow'},h('span',{class:'name'},nm,p.title?h('span',{class:'ttl',text:p.title.text}):null),h('span',{class:'meta',text:p.team||'—'}),h('span',{class:'meta',text:p.place||L.hall}),sel,
      h('span',{class:'act'},h('button',cmd(false,{type:'button',class:'danger',onclick:async()=>{if(await ask(L.kickQ,L.kickT(nm),L.kick)){if(await post({action:'kick',actor:p.actor,...ident(r)},ps))status(ps,'ok','✓ '+L.kick+': '+nm)}}}),L.kick)),rs))}
   out.push(h('section',{class:'box'},h('h3',{text:L.playersH+' · '+r.count+' / '+(r.capacity||'—')}),ps,rows.length>1?h('div',{class:'players'},rows):h('p',{class:'empty',text:L.noPlayers})));
   // evening + stage

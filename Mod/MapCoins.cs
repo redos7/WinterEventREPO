@@ -251,7 +251,7 @@ namespace StarlightCabaret
         void Update()
         {
             var quest = NativeCabaretClient.Active && CabaretLevel.Selected ? NativeCabaretClient.Quest : null;
-            HostCoinNotices(quest);
+            HostCoinNotices(quest);Titles.Notices();
             // A server that lays no coins says nothing of them.
             bool laid = quest != null && quest["coin_taken"] is JObject;
             Counter(laid);

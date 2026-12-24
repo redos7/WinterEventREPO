@@ -187,7 +187,7 @@ namespace StarlightCabaret
             foreach(var a in asks)
             {
                 bool ok=(bool?)a["ok"]==true;
-                order.Add(new KRows.Item{Key="a"+a["actor"],Lead=(order.Count+1).ToString(),Text=(string)a["name"],
+                order.Add(new KRows.Item{Key="a"+a["actor"],Lead=(order.Count+1).ToString(),Text=(string)a["name"],Title=Titles.Of((int?)a["actor"]??0),
                     Detail=Karaoke.Title(Karaoke.Song((int)a["song"])),Selected=order.Count==at,
                     Badges=new[]{ok?(L.T("принят"),KUi.Ready):(L.T("ждёт"),KUi.Wait)}});
             }

@@ -566,7 +566,7 @@ namespace StarlightCabaret
             if(mine!=lastMine){lastMine=mine;if(mine>0)bounceAt=now;}
             bool juror=Karaoke.Judging;int jurors=Karaoke.Jurors;
             DeskKit.Say(voteText,singer?jurors>0?L.T("Жюри и зрители ставят оценку"):L.T("Зрители ставят оценку"):juror?L.T("Жюри, ваша оценка"):jurors>0?L.T("Оцените выступление · решает жюри"):L.T("Оцените выступление"));
-            DeskKit.Say(voteWho,"<color=#ffd76a>"+name+"</color> — «"+Karaoke.Title(Karaoke.RunSong)+"»");
+            DeskKit.Say(voteWho,"<color=#ffd76a>"+StageRoles.Clean(name)+"</color>"+Titles.Inline(Titles.Of((int?)run?["actor"]??0,name),Mathf.Min(Titles.Most,58-name.Length-Karaoke.Title(Karaoke.RunSong).Length))+" — «"+Karaoke.Title(Karaoke.RunSong)+"»");
             for(int i=0;i<5;i++)
             {
                 var holder=voteStars[i].transform.parent;DeskKit.Show(holder,!singer&&!juror);var raw=holder.GetComponent<RawImage>();
@@ -614,7 +614,7 @@ namespace StarlightCabaret
             RevealCard(marks,revealing);
             int votes=(int?)r["votes"]??0;var pitch=r["pitch"];bool notes=pitch!=null&&pitch.Type==JTokenType.Integer;int total=(int?)r["total"]??0,points=(int?)r["points"]??0;
             DeskKit.Say(resultCaption,revealing?L.T("ОЦЕНКИ ЖЮРИ"):L.T("ИТОГ ВЫСТУПЛЕНИЯ"));
-            DeskKit.Say(resultWho,(string)r["name"]);DeskKit.Say(resultSong,"«"+(string)r["title"]+"»"+(jury!=null&&votes>0&&!revealing?L.T(" · зрители ")+Karaoke.Stars((int?)r["stars"]??0)+"★ ("+votes+")":""));
+            DeskKit.Say(resultWho,StageRoles.Clean((string)r["name"]));TitleTag.Set(resultWho,Titles.Of((int?)r["actor"]??0,(string)r["name"]),.62f);DeskKit.Say(resultSong,"«"+(string)r["title"]+"»"+(jury!=null&&votes>0&&!revealing?L.T(" · зрители ")+Karaoke.Stars((int?)r["stars"]??0)+"★ ("+votes+")":""));
             foreach(var part in new Component[]{resultTotal,resultNotes,resultStars})DeskKit.Show(part,!revealing);
             if(revealing){foreach(var part in new Component[]{resultNotesBack,resultStarsBack,resultFly,resultPointsBack})DeskKit.Show(part,false);Widen(result,620,resultWho,resultSong);Scale(result,full?Mathf.Lerp(.92f,1f,KaraokeFx.OutBack((now-resultAt)/.3f)):1);return;}
             // (2.41) The total counts up; then the points fly down into the singer's score.
@@ -777,7 +777,7 @@ namespace StarlightCabaret
                 bool record=KaraokeFx.BestRun==Karaoke.RunN;int votes=(int?)result["votes"]??0;
                 if(revealing){bandLine.text=bandNext.text=bandMeter.text="";var quiet=bandGlow.color;quiet.a=glowShown=0;bandGlow.color=quiet;return;}
                 int? jury=Karaoke.Mark(result);
-                string line="<color=#ffd76a>"+(string)result["name"]+"</color>  "+Num((int?)result["total"]??0);
+                string line="<color=#ffd76a>"+StageRoles.Clean((string)result["name"])+"</color>"+Titles.Inline(Titles.Of((int?)result["actor"]??0,(string)result["name"]),Mathf.Min(Titles.Most,34-((string)result["name"]??"").Length),55)+"  "+Num((int?)result["total"]??0);
                 string under=record?"<color=#ffd76a>★ "+L.T("НОВЫЙ РЕКОРД ВЕЧЕРА")+" ★</color>":"«"+(string)result["title"]+"»"+(jury!=null?L.T(" · жюри ")+Karaoke.Stars(jury.Value):votes>0?"  ·  "+Karaoke.Stars((int?)result["stars"]??0)+"★":"");
                 if(bandLine.text!=line){bandLine.fontSize=6;bandLine.text=line;float w=bandLine.GetPreferredValues(line).x;if(w>5.6f)bandLine.fontSize=6*5.6f/w;}
                 if(bandNext.text!=under)bandNext.text=under;if(bandMeter.text!="")bandMeter.text="";

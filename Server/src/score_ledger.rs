@@ -66,6 +66,9 @@ pub struct SavedLedger {
     pub seq: u64,
     #[serde(default)]
     pub entries: Vec<LedgerEntry>,
+    /// The players' titles (player_titles.rs); absent when an older world saved last.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub titles: Option<Vec<SavedTitle>>,
 }
 /// The side file: one ledger a room.
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -90,6 +93,8 @@ pub struct Ledger {
     // keeps playing, without copying thousands of names and descriptions on the tick.
     entries: std::collections::VecDeque<Arc<LedgerEntry>>,
     page: Option<LedgerPage>,
+    /// Only in a checkpoint's copy.
+    pub(crate) titles: Option<Vec<SavedTitle>>,
 }
 impl Ledger {
     pub fn seq(&self) -> u64 {
@@ -102,14 +107,14 @@ impl Ledger {
         self.entries.iter().map(Arc::as_ref)
     }
     pub(crate) fn checkpoint(&self) -> Self {
-        Self { seq: self.seq, entries: self.entries.clone(), page: None }
+        Self { seq: self.seq, entries: self.entries.clone(), page: None, titles: None }
     }
     fn last_total(&self, name: &str) -> Option<i32> {
         // (2.34) A coin line's total is the wallet, not points (host_coins.rs).
-        self.entries.iter().rev().find(|e| e.name == name && e.kind != "coins").map(|e| e.total)
+        self.entries.iter().rev().find(|e| e.name == name && !matches!(e.kind.as_str(), "coins" | "title")).map(|e| e.total)
     }
     pub fn saved(&self) -> SavedLedger {
-        SavedLedger { seq: self.seq, entries: self.entries().cloned().collect() }
+        SavedLedger { seq: self.seq, entries: self.entries().cloned().collect(), titles: self.titles.clone() }
     }
 }
 /// RED_LEDGER_TRACE=1: every booked line in the world's log (stand checks read it).
@@ -207,7 +212,9 @@ impl Room {
     /// checkpoint has otherwise (a checkpoint an older world wrote, without a ledger or after it), so each person's
     /// last line always says their points.
     pub(crate) fn ledger_restore(&mut self, saved: Option<SavedLedger>) {
+        let mut titles = None;
         if let Some(saved) = saved {
+            titles = saved.titles;
             let mut entries: Vec<LedgerEntry> = saved.entries;
             entries.sort_by_key(|e| e.seq);
             entries.dedup_by_key(|e| e.seq);
@@ -215,10 +222,11 @@ impl Room {
             self.ledger.seq = saved.seq.max(entries.last().map_or(0, |e| e.seq));
             self.ledger.entries = entries.into_iter().skip(start).map(Arc::new).collect();
         }
+        self.titles_restore(titles);
         let now = self.ledger_points_now();
         let mut names: Vec<String> = now.keys().cloned().collect();
         for e in &self.ledger.entries {
-            if e.kind != "coins" && !names.contains(&e.name) {
+            if !matches!(e.kind.as_str(), "coins" | "title") && !names.contains(&e.name) {
                 names.push(e.name.clone());
             }
         }

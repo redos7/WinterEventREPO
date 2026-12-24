@@ -313,7 +313,7 @@ namespace StarlightCabaret
                 else if(votes>0)badges.Add((Karaoke.Stars((int?)r["stars"]??0)+"★ ×"+votes,KUi.Gold));
                 if(pitch!=null&&pitch.Type==JTokenType.Integer)badges.Add((L.T("ноты ")+(int)pitch,KUi.Vk));
                 badges.Add(("+"+(int?)r["points"],KUi.Ready));
-                res.Add(new KRows.Item{Key="res"+(int?)r["n"],Lead=((int?)r["total"]??0).ToString(),Text=(string)r["name"],Detail=(string)r["title"],Badges=badges.ToArray()});
+                res.Add(new KRows.Item{Key="res"+(int?)r["n"],Lead=((int?)r["total"]??0).ToString(),Text=(string)r["name"],Title=Titles.Of((int?)r["actor"]??0,(string)r["name"]),Detail=(string)r["title"],Badges=badges.ToArray()});
             }
             kResults.Set(res);
         }
@@ -363,7 +363,7 @@ namespace StarlightCabaret
                 // (2.34.30) An approved place is lost for good (asking again starts at the end): asked first.
                 Action drop=()=>Karaoke.Send(new JObject{{"op","admit"},{"actor",actor},{"yes",false}});
                 acts.Add(KAct(Sure("kno"+actor,"×"),()=>{if(ok)Confirmed("kno"+actor,L.T("убрать из очереди: ")+Name(actor)+L.T(" — место уже одобрено, записываться придётся заново"),drop);else drop();},Asking("kno"+actor)?54:KUi.GlyphW,DeskPlate.Kind.Danger));
-                order.Add(new KRows.Item{Key="ask"+actor,Lead=(at+1)+".",Text=(string)a["name"],Colour=ok?KUi.Ready:KUi.Wait,
+                order.Add(new KRows.Item{Key="ask"+actor,Lead=(at+1)+".",Text=(string)a["name"],Title=Titles.Of(actor),Colour=ok?KUi.Ready:KUi.Wait,
                     Detail=(ready?ok?L.T("принят"):L.T("ждёт"):Karaoke.MediaLabel(song))+" · "+Karaoke.Title(song),Acts=acts.ToArray()});
             }
             kAsks.Set(order);
@@ -372,7 +372,7 @@ namespace StarlightCabaret
             {
                 kNowBadge.Hide();
                 var next=asks.FirstOrDefault(a=>(int)a["actor"]==kNext);
-                DeskKit.Say(kNowLine,next==null?L.T("На сцене никого"):L.T("Далее · ")+(string)next["name"]);
+                DeskKit.Say(kNowLine,next==null?L.T("На сцене никого"):L.T("Далее · ")+(string)next["name"]);TitleTag.Set(kNowLine,next==null?null:Titles.Of(kNext));
                 DeskKit.Say(kNowMore,next==null?L.T("Примите заявку из очереди"):Karaoke.Title(Karaoke.Song((int)next["song"])));
                 DeskKit.Say(kNowScore,"");DeskKit.Say(kNowScoreSays,"");DeskKit.Say(kNowTime,"");
             }
@@ -380,7 +380,7 @@ namespace StarlightCabaret
             {
                 var song=Karaoke.RunSong;
                 kNowBadge.Set(Karaoke.PhaseLabel(phase),Karaoke.PhaseColour(phase),KRight+12+Mathf.Ceil(kNowCaption.GetPreferredValues(kNowCaption.text).x),c+10);
-                DeskKit.Say(kNowLine,(string)run["name"]);DeskKit.Say(kNowMore,phase=="voting"&&Karaoke.Jurors>0?JuryLine():Karaoke.Title(song));
+                DeskKit.Say(kNowLine,(string)run["name"]);TitleTag.Set(kNowLine,Titles.Of((int?)run["actor"]??0,(string)run["name"]));DeskKit.Say(kNowMore,phase=="voting"&&Karaoke.Jurors>0?JuryLine():Karaoke.Title(song));
                 double t=Karaoke.VideoTime,length=(double?)song?["duration"]??0;
                 DeskKit.Say(kNowTime,phase=="voting"?Karaoke.VoteSeconds()+L.T(" с"):
                     (phase=="singing"&&!double.IsNaN(t)?Karaoke.Clock(t)+" / ":"")+Karaoke.Clock(length));

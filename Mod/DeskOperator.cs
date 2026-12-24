@@ -84,7 +84,7 @@ namespace StarlightCabaret
             {
                 int actor=(int)p["actor"];if(actor==me)continue;int current=TeamOf(teams,actor);string kind=(string)p["role"]?["kind"]??"guest";
                 string tag=(kind=="host"?L.T("ведущий"):kind=="dj"?L.T("диджей"):kind=="operator"?L.T("оператор"):kind=="jury"?L.T("жюри"):current>0?TeamLabel(teams,current):L.T("гость"))+" · "+Short(Where(p),10);
-                items.Add(new DeskRows.Item{Text=Name(actor),Tag=tag,Swatch=current>0?DeskKit.TeamColour(current):(Color?)null,Selected=actor==following,Buttons=new (string,UnityAction)[]{(L.T("К нему"),()=>Role("role_goto",actor)),(L.T("Следить"),()=>Role("role_follow",actor))}});
+                items.Add(new DeskRows.Item{Text=Name(actor),Title=Titles.Of(actor),Tag=tag,Swatch=current>0?DeskKit.TeamColour(current):(Color?)null,Selected=actor==following,Buttons=new (string,UnityAction)[]{(L.T("К нему"),()=>Role("role_goto",actor)),(L.T("Следить"),()=>Role("role_follow",actor))}});
             }
             cameraRows.Empty=cameraFilter.Length>0?L.T("Никого с именем «")+cameraFilter+L.Close:L.T("В зале никого, кроме вас");
             cameraRows.Set(items);

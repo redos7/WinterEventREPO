@@ -70,13 +70,16 @@ namespace StarlightCabaret
             NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",new JObject{{"do","ledger"},{"before",before},{"name",name}}}});
         }
         /// The source's mark: a colour for each kind (the rows' swatch).
-        internal static Color KindColour(string kind)=>kind=="quest"?new Color(.45f,.78f,1f):kind=="hunt"?new Color(.55f,.9f,.55f):kind=="party"?new Color(.42f,.92f,.88f):kind=="karaoke"?new Color(.95f,.55f,.9f):kind=="host"?DeskKit.Gold:kind=="coins"?new Color(1f,.72f,.25f):kind=="reset"?new Color(1f,.42f,.36f):new Color(.62f,.64f,.68f);
+        internal static Color KindColour(string kind)=>kind=="quest"?new Color(.45f,.78f,1f):kind=="hunt"?new Color(.55f,.9f,.55f):kind=="party"?new Color(.42f,.92f,.88f):kind=="karaoke"?new Color(.95f,.55f,.9f):kind=="host"||kind=="title"?DeskKit.Gold:kind=="coins"?new Color(1f,.72f,.25f):kind=="reset"?new Color(1f,.42f,.36f):new Color(.62f,.64f,.68f);
         internal static readonly string[] Kinds={"quest","hunt","party","karaoke","host","reset"};
         internal static string When(long at){if(at<=0)return "--:--";try{return DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("HH:mm:ss");}catch{return "--:--";}}
         internal static string Delta(int d)=>(d>0?"+":d<0?"−":"±")+Math.Abs(d);
         /// A line's change and what it made: points, or (2.34, kind "coins") coins of the wallet.
         internal static bool IsCoins(Line l)=>l.Kind=="coins";
-        internal static string Change(Line l)=>IsCoins(l)?Delta(l.Delta)+L.T(" мон."):Delta(l.Delta);
+        /// A title given or taken (player_titles.rs): no points in it.
+        internal static bool IsTitle(Line l)=>l.Kind=="title";
+        static string TitleSaid(string detail){int at=detail.LastIndexOf(" #",StringComparison.Ordinal);return at>0&&at==detail.Length-3&&char.IsDigit(detail[at+2])?detail.Substring(0,at):detail;}
+        internal static string Change(Line l)=>IsTitle(l)?"":IsCoins(l)?Delta(l.Delta)+L.T(" мон."):Delta(l.Delta);
         internal static string Made(Line l)=>IsCoins(l)?MapCoins.Count(l.Total):l.Total.ToString();
         internal static Color DeltaColour(int d)=>d>0?DeskKit.Go:d<0?new Color(1f,.48f,.42f):DeskKit.Ink;
         /// Where it came from, in words: «Комната «Сейф» · Ёлки», «Ведущий Анна: +5», «Караоке «Song» · голосов 7».
@@ -93,6 +96,7 @@ namespace StarlightCabaret
                 case "restore":return L.T("Очки из сохранения вечера");
                 // (2.34) The wallet by the host's hand (host_coins.rs): delta and total are coins, not points.
                 case "coins":return L.T("Ведущий ")+l.By+": "+(l.Delta>0?L.T("монеты "):L.T("забрал монеты "))+Delta(l.Delta)+(l.Detail.EndsWith(" all")?L.T(" · всем"):"");
+                case "title":return L.T("Ведущий ")+l.By+": "+(l.Detail.Length>0?L.T("титул «")+TitleSaid(l.Detail)+L.Close:L.T("снял титул"));
                 default:return l.Kind+" "+l.Detail;
             }
         }
