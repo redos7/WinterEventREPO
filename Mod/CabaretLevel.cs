@@ -113,6 +113,9 @@ namespace StarlightCabaret
         {
             if(__state!=null)foreach(var (sound,clips) in __state)sound.Sounds=clips;
         }
+        // The truck's healer opens before the hall has put the truck out of sight (StockRoomMute).
+        [HarmonyPatch(typeof(TruckHealer),"Start"),HarmonyPrefix]
+        static void TruckHealerQuiet(TruckHealer __instance){if(Selected)StockRoomMute.Hush(__instance);}
         // Nor do the two blows of the stock caption fall when the hall is ready.
         [HarmonyPatch(typeof(LoadingUI),nameof(LoadingUI.PlayTextLevel)),HarmonyPrefix]
         static bool LoadingLevelCue()=>!Selected;
