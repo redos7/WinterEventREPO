@@ -22,10 +22,10 @@ endpoints the page reads. Everything else on the page is static.
 - `GET /api/public/photos` returns up to 12 newest portraits with `id`, `names` and `taken_at` in Unix seconds.
   The album shows three at a time and requests earlier pages with `?before=<next>` when needed. The first view refreshes
   every 20 seconds while visible. Image URLs use `/api/public/photos/<id>.jpg`. The page draws nicknames into each full-resolution image using `heads` coordinates in pixels from its upper left. The server returns empty name lists when
-  `public_names` is disabled. With `public_photos` disabled both routes return 404 and the page hides the album.
+  `public_names` is disabled. A name may be followed by ` ✦ ` and the title the guest had that evening; the page draws it smaller under the name. With `public_photos` disabled both routes return 404 and the page hides the album.
 - `GET /api/public/status` — schema 1 (documented with the web server that serves it). The live block shows online/offline,
   server name and join address, players now / capacity, room, uptime, version; when `players.names_public` is true, a
-  table of players (name, role badge for host/DJ/operator/jury, team colour, where, score — phones get compact rows); during an
+  table of players (name, the host's title for them as optional `title: {text, color}`, role badge for host/DJ/operator/jury, team colour, where, score — phones get compact rows); during an
   evening, the team scoreboard and the time it started; and what is on the hall screen when something plays. Missing
   values show as «—»; with no version the version tile is hidden. Polled every 5 s while visible and online, 15 s while the world is offline, 60 s while the tab is
   hidden; on errors (and 429) 5 → 10 → 20 → 40 → 60 s, keeping the last good state. If it never answers, the page says so.
