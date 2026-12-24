@@ -2,6 +2,16 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.72
+
+- Брошенный снежок снова оставляет снежную кляксу на том, во что попал: на стене, полу, снегу, льду или предмете. Она ложится по поверхности, не свисает с краёв, освещена так же, как снег вокруг, и тает меньше чем за пять секунд. Все видят её в одном и том же месте. Её не было с версии 2.34.1.
+- Нужно только обновить мод.
+
+### English
+
+- A snowball you throw leaves a splat of snow again on what it hits: a wall, the floor, snow, ice, or an object. It lies along the surface, ends at its edges, takes the same light as the snow around it and fades in under five seconds. Everyone sees it in the same place. It had been missing since 2.34.1.
+- Client only: update the mod to see it.
+
 ## 2.34.71
 
 - Небольшие улучшения поместья.

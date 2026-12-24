@@ -1,0 +1,9 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "StandaloneWindows64/D3D11",
+  "bundle": "f5d9c5d724e06ee77ed7e86b757873e1dc2289f56fe639384eb550c1a899b7f0",
+  "sources": {
+    "Assets/Editor/SnowSplatBundle.cs": "5421b0977b75d0e53094e325510d703e4a69f893ac461537b821b5a2b6be343b",
+    "Assets/SnowSplat.shader": "2fe5cc4f967c567e4fe8c3ab761064eb18ae5fa71979fde5aef3056f13ef7bf8"
+  }
+}

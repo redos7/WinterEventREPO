@@ -53,6 +53,7 @@ namespace StarlightCabaret
         internal static int BurstClods => instance && instance.burst != null ? instance.burst.Clods : 0;
         internal static string BurstLook => instance && instance.burst != null ? instance.burst.Look : "";
         internal static int BurstLying => instance && instance.burst != null ? instance.burst.Lying : 0;
+        internal static int BurstSplats => instance && instance.burst != null ? instance.burst.Splats : 0;
         internal static string BurstGround => instance && instance.burst != null ? instance.burst.LastGround : "";
         internal static Vector3 LastBreak { get; private set; }
         internal static int LastLevel { get; private set; }
@@ -83,6 +84,18 @@ namespace StarlightCabaret
         {
             if (!instance || instance.first < 0) return -1; int i = prop - instance.first;
             return i >= 0 && i < instance.lumps.Length ? instance.lumps[i].State : -1;
+        }
+        /// A loose snowball no bigger than about `size`: the thrown one itself is still about for a moment as its burst is told of.
+        internal static bool Ball(Collider c, float size)
+        {
+            if (instance) foreach (var l in instance.lumps) if (l.Root && l.State != 2 && l.Shown < size * 1.5f + .03f && c.transform.IsChildOf(l.Root)) return true;
+            return false;
+        }
+        /// The same balls near `at` as they are drawn.
+        internal static void Balls(Vector3 at, float size, List<Renderer> into)
+        {
+            into.Clear(); if (!instance) return;
+            foreach (var l in instance.lumps) if (l.Root && l.Model && l.State != 2 && l.Shown < size * 1.5f + .03f && l.Model.gameObject.activeInHierarchy && (l.Root.position - at).sqrMagnitude < 1.5f && l.Model.TryGetComponent<Renderer>(out var r) && !r.forceRenderingOff) into.Add(r);
         }
         /// Whether another lump may be set on this one in a snowman: it is the top of one under four high.
         internal static bool Stackable(int prop)
@@ -363,6 +376,9 @@ namespace StarlightCabaret
                     bool me = Caught(hits, n);
                     // Whom it caught, as each sees it (2.25): snow on one's own screen, the others struck, the thrower's hit.
                     if (hits != null && (hits.Count > 0 || SnowHitsPending)) SnowHits.Told(n, at, size, v, hits, (int?)p["by"] ?? 0, p["down"] as JArray);
+                    // What a thrown ball leaves on what it struck, by this word alone: one place for everybody. Not on somebody.
+                    if (kind > 0 && burst != null && ((int?)p["pieces"] ?? 0) == 0 && (hits == null || hits.Count == 0) && NativeCabaretClient.Implements("snow_impact"))
+                        burst.Splat(at, size, v, q => hall != null && hall.Icy(q));
                     // Already shown when it was seen to break: only the snow in one's face, if it caught this player.
                     if (kind > 0 && Shown_(at, size)) { if (me) Puff(at, size, true, 0, 0); continue; }
                     if (kind > 0) BreakInto(n, at, size, Mathf.Clamp(kind, 1, 3), v, me, (int?)p["pieces"] ?? 0);
