@@ -11,6 +11,7 @@ float4 _Tuck;        // x: 1 gathered round somebody who sits or has fallen; y: 
 float _Live;         // 0 a statue, 1 awake
 float _Fill;         // a lamp of its own, where no light reaches
 float4 _Rib[20];     // two ribbons of ten points, in the body's frame
+float4 _Fan[20];     // which way each point of them is broad; w = 0 where nobody wears them: then as they turn
 
 static const float Origin = .876;      // the socket's height in the figure's own frame
 
@@ -54,7 +55,10 @@ void Ribbon(inout float3 p, inout float3 n, float4 at)
     float u = at.y, v = at.x; int side = (int)(at.w + .5); float s = side * 2 - 1; float3 t, o = Along(side, u, t);
     float tw = s * (u * 1.5 - .3) + .55 * sin(_Clock * .8 + u * 4 + s) * u;
     float3 face = normalize(float3(sin(tw), .20, cos(tw)));
-    float3 across = normalize(cross(t, face)); n = normalize(cross(across, t));
+    float3 across = normalize(cross(t, face));
+    float x = saturate(u) * 8.999; int k = side * 10 + (int)x; float4 fan = lerp(_Fan[k], _Fan[k + 1], frac(x));
+    if (fan.w > .5) across = normalize(fan.xyz - t * dot(fan.xyz, t));
+    n = normalize(cross(across, t));
     float wide = .122 * smoothstep(-.10, .28, u) * (1 - .80 * smoothstep(.72, 1, u)) * (1 + .14 * sin(u * 9 - _Clock * 1.1));
     p = o + across * v * wide + n * (.026 * sin(v * 2.6 + u * 11 - _Clock * 1.9) + .020 * sin(u * 17 - _Clock * 2.4)) * smoothstep(0, .3, u);
 }
