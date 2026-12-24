@@ -54,7 +54,7 @@ namespace StarlightCabaret
                         sparks[id] = s = new Spark { Id = id, Actor = (int)a[1], Start = start, Until = until };
                         rankAt = 0;
                     }
-                    s.Seen = frame; int hand = (int)a[4];
+                    s.Seen = frame; s.Until = until; int hand = (int)a[4]; // (Its time may be cut while it burns: Passives.cs.)
                     if (hand == 0 && a.Count >= 11 && (s.Hand != 0 || fresh))
                     {
                         s.Foot = new Vector3((int)a[5], (int)a[6], (int)a[7]) * .01f; s.Up = new Vector3((int)a[8], (int)a[9], (int)a[10]).normalized;

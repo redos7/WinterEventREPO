@@ -171,6 +171,12 @@ namespace StarlightCabaret
             return i < 0 || j < 0 || i >= Wide || j >= Deep ? Open : top[j * Wide + i];
         }
 
+        // (2.36) Round one guest it may stand still for a while (Passives.cs): what falls there as it begins stays in the air, what
+        // comes later goes by. Not a look at it otherwise.
+        static Vector3 stillAt; static float stillRound, still; static bool stillOn; bool[] stands; bool standing;
+        internal static int Standing { get; private set; }
+        internal static void Still(Vector3 world, float round, float much, bool on) { if (much > 0 && on) stillAt = world; stillRound = round; still = much; stillOn = on; }
+
         void LateUpdate()
         {
             if (mesh == null || !flakeRenderer) return;
@@ -184,7 +190,10 @@ namespace StarlightCabaret
             float rows = cam.targetTexture ? cam.targetTexture.height : cam.pixelHeight;
             float least = Mathf.Clamp(LeastRows * .5f * Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad) / Mathf.Max(60f, rows * .5f), .0012f, .014f);
             if (!told) { told = true; Debug.Log("[Starlight Cabaret] Snowfall: the picture has " + rows + " rows, view " + cam.fieldOfView.ToString("F0") + " degrees; least flake " + (least * 2000).ToString("F1") + " mm across a metre away"); }
-            int falling = 0;
+            int falling = 0, kept = 0; bool stops = still > 0; Vector3 stopAt = default; float stopRound = stillRound * stillRound;
+            if (stops) { stopAt = transform.InverseTransformPoint(stillAt); stands ??= new bool[Count]; }
+            if (!stops && standing) Array.Clear(stands, 0, Count);
+            bool begins = stops && !standing; standing = stops; float before = t - dt;
             // Only the person through the frame has a roof here. Leave the
             // approach snowy so flakes are still visible through the exit.
             bool library = Places.UnderLibraryRoof || Places.InWater || (eye.z < MoonDoor.Local.z && eye.z > MoonDoor.Local.z - 1.5f
@@ -198,6 +207,15 @@ namespace StarlightCabaret
                 var sway = new Vector3(f.Sway * Mathf.Sin(t * f.Rate + f.Seed), 0,
                     f.Sway * Mathf.Cos(t * f.Rate * .83f + f.Seed * 1.7f));
                 var p = f.Home + velocity * dt + sway;
+                if (stops)
+                {
+                    if (begins) stands[i] = f.Depth < 2 && (p - stopAt).sqrMagnitude < stopRound;
+                    if (stands[i])
+                    {
+                        var was = f.Home + new Vector3(f.Sway * Mathf.Sin(before * f.Rate + f.Seed), 0, f.Sway * Mathf.Cos(before * f.Rate * .83f + f.Seed * 1.7f));
+                        p = Vector3.Lerp(p, was, still); kept++;
+                    }
+                }
                 p.x = corner.x + Mathf.Repeat(p.x - corner.x, half.x * 2); p.y = corner.y + Mathf.Repeat(p.y - corner.y, half.y * 2); p.z = corner.z + Mathf.Repeat(p.z - corner.z, half.z * 2);
                 f.Home = p - sway;
                 var away = p - eye; float ahead = Vector3.Dot(away, forward);
@@ -221,7 +239,7 @@ namespace StarlightCabaret
                 at[v] = p - r - u; at[v + 1] = p + r - u; at[v + 2] = p + r + u; at[v + 3] = p - r + u;
                 Color32 c = new Color(.90f, .94f, 1f, alpha); tint[v] = tint[v + 1] = tint[v + 2] = tint[v + 3] = c; falling++;
             }
-            Falling = falling;
+            Falling = falling; Standing = kept;
             mesh.vertices = at; mesh.colors32 = tint;
         }
     }

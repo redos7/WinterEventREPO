@@ -11,7 +11,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.82")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.83")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -159,7 +159,7 @@ namespace StarlightCabaret
                     yield return null;
                     using(LoadTrace.Mark("build "+"Places")){root.AddComponent<Places>().Bind(hall);}
                     yield return null;
-                    using(LoadTrace.Mark("build "+"Snowfall")){root.AddComponent<Snowfall>();}
+                    using(LoadTrace.Mark("build "+"Snowfall")){root.AddComponent<Snowfall>();root.AddComponent<Passives>();}
                     yield return null;
                     using(LoadTrace.Mark("build "+"NativeProps")){root.AddComponent<NativeProps>();}
                     yield return null;

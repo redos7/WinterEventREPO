@@ -15,6 +15,7 @@ static class Audit{
  static Leg Rest(float time,float jump=-1)=>new Leg{Time=time,Heading=float.NaN,Jump=jump};
  // Where each course starts (the estate's own coordinates) and what is done there.
  static readonly Dictionary<string,(Vector3 at,Leg[] legs)> Courses=new Dictionary<string,(Vector3,Leg[])>{
+  {"jumps",(new Vector3(0,40.3f,-18),Jumps())},
   {"ramp-up",(new Vector3(-5.7f,.6f,-36.4f),new[]{Rest(1),Go(1.15f,180),Rest(1.2f)})},
   {"roof-down",(new Vector3(-5.7f,2.6f,-41.8f),new[]{Rest(1),Go(1.05f,0),Rest(1.2f)})},
   {"roof-up-down",(new Vector3(-5.7f,.6f,-36.4f),new[]{Rest(1),Go(1.05f,180),Rest(1.4f),Go(1,0),Rest(1),Go(1.05f,180),Go(1,0),Rest(1)})},
@@ -35,6 +36,8 @@ static class Audit{
   {"fence",(new Vector3(32.6f,.3f,-40),new[]{Rest(1),Go(1.5f,20),Go(1,5,true,.4f),Rest(1),Go(1.2f,90,true,.2f),Rest(1),Go(1.2f,270,true,.3f),Rest(1)})},
   {"roof-stairs-down",(new Vector3(9.6f,4.5f,-34.6f),new[]{Rest(1),Go(2.6f,180),Rest(1)})},
  };
+ // Twenty jumps on level ground: standing, walking, running, a turn in the air, and pressed again just before landing.
+ static Leg[] Jumps(){var l=new List<Leg>{Rest(1)};for(int k=0;k<5;k++){l.Add(Rest(1.3f,.2f));l.Add(Go(1.6f,k*72,false,.5f));l.Add(Go(1.5f,k*72,true,.5f));l.Add(Go(.9f,k*72,true,.6f));l.Add(Go(.7f,k*72+70));l.Add(Go(.62f,k*72+180,true,.05f));l.Add(Go(.9f,k*72+180,true,.02f));l.Add(Rest(.6f));}return l.ToArray();}
  static In Along(Leg[] legs,float t,float dt,out bool press){press=false;foreach(var l in legs){if(t<l.Time){press=l.Jump>=0&&t>=l.Jump&&t-dt<l.Jump;var i=new In{Crouch=l.Crouch};if(!float.IsNaN(l.Heading)){i.K=new Vector2(0,1);i.Yaw=l.Heading;i.Sprint=l.Sprint;}return i;}t-=l.Time;}return new In();}
  static Leg[] Wander(int seed){var r=new System.Random(seed*7919+13);var l=new List<Leg>{Rest(1)};float yaw=r.Next(360),sum=1;while(sum<29){float d=.3f+(float)r.NextDouble()*1.7f;double k=r.NextDouble();yaw+=(float)(r.NextDouble()-.5)*200;
    l.Add(k<.1?Rest(d,r.NextDouble()<.4?.1f:-1):Go(d,yaw,k<.7,r.NextDouble()<.25?(float)r.NextDouble()*d*.8f:-1,k>.88));sum+=d;}l.Add(Rest(1));return l.ToArray();}
@@ -90,7 +93,7 @@ static class Audit{
   var first=Step().GetProperty("players")[0];var start=V(first.GetProperty("position"));
   bool Query(Vector3 c,float half,Vector3 d,out RaycastHit hit)=>estate.Cast(c,half,d,Radius,.015f,out hit);
   NativeMotionPrediction Make(){var p=new NativeMotionPrediction(Query){Stock2=true,Ticked=true,Low=true,CrawlHop=true,Ball=(c,r)=>estate.Ball(c,r)};var b=estate.Bounds;p.FlightMin=estate.Origin+new Vector3(b[0]+.3f,.9f,b[1]+.3f);p.FlightMax=estate.Origin+new Vector3(b[2]-.3f,65,b[3]-.3f);p.Authoritative(1,start,Vector3.zero,false,0,false);return p;}
-  var client=Make();double now=0,serverAt=rng.NextDouble()*.02,ownLast=0,credit=2,creditAt=0,nextInput=0;uint seq=0,sent=0;int jumpPackets=0;var ring=new uint[4];int ringAt=0;var runs=new List<float[]>();
+  bool light=Environment.GetEnvironmentVariable("AUDIT_FINERY")=="3";var client=Make();double now=0,serverAt=rng.NextDouble()*.02,ownLast=0,credit=2,creditAt=0,nextInput=0;uint seq=0,sent=0;int jumpPackets=0;var ring=new uint[4];int ringAt=0;var runs=new List<float[]>();
   double clock=0,clockAt=0;bool clocked=false;ulong lastTick=0,shownTick=0;Func<ulong,float> age=tick=>!clocked?0:(float)Math.Max(0,now-(clock+(now-clockAt)*.003)-tick/50.0)+Mathf.Clamp(rtt/2,0,.1f);
   var guest=new Guest(age);var old=new OldGuest(age);
   var ups=new List<Up>();var owns=new List<Down>();var moves=new List<Down>();var truth=new List<(double t,Vector3 p,Vector3 v,bool g,bool low)>();
@@ -101,8 +104,8 @@ static class Audit{
    while(serverAt<=now){foreach(var p in ups.Where(p=>p.At<=serverAt).OrderBy(p=>p.At).ToList()){ups.Remove(p);world.StandardInput.WriteLine("I 1 "+p.Json);}
     var s=Step();var r=s.GetProperty("players")[0];ulong tick=s.GetProperty("tick").GetUInt64();truth.Add((serverAt,V(r.GetProperty("position")),V(r.GetProperty("velocity")),r.GetProperty("motor")[18].GetSingle()>0,r.GetProperty("crouched").GetBoolean()));
     double at=serverAt+Delay();if(Lost())at+=rtt*1.5+.03;ownLast=Math.Max(ownLast,at);owns.Add(new Down{At=ownLast,Tick=tick,Row=r});if(!Lost())moves.Add(new Down{At=serverAt+Delay(),Tick=tick,Row=r});serverAt+=.02;}
-   foreach(var d in owns.Where(d=>d.At<=now).ToList()){owns.Remove(d);var r=d.Row;var before=client.Position;var motor=r.GetProperty("motor").EnumerateArray().Select(x=>x.GetSingle()).ToArray();
-    client.Authoritative(1,V(r.GetProperty("position")),V(r.GetProperty("velocity")),r.GetProperty("crouched").GetBoolean(),0,false,d.Tick,motor,null,r.GetProperty("launch").ValueKind!=JsonValueKind.False);
+   foreach(var d in owns.Where(d=>d.At<=now).ToList()){owns.Remove(d);var r=d.Row;var before=client.Position;var motor=r.GetProperty("motor").EnumerateArray().Select(x=>x.GetSingle()).ToArray();float[] step=null;if(motor.Length==NativeMotionPrediction.Wire+4){step=new[]{motor[motor.Length-2],motor[motor.Length-1]};motor=motor.Take(motor.Length-2).ToArray();}
+    client.Authoritative(1,V(r.GetProperty("position")),V(r.GetProperty("velocity")),r.GetProperty("crouched").GetBoolean(),0,false,d.Tick,motor,null,r.GetProperty("launch").ValueKind!=JsonValueKind.False,null,step);
     steps.Add((client.Position-before).magnitude*100);}
    foreach(var d in moves.Where(d=>d.At<=now).OrderBy(d=>d.At).ToList()){moves.Remove(d);if(d.Tick<lastTick)continue;lastTick=d.Tick;double fresh_=now-d.Tick/50.0,crept=clock+(now-clockAt)*.003;clock=!clocked||fresh_<crept?fresh_:crept;clockAt=now;clocked=true;
     // As the wire has it: a centimetre, a quarter of a metre a second; the feet as NativeCabaretClient.Sole finds them.
@@ -113,7 +116,7 @@ static class Audit{
    credit=Math.Min(2,credit+(now-creditAt)*50);creditAt=now;bool due=now>=nextInput;var c=client.Commands;bool fresh=c.Count>0&&c[c.Count-1].Index!=sent;
    if((due||fresh)&&credit>=1){credit-=1;nextInput=due?Math.Max(nextInput+.02,now):now+.02;int most=c.Count==0?10:(int)Math.Max(10,Math.Min(48,(long)c[c.Count-1].Index-ring[ringAt%4]));
     string cmds="";if(client.Unacknowledged(out uint from,runs,most)){cmds=",\"cmds\":{\"first\":"+from+",\"runs\":["+string.Join(",",runs.Select(r=>"["+string.Join(",",r.Select(x=>x.ToString("R",CultureInfo.InvariantCulture)))+"]"))+"]}";sent=c[c.Count-1].Index;ring[ringAt++%4]=sent;}
-    if(!Lost())ups.Add(new Up{At=now+Delay(),Json="{\"seq\":"+seq+",\"direction\":["+F(dir.x*.9999f)+","+F(dir.y*.9999f)+"],\"yaw\":"+F(i.Yaw)+",\"jump\":"+(jumpPackets>0?"true":"false")+",\"crouch\":"+(i.Crouch?"true":"false")+",\"sprint\":"+(i.Sprint?"true":"false")+",\"crawl\":true"+cmds+"}"});if(jumpPackets>0)jumpPackets--;}
+    if(!Lost())ups.Add(new Up{At=now+Delay(),Json="{\"seq\":"+seq+",\"direction\":["+F(dir.x*.9999f)+","+F(dir.y*.9999f)+"],\"yaw\":"+F(i.Yaw)+",\"jump\":"+(jumpPackets>0?"true":"false")+",\"crouch\":"+(i.Crouch?"true":"false")+",\"sprint\":"+(i.Sprint?"true":"false")+",\"crawl\":true"+(light?",\"light\":true":"")+cmds+"}"});if(jumpPackets>0)jumpPackets--;}
    var cv=client.VisualPosition-client.Position;corr.Add(cv.magnitude*100);corrUp.Add(cv.y*100);var vis=client.VisualPosition;
    beyond=Mathf.Max(beyond,Mathf.Max(Mathf.Max(client.FlightMin.x-vis.x,vis.x-client.FlightMax.x),Mathf.Max(client.FlightMin.z-vis.z,vis.z-client.FlightMax.z)));
    if(shownTick>0&&truth.Count>1){guest.Draw(dt);old.Draw(dt);

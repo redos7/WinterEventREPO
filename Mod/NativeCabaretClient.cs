@@ -333,6 +333,7 @@ namespace StarlightCabaret
             // A world that runs the client's own ticks one a step (Server/src/commands.rs) gets them numbered.
             prediction.Ticked=predictionSupported&&prediction.Stock2&&Implements("tick_input");
             prediction.Decks=prediction.Ticked&&Implements("deck");prediction.Low=prediction.Ticked&&Implements("crawl");
+            prediction.Light=prediction.Ticked&&Passives.Mine>=Passives.Lights;
             prediction.CrawlHop=prediction.Low&&PlayerFor(client.LocalPlayer.ActorNumber)?["crawl_impulse"]!=null;
             if(predictionSupported&&!predictionFrozen&&!PartyGame.Blocked)prediction.Advance(inputSequence,inputMove,Time.unscaledDeltaTime,jumped,inputCrouch,inputSprint,flying,vertical,movement,yaw);
             else if(predictionSupported)prediction.Pace(inputMove,Time.unscaledDeltaTime,jumped,inputCrouch,inputSprint,flying,vertical,movement,yaw);
@@ -391,7 +392,7 @@ namespace StarlightCabaret
                     var runs=new JArray();foreach(var run in tickRuns)runs.Add(new JArray(run[0],run[1],run[2],run[3],run[4],run[5]));
                     command["cmds"]=new JObject{{"first",firstTick},{"runs",runs}};sentCommand=ticks[ticks.Count-1].Index;sentRing[sentAt++%sentRing.Length]=sentCommand;
                 }
-                if(prediction.Decks)command["deck"]=true;if(prediction.Low)command["crawl"]=true;
+                if(prediction.Decks)command["deck"]=true;if(prediction.Low)command["crawl"]=true;if(prediction.Light)command["light"]=true;
                 if(prediction.Stock2){command["tumble"]=tumblePackets>0;if(tumblePackets>0)tumblePackets--;}
                 if(StageRoles.Supported){command["vertical"]=inputVertical;command["fov"]=Camera.main?Mathf.Clamp(Camera.main.fieldOfView,30,140):75;}
                 command["pitch"]=actionAim?actionPitch:InputPitch;
@@ -1001,7 +1002,10 @@ namespace StarlightCabaret
                     if(packet["seq"] is JValue { Value: long seq } && seq>=0 && seq<=uint.MaxValue)
                         PacketLoss.Observe((uint)seq);
                     if(tick<=lastMotorTick)return;
-                    var motor=own["motor"].ToObject<float[]>();var pos=V(own["position"]);var vel=V(own["velocity"]);
+                    var motor=own["motor"].ToObject<float[]>();
+                    // (2.36, Server/src/passives.rs) Two more at the very end when this client asked for them: the light step on, and what is left of it.
+                    float[] step=null;if(prediction.Stock2&&(motor.Length==NativeMotionPrediction.Wire+4||motor.Length==NativeMotionPrediction.Wire+12)){step=new[]{motor[motor.Length-2],motor[motor.Length-1]};Array.Resize(ref motor,motor.Length-2);if(!(step[1]>=0&&step[1]<=1))return;}
+                   var pos=V(own["position"]);var vel=V(own["velocity"]);
                     if(motor.Length!=(prediction.Stock2?NativeMotionPrediction.Wire:9)&&!(prediction.Stock2&&(motor.Length==NativeMotionPrediction.Wire+2||motor.Length==NativeMotionPrediction.Wire+10))||motor[7]<0||motor[7]>=.02f||motor[6]<0||motor[6]>1||motor.Any(x=>float.IsNaN(x)||float.IsInfinity(x))||new[]{pos.x,pos.y,pos.z,vel.x,vel.y,vel.z}.Any(x=>float.IsNaN(x)||float.IsInfinity(x)))return;
                     StageRoles.ObserveOwn(own as JObject);
                     // A server teleport (into a quest room, back to the hall, an operator's jump): start prediction afresh there instead of gliding across the map.
@@ -1022,7 +1026,7 @@ namespace StarlightCabaret
                     bool crouched=(bool)own["crouched"];
                     bool? doorway=doorHistory.Resolve((bool?)own["doorway"],(bool?)PlayerFor(actor)?["doorway"],
                         tick,lastFullTick,pos,crouched,!predictionFrozen&&!StageRoles.Flying);
-                    prediction.Authoritative(actor,pos,vel,crouched,(ushort)((uint)own["ack"]&0xffff),predictionFrozen,tick,motor,deck,(bool?)own["launch"]??true,doorway);
+                    prediction.Authoritative(actor,pos,vel,crouched,(ushort)((uint)own["ack"]&0xffff),predictionFrozen,tick,motor,deck,(bool?)own["launch"]??true,doorway,step);
                 }catch(Exception e){Debug.LogWarning("[Native Cabaret] Invalid motor frame: "+e.GetType().Name);}return;
             }
             if(data.Code==187){
@@ -1449,6 +1453,7 @@ namespace StarlightCabaret
         bool lowPose,flying;
         /// Sitting, riding or fallen: what hangs loose is gathered in.
         internal bool Gathered{get;private set;}
+        internal int Actor=>actor;
         // (2.30) Seated on a chair, a bench or a log: the stock crouch the seated were drawn in hung 0.36 m over the seat (the
         // body's bottom 0.28 m up, the legs down behind it). Now the body is set down until its bottom (mesh_body_bot) is
         // on the seat's surface, measured from the furniture's meshes (VenueModel.SeatSurface); the short legs go under it.

@@ -44,7 +44,6 @@ impl FestiveShop {
 }
 
 impl Room {
-    fn sparkler_seconds(&self, _actor: i32) -> f32 { SPARKLER_SECONDS }
     /// The burning end of one, wherever it is.
     fn spark_tip(&self, e: &FestiveEvent) -> Option<Vector> {
         match e.prop {

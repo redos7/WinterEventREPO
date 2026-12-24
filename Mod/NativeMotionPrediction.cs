@@ -24,6 +24,17 @@ namespace StarlightCabaret
         Quaternion Axes => InLibrary ? LibraryGravity.Frame(Position) : Quaternion.identity;
         Vector3 Up => Axes*Vector3.up;
         bool hasDoor;
+        // (2.36, Server/src/passives.rs) A jump that comes down gently. Whether, and for how much longer, is the world's word with
+        // each answer; between two answers it goes on here by the same rule.
+        internal bool Light;bool winged;float wings;
+        const float Sink=5f,SinkSpan=.76f,AirGravity=Gravity+CustomGravity/BodyMass;
+        bool Winged=>winged&&!InLibrary&&!gliding;
+        float Sunk(float speed)=>wings>0&&speed<-.5f?Mathf.Min(speed,JumpImpulse/BodyMass-AirGravity*(SinkSpan-wings)):speed;
+        void SinkGently(float before,float step)
+        {
+            if(wings<=0||grounded||!Winged){wings=0;return;}
+            wings=Mathf.Max(0,wings-step);Velocity.y=Mathf.Max(Velocity.y,Mathf.Min(before,-Sink)+Gravity*step);
+        }
         // (2.25) The world says "crawl": crouched is the stock body, 0.425 m tall (Server/src/world.rs LOW_HALF, the prefab's
         // "Collision Crouch" quarter-height scale), and crouched with no room to stand (the stock check, 0.10-1.80 m over the
         // feet) is crawling: the key is let go in vain and the camera goes lower still. The world's rows keep the 2.24
@@ -145,7 +156,7 @@ namespace StarlightCabaret
         }
         uint highestSent;
         int actor;
-        internal void Reset(){gliding=glidingAck=passing=false;history.Clear();motor.Reset();walk.Reset();phase=0;grounded=false;launch=true;groundHold=groundOff=coyote=jumpBuffer=jumpCooldown=crouchHold=crouchRest=TumbleLock=0;Deck=-1;deckAir=0;hasLeftTurn=false;Ready=false;highestSent=0;correction=correctionVelocity=Vector3.zero;elapsed=consumedTime=0;hasAck=false;lastTick=0;Commands.Clear();pressPending=skipEnd=false;pushedBy.Clear();metAt.Clear();leaning.Clear();freePace.Clear();classified.Clear();answers.Clear();riderTick=0;}
+        internal void Reset(){winged=false;wings=0;gliding=glidingAck=passing=false;history.Clear();motor.Reset();walk.Reset();phase=0;grounded=false;launch=true;groundHold=groundOff=coyote=jumpBuffer=jumpCooldown=crouchHold=crouchRest=TumbleLock=0;Deck=-1;deckAir=0;hasLeftTurn=false;Ready=false;highestSent=0;correction=correctionVelocity=Vector3.zero;elapsed=consumedTime=0;hasAck=false;lastTick=0;Commands.Clear();pressPending=skipEnd=false;pushedBy.Clear();metAt.Clear();leaning.Clear();freePace.Clear();classified.Clear();answers.Clear();riderTick=0;}
         bool Own(Collider c)
         {
             var pc=PlayerController.instance;var avatar=PlayerAvatar.instance;
@@ -217,12 +228,12 @@ namespace StarlightCabaret
             else if(grounded){Velocity.x=0;Velocity.z=0;}
             bool clock=InLibrary && LibraryGravity.InClock(Position,Velocity.y,feet) &&
                        (!NativeCabaretClient.Active || NativeCabaretClient.Implements("clock_gravity"));
-            jumpCooldown=Mathf.Max(0,jumpCooldown-Step);
+            jumpCooldown=Mathf.Max(0,jumpCooldown-Step);float before=Velocity.y;
             coyote=grounded&&launch?.25f:grounded?0:Mathf.Max(0,coyote-Step);
             if(jumpBuffer>0&&coyote>0&&jumpCooldown<=0&&(!Crawling||CrawlHop))
             {
                 // The impulse builds on whatever the body is rising (or falling) at, no more than a steep ramp gives.
-                float rise=Mathf.Min(Velocity.y,2.5f);
+                float rise=Mathf.Min(Sunk(Velocity.y),2.5f);
                 float speed=Crawling?(HopClear(.18f)?2.8f:HopClear(.055f)?1.3f:0):rise+(JumpImpulse-rise)/BodyMass;
                 jumpBuffer=0;jumpCooldown=Crawling?.3f:.1f;
                 if(!Crawling||speed>0)
@@ -230,13 +241,14 @@ namespace StarlightCabaret
                     // A full jump at the inner bend could cross its axis.
                     if(InLibrary&&LibraryGravity.InStudy(Position))speed=Mathf.Min(speed,5.5f);
                     if(clock)speed=Mathf.Min(speed,LibraryGravity.ClockLaunch);
-                    Velocity.y=speed;coyote=0;grounded=false;groundHold=0;groundOff=.1f;
+                    Velocity.y=speed;coyote=0;grounded=false;groundHold=0;groundOff=.1f;wings=!Crawling&&Winged?SinkSpan:0;
                 }
                 else if(!grounded&&!clock)Velocity.y-=CustomGravity*Step/BodyMass;
                 if(live)Jumped=true;
             }
             else if(!grounded&&!clock)Velocity.y-=CustomGravity*Step/BodyMass;
             jumpBuffer=Mathf.Max(0,jumpBuffer-Step);
+            SinkGently(before,Step);
             Velocity.y-=(clock&&!grounded ? LibraryGravity.ClockGravity : Gravity)*Step;
             if(OnHigh||gliding)Places.EaseHigh(Position,feet,grounded,OnHigh,ref Velocity);
             if(turn.x==0)RiderContact(walk.S[8]>0&&!ice&&grounded);
@@ -735,7 +747,7 @@ namespace StarlightCabaret
             sample.Dt/=steps;
             for(int i=0;i<steps;i++){Step(sample);sample.Jump=false;}
         }
-        internal void Authoritative(int player,Vector3 position,Vector3 velocity,bool crouch,ushort ack,bool seated,ulong tick=0,float[] motorState=null,float[] deck=null,bool supported=true,bool? doorway=null)
+        internal void Authoritative(int player,Vector3 position,Vector3 velocity,bool crouch,ushort ack,bool seated,ulong tick=0,float[] motorState=null,float[] deck=null,bool supported=true,bool? doorway=null,float[] lightStep=null)
         {
             bool reset=!Ready||player!=actor;bool wasGrounded=grounded;float wasFalling=Vector3.Dot(Velocity,Up);var visible=VisualPosition;var spring=correctionVelocity;var visibleVelocity=Velocity+spring;
             if(reset){history.Clear();actor=player;Ready=true;}
@@ -769,6 +781,7 @@ namespace StarlightCabaret
                 grounded=motorState[k]>0;groundHold=motorState[k+1];groundOff=motorState[k+2];coyote=motorState[k+3];jumpBuffer=motorState[k+4];jumpCooldown=motorState[k+5];
                 crouchHold=motorState[k+7];crouchRest=motorState[k+8];TumbleLock=motorState[k+9];launch=supported;
                 // Whether the world's own answer is of a guest coming down: this picture may have landed already.
+                winged=lightStep!=null&&lightStep[0]>0;wings=lightStep!=null?lightStep[1]:0;
                 gliding=glidingAck=!grounded&&(glidingAck||OnHigh);passing=OnHigh&&Places.PassHigh(Position,Crouched?CrouchHalf:.85f,grounded);
                 phase=0;skipEnd=false;history.Clear();consumedTime=elapsed;lastTick=tick;hasAck=true;
                 // (The ticks go on being counted from where the frame is in one.)

@@ -117,8 +117,10 @@ namespace StarlightCabaret
         }
 
         static Shader look; static bool looked;
+        /// The lit decal itself, read at the first need (Passives.cs lays bare earth with it).
+        internal static Shader Decal { get { Read(); return look; } }
         // The shader of its own (Windows/D3D11 only); without it, as the dusting under a lump that fell to pieces is drawn.
-        void Paint()
+        static void Read()
         {
             if (!looked)
             {
@@ -131,6 +133,10 @@ namespace StarlightCabaret
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Snow splat shader: " + e.GetType().Name + " " + e.Message); }
                 finally { if (bundle) bundle.Unload(false); }
             }
+        }
+        void Paint()
+        {
+            Read();
             // (Each splat has a copy of its own to thin out: set on a renderer's block, colour and fade did not reach the shader.)
             paint = look ? new Material(look) { name = "Snow splat" } : new Material(powder) { name = "Snow splat (plain)" }; paint.mainTexture = paper;
             if (look && snow.HasProperty("_EmissionColor") && snow.IsKeywordEnabled("_EMISSION")) paint.SetColor("_EmissionColor", snow.GetColor("_EmissionColor"));

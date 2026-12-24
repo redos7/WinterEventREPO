@@ -152,7 +152,7 @@ namespace StarlightCabaret
             float up = Vector3.Dot(velocity, body.up), along = (velocity - body.up * up).magnitude;
             float spin = dt > 0 ? Vector3.SignedAngle(ahead, facing, transform.up) * Mathf.Deg2Rad / dt : 0; ahead = facing;
             // A jump, a landing or a quick turn shakes the ball, and it takes a while to settle.
-            if (dt > 0) stir = Mathf.Clamp(stir + ((velocity - was_).magnitude * .16f + Mathf.Abs(spin) * dt * .10f), 0, 1);
+            if (dt > 0) stir = Mathf.Min(stir + ((velocity - was_).magnitude * .16f + Mathf.Abs(spin) * dt * .10f), Mathf.Max(stir, 1));
             stir = Mathf.MoveTowards(stir, 0, dt / 5); flow += dt * (1 + 3.4f * stir);
             var here = transform.InverseTransformDirection(velocity);
             for (float left = still ? 0 : dt; left > 0; left -= .012f)
@@ -178,7 +178,7 @@ namespace StarlightCabaret
             var ground = new Vector4(0, 1, 0, 9);
             if (!still && !gathered) { var n = transform.InverseTransformDirection(body.up); ground = n; ground.w = -Vector3.Dot(n, transform.InverseTransformPoint(at)); }
             block.Clear();
-            block.SetFloat(ClockId, Time.unscaledTime % 3600); block.SetFloat(FlowId, flow % 3600); block.SetFloat(LiveId, Live); block.SetFloat(FillId, Fill);
+            block.SetFloat(ClockId, Time.unscaledTime % 3600); block.SetFloat(FlowId, flow % 3600); block.SetFloat(LiveId, kind == 2 && !still && Passives.Glowing > 0 ? Live * (1 + .30f * Passives.Glowing) : Live); block.SetFloat(FillId, Fill);
             block.SetVector(SwayId, new Vector4(sway.x, sway.y, sway.z, lag)); block.SetVector(HemId, new Vector4(hem.x, hem.y * .5f, hem.z, still ? .006f : .013f + .006f * Mathf.Min(along, 4)));
             block.SetVector(FloorId, ground); block.SetVector(TuckId, new Vector4(tuck * tuck * (3 - 2 * tuck), bell, .018f * rush, 0));
             if (kind == 2) { Fly(fresh || unseen, dt, step); block.SetVectorArray(RibId, told); block.SetVectorArray(FanId, fan); }
@@ -186,6 +186,26 @@ namespace StarlightCabaret
             // The fitting room has framed its picture by now, so the ribbons may have their room.
             if (worn >= 0 && (worn += dt) > 1) { worn = -1; float room = FineryKin.Loose[kind]; if (room > 0) foreach (var list in new[] { near, far }) foreach (var r in list) if (r && r.sharedMaterial == FineryKin.Model(kind)?.Clear) { var b = r.localBounds; b.Expand(room); r.localBounds = b; } }
         }
+
+        /// (2.36, Passives.cs) What a snowball at the glass stirs up: the thickest there is, for a moment.
+        internal void Whirl() { stir = 1.9f; }
+        // Off the ground in a jump: from before its top until the feet are down. (Nothing but a jump goes up so fast.)
+        float wings; bool leaps; int actor = -1;
+        float Wings(float dt)
+        {
+            float rise = Vector3.Dot(velocity, body.up);
+            if (rise > 3.6f && !leaps)
+            {
+                if (actor < 0) { if (!guest && !looked) Low(); actor = guest ? guest.Actor : own && !GetComponentInParent<CabaretFittingPreview>() ? CabaretNetwork.Actor : 0; }
+                leaps = Passives.Of(own ? CabaretNetwork.Actor : actor) >= Passives.Lights; level = 0;
+            }
+            else if (leaps && rise > -.9f && wings > .35f && fell || gathered) leaps = fell = false;
+            // (A slow picture can miss the fall itself. Nobody hangs in the air for a quarter of a second: they stand.)
+            level = leaps && Mathf.Abs(rise) < 1.1f ? level + dt : 0; if (level > .25f) leaps = fell = false;
+            fell |= leaps && rise < -2; bool out_ = leaps && (rise < 5.2f || wings > 0);
+            wings = Mathf.MoveTowards(wings, out_ ? 1 : 0, dt / (out_ ? .16f : .55f)); return wings * wings * (3 - 2 * wings);
+        }
+        bool fell; float level;
 
         // ---- two ribbons, ten points each: a loose arc on show, KinRibbons on somebody who wears them
         KinRibbons ribbons; Vector4[] told, fan; bool unseen;
@@ -204,7 +224,7 @@ namespace StarlightCabaret
             // (Somebody small has small ribbons.)
             float size = Mathf.Max(transform.lossyScale.y, .05f); var pose = new KinRibbons.Pose { At = (transform.position - body.position) / size, Right = transform.right, Up = transform.up, Ahead = transform.forward, Sky = LibraryGravity.Frame(body.position) * Vector3.up };
             float free = 1 - .85f * tuck;
-            ribbons.Step(fresh, dt, pose, step / size, tuck, sway * free, hem * free, bell);
+            ribbons.Step(fresh, dt, pose, step / size, tuck, sway * free, hem * free, bell, Wings(dt));
             for (int i = 0; i < told.Length; i++)
             {
                 told[i] = pose.In(ribbons.P[i]); var b = ribbons.Broad[i];

@@ -91,6 +91,11 @@ impl Party {
         self.mode != Mode::Hide && self.running()
     }
 
+    /// People hide from one another just now.
+    pub(crate) fn hiding(&self) -> bool {
+        self.mode == Mode::Hide && self.running() && self.phase != Phase::Signup
+    }
+
     pub(crate) fn blocked(&self, actor: i32) -> bool {
         match self.phase {
             Phase::Hiding => self.chasers.contains(&actor),
@@ -119,6 +124,11 @@ impl Party {
 
     pub(crate) fn awards(&mut self) -> Vec<(i32, i32)> {
         std::mem::take(&mut self.awards)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn force_for_test(&mut self, actors: &[i32]) {
+        (self.phase, self.players) = (Phase::Play, actors.to_vec());
     }
 
     pub(crate) fn stop(&mut self) {

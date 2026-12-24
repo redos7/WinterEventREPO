@@ -360,6 +360,7 @@ namespace StarlightCabaret
             Dress(state["men"] as JArray, list);
             // A puff where snow has burst since the last look (not for what burst before one came). A 2.18 server tells
             // the last few, each numbered: every one not seen yet is shown, a lump broken as a burst of snow.
+            Passives.Told(state as JObject);
             int told = (int?)state["serial"] ?? 0;
             if (serial >= 0 && told > serial && state["puffs"] is JArray recent)
             {
@@ -605,6 +606,8 @@ namespace StarlightCabaret
             }
         }
 
+        /// In the light the estate's own snow lies in: its night bounce, not the game's probes.
+        internal static void LitAsSnow(Renderer r) { var b = instance ? instance.bounce : null; if (b != null && !b.isEmpty) { r.lightProbeUsage = LightProbeUsage.CustomProvided; r.SetPropertyBlock(b); } }
         // ---- packing a snowball
         /// Out of doors, on snow, with empty hands and one's eyes on the ground: the use key packs a snowball.
         internal static bool Use(PlayerController pc, bool pressed, KeyCode key, out string hint)
@@ -618,7 +621,7 @@ namespace StarlightCabaret
             // (When every lump is out the server takes the one that has lain longest with nobody by; it says so when there is none.)
             if (NativeCabaretClient.LastError == "no_snow_left" && Time.unscaledTime - NativeCabaretClient.LastErrorAt < 5f) { hint = L.T("Снега на снежок не осталось: возьмите те, что лежат"); return true; }
             hint = key + L.T("   Слепить снежок");
-            if (pressed) { NativeCabaretClient.PropAction(new JObject { { "action", "snow_make" } }); self.nextMake = Time.unscaledTime + 1.6f; }
+            if (pressed) { NativeCabaretClient.PropAction(new JObject { { "action", "snow_make" } }); self.nextMake = Time.unscaledTime + (Passives.Mine == Passives.Globe ? .8f : 1.6f); }
             return true;
         }
     }

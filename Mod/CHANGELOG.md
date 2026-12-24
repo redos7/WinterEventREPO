@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.83
+
+- Small improvements to the estate.
+- Небольшие улучшения усадьбы.
+
 ## 2.34.82
 
 - The fireworks are 70% louder: the launch, the bursts, the crackle and the falling sparks, over the hall, from the grounds and over the village on the ride. The balance between near and far, glass and lobby is as it was, and your own sound volume still applies. The sharpest crack of a burst is held just below distortion.

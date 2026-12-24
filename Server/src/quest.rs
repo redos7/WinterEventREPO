@@ -969,6 +969,13 @@ impl Room {
         Some(json!([run.started, half, fell[1], lamp.started]))
     }
 
+    /// In a room, waiting at its door or on the way to it with their team, or out on the host's hunt (which is everybody's).
+    fn quest_playing(&self, actor: i32) -> bool {
+        self.quest.teams.get(&actor).is_some_and(|t| self.quest.running(*t).is_some())
+            || self.quest.runs.iter().flatten().any(|r| r.slots.contains(&actor))
+            || self.quest.hunt.as_ref().is_some_and(|h| h.over == 0)
+    }
+
     /// A team is riding for its room: the train's direction is not anybody's to change.
     pub(crate) fn quest_voyage(&self) -> bool {
         self.map.quest.as_ref().is_some_and(|q| q.rooms.iter().zip(&self.quest.runs).any(|(def, run)| run.is_some() && matches!(def.puzzle, PuzzleDef::Voyage { .. })))

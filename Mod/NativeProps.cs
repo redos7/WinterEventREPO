@@ -872,6 +872,9 @@ namespace StarlightCabaret
                     Simulate(owner,ref s,p,q,v,w,force,torque);
                     before=p;beforeTurn=q;p=s.P;q=s.Q;v=s.V;w=s.W;force=s.F;torque=s.T;steps[k%steps.Length]=s;k++;
                     if(!held)loose+=Tick;
+                    // (2.36) Off somebody's glass (Passives.cs), as the world has it: it goes on from there.
+                    if(snow&&radius>0&&!held&&!s.Pinned&&!touched&&(breakOnContact||thrownBall)&&Passives.Off(before,s.P,flings?flung:lastV,radius,out var off,out var back))
+                    {touched=true;p=s.P=off;v=s.V=back;steps[(k-1)%steps.Length]=s;continue;}
                     if(breakOnContact)
                     {
                         // A slow toss can graze a wall on the very first tick. Use the
