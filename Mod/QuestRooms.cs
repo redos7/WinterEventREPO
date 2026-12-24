@@ -797,10 +797,10 @@ namespace StarlightCabaret
                 if(given)SemiFunc.UIFocusText(view.Title+" · "+Urgent(Remaining(view,run))+" · "+timeNotice,Color.white,Gold,1f);
                 Press(view,run);return;
             }
-            string instruction=given?timeNotice:Time.unscaledTime<noticeUntil?notice:Direction(view,state,run,body);
+            string instruction=Time.unscaledTime<noticeUntil?notice:Direction(view,state,run,body);
             string tip=run["hint"]?.Type==JTokenType.String&&view.Type!="voyage"?L.T(" · см. доску"):"";
             string level=Hard(run)?L.T(" · сложно"):(string)run["level"]=="easy"?L.T(" · легко"):"";
-            SemiFunc.UIFocusText(view.Title+" · "+Urgent(Remaining(view,run))+level+" · "+instruction+tip,Color.white,Gold,1f);
+            SemiFunc.UIFocusText(view.Title+" · "+Urgent(Remaining(view,run))+(given?" · "+timeNotice:level+" · "+instruction+tip),Color.white,Gold,1f);
             Press(view,run);
         }
         // The host's hunt: things lie about the estate, and the server says where one is only once somebody

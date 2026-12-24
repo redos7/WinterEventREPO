@@ -155,6 +155,7 @@ namespace StarlightCabaret
             previews??=new RoomPreviews{Selected=roomPicked};
             var players=Players;var runs=NativeCabaretClient.Quest?["rooms"] as JArray;
             bool Occupied(int i)=>runs!=null&&i<runs.Count&&((int?)runs[i]["team"]??0)!=0||players.Any(p=>WingOf(p)==i);
+            TimeKeys(roomPicked>=0?roomPicked:hoveredCard?.Index??-1);
             if(roomPicked>=0)
             {
                 foreach(var p in dPlates.Values)p.Frame();
@@ -211,7 +212,7 @@ namespace StarlightCabaret
             var quest=NativeCabaretClient.Quest;var defs=NativeCabaretClient.QuestDefs;
             bool picked=roomPicked>=0&&quest!=null&&defs!=null;
             DeskKit.Show(grid,!picked);DeskKit.Show(teamPanel,!picked);DeskKit.Show(roomDetail,picked);
-            Hint=Pad.On?picked?Pad.Word("buttonEast")+L.T(" — все комнаты · ")+Pad.Word("leftTrigger")+"/"+Pad.Word("rightTrigger")+L.T(" — соседние комнаты"):Pad.Word("buttonSouth")+L.T(" на комнате — крупно · ")+Pad.Word("leftTrigger")+"/"+Pad.Word("rightTrigger")+L.T(" — страницы"):picked?L.T("Esc — закрыть · PgUp/PgDn или ←/→ — соседние комнаты"):L.T("клик по комнате — крупно · команду можно тянуть на комнату");
+            Hint=Pad.On?picked?Pad.Word("buttonEast")+L.T(" — все комнаты · ")+Pad.Word("leftTrigger")+"/"+Pad.Word("rightTrigger")+L.T(" — соседние комнаты"):Pad.Word("buttonSouth")+L.T(" на комнате — крупно · ")+Pad.Word("leftTrigger")+"/"+Pad.Word("rightTrigger")+L.T(" — страницы"):picked&&TimeOpen((NativeCabaretClient.Quest?["rooms"] as JArray)?.ElementAtOrDefault(roomPicked) as JObject)?L.T("←/→ — соседние комнаты · Z, X, C — +30 с, +1, +3 мин"):picked?L.T("Esc — закрыть · PgUp/PgDn или ←/→ — соседние комнаты"):L.T("клик по комнате — крупно · команду можно тянуть на комнату");
             if(quest==null||defs==null){DeskKit.Say(gridCaption,L.T("Квест недоступен на этом сервере"));DeskKit.Enable(pagePrev,false);DeskKit.Enable(pageNext,false);roomPicked=-1;return;}
             var teams=Teams;var players=Players;
             if(teams.Length>0&&teams.All(t=>(int)t["id"]!=team))team=(int)teams[0]["id"];if(teams.Length==0)team=0;lastTeam=team;
@@ -354,7 +355,7 @@ namespace StarlightCabaret
             bool timed=c.Time[0].gameObject.activeSelf;string laid=(timed?"+|":"")+string.Join("|",shown.Select(DeskKit.Label));if(laid==c.Laid)return;c.Laid=laid;
             LayCardLines(c,timed);
             float w=c.Rect.rect.width,right=w-6;
-            foreach(var b in shown){bool top=b==c.Start||b==c.Rival;float s=top?.5f:.44f;float bw=CabaretPauseMenu.Fit(b,kit.Type)*s;kit.Place(b,top?w-6-bw:right-bw,top?timed?17.5f:24:timed?50:49);if(!top)right-=bw+8;}
+            foreach(var b in shown){bool top=b==c.Start||b==c.Rival;float s=top?.5f:.44f;float bw=CabaretPauseMenu.Fit(b,kit.Type)*s;kit.Place(b,top?w-6-bw:right-bw,top?timed?18:24:timed?50:49);if(!top)right-=bw+8;}
             // The bottom words stop short of the buttons beside them.
             float used=shown.Where(b=>b!=c.Start&&b!=c.Rival).Sum(b=>CabaretPauseMenu.Fit(b,kit.Type)*.44f+8);
             c.Sub.rectTransform.sizeDelta=new Vector2(Mathf.Max(20,w-12-used),c.Sub.rectTransform.sizeDelta.y);
