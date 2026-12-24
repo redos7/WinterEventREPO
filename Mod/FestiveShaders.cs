@@ -27,6 +27,7 @@ namespace StarlightCabaret
             LoadBundle("CabaretShaders.winterGlass");
             LoadBundle("CabaretShaders.stillWater");
             LoadBundle("CabaretShaders.highRoad");
+            LoadBundle("CabaretShaders.bulb");
         }
         /// Something few rooms ever show: read when it is first wanted, not with the level.
         internal static void Late(string resource) { Find("", null); if (shaders.Count > 0) LoadBundle(resource); }

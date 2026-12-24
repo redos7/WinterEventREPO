@@ -2,6 +2,18 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.74
+
+- Лампочки гирлянд теперь настоящие: маленькое цветное стекло с латунным цоколем и светящейся нитью, висят на проводе. Они правильно выглядят с любой стороны, вблизи в поезде и снизу, а предметы перед ними их закрывают. Издали гирлянды светят как раньше.
+- Фонарики на столбах, лампы поезда, кнопка на платформе и другие светильники больше не превращаются в кучу лампочек: у каждого своё стекло и одно тёплое свечение. Гирлянда у пруда тоже горит.
+- Нужно только обновить мод.
+
+### English
+
+- Garland bulbs are real bulbs now: small coloured glass with a brass cap and a glowing thread, hanging from the wire. They look right from any side, close up on the train and from below, and things in front cover them. From afar the strings shine as before.
+- Lanterns on posts, train lamps, the platform button and other lamps no longer turn into a heap of bulbs: each keeps its own glass and has one warm glow. The string round the pond is lit too.
+- Client only: update the mod to see it.
+
 ## 2.34.73
 
 - Караоке: панель певца больше не закрывает слова на экране зала. У песни без нот певец видит одну строку справа внизу, через 6 секунд она исчезает.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.34.74
+
+- Garland bulbs are real bulbs now: small coloured glass with a brass cap and a glowing thread, hanging from the wire. They look right from any side, close up on the train and from below, and things in front cover them. From afar the strings shine as before.
+- Lanterns on posts, train lamps, the platform button and other lamps no longer turn into a heap of bulbs: each keeps its own glass and has one warm glow. The string round the pond is lit too.
+- Client only: update the mod to see it.
+- Лампочки гирлянд теперь настоящие: маленькое цветное стекло с латунным цоколем и светящейся нитью, висят на проводе. Они правильно выглядят с любой стороны, вблизи в поезде и снизу, а предметы перед ними их закрывают. Издали гирлянды светят как раньше.
+- Фонарики на столбах, лампы поезда, кнопка на платформе и другие светильники больше не превращаются в кучу лампочек: у каждого своё стекло и одно тёплое свечение. Гирлянда у пруда тоже горит.
+- Нужно только обновить мод.
+
 ## 2.34.73
 
 - Karaoke: the singer's panel no longer covers the words on the hall's screen. With a song without notes the singer gets one line at the lower right that goes away after 6 seconds.
