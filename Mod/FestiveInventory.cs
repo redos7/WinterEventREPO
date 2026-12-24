@@ -325,6 +325,8 @@ namespace StarlightCabaret
             foreach(var pair in hands)if(pair.Value.Seen!=Time.frameCount)gone.Add(pair.Key);
             foreach(int actor in gone)RemoveHand(actor);
         }
+        /// What a guest holds out of the bag, as drawn (null: nothing); for the small ones (GuestLikeness.cs).
+        internal static Transform InHandOf(int actor)=>shop&&shop.hands.TryGetValue(actor,out var view)&&view.Model&&view.Model.activeInHierarchy?view.Model.transform:null;
         void RemoveHand(int actor)
         {
             var go=hands[actor].Model;go.SetActive(false);Destroy(go);hands.Remove(actor);

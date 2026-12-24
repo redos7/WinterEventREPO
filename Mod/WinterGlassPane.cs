@@ -9,11 +9,11 @@ namespace StarlightCabaret
     {
         // The room seen through the glass, from a second camera in the real globe that moves an eighteenth as fast.
         // Measured with 59 guests in the room (1080p, full graphics): all of them drawn whole took 7-9 ms a frame. So the
-        // twelve nearest are the guests themselves and the rest one light mesh, nothing out there casts a shadow, and the
-        // estate behind the room's walls is off. All of that is switched once, when it changes, and not every frame: +1 ms.
+        // bodies of all but the nearest few are drawn in one piece (GuestLikeness.cs), nothing out there casts a shadow, and the
+        // estate behind the room's walls is off. All of that is switched once, when it changes, and not every frame.
         sealed partial class Town
         {
-            const int Giants = 12;
+            const int Giants = 3;
             Camera lens;
             RenderTexture view;
             Material pane;
@@ -83,9 +83,11 @@ namespace StarlightCabaret
                 lens.transform.SetPositionAndRotation(globe + (cam.transform.position - middle) / GlassScale, cam.transform.rotation);
                 var shadows = QualitySettings.shadows;
                 QualitySettings.shadows = UnityEngine.ShadowQuality.Disable;
+                // A room full of guests: each is lit by the lamps that matter most to them, not by every one in reach.
+                int lamps = QualitySettings.pixelLightCount; if (beyond != null && beyond.Count > 6) QualitySettings.pixelLightCount = Mathf.Min(lamps, 2);
                 rendering = true; glow.enabled = over.enabled = true;
                 try { lens.Render(); }
-                finally { rendering = false; glow.enabled = over.enabled = false; QualitySettings.shadows = shadows; }
+                finally { rendering = false; glow.enabled = over.enabled = false; QualitySettings.shadows = shadows; QualitySettings.pixelLightCount = lamps; }
                 var back = lens.projectionMatrix * lens.worldToCameraMatrix * Matrix4x4.TRS(globe, Quaternion.identity, Vector3.one / GlassScale) * Matrix4x4.Translate(-middle);
                 pane.SetMatrix(PaneView, back);
             }
@@ -148,17 +150,15 @@ namespace StarlightCabaret
             }
 
             // ---- the guests outside: the nearest whole, the others light
-            readonly Dictionary<int, List<Renderer>> plain = new();
             readonly List<(float far, int actor, NativeGuestView guest)> order = new();
-            readonly HashSet<int> light = new();
             float sortAt;
             void Sort()
             {
                 if (Time.unscaledTime < sortAt) return;
                 sortAt = Time.unscaledTime + .35f;
-                order.Clear(); light.Clear();
+                order.Clear();
                 var guests = NativeCabaretClient.Guests; var eye = Camera.main;
-                if (guests == null || !eye) return;
+                if (guests == null || !eye || beyond == null) return;
                 Vector3 globe = CabaretPlugin.Origin + GlobeAt, at = globe + (eye.transform.position - CabaretPlugin.Origin - GlassAt) / GlassScale;
                 foreach (var pair in guests)
                 {
@@ -168,32 +168,17 @@ namespace StarlightCabaret
                     float ahead = Vector3.Dot(d.normalized, eye.transform.forward);
                     float far = (g.transform.position - globe).magnitude;
                     // Already whole: a little nearer than it is, or two at the edge would change places all the time.
-                    order.Add((far + (ahead < .1f ? 6 : 0) - (plain.ContainsKey(pair.Key) ? 0 : .5f), pair.Key, g));
+                    order.Add((far + (ahead < .1f ? 6 : 0) - (beyond.Has(pair.Key) ? 0 : .5f), pair.Key, g));
                 }
                 order.Sort((a, b) => a.far.CompareTo(b.far));
                 for (int i = 0; i < order.Count; i++)
                 {
                     var (_, actor, guest) = order[i];
                     bool near = (guest.transform.position - globe).sqrMagnitude < 9 * 9;
-                    if (i < Giants && near) { Whole(actor); continue; }
-                    if (near) light.Add(actor);
-                    if (plain.ContainsKey(actor)) continue;
-                    var off = new List<Renderer>();
-                    foreach (var r in guest.GetComponentsInChildren<Renderer>(true)) if (!r.forceRenderingOff) { r.forceRenderingOff = true; off.Add(r); }
-                    plain[actor] = off;
+                    if (i < Giants && near) beyond.Whole(actor); else beyond.Take(actor, guest, near);
                 }
             }
-            void Whole(int actor)
-            {
-                if (!plain.TryGetValue(actor, out var off)) return;
-                foreach (var r in off) if (r) r.forceRenderingOff = false;
-                plain.Remove(actor);
-            }
-            void Whole()
-            {
-                foreach (var off in plain.Values) foreach (var r in off) if (r) r.forceRenderingOff = false;
-                plain.Clear(); light.Clear();
-            }
+            void Whole() => beyond?.Clear();
         }
     }
 }
