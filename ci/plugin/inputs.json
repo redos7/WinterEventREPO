@@ -258,7 +258,7 @@
   "Mod/CabaretMenuPointer.cs": "18eced91ccf58c4962c314e9c27d8858981587d1b2118ea3624316d4db19ed11",
   "Mod/CabaretNetwork.cs": "10ed88e88287908b658d00f5f35e33ca152bbad3455935a578847ece048d0fa6",
   "Mod/CabaretPauseMenu.cs": "8b1d92e2fd32be6611c4dc39d53384d59464a05d2a21b9cfd0702527b9bb4687",
-  "Mod/CabaretPlugin.cs": "cceff13090e8efd8a5bb9d198bed6beac3debbbfc8ccf362dde0c73aba5b2ddf",
+  "Mod/CabaretPlugin.cs": "c564948d773c13b23edd52f97dc8c09a2d8c9c54d8ab39282576f3abc909c915",
   "Mod/CabaretSeats.cs": "c17c2f05e6107de4171346163bf1124dc0d9ff934b70858609d9e917233fd380",
   "Mod/CabaretServerConfig.cs": "9ae7904efdd56da246a64c3a1bc8ca7de9e1235437d0baaec96c03d79d494436",
   "Mod/CabaretServerJoin.cs": "a6f230499e08d53c5c634a384d46fefa74f20f308daea13c663e65d94ef737a9",
@@ -437,7 +437,7 @@
   "Mod/FestiveSurfaces.cs": "1be5278af4706a365d7e7ecb64bb4a5e852441914889351c11e871a57664dd32",
   "Mod/FilmPoster.cs": "bf2749c6cba22afd3eb4125071d261d79e793dd45233524de68112222bbaa564",
   "Mod/Finery.cs": "caba6247d07447ef457f1a04da8ae8aa41118022f0e98ddafc8d099491c17629",
-  "Mod/FineryKin.cs": "d5354e328c58acd7aaa3ab36e1c9b2a718606609fa53065934d34fa21f950187",
+  "Mod/FineryKin.cs": "c5fd0725750a8530dd3bb9fec8116f83a35c806a9e7f284da7021f55cbab1059",
   "Mod/FineryModel.cs": "732e670e4c6e9047fbe84d4fbd0b3e89243a4818797aed0dfff38e98253b32ab",
   "Mod/FireArt/Candle.png": "14bf070cc6ff1d13e70ef9d5d6c838228431553834b5ce51919734d2ec0a5813",
   "Mod/FireArt/Char.png": "b70d8649c19fc40e89728ed557b540847a0f5a70007449f511d4550faa42c53e",
@@ -522,6 +522,7 @@
   "Mod/KaraokeFx.cs": "233ab3153a3b777c239c026af2f6c8f261c3b9395a531aede61a28f54f0bc566",
   "Mod/KaraokeUi.cs": "fadbd6acd0611e3caed6ffa01a1059f5d5c0331524679127cb4e728f4387e982",
   "Mod/KaraokeVoice.cs": "c055ba26edddc8eeda2915867043a42775bdb338133f16fc42a9aed2451879b4",
+  "Mod/KinRibbons.cs": "34c8c136f4fa51af9376cf57f279e58cc576079d38895e959ac7984e6561a10e",
   "Mod/KitNodes.cs": "d94e161d883502ae61de94891734566f892cae331d47063639a6e4baaa4aaa21",
   "Mod/Lang/strings.json": "764646353f4f20d403e3b9726bbe967b43146a56ee374d7f7c01a9d6d8b7810b",
   "Mod/LetteringFx.cs": "aa94dc2b911216bbcdb6b6944d15912631cfee02432873b6ed3cb7297ef5c983",
@@ -723,7 +724,7 @@
   "Mod/StarTide.cs": "1f1eeefd7c47a91181094e7460e7b54f4c6f06e6e15ab3a447ac5232c15770ee",
   "Mod/Starfall.cs": "3ce6c7fb92eeaa53e9eb0445e20b098f25f358fdbbcac4b2e22f02f0f766164f",
   "Mod/StarfallSleigh.cs": "47b307259be4e2323505ee97ec57a446fc23f62ef8703a69f91d932c73381932",
-  "Mod/StarlightCabaret.csproj": "86ac141522e6b6d5b54856b9ac4165b17cad61a97e481994ca36a5629587a6a8",
+  "Mod/StarlightCabaret.csproj": "fb32fcd44f986bb04e9b25828369e05a2fb7617703201d82aea45360b5e13bd8",
   "Mod/StaticGltf.cs": "b25940af8ce2dc3fa3b229702bd82bf24b1b80623ca2ce10671125a48ef24d72",
   "Mod/StillWater.cs": "4a4e12364262775bc679779686b3d94e606bb2b378a9164464c169f6031ccbab",
   "Mod/StillWaterDive.cs": "fc6baf664cb10dc308b2587b035a31de03adee9386fdea26aa64b494a5279e32",
@@ -847,5 +848,5 @@
   "Server/data/library.json": "d1c70be32db2063fbb6c037ec8ed7de3331eaf75a64e887c9d9590a1a3a98c50",
   "Server/data/library_stairs.json": "596eb387c35c216452aeb210cf69e387c590f52730a7e6d671635e5780e0318b",
   "Server/data/snow_roofs.json": "abb7b395bbb281e1266f5c89b0415d5088e8c028d1040ddf8cc3b2555ef7c81f",
-  "ci/plugin/StarlightCabaret.dll": "257458f6a14e6347d4e9a840b7ebce8c44bf5e0256b6cb890444ce9fed4675f5"
+  "ci/plugin/StarlightCabaret.dll": "e872921d339c4f08fa1c435cb3c31317a7043c40852dc21adbc22e24d4fdb6ec"
 }
