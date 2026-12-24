@@ -114,10 +114,11 @@ impl Room {
         let Some(def) = self.map.quest.as_ref().map(|q| &q.rooms[index]) else { return };
         let room = def.id.clone();
         let title = def.title.clone();
-        let (team, level, mistakes, limit, penalty, started) = (run.team, run.level, run.mistakes, run.limit, run.penalty, run.started);
+        // `limit` is the level's own: time the host added earns nothing (quest_time.rs).
+        let (team, level, mistakes, limit, penalty, started, added) = (run.team, run.level, run.mistakes, run.limit, run.penalty, run.started, run.added);
         let seconds = (tick.saturating_sub(started) / TICK_HZ as u64) as u32;
         let (team, outcome) = self.curling_book_rival(index, team, outcome);
-        self.quest.results.push(QuestResult { team, room: index, outcome, seconds, mistakes, level, points: 0 });
+        self.quest.results.push(QuestResult { team, room: index, outcome, seconds, mistakes, level, points: 0, added });
         if self.quest.results.len() > 128 {
             let expired = self.quest.results.len() - 128;
             self.quest.result_offset += expired;

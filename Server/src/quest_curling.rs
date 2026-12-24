@@ -448,10 +448,10 @@ impl Room {
             ((team, red), (c.rival, blue))
         };
         let (other_team, other_outcome) = other;
-        let (level, mistakes, limit, penalty) = (run.level, run.mistakes, run.limit, run.penalty);
+        let (level, mistakes, limit, penalty, added) = (run.level, run.mistakes, run.limit, run.penalty, run.added);
         let seconds = (self.tick.saturating_sub(run.started) / TICK_HZ as u64) as u32;
         let points = if other_outcome == Outcome::Solved { room_points(level, limit, seconds + penalty, mistakes).0 } else { 0 };
-        self.quest.results.push(QuestResult { team: other_team, room: index, outcome: other_outcome, seconds, mistakes, level, points });
+        self.quest.results.push(QuestResult { team: other_team, room: index, outcome: other_outcome, seconds, mistakes, level, points, added });
         if other_outcome == Outcome::Solved {
             let title = self.map.quest.as_ref().map_or_else(String::new, |q| q.rooms[index].title.clone());
             let by = self.team_name(other_team);

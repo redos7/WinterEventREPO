@@ -404,6 +404,7 @@ namespace StarlightCabaret
             // The range (2.25): the right tub by the same hand again is not counted.
             int refused=(int?)state["refused"]??0;
             if(cueRun==id&&refused>cueRefused){Chime(false);Flash(view,new Color(1f,.7f,.3f));Notify(L.T("Не в счёт · передайте ход другому"));}
+            TimeCue(view,run,id);
             cueRun=id;cueStep=step;cueSlips=slips;cueRefused=refused;
             // Back to the board's own colour after the flash.
             if(flashView!=null&&flashView.Board?.Text){float t=(Time.time-flashAt)/.6f;flashView.Board.Text.color=t>=1?flashBase:Color.Lerp(flashColor,flashBase,t*t);if(t>=1)flashView=null;}
@@ -780,7 +781,7 @@ namespace StarlightCabaret
             int team=(int?)run?["team"]??0;
             bool playing=team!=0 && (Member(quest,team)||Member(quest,(int?)run["state"]?["rival"]??0));
             RoomSound(playing?view:null,playing?run:null);
-            if(!playing){cueRun=null;keeper?.Hide();return;}
+            if(!playing){cueRun=null;timeRun=null;keeper?.Hide();return;}
             keeper?.Place(view.Rail);
             if(run["finale"] is JObject)
             {
@@ -790,8 +791,13 @@ namespace StarlightCabaret
             Cue(view,run);
             var state=(JObject)run["state"];
             // The conductor replaces the generic mission line in the belfry.
-            if(view.Choir!=null || view.Ribbon!=null){Press(view,run);return;}
-            string instruction=Time.unscaledTime<noticeUntil?notice:Direction(view,state,run,body);
+            bool given=Time.unscaledTime<timeUntil;
+            if(view.Choir!=null || view.Ribbon!=null)
+            {
+                if(given)SemiFunc.UIFocusText(view.Title+" · "+Urgent(Remaining(view,run))+" · "+timeNotice,Color.white,Gold,1f);
+                Press(view,run);return;
+            }
+            string instruction=given?timeNotice:Time.unscaledTime<noticeUntil?notice:Direction(view,state,run,body);
             string tip=run["hint"]?.Type==JTokenType.String&&view.Type!="voyage"?L.T(" · см. доску"):"";
             string level=Hard(run)?L.T(" · сложно"):(string)run["level"]=="easy"?L.T(" · легко"):"";
             SemiFunc.UIFocusText(view.Title+" · "+Urgent(Remaining(view,run))+level+" · "+instruction+tip,Color.white,Gold,1f);

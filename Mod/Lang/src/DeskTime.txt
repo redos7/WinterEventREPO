@@ -1,0 +1,20 @@
+= +30 с
+> +30 s
+= +1 мин
+> +1 min
+= +3 мин
+> +3 min
+= Комната уже закончилась — время не добавлено
+> The room is already over — no time was added
+= Эта комната сейчас не идёт
+> This room is not being played now
+= Больше нельзя: за одну игру можно добавить до 10 минут
+> No more: up to 10 minutes can be added to one game
+= Добавить можно 30 секунд, 1 или 3 минуты
+> You can add 30 seconds, 1 or 3 minutes
+= Ведущий добавил 
+> The host added 
+= минуту|минуты|минут
+> minute|minutes
+= секунду|секунды|секунд
+> second|seconds

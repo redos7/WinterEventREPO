@@ -122,7 +122,7 @@ namespace StarlightCabaret
             if(editing)DeskKit.Say(scoreCaption,L.T("ОЧКИ · задать ")+Name(scoreActor)+L.T(": введите 0–9999 и «Задать»"));
             var results=new List<DeskRows.Item>();var rooms=(JArray)defs["rooms"];
             foreach(var r in ((quest["results"] as JArray)??new JArray()).Reverse().Take(24))
-                results.Add(new DeskRows.Item{Text=TeamLabel(teams,(int)r["team"])+" · "+(rooms.FirstOrDefault(x2=>(string)x2["id"]==(string)r["room"])?["title"])+" · "+OutcomeLabel(r,L.T("решено"))+" · "+Clock((int)r["seconds"])+LevelTag(r["level"]),
+                results.Add(new DeskRows.Item{Text=TeamLabel(teams,(int)r["team"])+" · "+(rooms.FirstOrDefault(x2=>(string)x2["id"]==(string)r["room"])?["title"])+" · "+OutcomeLabel(r,L.T("решено"))+" · "+Clock((int)r["seconds"])+Added(r)+LevelTag(r["level"]),
                     Colour=(string)r["outcome"]=="solved"?DeskKit.Go:(Color?)null});
             // Room records (2.25 world): the evening's best of each room, the all-time one beside it when it is another.
             if(quest["records"] is JObject records&&records.Count>0)
