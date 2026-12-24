@@ -28,7 +28,7 @@ namespace StarlightCabaret
         /// The three buttons of one room: shown while it is played (not in its finale), dim when the world would refuse the step.
         static void ShowTime(MenuButton[] buttons,JObject run,string room)
         {
-            bool on=TimeSupported&&((int?)run?["team"]??0)!=0&&!(run["finale"] is JObject)&&run["begun"]!=null;
+            bool on=TimeOpen(run);
             for(int i=0;i<buttons.Length;i++)
             {
                 DeskKit.Enable(buttons[i],on);if(!on)continue;
@@ -39,13 +39,26 @@ namespace StarlightCabaret
                 buttons[i].name=bound;DeskKit.Rebind(buttons[i],()=>AddTime(room,begun,seconds));
             }
         }
+        /// Z, X, C: the same three by the keyboard, for the enlarged room or the card under the pointer.
+        void TimeKeys(int index)
+        {
+            if(index<0||Typing||Pad.On||!SemiFunc.NoTextInputsActive())return;
+            var run=(NativeCabaretClient.Quest?["rooms"] as JArray)?.ElementAtOrDefault(index) as JObject;
+            if(!TimeOpen(run))return;
+            var keys=UnityEngine.InputSystem.Keyboard.current;
+            for(int i=0;i<TimeSteps.Length;i++)
+                if(Input.GetKeyDown(TimeLegacy[i])||keys!=null&&keys[TimeKey[i]].wasPressedThisFrame){kit.Click();AddTime((string)run["id"],(ulong)run["begun"],TimeSteps[i]);return;}
+        }
+        static readonly KeyCode[] TimeLegacy={KeyCode.Z,KeyCode.X,KeyCode.C};
+        static readonly UnityEngine.InputSystem.Key[] TimeKey={UnityEngine.InputSystem.Key.Z,UnityEngine.InputSystem.Key.X,UnityEngine.InputSystem.Key.C};
+        static bool TimeOpen(JObject run)=>TimeSupported&&((int?)run?["team"]??0)!=0&&!(run["finale"] is JObject)&&run["begun"]!=null;
         /// « · +1:30»: what the host has added to a run, or to one that is over ("" for none).
         static string Added(JToken run){int added=(int?)run?["added"]??0;return added>0?" · +"+Clock(added):"";}
         static void Line(TextMeshProUGUI t,float y){var r=t.rectTransform;r.anchoredPosition=new Vector2(r.anchoredPosition.x,-(y-r.sizeDelta.y/2));}
         /// A card's lines: as ever, or closer together to make room for the time buttons.
         void LayCardLines(Card c,bool timed)
         {
-            Line(c.Title,timed?7:9);Line(c.State,timed?17.5f:24);Line(c.Line,timed?27.5f:38);
+            Line(c.Title,timed?6:9);Line(c.State,timed?18:24);Line(c.Line,timed?28:38);
             if(!timed)return;
             float w=c.Rect.rect.width,all=c.Time.Sum(b=>CabaretPauseMenu.Fit(b,kit.Type)*TimeScale),gap=Mathf.Min(9,(w-14-all)/(c.Time.Length-1)),x=8;
             foreach(var b in c.Time)x+=kit.Place(b,x,37.5f)+gap;
