@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.63
+
+- Small improvements to the estate.
+- The mod and the server go on working with an older one of the other.
+- Небольшие улучшения поместья.
+- Мод и сервер по-прежнему работают и с прежней версией друг друга.
+
 ## 2.34.62
 
 - The hall's lights now follow a video on the stage screen too: any clip with a beat drives them, at any volume, through pauses, jumps and the next video. Until now only the DJ's decks did. When both are heard, the DJ has the lights.

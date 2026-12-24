@@ -231,7 +231,7 @@ namespace StarlightCabaret
                 Walkers();
                 Listen();
                 Observe();
-                if (inside) { Thin(body); Sort(body); }
+                if (inside) { Thin(body); Sort(body); } else if (near && Down) Foresee();
             }
 
             float edgeFor;
@@ -280,15 +280,16 @@ namespace StarlightCabaret
                 var hall = BuildHall();
                 while (hall.MoveNext()) yield return hall.Current;
                 // Drawn once each while nothing of it shows: the first sight of a cloud must not cost a stumble.
-                foreach (var m in new[] { sheet, hem, great, cloud, ice }) if (m && m.HasProperty(ShowId)) m.SetFloat(ShowId, 0);
+                silk = Paint("HighSilk", "Parachute of light", 3030); shadeMesh = Take(art.Canopy); threadMesh = Take(art.Threads); var first = Made();
+                foreach (var m in new[] { sheet, hem, great, cloud, ice, deep, vale, coat, silk }) if (m && m.HasProperty(ShowId)) m.SetFloat(ShowId, 0);
                 foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
                 {
                     if (!r || !r.gameObject.activeInHierarchy) continue;
-                    var kept = r.localBounds; r.localBounds = new Bounds(Vector3.zero, Vector3.one * 4000);
+                    r.localBounds = new Bounds(Vector3.zero, Vector3.one * 4000);
                     yield return null; yield return null;
-                    if (r) r.localBounds = kept;
+                    if (r) r.ResetLocalBounds(); // (not what they were: some of these meshes are empty as yet, and would be left out of every picture but one of the map's middle)
                 }
-                if (silk == null) { shadeMesh = Canopy(); silk = Paint("HighIce", "Parachute of light", 3030); }
+                first.T.gameObject.SetActive(false); spare.Add(first);
             }
 
             void BuildFloor()
@@ -332,13 +333,7 @@ namespace StarlightCabaret
                 CabaretGround.Mark(Floor, room.transform, global::Materials.Type.Ice);
             }
             /// To the right of the road at one of its samples.
-            Vector3 Side(int i)
-            {
-                var s = Plan.Samples;
-                int a = i > 0 && s[i - 1].w > 0 ? i - 1 : i, b = i + 1 < s.Length && s[i + 1].w > 0 ? i + 1 : i;
-                var d = (Vector3)s[b] - (Vector3)s[a]; d.y = 0; d.Normalize();
-                return new Vector3(d.z, 0, -d.x);
-            }
+            Vector3 Side(int i) => HighRoadArt.Side(Plan.Samples, i);
 
             Material Paint(string shader, string name, int queue = -1)
             {
@@ -359,7 +354,7 @@ namespace StarlightCabaret
 
             void Clear()
             {
-                Thick();
+                Thick(); Unscout();
                 ready = false;
                 ClearSound(); ClearLook(); ClearHall(); beyond?.Release(); beyond = null;
                 foreach (var o in made) if (o) Destroy(o);
