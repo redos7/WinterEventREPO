@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.64
+
+- Small improvements to the estate.
+- The mod and the server go on working with an older one of the other.
+- Небольшие улучшения поместья.
+- Мод и сервер по-прежнему работают и с прежней версией друг друга.
+
 ## 2.34.63
 
 - Small improvements to the estate.

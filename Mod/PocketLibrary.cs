@@ -274,6 +274,8 @@ namespace StarlightCabaret
             if (!isActiveAndEnabled || cam == throughDoor || doorViewer || !doorFrame) return;
             if (cam != Camera.main) { UnveilFor(cam); return; }
             if (!opening.enabled || (estate != null && !estate.Visible)) { Unveil(); viewInside = false; return; }
+            // Behind the globe's glass and under the ice there is no door to look through, wherever the eye passes.
+            if (InWater || InTown) { Unveil(); viewInside = eyeEntered = haveVisitor = false; return; }
             var eye = doorFrame.InverseTransformPoint(cam.transform.position);
             TrackVisitor(eye);
             if (!inLibrary && revealStarted >= 0) CloseVault();

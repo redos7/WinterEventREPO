@@ -16,10 +16,11 @@ namespace StarlightCabaret
         // The garden: Authoring/still_water_garden.py has built it and cast its light, so it is a dozen draws and no lamps.
         sealed partial class Water
         {
-            sealed class Piece { internal string Name; internal bool Both; internal Vector3[] V, N; internal Color32[] C; internal Vector2[] Sway; internal int[] T; }
+            sealed class Piece { internal string Name; internal bool Both; internal Vector3[] V, N; internal Color32[] C; internal Vector2[] Sway, Kind; internal int[] T; }
             const int Grid = 72;
             const float GridSide = 36;
             static byte[] soil;
+            static readonly HashSet<string> Moves = new() { "HandLong", "HandShort", "RingLeaf", "RingPaper", "RingFrame", "Frog", "Boat", "Fish", "Dragonfly", "Wing", "Cat", "CatHead", "CatTail", "Record", "Dancers" };
 
             static List<Piece> ReadGarden()
             {
@@ -35,9 +36,9 @@ namespace StarlightCabaret
                     int name = r.ReadInt32(); bool both = r.ReadInt32() != 0;
                     var p = new Piece { Name = Encoding.UTF8.GetString(r.ReadBytes(name)), Both = both };
                     int n = r.ReadInt32(), t = r.ReadInt32();
-                    p.V = new Vector3[n]; p.N = new Vector3[n]; p.C = new Color32[n]; p.Sway = new Vector2[n]; p.T = new int[t];
+                    p.V = new Vector3[n]; p.N = new Vector3[n]; p.C = new Color32[n]; p.Sway = new Vector2[n]; p.Kind = new Vector2[n]; p.T = new int[t];
                     for (int i = 0; i < n; i++) p.V[i] = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
-                    for (int i = 0; i < n; i++) { p.N[i] = new Vector3(r.ReadSByte(), r.ReadSByte(), r.ReadSByte()) / 127f; r.ReadSByte(); }
+                    for (int i = 0; i < n; i++) { p.N[i] = new Vector3(r.ReadSByte(), r.ReadSByte(), r.ReadSByte()) / 127f; p.Kind[i].x = r.ReadSByte() / 255f; }
                     for (int i = 0; i < n; i++) p.C[i] = new Color32(r.ReadByte(), r.ReadByte(), r.ReadByte(), r.ReadByte());
                     for (int i = 0; i < n; i++) p.Sway[i] = new Vector2(r.ReadByte() / 100f, r.ReadByte() / 255f);
                     for (int i = 0; i < t; i++) p.T[i] = r.ReadInt32();
@@ -50,9 +51,9 @@ namespace StarlightCabaret
             static Piece[] SowGrass(float[,] height)
             {
                 var dice = new System.Random(4); float R() => (float)dice.NextDouble();
-                var v = new List<Vector3>[4]; var n = new List<Vector3>[4]; var c = new List<Color32>[4]; var s = new List<Vector2>[4]; var t = new List<int>[4];
-                for (int q = 0; q < 4; q++) { v[q] = new(); n[q] = new(); c[q] = new(); s[q] = new(); t[q] = new(); }
-                for (int k = 0; k < 30000; k++)
+                var v = new List<Vector3>[4]; var n = new List<Vector3>[4]; var c = new List<Color32>[4]; var s = new List<Vector2>[4]; var t = new List<int>[4]; var d = new List<Vector2>[4];
+                for (int q = 0; q < 4; q++) { d[q] = new(); v[q] = new(); n[q] = new(); c[q] = new(); s[q] = new(); t[q] = new(); }
+                for (int k = 0; k < 38000; k++)
                 {
                     float x = (R() - .5f) * GridSide, z = (R() - .5f) * GridSide;
                     int i = Mathf.Clamp((int)((x / GridSide + .5f) * Grid), 0, Grid - 1), j = Mathf.Clamp((int)((z / GridSide + .5f) * Grid), 0, Grid - 1), at = 4 * (j * Grid + i);
@@ -63,20 +64,21 @@ namespace StarlightCabaret
                     float patch = .5f + .5f * Mathf.Sin(x * .9f + 1.3f * Mathf.Sin(z * .7f)) * Mathf.Sin(z * 1.1f + x * .3f), y = HeightOf(height, x, z);
                     for (int b = 0; b < 3; b++)
                     {
-                        float a = R() * Mathf.PI * 2, tall = Mathf.Lerp(.09f, .25f, R()) * (.75f + .6f * patch), wide = .011f + .007f * R(), ph = R(), lean = .35f * tall;
+                        float a = R() * Mathf.PI * 2, tall = Mathf.Lerp(.09f, .27f, R()) * (.7f + .65f * patch), wide = .013f + .011f * R(), ph = R(), lean = .35f * tall;
                         var foot = new Vector3(x + .07f * (R() - .5f), y - .01f, z + .07f * (R() - .5f)); var side = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * wide;
                         var tip = foot + new Vector3((R() - .5f) * lean, tall, (R() - .5f) * lean);
-                        var tone = Vector3.Lerp(new Vector3(.095f, .19f, .05f), new Vector3(.20f, .27f, .075f), R() * .7f + patch * .3f);
+                        var tone = Vector3.Lerp(new Vector3(.16f, .285f, .075f), new Vector3(.35f, .44f, .12f), R() * .7f + patch * .3f);
                         Color32 Kept(float much) { byte K(float col, float lit) => (byte)Mathf.Clamp(255 * Mathf.Sqrt(col * lit * much / 2) + .5f, 0, 255); return new Color32(K(tone.x, light.x), K(tone.y, light.y), K(tone.z, light.z), 0); }
-                        int f = v[part].Count; Color32 low = Kept(.55f), high = Kept(1.35f);
+                        int f = v[part].Count; Color32 low = Kept(.62f), high = Kept(1.4f);
                         v[part].Add(foot - side); v[part].Add(tip); v[part].Add(foot + side);
                         c[part].Add(low); c[part].Add(high); c[part].Add(low);
                         for (int q = 0; q < 3; q++) { n[part].Add(Vector3.up); t[part].Add(f + q); }
                         s[part].Add(new Vector2(0, ph)); s[part].Add(new Vector2(.9f, ph)); s[part].Add(new Vector2(0, ph));
+                        for (int q = 0; q < 3; q++) d[part].Add(Vector2.zero);
                     }
                 }
                 var made = new Piece[4];
-                for (int q = 0; q < 4; q++) made[q] = new Piece { Name = "Grass", Both = true, V = v[q].ToArray(), N = n[q].ToArray(), C = c[q].ToArray(), Sway = s[q].ToArray(), T = t[q].ToArray() };
+                for (int q = 0; q < 4; q++) made[q] = new Piece { Name = "Grass", Both = true, V = v[q].ToArray(), N = n[q].ToArray(), C = c[q].ToArray(), Sway = s[q].ToArray(), Kind = d[q].ToArray(), T = t[q].ToArray() };
                 return made;
             }
             /// The lawn's height on the same grid, from its triangles.
@@ -103,10 +105,22 @@ namespace StarlightCabaret
             float[,] rise;
             float GroundAt(float x, float z) => rise == null ? .3f : HeightOf(rise, x, z);
 
+            static List<Piece> Cut(IEnumerable<Piece> whole)
+            {
+                var some = new List<Piece>();
+                foreach (var p in whole)
+                {
+                    var quarters = MeshCut.Quarters(p.V, p.T, 16000);
+                    if (quarters == null) { some.Add(p); continue; }
+                    foreach (var (from, t) in quarters) some.Add(new Piece { Name = p.Name, Both = p.Both, V = MeshCut.Pick(p.V, from), N = MeshCut.Pick(p.N, from), C = MeshCut.Pick(p.C, from), Sway = MeshCut.Pick(p.Sway, from), Kind = MeshCut.Pick(p.Kind, from), T = t });
+                }
+                return some;
+            }
+
             Mesh Shape(Piece p)
             {
                 var m = new Mesh { name = p.Name, indexFormat = p.V.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-                m.vertices = p.V; m.normals = p.N; m.colors32 = p.C; m.uv2 = p.Sway; m.triangles = p.T; m.RecalculateBounds();
+                m.vertices = p.V; m.normals = p.N; m.colors32 = p.C; m.uv = p.Kind; m.uv2 = p.Sway; m.triangles = p.T; m.RecalculateBounds();
                 m.UploadMeshData(true); made.Add(m);
                 return m;
             }
@@ -114,7 +128,7 @@ namespace StarlightCabaret
             static readonly int Lamps = Shader.PropertyToID("_StillLamps"), Glows = Shader.PropertyToID("_StillGlow"), Steps = Shader.PropertyToID("_StillSteps"), Treads = Shader.PropertyToID("_StillTread"),
                 Shines = Shader.PropertyToID("_StillShine"), ShineGlows = Shader.PropertyToID("_StillShineGlow"), TintId = Shader.PropertyToID("_Tint"), RingId = Shader.PropertyToID("_Ring");
             readonly Vector4[] lampAt = new Vector4[12], lampGlow = new Vector4[12], steps = new Vector4[24], treads = new Vector4[8], shineAt = new Vector4[14], shineGlow = new Vector4[14];
-            Material land, both, surface, sky, paperPaint;
+            Material land, both, surface, sky, glazing;
             readonly List<Light> warmth = new();
             readonly List<(Transform hand, float turn)> hands = new();
             Transform boat;
@@ -125,18 +139,19 @@ namespace StarlightCabaret
 
             IEnumerator BuildGarden()
             {
-                var reading = Task.Run(() => { var list = ReadGarden(); var h = Heights(list.Find(p => p.Name == "Lawn")); return (list, h, SowGrass(h)); });
+                var reading = Task.Run(() => { var list = ReadGarden(); var h = Heights(list.Find(p => p.Name == "Lawn")); return (Cut(list), h, Cut(SowGrass(h))); });
                 while (!reading.IsCompleted) yield return null;
                 var (pieces, height, grass) = reading.Result; rise = height;
                 land = Paint("StillLand", "Summer paint");
                 both = Paint("StillLand", "Summer leaves"); both.SetFloat("_Cull", 0);
                 sky = Paint("StillSky", "Summer sky");
                 surface = Paint("StillSurface", "Summer water");
+                glazing = Paint("StillGlass", "Summer panes");
                 shapes.Clear();
                 foreach (var p in pieces)
                 {
                     var m = Shape(p); shapes[p.Name] = m;
-                    if (!(p.Name.StartsWith("Hand") || p.Name.StartsWith("Ring") || p.Name == "Frog" || p.Name == "Boat")) Put(p.Name, root, m, p.Both ? both : land);
+                    if (!Moves.Contains(p.Name)) Put(p.Name, root, m, p.Name == "Glazing" ? glazing : p.Both ? both : land);
                     yield return null;
                 }
                 foreach (var g in grass) { Put("Grass", root, Shape(g), both); yield return null; }
@@ -154,13 +169,15 @@ namespace StarlightCabaret
                 BuildRing();
                 yield return null;
                 BuildLife();
+                yield return null;
+                BuildCompany();
                 // For the guests themselves, who are not part of the painting.
                 void Warm(Vector3 at, Color tint, float much, float reach) { var l = new GameObject("Summer light").AddComponent<Light>(); l.transform.SetParent(root, false); l.transform.localPosition = at; l.type = LightType.Point; l.color = tint; l.intensity = much; l.range = reach; l.shadows = LightShadows.None; warmth.Add(l); }
-                Warm(new Vector3(-7, 9, -12), new Color(1, .56f, .34f), .85f, 34); Warm(new Vector3(8, 9, 10), new Color(.55f, .46f, .80f), .55f, 30);
+                Warm(new Vector3(-7, 9, -12), new Color(1, .62f, .40f), 1.15f, 34); Warm(new Vector3(8, 9, 10), new Color(.62f, .52f, .82f), .85f, 30);
                 int k = 0;
                 foreach (var p in plan["lamps"])
                 {
-                    float x = (float)p[0], z = (float)p[1], s = x > 0 ? -.55f : .55f, y = GroundAt(x, z) + 2.0f; if (k < 5) Warm(new Vector3(x + s, y, z), new Color(1, .64f, .34f), 1.15f, 6.5f);
+                    float x = (float)p[0], z = (float)p[1], s = x > 0 ? -.55f : .55f, y = GroundAt(x, z) + 2.0f; if (k < 5) Warm(new Vector3(x + s, y, z), new Color(1, .68f, .38f), 1.35f, 7.5f);
                     if (k < 5) { shineAt[k] = World(new Vector3(x + s, y, z)); shineAt[k].w = 1; shineGlow[k] = new Vector4(1, .56f, .22f, 0); k++; }
                 }
                 foreach (float s in new[] { -.7f, .7f }) { shineAt[k] = World(new Vector3(s, .75f, 2.05f)); shineAt[k].w = 1; shineGlow[k++] = new Vector4(.7f, .38f, .15f, 0); }
@@ -240,11 +257,12 @@ namespace StarlightCabaret
                 if (boat) { boat.localPosition = new Vector3(-3.6f, .012f * Mathf.Sin(Time.time * .9f), 5.3f + .05f * Mathf.Sin(Time.time * .23f)); boat.localRotation = Quaternion.Euler(1.2f * Mathf.Sin(Time.time * .7f), 62 + 4 * Mathf.Sin(Time.time * .17f), 1.8f * Mathf.Sin(Time.time * .83f + 1)); }
                 Ring(own);
                 Life(own);
+                Company(own);
                 Shader.SetGlobalVectorArray(Lamps, lampAt); Shader.SetGlobalVectorArray(Glows, lampGlow);
                 Shader.SetGlobalVectorArray(Shines, shineAt); Shader.SetGlobalVectorArray(ShineGlows, shineGlow);
                 Shader.SetGlobalVectorArray(Steps, steps); Shader.SetGlobalVectorArray(Treads, treads);
             }
-            void ClearGarden() { warmth.Clear(); hands.Clear(); shapes.Clear(); trod.Clear(); land = both = surface = sky = paperPaint = null; boat = null; rise = null; Array.Clear(steps, 0, steps.Length); ClearRing(); ClearLife(); }
+            void ClearGarden() { warmth.Clear(); hands.Clear(); shapes.Clear(); trod.Clear(); land = both = surface = sky = glazing = null; boat = null; rise = null; Array.Clear(steps, 0, steps.Length); ClearRing(); ClearLife(); }
         }
     }
 }

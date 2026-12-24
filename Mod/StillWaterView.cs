@@ -66,7 +66,9 @@ namespace StarlightCabaret
                         var at = b.center - CabaretPlugin.Origin;
                         bool behind = b.min.z - CabaretPlugin.Origin.z > -41.3f && b.max.y - CabaretPlugin.Origin.y < (at.z > -27 ? 6.2f : 3.2f) && Mathf.Abs(at.x) < 13.2f;
                         bool small = Mathf.Max(b.size.x, b.size.y, b.size.z) < .035f * (away + 4);
-                        if (b.min.y > ice && away < Shows && !behind && !small) continue;
+                        // The library lies to the west with a night sky of its own; and snow of the eaves would hang in the water alone.
+                        bool alone = at.x < -21.5f || r.name is "Grounds icicles" or "Grounds eave snow" or "Grounds snow caps" || r.name.EndsWith("Station canopy and clock tower", StringComparison.Ordinal);
+                        if (b.min.y > ice && away < Shows && !behind && !small && !alone) continue;
                         r.forceRenderingOff = true; hushed.Add(r);
                     }
                     found.Clear();

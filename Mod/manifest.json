@@ -1,6 +1,6 @@
 {
   "name": "StarlightCabaret",
-  "version_number": "2.34.63",
+  "version_number": "2.34.64",
   "website_url": "https://github.com/redos7/WinterEventREPO",
   "description": "Christmas social world for R.E.P.O. on a dedicated event server (set its address in the config): cabaret stage, 23 quest rooms with a host desk, a rideable train, snowball fights, fires and 48 costumes.",
   "dependencies": [

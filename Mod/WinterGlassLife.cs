@@ -60,6 +60,17 @@ namespace StarlightCabaret
                     var a = one.GetComponentsInChildren<Transform>(true); var b = copy.GetComponentsInChildren<Transform>(true);
                     for (int i = 0; i < a.Length && i < b.Length; i++) twins.Add((a[i], b[i]));
                     copy.localPosition = one.localPosition + new Vector3(0, GlassFloor, 0);
+                    if (one.name == "Lamplighter") Dress(copy);
+                }
+            }
+            // The keeper as one meets him, not as one sees him through the glass: he moves as the small one does.
+            void Dress(Transform keeper)
+            {
+                foreach (var f in keeper.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    string part = f.name switch { "Painted coat" => "KeeperCoat", "Head" => "KeeperHead", "Glass eyes" => "KeeperEyes", "Waving arm" => "KeeperArm", _ => null };
+                    if (part == null || parts == null || !parts.TryGetValue(part, out var mesh)) continue;
+                    f.sharedMesh = mesh; f.GetComponent<MeshRenderer>().sharedMaterials = new[] { paint };
                 }
             }
             void Mirror()
@@ -148,7 +159,7 @@ namespace StarlightCabaret
                     float turn = Mathf.Atan2(at.x, at.z) + .5f * Mathf.Sin(spot * 7.1f);
                     void Ball(Vector3 o, float r, int ink, float tall = 1)
                     {
-                        int b = p.Count; const int N = 9, M = 5;
+                        int b = p.Count, N = r > .005f ? 13 : 7, M = r > .005f ? 7 : 4;
                         for (int j = 0; j <= M; j++) for (int i = 0; i < N; i++)
                         {
                             float u = Mathf.PI * j / M, w = 2 * Mathf.PI * i / N + turn;
@@ -170,6 +181,8 @@ namespace StarlightCabaret
                     Ball(new Vector3(0, .0428f, 0), .0064f, tint, .55f); Ball(new Vector3(0, .0472f, 0), .0022f, white); // hat
                     Ball(new Vector3(0, .0365f, 0) + face * .0074f, .0017f, 1);
                     foreach (int k in new[] { -1, 1 }) Ball(new Vector3(0, .0388f, 0) + face * .0058f + side * (.0024f * k), .001f, 2);
+                    for (int k = 0; k < 3; k++) Ball(new Vector3(0, .0195f + .0045f * k, 0) + face * (.0093f - .0004f * k), .0009f, 2);
+                    foreach (int k in new[] { -1, 1 }) for (int q = 1; q < 5; q++) Ball(new Vector3(0, .0262f + .0011f * q, 0) + side * (k * (.0072f + .0021f * q)), .0009f, 2); // twigs for arms
                 }
                 menMesh.Clear();
                 menMesh.SetVertices(p); menMesh.SetNormals(q9); menMesh.SetUVs(0, c); menMesh.SetTriangles(t, 0);
@@ -191,7 +204,8 @@ namespace StarlightCabaret
                     for (int x = 0; x < 16; x++) { float s = x / 15f; sheet.SetPixel(x, y, new Color(ink.r * s, ink.g * s, ink.b * Mathf.Min(1, s + .06f))); }
                 }
                 sheet.Apply(false, true); made.Add(sheet);
-                menPaint = new Material(paint) { name = "Small snowmen", mainTexture = sheet }; made.Add(menPaint);
+                menPaint = new Material(Shader.Find("Standard")) { name = "Small snowmen", mainTexture = sheet }; made.Add(menPaint);
+                menPaint.EnableKeyword("_EMISSION");
                 menPaint.SetTexture("_EmissionMap", sheet);
                 menPaint.SetColor("_EmissionColor", Color.white * .3f);
                 menPaint.SetFloat("_Glossiness", .1f);
@@ -211,12 +225,12 @@ namespace StarlightCabaret
                     return l;
                 }
                 fire = Lamp(new Vector3(-.31f, .195f, .005f), new Color(1, .52f, .2f), 1.5f, 6.5f);
-                Lamp(new Vector3(-.1f, .33f, .06f), Candle, .95f, 8);          // the room
-                Lamp(new Vector3(-.05f, .235f, -.16f), new Color(1, .82f, .55f), .7f, 3); // the bench
-                Lamp(new Vector3(-.24f, .355f, .5f), Candle, 1.25f, 9); Lamp(new Vector3(.054f, .355f, .5f), Candle, 1.25f, 9); // before the door
+                Lamp(new Vector3(-.1f, .33f, .06f), Candle, 1.15f, 8);         // the room
+                Lamp(new Vector3(-.06f, .262f, -.130f), new Color(1, .80f, .52f), 1.35f, 4.2f); // the bench
+                Lamp(new Vector3(-.24f, .355f, .5f), Candle, 1.45f, 10); Lamp(new Vector3(.054f, .355f, .5f), Candle, 1.45f, 10); // before the door
                 Lamp(new Vector3(-.5f, .5f, .36f), new Color(1, .76f, .5f), .8f, 9);   // the tree
                 Lamp(well + new Vector3(0, .27f, 0), Candle, .85f, 5); Lamp(well + new Vector3(0, .46f, 0), Candle, .9f, 5); Lamp(well + new Vector3(0, .64f, 0), Candle, .85f, 5); Lamp(well + new Vector3(0, .93f, 0), Candle, 1.15f, 7); // the stair, the clock
-                sky = Lamp(new Vector3(.3f, 1.25f, .5f), Night, .75f, 34);
+                sky = Lamp(new Vector3(.3f, 1.25f, .5f), Night, .95f, 34);
             }
 
             void Live()
@@ -226,6 +240,7 @@ namespace StarlightCabaret
                 fire.intensity = 1.4f + .22f * Mathf.Sin(t * 7.3f) * Mathf.Sin(t * 3.1f) + .12f * Mathf.Sin(t * 13.7f);
                 float turned = Since(0), finale = Since(2);
                 pendulum.localRotation = Quaternion.Euler(9 * Mathf.Sin(t * 1.9f), 0, 0);
+                if (shelfTrain) shelfTrain.localRotation = Quaternion.Euler(0, t * 38, 0);
                 float wind = turned < 60 ? Mathf.SmoothStep(0, 1, turned / 1.6f) : 0, run = finale < 60 ? finale : 0;
                 key.localRotation = Quaternion.Euler(0, 180, -180 * wind - 90 * Mathf.Min(run, 1));
                 float spin = t * 6 + 160 * Mathf.Min(run, 20);

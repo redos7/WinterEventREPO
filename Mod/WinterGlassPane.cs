@@ -20,6 +20,7 @@ namespace StarlightCabaret
             MeshRenderer glass, outlook;
             float farPlane;
             bool looking, rendering;
+            Light glow, over; // what the globe gives the faces that look into it, and a lamp above them: for the lens alone
 
             void BuildPane()
             {
@@ -49,7 +50,7 @@ namespace StarlightCabaret
                 go.AddComponent<MeshFilter>().sharedMesh = sheet;
                 outlook = go.AddComponent<MeshRenderer>();
                 var through = new Material(pane); through.name = "Way out"; made.Add(through);
-                if (through.HasProperty("_Frost")) { through.SetFloat("_Frost", 0); through.SetFloat("_Bend", 0); through.SetFloat("_Cull", 0); }
+                if (through.HasProperty("_Frost")) { through.SetFloat("_Frost", 0); if (through.HasProperty("_Thick")) through.SetFloat("_Thick", 0); through.SetFloat("_Bend", 0); through.SetFloat("_Cull", 0); }
                 outlook.sharedMaterial = through; outlook.shadowCastingMode = ShadowCastingMode.Off;
                 var eye = new GameObject("Lens in the globe"); eye.transform.SetParent(room.transform, false); made.Add(eye);
                 lens = eye.AddComponent<Camera>();
@@ -58,6 +59,18 @@ namespace StarlightCabaret
                 lens.backgroundColor = new Color(.02f, .03f, .07f);
                 lens.allowHDR = lens.allowMSAA = lens.useOcclusionCulling = false;
                 lens.nearClipPlane = .003f; lens.farClipPlane = 16;
+                Light Aid(string name, Vector3 at, Color tint, float power, float range)
+                {
+                    var l = new GameObject(name).AddComponent<Light>(); l.transform.SetParent(eye.transform.parent, false); l.transform.localPosition = GlobeAt + at; made.Add(l.gameObject);
+                    l.type = LightType.Point; l.color = tint; l.intensity = power; l.range = range; l.shadows = LightShadows.None; l.enabled = false; return l;
+                }
+                glow = Aid("The globe on their faces", new Vector3(0, .10f, 0), new Color(1, .80f, .56f), 1.55f, 3.6f);
+                over = Aid("Lamp over the globe", new Vector3(.5f, 1.55f, 1.3f), new Color(.86f, .90f, 1), 1.05f, 6.5f);
+                // The lamps before the door, the star, the two windows and the train's own: the glass gives them back.
+                var give = new[] { new Vector3(-.24f, .355f, .481f), new Vector3(.054f, .355f, .481f), new Vector3(-.585f, .92f, .29f), new Vector3(-.277f, .364f, .25f), new Vector3(.051f, .364f, .25f), new Vector3(.35f, .318f, .12f), new Vector3(.164f, .873f, .11f), new Vector3(-.353f, .245f, .52f) };
+                var lampAt = new Vector4[8]; var lampGlow = new Vector4[8];
+                for (int i = 0; i < 8; i++) { lampAt[i] = CabaretPlugin.Origin + GlassAt + GlassScale * (give[i] + new Vector3(0, GlassFloor, 0)); lampAt[i].w = 1; float k = i < 3 ? 1 : .55f; lampGlow[i] = new Vector4(1, .74f, .40f, 0) * k; }
+                pane.SetVectorArray("_PaneLamp", lampAt); pane.SetVectorArray("_PaneGlow", lampGlow);
             }
 
             static readonly int PaneView = Shader.PropertyToID("_PaneView");
@@ -82,9 +95,9 @@ namespace StarlightCabaret
                 lens.transform.SetPositionAndRotation(globe + (cam.transform.position - middle) / GlassScale, cam.transform.rotation);
                 var shadows = QualitySettings.shadows;
                 QualitySettings.shadows = UnityEngine.ShadowQuality.Disable;
-                rendering = true;
+                rendering = true; glow.enabled = over.enabled = true;
                 try { lens.Render(); }
-                finally { rendering = false; QualitySettings.shadows = shadows; }
+                finally { rendering = false; glow.enabled = over.enabled = false; QualitySettings.shadows = shadows; }
                 var back = lens.projectionMatrix * lens.worldToCameraMatrix * Matrix4x4.TRS(globe, Quaternion.identity, Vector3.one / GlassScale) * Matrix4x4.Translate(-middle);
                 pane.SetMatrix(PaneView, back); outlook.sharedMaterial.SetMatrix(PaneView, back);
             }
