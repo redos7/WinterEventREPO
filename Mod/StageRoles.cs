@@ -71,6 +71,7 @@ namespace StarlightCabaret {
    curtains.Tick(open);entrance.Tick(open,curtains.Aperture,Time.unscaledDeltaTime);
    screen.SetActive(showing||video&&ScreenVideo.Picture);
    var wanted=video&&ScreenVideo.Picture?ScreenVideo.Picture:picture;if(screenMaterial.mainTexture!=wanted)screenMaterial.mainTexture=wanted;
+   if(showing&&actor!=CabaretNetwork.Actor)OwnBody.Want();
    if(!showing||!Camera.main||Time.unscaledTime<nextFrame)return;nextFrame=Time.unscaledTime+1f/20;
    broadcastCamera.CopyFrom(Camera.main);broadcastCamera.enabled=false;broadcastCamera.targetTexture=picture;broadcastCamera.aspect=16f/9;bool live=Pose(actor,out float livePitch,out float liveFov);broadcastCamera.fieldOfView=live?liveFov:(float?)p["fov"]>0?(float)p["fov"]:75;broadcastCamera.cullingMask&=~(1<<5);broadcastCamera.depth=-20;
    Vector3 position=V(p["position"])+Vector3.up*.65f;Quaternion rotation=Quaternion.Euler(live?livePitch:(float?)p["pitch"]??0,(float?)p["yaw"]??0,0);
@@ -79,7 +80,7 @@ namespace StarlightCabaret {
    // Do not recurse into the projector image in its own camera.
    // A quest room has no sky: the moon is put out for the picture taken there.
    bool roofed=actor!=CabaretNetwork.Actor&&p["wing"]!=null&&p["wing"].Type==JTokenType.Integer;
-   var renderer=screen.GetComponent<Renderer>();renderer.enabled=false;if(roofed)MoonLight.Indoors(true);try{broadcastCamera.Render();}finally{renderer.enabled=true;if(roofed)MoonLight.Indoors(false);}
+   var renderer=screen.GetComponent<Renderer>();renderer.enabled=false;if(roofed)MoonLight.Indoors(true);try{if(actor!=CabaretNetwork.Actor)OwnBody.Render(broadcastCamera);else broadcastCamera.Render();}finally{renderer.enabled=true;if(roofed)MoonLight.Indoors(false);}
   }
   bool PerformerAtMicrophone()
   {

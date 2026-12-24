@@ -98,9 +98,26 @@ namespace StarlightCabaret
         static bool LoadingCrash(LoadingUI __instance, bool ___debugDisableLevelAnimation)
             => !LoadingDestination(__instance, ___debugDisableLevelAnimation);
 
+        // The game marks every arrival with two sounds of its own as the picture comes on (GameDirector.gameStateStart: its
+        // SoundIntro and SoundIntroRun). Here one arrives to the train's whistle and the hall: they stay silent for this one call.
+        static readonly AudioClip[] Silence=new AudioClip[0];
+        [HarmonyPatch(typeof(GameDirector),"gameStateStart"),HarmonyPrefix]
+        static void ArriveQuietly(GameDirector __instance,out (Sound sound,AudioClip[] clips)[] __state)
+        {
+            __state=null;if(!Selected)return;
+            __state=new[]{__instance.SoundIntro,__instance.SoundIntroRun}.Where(s=>s!=null).Distinct().Select(s=>(s,s.Sounds)).ToArray();
+            foreach(var (sound,_) in __state)sound.Sounds=Silence;
+        }
+        [HarmonyPatch(typeof(GameDirector),"gameStateStart"),HarmonyFinalizer]
+        static void ArrivalSoundsBack((Sound sound,AudioClip[] clips)[] __state)
+        {
+            if(__state!=null)foreach(var (sound,clips) in __state)sound.Sounds=clips;
+        }
+        // Nor do the two blows of the stock caption fall when the hall is ready.
+        [HarmonyPatch(typeof(LoadingUI),nameof(LoadingUI.PlayTextLevel)),HarmonyPrefix]
+        static bool LoadingLevelCue()=>!Selected;
         [HarmonyPatch(typeof(LoadingUI),nameof(LoadingUI.PlayTextName)),HarmonyPrefix]
-        static bool LoadingCaptionCue(LoadingUI __instance)
-            => !Selected || !string.IsNullOrEmpty(__instance.levelNameText.text);
+        static bool LoadingCaptionCue()=>!Selected;
 
         [HarmonyPatch(typeof(RunManager),"UpdateLevel"),HarmonyPrefix]
         static void BeforeNetworkLevel(RunManager __instance,string _levelName)

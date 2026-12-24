@@ -425,6 +425,8 @@ namespace StarlightCabaret
                 bool riding=(bool?)player["riding"]==true;
                 Vector3 riderCenter=default;
                 bool anchored=riding&&CabaretPlugin.Active&&CabaretPlugin.Active.NativeRiderCenter(actor,out riderCenter);
+                // The local player among the others, for a live picture that should have them in it (OwnBody.cs).
+                if(actor==client.LocalPlayer.ActorNumber&&OwnBody.For(player) is {} self){Draw(self,actor,player,pos,velocity,riding,anchored,riderCenter);self.Talk(NativeVoicePresentation.LocalLevel);}
                 if(actor==client.LocalPlayer.ActorNumber)
                 {
                     var pc=PlayerController.instance;bool seated=player["seat"].Type!=JTokenType.Null||riding;bool crouched=seated||(predictionSupported?prediction.Crouched:(bool?)player["crouched"]==true);
@@ -475,34 +477,16 @@ namespace StarlightCabaret
                         var template=NativeGuestView.Template();if(!template)continue;
                         guest=NativeGuestView.Create(template);guests[actor]=guest;
                     }
-                    bool fallen=(bool?)player["tumbling"]==true;
-                    if(fallen)guest.Turned(player["spin"] as JArray,player["whirl"] as JArray,state["tumble_hits"]!=null);
-                    // (2.25) Crouched, the world's middle is 0.50 over the feet, not the standing 0.85 the body offset is: drawn
-                    // 0.35 m higher (they were drawn sunk into the ground), and crawling where they have no room to stand.
-                    bool seated=player["seat"].Type!=JTokenType.Null||riding;
-                    bool guestCrouched=(bool?)player["crouched"]==true&&!seated&&!fallen;var guestLift=Vector3.up*(guestCrouched?.35f:0);
-                    Vector3 Sole(Vector3 centre) => centre-LibraryGravity.Frame(centre)*(bodyOffset-guestLift);
-                    if(player["crawling"] is JValue crawling)guest.Crawl(guestCrouched&&(bool)crawling);
-                    else guest.Crawl(guestCrouched,Sole(V(player["position"])));
-                    if(anchored){pos=riderCenter;velocity=Vector3.zero;}
-                    guest.Look(actor,player,attention,serverTick);
-                    guest.Set(fallen?pos:Sole(pos),(float)player["yaw"],velocity,(string)player["name"],guestCrouched||seated,fallen,seated,anchored);
-                    {var plugin=CabaretPlugin.Active;int seatIndex=player["seat"].Type==JTokenType.Integer?(int)player["seat"]:-1;
-                     if(!riding&&!fallen&&seatIndex>=0&&plugin&&plugin.SeatPose(seatIndex,out var sitAt,out var sitFacing,out float sitSurface))guest.Seat(true,sitAt,sitFacing,sitSurface);else guest.Seat(false);}
-                    // On foot (not seated, riding, flying or fallen): drawn where the world has them by now (NativeGuestView.Afoot).
-                    guest.Afoot(!fallen&&!seated&&(bool?)player["role"]?["flying"]!=true,Sole(V(player["position"])),velocity,motionTick);
+                    Draw(guest,actor,player,pos,velocity,riding,anchored,riderCenter);
                     // (2.25 c) Somebody else's body as the own foresight meets it (NativeMotionPrediction.RiderContact).
-                    if(NativeMotionPrediction.ForeseeRiders&&predictionSupported&&prediction.Decks&&!fallen&&(bool?)player["role"]?["flying"]!=true&&(bool?)player["role"]?["hidden"]!=true)
+                    if(NativeMotionPrediction.ForeseeRiders&&predictionSupported&&prediction.Decks&&(bool?)player["tumbling"]!=true&&(bool?)player["role"]?["flying"]!=true&&(bool?)player["role"]?["hidden"]!=true)
                     {
                         bool held=player["seat"].Type!=JTokenType.Null||(bool?)player["riding"]==true||PartyGame.Held(actor);
-                        bool low=guestCrouched&&(bool?)player["low"]==true;
+                        bool low=(bool?)player["low"]==true&&(bool?)player["crouched"]==true&&!riding&&player["seat"].Type==JTokenType.Null;
                         var middle=V(player["position"])-LibraryGravity.Frame(V(player["position"]))*Vector3.up*(low?NativeMotionPrediction.LowLift:0);
                         int deck=ExcursionTrain.ToDeck(middle,V(player["velocity"]),out var inDeck,out var overDeck);
                         if(deck>=0||prediction.RidersOnGround)prediction.Riders.Add(new NativeMotionPrediction.Rider{Id=actor,Deck=deck,At=inDeck,Pace=held?Vector3.zero:overDeck,Tick=motionTick,Fixed=held,Crouched=(bool?)player["crouched"]==true,Low=low,InLibrary=(bool?)player["doorway"]==true});
                     }
-                    guest.Costume(Finery.Shown(player));guest.Colours((string)player["colors"]);
-                    guest.Expression(player["expressions"] as JArray);
-                    guest.gameObject.SetActive((bool?)player["role"]?["hidden"]!=true);
                     if(guest.gameObject.activeSelf)drawn++;
                 }
                 }
@@ -515,6 +499,29 @@ namespace StarlightCabaret
             attention.Begin(me,PlayerAvatar.instance);
             foreach(var pair in guests)attention.Include(pair.Key,pair.Value);
             attention.LookLocal(me,PlayerAvatar.instance);
+        }
+        /// One player as the world tells them: where and how they stand, what they wear and do.
+        void Draw(NativeGuestView guest,int actor,JObject player,Vector3 pos,Vector3 velocity,bool riding,bool anchored,Vector3 riderCenter)
+        {
+            bool fallen=(bool?)player["tumbling"]==true;
+            if(fallen)guest.Turned(player["spin"] as JArray,player["whirl"] as JArray,state["tumble_hits"]!=null);
+            // (2.25) Crouched, the world's middle is 0.50 over the feet, not the standing 0.85 the body offset is: drawn
+            // 0.35 m higher (they were drawn sunk into the ground), and crawling where they have no room to stand.
+            bool seated=player["seat"].Type!=JTokenType.Null||riding;
+            bool guestCrouched=(bool?)player["crouched"]==true&&!seated&&!fallen;var guestLift=Vector3.up*(guestCrouched?.35f:0);
+            Vector3 Sole(Vector3 centre) => centre-LibraryGravity.Frame(centre)*(bodyOffset-guestLift);
+            if(player["crawling"] is JValue crawling)guest.Crawl(guestCrouched&&(bool)crawling);
+            else guest.Crawl(guestCrouched,Sole(V(player["position"])));
+            if(anchored){pos=riderCenter;velocity=Vector3.zero;}
+            guest.Look(actor,player,attention,serverTick);
+            guest.Set(fallen?pos:Sole(pos),(float)player["yaw"],velocity,(string)player["name"],guestCrouched||seated,fallen,seated,anchored);
+            {var plugin=CabaretPlugin.Active;int seatIndex=player["seat"].Type==JTokenType.Integer?(int)player["seat"]:-1;
+             if(!riding&&!fallen&&seatIndex>=0&&plugin&&plugin.SeatPose(seatIndex,out var sitAt,out var sitFacing,out float sitSurface))guest.Seat(true,sitAt,sitFacing,sitSurface);else guest.Seat(false);}
+            // On foot (not seated, riding, flying or fallen): drawn where the world has them by now (NativeGuestView.Afoot).
+            guest.Afoot(!fallen&&!seated&&(bool?)player["role"]?["flying"]!=true,Sole(V(player["position"])),velocity,motionTick);
+            guest.Costume(Finery.Shown(player));guest.Colours((string)player["colors"]);
+            guest.Expression(player["expressions"] as JArray);
+            guest.gameObject.SetActive((bool?)player["role"]?["hidden"]!=true);
         }
         readonly HashSet<int> viewFailures=new HashSet<int>();
         // A tumbling body that ran into somebody and knocked them down (the server's tumble_hits): the stock impact,
@@ -1460,6 +1467,12 @@ namespace StarlightCabaret
         internal bool Speaking=>Time.unscaledTime<talkUntil&&talkLevel>.005f;
         internal Vector3 Head=>pose.Head;
         internal Vector3 HeadPivot=>pose.HeadPivot;
+        /// The way up for this guest's body (the library has two).
+        internal Vector3 BodyUp=>flying||sitting||fallen?Vector3.up:LibraryGravity.Frame(transform.position)*Vector3.up;
+        readonly GuestCrown crown=new GuestCrown();
+        /// Over the top of the costume, steady over the body (GuestCrown.cs): where the name stands.
+        internal Vector3 Crown=>crown.Over(new GuestCrown.Body{rig=rig,pose=pose,jaw=talkHead,hat=Headwear,costume=preset,dressed=preset<=0||outfit.Length>0,scale=VisualScale,
+            stance=fallen?3:crawl?2:lowPose?1:0,feet=fallen?middleShown+Vector3.up*followAt.y:transform.position,up=BodyUp});
         int festiveGripFrame=-10;
         internal Vector3 FestiveGrip()
         {
