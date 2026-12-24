@@ -611,6 +611,10 @@ it was being set down on. The hold remembers where it was last pulled to (`Grab:
 
 ## Coins, tidying up and the snowy grounds (2.17.0)
 
+- **Titles** (`player_titles.rs`): the host's `{"do":"title","actor":N,"text":"…","colour":0..5,"press":p}` inside the quest
+  command; an empty text clears. Up to 24 characters of an allowed set, 8 changes in 10 s, one ledger line each (kind `title`,
+  no points). Kept in `worlds.ledger.json` (`titles`), by connection while somebody is in and by name while they are away;
+  read back from the ledger's lines when an older world wrote the file last. Snapshot: `stage_roles.titles`, `title_notes`.
 - **Map coins** (`quest.rs`): one coin at a time, laid every 5 to 10 minutes (`COIN_EVERY`, its own random
   sequence so the puzzles draw as before) on a place one reaches on foot from the arrival anchors: a flood
   over half-metre cells (`walk_survey`), a stair's height at a time, room for a body, never on ice or in the
