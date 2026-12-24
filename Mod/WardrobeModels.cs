@@ -248,12 +248,12 @@ namespace StarlightCabaret
         {
             var rig=target.playerAvatarVisuals;
             Func<string,Transform> mounts=socket=>target.cosmeticParents.FirstOrDefault(p=>p.parent&&p.parent.name==socket)?.parent;
-            var roots=preset==Finery.Preset?Fine(mounts,rig.transform,rig.playerAvatar&&rig.playerAvatar==PlayerAvatar.instance||rig.isMenuAvatar):Attach(preset,mounts);
+            var roots=FineryKin.Any(preset)?Fine(preset,mounts,rig.transform,rig.playerAvatar&&rig.playerAvatar==PlayerAvatar.instance||rig.isMenuAvatar):Attach(preset,mounts);
             if(rig&&rig.playerAvatar&&rig.playerAvatar==PlayerAvatar.instance)rig.ApplyLocalVisibilityBody();
             return roots;
         }
-        internal GameObject[] Attach(int preset, Transform rig) => preset==Finery.Preset ? Fine(socket=>rig.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==socket),rig,!rig.GetComponentInParent<NativeGuestView>()) : Attach(preset,socket=>rig.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==socket));
-        GameObject[] Fine(Func<string,Transform> mounts,Transform rig,bool own)=>Finery.Ready?Finery.Attach(mounts,rig,own):Attach(Finery.Cover,mounts);
+        internal GameObject[] Attach(int preset, Transform rig) => FineryKin.Any(preset) ? Fine(preset,socket=>rig.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==socket),rig,!rig.GetComponentInParent<NativeGuestView>()) : Attach(preset,socket=>rig.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==socket));
+        GameObject[] Fine(int preset,Func<string,Transform> mounts,Transform rig,bool own)=>FineryKin.Drawable(preset)?FineryKin.Attach(preset,mounts,rig,own):Attach(FineryKin.Cover(preset),mounts);
         GameObject[] Attach(int preset, Func<string,Transform> mountFor)
         {
             int index = preset - 1;

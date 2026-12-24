@@ -1,8 +1,9 @@
-"""The brass suit. One mesh per socket; every wheel, hand and fold is moved by the vertex shader (Authoring/FineryShader).
+"""The brass suit. One mesh per socket; the cloak hangs and the glass runs in the shader (Authoring/FineryShader).
 
 blender -b --factory-startup --python-exit-code 1 -P brass_suit.py -- rig.json words.json [out.bin]
 rig.json is a local dump of the player's rest pose, used for fitting and for occlusion. It is not distributed.
 Coordinates: metres, x right, y up, z forward, the player's own frame.
+The game draws small and grainy: big shapes and broad bevels only. Nothing thinner than 12 mm.
 """
 import json, struct, sys, zlib
 from math import pi, tau, sin, cos, sqrt, atan2, radians
@@ -12,25 +13,21 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 ARGV = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = Path(ARGV[2]) if len(ARGV) > 2 else HERE.parents[1] / 'Mod/Finery/suit.bin'
-SOCKETS = ['Stand', 'Head Top', 'Body Top', 'Body Bottom', 'Leg Left', 'Leg Right', 'Arm Left', 'Arm Right']
+SOCKETS = ['Stand', 'Head Top', 'Head Bottom', 'Body Top', 'Body Bottom', 'Leg Left', 'Leg Right', 'Arm Left', 'Arm Right']
 
-# finishes: colour (sRGB), metal, smoothness, surface kind, glow
-PLAIN, BRUSHED, ENAMEL, ENGRAVED, SKY, LINING, STONE, MOON, RUBY, GLASS, TRAIL, PEARLAGE, PANE = range(13)
+# finishes: colour (sRGB), metal, smoothness, surface kind, and for metal its rank: what is seen from far off (1 the crown,
+# .5 the frame of the glass) and what goes quiet there (0). For the rest: 1 cloth, 0 leather.
+PLAIN, ENGRAVED, GLASS, CLOTH, LINING, JEWEL, MOON, WOOD, GLOBE = range(9)
 F = {
-    'gold':    ('ffbd60', 1.0, .80, PLAIN, 0), 'brass':  ('e09a48', 1.0, .66, BRUSHED, 0),
-    'old':     ('a87038', 1.0, .50, BRUSHED, 0), 'silver': ('e4e8f0', 1.0, .74, BRUSHED, 0),
-    'steel':   ('3f6be0', 1.0, .86, PLAIN, 0), 'plate':  ('26305e', .85, .62, PEARLAGE, .20),
-    'enamel':  ('2446b4', .10, .88, ENAMEL, 0), 'navy':   ('0b1130', .0, .42, PLAIN, 0),
-    'leather': ('1b1f3a', .0, .52, ENGRAVED, 0), 'sole':   ('0d0f18', .0, .35, PLAIN, 0),
-    'engraved': ('eab05a', 1.0, .70, ENGRAVED, 0), 'sky':   ('0a1238', .0, .55, SKY, 0),
-    'lining':  ('d3dcf2', .1, .62, LINING, 0), 'stone':  ('9db8ee', .0, .93, STONE, .62),
-    'odd':     ('ffe2a8', .0, .93, STONE, .0), 'moon':   ('e9e4d2', .0, .30, MOON, .55),
-    'ruby':    ('b01038', .0, .95, RUBY, .05), 'glass':  ('dfe9ff', .0, .97, GLASS, 0),
-    'line':   ('8fb8ff', .0, .60, PLAIN, 1.0), 'pane':   ('8fb8ff', .0, .0, PANE, 0),
-    'wood':   ('74503a', .0, .55, BRUSHED, 0), 'dark':   ('5c4032', .0, .48, BRUSHED, 0),
-    'trail':   ('bcd2ff', .0, .0, TRAIL, 0), 'hand':   ('ffd88a', 1.0, .84, PLAIN, .55),
+    'gold':    ('efbc4a', 1.0, .74, PLAIN, 0), 'hours':   ('efbc4a', 1.0, .70, ENGRAVED, .5), 'brass':   ('b9782a', 1.0, .62, PLAIN, 0),
+    'crown':   ('f4c65a', 1.0, .74, PLAIN, 1), 'ray':     ('d3dcf0', 1.0, .72, PLAIN, 1), 'frame':   ('efbc4a', 1.0, .74, PLAIN, .5), 'globe':   ('1b2f86', .0, .80, GLOBE, 1),
+    'silver':  ('c3cee6', 1.0, .72, PLAIN, 0), 'leather': ('232f6c', .0, .62, PLAIN, 0), 'navy':    ('20358c', .0, .30, PLAIN, 1),
+    'glass':   ('ffffff', .0, .90, GLASS, 1), 'cloth':   ('1d3290', .0, .22, CLOTH, 1), 'lining':  ('5a1f6e', .0, .55, LINING, 1),
+    'moon':    ('dfe6f5', .0, .40, MOON, 1), 'sapphire': ('2f63ff', .0, .92, JEWEL, 1),
+    'wood':    ('74503a', .0, .55, WOOD, 0), 'dark':  ('5c4032', .0, .48, WOOD, 0),
 }
-STILL, WHEEL, HOUR, MINUTE, SECOND, BALANCE, FORK, PLANET, ORBIT, FOLD, HINGE, ESCAPE = range(12)
+STILL, CLOAK = range(2)
+
 
 Q = 1.             # 1 close by, .4 for the distance
 
@@ -66,7 +63,7 @@ def emit(*a, **k):
         emit_(*a, **k)
 
 
-def emit_(V, faces, finish, M=ROOT, motion=STILL, pivot=(0, 0, 0), axis=(0, 0, 1), ratio=0., uv=None, extra=0., weight=None,
+def emit_(V, faces, finish, M=ROOT, motion=STILL, pivot=(0, 0, 0), axis=(0, 0, 1), ratio=0., uv=None, extra=0., weight=None, fold=None,
          crease=38, hint=None):
     """Quads and triangles to a part. Corner normals average the faces within the crease angle, so bevels stay crisp."""
     V = np.asarray(V, float)
@@ -105,10 +102,10 @@ def emit_(V, faces, finish, M=ROOT, motion=STILL, pivot=(0, 0, 0), axis=(0, 0, 1
                 seen[k] = len(rows)
                 q = uv[v] if uv is not None else (0., 0.)
                 w = weight[v] if weight is not None else ratio
-                rows.append((*P[v], *m, *pv, *ax, w, q[0], q[1], extra))
+                rows.append((*P[v], *m, *pv, *ax, w, q[0], q[1], extra[v] if hasattr(extra, '__len__') else extra, fold[v] if fold is not None else 0.))
             idx.append(seen[k])
     colour, metal, smooth, kind, glow = F[finish]
-    blend = kind in (GLASS, TRAIL, PANE)
+    blend = False
     parts.append(dict(socket=state['socket'], fine=state['fine'], blend=blend, rows=np.array(rows), idx=np.array(idx),
                       colour=[int(colour[i:i + 2], 16) for i in (0, 2, 4)], metal=metal, smooth=smooth, kind=kind, glow=glow,
                       motion=motion, finish=finish))
@@ -231,22 +228,6 @@ def circle(r, n, c=(0, 0), a0=0., exact=False):
     return [(c[0] + r * sin(a0 + tau * i / n), c[1] + r * cos(a0 + tau * i / n)) for i in range(n)]
 
 
-def TEETH():
-    return 4 if Q == 1 else 2
-
-
-def teeth(r, count, depth, c=(0, 0), turn=0., sharp=False):
-    out = []
-    shape = [(0, 0), (.16, 1), (.42, 1), (.58, 0)] if not sharp else [(0, 0), (.42, 1), (.52, 1), (.62, 0)]
-    if Q < 1:
-        shape = [(0, 0), (.4, 1)]
-    for i in range(count):
-        for u, d in shape:
-            a = turn + tau * (i + u - .29) / count
-            out.append((c[0] + (r - depth * .5 + depth * d) * sin(a), c[1] + (r - depth * .5 + depth * d) * cos(a)))
-    return out
-
-
 def blade(path, width, height, finish, M=ROOT, normal=(0, 0, 1), both=True, **k):
     """A faceted leaf along a path: a ridge down the middle and two sharp edges, as on a watch hand."""
     P = np.array(path, float)
@@ -264,520 +245,420 @@ def blade(path, width, height, finish, M=ROOT, normal=(0, 0, 1), both=True, **k)
             uv.append((o, i / (n - 1)))
     faces = grid(n, 4, True) + [(0, 1, 2, 3), tuple(range(4 * n - 4, 4 * n))[::-1]]
     A = np.array(V)
-    f = grid(n, 4, True)[(n // 2) * 4]
+    f = grid(n, 4, True)[((n - 1) // 2) * 4]
     if np.cross(A[f[1]] - A[f[0]], A[f[2]] - A[f[0]]) @ N < 0:
         faces = [x[::-1] for x in faces]
     emit(V, faces, finish, M, uv=uv, crease=20, **k)
 
 
-def cog(c, r, count, z, thick, finish, M, ratio, spokes=5, turn=0., depth=None, hub=None, sharp=False, motion=WHEEL, rim=.24, back=False, **k):
-    depth = depth or tau * r / count * .62
-    n = count * TEETH()
-    spin = dict(motion=motion, pivot=(c[0], c[1], z), ratio=ratio, **k)
-    inner = r * (1 - rim)
-    band(teeth(r, count, depth, c, turn, sharp), circle(inner, n, c, turn, True), z, z + thick, thick * .22, finish, M, back=back, **spin)
-    hub = hub or r * .24
-    if Q == 1:
-      band(circle(hub, 16, c), circle(hub * .42, 16, c), z - thick * .1, z + thick * 1.25, thick * .2, finish, M, back=back, **spin)
-    for i in range(spokes):
-        a = turn + tau * i / spokes
-        p0, p1 = [(c[0] + q * sin(a), c[1] + q * cos(a), z + thick * .5) for q in (hub * .8, inner * 1.02)]
-        blade([p0, tuple((np.array(p0) + p1) / 2), p1], lambda t: r * (.085 - .06 * sin(pi * t)), thick * .42, finish, M, **spin)
-    ball((0, 0, 0), hub * .36, 'ruby', M @ frame((c[0], c[1], z + thick * 1.1), (0, 1, 0), (0, 0, 1)), 8, (1, .7, 1), half=True)
+def bar(stations, finish, M=ROOT, up=(0, 0, 1), chamfer=.28, **k):
+    """A chunky bar with broken edges. stations: (point, half width, half depth)."""
+    P = np.array([s[0] for s in stations], float)
+    V, n = [], len(P)
+    for i, (_, w, d) in enumerate(stations):
+        t = unit(P[min(i + 1, n - 1)] - P[max(i - 1, 0)])
+        b = unit(np.asarray(up, float) - t * (np.asarray(up, float) @ t))
+        s = np.cross(b, t)
+        c = min(w, d) * chamfer
+        for x, y in ((w, d - c), (w - c, d), (c - w, d), (-w, d - c), (-w, c - d), (c - w, -d), (w - c, -d), (w, c - d)):
+            V.append(P[i] + s * x + b * y)
+    faces = grid(n, 8, True) + [tuple(range(8)), tuple(range(8 * n - 8, 8 * n))]
+    emit(V, faces, finish, M, hint=tuple(P.mean(0)), crease=20, **k)
 
 
-# ---- head
+def ring(r, y0, y1, thick, finish, M=ROOT, seg=40, bevel=.012, inner=True, **k):
+    """A heavy band round the y axis, bevelled on both edges, closed towards the body."""
+    prof = [(r, y0), (r + thick - bevel, y0), (r + thick, y0 + bevel), (r + thick, y1 - bevel), (r + thick - bevel, y1), (r, y1)]
+    lathe(prof, finish, M, seg=seg, crease=30, **k)
+
+
+def smooth(a, b, x):
+    x = min(1., max(0., (x - a) / (b - a)))
+    return x * x * (3 - 2 * x)
+
+
+# ---- head: a circlet, a dial of thirteen rays standing on it, and the blade that would throw the shadow.
+SKULL, SKULL_AT = .253, np.array((0, 1.475, 0))      # the top of the head is half a ball
+
+
+EYE, LID = np.array((.1215, 1.473, .166)), .117      # the lids turn within this ball
+
+
+def brow(a):
+    """How low the shell comes at an angle from the front: clear of both lids, a point between them, down at the temples."""
+    a = abs(a)
+    x, z = sin(a), cos(a)
+    need = 1.335
+    for y in np.linspace(1.36, 1.68, 81):
+        r = globe_r(y, pi - a)
+        if np.hypot(np.hypot(r * x - EYE[0], r * z - EYE[2]), y - EYE[1]) < LID + .013:
+            need = max(need, y)
+    peak = 1.560 - .10 * smooth(.16, .0, a)
+    return max(need, peak) if a < EYE_AT else need
+
+
+EYE_AT = atan2(.1215, .166)
+
+
+def globe_r(y, back):
+    """The shell lies 7 mm off the head; at the hinge behind it stands off a little more."""
+    r = SKULL + .0075
+    lower = r + .004 + .013 * np.exp(-(back / .55) ** 2) * smooth(1.44, 1.37, y)
+    return sqrt(max(r * r - (y - 1.475) ** 2, 1e-9)) if y > 1.475 else lower
+
+
+def globe():
+    """The head as a globe of the heavens: enamel, open round the eyes. Measured from a pole at the back, where its star is."""
+    n, m = (73, 15) if Q == 1 else (31, 7)
+    edge = np.array([brow(a) for a in np.linspace(0, pi, 241)])
+    k = np.ones(5) / 5
+    soft = np.maximum(np.convolve(np.pad(edge, 2, mode='edge'), k, 'valid'), edge - .012)
+    low = lambda a: float(np.interp(abs(a), np.linspace(0, pi, 241), soft))
+    # Closer together where the edge climbs.
+    f = np.linspace(-1, 1, n)
+    az = np.sign(f) * (np.abs(f) ** .82) * pi
+    pole = unit((0, .50, -.86))
+    ex, ey = np.array((1., 0, 0)), np.cross(pole, (1., 0, 0))
+    V, uv = [], []
+    top = 1.475 + SKULL + .0075
+    for i in range(m):
+        for a in az:
+            y0 = low(a)
+            u = (i / (m - 1))
+            # even steps along the curve
+            a0 = np.arcsin(min(1, max(-1, (y0 - 1.475) / (SKULL + .0075)))) if y0 > 1.475 else (y0 - 1.475) / SKULL
+            g = a0 + (pi / 2 - a0) * u
+            y = 1.475 + (SKULL + .0075) * sin(g) if g > 0 else 1.475 + g * SKULL
+            y = min(y, top - 1e-7)
+            r = globe_r(y, pi - abs(a)) if u < 1 else 1e-6
+            q = np.array((r * sin(a), y, r * cos(a)))
+            V.append(q)
+            d = unit(q - SKULL_AT)
+            c = float(np.clip(d @ pole, -1, 1))
+            t = np.array((d @ ex, d @ ey))
+            uv.append(tuple(np.arccos(c) * t / max(np.linalg.norm(t), 1e-6)))
+    emit(V, grid(m, n), 'globe', uv=uv, hint=(0, 1.45, 0), crease=80)
+    # A gold edge, which is also the brows.
+    P = []
+    for a in np.linspace(-pi, pi, 121 if Q == 1 else 49):
+        y = low(a)
+        r = globe_r(y, pi - abs(a)) + .002
+        P.append((r * sin(a), y, r * cos(a)))
+    tube(P, .0098, 'crown', seg=6, cap=False, up=(0, 1, 0))
+
+
+def jaw():
+    """Cheek pieces that carry the globe on below the mouth, and one star under an eye. They go with the jaw."""
+    state['socket'] = 'Head Bottom'
+    for s in (-1, 1):
+        for y0, y1, r, fin in ((1.246, 1.318, .2600, 'globe'), (1.310, 1.327, .2635, 'crown'), (1.240, 1.254, .2635, 'crown')):
+            a = np.linspace(radians(66), radians(134), 11 if Q == 1 else 6)
+            V = [(s * (r + o) * sin(t), y, (r + o) * cos(t)) for y, o in ((y0, -.004), (y0 + .003, .0), (y1 - .003, .0), (y1, -.004)) for t in a]
+            uv = [(s * (.95 + .30 * (t - 1.2)), 1.75 + (y - 1.28) * 3) for y in (y0, y0 + .003, y1 - .003, y1) for t in a]
+            emit(V, grid(4, len(a)), fin, uv=uv, hint=(0, 1.28, 0), crease=50)
+    a = -.52
+    o = np.array((sin(a), 0, cos(a)))
+    M = frame(np.array((0, 1.290, 0)) + o * .2545, o)
+    V = []
+    for i in range(8):
+        r = .036 if i % 2 == 0 else .0125
+        V.append((r * sin(tau * i / 8) * (.8 if i % 4 == 2 else 1), r * cos(tau * i / 8), 0))
+    emit(V + [(0, 0, .010)], [(i, (i + 1) % 8, 8) for i in range(8)], 'crown', M, hint=(0, 0, -.1), crease=10)
+
+
 def head():
     state['socket'] = 'Head Top'
-    # A watch crown on the dome, fluted for the thumb.
-    lathe([(.088, 1.699), (.088, 1.712), (.079, 1.719), (.062, 1.722)], 'brass', seg=36)
-    flute = lambda x, y, z, a, h: (x * (1 - .075 * (h in (1, 2)) * (.5 - .5 * cos(26 * a))), y, z * (1 - .075 * (h in (1, 2)) * (.5 - .5 * cos(26 * a))))
-    lathe([(.052, 1.718), (.063, 1.726), (.063, 1.768), (.052, 1.777), (.036, 1.780)], 'gold', seg=78, warp=flute, crease=48)
-    ball((0, 1.778, 0), .034, 'stone', seg=16, squash=(1, .55, 1), half=True)
-    lathe([(.041, 1.776), (.041, 1.782), (.033, 1.785)], 'old', seg=26)
-    # The circlet sits above the eyes.
-    lathe([(.206, 1.622), (.214, 1.626), (.206, 1.655), (.196, 1.659)], 'brass', seg=60)
-    lathe([(.2165, 1.6255), (.2185, 1.629), (.2165, 1.6325)], 'gold', seg=60)
-    lathe([(.206, 1.652), (.2085, 1.6555), (.203, 1.659)], 'gold', seg=60)
+    globe()
+    # The circlet is a level cut through that ball, tipped back: over the eyes in front, low behind.
+    n = unit((0, .457, -.158))
+    d = .012 + float(n @ (np.array((0, 1.475, -SKULL)) - SKULL_AT))
+    r = sqrt(SKULL ** 2 - d * d)
+    C = SKULL_AT + n * d
+    M = np.eye(4)
+    M[:3, 1], M[:3, 2] = n, unit(np.array((0, 0, 1)) - n * n[2])
+    M[:3, 0] = np.cross(M[:3, 1], M[:3, 2])
+    M[:3, 3] = C
+    lean = lambda y: -y * d / r
+    lathe([(r - .010, -.026), (r + .012, -.028), (r + .020, -.020), (r + .013, -.012), (r + .011 + lean(.012), .012), (r + .018 + lean(.02), .020), (r + .010 + lean(.028), .028), (r - .014, .026)],
+          'crown', M, seg=44, crease=30)
+    # The dial: an arch from ear to ear, tipped back a little.
+    D = frame((0, 1.480, -.030), (0, .13, 1))
+    span = radians(84)
+    k = 34 if Q == 1 else 14
+    arc = lambda q: [(q * sin(a), q * cos(a)) for a in np.linspace(-span, span, k)]
+    band(arc(.292), arc(.254), -.022, .022, .009, 'crown', D, closed=False)
+    band(arc(.306), arc(.288), -.013, .013, .005, 'ray', D, closed=False)
+    for i in range(13):
+        a = radians(12.6 * (i - 6))
+        long = i % 2 == 0
+        L = ((.235, .185, .158, .132)[abs(i - 6) // 2]) if long else .092
+        w = .0310 if long else .0215
+        o = np.array((sin(a), cos(a), 0))
+        P = [o * (.290 + L * t) for t in ((0, .10, .30, 1.) if long else (0, .25, 1.))]
+        W = (.60 * w, w * .84, w, .0035) if long else (w * .8, w, .003)
+        blade(P, lambda t, W=W: float(np.interp(t, np.linspace(0, 1, len(W)), W)), .020 if long else .014, 'crown' if long else 'ray', D)
+    # The dial's blade, over the crown of the head from the brow to the arch.
+    V, uv = [], []
+    m = 9 if Q == 1 else 5
+    a0 = atan2(.155, .200)
+    for i in range(m):
+        t = i / (m - 1)
+        a = a0 + (pi / 2 + .02 - a0) * t
+        lo = SKULL_AT + np.array((0, sin(a), cos(a))) * (SKULL - .004)
+        hi = SKULL_AT + np.array((0, sin(a), cos(a))) * (SKULL + .012 + .050 * t ** 1.6)
+        for x, q in ((-.012, lo), (-.007, hi), (.007, hi), (.012, lo)):
+            V.append((x, q[1], q[2]))
+    emit(V, grid(m, 4, True) + [(0, 1, 2, 3), tuple(range(4 * m - 4, 4 * m))], 'crown', hint=(0, 1.5, .02), crease=25)
+    # A stone at the brow, two where the arch meets the circlet.
+    J = frame(C + M[:3, 2] * (r + .014) + n * .010, M[:3, 2] + n * .25)
+    gem(J, .036, .050, .026)
     for s in (-1, 1):
-        for j in range(1, 6):
-            a = s * (.30 + .46 * j)
-            h = .040 if j % 2 else .026
-            b = np.array((.2 * sin(a), 1.655, .2 * cos(a)))
-            blade([b, b + (0, h * .5, 0), b + (-.012 * sin(a), h, -.012 * cos(a))], lambda t: .013 * (1 - t) ** .8 + .0005, .005, 'gold', normal=(sin(a), 0, cos(a)))
-    M = frame((0, 1.664, .213), (0, .25, 1))
-    ball((0, 0, 0), .030, 'stone', M @ frame((0, 0, 0), (0, 1, 0), (0, 0, 1)), 16, (1, .6, 1), half=True)
-    band(circle(.040, 24), circle(.029, 24), -.006, .007, .002, 'gold', M)
-    # A crescent under it, lying on its back.
-    arc = [(.058 * sin(t), .006 - .058 * cos(t), .001) for t in np.linspace(-1.9, 1.9, 17)]
-    blade(arc, lambda t: .0145 * sin(pi * t) ** .8 + .0006, .006, 'gold', M)
-    # Small wheels where the head is hinged.
-    for s in (-1, 1):
-        M = frame((s * .249, 1.455, -.045), (s, 0, -.18))
-        band(circle(.050, 24), circle(.012, 24), -.012, .006, .003, 'old', M)
-        cog((0, 0), .041, 18, .007, .008, 'gold', M, .8 * s, 4)
+        J = frame((s * .281, 1.500, -.034), (s, .05, .25))
+        gem(J, .030, .030, .020)
+    # A clockmaker's glass on one eye. The lid closes inside it.
+    E = frame((.1215, 1.473, .190), (.05, 0, 1))
+    k = sg(30)
+    band(circle(.139, 30), circle(.119, 30), -.016, .018, .007, 'crown', E)
+    gem(frame((.243, 1.408, .196), (.6, -.2, 1)), .017, .017, .012, rim=.008)
 
 
-# ---- the movement in the chest
-def movement():
+def gem(M, w, h, deep, rim=.011, finish='sapphire'):
+    """A cut stone in a gold setting. Not for the distance, but for the one at the brow."""
+    if Q < 1 and w < .034:
+        return
+    n = 8
+    out = [(w * sin(tau * (i + .5) / n), h * cos(tau * (i + .5) / n)) for i in range(n)]
+    grow = lambda q: [(x * (1 + q / w), y * (1 + q / h)) for x, y in out]
+    band(grow(rim), out, -.012, .010, .004, 'gold', M)
+    V = [(x, y, .004) for x, y in out] + [(x * .55, y * .55, deep) for x, y in out]
+    emit(V, grid(2, n, True) + [tuple(range(n, 2 * n))], finish, M, hint=(0, 0, -.1), crease=8, uv=[(x / w, y / h) for x, y in out] + [(x * .55 / w, y * .55 / h) for x, y in out])
+
+
+# ---- the glass, the frame it hangs in, and what holds the cloak
+GLASS_AT, GLASS_R = .915, .305
+
+
+def torso():
     state['socket'] = 'Body Top'
-    C = np.array((0, 1.022, 0))
-    M = frame(C, (0, 0, 1))
-    Z = .3095
-    lay = frame((0, 0, 0), (0, 1, 0), (0, 0, -1))   # lathes round z
-    ring = M @ np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, 1, 0, 0], [0, 0, 0, 1.]])
-    def turned(profile, finish, **k):
-        # profile in (r, z). The handedness changes with the axis swap, so faces are turned round.
-        V, uv, seg = [], [], k.pop('seg', 60)
-        warp = k.pop('warp', None)
-        seg = sg(seg, 12)
-        for h, (r, z) in enumerate(profile):
-            for j in range(seg):
-                a = tau * j / seg
-                q = r * (warp(a, h) if warp else 1)
-                V.append((q * sin(a), q * cos(a), z))
-                uv.append((q * sin(a), q * cos(a)))
-        faces = grid(len(profile), seg, True)
-        A = np.array(V)
-        f = faces[0]
-        nrm = np.cross(A[f[1]] - A[f[0]], A[f[2]] - A[f[0]])
-        d = np.array((profile[1][0] - profile[0][0], profile[1][1] - profile[0][1]))
-        want = np.array((d[1], -d[0]))   # to the right of the profile's run, in (r, z)
-        got = np.array((nrm[:2] @ unit(A[f[0]][:2]), nrm[2]))
-        if got @ want < 0:
-            faces = [x[::-1] for x in faces]
-        emit(V, faces, finish, M, uv=uv, **k)
-    knurl = lambda a, h: 1 - .018 * (h in (2, 3)) * (.5 - .5 * cos(48 * a))
-    turned([(.166, .245), (.166, .320), (.162, .326), (.162, .342), (.156, .351), (.143, .356), (.136, .353), (.132, .344), (.132, Z)], 'gold', seg=96, warp=knurl, crease=42)
-    turned([(.1665, .262), (.1735, .268), (.1735, .286), (.1665, .292)], 'old', seg=60)
-    turned([(.1545, .3515), (.1525, .3565), (.1465, .3575), (.1445, .3555)], 'enamel', seg=60)
-    for i in range(8):
-        a = tau * (i + .5) / 8
-        p = (.170 * sin(a), .170 * cos(a), .291)
-        ball((0, 0, 0), .0085, 'steel', M @ frame(p, (0, 1, 0), (0, 0, 1)), 10, (1, .6, 1), half=True)
-    # Main plate, with circular graining, and a chapter of fine dots.
-    turned([(.133, Z), (.0001, Z + .0005)], 'plate', seg=48)
-    state['fine'] = 1
-    for i in range(24):
-        a = tau * i / 24
-        ball((0, 0, 0), .0022, 'gold', M @ frame((.1275 * sin(a), .1275 * cos(a), Z + .002), (0, 1, 0), (0, 0, 1)), 6, half=True)
-    state['fine'] = 0
-    g1, g2 = np.array((-.050, .045)), None
-    step = lambda c, d, deg: c + d * np.array((cos(radians(deg)), sin(radians(deg))))
-    g2 = step(g1, .1015, -11)
-    g3 = step(g2, .069, -76)
-    g4 = step(g3, .049, 196)
-    cog(g1, .060, 40, Z + .006, .0075, 'gold', M, 1., 6)
-    cog(g2, .042, 28, Z + .006, .0065, 'brass', M, -40 / 28, 5, turn=.11)
-    cog(g3, .027, 18, Z + .006, .006, 'gold', M, 40 / 18, 4)
-    cog(g4, .022, 15, Z + .008, .005, 'steel', M, -40 / 15, 4, sharp=True, motion=ESCAPE)
-    cog(g1, .034, 24, Z + .017, .004, 'steel', M, 1., 0, sharp=True, hub=.012)
-    cog(g2, .016, 12, Z + .015, .006, 'silver', M, -40 / 28, 3)
-    # The balance swings in front of them all.
-    b = (-.022, -.060)
-    spin = dict(motion=BALANCE, pivot=(*b, Z + .024))
-    band(circle(.047, 36, b), circle(.0405, 36, b), Z + .021, Z + .0275, .0014, 'gold', M, **spin)
-    for i in range(2):
-        a = tau * i / 2 + .3
-        blade([(b[0] + q * sin(a), b[1] + q * cos(a), Z + .024) for q in (0, .02, .042)], lambda t: .0045 - .0018 * sin(pi * t), .0028, 'gold', M, **spin)
-    state['fine'] = 1
-    for i in range(10):
-        a = tau * i / 10
-        ball((b[0] + .048 * sin(a), b[1] + .048 * cos(a), Z + .0243), .0032, 'gold', M, 6, **spin)
-    spiral = [(b[0] + r * sin(t), b[1] + r * cos(t), Z + .030) for t in np.linspace(0, tau * 3, 46) for r in [.006 + .0195 * t / (tau * 3)]]
-    tube(spiral, .0008, 'steel', M, 4, **spin)
-    tube([(g4[0] - .016, g4[1] + .016, Z + .016), (g4[0] - .027, g4[1] + .004, Z + .016), (g4[0] - .016, g4[1] - .017, Z + .016)], lambda t: .0022 + .001 * abs(t - .5), 'steel', M, 5,
-         motion=FORK, pivot=(g4[0] - .027, g4[1] + .002, Z + .016))
-    state['fine'] = 0
-    # Bridges: a long one over the train, a cock over the balance.
-    def bridge(points, w, z):
-        P = np.array(points, float)
-        t = np.linspace(0, 1, 11)
-        k = np.linspace(0, 1, len(P))
-        path = [(np.interp(q, k, P[:, 0]), np.interp(q, k, P[:, 1])) for q in t]
-        path = np.array(path)
-        for _ in range(3):
-            path[1:-1] = (path[:-2] + 2 * path[1:-1] + path[2:]) / 4
-        d = np.gradient(path, axis=0)
-        d /= np.linalg.norm(d, axis=1)[:, None]
-        nrm = np.stack((-d[:, 1], d[:, 0]), 1)
-        ww = np.array([w * (1.15 - .35 * sin(pi * q)) for q in t])[:, None]
-        left, right = path + nrm * ww, path - nrm * ww
-        cap0 = [path[0] + w * 1.15 * np.array((-d[0] * cos(a) - nrm[0] * sin(a))) for a in np.linspace(-pi / 2, pi / 2, 7)[1:-1]]
-        L = np.vstack((left, right[::-1]))
-        # A strip between the two sides; ends rounded by the screws' bosses.
-        band(left, right, z, z + .0055, .0013, 'silver', M, closed=False)
-        for e in (path[0], path[-1]):
-            band(circle(w * 1.55, 14, e), circle(w * .5, 14, e), z - .0002, z + .0062, .0013, 'silver', M)
-            ball((0, 0, 0), w * .55, 'steel', M @ frame((*e, z + .005), (0, 1, 0), (0, 0, 1)), 10, (1, .45, 1), half=True)
-    bridge([(-.108, .040), g1, (.0, .052), g2, (.098, .055)], .0092, Z + .0185)
-    bridge([(-.088, -.082), (-.060, -.075), b], .0088, Z + .0335)
-    bridge([(.112, -.030), g3, (.052, -.082), (.038, -.108)], .0075, Z + .0165)
-    for c, z, r in ((g1, .0245, .0078), (g2, .0245, .0066), (g3, .0225, .0054), (b, .0395, .0074)):
-        N = M @ frame((*c, Z + z), (0, 1, 0), (0, 0, 1))
-        ball((0, 0, 0), r, 'ruby', N, 12, (1, .6, 1), half=True)
-        band(circle(r * 1.55, 14, c), circle(r * .95, 14, c), Z + z - .002, Z + z + .0016, .0006, 'gold', M)
-    # Crystal.
-    dome = [(.1325, .347)] + [(.1325 * cos(a), .347 + .048 * sin(a)) for a in np.linspace(.18, pi / 2 - .001, 9)]
-    turned(dome, 'glass', seg=48, crease=80)
-
-
-# ---- body
-def shell_point(phi, t, fold=1.):
-    """The cape. phi from the middle of the back, t from the collar down."""
-    half = 1.12 + .42 * t ** 1.4
-    a = phi * half
-    r = .322 + .020 * t + .175 * t ** 1.2
-    r += fold * (.0165 * t ** 1.2 * cos(6.0 * phi * pi / 1.0) + .006 * t * cos(11 * phi + 1.))
-    y = 1.196 - .545 * t - .030 * t * cos(phi * pi) + .012 * t * cos(6 * phi * pi)
-    return np.array((r * sin(a), y, -r * cos(a) * (1 - .06 * t)))
-
-
-def body():
-    state['socket'] = 'Body Top'
-    lathe([(.291, .884), (.303, .892), (.305, .95), (.306, 1.05), (.303, 1.14), (.299, 1.196), (.285, 1.208)], 'enamel', seg=56)
-    for y, r in ((.889, .3035), (1.196, .3)):
-        lathe([(r, y - .013), (r + .010, y - .008), (r + .010, y + .008), (r, y + .013)], 'gold', seg=56)
-    lathe([(.3045, .9055), (.3085, .908), (.3045, .9105)], 'gold', seg=72)
-    # Gorget: engraved, open for the jaw.
-    lathe([(.300, 1.199), (.302, 1.211), (.283, 1.2215), (.272, 1.2215)], 'engraved', seg=60)
+    lathe([(GLASS_R, .690), (GLASS_R, .80), (GLASS_R, .915), (GLASS_R, 1.03), (GLASS_R, 1.142)], 'glass', seg=44, crease=80)
+    # Lower plate: a moulding, a belt with the hours cut into it, a moulding.
+    lathe([(.190, .586), (.318, .586), (.336, .594), (.340, .606), (.332, .616), (.326, .619)], 'frame', seg=44, crease=30)
+    lathe([(.326, .617), (.337, .621), (.337, .661), (.326, .665)], 'hours', seg=44, crease=30, extra=.641)
+    lathe([(.326, .663), (.346, .669), (.354, .679), (.346, .690), (.324, .695), (.300, .697)], 'frame', seg=44, crease=30)
+    # Upper plate.
+    lathe([(.298, 1.134), (.322, 1.136), (.342, 1.143), (.348, 1.152), (.340, 1.162), (.330, 1.165)], 'frame', seg=44, crease=30)
+    lathe([(.330, 1.163), (.337, 1.167), (.337, 1.203), (.330, 1.207)], 'hours', seg=44, crease=30, extra=1.185)
+    lathe([(.330, 1.205), (.348, 1.211), (.352, 1.221), (.340, 1.232), (.262, 1.244)], 'frame', seg=44, crease=30)
+    # Four turned posts.
+    for a in (-52, 52, 122, -122):
+        a = radians(a)
+        M = np.eye(4)
+        M[:3, 3] = (.324 * sin(a), 0, .324 * cos(a))
+        lathe([(.013, .688), (.021, .700), (.021, .712), (.012, .722), (.0125, .850), (.015, .885), (.024, .905), (.024, .925), (.015, .945), (.0125, .980), (.012, 1.108), (.021, 1.118), (.021, 1.130), (.013, 1.142)],
+              'frame', M, seg=10, crease=50)
+    # The clasp: a small full moon in a ring of rays, and two swags to the shoulders.
+    M = frame((0, 1.190, .350), (0, .10, 1))
+    M[:3, :3] = M[:3, :3] * .90
+    band(circle(.086, 26), circle(.058, 26), -.012, .024, .010, 'gold', M)
+    for i in range(12):
+        a = tau * i / 12
+        o = np.array((sin(a), cos(a), 0))
+        blade([o * .080 + (0, 0, .004), o * (.128 if i % 3 == 0 else .108) + (0, 0, .002)], lambda t: .015 * (1 - t) + .002, .010, 'gold', M, both=False)
+    ball((0, 0, 0), .062, 'moon', M @ frame((0, 0, .006), (0, 1, 0), (0, 0, 1)), 18, (1, .50, 1), half=True)
     for s in (-1, 1):
-        # Inlaid filets each side of the glass, a star and a chain of rivets.
-        for k, w in ((.66, .0062), (.76, .0034)):
-            path = [(.3075 * sin(s * k), y, .3075 * cos(s * k)) for y in np.linspace(.912, 1.182, 5)]
-            tube(path, w, 'gold', seg=6, up=(0, 0, 1))
-        state['fine'] = 1
-        for i in range(7):
-            a = s * 1.12
-            y = .925 + .24 * i / 6
-            ball((.306 * sin(a), y, .306 * cos(a)), .0062, 'gold', seg=8)
-        state['fine'] = 0
-        a = s * .92
-        for y, z in ((1.05, .034), (1.142, .016), (.955, .016)):
-            M = frame((.3065 * sin(a), y, .3065 * cos(a)), (sin(a), 0, cos(a)))
-            for q in range(4):
-                b = q * pi / 2
-                blade([(0, 0, .001), (z * .5 * sin(b), z * .5 * cos(b), .001), (z * (1.35 if q % 2 == 0 else .9) * sin(b), z * (1.35 if q % 2 == 0 else .9) * cos(b), 0)], lambda t: z * .20 * (1 - t) + .0003, .0035, 'gold', M)
-    # The cape.
-    cols, rows = (49, 13) if Q == 1 else (25, 6)
+        a = s * .78
+        o = np.array((sin(a), 0, cos(a)))
+        gem(frame(np.array((0, 1.196, 0)) + o * .404, o + (0, .22, 0)), .040, .040, .026, rim=.018)
+        for sag, r in ((.050, .0085), (.092, .0070)) if Q == 1 else ():
+            P = []
+            for t in np.linspace(0, 1, 11):
+                b = s * (.24 + (.70 - .24) * t)
+                y = 1.176 + .020 * t - sag * 4 * t * (1 - t) * .9
+                q = .362 + .034 * t + .010 * sin(pi * t)
+                P.append((q * sin(b), y, q * cos(b)))
+            tube(P, r, 'silver' if sag > .06 else 'gold', seg=6)
+
+
+# ---- the cloak: heavy cloth in pipe folds. It hangs from the shoulders, falls almost straight and spreads at the floor.
+TOP = 1.236
+
+
+def half(t):
+    """How far round it reaches from the middle of the back: over the shoulders above, open below."""
+    return radians(94 + 56 * (1 - smooth(0, .36, t)))
+
+
+def hem_at(p):
+    s = sin(abs(p) * pi / 2) ** 2
+    return .255 + .095 * smooth(.15, .75, abs(p)) - .055 * smooth(.80, 1, abs(p)) + .012 * sin(p * 9 + 1)
+
+
+def pipes(p):
+    """Round ridges and narrow valleys, none as wide as the next: 1 on a ridge, -1 in a valley."""
+    u = p + .040 * sin(6.1 * p + .7) + .018 * sin(14.3 * p + 2.)
+    return 2 * abs(cos(u * pi * 4.5 + .35)) ** .85 - 1
+
+
+def depth(p, t):
+    calm = 1 - .88 * (1 - smooth(.33, .50, abs(p))) * (1 - smooth(.74, .97, t))     # the moon lies on the calm of the back
+    return calm * (.007 + .052 * t ** 1.15)
+
+
+def round_(p, t):
+    a = p * half(t)
+    s = sin(a) ** 2
+    shoulder = 1 - (1 - min(1, t / .13)) ** 2
+    side = .322 + .100 * shoulder + .075 * t + .125 * t ** 3.2
+    back = .322 + .040 * shoulder + .060 * t + .170 * t ** 2.6
+    return back + (side - back) * s
+
+
+def shell(p, t, fold=1.):
+    a = p * half(t)
+    f, d = pipes(p), depth(p, t) * fold
+    r = round_(p, t) + d * (f + .35)
+    a += .35 * d / r * sin(p * pi * 9)
+    k = max(0., (abs(p) - .84) / .16)          # the front edges turn outwards and show the lining
+    r += .075 * k ** 1.6 * smooth(.08, .5, t)
+    a -= np.sign(p) * .11 * k * k * smooth(.08, .5, t)
+    y = TOP - (TOP - hem_at(p)) * t - .020 * f * fold * t ** 3
+    return np.array((r * sin(a), y, -r * cos(a)))
+
+
+def sheet(cols, rows, off, finish, turn, t0=0., at=shell, reach=None, folds=pipes, wide=1.):
     ph = np.linspace(-1, 1, cols)
-    tt = np.linspace(0, 1, rows)
-    def sheet(off):
-        V, uv, w = [], [], []
-        for t in tt:
-            for p in ph:
-                q = shell_point(p, t)
-                out = unit((q[0], 0, q[2]))
-                V.append(q + out * off)
-                uv.append((p * (1.12 + .42 * t ** 1.4) * .32, .545 * t))
-                w.append(t)
-        return V, uv, w
-    axis = dict(motion=FOLD, pivot=(0, 1.19, -.32), axis=(0, 0, -1))
-    V, uv, w = sheet(.005)
+    V, uv, w, edge, fo = [], [], [], [], []
+    for i in range(rows):
+        for p in ph:
+            t1p = 1. if reach is None else reach(p)
+            t = t0 + (t1p - t0) * (i / (rows - 1)) ** .9
+            q = at(p, t)
+            o = unit((q[0], 0, q[2]))
+            V.append(q + o * off)
+            uv.append((p * half(t) * round_(p, t), q[1]))
+            w.append(t)
+            edge.append(min((t1p - t) * .95, (1 - abs(p)) * half(t) * .46))
+            fo.append(folds(p) * min(1., depth(p, t) / .035))
     f = grid(rows, cols)
     A = np.array(V)
     g = f[len(f) // 2]
     if np.cross(A[g[1]] - A[g[0]], A[g[2]] - A[g[0]])[2] > 0:
         f = [x[::-1] for x in f]
-    emit(V, f, 'sky', uv=uv, weight=w, crease=80, **axis)
-    V, uv, w = sheet(-.006)
-    emit(V, [x[::-1] for x in f], 'lining', uv=uv, weight=w, crease=80, **axis)
-    edge = [(-1, t) for t in np.linspace(0, 1, 9)] + [(p, 1) for p in np.linspace(-1, 1, 49)[1:]] + [(1, t) for t in np.linspace(1, 0, 9)[1:]]
-    def trim(points, r, finish, seg=6, flat=1.):
-        P = [shell_point(p, t) for p, t in points]
-        n = len(parts)
-        tube(P, r, finish, seg=seg, up=(0, .2, 1), flat=flat, **axis)
-        # the fold weight follows the height
-        rowsx = parts[-1]['rows']
-        for i in range(len(rowsx)):
-            d = np.linalg.norm(np.array(P) - rowsx[i, :3], axis=1)
-            rowsx[i, 12] = points[int(d.argmin())][1]
-    trim(edge, .0125, 'gold', 6)
-    trim([(p * .955, .945) for p in np.linspace(-1, 1, 49)], .0042, 'gold', 5)
-    state['fine'] = 1
-    for i in range(17):
-        p = -1 + 2 * (i + .5) / 17
-        q = shell_point(p, .972) + unit((shell_point(p, .97)[0], 0, shell_point(p, .97)[2])) * .007
-        n0 = len(parts)
-        ball(q, .0065, 'stone' if i % 2 else 'gold', seg=8, **axis)
-        parts[-1]['rows'][:, 12] = .972
-    state['fine'] = 0
-    # Collar bar across the shoulders, with the boss that carries the dial.
-    path = [(.338 * sin(a), 1.188 + .012 * cos(a * 1.4), -.338 * cos(a)) for a in np.linspace(-1.20, 1.20, 21)]
-    tube(path, lambda t: .0165 + .004 * sin(pi * t), 'engraved', seg=8, flat=1., up=(0, 1, .01))
-    for s in (-1, 1):
-        a = s * 1.22
-        p = np.array((.338 * sin(a), 1.19, -.338 * cos(a)))
-        M = frame(p, (sin(a), .1, -cos(a) + .5))
-        band(circle(.036, 20), circle(.018, 20), -.008, .012, .003, 'gold', M)
-        ball((0, 0, 0), .019, 'stone', M @ frame((0, 0, .006), (0, 1, 0), (0, 0, 1)), 14, (1, .6, 1), half=True)
-        # The clasp chain to the front.
-        for dip, w in ((.030, .0046), (.052, .0030)):
-            swag = [(.3145 * sin(s * q), 1.182 - dip * sin(pi * (q - .42) / 1.50), .3145 * cos(s * q)) for q in np.linspace(.42, 1.92, 17)]
-            tube(swag, w, 'gold', seg=6, up=(0, 1, .01), cap=False)
-        q = .42
-        M = frame((.312 * sin(s * q), 1.180, .312 * cos(q)), (sin(s * q), 0, cos(q)))
-        band(circle(.018, 18), circle(.011, 18), -.006, .006, .002, 'gold', M)
-        ball((0, 0, 0), .0115, 'stone', M @ frame((0, 0, .001), (0, 1, 0), (0, 0, 1)), 12, (1, .6, 1), half=True)
-    M = frame((0, 1.182, -.350), (0, .1, -1))
-    band(circle(.047, 24), circle(.026, 24), -.012, .012, .003, 'gold', M)
-    ball((0, 0, 0), .028, 'stone', M @ frame((0, 0, .004), (0, 1, 0), (0, 0, 1)), 16, (1, .55, 1), half=True)
+    if turn:
+        f = [x[::-1] for x in f]
+    emit(V, f, finish, uv=uv, weight=w, extra=edge, fold=fo, crease=88, motion=CLOAK)
 
 
-R0 = .318
-DIAL = (0, 1.775, -.322)
-BIG = 1.17
+def hem(points, r, finish='silver', at=shell, seg=5):
+    P = np.array([at(p, t) for p, t in points])
+    tube(P, r, finish, seg=seg, up=(0, .2, 1), motion=CLOAK)
+    rows = parts[-1]['rows']
+    for i in range(len(rows)):
+        rows[i, 12] = points[int(np.linalg.norm(P - rows[i, :3], axis=1).argmin())][1]
 
 
-def dial():
+def cloak():
     state['socket'] = 'Body Top'
-    # Its clockwise is the clockwise of whoever stands before the wearer: local x runs to the viewer's right.
-    M = np.eye(4)
-    M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = (-BIG, 0, 0), (0, BIG, 0), (0, 0, 1), DIAL
-    global parts
-    first = len(parts)
-    band(teeth(.349, 84, .0125), circle(.334, 84 * TEETH(), exact=True), -.007, .007, .002, 'brass', M)
-    band(circle(.336, 64), circle(.298, 64), -.011, .011, .003, 'gold', M)
-    band(circle(.3305, 64), circle(.3035, 64), -.0135, .0135, .0015, 'enamel', M)
-    band(circle(.264, 56), circle(.2545, 56), -.005, .005, .0015, 'gold', M)
-    band(circle(.3025, 64), circle(.2945, 64), -.0128, .0128, .001, 'line', M)
-    V = [(q * sin(tau * j / 40), q * cos(tau * j / 40), -.008) for q in (.255, .18, .05) for j in range(40)]
-    emit(V, grid(3, 40, True), 'pane', M, uv=[(q, j / 40) for q in (1., .6, 0.) for j in range(40)], crease=80)
-    for i in range(12):
-        a = tau * i / 12
-        c = (.317 * sin(a), .317 * cos(a))
-        big = .0285 if i % 3 == 0 else .0225
-        band(circle(big * 1.32, 14, c), circle(big * .9, 14, c), -.0165, .0165, .0022, 'gold', M)
-        ball((*c, 0), big, 'stone', M, 12, (1, 1, .98), extra=(i + 1) / 16)
-        # Spears between the two rings.
-        blade([(q * sin(a), q * cos(a), 0) for q in (.300, .283, .262)], lambda t: .0085 * (1 - t) + .001, .004, 'gold', M)
-    a = tau / 24
-    c = (.317 * sin(a), .317 * cos(a))
-    band(circle(.0165, 16, c), circle(.0112, 16, c), -.015, .015, .002, 'old', M)
-    ball((*c, 0), .0125, 'odd', M, 12, extra=13 / 16)
-    state['fine'] = 1
-    for i in range(60):
-        if i % 5 and i not in (2, 3):
-            a = tau * i / 60
-            ball((.317 * sin(a), .317 * cos(a), .013), .0032, 'gold', M, 6)
-            ball((.317 * sin(a), .317 * cos(a), -.013), .0032, 'gold', M, 6)
-    state['fine'] = 0
-    # Four spokes stay out of the way of the hands. Flourishes at the feet of the lower two.
-    for i in range(8):
-        a = tau * (i + .5) / 8
-        blade([(q * sin(a), q * cos(a), -.004) for q in (.03, .10, .18, .256)], lambda t: .0042 - .0022 * sin(pi * t), .0028, 'brass', M)
-    band(circle(.034, 28), circle(.010, 28), -.009, .004, .002, 'gold', M)
-    # Hands.
-    def hand(length, w, z, finish, motion, moon):
-        k = dict(motion=motion, pivot=(0, 0, z), axis=(0, 0, 1))
-        blade([(0, q * length, z) for q in (-.20, -.1, 0, .2, .4, moon - .105)], lambda t: w * (.75 + .35 * sin(pi * t)), .0045, finish, M, **k)
-        band(circle(length * .088, 18, (0, moon * length)), circle(length * .055, 18, (0, moon * length)), z - .0035, z + .0035, .0012, finish, M, **k)
-        blade([(0, q * length, z) for q in (moon + .085, moon + .15, 1.)], lambda t: w * (1.55 - 1.5 * t) + .0004, .0045, finish, M, **k)
-        band(circle(.017, 20), circle(.004, 20), z - .004, z + .004, .0015, finish, M, **k)
-    hand(.195, .0100, .010, 'hand', HOUR, .70)
-    hand(.288, .0078, .019, 'hand', MINUTE, .80)
-    # The same pair behind: whoever walks after the wearer sees a clock that goes backwards.
-    hand(.195, .0100, -.018, 'hand', HOUR, .70)
-    hand(.288, .0078, -.026, 'hand', MINUTE, .80)
-    band(circle(.026, 20), circle(.004, 20), -.031, -.012, .003, 'gold', M)
-    k = dict(motion=SECOND, pivot=(0, 0, .026), axis=(0, 0, 1))
-    blade([(0, q, .026) for q in (-.07, 0, .15, .296)], lambda t: .0022 - .0014 * t, .002, 'steel', M, **k)
-    ball((0, -.058, .026), .0085, 'steel', M, 10, (1, 1, .5), **k)
-    ball((0, 0, .027), .0105, 'ruby', M, 12, (1, 1, .8))
-    # Wheels that travel round the toothed rim, rolling on it.
-    for a, r, n, fin in ((.7, .037, 18, 'gold'), (1.02, .0225, 11, 'silver'), (3.7, .030, 15, 'gold')):
-        d = .3475 + r
-        c = (d * sin(a), d * cos(a))
-        start = len(parts)
-        cog(c, r, n, -.0055, .011, fin, M, 1., 4 if r > .025 else 3, back=True)
-        for q in parts[start:]:
-            q['motion'] = PLANET
-            q['rows'][:, 6:9] = M[:3, 3]
-            q['rows'][:, 9:12] = M[:3, 2]
-            q['rows'][:, 12] = .347 / r
-            q['rows'][:, 13:15] = [c[0] * BIG, c[1] * BIG]
-            q['kind'] = PLAIN
-    # What holds it: two arms from the collar, clear of the lights on the neck.
-    for s in (-1, 1):
-        path = [(s * .225, 1.190, -.292), (s * .280, 1.26, -.356), (s * .300, 1.35, -.366), (s * .292, 1.44, -.358), (s * .268, 1.50, -.345), (s * .240, 1.462, -.336)]
-        t = np.linspace(0, 1, len(path))
-        q = np.linspace(0, 1, 15)
-        P = np.stack([np.interp(q, t, np.array(path)[:, i]) for i in range(3)], 1)
-        for _ in range(3):
-            P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4
-        tube(P, lambda t: .0155 - .006 * t, 'gold', seg=8, up=(0, 0, 1))
-        ball((s * .238, 1.462, -.342), .0165, 'gold', seg=12)
-    # The moon on its own road: low before the chest, high behind.
-    k = dict(motion=ORBIT, pivot=(0, 1.31, 0), axis=(0, .952, .306))
-    O = frame((0, 1.31, 0), (0, .952, .306), (0, 0, 1))
-    Q = np.eye(4)
-    c = O[:3, :3] @ np.array((.505, 0, 0)) + O[:3, 3]
-    ball(c, .040, 'moon', seg=22, **k)
-    G = frame(c, (.3, .4, 1))
-    H = np.linalg.inv(G)[:3, :3]
-    band(circle(.049, 28), circle(.0445, 28), -.003, .003, .001, 'gold', G, motion=ORBIT, pivot=tuple(H @ (np.array((0, 1.31, 0)) - c)), axis=tuple(H @ np.array((0, .952, .306))))
-    # Faint light it leaves behind.
+    near = Q == 1
+    cols, rows = (113, 13) if near else (45, 6)
+    sheet(cols, rows, .005, 'cloth', False)
+    sheet(cols, rows, -.006, 'lining', True)
+    e = np.linspace(0, 1, 9 if near else 5)
+    hem([(-1, t) for t in e] + [(p, 1) for p in np.linspace(-1, 1, 113 if near else 60)[1:]] + [(1, t) for t in e[::-1][1:]], .0105)
+    # The mantle over the shoulders: gathered at the neck, its edge cut in deep scallops, the middle one longest.
+    def gathers(p):
+        return cos(p * pi * 11)
+    def flap(p, t):
+        q = shell(p, t, .20)
+        return q + unit((q[0], 0, q[2])) * (.020 + .026 * sin(min(1, t / .22) * pi * .62) + .011 * gathers(p) * min(1, t / .12))
+    def reach(p):
+        x = p * 3.5
+        c = abs(cos(x * pi)) if abs(p) < .99 else 1.
+        return .135 + .055 * c ** .7 + .050 * (1 - smooth(0, .30, abs(p)))
+    sheet(57 if near else 25, 6 if near else 3, 0, 'cloth', False, at=flap, reach=reach, folds=gathers)
+    hem([(p, reach(p)) for p in np.linspace(-1, 1, 71 if near else 36)], .0095, 'gold', at=flap)
+    # The collar stands behind the head and rises to points.
+    wrap = radians(138)
+    def tall(p):
+        return .030 + .150 * max(0, cos(p * wrap * .62)) ** 1.2 + .045 * max(0, cos(p * wrap * 3.6)) ** 2 * smooth(1, .5, abs(p))
+    def stand_(p, t):
+        a = p * wrap
+        r = .336 + .120 * t ** 1.5 + .010 * sin(pi * t) + .008 * cos(p * pi * 9) * t
+        return np.array((r * sin(a), 1.222 + tall(p) * t, -r * cos(a)))
+    n, m = (49, 5) if near else (21, 3)
+    for off, fin, turn in ((.006, 'cloth', False), (-.006, 'lining', True)):
+        V, uv, ed, fo = [], [], [], []
+        for t in np.linspace(0, 1, m):
+            for p in np.linspace(-1, 1, n):
+                q = stand_(p, t)
+                V.append(q + unit((q[0], 0, q[2])) * off)
+                uv.append((p * wrap * .4, q[1]))
+                ed.append((1 - t) * tall(p))
+                fo.append(cos(p * pi * 9) * t * .7)
+        f = grid(m, n)
+        A = np.array(V)
+        g = f[len(f) // 2]
+        if (np.cross(A[g[1]] - A[g[0]], A[g[2]] - A[g[0]])[2] > 0) != turn:
+            f = [x[::-1] for x in f]
+        emit(V, f, fin, uv=uv, extra=ed, fold=fo, crease=80)
+    tube([stand_(-1, t) for t in (0, .5)] + [stand_(p, 1) for p in np.linspace(-1, 1, 49 if near else 25)] + [stand_(1, t) for t in (.5, 0)], .0100, 'gold', seg=6, up=(0, .2, 1))
+
+
+# ---- limbs
+def loft(rows, finish, X=0., M=ROOT, seg=22, **k):
+    """rows: (height, half width, half depth, forward)."""
+    seg = sg(seg)
     V, uv = [], []
-    n = 25
-    for i in range(n):
-        t = i / (n - 1)
-        a = .10 + 1.5 * t
-        for s in (-1, 1):
-            w = .013 * (1 - t) ** 1.2
-            # the wheel turns by the right hand about its axis; the tail points back
-            V.append(O[:3, :3] @ np.array((.505 * cos(a), -.505 * sin(a), s * w)) + O[:3, 3])
-            uv.append((t, s))
-    emit(V, grid(n, 2), 'trail', uv=uv, crease=80, **k)
-
-
-# ---- waist and limbs
-def waist():
-    state['socket'] = 'Body Bottom'
-    pleat = lambda x, y, z, a, h: (x * (1 + .020 * h * cos(20 * a)), y, z * (1 + .020 * h * cos(20 * a)))
-    lathe([(.350, .622), (.332, .70), (.316, .80), (.303, .868)], 'enamel', seg=100, warp=lambda x, y, z, a, h: pleat(x, y, z, a, (3 - h) / 2))
-    lathe([(.338, .622), (.320, .70)][::1], 'lining', seg=100, inward=True, warp=lambda x, y, z, a, h: pleat(x, y, z, a, (3 - h) / 2))
-    lathe([(.306, .826), (.323, .832), (.323, .872), (.306, .879)], 'leather', seg=64)
-    for y in (.832, .872):
-        lathe([(.322, y - .0055), (.3285, y), (.322, y + .0055)], 'gold', seg=64)
-    n = 12
-    for i in range(n):
-        a = tau * i / n
-        long = i % 2 == 0
-        L = .275 if long else .20
-        w = .046 if long else .031
-        base = np.array((0, .828, 0))
-        out = np.array((sin(a), 0, cos(a)))
-        def at(t, lift=0.):
-            return base + out * (.327 + .050 * t + lift) - np.array((0, L * t, 0))
-        k = dict(motion=HINGE, pivot=tuple(at(0)), axis=tuple(np.cross(out, (0, 1, 0))), ratio=1.)
-        fin = 'gold' if long else 'silver'
-        shape = (lambda t: w * (.42 + .35 * t)) if long else (lambda t: w * (.5 + .2 * t))
-        blade([at(t, .004) for t in (0, .2, .40)], shape, .006, fin, normal=tuple(out), **k)
-        c = at(.52, .004)
-        M = frame(c, out + (0, .19, 0))
-        k2 = dict(k)
-        inv = np.linalg.inv(M)
-        k2['pivot'] = tuple((inv @ np.array((*at(0), 1)))[:3])
-        k2['axis'] = tuple(inv[:3, :3] @ np.cross(out, (0, 1, 0)))
-        band(circle(w * .98, 16), circle(w * .56, 16), -.0045, .0045, .0016, fin, M, **k2)
-        if long:
-            ball((0, 0, 0), w * .50, 'stone', M @ frame((0, 0, -.002), (0, 1, 0), (0, 0, 1)), 12, (1, .5, 1), half=True,
-                 **{**k, 'pivot': tuple((np.linalg.inv(M @ frame((0, 0, -.002), (0, 1, 0), (0, 0, 1))) @ np.array((*at(0), 1)))[:3]),
-                    'axis': tuple(np.linalg.inv(M @ frame((0, 0, -.002), (0, 1, 0), (0, 0, 1)))[:3, :3] @ np.cross(out, (0, 1, 0)))})
-        blade([at(t, .004) for t in (.635, .72, 1.)], lambda t: w * (1.12 * (1 - t) ** .9) + .0006, .006, fin, normal=tuple(out), **k)
-        ball(at(0, .003), .0085, 'gold', seg=8)
-    M = frame((0, .852, .327), (0, 0, 1))
-    cog((0, 0), .040, 16, -.002, .011, 'gold', M, -.6, 5)
+    for y, rx, rz, f in rows:
+        for j in range(seg):
+            a = tau * j / seg
+            V.append((X + rx * sin(a), y, f + rz * cos(a)))
+            uv.append((a, y))
+    emit(V, grid(len(rows), seg, True), finish, M, uv=uv, **k)
 
 
 def leg(s, name):
     state['socket'] = name
     X = s * .1292
-    r_leg = lambda y: .110 * min(1, y / .53) ** .62
-    T = np.eye(4)
-    T[0, 3] = X
-    lathe([(r_leg(.28) + .012, .28), (r_leg(.40) + .008, .40), (r_leg(.52) + .004, .515), (.094, .53)], 'navy', T, seg=28)
-    for y, fin, h in ((.475, 'gold', .008), (.445, 'gold', .005), (.350, 'steel', .006)):
-        r = r_leg(y) + .009
-        lathe([(r, y - h), (r + .008, y - h * .5), (r + .008, y + h * .5), (r, y + h)], fin, T, seg=32)
-    # Knee cop with a small dial.
-    K = frame((X, .405, r_leg(.405) + .013), (0, .05, 1))
-    band(circle(.040, 26), circle(.026, 26), -.018, .008, .003, 'gold', K)
-    ball((0, 0, 0), .027, 'stone', K @ frame((0, 0, -.004), (0, 1, 0), (0, 0, 1)), 14, (1, .5, 1), half=True)
-    # Boot: rings of (height, half width, half length, set forward).
-    def rings(rows, finish, seg=30, **k):
-        V, uv = [], []
-        for y, rx, rz, f in rows:
-            for j in range(seg):
-                a = tau * j / seg
-                e = 1 + .10 * (abs(sin(2 * a)) ** 2) * (rz > rx * 1.2)
-                V.append((X + rx * e * sin(a), y, f + rz * e * cos(a)))
-                uv.append((a, y))
-        fs = grid(len(rows), seg, True)
-        emit(V, fs, finish, uv=uv, **k)
-    rings([(.0, .080, .140, .034), (.004, .086, .147, .034), (.024, .086, .147, .034), (.028, .080, .140, .034)], 'sole')
-    emit([(X + .08 * sin(a), 0, .034 + .14 * cos(a)) for a in np.linspace(0, tau, 24)[:-1]], [tuple(range(23))], 'sole', hint=(X, .05, .034))
-    rings([(.028, .083, .143, .034), (.033, .087, .1475, .034), (.040, .083, .143, .034)], 'gold')
-    rings([(.034, .081, .138, .034), (.075, .080, .132, .030), (.108, .076, .112, .017), (.150, .073, .084, .002), (.225, .078, .083, 0), (.292, .087, .090, 0)], 'leather')
-    # Toe cap, instep strap and the turned cuff.
-    V, uv, seg = [], [], 18
-    rows_ = [(.036, .0835, .1415), (.060, .0835, .1405), (.083, .080, .1325), (.100, .070, .1155), (.108, .052, .098)]
-    for y, rx, rz in rows_:
-        for j in range(seg + 1):
-            a = -1.02 + 2.04 * j / seg
-            e = 1 + .10 * abs(sin(2 * a)) ** 2
-            V.append((X + rx * e * sin(a), y, .034 + rz * e * cos(a) + .002))
+    loft([(0, .082, .138, .032), (.005, .092, .154, .034), (.024, .092, .154, .034), (.030, .084, .146, .033)], 'gold', X)
+    loft([(.028, .086, .146, .033), (.060, .088, .142, .030), (.092, .084, .122, .020), (.122, .077, .096, .007), (.160, .075, .083, .001), (.250, .083, .086, 0), (.315, .094, .096, 0)], 'leather', X, crease=70)
+    # A toe cap, a strap, and a turned-down top cut to a point in front.
+    loft([(.030, .0885, .1500, .0335), (.052, .0900, .1475, .0325), (.060, .086, .140, .031)], 'silver', X, crease=40)
+    loft([(.118, .078, .104, .009), (.126, .087, .108, .008), (.144, .087, .101, .005), (.152, .077, .090, .003)], 'gold', X, crease=30)
+    n = sg(26)
+    V, uv = [], []
+    drop = lambda a: .050 + .046 * max(0, cos(a)) ** 5 + .020 * max(0, -cos(a)) ** 3
+    for lv in range(4):
+        for j in range(n):
+            a = tau * j / n
+            y = (.334, .330, .330 - drop(a) * .5, .330 - drop(a))[lv]
+            r = (.090, .106, .108, .106)[lv]
+            V.append((X + r * sin(a), y, r * cos(a)))
             uv.append((a, y))
-    emit(V, grid(len(rows_), seg + 1), 'engraved', uv=uv)
-    lathe([(.079, .170), (.086, .174), (.086, .194), (.079, .198)], 'gold', T, seg=30)
-    lathe([(.086, .262), (.099, .270), (.106, .318), (.102, .324), (.092, .318), (.090, .290)], 'engraved', T, seg=36,
-          warp=lambda x, y, z, a, h: (x, y + (.020 * abs(cos(2 * a)) ** 3 if h in (2, 3, 4) else 0), z))
-    # A small wheel at the outer ankle, driven by the walk.
-    A = frame((X + s * .0835, .183, 0), (s, 0, 0))
-    cog((0, 0), .033, 14, .002, .009, 'gold', A, 1.4 * s, 4)
+    emit(V, [f[::-1] for f in grid(4, n, True)], 'cloth', uv=uv, extra=[1.] * len(V), hint=(X, .28, 0), crease=70)
+    P = [(X + .108 * sin(a), .330 - drop(a), .108 * cos(a)) for a in np.linspace(0, tau, 27)]
+    tube(P, .0085, 'gold', seg=6, cap=False)
+    gem(frame((X, .292, .108), (0, .05, 1)), .017, .022, .014, rim=.009)
+    # Breeches.
+    loft([(.418, .092, .092, 0), (.425, .112, .112, 0), (.500, .126, .126, 0), (.585, .118, .118, 0)], 'navy', X, crease=70)
+    loft([(.410, .092, .092, 0), (.414, .110, .110, 0), (.434, .112, .112, 0), (.440, .100, .100, 0)], 'gold', X, crease=30)
 
 
 def arm(s, name):
     state['socket'] = name
     top, tip = np.array((s * .262, 1.131, 0)), np.array((s * .395, .617, 0))
     d = unit(tip - top)
-    # y of this frame runs down the arm, z stays forward.
     M = np.eye(4)
-    M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = np.cross(d, (0, 0, 1)), d, (0, 0, 1), top
-    out = np.array((s, .28, 0))
-    O = frame(top + (s * -.005, 0, 0), out, (0, 0, 1))
-    # Pauldron: two lames and a cap, open towards the neck.
-    def lame(r0, r1, h0, h1, fin, zs, lift):
-        V, uv, seg, n = [], [], 26, 6
-        for i in range(n):
-            t = i / (n - 1)
-            r = r0 + (r1 - r0) * sin(t * pi / 2)
-            h = h0 + (h1 - h0) * (1 - cos(t * pi / 2))
-            for j in range(seg + 1):
-                a = -2.0 + 4.0 * j / seg     # round the shoulder, open at the neck
-                V.append((r * cos(a) * 1.0, r * sin(a) * zs, h))
-                uv.append((a, h))
-        # frame: x' = down the shoulder's outside, y' = forward, z' = out
-        B = np.eye(4)
-        dn = unit(np.cross((0, 0, 1), out) * (-s))
-        dn = dn if dn[1] < 0 else -dn
-        B[:3, 0], B[:3, 1], B[:3, 2], B[:3, 3] = dn, (0, 0, 1), unit(out), top + unit(out) * lift
-        emit(V, grid(n, seg + 1), fin, B, uv=uv, hint=(0, 0, -.12))
-        rim = [V[(n - 1) * (seg + 1) + j] for j in range(seg + 1)]
-        tube(rim, .0052, 'gold', B, 6, up=(0, 0, 1))
-        return B
-    lame(.012, .100, .066, .012, 'enamel', .98, .002)
-    B = lame(.010, .074, .068, .040, 'engraved', .98, .014)
-    G = B.copy()
-    G[:3, 3] = B[:3, 3] + B[:3, 2] * .070
-    if np.linalg.det(G[:3, :3]) < 0:
-        G[:3, 1] *= -1
-    cog((0, 0), .033, 14, .000, .008, 'gold', G, .9 * s, 5)
-    ball((0, 0, 0), .0145, 'stone', G @ frame((0, 0, .008), (0, 1, 0), (0, 0, 1)), 12, (1, .6, 1), half=True)
-    # Gauntlet: a flared cuff and a bracelet.
-    def cuff(rows, fin, seg=26, **k):
-        V, uv = [], []
-        for r, y in rows:
-            for j in range(seg):
-                a = tau * j / seg
-                V.append((r * sin(a), y, r * cos(a)))
-                uv.append((a, y))
-        fs = grid(len(rows), seg, True)
-        A = np.array(V) @ M[:3, :3].T
-        f = fs[0]
-        nrm = np.cross(A[f[1]] - A[f[0]], A[f[2]] - A[f[0]])
-        c = M[:3, :3] @ np.array((0, rows[0][1], 0))
-        want = (rows[1][1] - rows[0][1])
-        if (nrm @ (A[f[0]] - c) < 0) != (want < 0) and abs(want) > 1e-6:
-            fs = [x[::-1] for x in fs]
-        emit(V, fs, fin, M, uv=uv, **k)
-    cuff([(.060, .275), (.064, .280), (.050, .375), (.040, .432), (.034, .436)], 'leather')
-    cuff([(.056, .268), (.066, .271), (.070, .279), (.066, .287), (.061, .289)], 'gold')
-    cuff([(.041, .420), (.0455, .424), (.0445, .436), (.036, .441)], 'gold')
-    cuff([(.0555, .325), (.0600, .329), (.0585, .345), (.0530, .349)], 'engraved')
-    N = frame(top + d * .336 + (s * .060, .012, 0), (s, .29, 0))
-    ball((0, 0, 0), .0125, 'stone', N @ frame((0, 0, -.003), (0, 1, 0), (0, 0, 1)), 10, (1, .6, 1), half=True)
-    band(circle(.0175, 18), circle(.0115, 18), -.006, .004, .0015, 'gold', N)
+    M[:3, 1] = -d
+    M[:3, 2] = (0, 0, 1)
+    M[:3, 0] = np.cross(M[:3, 1], M[:3, 2])
+    M[:3, 3] = top
+    # A sleeve gathered above the elbow, and a flared cuff.
+    lathe([(.050, -.285), (.066, -.280), (.080, -.245), (.088, -.180), (.088, -.100), (.082, -.020), (.060, .045)], 'navy', M, seg=20, crease=70)
+    lathe([(.050, -.300), (.066, -.300), (.070, -.292), (.070, -.274), (.062, -.268)], 'gold', M, seg=20, crease=30)
+    lathe([(.030, -.448), (.064, -.448), (.069, -.440), (.066, -.428), (.055, -.385), (.051, -.350), (.058, -.342), (.058, -.330), (.040, -.324)], 'gold', M, seg=22, crease=30)
+    o = np.array((s, 0, 0)) * .8 + np.array((0, 0, .6))
+    gem(M @ frame(np.array((0, -.405, 0)) + o * .058, o), .018, .018, .013, rim=.008)
 
 
 def stand():
@@ -798,7 +679,7 @@ def stand():
     P = frame((0, .56, .490), (0, .62, 1))
     n = [(.150 * sg_(cos(a)) , .062 * sg_(sin(a))) for a in np.linspace(0, tau, 41)[:-1]]
     band(n, [(x * .90, y * .80) for x, y in n], -.006, .008, .002, 'gold', P)
-    emit([(x * .91, y * .82, .003) for x, y in n] + [(0, 0, .003)], [(i, (i + 1) % 40, 40) for i in range(40)], 'engraved', P, hint=(0, 0, -1), uv=[(x * 6, y) for x, y in n] + [(0, 0)])
+    emit([(x * .91, y * .82, .003) for x, y in n] + [(0, 0, .003)], [(i, (i + 1) % 40, 40) for i in range(40)], 'brass', P, hint=(0, 0, -1))
 
 
 def sg_(v):
@@ -819,7 +700,7 @@ def occlusion(rig):
         T += [tuple(int(i) + len(V) for i in t) for t in np.array(m['tri']).reshape(-1, 3)]
         V += p.tolist()
     for q in parts:
-        if q['blend'] or q['motion'] in (PLANET, ORBIT, HOUR, MINUTE, SECOND):
+        if q['blend'] or q['motion'] == CLOAK:
             continue
         T += [tuple(int(i) + len(V) for i in t) for t in q['idx'].reshape(-1, 3)]
         V += q['rows'][:, :3].tolist()
@@ -878,7 +759,7 @@ def write(rig):
             U0.append(np.tile((p['metal'], p['smooth'], p['kind'], p['glow']), (len(r), 1)))
             U1.append(np.column_stack((r[:, 6:9] @ R.T + inv[:3, 3], np.full(len(r), p['motion']))))
             U2.append(np.column_stack((r[:, 9:12] @ R.T, r[:, 12])))
-            U3.append(np.column_stack((r[:, 13:16], np.zeros(len(r)))))
+            U3.append(r[:, 13:17])
             I.append(p['idx'] + n)
             n += len(r)
         P, N, C, U0, U1, U2, U3, I = map(np.concatenate, (P, N, C, U0, U1, U2, U3, I))
@@ -895,11 +776,11 @@ def write(rig):
     OUT.parent.mkdir(parents=True, exist_ok=True)
     c = zlib.compressobj(9, zlib.DEFLATED, -15)
     OUT.write_bytes(c.compress(bytes(blob)) + c.flush())
+    print('moon rests at', [round(float(v), 4) for v in shell(0, (TOP - .715) / (TOP - hem_at(0)))], 't', round((TOP - .715) / (TOP - hem_at(0)), 4), 'crown top', round(max(float(p['rows'][:, 1].max()) for p in parts if p['socket'] == 'Head Top'), 3))
     print('total', total, 'triangles', OUT.stat().st_size, 'bytes')
 
-
 def everything():
-    head(); movement(); body(); dial(); waist()
+    head(); jaw(); torso(); cloak()
     leg(-1, 'Leg Left'); leg(1, 'Leg Right')
     arm(-1, 'Arm Left'); arm(1, 'Arm Right')
 
@@ -913,7 +794,7 @@ if __name__ == '__main__':
     stand()
     occlusion(dict(meshes=[]))
     close += parts
-    parts, Q = [], .32
+    parts, Q = [], .45
     everything()
     for q in parts:
         q['fine'] = 2         # the whole suit for the distance

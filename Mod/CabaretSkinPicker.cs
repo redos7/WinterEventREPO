@@ -21,8 +21,8 @@ namespace StarlightCabaret
         int Rows(int tab) => (Pages[tab].Length + Columns(tab) - 1) / Columns(tab);
         // A third row leaves no room for the description, which moves above the live preview.
         bool Compact(int tab) => Rows(tab) > 2;
-        static int Sheet => ChristmasWardrobe.Options.Count;
-        static (string Name, string Role, string Model) Option(int preset) => preset == Finery.Preset ? (Finery.Name, Finery.Role, "") : ChristmasWardrobe.Options[preset - 1];
+        const int Sheet = ChristmasWardrobe.Pictured;
+        static (string Name, string Role, string Model) Option(int preset) => FineryKin.Any(preset) ? (FineryKin.Name(preset), FineryKin.Role(preset), "") : ChristmasWardrobe.Options[preset - 1];
         const float GridHeight = 226f, Gap = 6f, GridTop = 110f;
         static readonly AccessTools.FieldRef<MenuManager, RectTransform> Focused =
             AccessTools.FieldRefAccess<MenuManager, RectTransform>("currentMenuIDTransform");
@@ -42,6 +42,7 @@ namespace StarlightCabaret
         MenuPage menuPage;
         readonly MenuButton[] cards = new MenuButton[ChristmasWardrobe.Options.Count];
         readonly TextMeshProUGUI[] equipped = new TextMeshProUGUI[ChristmasWardrobe.Options.Count];
+        readonly Image[] plates = new Image[ChristmasWardrobe.Options.Count];
         readonly Image[] frames = new Image[ChristmasWardrobe.Options.Count];
         int category, previewPreset, hoveredPreset;
         float hoverSince;
@@ -85,8 +86,9 @@ namespace StarlightCabaret
         void Build(MenuPagePopUp popup)
         {
             this.popup = popup;
-            fine = Finery.Mine && Finery.Ready;
-            Pages = Always.Select((page, tab) => tab == 0 && fine ? page.Append(Finery.Preset - 1).ToArray() : page).ToArray();
+            var own = Enumerable.Range(1, ChristmasWardrobe.Options.Count).Where(p => FineryKin.Any(p) && ChristmasWardrobe.Allowed(p) && FineryKin.Drawable(p)).Select(p => p - 1).ToArray();
+            fine = own.Length > 0;
+            Pages = Always.Select((page, tab) => tab == 0 && fine ? page.Concat(own).ToArray() : page).ToArray();
             var page = menuPage = popup.GetComponent<MenuPage>();
             popup.bodyTextMesh.raycastTarget = false;
             // Stretch the native sliced dialog behind the grid. Keep its sprite, tint and scaling.
@@ -107,7 +109,7 @@ namespace StarlightCabaret
                 portraits.wrapMode = TextureWrapMode.Clamp;
             }
 
-            for (int i = 0; i < cards.Length; i++) if (ChristmasWardrobe.Exists(i + 1) || fine) BuildCard(popup.okButton, i);
+            for (int i = 0; i < cards.Length; i++) if (ChristmasWardrobe.Exists(i + 1) || own.Contains(i)) BuildCard(popup.okButton, i);
             float tabWidth = (GridWidth + Gap) / tabs.Length - Gap;
             for (int i=0;i<tabs.Length;i++) {
                 int tab=i; var button=tabs[i]=Instantiate(popup.okButton,transform,false); button.resizeButton=false;
@@ -146,7 +148,7 @@ namespace StarlightCabaret
             card.holdLogic = false;
             Place((RectTransform)card.transform, rowLeft + column * (cardWidth + Gap), GridTop - cardHeight - row * (cardHeight + Gap), cardWidth, cardHeight);
             var option = Option(preset);
-            CabaretPauseMenu.SetAction(card, preset == Finery.Preset ? Finery.Card : option.Name, () => { ShowPreview(preset); wardrobe.Select(preset); Refresh(); });
+            CabaretPauseMenu.SetAction(card, FineryKin.Any(preset) ? FineryKin.Card(preset) : option.Name, () => { ShowPreview(preset); wardrobe.Select(preset); Refresh(); });
 
             // A thin frame behind the picture: gold on the costume that is on.
             var frame = frames[index] = new GameObject("Frame", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
@@ -186,23 +188,28 @@ namespace StarlightCabaret
                 role.text = option.Role;
             }
 
+            // A plate of its own behind the word: a text mark is drawn over its letters and hid the costume with them.
+            var plate = plates[index] = new GameObject("Equipped plate", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            plate.transform.SetParent(card.transform, false); plate.raycastTarget = false; plate.color = new Color(0, 0, 0, .78f);
+            Inside(plate.rectTransform, (cardWidth - size) / 2, cardHeight - size - 4, size, 11);
             var status = equipped[index] = Instantiate(popup.bodyTextMesh, card.transform, false);
             status.name = "Equipped";
-            Inside(status.rectTransform, (cardWidth - size) / 2, cardHeight - size - 4, size, 15);
+            Inside(status.rectTransform, (cardWidth - size) / 2, cardHeight - size - 4, size, 11);
             status.margin = Vector4.zero;
-            status.fontSize = 11;
-            status.enableAutoSizing = false;
+            status.enableAutoSizing = true; status.fontSizeMin = 5; status.fontSizeMax = 10;
+            status.textWrappingMode = TextWrappingModes.NoWrap;
             status.alignment = TextAlignmentOptions.Center;
             status.color = new Color(1f, .86f, .4f, 1);
             status.raycastTarget = false;
-            status.text = L.T("<mark=#000000C0> НАДЕТ </mark>");
+            status.text = Plain(L.T("<mark=#000000C0> НАДЕТ </mark>"));
         }
 
+        static string Plain(string marked) => marked.Replace("<mark=#000000C0>", "").Replace("</mark>", "").Trim();
         Texture Picture(int preset, out Rect part)
         {
-            bool own = preset == Finery.Preset;
+            bool own = FineryKin.Any(preset);
             part = own ? new Rect(0, 0, 1, 1) : new Rect((float)(preset - 1) / Sheet, 0, 1f / Sheet, 1);
-            return own ? Finery.Portrait : portraits;
+            return own ? FineryKin.Portrait(preset) : portraits;
         }
 
         void BuildPreview(MenuButton template)
@@ -309,9 +316,9 @@ namespace StarlightCabaret
                 cards[i].gameObject.SetActive(visible);
                 bool allowed=ChristmasWardrobe.Allowed(i+1);
                 bool selected = i + 1 == wardrobe.Worn && allowed;
-                equipped[i].text=allowed ? L.T("<mark=#000000C0> НАДЕТ </mark>") : L.T("<mark=#000000C0> НУЖНА РОЛЬ </mark>");
+                equipped[i].text=Plain(allowed ? L.T("<mark=#000000C0> НАДЕТ </mark>") : L.T("<mark=#000000C0> НУЖНА РОЛЬ </mark>"));
                 cards[i].colorNormal = selected ? popup.okButton.colorHover : allowed ? popup.okButton.colorNormal : new Color(.25f,.27f,.30f,1);
-                equipped[i].enabled = selected || !allowed;
+                equipped[i].enabled = plates[i].enabled = selected || !allowed;
                 frames[i].color = selected ? new Color(1f, .8f, .32f, 1) : new Color(1, 1, 1, .12f);
             }
             for(int i=0;i<tabs.Length;i++)tabs[i].colorNormal=i==category?popup.okButton.colorHover:popup.okButton.colorNormal;

@@ -124,7 +124,7 @@ namespace StarlightCabaret
             // ---- by hand
             static readonly Vector3 GearAt = new(15.8f, -26.03f, 55.05f), NoteAt = new(15.86f, -26.035f, 55.85f);
             static bool Mine => (bool?)NativeCabaretClient.PlayerRow(CabaretNetwork.Actor)?["brass_gear"] == true;
-            Note note, plate;
+            Note note, plate, passed;
             FineryStand fine;
             void Fine(bool visible, Vector3 eye)
             {
@@ -137,6 +137,7 @@ namespace StarlightCabaret
             {
                 if (!inside || !eye || built < 4) return null;
                 if (fine != null && fine.Reads(eye)) return plate ??= new Note { Text = Finery.Plate };
+                if (fine != null && fine.Waits(eye)) return passed ??= new Note { Text = FineryKin.Text(0, "other") };
                 var to = room.doorFrame.TransformPoint(lip + NoteAt) - eye.position;
                 if (to.sqrMagnitude > 2 * 2 || Vector3.Angle(eye.forward, to) > 11) return null;
                 return note ??= new Note { Text = L.T("Тому, кто пришёл против стрелок.\n\nДвенадцать часов я собрал для всех: для гостей, для поездов, для снега. Тринадцатый оставил себе. В нём ничего не происходит, и поэтому в нём всё успеваешь.\n\nСова почти готова. Дорогу она уже знает. Не знает только, кому нести письмо.\n\nВозьми шестерёнку, она здесь лишняя. А когда часы пойдут, не пугайся: это значит, что я уже") };

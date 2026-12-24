@@ -41,9 +41,12 @@ namespace StarlightCabaret
             ("", "", ""), // Finery.Preset holds this ID. Exists() keeps it out of every list.
             ("Penny", L.T("Почтальон Санты"), "Penny"), ("Runa", L.T("Лисица сияния"), "Runa"),
             ("Clementine", L.T("Новогодний мандарин"), "Clementine"), ("Bijou", L.T("Ёлочный шар"), "Bijou"),
-            ("Dasha", L.T("Матрёшка"), "Dasha")
+            ("Dasha", L.T("Матрёшка"), "Dasha"),
+            ("", "", ""), ("", "", ""), ("", "", "") // FineryKin holds these.
         });
-        internal static bool Exists(int preset) => preset >= 1 && preset <= Options.Count && preset != Finery.Preset;
+        /// Pictures in the sheet of portraits; the single ones have their own.
+        internal const int Pictured = 49;
+        internal static bool Exists(int preset) => preset >= 1 && preset <= Options.Count && !FineryKin.Any(preset);
         static readonly AccessTools.FieldRef<GameplayManager, bool> CosmeticsVisible =
             AccessTools.FieldRefAccess<GameplayManager, bool>("cosmetics");
         static readonly AccessTools.FieldRef<PlayerCosmetics, bool> AwaitingSetup =
@@ -79,19 +82,20 @@ namespace StarlightCabaret
             11 or 12 or 13 or 20 or 21 or 26 => 2,
             14 or 15 or 16 or 22 or 23 or 27 => 3,
             17 or 18 or 19 or 24 or 25 or 28 => 4,
-            Finery.Preset => 0,
+            Finery.Preset or >= FineryKin.First and < FineryKin.First + FineryKin.Count => 0,
             _ => throw new ArgumentOutOfRangeException(nameof(preset))
         };
         internal static string RequiredRole(int preset) => Category(preset) switch
         {
             2 => "dj", 3 => "operator", 4 => "host", _ => null
         };
-        internal static bool Allowed(int preset) => preset == Finery.Preset ? Finery.Mine : RequiredRole(preset) == null || NativeCabaretClient.Active && RequiredRole(preset) == (string)StageRoles.Mine?["role"]?["kind"];
+        internal static bool Allowed(int preset) => preset == Finery.Preset ? Finery.Mine : FineryKin.Is(preset) ? FineryKin.Mine(preset) : RequiredRole(preset) == null || NativeCabaretClient.Active && RequiredRole(preset) == (string)StageRoles.Mine?["role"]?["kind"];
         int Chosen => Allowed(Selected) ? Selected : 1;
-        static bool Fine => Finery.On && Finery.Ready;
-        int Effective => Fine ? Finery.Preset : Chosen;
+        /// Which of the single ones is on, or 0.
+        static int Fine => Finery.On && Finery.Ready ? Finery.Preset : FineryKin.Worn;
+        int Effective => Fine is > 0 and var fine ? fine : Chosen;
         /// What is on, for the picker.
-        internal int Worn => Fine ? Finery.Preset : Selected;
+        internal int Worn => Fine is > 0 and var fine ? fine : Selected;
 
         [HarmonyPatch(typeof(PlayerAvatarMenu), "OnEnable"), HarmonyPostfix]
         static void TrackPreview(PlayerAvatarMenu __instance)
@@ -102,9 +106,9 @@ namespace StarlightCabaret
 
         internal void Select(int index)
         {
-            if (index == Finery.Preset) { if (Finery.Mine && !Finery.On) Finery.Wear(true); return; }
+            if (FineryKin.Any(index)) { if (Allowed(index) && Fine != index) FineryKin.Wear(index, true); return; }
             if (!Exists(index) || !Allowed(index)) return;
-            if (Finery.On) Finery.Wear(false);
+            if (Fine > 0) FineryKin.Wear(Fine, false);
             if (index == Selected) return;
             choice.Value = index;
             nextCheck = nextPublish = 0f;
@@ -131,12 +135,12 @@ namespace StarlightCabaret
             float now = Time.unscaledTime;
             if (now < nextCheck) return;
             nextCheck = now + .20f;
-            Finery.Tick();
+            Finery.Tick(); FineryKin.Tick();
 
             bool online = PhotonNetwork.InRoom && !PhotonNetwork.OfflineMode;
             if (NativeCabaretClient.Active && now >= nextPublish)
             {
-                if (!Finery.On) NativeCabaretClient.Costume(Chosen);
+                if (Fine == 0) NativeCabaretClient.Costume(Chosen);
                 nextPublish = now + 1f;
             }
             if (online && now >= nextPublish)
@@ -183,7 +187,7 @@ namespace StarlightCabaret
         internal GameObject[] AttachPreview(int preset, Transform rig) => models.Attach(preset, rig);
         internal GameObject[] AttachGuest(int preset, Transform rig)
         {
-            if(!Exists(preset)&&preset!=Finery.Preset||(!NativeCabaretClient.Active&&(!GameplayManager.instance||!CosmeticsVisible(GameplayManager.instance))))return Array.Empty<GameObject>();
+            if(!Exists(preset)&&!FineryKin.Any(preset)||(!NativeCabaretClient.Active&&(!GameplayManager.instance||!CosmeticsVisible(GameplayManager.instance))))return Array.Empty<GameObject>();
             try{return models.Attach(preset,rig);}
             catch(Exception ex){if(reported.Add(preset))log.LogError($"Could not equip remote {preset}: {ex}");return Array.Empty<GameObject>();}
         }
@@ -236,7 +240,7 @@ namespace StarlightCabaret
         public void Dispose()
         {
             foreach (var target in new List<PlayerCosmetics>(outfits.Keys)) RemoveOutfit(target, true);
-            models.Dispose();previews.Clear();Finery.Dispose();
+            models.Dispose();previews.Clear();Finery.Dispose();FineryKin.Dispose();
         }
     }
 }

@@ -11,7 +11,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.64")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.65")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -435,13 +435,13 @@ namespace StarlightCabaret
                 hint="";
                 line.Tick(PlayMusicNote);
                 estate.Tick(Places.GlobeAt,Festival);
-                Places.UseTown(pressed,use.Value,out hint);
+                if(!Places.UseKin(pressed,use.Value,out hint))Places.UseTown(pressed,use.Value,out hint);
                 return;
             }
             // On the high road nothing of the estate is within reach.
             if(Places.OnHigh)
             {
-                hint=Places.HighHint;
+                if(!Places.UseKin(pressed,use.Value,out hint))hint=Places.HighHint;
                 estate.Tick(pos+Vector3.up*200,Festival);
                 return;
             }
@@ -450,7 +450,7 @@ namespace StarlightCabaret
             {
                 hint="";
                 estate.Tick(Places.WaterAt+Vector3.up,Festival);
-                Places.UseWater(pressed,use.Value,out hint);
+                if(!Places.UseKin(pressed,use.Value,out hint))Places.UseWater(pressed,use.Value,out hint);
                 return;
             }
             if(!Places.InArchiveBounds(pos) &&

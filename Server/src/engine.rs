@@ -208,7 +208,7 @@ impl Engine {
         self.screen = Some(crate::world::ScreenLink::start(dir)?);
         Ok(())
     }
-    /// (2.35) A word from this machine only: `red-native-world finery <state-dir> status|release` leaves it in the private
+    /// (2.35) A word from this machine only: `red-native-world finery <state-dir> status|release[1-3]` leaves it in the private
     /// state directory and waits for the answer beside it.
     pub fn attach_desk(&mut self, dir: std::path::PathBuf) {
         self.desk = Some(dir);
@@ -220,8 +220,8 @@ impl Engine {
         let _ = std::fs::remove_file(&ask);
         let mut said = serde_json::Map::new();
         for (name, room) in &mut self.rooms {
-            if what.trim() == "release" {
-                self.dirty |= room.finery_release();
+            if let Some(kind) = what.trim().strip_prefix("release") {
+                self.dirty |= room.finery_release(kind.parse().unwrap_or(if kind.is_empty() { 0 } else { usize::MAX }));
             }
             said.insert(name.clone(), room.finery_status());
         }
