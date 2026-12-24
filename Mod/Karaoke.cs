@@ -168,11 +168,11 @@ namespace StarlightCabaret
     internal sealed class KaraokeView:MonoBehaviour
     {
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> CurrentPage=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
-        Canvas canvas;RectTransform hud,lane,listen,vote,result;TextMeshProUGUI hudTitle,hudScore,hudRating,lyric,lyricNext,listenText,voteText,voteWho,voteTime,resultText,calledText;
+        Canvas canvas;RectTransform hud,lane,listen,vote,result,call,sings;CanvasGroup lineGroup;TextMeshProUGUI lineText;TextMeshProUGUI hudTitle,hudScore,hudRating,lyric,lyricNext,listenText,voteText,voteWho,voteTime,resultText,calledText;
         TextMeshProUGUI resultCaption,resultWho,resultSong,resultTotal,resultNotes,resultStars,resultPoints;Image resultPointsBack,voteBar,voteBarBack;Image[] voteCaps;TextMeshProUGUI[] voteDigits;
         readonly List<Image> bars=new List<Image>(),dots=new List<Image>();Image cursor,laneBack;Image[] voteStars;
         TMP_FontAsset font;
-        const float LaneW=720,LaneH=72;const int DotCount=90,BarCount=40,SparkCount=18;
+        const float LaneW=720,LaneH=72,HudH=212,LaneY=36;const int DotCount=90,BarCount=40,SparkCount=18;
         // (2.41) The show (KaraokeFx): the lane scrolls through a fixed «now» line (time-based), notes as pills, the voice a
         // glowing trail with its head at the now line (gold where it hits), sparkles on a golden note, the streak and the
         // line's rating popping, the score counting up, a count-in, an end flourish; the vote's stars coming in one by one
@@ -221,11 +221,16 @@ namespace StarlightCabaret
             string phase=Karaoke.Phase;bool singer=Karaoke.IAmSinger;var song=Karaoke.RunSong;var notes=Karaoke.Notes;double t=Karaoke.VideoTime;
             bool covered=QuestConsole.DeskOpen||MenuManager.instance&&CurrentPage(MenuManager.instance)!=null;
             // The singer's HUD while called or singing.
-            bool showHud=singer&&(phase=="called"||phase=="singing")&&!covered;DeskKit.Show(hud,showHud);
-            if(showHud)Hud(phase,song,notes,t);
+            bool showHud=singer&&(phase=="called"||phase=="singing")&&!covered;
+            // Only a song with notes has the plate (its words are in it); the call and the wait for the video are a small sign,
+            // a song without notes one line for a few seconds: its words are on the hall's screen, which nothing here may cover.
+            bool waits=phase=="singing"&&notes!=null&&double.IsNaN(t);
+            DeskKit.Show(hud,showHud&&phase=="singing"&&notes!=null&&!waits);DeskKit.Show(call,showHud&&(phase=="called"||waits));
+            SingerLine(showHud&&phase=="singing"&&notes==null,phase,song);
+            if(showHud&&(phase=="called"||notes!=null))Hud(phase,song,notes,t);
             // The listeners' hint while somebody sings.
             bool showListen=!singer&&phase=="singing"&&!covered;DeskKit.Show(listen,showListen);
-            if(showListen)DeskKit.Say(listenText,"<color=#ffd76a>"+(string)Karaoke.Run?["name"]+"</color>"+L.T(" поёт «")+Karaoke.Title(song)+(Pad.On?L.Close+" · "+Pad.Name(PadKey.Applause)+L.T(" — аплодисменты · ")+Pad.Word("buttonEast")+L.T(" — «браво!»"):L.T("» · B — аплодисменты · V — «браво!»")));
+            if(showListen){DeskKit.Say(listenText,"<color=#ffd76a>"+(string)Karaoke.Run?["name"]+"</color>"+L.T(" поёт «")+Karaoke.Title(song)+(Pad.On?L.Close+" · "+Pad.Name(PadKey.Applause)+L.T(" — аплодисменты · ")+Pad.Word("buttonEast")+L.T(" — «браво!»"):L.T("» · B — аплодисменты · V — «браво!»")));if(listenText.text!=listenWas){listenWas=listenText.text;OneLine(listen,listenText,19);}}
             bool showVote=phase=="voting"&&!covered;DeskKit.Show(vote,showVote);
             if(showVote)Vote(singer);
             bool showResult=phase=="result"&&!covered;DeskKit.Show(result,showResult);
@@ -261,13 +266,14 @@ namespace StarlightCabaret
             var go=new GameObject("Karaoke view",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));go.layer=5;go.transform.SetParent(transform,false);
             canvas=go.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=6;
             var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;
-            // The singer: at the top in the middle, clear of the purse (top right), the health (top left) and the slots.
-            // Top to bottom: the song and the score (small), the notes' lane, the CURRENT LINE (the biggest text here), the next line.
-            hud=Plate("Karaoke singer",new Vector2(.5f,1),new Vector2(0,-10),new Vector2(LaneW+40,320));hud.GetComponent<Image>().color=new Color(.06f,.045f,.08f,1);
-            hudTitle=Text("Title",hud,new Vector2(-130,128),new Vector2(LaneW-260,22),16,new Color(1f,.92f,.75f),TextAlignmentOptions.Left);
-            hudScore=Text("Score",hud,new Vector2(LaneW/2-100,126),new Vector2(220,28),26,new Color(1f,.84f,.42f),TextAlignmentOptions.Right);
-            hudRating=Text("Rating",hud,new Vector2(LaneW/2-100,103),new Vector2(220,18),15,new Color(.75f,.95f,.75f),TextAlignmentOptions.Right);
-            laneBack=Box("Lane",hud,new Vector2(0,54),new Vector2(LaneW,LaneH),new Color(.11f,.12f,.17f,1));lane=(RectTransform)laneBack.transform;
+            // The singer: at the top in the middle, clear of the purse (top right), the health (top left) and the slots; low and
+            // see-through, the hall's screen is behind it. Top to bottom: the song, the streak and the score in one row, the
+            // notes' lane, the CURRENT LINE (the biggest text here), the next line.
+            hud=Plate("Karaoke singer",new Vector2(.5f,1),new Vector2(0,-10),new Vector2(LaneW+24,HudH));hud.GetComponent<Image>().color=new Color(.06f,.045f,.08f,.62f);
+            hudTitle=Text("Title",hud,new Vector2(-140,88),new Vector2(LaneW-280,22),16,new Color(1f,.92f,.75f),TextAlignmentOptions.Left);
+            hudScore=Text("Score",hud,new Vector2(LaneW/2-60,88),new Vector2(120,28),26,new Color(1f,.84f,.42f),TextAlignmentOptions.Right);
+            hudRating=Text("Rating",hud,new Vector2(LaneW/2-190,88),new Vector2(120,18),15,new Color(.75f,.95f,.75f),TextAlignmentOptions.Right);
+            laneBack=Box("Lane",hud,new Vector2(0,LaneY),new Vector2(LaneW,LaneH),new Color(.11f,.12f,.17f,.72f));lane=(RectTransform)laneBack.transform;
             for(int i=1;i<4;i++)Box("Lane line",lane,new Vector2(0,-LaneH/2+i*LaneH/4),new Vector2(LaneW,1),new Color(1,1,1,.06f));
             for(int i=0;i<BarCount;i++){var b=Box("Note",lane,Vector2.zero,new Vector2(10,9),Color.white,new Vector2(0,.5f));b.gameObject.SetActive(false);bars.Add(b);}
             for(int i=0;i<DotCount;i++){var d=Box("Voice",lane,Vector2.zero,new Vector2(5,5),new Color(.55f,1f,.6f),new Vector2(0,.5f));d.gameObject.SetActive(false);dots.Add(d);}
@@ -280,21 +286,26 @@ namespace StarlightCabaret
             head=Box("Voice head",lane,Vector2.zero,new Vector2(18,18),new Color(1f,.85f,.38f),new Vector2(0,.5f));head.sprite=Dot;head.gameObject.SetActive(false);
             sweep=Box("Flourish sweep",lane,Vector2.zero,new Vector2(70,LaneH),new Color(1f,.9f,.6f,.5f),new Vector2(0,.5f));sweep.sprite=MakeSprite("Karaoke soft bar",32,4,(x,y)=>Mathf.Exp(-(x-16)*(x-16)/50f),Vector4.zero);sweep.gameObject.SetActive(false);
             // Auto-fit, never cut: a line taller than its box would otherwise draw nothing (an ellipsis box hides it whole).
-            lyric=Text("Lyric",hud,new Vector2(0,-38),new Vector2(LaneW,96),64,Color.white);Fit(lyric,34,64);
-            lyricNext=Text("Next lyric",hud,new Vector2(0,-118),new Vector2(LaneW,44),28,new Color(.74f,.78f,.86f));Fit(lyricNext,18,28);
-            calledText=Text("Called",hud,new Vector2(0,10),new Vector2(LaneW,90),22,new Color(1f,.92f,.75f));calledText.textWrappingMode=TextWrappingModes.Normal;
+            lyric=Text("Lyric",hud,new Vector2(0,-34),new Vector2(LaneW,62),46,Color.white);Fit(lyric,26,46);
+            lyricNext=Text("Next lyric",hud,new Vector2(0,-84),new Vector2(LaneW,30),22,new Color(.84f,.87f,.93f));Fit(lyricNext,15,22);
+            // The call to the stage and the wait for the video: a small sign, as wide as its words.
+            call=Plate("Karaoke call",new Vector2(.5f,1),new Vector2(0,-10),new Vector2(520,58));call.GetComponent<Image>().color=new Color(.06f,.045f,.08f,.82f);
+            calledText=Text("Called",call,new Vector2(0,-1),new Vector2(1000,50),18,new Color(1f,.92f,.75f));calledText.overflowMode=TextOverflowModes.Overflow;
+            // A song without notes: one line where the listeners have theirs, gone after a few seconds.
+            sings=Plate("Karaoke line",new Vector2(1,0),new Vector2(-18,150),new Vector2(640,34));lineGroup=sings.gameObject.AddComponent<CanvasGroup>();lineGroup.blocksRaycasts=false;
+            lineText=Text("Text",sings,new Vector2(0,-1),new Vector2(616,28),17,new Color(1f,.95f,.85f));
             // The score and the streak grow from their right edge.
             foreach(var r in new[]{(RectTransform)hudScore.transform,(RectTransform)hudRating.transform}){r.pivot=new Vector2(1,.5f);r.anchoredPosition+=new Vector2(r.sizeDelta.x/2,0);}
-            hudRating.overflowMode=TextOverflowModes.Overflow;hudRating.color=new Color(1f,.86f,.50f);hudRating.fontSize=19;
+            hudTitle.overflowMode=hudScore.overflowMode=hudRating.overflowMode=TextOverflowModes.Overflow;hudRating.color=new Color(1f,.86f,.50f);hudRating.fontSize=19;
             // The pops stand on soft dark backings (they read over the lane's notes).
-            popBack=Box("Rating back",hud,new Vector2(0,54),new Vector2(330,62),new Color(.03f,.02f,.05f,.78f));popBack.sprite=Pill;popBack.type=Image.Type.Sliced;popBack.pixelsPerUnitMultiplier=.35f;popBack.gameObject.SetActive(false);
-            countBack=Box("Count back",hud,new Vector2(0,54),new Vector2(150,150),new Color(.03f,.02f,.05f,.85f));countBack.sprite=Dot;countBack.gameObject.SetActive(false);
-            popText=Text("Line rating",hud,new Vector2(0,54),new Vector2(LaneW,64),46,new Color(1f,.84f,.42f));popText.fontStyle=FontStyles.Bold;popText.overflowMode=TextOverflowModes.Overflow;popText.outlineWidth=.12f;popText.outlineColor=new Color32(24,14,8,255);popText.gameObject.SetActive(false);
-            countText=Text("Count in",hud,new Vector2(0,56),new Vector2(320,120),110,new Color(1f,.90f,.60f));countText.fontStyle=FontStyles.Bold;countText.overflowMode=TextOverflowModes.Overflow;countText.outlineWidth=.12f;countText.outlineColor=new Color32(24,14,8,255);countText.gameObject.SetActive(false);
+            popBack=Box("Rating back",hud,new Vector2(0,LaneY),new Vector2(330,62),new Color(.03f,.02f,.05f,.78f));popBack.sprite=Pill;popBack.type=Image.Type.Sliced;popBack.pixelsPerUnitMultiplier=.35f;popBack.gameObject.SetActive(false);
+            countBack=Box("Count back",hud,new Vector2(0,LaneY),new Vector2(130,130),new Color(.03f,.02f,.05f,.85f));countBack.sprite=Dot;countBack.gameObject.SetActive(false);
+            popText=Text("Line rating",hud,new Vector2(0,LaneY),new Vector2(LaneW,64),46,new Color(1f,.84f,.42f));popText.fontStyle=FontStyles.Bold;popText.overflowMode=TextOverflowModes.Overflow;popText.outlineWidth=.12f;popText.outlineColor=new Color32(24,14,8,255);popText.gameObject.SetActive(false);
+            countText=Text("Count in",hud,new Vector2(0,LaneY+2),new Vector2(320,120),96,new Color(1f,.90f,.60f));countText.fontStyle=FontStyles.Bold;countText.overflowMode=TextOverflowModes.Overflow;countText.outlineWidth=.12f;countText.outlineColor=new Color32(24,14,8,255);countText.gameObject.SetActive(false);
             for(int i=0;i<SparkCount;i++){var s=Box("Sparkle",hud,Vector2.zero,new Vector2(12,12),new Color(1f,.9f,.55f));s.sprite=StarSprite;s.gameObject.SetActive(false);sparks.Add(s);}
             // The listeners: a line at the bottom right, over the slots' height.
             listen=Plate("Karaoke listen",new Vector2(1,0),new Vector2(-18,150),new Vector2(640,42));
-            listenText=Text("Text",listen,new Vector2(0,-1),new Vector2(620,34),19,new Color(1f,.95f,.85f));listenText.enableAutoSizing=true;listenText.fontSizeMin=12;listenText.fontSizeMax=19;
+            listenText=Text("Text",listen,new Vector2(0,-1),new Vector2(620,34),19,new Color(1f,.95f,.85f));
             // (2.30.3) The vote: a card sized to its words (RU and EN), who sings what, five big stars with their key cap
             // under each, the chosen ones lit, and a short countdown bar. The result: a card of its own (below).
             vote=Plate("Karaoke vote",new Vector2(.5f,.5f),new Vector2(0,VoteY),new Vector2(600,VoteH));
@@ -348,7 +359,7 @@ namespace StarlightCabaret
             bestShine=Box("Shine",best,Vector2.zero,new Vector2(90,90),new Color(1f,.92f,.65f,.22f));bestShine.sprite=Dot;
             bestText=Text("Text",best,new Vector2(0,10),new Vector2(1000,34),28,new Color(1f,.86f,.42f));bestText.fontStyle=FontStyles.Bold;bestText.overflowMode=TextOverflowModes.Overflow;
             bestSays=Text("Says",best,new Vector2(0,-17),new Vector2(1000,20),16,new Color(.92f,.93f,.97f));bestSays.overflowMode=TextOverflowModes.Overflow;
-            foreach(var r in new[]{hud,listen,vote,result,best})r.gameObject.SetActive(false);
+            foreach(var r in new[]{hud,call,sings,listen,vote,result,best})r.gameObject.SetActive(false);
         }
         static Texture2D star;
         internal static Texture2D StarTexture()
@@ -371,13 +382,34 @@ namespace StarlightCabaret
         int lastLine=-2,heardSeen;readonly Queue<(double beat,double tone,bool hit,bool gold)> trail=new Queue<(double,double,bool,bool)>();
         double shownScore;int lastScore,hudRun=-1,seenCombo,seenRating,lastCount=-1,shownCombo;float scorePopAt=-10,comboAt=-10,ratingAt=-10,countAt=-10,endAt=-10,sparkNext,laneMid=float.NaN;string ratingWord="";Color ratingColour;
         void HideFx(){DeskKit.Show(popText,false);DeskKit.Show(countText,false);DeskKit.Show(popBack,false);DeskKit.Show(countBack,false);DeskKit.Show(head,false);DeskKit.Show(sweep,false);foreach(var (k,_,_,_) in sparkOn)DeskKit.Show(sparks[k],false);sparkOn.Clear();}
+        // The line of a song without notes: shown for LineFor seconds of being seen (an open desk does not use them up), once a song.
+        const float LineFor=6,LineFade=.6f;int lineRun=-1;float lineSeen;string lineWas,listenWas;
+        static string ShortTitle(JObject song){string t=Karaoke.Title(song);return t.Length>42?t.Substring(0,41).TrimEnd()+"…":t;}
+        void SingerLine(bool show,string phase,JObject song)
+        {
+            if(Karaoke.RunN!=lineRun||phase=="called"){lineRun=Karaoke.RunN;lineSeen=0;}
+            show&=lineSeen<LineFor+LineFade;DeskKit.Show(sings,show);if(!show)return;
+            DeskKit.Say(lineText,"<color=#ffd76a>"+ShortTitle(song)+"</color>  ·  "+L.T("Вы поёте. Слова — на экране зала. Оценку дадут зрители."));
+            if(lineText.text!=lineWas){lineWas=lineText.text;OneLine(sings,lineText,17);}lineGroup.alpha=Mathf.Clamp01((LineFor+LineFade-lineSeen)/LineFade);lineSeen+=Mathf.Min(Time.unscaledDeltaTime,.5f);
+        }
+        // A one-line plate is no wider than its words (640 at most, then the letters get smaller).
+        static void OneLine(RectTransform plate,TextMeshProUGUI text,float points)
+        {
+            float w=text.GetPreferredValues(text.text).x*points/Mathf.Max(1,text.fontSize);float size=w>616?Mathf.Max(12,points*616/w):points;
+            if(Mathf.Abs(text.fontSize-size)>.05f)text.fontSize=size;w=Mathf.Ceil(Mathf.Min(w,616))+24;if(Mathf.Abs(plate.sizeDelta.x-w)<1.5f)return;
+            plate.sizeDelta=new Vector2(w,plate.sizeDelta.y);((RectTransform)text.transform).sizeDelta=new Vector2(w-16,((RectTransform)text.transform).sizeDelta.y);
+            if(plate.Find("Edge") is RectTransform edge)edge.sizeDelta=new Vector2(w,edge.sizeDelta.y);
+        }
         void Hud(string phase,JObject song,KSong notes,double t)
         {
-            DeskKit.Say(hudTitle,Karaoke.Title(song));
-            bool called=phase=="called";DeskKit.Show(calledText,called||notes==null);DeskKit.Show(lane,!called&&notes!=null);DeskKit.Show(lyric,!called&&notes!=null);DeskKit.Show(lyricNext,!called&&notes!=null);
-            DeskKit.Show(hudScore,notes!=null&&!called);DeskKit.Show(hudRating,notes!=null&&!called);
-            if(called){HideFx();DeskKit.Say(calledText,L.T("Ваша очередь! Подойдите к микрофону на сцене — ведущий запустит песню.\nПойте в наушниках: так зал не услышит музыку дважды."));return;}
-            if(notes==null){HideFx();DeskKit.Say(calledText,L.T("Вы поёте. Слова — на экране зала. Оценку дадут зрители."));return;}
+            DeskKit.Say(hudTitle,ShortTitle(song));
+            bool called=phase=="called";
+            if(called||double.IsNaN(t))
+            {
+                HideFx();DeskKit.Say(calledText,called?L.T("Ваша очередь! Подойдите к микрофону на сцене — ведущий запустит песню.\nПойте в наушниках: так зал не услышит музыку дважды."):L.T("Видео загружается…"));
+                float h=called?58:34;if(Mathf.Abs(call.sizeDelta.y-h)>.5f){call.sizeDelta=new Vector2(call.sizeDelta.x,h);if(call.Find("Edge") is RectTransform e)e.anchoredPosition=new Vector2(0,h/2-1.5f);}
+                Widen(call,called?420:180,calledText);return;
+            }
             KaraokeFx.Begin();
             float now=Time.unscaledTime,dt=Mathf.Min(Time.unscaledDeltaTime,.1f);bool fx=KaraokeFx.On,full=KaraokeFx.Full;
             if(Karaoke.RunN!=hudRun){hudRun=Karaoke.RunN;heardSeen=KaraokeMic.HeardCount;shownScore=0;lastScore=0;shownCombo=0;seenRating=KaraokeMic.RatingSerial;seenCombo=KaraokeMic.ComboSerial;endAt=-10;ratingAt=-10;lastCount=-1;laneMid=float.NaN;hudWipe.Reset();trail.Clear();HideFx();}
@@ -389,7 +421,6 @@ namespace StarlightCabaret
             // The streak of notes hit (from three on), popping as it grows.
             if(KaraokeMic.ComboSerial!=seenCombo){seenCombo=KaraokeMic.ComboSerial;if(KaraokeMic.Combo>shownCombo&&KaraokeMic.Combo>=3)comboAt=now;shownCombo=KaraokeMic.Combo;}
             DeskKit.Say(hudRating,!fx?KaraokeMic.Rating:shownCombo>=3?L.T("серия")+" <size=135%><b>×"+shownCombo+"</b></size>":"");Scale(hudRating,KaraokeFx.Pop(now-comboAt,.28f,.35f));
-            if(double.IsNaN(t)){DeskKit.Say(lyric,L.T("Видео загружается…"));DeskKit.Say(lyricNext,"");HideFx();KaraokeFx.End();return;}
             double beat=notes.BeatAt(t);int line=notes.LineAt(beat);
             if(line!=lastLine){lastLine=line;}
             CountIn(notes,t,now,full);
@@ -408,8 +439,8 @@ namespace StarlightCabaret
                 if(age<0||!fx)RatingPop(now,full,fx);
                 else
                 {
-                    if(full&&age<dt+.001f)for(int i=0;i<16;i++)Spark(new Vector2(-LaneW/2+LaneW*(i+.5f)/16,54),1);
-                    DeskKit.Show(popText,true);DeskKit.Show(popBack,true);DeskKit.Say(popText,L.T("Браво!"));float bs=full?Mathf.Max(.01f,KaraokeFx.OutBack(age/.35f)):1;Scale(popText,bs);popText.color=new Color(1f,.86f,.45f,Mathf.Clamp01(age/.2f));((RectTransform)popText.transform).anchoredPosition=new Vector2(0,54);Back(popBack,popText,54,bs,Mathf.Clamp01(age/.2f));
+                    if(full&&age<dt+.001f)for(int i=0;i<16;i++)Spark(new Vector2(-LaneW/2+LaneW*(i+.5f)/16,LaneY),1);
+                    DeskKit.Show(popText,true);DeskKit.Show(popBack,true);DeskKit.Say(popText,L.T("Браво!"));float bs=full?Mathf.Max(.01f,KaraokeFx.OutBack(age/.35f)):1;Scale(popText,bs);popText.color=new Color(1f,.86f,.45f,Mathf.Clamp01(age/.2f));((RectTransform)popText.transform).anchoredPosition=new Vector2(0,LaneY);Back(popBack,popText,LaneY,bs,Mathf.Clamp01(age/.2f));
                     bool sw=full&&age<1.2f;DeskKit.Show(sweep,sw);
                     if(sw){var sr=(RectTransform)sweep.transform;sr.anchoredPosition=new Vector2(-70+(LaneW+140)*KaraokeFx.OutCubic(age/1.1f),0);Alpha(sweep,.55f*(1-age/1.2f));}
                 }
@@ -458,7 +489,7 @@ namespace StarlightCabaret
             {
                 float hs=(KaraokeMic.Hit?20:15)*(full?1+.08f*Mathf.Sin(now*12):1);var hr=(RectTransform)head.transform;hr.anchoredPosition=new Vector2(NowX-hs/2,Y(headTone));hr.sizeDelta=new Vector2(hs,hs);
                 DeskKit.Tint(head,KaraokeMic.Hit?new Color(1f,.85f,.38f,1):new Color(1f,.50f,.45f,.85f));
-                if(full&&KaraokeMic.Hit&&KaraokeMic.Note!=null&&KaraokeMic.Note.Golden&&now>=sparkNext){sparkNext=now+.06f;Spark(new Vector2(-LaneW/2+NowX,54+Y(headTone)),2);}
+                if(full&&KaraokeMic.Hit&&KaraokeMic.Note!=null&&KaraokeMic.Note.Golden&&now>=sparkNext){sparkNext=now+.06f;Spark(new Vector2(-LaneW/2+NowX,LaneY+Y(headTone)),2);}
             }
             Alpha(nowGlow,fx&&KaraokeMic.Hit&&voiced?.22f:.10f);
             Sparks(now);KaraokeFx.End();
@@ -480,7 +511,7 @@ namespace StarlightCabaret
         {
             float age=now-ratingAt;bool on=fx&&age<1.6f&&!string.IsNullOrEmpty(ratingWord);DeskKit.Show(popText,on);DeskKit.Show(popBack,on);if(!on)return;
             DeskKit.Say(popText,ratingWord);float s=full?Mathf.Lerp(.6f,1f,KaraokeFx.OutBack(age/.25f)):1;Scale(popText,s);
-            var c=ratingColour;c.a=Mathf.Clamp01(age/.12f)*(1-Mathf.SmoothStep(0,1,(age-1.1f)/.5f));popText.color=c;float y=54+(full?age*8:0);((RectTransform)popText.transform).anchoredPosition=new Vector2(0,y);
+            var c=ratingColour;c.a=Mathf.Clamp01(age/.12f)*(1-Mathf.SmoothStep(0,1,(age-1.1f)/.5f));popText.color=c;float y=LaneY+(full?age*8:0);((RectTransform)popText.transform).anchoredPosition=new Vector2(0,y);
             Back(popBack,popText,y,s,c.a);
         }
         /// A pop's backing: as wide as its words, at its height, faded with it.

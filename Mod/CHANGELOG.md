@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.73
+
+- Karaoke: the singer's panel no longer covers the words on the hall's screen. With a song without notes the singer gets one line at the lower right that goes away after 6 seconds.
+- The call to the stage and "Video loading…" are small signs. With a song with notes the singer's panel is a third lower and see-through.
+- Караоке: панель певца больше не закрывает слова на экране зала. У песни без нот певец видит одну строку справа внизу, через 6 секунд она исчезает.
+- Вызов на сцену и «Видео загружается…» — маленькие таблички. У песни с нотами панель певца на треть ниже и полупрозрачная.
+
 ## 2.34.72
 
 - A snowball you throw leaves a splat of snow again on what it hits: a wall, the floor, snow, ice, or an object. It lies along the surface, ends at its edges, takes the same light as the snow around it and fades in under five seconds. Everyone sees it in the same place. It had been missing since 2.34.1.
