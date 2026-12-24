@@ -20,11 +20,12 @@ namespace StarlightCabaret
         void Hush()
         {
             foreach (var part in GetComponentsInChildren<MonoBehaviour>(true))
-            {
-                if (!part || part == this || !quiet.Add(part) || part.GetType().Assembly != typeof(Sound).Assembly) continue;
-                foreach (var field in part.GetType().GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
-                    if (field.FieldType == typeof(Sound) && field.GetValue(part) is Sound sound && sound.Sounds != null && sound.Sounds.Length > 0) { sound.Sounds = Silence; SoundsTaken++; }
-            }
+                if (part && part != this && quiet.Add(part) && part.GetType().Assembly == typeof(Sound).Assembly) Hush(part);
+        }
+        internal static void Hush(MonoBehaviour part)
+        {
+            foreach (var field in part.GetType().GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+                if (field.FieldType == typeof(Sound) && field.GetValue(part) is Sound sound && sound.Sounds != null && sound.Sounds.Length > 0) { sound.Sounds = Silence; SoundsTaken++; }
         }
         internal int Apply()
         {

@@ -799,6 +799,27 @@ namespace StarlightCabaret
                 Quad(m, P(-1, 1, -1), P(1, 1, -1), P(1, 1, 1), P(-1, 1, 1), Vector3.up); Quad(m, P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1), Vector3.down);
                 Quad(m, P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), P(1, -1, 1), Vector3.right); Quad(m, P(-1, -1, -1), P(-1, 1, -1), P(-1, 1, 1), P(-1, -1, 1), Vector3.left);
             }
+            /// Something turned on a lathe, or hewn to flat `faces`, upright at `foot`: (radius, height) from below. The grain is not stretched on it.
+            internal void Turned(string m, Vector3 foot, (float r, float y)[] line, int sides, bool faces = false)
+            {
+                var l = T(m); float thick = 0; foreach (var (r, _) in line) thick = Mathf.Max(thick, r);
+                float about = Mathf.Max(1, Mathf.Round(Mathf.PI * 2 * thick * 2)) / sides;   // whole tiles round it: no seam
+                for (int k = 0; k + 1 < line.Length; k++)
+                {
+                    var (r0, y0) = line[k]; var (r1, y1) = line[k + 1]; var slope = new Vector2(y1 - y0, r0 - r1).normalized;
+                    for (int i = 0; i < sides; i++)
+                    {
+                        int side = i;
+                        int At(int j, float r, float y)
+                        {
+                            Vector3 Way(float a) => new Vector3(Mathf.Sin(a * Mathf.PI * 2 / sides), 0, Mathf.Cos(a * Mathf.PI * 2 / sides));
+                            return Add(m, foot + Way(j) * r + Vector3.up * y, Way(faces ? side + .5f : j) * slope.x + Vector3.up * slope.y, new Vector2(j * about, y * 2));
+                        }
+                        if (r0 > 0) { l.Add(At(i, r0, y0)); l.Add(At(i + 1, r0, y0)); l.Add(At(i + 1, r1, y1)); }
+                        if (r1 > 0) { l.Add(At(i, r0, y0)); l.Add(At(i + 1, r1, y1)); l.Add(At(i, r1, y1)); }
+                    }
+                }
+            }
             /// A flat bar in the board's plane from a to b (an arm of a snowflake, a needle, a stem).
             internal void Bar(string m, Vector3 a, Vector3 b, float width, float depth)
             {

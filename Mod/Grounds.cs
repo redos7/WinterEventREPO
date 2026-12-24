@@ -109,7 +109,7 @@ namespace StarlightCabaret
             {
                 try
                 {
-                    if ((string)p["model"] == "Signpost") Signposts.Bare(Model("Signpost").mesh);
+                    if ((string)p["model"] == "Signpost") { Props++; continue; }   // Signposts puts its own up
                     string file = (string)p["model"]; float scale = (float?)p["scale"] ?? 1;
                     using (LoadTrace.Mark("grounds " + file)) Place(file, new Vector3((float)p["at"][0], GroundAt((float)p["at"][0], (float)p["at"][1]), (float)p["at"][1]), (float)p["face"] + ((float?)fronts?[file] ?? 180), scale, (string)p["place"]); Props++;
                 }
@@ -132,10 +132,10 @@ namespace StarlightCabaret
                 {
                     if (aimed != null)
                     {
-                        var snow = Signposts.Snow(transform, aimed, GroundAt); owned.Add(snow);
+                        var snow = Signposts.Snow(aimed, GroundAt); owned.Add(snow);
                         var go = new GameObject(snow.name); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = snow;
-                        var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = Paint("Fresh snow"); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = true;
-                        r.lightProbeUsage = like.lightProbeUsage; r.reflectionProbeUsage = ReflectionProbeUsage.Off; if (!bounce.isEmpty) r.SetPropertyBlock(bounce);
+                        var r = go.AddComponent<MeshRenderer>(); r.sharedMaterials = new[] { Paint("Fresh snow"), Paint("Ice blue") }; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = true;
+                        r.lightProbeUsage = like.lightProbeUsage; r.reflectionProbeUsage = like.reflectionProbeUsage; if (!bounce.isEmpty) r.SetPropertyBlock(bounce);
                     }
                 }
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: signposts without snow: " + e.GetType().Name + " " + e.Message); }
@@ -145,7 +145,7 @@ namespace StarlightCabaret
             yield return null;
             using (LoadTrace.Mark("grounds off the bank")) if (layout["moved_trees"] is JArray moved) OffTheBank(moved);
             yield return null;
-            var terrainSteps = Terrain();
+            var terrainSteps = Terrain(layout);
             while (true)
             {
                 bool more;
@@ -259,7 +259,7 @@ namespace StarlightCabaret
                 return (terrain, crawlway, parts);
             });
         }
-        System.Collections.IEnumerator Terrain()
+        System.Collections.IEnumerator Terrain(JObject layout)
         {
             Glasswater();
             yield return null;
@@ -300,6 +300,7 @@ namespace StarlightCabaret
                 if (v.Length == 0 || t.Length == 0) continue;
                 bool eaves = name == "Grounds eave snow" && (bool?)part["collide"] != true;
                 if (eaves) ClockTower.FitCanopyTrim(v);
+                if (name == "Grounds snow caps") t = Signposts.Uncap(v, t, layout, GroundAt);
                 var mesh = new Mesh { name = name, indexFormat = v.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; owned.Add(mesh);
                 mesh.vertices = v; mesh.SetTriangles(t, 0);
                 // (2.25: the drifts bring their own normals, smooth across the seams of their quadtree and straight up where they meet the plain)
