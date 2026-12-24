@@ -1428,6 +1428,8 @@ namespace StarlightCabaret
         float viewYaw,viewPitch,shownPitch;bool pitchShown;
         Vector3 pace;
         bool lowPose,flying;
+        /// Sitting, riding or fallen: what hangs loose is gathered in.
+        internal bool Gathered{get;private set;}
         // (2.30) Seated on a chair, a bench or a log: the stock crouch the seated were drawn in hung 0.36 m over the seat (the
         // body's bottom 0.28 m up, the legs down behind it). Now the body is set down until its bottom (mesh_body_bot) is
         // on the seat's surface, measured from the furniture's meshes (VenueModel.SeatSurface); the short legs go under it.
@@ -1480,6 +1482,7 @@ namespace StarlightCabaret
             foreach (var part in outfit)
                 if (part.transform.parent.name == "Cosmetic Parent - Head Top")
                     part.GetComponentsInChildren(true, Headwear);
+            FineryKin.Hats(outfit, Headwear);
         }
         bool wasFallen,wasAir,wasSliding,animSprinting,animTumbling,fallen,serverTurn,predicted,turnsSent;float roll,turnedAt=-1,fallenAt,followLerp,stillUntil;Vector3 rollAxis=Vector3.right,whirl,middle,middleShown;
         Quaternion turned=Quaternion.identity,turn=Quaternion.identity,body=Quaternion.identity;
@@ -1514,7 +1517,7 @@ namespace StarlightCabaret
         {
             var axes=down||flying||carried?Quaternion.identity:LibraryGravity.Frame(pos);
             gameObject.name="Native guest • "+name;fallen=down;target=pos;rotation=axes*Quaternion.Euler(0,yaw,0);
-            viewYaw=yaw;lowPose=seated;this.pace=carried?Vector3.zero:velocity;
+            viewYaw=yaw;lowPose=seated;Gathered=down||carried;this.pace=carried?Vector3.zero:velocity;
             if(anchored)transform.position=target;
             // A guest just come in, or put somewhere else by the server (a quest room, the hall, the train), is there at
             // once. Eased there (LateUpdate) it flew in from the world's middle, where its picture is made, or streaked

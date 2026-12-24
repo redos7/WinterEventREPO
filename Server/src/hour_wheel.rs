@@ -278,7 +278,7 @@ impl Room {
         }
         self.hour = hour;
         for actor in finders {
-            self.finery_arrived(actor);
+            self.finery_arrived(actor, 0);
         }
         for (actor, _) in arrived {
             self.hour_arrived(actor);

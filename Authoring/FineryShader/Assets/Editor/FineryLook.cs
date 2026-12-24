@@ -22,7 +22,7 @@ public static class FineryLook
         PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
         PlayerSettings.SetGraphicsAPIs(target, new[] { GraphicsDeviceType.Direct3D11 });
         Directory.CreateDirectory("Bundles");
-        var map = new AssetBundleBuild { assetBundleName = "finery-d3d11", assetNames = new[] { "Assets/Finery.shader", "Assets/FineryClear.shader", "Assets/FineryGlow.shader" } };
+        var map = new AssetBundleBuild { assetBundleName = "finery-d3d11", assetNames = new[] { "Assets/Finery.shader", "Assets/FineryGlow.shader" } };
         if (!BuildPipeline.BuildAssetBundles("Bundles", new[] { map }, BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.StrictMode, target)) throw new Exception("bundle failed");
         foreach (var n in map.assetNames) foreach (var e in ShaderUtil.GetShaderMessages(AssetDatabase.LoadAssetAtPath<Shader>(n))) Debug.Log("SHADER " + n + " " + e.severity + " " + e.message + " " + e.line);
         Debug.Log("Finery built " + Application.unityVersion);
@@ -31,7 +31,7 @@ public static class FineryLook
     static Matrix4x4 M(float[] m) { var r = new Matrix4x4(); for (int i = 0; i < 16; i++) r[i / 4, i % 4] = m[i]; return r; }
     static Vector3[] V3(float[] a) => Enumerable.Range(0, a.Length / 3).Select(i => new Vector3(a[3 * i], a[3 * i + 1], a[3 * i + 2])).ToArray();
 
-    static float phase, clock, drag, live = 1, thirteen;
+    static float phase, clock, drag, live = 1, thirteen, tuck;
     static string OutDir => Environment.GetEnvironmentVariable("FINERY_OUT");
 
     static List<Renderer> Suit(StarlightCabaret.FineryModel model, Rig rig, Vector3 at, float yaw)
@@ -79,10 +79,10 @@ public static class FineryLook
     static void Uniforms(IEnumerable<Renderer> all, float hours)
     {
         var p = new MaterialPropertyBlock();
-        p.SetFloat("_Phase", phase); p.SetFloat("_Clock", clock); p.SetFloat("_Live", live); p.SetFloat("_Near", 1);
-        float a = Mathf.PI * 2 / 24;
-        p.SetVector("_Hands", thirteen > 0 ? new Vector4(a, a, a, 1) : new Vector4(hours / 12 * Mathf.PI * 2, hours * Mathf.PI * 2, 2.2f, 0));
-        p.SetVector("_Drag", new Vector4(0, .10f * drag, -.22f * drag, .012f));
+        p.SetFloat("_Clock", clock); p.SetFloat("_Flow", phase); p.SetFloat("_Live", live);
+        p.SetVector("_Glass", new Vector4(thirteen > 0 ? .8f : 0, .35f, thirteen > 0 ? .5f : -1, hours));
+        p.SetVector("_Sway", new Vector4(0, .05f * drag, -.26f * drag, .3f * drag)); p.SetVector("_Hem", new Vector4(0, 0, -.2f * drag, .014f));
+        p.SetVector("_Floor", new Vector4(0, 1, 0, .876f)); p.SetVector("_Tuck", new Vector4(tuck, 0, 0, 0));
         foreach (var r in all) r.SetPropertyBlock(p);
     }
 
@@ -118,19 +118,20 @@ public static class FineryLook
         PlayerSettings.colorSpace = ColorSpace.Linear; QualitySettings.antiAliasing = 4; QualitySettings.pixelLightCount = 8;
         var env = Environment.GetEnvironmentVariable("FINERY_SHOTS") ?? "turn"; var data = Environment.GetEnvironmentVariable("FINERY_DATA");
         var rig = JsonUtility.FromJson<Rig>(File.ReadAllText(data + "/rig-flat.json"));
-        foreach (var n in new[] { "Finery", "FineryClear", "FineryGlow" }) foreach (var e in ShaderUtil.GetShaderMessages(AssetDatabase.LoadAssetAtPath<Shader>("Assets/" + n + ".shader"))) Debug.Log("SHADER " + n + " " + e.severity + " " + e.message + " " + e.line);
+        foreach (var n in new[] { "Finery", "FineryGlow" }) foreach (var e in ShaderUtil.GetShaderMessages(AssetDatabase.LoadAssetAtPath<Shader>("Assets/" + n + ".shader"))) Debug.Log("SHADER " + n + " " + e.severity + " " + e.message + " " + e.line);
         Shader S(string n) => AssetDatabase.LoadAssetAtPath<Shader>("Assets/" + n + ".shader");
-        StarlightCabaret.FineryModel model; using (var f = File.OpenRead(data + "/suit.bin")) model = new StarlightCabaret.FineryModel(f, File.ReadAllBytes(data + "/art.png"), S("Finery"), S("FineryClear"), S("FineryGlow"));
+        foreach (var n in new[] { "suit.bin", "suit-old.bin", "suit.bin", "suit-old.bin" }) if (File.Exists(data + "/" + n)) { var w = System.Diagnostics.Stopwatch.StartNew(); using var g = File.OpenRead(data + "/" + n); using var tried = new StarlightCabaret.FineryModel(g, File.ReadAllBytes(data + "/art.png"), S("Finery"), S("FineryGlow")); Debug.Log("READ " + n + " " + w.Elapsed.TotalMilliseconds.ToString("F1") + " ms"); }
+        StarlightCabaret.FineryModel model; using (var f = File.OpenRead(data + "/suit.bin")) model = new StarlightCabaret.FineryModel(f, File.ReadAllBytes(data + "/art.png"), S("Finery"), S("FineryGlow"));
         var floor = GameObject.CreatePrimitive(PrimitiveType.Plane); floor.transform.localScale = Vector3.one * 4; var fm = new Material(Shader.Find("Standard")); fm.color = new Color(.16f, .17f, .20f); fm.SetFloat("_Glossiness", .3f); floor.GetComponent<Renderer>().sharedMaterial = fm;
         var dark = new Color(.035f, .045f, .065f);
-        var suit = Suit(model, rig, Vector3.zero, 0); phase = 3.3f; clock = 26; Uniforms(suit, 10.15f);
+        var suit = Suit(model, rig, Vector3.zero, 0); phase = 3.3f; clock = 26; Uniforms(suit, .16f);
         Vector3 mid = new Vector3(0, 1.08f, 0);
         Vector3 Ring(float deg, float d, float y) => new Vector3(Mathf.Sin(deg * Mathf.Deg2Rad) * d, y, Mathf.Cos(deg * Mathf.Deg2Rad) * d);
         if (env.Contains("turn")) { Light("studio"); Save("turn", new[] { 0f, 35, 180, 215 }.Select(a => Shot(Ring(a, 4.2f, 1.35f), mid, 32, 480, 760, dark)).ToArray()); }
         if (env.Contains("close")) { Light("studio"); Save("close", Shot(Ring(8, 1.35f, 1.15f), new Vector3(0, 1.04f, .2f), 28, 760, 760, dark), Shot(Ring(192, 2.2f, 1.75f), new Vector3(0, 1.5f, -.2f), 40, 760, 760, dark)); }
         if (env.Contains("head")) { Light("hall"); Save("head", Shot(Ring(-18, 2.0f, 1.65f), new Vector3(0, 1.62f, 0), 34, 760, 760, dark), Shot(Ring(30, 1.6f, .5f), new Vector3(0, .45f, 0), 42, 760, 760, dark)); }
         if (env.Contains("lights")) { var l = new List<Texture2D>(); foreach (var k in new[] { "hall", "night", "stage" }) { Light(k); l.Add(Shot(Ring(20, 3.4f, 1.4f), mid, 38, 440, 640, k == "night" ? new Color(.02f, .03f, .06f) : dark * .6f)); l.Add(Shot(Ring(205, 3.4f, 1.4f), mid, 38, 440, 640, k == "night" ? new Color(.02f, .03f, .06f) : dark * .6f)); } Save("lights", l.ToArray()); }
-        if (env.Contains("thirteen")) { Light("night"); thirteen = 1; Uniforms(suit, 10); var a = Shot(Ring(10, 2.6f, 1.6f), new Vector3(0, 1.45f, 0), 36, 700, 700, dark * .5f); thirteen = 0; drag = 1; Uniforms(suit, 7.6f); Light("hall"); var b = Shot(Ring(115, 3.6f, 1.4f), mid, 36, 700, 700, dark); drag = 0; Uniforms(suit, 10.15f); Save("thirteen", a, b); }
+        if (env.Contains("thirteen")) { Light("night"); thirteen = 1; Uniforms(suit, .97f); var a = Shot(Ring(10, 2.6f, 1.6f), new Vector3(0, 1.45f, 0), 36, 700, 700, dark * .5f); thirteen = 0; drag = 1; Uniforms(suit, .36f); Light("hall"); var b = Shot(Ring(115, 3.6f, 1.4f), mid, 36, 700, 700, dark); drag = 0; Uniforms(suit, .16f); Save("thirteen", a, b); }
         if (env.Contains("stand"))
         {
             Light("hall"); var go = new GameObject("form"); go.transform.position = new Vector3(-1.6f, 0, 0); go.AddComponent<MeshFilter>().sharedMesh = model.Stand; go.AddComponent<MeshRenderer>().sharedMaterial = model.Lit; var b0 = new MaterialPropertyBlock(); b0.SetFloat("_Fill", .6f); b0.SetFloat("_Live", 1); go.GetComponent<Renderer>().SetPropertyBlock(b0);

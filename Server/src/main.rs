@@ -265,8 +265,8 @@ fn session(
 /// The one thing there is one of: whether somebody has it, and letting it go again. For the server's own user, on its own
 /// machine; the running world answers, a stopped one's save is only read.
 fn finery(dir: &std::path::Path, what: &str) -> Result<(), Box<dyn std::error::Error>> {
-    if what != "status" && what != "release" {
-        return Err("Usage: red-native-world finery <private-state-dir> status|release".into());
+    if !["status", "release", "release1", "release2", "release3"].contains(&what) {
+        return Err("Usage: red-native-world finery <private-state-dir> status|release|release1|release2|release3".into());
     }
     if fs::metadata(dir)?.uid() != unsafe { libc::geteuid() } {
         return Err("wrong_state_owner".into());
@@ -283,7 +283,7 @@ fn finery(dir: &std::path::Path, what: &str) -> Result<(), Box<dyn std::error::E
         }
     }
     let _ = fs::remove_file(&ask);
-    if what == "release" {
+    if what != "status" {
         return Err("the world is not running: start it, then ask again (nothing was changed)".into());
     }
     // The estate's own file has it; a world stopped before there was one has nothing to tell.
@@ -292,15 +292,19 @@ fn finery(dir: &std::path::Path, what: &str) -> Result<(), Box<dyn std::error::E
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => serde_json::Value::Null,
         Err(e) => return Err(e.into()),
     };
-    fn find(v: &serde_json::Value) -> Option<&serde_json::Value> {
+    fn find<'a>(v: &'a serde_json::Value, key: &str) -> Option<&'a serde_json::Value> {
         match v {
-            serde_json::Value::Object(o) => o.get("finery").or_else(|| o.values().find_map(find)),
-            serde_json::Value::Array(a) => a.iter().find_map(find),
+            serde_json::Value::Object(o) => o.get(key).or_else(|| o.values().find_map(|v| find(v, key))),
+            serde_json::Value::Array(a) => a.iter().find_map(|v| find(v, key)),
             _ => None,
         }
     }
-    let f = find(&save);
-    println!("{}", serde_json::json!({"claimed": f.is_some(), "at": f.map(|f| f["at"].clone()), "taken": f.map(|f| f["taken"].clone()), "world": "stopped"}));
+    let one = |f: Option<&serde_json::Value>| serde_json::json!({"claimed": f.is_some(), "at": f.map(|f| f["at"].clone()), "taken": f.map(|f| f["taken"].clone())});
+    let mut said = one(find(&save, "finery"));
+    let later = find(&save, "fineries").and_then(|f| f.as_array()).cloned().unwrap_or_default();
+    said["others"] = (0..3).map(|k| one(later.get(k).filter(|f| !f.is_null()))).collect();
+    said["world"] = "stopped".into();
+    println!("{said}");
     Ok(())
 }
 

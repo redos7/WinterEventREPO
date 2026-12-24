@@ -639,11 +639,11 @@ pub(crate) struct Player {
     hour_open: bool,
     brass_gear: bool,
     /// (2.35, finery.rs)
-    finery_own: bool,
-    finery_on: bool,
-    finery_told: bool,
+    finery_own: u8,
+    finery_on: u8,
+    finery_told: u8,
     /// Their client has spoken of it, so it can also take it off.
-    finery_knows: bool,
+    finery_knows: u8,
     seat: Option<usize>,
     arrival: usize,
     // Movement envelope (see `Room::step`): where the body was before this step's physics, the
@@ -968,6 +968,7 @@ pub struct Room {
     moon: MoonThreads,
     hour: HourWheel,
     finery_bell: u64,
+    finery_here: BTreeMap<i32, FineryGuest>,
     glass: WinterGlass,
     water: StillWater,
     road: HighRoad,
@@ -1124,6 +1125,7 @@ impl Room {
             moon: MoonThreads::default(),
             hour: HourWheel::default(),
             finery_bell: 0,
+            finery_here: BTreeMap::new(),
             glass: WinterGlass { centre: install_glass(&mut physics, &map)?, ..Default::default() },
             water: StillWater { centre: install_water(&mut physics, &map)?, ..Default::default() },
             road: HighRoad { here: install_road(&mut physics, &map)?, ..Default::default() },
@@ -1381,10 +1383,10 @@ impl Room {
                 gliding: false,
                 hour_open: false,
                 brass_gear: false,
-                finery_own: false,
-                finery_on: false,
-                finery_told: false,
-                finery_knows: false,
+                finery_own: 0,
+                finery_on: 0,
+                finery_told: 0,
+                finery_knows: 0,
                 seat: None,
                 arrival: slot,
             },
@@ -1536,6 +1538,9 @@ impl Room {
             if key == FINERY_KEY {
                 return self.finery_ask(actor, value.as_i64().unwrap_or(-1));
             }
+            if key == FINERIES_KEY {
+                return self.fineries_ask(actor, value.as_i64().unwrap_or(-1));
+            }
             if key == ROAD_READY {
                 return self.road_ready(actor);
             }
@@ -1607,14 +1612,14 @@ impl Room {
                 self.players.get_mut(&actor).unwrap().expressions = weights;
             }
             Action::Costume { preset } => {
-                if preset == FINERY_PRESET {
-                    return self.finery_wear(actor, true);
+                if let Some(kind) = finery_of(preset) {
+                    return self.finery_wear(actor, kind, true);
                 }
                 if preset > MAX_COSTUME_PRESET {
                     return Err("invalid_costume".into());
                 }
                 if !costume_allowed(preset, p.role.kind) { return Err("costume_role_required".into()); }
-                if p.costume == preset || p.finery_on {
+                if p.costume == preset || p.finery_on != 0 {
                     return Ok(());
                 }
                 self.players.get_mut(&actor).unwrap().costume = preset;
