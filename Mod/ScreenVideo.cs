@@ -16,7 +16,8 @@ namespace StarlightCabaret {
  //  - the picture follows the same playhead: two VideoPlayers take turns, one playing a segment while the other has the
  //    next one prepared, and the screen shows whichever has the current frame (the curtains open; "Видео загружается…"
  //    until the first frame).
- // A client that cannot keep up only shows the video later or in silence; it never holds anybody else.
+ // A client that cannot keep up only shows the video later or in silence; it never holds anybody else while it plays. Before
+ // the start the room waits a little for those who are still loading (2.34.78: Report, ScreenStatus).
  internal sealed class ScreenVideo:MonoBehaviour {
   internal static ScreenVideo Instance;
   /// A video has the stage screen (its picture, or the loading card until the first frame).
@@ -28,17 +29,20 @@ namespace StarlightCabaret {
   internal static float FirstFrameAt=-1,ShownAt=-1,SwitchGapMs,SwitchGapMax,DriftMax;internal static long Bytes;internal static int Underruns,DecoderRestarts;internal static string FetchError="";
   internal static float LevelNow;internal static bool Ready;
   const int Rate=48000;
-  Transform stage;ScreenStream stream;string streamKey,streamBase;ScreenDecoder decoder;string cache;int item=-1;double seg=2,duration;bool running;
+  Transform stage;/// The ways to the segments, with what is known of them: kept from one video to the next.
+  static readonly ScreenNet net=new ScreenNet();ScreenStream stream;string streamKey,streamBase;ScreenDecoder decoder;string cache;int item=-1;double seg=2,duration;bool running;
   // ---- the card on the screen while the picture loads, and the operator's note
   GameObject card;TextMeshPro cardText,cardNote;
   internal void Bind(Transform stageRoot){stage=stageRoot;Instance=this;cache=Path.Combine(Application.temporaryCachePath,"StarlightCabaret-screen");try{if(Directory.Exists(cache))Directory.Delete(cache,true);}catch{}}
   void Update(){
    var world=NativeCabaretClient.Viewing?NativeCabaretClient.World:null;var play=world?["screen_play"] as JObject;
-   if(play==null||!(play["have"] is JArray)){Off();return;}
+   ScreenStatus.Tick();
+   if(play==null||!(play["have"] is JArray)){Off();Able();return;}
    int it=(int)play["item"];string baseUrl=(string)play["base"]??"",key=(string)play["key"]??"";seg=(double?)play["seg"]??2;duration=(double?)play["duration"]??0;
    if(it!=item||key!=streamKey||baseUrl!=streamBase){
     if(Time.unscaledTime-begunLogAt>1){begunLogAt=Time.unscaledTime;Debug.Log("[Starlight Cabaret] Screen: item "+it+" "+key+" from "+baseUrl+" (was "+item+" "+streamKey+"; "+GetInstanceID()+", begun "+(++begun)+")");}
-    Begin(it,baseUrl,key);}
+    net.Use(((play["bases"] as JArray)?.Select(b=>(string)b)??new string[0]).Concat(new[]{baseUrl}));
+    Begin(it,baseUrl,key,(bool?)play["small"]==true);}
    OnScreen=true;
    bool playing=(bool?)play["playing"]==true,waiting=(bool?)play["waiting"]==true;ulong tick=(ulong?)play["tick"]??0;double at=(double?)play["at"]??0;
    double ticks=NativeProps.TickNow();
@@ -47,24 +51,26 @@ namespace StarlightCabaret {
    // (2.31) Karaoke: everybody but the singer plays the song this much later (the singer's voice path), picture and sound.
    target=Math.Max(0,target-Karaoke.ScreenDelay(it));Target=target;
    State=!playing?"paused":waiting?"waiting":!running?"starting":"playing";
-   // Fetch from the playhead on: 10 s ahead (5 segments), the pictures only where the screen can be seen.
+   // Fetch from the playhead on: 20 s ahead (10 segments: a line that is silent that long is not noticed), the pictures only where the screen can be seen.
    var have=((JArray)play["have"]).Select(r=>new[]{(int)r[0],(int)r[1]}).ToArray();int k=(int)Math.Floor(target/seg);
-   if(stream!=null&&stream.Base.Length>0)stream.Want(have,k,k+5,!StagePA.InWing());
+   if(stream!=null&&stream.Base.Length>0)stream.Want(have,k,k+10,!StagePA.InWing(),duration>0?(int)Math.Ceiling(duration/seg-.001):int.MaxValue);
    float volume=Mathf.Clamp01(((int?)play["volume"]??80)/100f);
    Sound(target,running,volume);
    Listen(target,volume);
    // The picture follows the sound (the clock) once it runs: the frame for the sample the PA mixes now.
    Pictures(running&&synced?Media:target,running,!playing);
-   Card((string)play["title"],waiting&&Picture!=null);
+   Card(play,it,waiting,running);
    if(stream!=null){Bytes=stream.Bytes;FetchError=stream.Failures>2?stream.LastError:"";}
    if(decoder!=null){Underruns=decoder.Missing;DecoderRestarts=decoder.Restarts;}
-   Word(it);
+   if(ScreenStatus.Supported)Report(it,k,have,waiting);else Word(it);
+   Trouble();
   }
-  void Begin(int it,string baseUrl,string key){
+  void Begin(int it,string baseUrl,string key,bool small){
    bool another=it!=item;End();item=it;Item=it;streamKey=key;streamBase=baseUrl;
-   if(key.Length>0&&baseUrl.Length>0){stream=new ScreenStream(baseUrl,key,seg,cache);decoder=new ScreenDecoder(stream);HallMusic.VideoBegin(stream,seg,duration);}
+   if(key.Length>0&&baseUrl.Length>0){stream=new ScreenStream(net,baseUrl,key,seg,cache,small);decoder=new ScreenDecoder(stream);HallMusic.VideoBegin(stream,seg,duration);}
    // (The same video getting its segments' address once the server knows it is not another video.)
-   if(another){Frames=0;Resyncs=0;ResetStats();FirstFrameAt=-1;ShownAt=Time.unscaledTime;sentItem=-1;}
+   if(another){Frames=0;Resyncs=0;ResetStats();FirstFrameAt=-1;ShownAt=Time.unscaledTime;sentItem=-1;saidItem=-1;}
+   worseSince=-1;
    synced=false;
   }
   float begunLogAt=-10;int begun;
@@ -237,23 +243,80 @@ namespace StarlightCabaret {
   }
   internal static string PictureReport()=>"seams "+seams.Count+" p50 "+Pct(seams,.5f).ToString("F0")+" max "+(seams.Count>0?seams.Max():0).ToString("F0")+" ms; frames inside p50 "+Pct(inner,.5f).ToString("F0")+" p90 "+Pct(inner,.9f).ToString("F0")+" ms; picture behind the sound p10 "+Pct(av,.1f).ToString("F0")+" p50 "+Pct(av,.5f).ToString("F0")+" p90 "+Pct(av,.9f).ToString("F0")+" ms ("+av.Count+" frames); held first frames "+Primes+", misses "+PrimeMisses+", seeks "+Seeks;
 
-  // ---- the card: "Видео загружается…" on the screen until the first frame; "загрузка" in a corner while everybody waits
-  void Card(string title,bool corner){
+  // ---- the card on the screen until the first frame: what the server does with the video, what this client still loads,
+  // whom the room waits for; "загрузка" in a corner while everybody waits inside a video
+  float cardNext;string headline="",detail="";
+  void Words(JObject play,int it,bool waiting,bool running){
+   headline=L.T("Видео загружается…");detail=(string)play["title"]??"";
+   if(!ScreenStatus.Supported)return;
+   string error=ScreenStatus.Error(it);
+   if(error!=null&&Picture==null){headline=L.T("Это видео показать не получается");detail=ScreenConsole.Why(error);return;}
+   int here=stream?.Percent(3)??0;string mine=here>=100?L.T("Видео готово"):L.T("Загружаем видео · ")+here+"%";
+   if(ScreenStatus.Gate){headline=mine;var late=ScreenStatus.Late.Select(b=>b.Actor).Where(a=>a!=CabaretNetwork.Actor).ToArray();
+    if(here>=100&&late.Length>0)headline=L.T("Сейчас начнём");
+    detail=ScreenStatus.Singer!=0&&ScreenStatus.Singer!=CabaretNetwork.Actor?L.T("Ждём певца: ")+ScreenStatus.Name(ScreenStatus.Singer):late.Length>0?L.T("Ждём: ")+ScreenStatus.Names(late):here<100?Mine():"";return;}
+   if(waiting){string doing=ScreenStatus.Doing(ScreenStatus.Work(it));headline=L.T("Сервер готовит видео");if(doing.Length>0)detail=doing;return;}
+   if(running){headline=mine;detail=here<100?Mine():detail;}
+  }
+  /// What is wrong with this client's own line, for its player.
+  string Mine()=>net.Dead?L.T("Нет связи с сервером видео — пробуем другие пути"):stream!=null&&stream.Small?L.T("Медленная связь — сначала звук, потом картинка попроще"):"";
+  void Card(JObject play,int it,bool waiting,bool running){
+   bool corner=waiting&&Picture!=null;string title=detail;
+   if(Time.unscaledTime>=cardNext){cardNext=Time.unscaledTime+.25f;Words(play,it,waiting,running);title=detail;}
    if(!stage)return;
    if(!card){
     card=new GameObject("Stage screen loading card");card.transform.SetParent(stage,false);card.transform.localPosition=new Vector3(0,2.48f,7.165f);
     var panel=GameObject.CreatePrimitive(PrimitiveType.Quad);panel.name="Panel";Destroy(panel.GetComponent<Collider>());panel.transform.SetParent(card.transform,false);panel.transform.localScale=new Vector3(6.6f,3.71f,1);
-    var dark=new Material(Shader.Find("Sprites/Default")){color=new Color(.02f,.03f,.07f,1),renderQueue=2000};panel.GetComponent<Renderer>().sharedMaterial=dark;panel.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+    // (After everything solid and the sky: it writes no depth, and what is drawn later behind it would show through.)
+    var dark=new Material(Shader.Find("Sprites/Default")){color=new Color(.02f,.03f,.07f,1),renderQueue=2510};panel.GetComponent<Renderer>().sharedMaterial=dark;panel.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
     var font=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);
     TextMeshPro Line(string name,Vector3 at,Vector2 size,float points,Color colour){var go=new GameObject(name);go.transform.SetParent(card.transform,false);go.transform.localPosition=at;var t=go.AddComponent<TextMeshPro>();if(font)t.font=font;t.rectTransform.sizeDelta=size;t.enableAutoSizing=true;t.fontSizeMin=.5f;t.fontSizeMax=points;t.color=colour;t.alignment=TextAlignmentOptions.Center;t.textWrappingMode=TextWrappingModes.NoWrap;t.overflowMode=TextOverflowModes.Ellipsis;t.richText=false;return t;}
     cardText=Line("Text",new Vector3(0,.25f,-.02f),new Vector2(6,.6f),4.5f,new Color(1f,.82f,.35f));cardNote=Line("Title",new Vector3(0,-.45f,-.02f),new Vector2(6,.4f),2.6f,new Color(.8f,.84f,.9f));}
    bool full=OnScreen&&Picture==null;bool shown=full||corner&&OnScreen;
    if(card.activeSelf!=shown)card.SetActive(shown);if(!shown)return;
    var panelRenderer=card.transform.Find("Panel").gameObject;if(panelRenderer.activeSelf!=full)panelRenderer.SetActive(full);
-   string text=full?L.T("Видео загружается…"):L.T("Загрузка…");if(cardText.text!=text)cardText.text=text;
+   string text=full?headline:L.T("Загрузка…");if(cardText.text!=text)cardText.text=text;
    cardText.transform.localPosition=full?new Vector3(0,.25f,-.02f):new Vector3(-2.3f,-1.55f,-.02f);cardText.rectTransform.sizeDelta=full?new Vector2(6,.6f):new Vector2(1.6f,.3f);
    string note=full?title??"":"";if(cardNote.text!=note)cardNote.text=note;cardNote.gameObject.SetActive(full);
   }
+
+  // ---- this client's report to a world of 2.34.78: how much of the next seconds is here, whether that is enough, and why not.
+  // Said when it changes, at most once a second; a client the world lists as silent says it is there.
+  int saidItem=-1,saidPct=-1;bool saidOk;string saidWhy="";float saidAt=-10,ableAt=-10,worseSince=-1,okSince=-1,frame=.02f;
+  static bool Behind(string list){var net=NativeCabaretClient.World?["screen_net"]?[list] as JArray;int me=CabaretNetwork.Actor;return net!=null&&net.Any(x=>(x.Type==JTokenType.Array?(int)x[0]:(int)x)==me);}
+  int ableAs=-1;
+  void Able(){
+   // Once after each arrival, and now and then in case the world has started afresh.
+   int me=CabaretNetwork.Actor;if(!ScreenStatus.Supported||me<=0||me==ableAs&&Time.unscaledTime-ableAt<90)return;ableAs=me;ableAt=Time.unscaledTime;
+   NativeCabaretClient.QuestAction(new JObject{{"action","screen"},{"command",new JObject{{"do","able"}}}});}
+  void Report(int it,int k,int[][] have,bool waiting){
+   float now=Time.unscaledTime;frame=Mathf.Lerp(frame,Time.unscaledDeltaTime,.05f);
+   if(stream==null){if(Behind("old")&&now-ableAt>10)ableAs=-1;Able();return;}
+   // Nothing to say while the server itself has not made the first seconds.
+   int last=duration>0?(int)Math.Ceiling(duration/seg-.001)-1:int.MaxValue;bool made=true;for(int n=k;n<=Math.Min(k+2,last);n++)made&=stream.Made(n);
+   if(!made&&waiting)return;
+   int pct=stream.Percent(3);bool wing=StagePA.InWing(),opened=wing;for(int i=0;i<2;i++)opened|=loaded[i]==k&&players[i]&&players[i].isPrepared;
+   // Before the start: the first seconds are here and the first picture opens. Once it runs: in step, with its sound and picture.
+   bool ok=!running?pct>=100&&opened:synced&&Math.Abs(ErrorMs)<300&&stream.SoundOf(k)!=null&&(wing||showing>=0&&loaded[showing]>=k-1);
+   // (A hitch of a moment is nobody's news.)
+   if(ok)worseSince=-1;else if(worseSince<0)worseSince=now;if(!ok&&saidOk&&saidItem==it&&now-worseSince<1.5f)return;Ready=ok;
+   string why=ok?"":net.Dead?"no_server":frame>.12f?"busy":pct>=100?"picture":stream.Small||net.Rate>0&&now-worseSince>4?"slow":"loading";
+   bool news=it!=saidItem||ok!=saidOk||!ok&&(why!=saidWhy||Math.Abs(pct-saidPct)>=10)||ok&&now-saidAt>4&&Behind("behind");
+   if(!news||now-saidAt<(ok!=saidOk||it!=saidItem?.3f:1))return;
+   saidItem=it;saidOk=ok;saidPct=pct;saidWhy=why;saidAt=now;
+   NativeCabaretClient.QuestAction(new JObject{{"action","screen"},{"command",new JObject{{"do","load"},{"item",it},{"pct",pct},{"ok",ok},{"why",why}}}});}
+  // ---- the player's own hint: the picture has not come for a good while though the room has it
+  float hintAt=-100;internal static string Hinted="";internal static int Retries;
+  void Trouble(){
+   if(!running||!ScreenStatus.Supported||worseSince<0||Time.unscaledTime-worseSince<8||StagePA.InWing()){Hinted="";return;}
+   if(Input.GetKeyDown(KeyCode.U)&&SemiFunc.NoTextInputsActive()){Retry();return;}
+   if(Time.unscaledTime-hintAt<12)return;hintAt=Time.unscaledTime;
+   string why=net.Dead?L.T("нет связи с сервером видео"):stream!=null&&stream.Percent(3)>=100?L.T("картинка не открывается"):L.T("связь слишком медленная");
+   Hinted=L.T("Видео у вас не грузится: ")+why+L.T(" · U — попробовать ещё раз")+(net.Dead?L.T(" · в России может помочь WARP"):"");
+   try{SemiFunc.UIFocusText(Hinted,Color.white,new Color(1f,.85f,.3f),5f);}catch(Exception){}}
+  /// Everything from the start for this client: the ways are asked afresh, the players opened again.
+  internal void Retry(){Retries++;hintAt=Time.unscaledTime;net.Forget();streamKey=null;Debug.Log("[Starlight Cabaret] Screen: tried again by the player; "+net.Report());}
+  internal static string NetReport()=>net.Report();
 
   // ---- the word to the world: playing in step or not (the host's console counts it)
   int sentItem=-1;bool sentOk;float sentAt=-10;

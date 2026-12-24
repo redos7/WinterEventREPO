@@ -624,6 +624,11 @@ impl Room {
             r.marks.remove(&actor);
         }
     }
+    /// Who sings (or is called to sing: the song's start puts it on before the phase changes) to this item of the screen's queue, if it is a song's video.
+    pub(crate) fn karaoke_singing_to(&self, item: u32) -> Option<i32> {
+        let r = self.karaoke.run.as_ref().filter(|r| matches!(r.phase, KaraokePhase::Called | KaraokePhase::Singing))?;
+        self.karaoke.songs.iter().any(|s| s.id == r.song && s.screen_item == item).then_some(r.actor)
+    }
     pub(crate) fn karaoke_leave(&mut self, actor: i32) {
         self.karaoke_drop_vote(actor);
         self.karaoke.asks.retain(|a| a.actor != actor);
