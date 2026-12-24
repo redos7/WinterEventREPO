@@ -2,6 +2,18 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.75
+
+- Указатели стоят на одном цельном тёсаном столбе от снега до навершия: больше никаких кусков, сдвинутых друг относительно друга. Каждая доска держится на железном хомуте с накладками, снег лежит на самом столбе. Надписи, места и направления прежние.
+- Небольшие улучшения поместья.
+- Меняется только мод: обновите его, чтобы увидеть.
+
+### English
+
+- The signposts stand on one solid hewn post each, from the snow to its cap: no more pieces beside one another. Every board is held by an iron collar and straps, and the snow sits on the post. Texts, places and directions are the same.
+- Small improvements to the estate.
+- Client only: update the mod to see it.
+
 ## 2.34.74
 
 - Лампочки гирлянд теперь настоящие: маленькое цветное стекло с латунным цоколем и светящейся нитью, висят на проводе. Они правильно выглядят с любой стороны, вблизи в поезде и снизу, а предметы перед ними их закрывают. Издали гирлянды светят как раньше.
