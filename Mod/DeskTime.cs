@@ -34,7 +34,9 @@ namespace StarlightCabaret
                 DeskKit.Enable(buttons[i],on);if(!on)continue;
                 int seconds=TimeSteps[i];ulong begun=(ulong)run["begun"];
                 DeskKit.Colour(buttons[i],((int?)run["added"]??0)+seconds>TimeMost?DeskKit.Dim:DeskKit.Cold);
-                DeskKit.Rebind(buttons[i],()=>AddTime(room,begun,seconds));
+                // Bound once a run, not at every refresh: the page is rewritten four times a second under a pressed button.
+                string bound="Time "+seconds+" "+room+"@"+begun;if(buttons[i].name==bound)continue;
+                buttons[i].name=bound;DeskKit.Rebind(buttons[i],()=>AddTime(room,begun,seconds));
             }
         }
         /// « · +1:30»: what the host has added to a run, or to one that is over ("" for none).
@@ -43,10 +45,10 @@ namespace StarlightCabaret
         /// A card's lines: as ever, or closer together to make room for the time buttons.
         void LayCardLines(Card c,bool timed)
         {
-            Line(c.Title,timed?7.5f:9);Line(c.State,timed?18.5f:24);Line(c.Line,timed?29:38);
+            Line(c.Title,timed?7:9);Line(c.State,timed?17.5f:24);Line(c.Line,timed?27.5f:38);
             if(!timed)return;
             float w=c.Rect.rect.width,all=c.Time.Sum(b=>CabaretPauseMenu.Fit(b,kit.Type)*TimeScale),gap=Mathf.Min(9,(w-14-all)/(c.Time.Length-1)),x=8;
-            foreach(var b in c.Time)x+=kit.Place(b,x,39.5f)+gap;
+            foreach(var b in c.Time)x+=kit.Place(b,x,37.5f)+gap;
         }
         const float TimeScale=.42f;
         internal static string TimeRefusal(string code)
