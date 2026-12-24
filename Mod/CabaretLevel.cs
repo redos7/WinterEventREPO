@@ -113,9 +113,11 @@ namespace StarlightCabaret
         {
             if(__state!=null)foreach(var (sound,clips) in __state)sound.Sounds=clips;
         }
+        // Nor do the two blows of the stock caption fall when the hall is ready.
+        [HarmonyPatch(typeof(LoadingUI),nameof(LoadingUI.PlayTextLevel)),HarmonyPrefix]
+        static bool LoadingLevelCue()=>!Selected;
         [HarmonyPatch(typeof(LoadingUI),nameof(LoadingUI.PlayTextName)),HarmonyPrefix]
-        static bool LoadingCaptionCue(LoadingUI __instance)
-            => !Selected || !string.IsNullOrEmpty(__instance.levelNameText.text);
+        static bool LoadingCaptionCue()=>!Selected;
 
         [HarmonyPatch(typeof(RunManager),"UpdateLevel"),HarmonyPrefix]
         static void BeforeNetworkLevel(RunManager __instance,string _levelName)
