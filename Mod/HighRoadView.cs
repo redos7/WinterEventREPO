@@ -85,22 +85,19 @@ namespace StarlightCabaret
             {
                 if (r && !known.Contains(r) && !r.GetComponentInParent<NativeGuestView>() && !(r is ParticleSystemRenderer) && !(root && r.transform.IsChildOf(root)) && known.Add(r)) pieces.Add(r);
             }
-            // ---- guests far below: the nearest few are themselves, the others one light mesh, as seen through the pond's water
-            const int Whole = 10;
-            readonly Dictionary<int, List<Renderer>> plain = new();
+            // ---- guests far below: the nearest few are themselves, the others have their bodies drawn in one piece (GuestLikeness.cs)
+            const int Whole = 4;
             readonly List<(float far, int actor, NativeGuestView guest)> order = new();
-            readonly HashSet<int> light = new();
-            MiniatureGuests beyond;
+            GuestsAfar beyond;
             float sortAt;
-            MiniatureGuests Small() => new(room, root, default) { Who = actor => light.Contains(actor), Where = feet => Local(feet), Size = 1, Shade = new Color(.78f, .92f, .98f) };
             void Sort(Vector3 body)
             {
                 if (Time.unscaledTime >= sortAt)
                 {
-                    sortAt = Time.unscaledTime + .35f; order.Clear(); light.Clear();
+                    sortAt = Time.unscaledTime + .35f; order.Clear(); beyond ??= new GuestsAfar(root);
                     var guests = NativeCabaretClient.Guests; if (guests == null) return;
                     foreach (var pair in guests)
-                        if (pair.Value && pair.Value.gameObject.activeInHierarchy) { float far = (pair.Value.transform.position - body).magnitude; order.Add((far - (plain.ContainsKey(pair.Key) ? 0 : 1.5f), pair.Key, pair.Value)); }
+                        if (pair.Value && pair.Value.gameObject.activeInHierarchy) { float far = (pair.Value.transform.position - body).magnitude; order.Add((far - (beyond.Has(pair.Key) ? 0 : 1.5f), pair.Key, pair.Value)); }
                     order.Sort((a, b) => a.far.CompareTo(b.far));
                     // (A few at a time: a full house changed over in one frame was a stumble at the first step.)
                     int turned = 0;
@@ -109,30 +106,19 @@ namespace StarlightCabaret
                         var (far, actor, guest) = order[i];
                         if (i < Whole && far < 60 || far < 9) 
                         {
-                            if (plain.ContainsKey(actor)) { if (turned >= 3 && far > 9) { light.Add(actor); continue; } turned++; Back2(actor); }
+                            if (beyond.Has(actor)) { if (turned >= 3 && far > 9) continue; turned++; beyond.Whole(actor); }
                             continue;
                         }
-                        if (plain.ContainsKey(actor)) { light.Add(actor); continue; }
-                        if (++turned > 3) continue;
-                        light.Add(actor);
-                        var off = new List<Renderer>();
-                        foreach (var r in guest.GetComponentsInChildren<Renderer>(true)) if (!r.forceRenderingOff) { r.forceRenderingOff = true; off.Add(r); }
-                        plain[actor] = off;
+                        if (!beyond.Has(actor) && ++turned > 3) continue;
+                        beyond.Take(actor, guest, true);
                     }
                     if (turned >= 3) sortAt = Time.unscaledTime + .03f;
                 }
-                if (light.Count > 0) { beyond ??= Small(); beyond.Draw(); } else beyond?.Hide();
-            }
-            void Back2(int actor)
-            {
-                if (!plain.TryGetValue(actor, out var off)) return;
-                foreach (var r in off) if (r) r.forceRenderingOff = false;
-                plain.Remove(actor);
+                beyond?.Tick();
             }
             void Thick()
             {
-                foreach (var off in plain.Values) foreach (var r in off) if (r) r.forceRenderingOff = false;
-                plain.Clear(); light.Clear(); beyond?.Hide(); sortAt = 0;
+                beyond?.Clear(); sortAt = 0;
                 foreach (var r in gone) if (r) r.forceRenderingOff = false;
                 gone.Clear(); pieces.Clear(); known.Clear(); branches.Clear(); found.Clear(); next = nextBranch = nextFound = 0; againAt = 0;
             }

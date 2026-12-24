@@ -200,7 +200,7 @@ namespace StarlightCabaret
             if (ribbons == null) { for (int i = 0; i < told.Length; i++) told[i] = Rest(i / Points, i % Points / (Points - 1f)); return; }
             // Nobody looks (no mirror either): they stay as they were, and go on from there.
             bool seen = false; foreach (var r in distant ? far : near) if (r && r.isVisible) { seen = true; break; }
-            unseen = !seen; if (unseen && worn < 0) return;
+            if (guest && Time.frameCount - guest.SmallAt < 3) seen = true; unseen = !seen; if (unseen && worn < 0) return;
             // (Somebody small has small ribbons.)
             float size = Mathf.Max(transform.lossyScale.y, .05f); var pose = new KinRibbons.Pose { At = (transform.position - body.position) / size, Right = transform.right, Up = transform.up, Ahead = transform.forward, Sky = LibraryGravity.Frame(body.position) * Vector3.up };
             float free = 1 - .85f * tuck;
