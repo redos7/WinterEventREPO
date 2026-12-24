@@ -12,9 +12,23 @@ namespace StarlightCabaret
         /// What the last pass had to switch off (for the diagnostics).
         internal static int LastSwitchedOff { get; private set; }
         readonly System.Collections.Generic.List<string> names = new System.Collections.Generic.List<string>();
+        // Its door still slams, its healer opens and its screen types messages for the crew. Their sounds are taken from the
+        // very things in this room (each has its own copy, gone with the level); every other truck keeps them.
+        readonly System.Collections.Generic.HashSet<MonoBehaviour> quiet = new System.Collections.Generic.HashSet<MonoBehaviour>();
+        static readonly AudioClip[] Silence = new AudioClip[0];
+        internal static int SoundsTaken { get; private set; }
+        void Hush()
+        {
+            foreach (var part in GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (!part || part == this || !quiet.Add(part) || part.GetType().Assembly != typeof(Sound).Assembly) continue;
+                foreach (var field in part.GetType().GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+                    if (field.FieldType == typeof(Sound) && field.GetValue(part) is Sound sound && sound.Sounds != null && sound.Sounds.Length > 0) { sound.Sounds = Silence; SoundsTaken++; }
+            }
+        }
         internal int Apply()
         {
-            int off = 0; names.Clear();
+            int off = 0; names.Clear(); Hush();
             void Note(Component c) { off++; if (names.Count < 6) names.Add(c.GetType().Name + " «" + c.name + "»"); }
             foreach (var renderer in GetComponentsInChildren<Renderer>(true)) if (!renderer.forceRenderingOff) { renderer.forceRenderingOff = true; Note(renderer); }
             foreach (var light in GetComponentsInChildren<Light>(true)) if (light.enabled) { light.enabled = false; Note(light); }
