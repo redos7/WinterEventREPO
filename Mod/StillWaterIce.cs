@@ -109,7 +109,7 @@ namespace StarlightCabaret
                 int g = 0;
                 void Card(float x, float z, float size, Color tint) { if (g >= Glowing) return; int a = 4 * g++; glowAt[a] = new Vector3(x - size, 0, z - size); glowAt[a + 1] = new Vector3(x - size, 0, z + size); glowAt[a + 2] = new Vector3(x + size, 0, z + size); glowAt[a + 3] = new Vector3(x + size, 0, z - size); for (int q = 0; q < 4; q++) glowTint[a + q] = tint; }
                 // A light that goes by under the ice now and then, the same for everybody: from bank to bank, on the room's clock.
-                float t = EstateCue.Clock * .001f; int round = Mathf.FloorToInt(t / 41); float u = (t / 41 - round) * 41 / 15;
+                double t = EstateCue.Clock / 41000d; int round = (int)System.Math.Floor(t); float u = (float)((t - round) * 41 / 15);
                 if (u > 0 && u < 1)
                 {
                     float a = round * 2.4f, b = a + 2.5f + Mathf.Sin(round * 1.7f) * .5f; Vector2 from = new(6.6f * Mathf.Cos(a), 3.7f * Mathf.Sin(a)), to = new(6.6f * Mathf.Cos(b), 3.7f * Mathf.Sin(b));

@@ -17,7 +17,7 @@ namespace StarlightCabaret
             Camera lens;
             RenderTexture view;
             Material pane;
-            MeshRenderer glass, outlook;
+            MeshRenderer glass;
             float farPlane;
             bool looking, rendering;
             Light glow, over; // what the globe gives the faces that look into it, and a lamp above them: for the lens alone
@@ -38,20 +38,8 @@ namespace StarlightCabaret
                 ball.GetComponent<MeshFilter>().sharedMesh = mesh;
                 glass = ball.GetComponent<MeshRenderer>();
                 glass.sharedMaterial = pane; glass.shadowCastingMode = ShadowCastingMode.Off; glass.receiveShadows = false;
-                // The low door shows where it leads: the same view, in its frame.
-                var door = plan["door"];
-                float w = (float)door[3] / GlassScale, h = (float)door[4] / GlassScale;
-                var sheet = new Mesh { name = "Way out" }; made.Add(sheet);
-                sheet.vertices = new[] { new Vector3(-w / 2, 0, 0), new Vector3(-w / 2, h, 0), new Vector3(w / 2, h, 0), new Vector3(w / 2, 0, 0) };
-                sheet.normals = new[] { Vector3.back, Vector3.back, Vector3.back, Vector3.back };
-                sheet.triangles = new[] { 0, 2, 1, 0, 3, 2, 0, 1, 2, 0, 2, 3 };
-                var go = new GameObject("Way out"); go.transform.SetParent(root, false);
-                go.transform.localPosition = new Vector3((float)door[0], (float)door[1], (float)door[2]) / GlassScale + new Vector3(0, 0, -.004f);
-                go.AddComponent<MeshFilter>().sharedMesh = sheet;
-                outlook = go.AddComponent<MeshRenderer>();
-                var through = new Material(pane); through.name = "Way out"; made.Add(through);
-                if (through.HasProperty("_Frost")) { through.SetFloat("_Frost", 0); if (through.HasProperty("_Thick")) through.SetFloat("_Thick", 0); through.SetFloat("_Bend", 0); through.SetFloat("_Cull", 0); }
-                outlook.sharedMaterial = through; outlook.shadowCastingMode = ShadowCastingMode.Off;
+                // (The low door had a picture of the room outside in its frame: a flat one, over the snow and the firs
+                // that stand behind it. One sees those now.)
                 var eye = new GameObject("Lens in the globe"); eye.transform.SetParent(room.transform, false); made.Add(eye);
                 lens = eye.AddComponent<Camera>();
                 lens.enabled = false;
@@ -86,7 +74,7 @@ namespace StarlightCabaret
                     view = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { name = "The room outside", wrapMode = TextureWrapMode.Clamp };
                     made.Add(view);
                     lens.targetTexture = view;
-                    pane.mainTexture = outlook.sharedMaterial.mainTexture = view;
+                    pane.mainTexture = view;
                 }
                 lens.renderingPath = cam.renderingPath;
                 lens.cullingMask = cam.cullingMask;
@@ -99,7 +87,7 @@ namespace StarlightCabaret
                 try { lens.Render(); }
                 finally { rendering = false; glow.enabled = over.enabled = false; QualitySettings.shadows = shadows; }
                 var back = lens.projectionMatrix * lens.worldToCameraMatrix * Matrix4x4.TRS(globe, Quaternion.identity, Vector3.one / GlassScale) * Matrix4x4.Translate(-middle);
-                pane.SetMatrix(PaneView, back); outlook.sharedMaterial.SetMatrix(PaneView, back);
+                pane.SetMatrix(PaneView, back);
             }
             void After(Camera cam)
             {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.34.75
+
+- The signposts stand on one solid hewn post each, from the snow to its cap: no more pieces beside one another. Every board is held by an iron collar and straps, and the snow sits on the post. Texts, places and directions are the same.
+- Small improvements to the estate.
+- Client only: update the mod to see it.
+- Указатели стоят на одном цельном тёсаном столбе от снега до навершия: больше никаких кусков, сдвинутых друг относительно друга. Каждая доска держится на железном хомуте с накладками, снег лежит на самом столбе. Надписи, места и направления прежние.
+- Небольшие улучшения поместья.
+- Меняется только мод: обновите его, чтобы увидеть.
+
 ## 2.34.74
 
 - Garland bulbs are real bulbs now: small coloured glass with a brass cap and a glowing thread, hanging from the wire. They look right from any side, close up on the train and from below, and things in front cover them. From afar the strings shine as before.
