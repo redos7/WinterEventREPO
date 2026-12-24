@@ -80,7 +80,7 @@ namespace StarlightCabaret {
    // Do not recurse into the projector image in its own camera.
    // A quest room has no sky: the moon is put out for the picture taken there.
    bool roofed=actor!=CabaretNetwork.Actor&&p["wing"]!=null&&p["wing"].Type==JTokenType.Integer;
-   var renderer=screen.GetComponent<Renderer>();renderer.enabled=false;if(roofed)MoonLight.Indoors(true);try{if(actor!=CabaretNetwork.Actor)OwnBody.Render(broadcastCamera);else broadcastCamera.Render();}finally{renderer.enabled=true;if(roofed)MoonLight.Indoors(false);}
+   var renderer=screen.GetComponent<Renderer>();renderer.enabled=false;if(roofed)MoonLight.Indoors(true);try{if(actor!=CabaretNetwork.Actor)OwnBody.Render(broadcastCamera,NativeCabaretClient.Guests is {} seen&&seen.TryGetValue(actor,out var filming)?filming:null);else broadcastCamera.Render();}finally{renderer.enabled=true;if(roofed)MoonLight.Indoors(false);}
   }
   bool PerformerAtMicrophone()
   {
