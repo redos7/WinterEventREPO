@@ -65,7 +65,7 @@ class Handler(SimpleHTTPRequestHandler):
                 # --album: two made-up album entries; the picture is one of the page's own game screenshots
                 names = STATE['mode'] != 'hidden'
                 photos = [{'id': 'portrait-1797800000-1', 'taken_at': 1797800000, 'heads': [[520, 430], [1010, 400]],
-                           'names': ['Kaspar_fan', 'Мармеладка'] if names else []},
+                           'names': ['Kaspar_fan ✦ Мастер снежных крепостей', 'Мармеладка ✦ <b>Друг</b> & ""'] if names else []},
                           {'id': 'portrait-1797790000-2', 'taken_at': 1797790000, 'heads': [[800, 380]],
                            'names': ['snow_bandit'] if names else []}]
             return self.send_json(200, {'schema': 1, 'names_public': STATE['mode'] != 'hidden', 'photos': photos, 'next': None})
