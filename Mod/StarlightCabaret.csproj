@@ -4,7 +4,7 @@
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>StarlightCabaret</AssemblyName>
-    <Version>2.34.71</Version>
+    <Version>2.34.72</Version>
     <Deterministic>true</Deterministic>
     <!-- The debug file is named in the DLL by its path: keep the builder's own folders out of what is published. -->
     <PathMap>$(MSBuildProjectDirectory)=/StarlightCabaret</PathMap>
@@ -56,6 +56,7 @@
     <EmbeddedResource Include="LetteringShaders/starlight-lettering-d3d11" LogicalName="CabaretShaders.lettering" />
     <EmbeddedResource Include="SnowShaders/starlight-snow-d3d11" LogicalName="CabaretShaders.snow" />
     <EmbeddedResource Include="SnowPrints/starlight-snowprint-d3d11" LogicalName="CabaretShaders.snowprint" />
+    <EmbeddedResource Include="SnowSplats/starlight-snowsplat-d3d11" LogicalName="CabaretShaders.snowsplat" />
     <EmbeddedResource Include="Grounds/snowmask.png" LogicalName="GroundsSnowMask.png" />
     <EmbeddedResource Include="../Server/data/snow_roofs.json" LogicalName="SnowRoofs.json" />
     <EmbeddedResource Include="../Server/data/library.json" LogicalName="MoonDoor.furniture" />

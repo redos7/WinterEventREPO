@@ -25,13 +25,16 @@ namespace StarlightCabaret
         internal string Look { get; private set; } = "";
         internal int Alive => (powder ? powder.particleCount : 0) + (glints ? glints.particleCount : 0) + (clods ? clods.particleCount : 0) + (crumbs ? crumbs.particleCount : 0) + (lying ? lying.particleCount : 0);
         internal int Clods => (clods ? clods.particleCount : 0) + (crumbs ? crumbs.particleCount : 0);
-        internal int Lying => lying ? lying.particleCount : 0;
+        internal int Lying => (lying ? lying.particleCount : 0) + Splats;
+        /// The splats of thrown balls lying where they struck (SnowSplats).
+        internal int Splats => splats ? splats.Live : 0;
+        SnowSplats splats; MaterialPropertyBlock bounced; Material packed;
         /// For the checks: what the last burst found under it (the height of the ground below it, or nothing).
         internal string LastGround { get; private set; } = "";
 
         internal void Prepare(Transform parent, Material snow, MaterialPropertyBlock bounce, List<UnityEngine.Object> owned)
         {
-            var root = new GameObject("Snow bursts").transform; root.SetParent(parent, false);
+            var root = new GameObject("Snow bursts").transform; root.SetParent(parent, false); bounced = bounce; packed = snow;
             Shader plain = null; foreach (var name in new[] { "Sprites/Default", "Particles/Standard Unlit", "Legacy Shaders/Particles/Alpha Blended" }) { var s = Shader.Find(name); if (s && s.isSupported) { plain = s; break; } }
             if (!plain) throw new InvalidOperationException("no particle shader");
             // The powder and the dusting left lying are lit, as the snow is: the game's lit particle shader, with the
@@ -299,6 +302,7 @@ namespace StarlightCabaret
             }
             // A powder-only impact has no physical fragments. Keep the powder
             // and glints above, without meshes that look like new grabbable snow.
+            // (The splat on what it struck is laid by the server's word of it: Splat, below.)
             if (level > 0 && pieces == 0 && NativeCabaretClient.Implements("snow_impact")) return true;
             // (2.30, RED: «сделай чтобы снежки полностью разбивались») A snowball shatters: its own snow in chunks of a few
             // centimetres thrown off what it hit, out of it and on along it the way the ball came (a ball that skims a wall
@@ -382,6 +386,15 @@ namespace StarlightCabaret
                 }
             }
             return true;
+        }
+
+        /// The splat left where a thrown ball struck: 2.30's, gone since 2.34.1 with the chunks beside it, though only those
+        /// looked like snow to take up. Made at the first one, so that the hall is built no slower for it.
+        internal void Splat(Vector3 at, float size, Vector3 velocity, Func<Vector3, bool> icy)
+        {
+            if (!lying) return;
+            if (!splats) splats = SnowSplats.Make(powder.transform.parent, packed, lying.GetComponent<ParticleSystemRenderer>().sharedMaterial, bounced, Ground(), icy);
+            splats.Lay(at, size, velocity);
         }
 
         /// A ball that hit somebody (2.25, SnowHits): on top of its burst crumbs that fly on the way the ball went (they carry a share of its pace), glints in it.

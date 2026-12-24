@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.72
+
+- A snowball you throw leaves a splat of snow again on what it hits: a wall, the floor, snow, ice, or an object. It lies along the surface, ends at its edges, takes the same light as the snow around it and fades in under five seconds. Everyone sees it in the same place. It had been missing since 2.34.1.
+- Client only: update the mod to see it.
+- Брошенный снежок снова оставляет снежную кляксу на том, во что попал: на стене, полу, снегу, льду или предмете. Она ложится по поверхности, не свисает с краёв, освещена так же, как снег вокруг, и тает меньше чем за пять секунд. Все видят её в одном и том же месте. Её не было с версии 2.34.1.
+- Нужно только обновить мод.
+
 ## 2.34.71
 
 - Small improvements to the estate.
