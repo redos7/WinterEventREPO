@@ -2,6 +2,16 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.73
+
+- Караоке: панель певца больше не закрывает слова на экране зала. У песни без нот певец видит одну строку справа внизу, через 6 секунд она исчезает.
+- Вызов на сцену и «Видео загружается…» — маленькие таблички. У песни с нотами панель певца на треть ниже и полупрозрачная.
+
+### English
+
+- Karaoke: the singer's panel no longer covers the words on the hall's screen. With a song without notes the singer gets one line at the lower right that goes away after 6 seconds.
+- The call to the stage and "Video loading…" are small signs. With a song with notes the singer's panel is a third lower and see-through.
+
 ## 2.34.72
 
 - Брошенный снежок снова оставляет снежную кляксу на том, во что попал: на стене, полу, снегу, льду или предмете. Она ложится по поверхности, не свисает с краёв, освещена так же, как снег вокруг, и тает меньше чем за пять секунд. Все видят её в одном и том же месте. Её не было с версии 2.34.1.
