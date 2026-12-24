@@ -19,7 +19,7 @@ namespace StarlightCabaret
         // mistakes, hint, level, who is inside), a strip of the teams to pick who goes in, its commands and «Туда».
         // The pictures exist only while this section is open: leaving it, or closing the desk, destroys the camera and
         // frees every texture (RoomPreviews).
-        sealed class Card{internal string Laid;internal RectTransform Rect;internal Image Edge,Back,Bar,Track,Progress;internal RawImage Picture;internal TextMeshProUGUI Title,State,Line,Sub;internal MenuButton Start,Hint,Skip,Rival;internal int Index=-1;internal Color Tone;}
+        sealed class Card{internal string Laid;internal RectTransform Rect;internal Image Edge,Back,Bar,Track,Progress;internal RawImage Picture;internal TextMeshProUGUI Title,State,Line,Sub;internal MenuButton Start,Hint,Skip,Rival;internal MenuButton[] Time;internal int Index=-1;internal Color Tone;}
         sealed class Chip{internal RectTransform Rect;internal Image Back,Swatch;internal MenuButton Button;internal int Team;}
         const int Columns=4,CardRows=4;const float GridX=12,GridW=462,CardGap=6,CardH=60,SideX=GridX+GridW+12,SideW=W-12-SideX;
         readonly List<Card> cards=new List<Card>();readonly List<Chip> chips=new List<Chip>(),strip=new List<Chip>();
@@ -31,7 +31,7 @@ namespace StarlightCabaret
         static readonly Color CardFree=new Color(.55f,.68f,.9f,.07f),CardFits=new Color(.45f,.92f,.55f,.13f),CardShut=new Color(.55f,.68f,.9f,.035f),
             CardBusy=new Color(1f,.74f,.25f,.15f),CardLate=new Color(1f,.38f,.30f,.20f),CardWon=new Color(.45f,.92f,.55f,.20f),Misfit=new Color(1f,.62f,.52f,1),FreeWord=new Color(.66f,.84f,.70f,1),
             ScreenBack=new Color(.02f,.025f,.04f,1),Shade=new Color(0,0,0,.52f);
-        RawImage bigPicture;Image bigEdge;TextMeshProUGUI bigBlank,dTitle,dState,dTeam,dPeople,dTime,dMore,dLast,dSend,dVisit;MenuButton dBack,dPrev,dNext,dStart,dRival,dHint,dSkip,dGo,dHome;
+        RawImage bigPicture;Image bigEdge;TextMeshProUGUI bigBlank,dTitle,dState,dTeam,dPeople,dTime,dMore,dLast,dSend,dVisit;MenuButton dBack,dPrev,dNext,dStart,dRival,dHint,dSkip,dGo,dHome;MenuButton[] dTimes;string dTimesLaid;
         readonly Dictionary<MenuButton,DeskPlate> dPlates=new Dictionary<MenuButton,DeskPlate>();string dLaid,dVisitLaid;
         RoomPreviews previews;
         int RoomCount=>((NativeCabaretClient.QuestDefs?["rooms"]) as JArray)?.Count??0;
@@ -110,6 +110,8 @@ namespace StarlightCabaret
             // The room's commands stand on plates, as on the DJ desk (DeskKit.DeskPlate): «Туда» is the primary one.
             foreach(var (b,look) in new[]{(dGo,DeskPlate.Kind.Primary),(dHome,DeskPlate.Kind.Plain),(dStart,DeskPlate.Kind.Primary),(dRival,DeskPlate.Kind.Primary),(dHint,DeskPlate.Kind.Plain),(dSkip,DeskPlate.Kind.Danger)})
                 dPlates[b]=new DeskPlate(b,kit.Font,null,look){Height=16};
+            // «+30 с», «+1 мин», «+3 мин» at the right of the state's own clock (DeskTime.cs).
+            dTimes=TimeButtons(roomDetail,TimeScale);foreach(var b in dTimes)dPlates[b]=new DeskPlate(b,kit.Font){Height=14,Pad=4};
             DeskKit.Show(roomDetail,false);
         }
         RawImage Picture(string name,Transform parent,float x,float y,float w,float h)
@@ -144,7 +146,7 @@ namespace StarlightCabaret
         void StopPreviews(){previews?.Release();previews=null;foreach(var c in cards)if(c.Picture){c.Picture.texture=null;c.Picture.enabled=false;}if(bigPicture){bigPicture.texture=null;bigPicture.enabled=false;}}
         /// A command on its plate: the word sits one padding in, the plate round it; returns the plate's width.
         float OnPlate(MenuButton b,float x,float y){var p=dPlates[b];float w=kit.Place(b,x+p.Pad,y);p.Fit(12f,-y);return w+2*p.Pad;}
-        static bool OverButton(Card c)=>new[]{c.Start,c.Hint,c.Skip,c.Rival}.Any(b=>b&&b.gameObject.activeSelf&&DeskKit.Over((RectTransform)b.transform));
+        static bool OverButton(Card c)=>new[]{c.Start,c.Hint,c.Skip,c.Rival}.Concat(c.Time).Any(b=>b&&b.gameObject.activeSelf&&DeskKit.Over((RectTransform)b.transform));
         void FrameRooms()
         {
             FrameVisit();
@@ -285,6 +287,7 @@ namespace StarlightCabaret
                     DeskKit.Enable(c.Start,can);DeskKit.Enable(c.Hint,false);DeskKit.Enable(c.Skip,false);DeskKit.Enable(c.Rival,false);
                     int send=team;DeskKit.Rebind(c.Start,()=>Do(new JObject{{"do","start"},{"team",send},{"room",id}}));
                 }
+                ShowTime(c.Time,run,id);
                 if(!dragLive)DeskKit.Tint(c.Back,c.Tone);
                 LayCard(c);
             }
@@ -340,6 +343,7 @@ namespace StarlightCabaret
             c.Sub=kit.Text("Sub",c.Rect,8,50,w-12,10,9.5f,DeskKit.Dim);
             c.Track=DeskKit.Box("Time track",c.Rect,4,CardH-4,w-8,3,new Color(1,1,1,.08f));c.Progress=DeskKit.Box("Time left",c.Rect,4,CardH-4,w-8,3,DeskKit.Busy);
             c.Start=kit.Button(c.Rect,L.T("Старт"),()=>{},.5f);c.Hint=kit.Button(c.Rect,L.T("Подсказка"),()=>{},.44f);c.Skip=kit.Button(c.Rect,L.T("Пропуск"),()=>{},.44f);c.Rival=kit.Button(c.Rect,L.T("Соперник"),()=>{},.5f);DeskKit.Colour(c.Rival,DeskKit.Gold);
+            c.Time=TimeButtons(c.Rect,TimeScale);
             PadSpot.Make(c.Rect,null,new Vector2(10,9));
             int at=index;Target(c.Rect,o=>o is TeamDrag d&&(Free(at)&&Fits(at,d.Team)||RivalOpen(at)&&RunTeam(at)!=d.Team&&Members(d.Team)>0),o=>{var d=(TeamDrag)o;team=d.Team;lastTeam=team;var defs=NativeCabaretClient.QuestDefs;Do(new JObject{{"do","start"},{"team",d.Team},{"room",(string)defs["rooms"][at]["id"]}});});
             return c;
@@ -347,9 +351,10 @@ namespace StarlightCabaret
         void LayCard(Card c)
         {
             var shown=new[]{c.Skip,c.Hint,c.Start,c.Rival}.Where(b=>b&&b.gameObject.activeSelf).ToArray();
-            string laid=string.Join("|",shown.Select(DeskKit.Label));if(laid==c.Laid)return;c.Laid=laid;
+            bool timed=c.Time[0].gameObject.activeSelf;string laid=(timed?"+|":"")+string.Join("|",shown.Select(DeskKit.Label));if(laid==c.Laid)return;c.Laid=laid;
+            LayCardLines(c,timed);
             float w=c.Rect.rect.width,right=w-6;
-            foreach(var b in shown){bool top=b==c.Start||b==c.Rival;float s=top?.5f:.44f;float bw=CabaretPauseMenu.Fit(b,kit.Type)*s;kit.Place(b,top?w-6-bw:right-bw,top?24:49);if(!top)right-=bw+8;}
+            foreach(var b in shown){bool top=b==c.Start||b==c.Rival;float s=top?.5f:.44f;float bw=CabaretPauseMenu.Fit(b,kit.Type)*s;kit.Place(b,top?w-6-bw:right-bw,top?timed?18.5f:24:timed?50.5f:49);if(!top)right-=bw+8;}
             // The bottom words stop short of the buttons beside them.
             float used=shown.Where(b=>b!=c.Start&&b!=c.Rival).Sum(b=>CabaretPauseMenu.Fit(b,kit.Type)*.44f+8);
             c.Sub.rectTransform.sizeDelta=new Vector2(Mathf.Max(20,w-12-used),c.Sub.rectTransform.sizeDelta.y);
@@ -406,7 +411,7 @@ namespace StarlightCabaret
             {
                 DeskKit.Say(dTeam,Short(TeamLabel(teams,playing),14)+(rival!=0?" vs "+Short(TeamLabel(teams,rival),12):" · "+Members(playing)+L.T(" чел.")));DeskKit.Tint(dTeam,DeskKit.TeamColour(playing));
                 int left=(int?)run["remaining"]??0,limit=(int?)run["limit"]??(int?)d["limit"]??0,penalty=(int?)run["penalty"]??0;
-                DeskKit.Say(dTime,run["finale"] is JObject fin?((string)fin["outcome"]=="solved"?"+"+(int?)fin["points"]+L.T(" очк.")+((bool?)fin["record"]==true?L.T(" · рекорд!"):""):L.T("время вышло")):L.T("прошло ")+Clock(Math.Max(0,limit-left-penalty))+L.T(" · осталось ")+Clock(left));
+                DeskKit.Say(dTime,run["finale"] is JObject fin?((string)fin["outcome"]=="solved"?"+"+(int?)fin["points"]+L.T(" очк.")+((bool?)fin["record"]==true?L.T(" · рекорд!"):""):L.T("время вышло")):L.T("прошло ")+Clock(Math.Max(0,limit-left-penalty))+L.T(" · осталось ")+Clock(left)+Added(run));
                 int mistakes=(int?)run["mistakes"]??0;bool hinted=!string.IsNullOrEmpty((string)run["hint"]);
                 DeskKit.Say(dMore,L.T("ошибок: ")+mistakes+" · "+(hinted?L.T("подсказка взята"):L.T("без подсказки"))+(run["level"]!=null?" · "+LevelWords[LevelOf(run["level"])]:""));DeskKit.Tint(dMore,DeskKit.Dim);
             }
@@ -417,7 +422,7 @@ namespace StarlightCabaret
             }
             DeskKit.Say(dPeople,inside.Length==0?L.T("внутри никого"):L.T("внутри: ")+string.Join(", ",inside.Select(a=>Short(Name(a),18))));
             var results=quest["results"] as JArray;var last=results?.LastOrDefault(r=>(string)r["room"]==id);
-            DeskKit.Say(dLast,last!=null?L.T("последний раз: ")+Short(TeamLabel(teams,(int)last["team"]),14)+" — "+OutcomeLabel(last,L.T("решили"))+" "+Clock((int)last["seconds"]):"");
+            DeskKit.Say(dLast,last!=null?L.T("последний раз: ")+Short(TeamLabel(teams,(int)last["team"]),14)+" — "+OutcomeLabel(last,L.T("решили"))+" "+Clock((int)last["seconds"])+Added(last):"");
             bool live=previews?.Big(i)!=null;
             DeskKit.Say(bigBlank,live?"":RoomPreviews.HasView(d)?L.T("снимаю…"):L.T("нет вида"));
             // Who goes in: the picked team, chosen on the strip (the same pick as the grid's chips).
@@ -440,6 +445,14 @@ namespace StarlightCabaret
             }
             string laid=string.Join("|",new[]{dStart,dRival,dHint,dSkip}.Where(b=>b.gameObject.activeSelf).Select(DeskKit.Label));
             if(laid!=dLaid){dLaid=laid;float x=SideX+8;foreach(var b in new[]{dStart,dRival,dHint,dSkip})if(b.gameObject.activeSelf)x+=OnPlate(b,x,Main+212)+8;Wire();}
+            ShowTime(dTimes,run,id);
+            string times=dTimes[0].gameObject.activeSelf?"on":"";
+            if(times!=dTimesLaid)
+            {
+                dTimesLaid=times;
+                if(times.Length>0){float x=SideX+SideW-8-dTimes.Sum(b=>CabaretPauseMenu.Fit(b,kit.Type)*TimeScale+2*dPlates[b].Pad)-4*(dTimes.Length-1);foreach(var b in dTimes)x+=OnPlate(b,x,Main+48)+4;}
+                dState.rectTransform.sizeDelta=new Vector2(times.Length>0?78:SideW-16,dState.rectTransform.sizeDelta.y);Wire();
+            }
             RefreshVisit(i,d);
         }
         /// The teams as small chips under the enlarged room: a press picks the one «Старт» sends (the grid's pick too).

@@ -359,7 +359,7 @@ namespace StarlightCabaret
                 case "invalid_coins":return L.T("Монет за раз: до 100 игроку, до 10 каждому всем");
                 case "operator_required":return L.T("Нужна роль оператора");
                 case "target_not_joined":case "not_joined":return L.T("Игрок уже вышел");
-                default:return VisitRefusal(code)??HallLightScenes.Refusal(code)??ScreenConsole.Refusal(code)??ShopRefusal(code)??L.T("Сервер отказал: ")+code;
+                default:return VisitRefusal(code)??TimeRefusal(code)??HallLightScenes.Refusal(code)??ScreenConsole.Refusal(code)??ShopRefusal(code)??L.T("Сервер отказал: ")+code;
             }
         }
         static string Clock(int seconds)=>(Math.Max(0,seconds)/60)+":"+(Math.Max(0,seconds)%60).ToString("00");

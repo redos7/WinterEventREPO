@@ -446,6 +446,9 @@ pub enum QuestCommand {
     Send { team: u8, place: String },
     Start { team: u8, room: String },
     Hint { room: String },
+    /// The host gives a running room more time (quest_time.rs): `seconds` 30, 60 or 180. `press` as for gifts; `begun`: the
+    /// run it is meant for. Clients send it only when the snapshot's `implemented` has "quest_time".
+    Time { room: String, seconds: u32, press: u32, #[serde(default)] begun: Option<u64> },
     /// End a running room without a solve.
     Skip { room: String },
     /// Forget teams, results and the clock; everybody goes back to the hall.
@@ -678,6 +681,8 @@ struct QuestResult {
     level: Difficulty,
     /// Paid to each member (solved only).
     points: i32,
+    /// Seconds the host added (told to clients; not in the checkpoint, whose format older worlds read).
+    added: u32,
 }
 // What a run drew, and the parameters its level gave it where they differ from the room's definition.
 enum PuzzleState {
@@ -851,6 +856,8 @@ struct Run {
     level: Difficulty,
     /// Seconds this run has, and after which the hint shows by itself (never: None).
     limit: u32,
+    /// Seconds the host has added to it (quest_time.rs).
+    added: u32,
     hint_after: Option<u32>,
     /// Seconds taken off the clock by mistakes (hard).
     penalty: u32,
@@ -907,6 +914,8 @@ pub(crate) struct Quest {
     returning: Vec<SavedPerson>,
     /// The level rooms are started at (a setting of the evening: a reset keeps it).
     difficulty: Difficulty,
+    /// The host's last presses for more time, by (actor, press): each is served once.
+    time_presses: std::collections::VecDeque<(i32, u32)>,
 }
 impl Quest {
     pub(crate) fn new(rooms: usize, seed: u64) -> Self {
@@ -1129,7 +1138,7 @@ impl Room {
                     1 => Outcome::Timeout,
                     _ => Outcome::Skipped,
                 };
-                Some(QuestResult { team: r.team, room, outcome, seconds: r.seconds, mistakes: r.mistakes, level: r.level, points: r.points })
+                Some(QuestResult { team: r.team, room, outcome, seconds: r.seconds, mistakes: r.mistakes, level: r.level, points: r.points, added: 0 })
             })
             .collect();
         self.quest.returning = evening.people;
@@ -1379,6 +1388,7 @@ impl Room {
                 let index = self.quest_room(&room)?;
                 self.quest.runs[index].as_mut().ok_or("room_idle")?.hint = true;
             }
+            QuestCommand::Time { room, seconds, press, begun } => return self.quest_add_time(actor, &room, seconds, press, begun),
             QuestCommand::Skip { room } => {
                 let index = self.quest_room(&room)?;
                 let Some(run) = self.quest.runs[index].as_ref() else { return Err("room_idle".into()) };
@@ -1821,7 +1831,7 @@ impl Room {
             PuzzleDef::Scales { .. } => scales_limit(level),
             _ => new_room_limit(&def.puzzle, level, def.limit).unwrap_or_else(|| level.limit(def.limit)),
         };
-        self.quest.runs[index] = Some(Run { team, slots: members.to_vec(), started: self.tick, hint: false, mistakes: 0, state, level, limit, hint_after: level.hint_after(def.hint_after), penalty: 0, ended: None });
+        self.quest.runs[index] = Some(Run { team, slots: members.to_vec(), started: self.tick, hint: false, mistakes: 0, state, level, limit, added: 0, hint_after: level.hint_after(def.hint_after), penalty: 0, ended: None });
     }
     /// Everybody but the one at the lever has a plate to stand on: how many on each. A load drawn again
     /// (hard's second round) is not the one just done, if the team can stand any other way.
@@ -2895,8 +2905,9 @@ impl Room {
                     if !*departed && !home {
                         changed = true;
                         next = Some(PuzzleState::Voyage { code: code.clone(), entered: typed, departed: true, passed: gone, in_time: *in_time, near: seen });
-                    } else if *departed && home {
-                        // Back at the platform: the lock had to be open by now.
+                    } else if *departed && home && run.added == 0 {
+                        // Back at the platform: the lock had to be open by now. (With time added by the host the train
+                        // stands there with the lock open until the clock runs out: quest_time.rs.)
                         over = true;
                     } else if gone != *passed || typed != *entered || seen != *near {
                         changed = true;
@@ -3009,7 +3020,7 @@ impl Room {
                 run.hint = true;
                 changed = true;
             }
-            let out_of_time = elapsed + run.penalty >= run.limit;
+            let out_of_time = elapsed + run.penalty >= run.allowed();
             if changed {
                 self.revision += 1;
             }
@@ -3230,11 +3241,11 @@ impl Room {
                     // move it, so that a client that knows nothing of levels counts down right as well (on easy it
                     // shows the authored limit until less than that is left). Never before tick 0, so a room
                     // begun in a backend's first minute is told by `begun` (the real start), `limit` and `penalty`.
-                    let shift = (run.limit as i64 - def.limit as i64 - run.penalty as i64) * TICK_HZ as i64;
+                    let shift = (run.allowed() as i64 - def.limit as i64 - run.penalty as i64) * TICK_HZ as i64;
                     let started = (run.started as i64 + shift).max(0);
-                    let remaining = run.limit.saturating_sub(elapsed + run.penalty);
+                    let remaining = run.allowed().saturating_sub(elapsed + run.penalty);
                     json!({"id":def.id,"team":run.team,"started":started,"remaining":remaining,"mistakes":run.mistakes,"hint":if run.hint { Value::from(def.hint.clone()) } else { Value::Null },"state":state,
-                        "level":run.level.name(),"begun":run.started,"limit":run.limit,"penalty":run.penalty,
+                        "level":run.level.name(),"begun":run.started,"limit":run.allowed(),"penalty":run.penalty,"added":run.added,
                         "finale":run.ended.as_ref().map_or(Value::Null, |e| ended_public(e, self.tick, elapsed, run.mistakes))})
                 }
             })
@@ -3243,7 +3254,7 @@ impl Room {
             .quest
             .results
             .iter()
-            .map(|r| json!({"team":r.team,"room":quest.rooms[r.room].id,"outcome":match r.outcome { Outcome::Solved => "solved", Outcome::Timeout => "timeout", Outcome::Skipped => "skipped" },"seconds":r.seconds,"mistakes":r.mistakes,"level":r.level.name(),"points":r.points}))
+            .map(|r| json!({"team":r.team,"room":quest.rooms[r.room].id,"outcome":match r.outcome { Outcome::Solved => "solved", Outcome::Timeout => "timeout", Outcome::Skipped => "skipped" },"seconds":r.seconds,"mistakes":r.mistakes,"level":r.level.name(),"points":r.points,"added":r.added}))
             .collect();
         // Everybody who is here, and everybody who earned something and left.
         let mut scores: Vec<(i32, Score, bool)> = self.quest.scores.iter().map(|(a, s)| (*a, s.clone(), self.players.contains_key(a))).collect();
@@ -3302,6 +3313,7 @@ fn new_room_limit(puzzle: &PuzzleDef, level: Difficulty, authored: u32) -> Optio
     };
     Some(match level { Difficulty::Easy => easy, Difficulty::Normal => authored, Difficulty::Hard => hard })
 }
+include!("quest_time.rs");
 include!("quest_score.rs");
 include!("quest_mailrush.rs");
 include!("quest_scales.rs");

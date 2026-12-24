@@ -2616,6 +2616,46 @@
    "ru": " — её снимает оператор",
    "en": " — the operator is filming it"
   },
+  "desktime.0d9ecd06": {
+   "ru": "секунду|секунды|секунд",
+   "en": "second|seconds"
+  },
+  "desktime.171161f6": {
+   "ru": "+1 мин",
+   "en": "+1 min"
+  },
+  "desktime.3a682b65": {
+   "ru": "Комната уже закончилась — время не добавлено",
+   "en": "The room is already over — no time was added"
+  },
+  "desktime.4bdcd941": {
+   "ru": "Больше нельзя: за одну игру можно добавить до 10 минут",
+   "en": "No more: up to 10 minutes can be added to one game"
+  },
+  "desktime.6a3211ca": {
+   "ru": "+3 мин",
+   "en": "+3 min"
+  },
+  "desktime.87cecfcc": {
+   "ru": "минуту|минуты|минут",
+   "en": "minute|minutes"
+  },
+  "desktime.c0997e7e": {
+   "ru": "Ведущий добавил ",
+   "en": "The host added "
+  },
+  "desktime.dfea0569": {
+   "ru": "+30 с",
+   "en": "+30 s"
+  },
+  "desktime.ec6d31bc": {
+   "ru": "Добавить можно 30 секунд, 1 или 3 минуты",
+   "en": "You can add 30 seconds, 1 or 3 minutes"
+  },
+  "desktime.fa912129": {
+   "ru": "Эта комната сейчас не идёт",
+   "en": "This room is not being played now"
+  },
   "djdeck.1e7eb2e0": {
    "ru": "Папка с музыкой недоступна: ",
    "en": "The music folder isn't available: "
@@ -3672,6 +3712,18 @@
    "ru": "правый стик",
    "en": "right stick"
   },
+  "glass.sit": {
+   "ru": "   Войти в вагон",
+   "en": "   Step aboard"
+  },
+  "glass.sprung": {
+   "ru": "Пружина натянута. Теперь ключ снаружи.",
+   "en": "The spring is wound. Now the key outside."
+  },
+  "glass.turnkey": {
+   "ru": "   Повернуть ключ",
+   "en": "   Turn the key"
+  },
   "halllightscenes.0a7c9dbb": {
    "ru": "шар и цветные лучи, весело",
    "en": "mirror ball and coloured beams, lively"
@@ -3819,6 +3871,10 @@
   "hallmusic.e3c97795": {
    "ru": "Свет под музыку",
    "en": "Lights to the music"
+  },
+  "high.jump": {
+   "ru": "Прыгай: вниз лететь мягко",
+   "en": "Jump: it is a soft way down"
   },
   "hosthall.11a90f58": {
    "ru": "тихо",
@@ -9100,29 +9156,13 @@
    "ru": "Луна",
    "en": "Moon"
   },
-  "glass.turnkey": {
-   "ru": "   Повернуть ключ",
-   "en": "   Turn the key"
-  },
-  "glass.sprung": {
-   "ru": "Пружина натянута. Теперь ключ снаружи.",
-   "en": "The spring is wound. Now the key outside."
+  "starthreads.leavelight": {
+   "ru": "   Оставить огонёк",
+   "en": "   Leave a light"
   },
   "water.jump": {
    "ru": "Прыгни в воду",
    "en": "Jump into the water"
-  },
-  "high.jump": {
-   "ru": "Прыгай: вниз лететь мягко",
-   "en": "Jump: it is a soft way down"
-  },
-  "glass.sit": {
-   "ru": "   Войти в вагон",
-   "en": "   Step aboard"
-  },
-  "starthreads.leavelight": {
-   "ru": "   Оставить огонёк",
-   "en": "   Leave a light"
   },
   "world.077b44e9": {
    "ru": "монеты",
