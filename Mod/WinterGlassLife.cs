@@ -10,7 +10,8 @@ namespace StarlightCabaret
         // What moves in the town and round it: the small figures in the globe, the lamps, the clockwork, the snow.
         sealed partial class Town
         {
-            MiniatureGuests within, beyond;
+            MiniatureGuests within;
+            GuestsAfar beyond;
             Transform globeVillage, farRoot;
             Mesh menMesh;
             MeshRenderer menHere, menThere;
@@ -29,16 +30,13 @@ namespace StarlightCabaret
                     {
                         Here = feet => BehindGlass(feet),
                         Where = feet => (feet - CabaretPlugin.Origin - GlassAt) / GlassScale - new Vector3(0, GlassFloor, 0),
-                        Size = 1.45f / GlassScale, Shade = new Color(.5f, .52f, .6f)
+                        Size = 1.45f / GlassScale
                     };
                 }
                 farRoot = new GameObject("Guests at the back of the room").transform;
                 farRoot.SetParent(room.transform, false);
                 made.Add(farRoot.gameObject);
-                beyond = new MiniatureGuests(room, farRoot, default)
-                {
-                    Who = actor => light.Contains(actor), Where = feet => feet - CabaretPlugin.Origin, Size = 1, Shade = new Color(.42f, .44f, .5f)
-                };
+                beyond = new GuestsAfar(farRoot);
             }
             // Whoever lives in the globe lives here too: the fox, the keeper and the hands of the clock, as they move there.
             readonly List<(Transform there, Transform here)> twins = new();
@@ -83,13 +81,12 @@ namespace StarlightCabaret
                     if (here.gameObject.activeSelf != there.gameObject.activeSelf) here.gameObject.SetActive(there.gameObject.activeSelf);
                 }
             }
-            void ClearFigures() { twins.Clear(); within?.Release(); beyond?.Release(); within = beyond = null; menHere = menThere = null; menMesh = null; menSeen = -1; }
+            void ClearFigures() { twins.Clear(); within?.Release(); beyond?.Clear(); within = null; beyond = null; menHere = menThere = null; menMesh = null; menSeen = -1; }
 
             void Figures(bool near)
             {
                 if (near && !Inside) within?.Draw(); else within?.Hide();
-                if (Inside) { HushSome(); Sort(); if (light.Count > 0) beyond?.Draw(); else beyond?.Hide(); }
-                else beyond?.Hide();
+                if (Inside) { HushSome(); Sort(); beyond?.Tick(); }
                 Snowmen();
             }
 

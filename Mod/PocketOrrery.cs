@@ -96,6 +96,7 @@ namespace StarlightCabaret
                 if (unfold<.005f)
                 {
                     Reader=Centre;
+                    Guests.Hide();
                     return;
                 }
                 // Side steps wind the model. An inverted viewer sees the

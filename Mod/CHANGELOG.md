@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.77
+
+- Small improvements to the estate.
+- Client only: update the mod.
+- Небольшие улучшения поместья.
+- Нужно только обновить мод.
+
 ## 2.34.76
 
 - Names above guests follow the guest: from three metres on a name shrinks with the distance as the costume does, and it stands right over the hat at any distance. Close by it is never larger than before, and far off it keeps a small size that can still be read.

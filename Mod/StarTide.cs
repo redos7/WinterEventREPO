@@ -215,6 +215,7 @@ namespace StarlightCabaret
         void HideStarTide()
         {
             foreach (var piece in below) if (piece) piece.forceRenderingOff = true;
+            orrery?.Guests.Hide();
             if (!skyVisible) return;
             foreach (var draw in heavens) if (draw) draw.forceRenderingOff = true;
             if (skylight) skylight.forceRenderingOff = true;

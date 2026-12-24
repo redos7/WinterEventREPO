@@ -12,7 +12,7 @@ namespace StarlightCabaret
         // switched once on the way in. The nearest guests on the ice are themselves, the others one light mesh.
         sealed partial class Water
         {
-            const int Skaters = 10;
+            const int Skaters = 4;
             const float Shows = 28;
             readonly List<Renderer> hushed = new(), found = new();
             readonly List<Light> dim = new();
@@ -89,53 +89,38 @@ namespace StarlightCabaret
                 dim.Clear();
                 foreach (var (l, shadows) in sharp) if (l) l.shadows = shadows;
                 sharp.Clear();
-                foreach (var off in plain.Values) foreach (var r in off) if (r) r.forceRenderingOff = false;
-                plain.Clear(); light.Clear();
-                beyond?.Hide();
+                beyond?.Clear();
             }
 
-            readonly Dictionary<int, List<Renderer>> plain = new();
             readonly List<(float far, int actor, NativeGuestView guest)> order = new();
-            readonly HashSet<int> light = new();
-            MiniatureGuests beyond;
+            GuestsAfar beyond;
             float sortAt;
             void Sort()
             {
                 if (Time.unscaledTime >= sortAt)
                 {
                     sortAt = Time.unscaledTime + .35f;
-                    order.Clear(); light.Clear();
+                    order.Clear();
                     var guests = NativeCabaretClient.Guests; var eye = Camera.main;
-                    if (guests == null || !eye) return;
+                    if (guests == null || !eye || beyond == null) return;
                     var middle = CabaretPlugin.Origin + WaterAt;
                     foreach (var pair in guests)
                     {
                         var g = pair.Value;
                         if (!g || !g.gameObject.activeInHierarchy) continue;
-                        if (Below(g.transform.position)) { Whole(pair.Key); continue; }
+                        if (Below(g.transform.position)) { beyond.Whole(pair.Key); continue; }
                         float far = (g.transform.position - eye.transform.position).magnitude;
-                        order.Add((far - (plain.ContainsKey(pair.Key) ? 0 : .5f), pair.Key, g));
+                        order.Add((far - (beyond.Has(pair.Key) ? 0 : .5f), pair.Key, g));
                     }
                     order.Sort((a, b) => a.far.CompareTo(b.far));
                     for (int i = 0; i < order.Count; i++)
                     {
                         var (_, actor, guest) = order[i];
                         bool near = (guest.transform.position - middle).sqrMagnitude < 16 * 16;
-                        if (i < Skaters && near) { Whole(actor); continue; }
-                        if (near) light.Add(actor);
-                        if (plain.ContainsKey(actor)) continue;
-                        var off = new List<Renderer>();
-                        foreach (var r in guest.GetComponentsInChildren<Renderer>(true)) if (!r.forceRenderingOff) { r.forceRenderingOff = true; off.Add(r); }
-                        plain[actor] = off;
+                        if (i < Skaters && near) beyond.Whole(actor); else beyond.Take(actor, guest, near);
                     }
                 }
-                if (light.Count > 0) beyond?.Draw(); else beyond?.Hide();
-            }
-            void Whole(int actor)
-            {
-                if (!plain.TryGetValue(actor, out var off)) return;
-                foreach (var r in off) if (r) r.forceRenderingOff = false;
-                plain.Remove(actor);
+                beyond?.Tick();
             }
         }
     }

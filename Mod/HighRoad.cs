@@ -294,8 +294,8 @@ namespace StarlightCabaret
                 }
                 if (pool) pool.enabled = false;
                 first.T.gameObject.SetActive(false); spare.Add(first);
-                // The light figures of guests far below: made here, on the way to the belfry, and not at the first step up.
-                yield return null; beyond ??= Small(); beyond.Draw(); beyond.Hide();
+                // The robot's parts are read back here, on the way to the belfry, and not at the first step up.
+                yield return null; beyond ??= new GuestsAfar(root); GuestBody.Foresee();
             }
 
             void BuildFloor()
@@ -363,7 +363,7 @@ namespace StarlightCabaret
             {
                 Thick(); Unscout(); looked = 0;
                 ready = false;
-                ClearSound(); ClearLook(); ClearHall(); beyond?.Release(); beyond = null;
+                ClearSound(); ClearLook(); ClearHall(); beyond?.Clear(); beyond = null;
                 foreach (var o in made) if (o) Destroy(o);
                 made.Clear(); within = 0;
                 root = null; Floor = null;

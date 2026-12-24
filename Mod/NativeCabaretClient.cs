@@ -1402,6 +1402,8 @@ namespace StarlightCabaret
         bool shownInside;
         /// Inside the library, as last drawn (Places.DoorGuests asks it every frame somebody looks).
         internal bool InsideNow => shownInside;
+        /// The frame they were last drawn in small (MiniatureGuests.cs): what stops when nobody looks goes on for that.
+        internal int SmallAt=-9;
         static int bodyPart=-1,headPart=-1;
         /// The palette colour of a guest's body or head, out of the colours their client said.
         internal static int ColourAt(string code,bool head)
