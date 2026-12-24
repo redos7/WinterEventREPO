@@ -6,12 +6,14 @@
 - A name no longer jumps or tips when its owner talks, nods or looks around. It goes with the body: walking, jumping, crouching, sitting down.
 - You see yourself on the hall's screen when the operator films you, as everybody else sees you: costume, pose, what you hold and your mouth as you talk. The host sees themself in the quest rooms' pictures too.
 - The operator, when not hidden, no longer films from inside their own head: no giant eyes and no costume cut open by the lens on the hall's screen. In their own picture they cast a shadow and nothing more.
+- An operator who hid while crouching, falling or flying down came back without a waist and with a flat chest, and stayed so for everybody else. The figure keeps its shape now.
 - The game's own sounds on arrival are gone: the two blows of the caption, the camera's rush and the hidden truck with its door and screen. The mod's chime, the train's whistle and the hall remain; in the ordinary game nothing changes.
 - Client only: update the mod to have it.
 - Имена над гостями держатся за гостя: с трёх метров имя уменьшается с расстоянием вместе с костюмом и на любом расстоянии стоит сразу над шапкой. Вблизи оно не крупнее прежнего, вдали остаётся небольшим, но читаемым.
 - Имя больше не прыгает и не качается, когда человек говорит, кивает или оглядывается. Оно следует за телом: ходьба, прыжок, присед, посадка на стул.
 - Когда вас снимает оператор, вы видите на экране зала и себя — так, как вас видят остальные: костюм, поза, вещь в руках, рот при разговоре. Ведущий виден себе и на картинках квест-комнат.
 - Оператор, если он не скрыт, больше не снимает изнутри собственной головы: на экране зала нет ни огромных глаз, ни разрезанного объективом костюма. В своём кадре он только отбрасывает тень.
+- Оператор, скрывшийся в приседе, в падении или на спуске в полёте, появлялся снова без талии и с плоской грудью и оставался таким для всех остальных. Теперь фигура сохраняется целой.
 - Убраны звуки самой игры при входе: два удара надписи, взмах камеры и спрятанный грузовик с дверью и экраном. Звон мода, гудок поезда и звуки зала остались; в обычной игре всё как было.
 - Нужно только обновить мод.
 

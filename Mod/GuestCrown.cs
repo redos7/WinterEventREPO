@@ -21,7 +21,7 @@ namespace StarlightCabaret
         // By costume, in the rig's metres: the height of its top over the neck.
         static readonly Dictionary<int, float> Known = new Dictionary<int, float>();
 
-        float height, over, provisionalUntil;
+        float height, over, settled, next;
         int costume = int.MinValue, frame = -1;
         bool measured, placed;
         Vector3 at, last, slip;
@@ -43,18 +43,19 @@ namespace StarlightCabaret
         internal Vector3 Over(in Body body)
         {
             if (frame == Time.frameCount) return at;
-            if (body.costume != costume) { costume = body.costume; measured = false; provisionalUntil = Time.unscaledTime + .25f; }
-            // A costume just put on settles for a moment. Measured standing, once and for everybody who wears it.
+            if (body.costume != costume) { costume = body.costume; measured = false; over = Skull; settled = Time.unscaledTime + 1.2f; next = 0; }
+            // A costume just put on takes a moment to stand as it will: hair and plumes rise. The highest it was seen in its first
+            // second, standing, counts from then on for everybody who wears it.
             if (!measured)
             {
                 if (Known.TryGetValue(costume, out float known)) { over = known; measured = true; }
-                else if (body.dressed && Time.unscaledTime >= provisionalUntil)
+                else if (body.dressed && Time.unscaledTime >= next)
                 {
-                    over = Measure(body);
-                    if (body.stance == 0) { Known[costume] = over; measured = true; }
-                    else provisionalUntil = Time.unscaledTime + 1;
+                    next = Time.unscaledTime + .15f;
+                    over = Mathf.Max(over, Measure(body));
+                    if (body.stance != 0) settled = Time.unscaledTime + .5f;
+                    else if (Time.unscaledTime >= settled) { Known[costume] = over; measured = true; }
                 }
-                else if (!placed) over = Measure(body);
             }
             bool down = body.stance == 3;
             float wants = down ? Fallen + Middle : (body.stance == 2 ? Crawling : body.stance == 1 ? Crouched : Standing) + over;
