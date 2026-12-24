@@ -39,7 +39,7 @@ Shader "StarlightCabaret/StillSurface"
                 float3 v=normalize(_WorldSpaceCameraPos-i.world);v.yz=-v.yz;      // into its own upright metres
                 float facing=saturate(dot(v,n));float f=.03+.97*pow(1-facing,5);
                 float3 r=reflect(-v,n);float west=saturate(dot(normalize(r.xz+1e-4),normalize(float2(-.55,-.84)))*.5+.5);
-                float3 sky=lerp(lerp(float3(.20,.13,.25),float3(.95,.42,.2),west*west*west),float3(.05,.05,.15),saturate(r.y*2.2));
+                float3 sky=lerp(lerp(float3(.44,.27,.40),float3(1.2,.60,.27),west*west*west),float3(.075,.09,.25),saturate(r.y*2.0));
                 float3 c=lerp(_Deep.rgb,sky,saturate(f*1.6));float alpha=saturate(.10+f*.62);
                 float3 shine=0;
                 [unroll]for(int q=0;q<14;q++)

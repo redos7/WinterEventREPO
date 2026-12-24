@@ -12,12 +12,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import keepsake as k
-from keepsake import O, X, Y, Z, ball, beam, box, radial, rod, spun, star, v, window, wreath
+import winter_glass_art as art
+from keepsake import O, X, Y, Z, ball, radial, spun, star, v
+from winter_glass_art import beam, box, cushion, flat_box, glassware, icicles, rod, small_globe, tube, turned, window, wreath
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 ROOT = Path(__file__).resolve().parents[1]
-k.OUT = ROOT / 'Mod/WinterGlass/town.glb'
+k.OUT = ROOT / 'Mod/WinterGlass/town.glb'        # packed at the end (Mod/Packed.cs)
 SCALE = 18
 CENTRE = .45            # of the glass over the miniature's floor
 solids = []             # [x, y, z, w, h, d, yaw, pitch]: pitch about X, then yaw about Y
@@ -64,7 +66,7 @@ def wall(paint, fixed, axis, lo, hi, y0, y1, t, holes=(), hard=True):
         centre = v((a + b) / 2, (c + d) / 2, fixed) if axis == 'x' else v(fixed, (c + d) / 2, (a + b) / 2)
         size = (b - a, d - c, t) if axis == 'x' else (t, d - c, b - a)
         if paint:
-            box(paint, centre, *size)
+            flat_box(paint, centre, *size)
         if hard:
             solid(centre, *size)
     at = lo
@@ -88,12 +90,12 @@ def house():
         wall(paint, x0 + inner, 'z', z0 + WALL, z1 - WALL, .13, EAVES, WALL, (), hard)
         wall(paint, x1 - inner, 'z', T.z + TD / 2, z1 - WALL, .13, EAVES, WALL, (), hard)
         wall(paint, x1 - inner, 'z', z0 + WALL, T.z - TD / 2, .13, EAVES, WALL, (), hard)
-    for j in range(11):
-        y = .185 + .035 * j
-        p = 'plum' if j % 2 else 'red'
-        for z, holes in ((z1 + .0015, front), (z0 - .0015, back)):
-            wall(p, z, 'x', x0 - .003, x1 + .003, y - .0165, y + .0165, .003, holes, False)
-        wall(p, x0 - .0015, 'z', z0, z1, y - .0165, y + .0165, .003, (), False)
+    for j in range(22):
+        y = .1685 + .0175 * j
+        p = 'plum' if (j * 7) % 5 == 1 else 'red'
+        for z, out, holes in ((z1, 1, front), (z0, -1, back)):
+            art.clapboards(p, z, 'x', x0 - .003, x1 + .003, y, y + .0175, out, holes)
+        art.clapboards(p, x0, 'z', z0, z1, y, y + .0175, -1)
     for side in (-1, 1):
         f = Z * side
         origin = v(HX, 0, HZ) + f * .228
@@ -116,16 +118,35 @@ def house():
     hinge = f + v(-DOOR_W / 2 + .004, FLOOR, -WALL - .002)
     along = v(-.36, 0, -1).normalized()
     leaf = hinge + along * (DOOR_W / 2)
-    box('jade', leaf + Y * (DOOR_H / 2), DOOR_W, DOOR_H - .004, .008, along, Y, along.cross(Y))
-    for h in (.03, .1, .17):
-        box('leaf', leaf + Y * h, DOOR_W * .8, .045, .011, along, Y, along.cross(Y))
+    out = along.cross(Y)
+    box('jade', leaf + Y * (DOOR_H / 2), DOOR_W, DOOR_H - .004, .008, along, Y, out)
+    for h, t in ((.036, .046), (.146, .078)):        # panels in frames, the upper pair glazed
+        for i in (-1, 1):
+            q = leaf + Y * h + along * (i * DOOR_W * .22)
+            box('leaf', q, DOOR_W * .36, t, .0115, along, Y, out)
+            box('linen' if h > .1 else 'jade', q, DOOR_W * .28, t - .012, .0125, along, Y, out)
+            if h > .1:          # lace behind small panes
+                for d in (-1, 1):
+                    box('leaf', q + out * (d * .0064), .0030, t - .010, .0020, along, Y, out)
+                    for e in (-1, 1):
+                        box('leaf', q + out * (d * .0064) + Y * (e * .0125), DOOR_W * .29, .0030, .0020, along, Y, out)
+    for h in (.02, .1, .18):
+        for i in (-1, 1):
+            box('brass', leaf - along * (DOOR_W * .36) + Y * h + out * (i * .0048), DOOR_W * .24, .006, .002, along, Y, out)
+    wreath(leaf + Y * .142 - out * .012, .019, along, -out)
     k.m.bulb(hinge + along * (DOOR_W * .9) + Y * .09 + along.cross(Y) * .009, .005, 'gold')
     # Trodden snow up to the sill: nobody has to climb.
     lo, hi = v(HX, .150, z1 + .1), v(HX, FLOOR, z1 - .012)
     up = (hi - lo).normalized()
     normal = up.cross(X) if up.cross(X).y > 0 else X.cross(up)
     c, length = (lo + hi) * .5 - normal * .01, (hi - lo).length
-    box('ice', c, .19, .02, length, X, normal, up)
+    box('stone', c, .19, .02, length, X, normal, up, .003)
+    for i in range(4):
+        t = (i + .5) / 4
+        box('stone', lo.lerp(hi, t) + normal * .0006, .184, .004, length / 4 - .004, X, normal, up, .0012)
+    for i in (-1, 1):
+        for j in range(5):
+            cushion(lo.lerp(hi, (j + .5) / 5) + X * (i * .098) + normal * .001, .020, .016 + .004 * (j % 2), length * .15, seed=j + i * 7)
     solid(c, .19, .02, length, 0., degrees(atan2(hi.y - lo.y, lo.z - hi.z)))
     # The low door out: a brass arch.
     b = v(BACK_X, 0, z0)
@@ -138,7 +159,11 @@ def house():
     block('wood', v(HX, FLOOR - .012, HZ), HW - .02, .024, HD - .02)
     for j in range(19):
         z = z0 + .024 + j * .0222
-        box('log' if j % 3 else 'wood', v(HX, FLOOR + .0004, z), HW - .034, .0016, .0205)
+        at = HX - HW / 2 + .017
+        while at < HX + HW / 2 - .02:        # boards of many lengths
+            end = min(at + .10 + .07 * ((j * 37 + int(at * 1000)) % 5) / 4, HX + HW / 2 - .017)
+            box('log' if (j * 5 + int(at * 200)) % 3 else 'wood', v((at + end) / 2, FLOOR + .0004, z), end - at - .0007, .0016, .0212, edge=.0003)
+            at = end
     box('wood', v(HX, CEILING + .006, HZ), HW - .02, .012, HD - .02)
     for j in range(5):
         beam('log', v(x0 + .01, CEILING - .009, z0 + .05 + j * .086), v(x1 - .01, CEILING - .009, z0 + .05 + j * .086), .018, .014)
@@ -272,6 +297,14 @@ def tower():
             block('wood', T + corner - Y * .006, w, .012, w)
         if i % 2 == 1:
             k.lantern_small(T + corner + Y * .085 - v(corner.x, 0, corner.z).normalized() * -.018)
+    # Going up, one passes everybody who has wound it before, and small flags from landing to landing.
+    for j in range(9):
+        side9 = j % 4
+        y = FLOOR + .128 + .060 * j
+        f = radial(side9 * pi / 2)
+        out = (TD if side9 % 2 == 0 else TW) / 2 - TWALL - .0016
+        c = T + Y * y + f * out + Y.cross(f) * (.014 if j % 2 else -.012)
+        art.portrait(c, .030 if j % 3 else .024, .036 if j % 3 else .030, -f, j)
     # The chamber's floor, open over the last flight and a half.
     y = CHAMBER - .006
     gap_x, gap_z = ix - w - .002, iz - w - .002
@@ -358,128 +391,335 @@ def hearth():
         box('snow', a + Y * .013, .0065, .006, .0115)
 
 
-def tiny_globe(p, r):
-    spun('wood', p, [(0, r * .95), (r * .3, r * .72)], 14)
-    spun('gold', p, [(r * .3, r * .78), (r * .42, r * .72)], 14)
-    ball('snow', p + Y * (r * .5), r * .66, r * .26, r * .66, 10, 4)
-    box('red', p + Y * (r * .9), r * .42, r * .36, r * .36)
-    spun('snow', p + Y * (r * 1.07), [(0, r * .36), (r * .3, r * .04)], 4)
-    k.m.bulb(p + v(0, r * .9, r * .2), r * .07, 'light')
+def shelf_train():
+    """A train small enough for the people in the small globes; it goes round its hill on the bench by itself."""
+    r = .0190
+    for i, (a, paint) in enumerate(((0, 'jade'), (-.42, 'red'), (-.80, 'red'), (-1.18, 'gold'))):
+        c, along = radial(a) * r, v(cos(a), 0, -sin(a))
+        out = radial(a)
+        box('iron', c + Y * .0009, .0062, .0008, .0030, along, Y, out)
+        if i == 0:
+            turned(paint, c + Y * .0030 - along * .0028, [(0, 0), (0, .0014), (.0050, .0014), (.0055, .0009), (.0055, 0)], 10, along, Y)
+            box('red', c + Y * .0034 - along * .0022, .0022, .0036, .0030, along, Y, out)
+            turned('iron', c + Y * .0040 + along * .0016, [(0, .0004), (.0020, .0006), (.0022, .0009)], 8)
+            k.m.bulb(c + Y * .0030 + along * .0030, .0005, 'light')
+        else:
+            box(paint, c + Y * .0029, .0058, .0032, .0030, along, Y, out)
+            box('pane', c + Y * .0033, .0044, .0011, .0032, along, Y, out)
+            box('snow', c + Y * .0047, .0060, .0005, .0033, along, Y, out)
+        for s in (-1, 1):
+            for t in (-1, 1):
+                turned('brass', c + along * (s * .0018) + out * (t * .0014) + Y * .0007, [(-.0002, 0), (-.0002, .0007), (.0002, .0007), (.0002, 0)], 8, out, Y)
 
 
 def workshop():
     z0 = HZ - HD / 2 + WALL
-    # The bench under the eastern window of the back wall.
+    # The bench under the eastern window of the back wall: a thick worn top, drawers, turned legs.
     b = v(-.055, FLOOR, z0 + .034)
-    box('log', b + Y * .044, .19, .008, .062)
-    box('wood', b + v(0, .0385, .028), .19, .009, .004)
+    for i in range(4):
+        box('log' if i % 2 else 'wood', b + v(0, .0442, -.0232 + .0155 * i), .19, .0076, .0152)
+    box('wood', b + v(0, .0375, .0265), .184, .0052, .004)
     for i in (-1, 1):
         for j in (-1, 1):
-            box('wood', b + v(i * .088, .02, j * .025), .008, .04, .008)
+            turned('wood', b + v(i * .087, 0, j * .024), [(0, .0042), (.003, .0050), (.007, .0034), (.018, .0046), (.028, .0032), (.032, .0050), (.040, .0050)], 14)
+    for i in range(3):
+        c = b + v(-.056 + .056 * i, .0325, .0240)
+        box('log', c, .050, .0135, .006)
+        box('wood', c + Z * .0032, .044, .0090, .0010)
+        turned('brass', c + Z * .0036, [(0, .0012), (.0010, .0009), (.0022, .0016), (.0030, .0013), (.0032, 0)], 10, Z, X)
     box('wood', b + Y * .012, .17, .004, .05)
     solid(b + Y * .024, .19, .048, .062)
-    tiny_globe(b + v(-.062, .048, .004), .017)
-    tiny_globe(b + v(.012, .048, -.012), .012)
-    # A half-finished one: the wood and the snow, its glass still beside it.
-    p = b + v(-.02, .048, .01)
-    spun('wood', p, [(0, .013), (.004, .01)], 14)
-    ball('snow', p + Y * .006, .009, .003, .009, 10, 4)
-    # Tools, a vice, a lamp with a green shade, gears.
+    top = b + Y * .048
+    # Finished: the finest one he has made, on a cloth, turned to the room.
+    turned('rose', top + v(-.066, .0002, .002), [(0, .0245), (.0008, .0240), (.0008, 0)], 26, wave=lambda a: 1 + .03 * sin(a * 9))
+    small_globe(top + v(-.066, .001, .002), .0195, 4)
+    k.m.special.append([*(top + v(-.066, .022, .012)), .06])
+    # In work: the foot is turned, the snow is laid, the house waits in tweezers' reach and its glass beside it.
+    p = top + v(-.022, 0, .010)
+    turned(['iron', 'brass', 'iron'], p, [(0, .0105), (.0016, .0100), (.0030, .0070), (.0036, .0070)], 18)
+    turned(['wood', 'log', 'gold', 'gold'], p + Y * .0036, [(0, .0135), (.0022, .0140), (.0050, .0112), (.0066, .0112), (.0070, .0100)], 22)
+    cushion(p + Y * .0104, .0098, .0030, .0098)
+    for j, (x, z, h) in enumerate(((-.0040, -.0020, .0060), (.0046, -.0026, .0044), (.0050, .0030, .0034))):
+        turned(['pine', 'snow'], p + v(x, .0125, z), [(0, h * .42), (h * .5, h * .20), (h, 0)], 9)
+    c = p + v(.0215, .0002, .0070)
+    box('red', c + Y * .0024, .0060, .0048, .0050, radial(.6), Y, radial(.6 + pi / 2))
+    box('snow', c + Y * .0056, .0074, .0016, .0064, radial(.6), Y, radial(.6 + pi / 2))
+    glassware.append((p + v(-.0020, .0118, -.0245), .0112))
+    turned('cream', p + v(-.0020, .0004, -.0245), [(0, .0060), (.0010, .0062), (.0010, .0046), (.0002, .0040)], 16)
+    for s in (-1, 1):
+        rod('ice', p + v(.0130, .0008, .0165), p + v(.0265, .0012, .0150 + s * .0012), .0004, .0003, 6)
+    # A lamp on a bent arm, right over it.
+    lamp = top + v(-.004, 0, -.022)
+    turned('brass', lamp, [(0, .0070), (.0012, .0072), (.0024, .0030), (.0034, .0016)], 18)
+    tube('brass', [lamp + v(0, .003 + .036 * t, 0) for t in (0, .5, 1)] + [lamp + v(-.0035 * t, .039 + .0045 * sin(t * 2.6), .015 * t) for t in (.33, .66, 1)], .0011, 8)
+    head = lamp + v(-.0045, .0365, .0190)
+    turned(['jade', 'jade', 'brass', 'brass'], head, [(-.0030, .0118), (.0024, .0082), (.0060, .0036), (.0078, .0030), (.0082, 0)], 22)
+    turned('cream', head, [(-.0031, .0112), (.0022, .0076)], 22)
+    k.m.bulb(head - Y * .0012, .0036, 'light', .05)
+    k.m.special.append([*(head + v(0, -.012, .002)), .085])
+    # A glass one looks through, on its stand.
+    q = top + v(.0195, 0, -.014)
+    turned('brass', q, [(0, .0050), (.0012, .0050), (.0020, .0016)], 14)
+    rod('brass', q, q + Y * .0190, .0008, n=7)
+    turned('gold', q + v(0, .0245, 0), [(-.0010, .0062), (-.0010, .0072), (.0010, .0072), (.0010, .0062)], 24, v(0, .42, 1).normalized(), X)
+    glassware.append((q + v(0, .0245, 0), .0060))
+    # The small railway: its hill, its tunnel, a wood and a house. The train is drawn apart, since it goes.
+    r = top + v(.062, 0, -.004)
+    turned(['wood', 'log', 'snow'], r, [(0, .0260), (.0012, .0262), (.0022, .0252), (.0024, 0)], 34)
+    turned('brass', r, [(.0024, .0197), (.0028, .0197), (.0028, .0183), (.0024, .0183)], 40)
+    ball('snow', r + v(-.002, .0022, -.001), .0135, .0110, .0120, 20, 9)
+    ball('snow', r + v(.0050, .0022, .0036), .0085, .0060, .0080, 16, 8)
+    for i in range(9):
+        a = 1.1 * i
+        s = .0060 + .0050 * ((i * 7) % 5) / 5
+        c = r + v(sin(a) * s, .0118 - s * .62, cos(a) * s)
+        turned(['pine', 'leaf'], c, [(0, .0018), (.0026, .0010), (.0052, 0)], 7)
+    box('red', r + v(-.0040, .0128, .0020), .0038, .0032, .0032)
+    box('snow', r + v(-.0040, .0150, .0020), .0048, .0012, .0042)
+    k.m.bulb(r + v(-.0040, .0128, .0037), .0006, 'light')
+    # Paint in pots with the colour run over the rims; brushes in a mug; a jar of snow and its scoop.
+    for i, paint in enumerate(('red', 'gold', 'teal', 'navy', 'moss', 'rose')):
+        c = top + v(-.0905 + .0088 * (i % 3), 0, .0205 - .0085 * (i // 3))
+        turned(['iron', 'iron', paint, paint], c, [(0, .0032), (.0052, .0034), (.0058, .0036), (.0058, .0030), (.0050, 0)], 14)
+        rod(paint, c + v(.0028, .0053, .0018), c + v(.0033, .0022, .0021), .0007, .0004, 6)
+    c = top + v(.0385, 0, -.0215)
+    turned('teal', c, [(0, .0040), (.0095, .0044), (.0100, .0046), (.0100, .0038), (.003, .0034)], 14)
     for i in range(6):
-        t = b + v(.03 + .009 * i, .0495, .014 - .002 * (i % 3))
-        rod('log', t - Z * .009, t, .0017, n=6)
-        rod('ice', t, t + Z * .011, .0009, n=5)
-    box('iron', b + v(.083, .055, .02), .012, .014, .02)
-    rod('iron', b + v(.083, .053, .03), b + v(.083, .053, .044), .0016, n=6)
-    lamp = b + v(.056, .048, -.018)
-    rod('brass', lamp, lamp + Y * .03, .0014, n=6)
-    spun('jade', lamp, [(.028, .013), (.038, .004)], 14)
-    k.m.bulb(lamp + Y * .029, .0045, 'light', .05)
-    k.m.special.append([*(lamp + v(0, .02, .01)), .12])
-    for i, (dx, r) in enumerate(((-.036, .009), (-.042, .006), (.0, .007))):
-        c = b + v(dx, .0495, .022)
-        spun('brass', c, [(0, r), (.0022, r)], 12)
-        for j in range(12):
-            a = radial(tau * j / 12)
-            box('brass', c + a * r + Y * .0011, .0022, .0022, .003, Y.cross(a), Y, a)
-    # Shelves above it: globes, jars, books.
+        d = (Y + radial(i * 1.05) * .28).normalized()
+        rod('log', c + Y * .005, c + Y * .005 + d * .0150, .0005, n=6)
+        turned(['brass', 'rose' if i % 2 else 'cream'], c + Y * .005 + d * .0150, [(0, .0007), (.0014, .0008), (.0042, 0)], 7, d, d.cross(X).normalized())
+    c = top + v(.0325, 0, .0165)
+    turned(['ice', 'ice', 'gold', 'gold'], c, [(0, .0062), (.0095, .0062), (.0105, .0056), (.0125, .0058), (.0125, 0)], 18)
+    cushion(c + v(.0110, .0003, .0020), .0046, .0024, .0040, seed=4)
+    rod('brass', c + v(.0105, .0022, .0020), c + v(.0195, .0062, .0040), .0005, n=6)
+    # His drawing under all of it, one corner rolling up, a pencil across.
+    s = top + v(.0050, .0003, .0215)
+    box('navy', s, .040, .0004, .0170, radial(1.62), Y, radial(1.62 - pi / 2), 0)
+    rod('navy', s + v(.0205, .0012, -.0090), s + v(.0200, .0012, .0085), .0015, n=12)
+    for a, q, w in ((-.0090, .0055, .0003), (-.0090, .0040, .0002), (.0060, .0048, .0002)):
+        turned('ice', s + v(a, .0003, 0), [(0, q), (.0001, q), (.0001, q - w), (0, q - w)], 26)
+    rod('gold', s + v(-.0020, .0010, .0060), s + v(.0120, .0010, .0030), .0006, .0004, 6)
+    # Tools on their nails, each before its painted shadow.
+    w = v(-.055, FLOOR + .0745, z0)
+    box('wood', w + Z * .0012, .150, .034, .0024)
+    for i in range(9):
+        x = -.066 + .0165 * i
+        c = w + v(x, .0125, .0030)
+        rod('iron', c - Z * .001, c + Z * .0022, .0004, n=6)
+        g = c + v(0, -.001, .0012)
+        kind = i % 5
+        if kind == 0:       # a hammer
+            rod('log', g - Y * .0190, g - Y * .001, .0010, .0009, 8)
+            box('iron', g - Y * .0010, .0080, .0032, .0030)
+        elif kind == 1:     # pliers
+            for t in (-1, 1):
+                tube('red', [g + v(t * .0006, -.0070, 0), g + v(t * .0024, -.0125, 0), g + v(t * .0020, -.0200, 0)], .0008, 7)
+                rod('iron', g + v(t * .0006, -.0070, 0), g + v(t * .0003, -.0005, 0), .0010, .0004, 7)
+        elif kind == 2:     # a fine saw
+            tube('iron', [g + v(-.0026, -.0190, 0), g + v(-.0034, -.0100, 0), g + v(-.0026, -.0015, 0), g + v(.0026, -.0015, 0), g + v(.0026, -.0190, 0)], .0005, 6)
+            rod('log', g + v(.0026, -.0190, 0), g + v(.0026, -.0235, 0), .0012, .0010, 8)
+        elif kind == 3:     # a chisel
+            turned(['ice', 'brass', 'jade', 'jade'], g - Y * .0220, [(0, .0004), (.0105, .0009), (.0118, .0012), (.0170, .0016), (.0200, .0010)], 9)
+        else:               # callipers
+            for t in (-1, 1):
+                tube('brass', [g + v(0, -.0015, 0), g + v(t * .0042, -.0085, 0), g + v(t * .0036, -.0155, 0), g + v(t * .0006, -.0195, 0)], .0005, 6)
+    # Shelves above it: everything he has kept.
     for level in range(3):
         y = FLOOR + .1 + .038 * level
         s = v(-.055, y, z0 + .012)
         box('log', s, .19, .004, .024)
+        box('wood', s + v(0, -.0032, .0112), .19, .0022, .0014)
+        for i in (-1, 0, 1):
+            tube('iron', [s + v(i * .080, -.0020, .0095), s + v(i * .080, -.0040, .0060), s + v(i * .080, -.0120, .0010)], .0009, 6)
         for i in range(9):
             q = s + v(-.084 + .021 * i, .002, .0)
             kind = (i * 5 + level * 3) % 4
-            if kind == 0:
-                tiny_globe(q, .0085)
+            if kind == 0 or (i, level) in ((3, 1), (6, 0)):
+                small_globe(q, .0088, (i + level * 2) % 4)
             elif kind == 1:
-                spun(('teal', 'ice', 'red')[i % 3], q, [(0, .006), (.012, .006), (.016, .004)], 10)
-                rod('gold', q + Y * .016, q + Y * .0185, .0045, n=10)
+                paint = ('teal', 'copper', 'red')[i % 3]
+                turned([paint, paint, paint, paint, 'gold', 'gold'], q, [(0, .0050), (.0040, .0064), (.0100, .0062), (.0130, .0042), (.0142, .0046), (.0160, .0044), (.0166, 0)], 16)
+                box('paper', q + v(0, .0072, .0062), .0060, .0040, .0006)
             else:
-                for b2 in range(3):
-                    h = .017 + .003 * ((i + b2) % 3)
-                    box(('plum', 'jade', 'teal', 'red', 'gold')[(i + b2 + level) % 5], q + v((b2 - 1) * .0052, h / 2, -.002), .0046, h, .014)
+                for b2 in range(4):
+                    h = .0155 + .0032 * ((i + b2 * 3) % 4) / 2
+                    lean = .16 if b2 == 3 and i % 2 else 0
+                    up = v(-sin(lean), cos(lean), 0)
+                    c = q + v((b2 - 1.5) * .0044 + lean * .004, h / 2, -.002)
+                    paint = ('plum', 'jade', 'teal', 'red', 'navy', 'copper')[(i + b2 + level) % 6]
+                    box(paint, c, .0038, h, .0135, up.cross(Z), up, Z, .0007)
+                    for t in (-.28, .30):
+                        box('gold', c + up * (h * t), .0040, .0007, .0137, up.cross(Z), up, Z, 0)
+        k.m.special.append([*(s + v(.04 * (level - 1), .02, .03)), .06])
+    # The plan of the house, framed; a barometer; and the first ticket this station sold.
+    c = v(.072, FLOOR + .135, z0 + .001)
+    box('gold', c, .044, .056, .0030)
+    box('navy', c + Z * .0008, .039, .051, .0030)
+    f = c + Z * .0025
+    turned('ice', f + Y * .006, [(0, .0135), (.0001, .0135), (.0001, .0130), (0, .0130)], 34, Z, X)
+    box('ice', f - Y * .0095, .020, .0030, .0003, edge=0)
+    for a, d in ((v(-.007, .001, 0), v(-.007, .009, 0)), (v(-.007, .009, 0), v(-.001, .014, 0)), (v(-.001, .014, 0), v(.005, .009, 0)), (v(.005, .009, 0), v(.005, .001, 0)), (v(-.007, .001, 0), v(.009, .001, 0)), (v(.007, .001, 0), v(.007, .0165, 0)), (v(-.012, -.017, 0), v(.012, -.017, 0)), (v(-.012, -.020, 0), v(.006, -.020, 0))):
+        beam('ice', f + a, f + d, .0005, .0003)
+    c = v(.112, FLOOR + .150, z0 + .001)
+    turned(['wood', 'gold', 'gold', 'cream'], c, [(0, .0130), (.0030, .0125), (.0042, .0112), (.0036, .0100), (.0036, 0)], 28, Z, X)
+    beam('iron', c + v(-.0030, -.0030, .0042), c + v(.0056, .0056, .0042), .0008, .0003)
+    box('gold', v(.112, FLOOR + .118, z0 + .001), .020, .013, .0020)
+    box('paper', v(.112, FLOOR + .118, z0 + .0018), .0165, .0095, .0020)
+    for x, y, w, h, n in ((-.305, .150, .040, .032, 10), (-.340, .205, .030, .036, 11), (-.262, .202, .034, .028, 12)):
+        art.portrait(v(x, FLOOR + y, z0 + .0014), w, h, Z, n)
+    for z, y, w, h, n in ((HZ - .150, .165, .040, .048, 13), (HZ + .135, .175, .036, .044, 14)):
+        art.portrait(v(HX - HW / 2 + WALL + .0014, FLOOR + y, z), w, h, X, n)
     # A stool, a rug, an armchair by the fire, a table with tea.
     q = v(-.07, FLOOR, z0 + .092)
-    rod('wood', q, q + Y * .022, .0025, n=6)
-    spun('red', q, [(.022, .014), (.027, .015), (.029, .012)], 14)
-    spun('wood', q, [(0, .012), (.003, .011)], 10)
+    turned(['wood', 'wood', 'wood', 'brass', 'brass'], q, [(0, .0125), (.0016, .0130), (.0040, .0050), (.0060, .0030), (.0190, .0026), (.0215, .0090)], 20)
+    turned(['gold', 'red', 'red', 'red'], q, [(.0215, .0138), (.0230, .0146), (.0262, .0150), (.0286, .0128), (.0292, 0)], 24)
+    for i in range(5):
+        ball('gold', q + radial(tau * i / 5) * .0078 + Y * .0288, .0011, .0006, .0011, 8, 5)
     solid(q + Y * .014, .024, .028, .024)
     rug = v(-.235, FLOOR + .0015, HZ - .01)
     for r, p in ((.074, 'red'), (.066, 'cream'), (.061, 'plum'), (.036, 'gold'), (.032, 'jade')):
-        spun(p, rug, [(0, r), (.0004 + .0003 * (.08 - r) / .01, r - .001)], 32)
-    for j in range(8):
-        star('cream', rug + radial(tau * j / 8) * .048 + Y * .0032, .009, 4, X, Y) if False else None
+        spun(p, rug, [(0, r), (.0004 + .0003 * (.08 - r) / .01, r - .001)], 56)
+    for j in range(16):         # woven stars between the rings, a fringe outside
+        a = radial(tau * j / 16) * .0485 + Y * .0012
+        for t in range(4):
+            d = radial(tau * j / 16 + pi / 4 * t)
+            box('gold' if j % 2 else 'cream', rug + a, .0085, .0003, .0016, d, Y, d.cross(Y), 0)
+    for j in range(90):
+        a = radial(tau * j / 90)
+        box('cream', rug + a * .0762 - Y * .0008, .0011, .0006, .0050, a.cross(Y), Y, a, 0)
     c = v(-.262, FLOOR, HZ + .088)
     f = (v(-.34, 0, HZ - .01) - v(c.x, 0, c.z)).normalized()
     u = Y.cross(f)
-    box('plum', c + Y * .017, .044, .016, .042, u, Y, f)
-    box('plum', c + Y * .043 - f * .02, .044, .05, .01, u, Y, f)
+    # Deep, buttoned, with wings; somebody's blanket over one arm.
+    def pad(paint, at, w, h, d, n=3.2):
+        rows = []
+        for j in range(11):
+            t = pi * j / 10 - pi / 2
+            e = lambda q: (1 if q >= 0 else -1) * abs(q) ** (2 / n)
+            rows.append([(at + u * (w * e(cos(t)) * e(sin(tau * i / 24))) + f * (d * e(cos(t)) * e(cos(tau * i / 24))) + Y * (h * e(sin(t))),
+                          (u * (cos(t) * sin(tau * i / 24) / w) + f * (cos(t) * cos(tau * i / 24) / d) + Y * (sin(t) / h)).normalized()) for i in range(24)])
+        rows = [[(p + Y * 1e-7 * i, n2) for i, (p, n2) in enumerate(row)] for row in rows[1:-1]]
+        k.strip(paint, rows)
+        k.m.face(paint, [p for p, _ in rows[-1]], Y)
+    pad('plum', c + Y * .0150, .0235, .0085, .0225)
+    pad('red', c + Y * .0245 + f * .0020, .0170, .0048, .0185)
+    pad('plum', c + Y * .0430 - f * .0190, .0225, .0260, .0062)
     for i in (-1, 1):
-        box('red', c + Y * .027 + u * (i * .022), .008, .026, .044, u, Y, f)
-    box('cream', c + Y * .032 - f * .011, .024, .02, .006, u, (Y + f * -.3).normalized(), f)
+        pad('plum', c + Y * .0290 + u * (i * .0215), .0050, .0105, .0215)
+        pad('plum', c + Y * .0540 + u * (i * .0205) - f * .0110, .0038, .0130, .0100)
+        for j in (-1, 1):
+            turned('wood', c + u * (i * .018) + f * (j * .017), [(0, .0018), (.0070, .0030)], 9)
+    for i in range(3):
+        for j in range(2):
+            ball('gold', c + u * ((i - 1) * .0105 + (j % 2) * .004) + Y * (.043 + .012 * j) - f * .0126, .0010, .0010, .0010, 7, 5)
+    rows = []
+    for j in range(9):
+        t = j / 8
+        a = -1.9 + 3.8 * t
+        rows.append([(c + u * (.0215 + .0064 * sin(a)) + Y * (.0296 + .0116 * cos(a) - (.012 * max(0, abs(a) - 1.2))) + f * (-.004 + .0030 * i + .0006 * sin(a * 5)), (u * sin(a) + Y * cos(a)).normalized()) for i in range(6)])
+    for j in range(8):
+        k.strip('teal' if j % 2 else 'cream', rows[j:j + 2], False)
     solid(c + Y * .024, .052, .048, .048, degrees(atan2(f.x, f.z)))
     t = v(-.2, FLOOR, HZ + .098)
-    spun('log', t, [(0, .012), (.003, .003), (.026, .003), (.028, .02), (.031, .02)], 16)
-    spun('cream', t, [(.031, .0055), (.038, .007), (.041, .003)], 12)
+    turned(['log', 'log', 'log', 'log', 'log', 'log'], t, [(0, .0125), (.0018, .0120), (.0040, .0040), (.0140, .0032), (.0250, .0040), (.0280, .0195), (.0308, .0200)], 26)
+    turned('cream', t, [(.0308, .0200), (.0311, .0185), (.0311, 0)], 26, wave=lambda a: 1 + .012 * sin(a * 13))
+    turned(['cream', 'cream', 'cream', 'cream', 'gold', 'cream', 'cream'], t, [(.0312, .0046), (.0340, .0070), (.0372, .0072), (.0396, .0050), (.0402, .0052), (.0416, .0018), (.0428, .0014), (.0434, 0)], 20)
+    tube('cream', [t + v(.0062 + .0052 * q, .0345 + .0052 * q * q, .0012 * q) for q in (0, .35, .7, 1)], .0012, 8, .7)
+    tube('cream', [t + v(-.0066 - .0044 * sin(q), .0360 - .0032 * cos(q), 0) for q in (0, .6, 1.2, 1.9, 2.5, 3.1)], .0007, 7)
     for i in (-1, 1):
-        spun('cream', t + v(i * .011, .031, .006), [(0, .0025), (.005, .004)], 10)
+        q = t + v(i * .0112, .0312, .0070)
+        turned('cream', q, [(0, .0036), (.0006, .0044), (.0008, .0020), (.0014, .0018), (.0046, .0034), (.0046, .0029), (.0036, 0)], 16)
+        turned('copper', q, [(.0037, .0029), (.0038, 0)], 14)
+    for i in range(3):
+        ball('log', t + v(.0010 + .0036 * i, .0320, -.0110 + .0016 * (i % 2)), .0019, .0008, .0019, 9, 5)
     solid(t + Y * .016, .034, .032, .034)
-    # Hooks by the door: a coat, a scarf, a lantern. A tall clock in the corner.
+    # Hooks by the door: a coat, a scarf, a cap. A tall clock in the corner.
     h = v(HX + .1, FLOOR + .075, HZ + HD / 2 - WALL - .004)
     box('log', h, .05, .006, .006)
-    box('jade', h + v(-.012, -.023, -.004), .02, .042, .009)
-    box('red', h + v(.012, -.02, -.004), .006, .036, .006)
+    for i in range(3):
+        rod('brass', h + v(-.017 + .017 * i, 0, -.003), h + v(-.017 + .017 * i, .0018, -.008), .0008, n=7)
+    turned('jade', h + v(-.0165, -.044, -.0085), [(0, .0112), (.018, .0088), (.034, .0080), (.041, .0036)], 20, wave=lambda a: 1 + .10 * sin(a * 7))
+    for i in (-1, 1):
+        tube('jade', [h + v(-.0165 + i * .0075, -.008, -.0085), h + v(-.0165 + i * .0108, -.020, -.0085), h + v(-.0165 + i * .0104, -.033, -.0095)], .0032, 9)
+    for i in range(4):
+        ball('gold', h + v(-.0165, -.012 - .008 * i, -.0168), .0010, .0010, .0007, 7, 5)
+    for i in range(2):
+        tube('red' if i else 'cream', [h + v(.0004 + .0052 * i, .001, -.0075), h + v(.0002 + .0050 * i, -.018, -.0080), h + v(-.0002 + .0056 * i, -.037 - .004 * i, -.0076)], .0027, 8)
+    ball('red', h + v(.0180, -.0022, -.0090), .0070, .0058, .0060, 14, 8)
+    ball('snow', h + v(.0180, -.0098, -.0095), .0021, .0021, .0021, 9, 6)
     g = v(HX - .16, FLOOR, HZ + HD / 2 - WALL - .016)
-    box('wood', g + Y * .06, .036, .12, .024)
-    box('gold', g + v(0, .108, -.0135), .03, .03, .002)
-    rod('cream', g + v(0, .108, -.013), g + v(0, .108, -.016), .0125, n=20)
-    beam('iron', g + v(0, .108, -.017), g + v(.0, .117, -.017), .0016, .001)
-    beam('iron', g + v(0, .108, -.017), g + v(.006, .104, -.017), .0016, .001)
-    box('slate', g + v(0, .052, -.0125), .018, .064, .002)
+    box('wood', g + Y * .009, .036, .018, .024)
+    box('wood', g + Y * .055, .028, .076, .019)
+    box('wood', g + Y * .106, .036, .030, .024)
+    box('log', g + Y * .122, .040, .004, .028)
+    for i in (-1, 1):
+        turned('gold', g + v(i * .0165, .124, -.010), [(0, .0014), (.0030, .0022), (.0050, .0006)], 9)
+        turned('log', g + v(i * .0150, .090, -.0105), [(-.071, .0018), (.0, .0018)], 9)
+    turned('gold', g + v(0, .107, -.0122), [(0, .0132), (.0012, .0132), (.0012, .0116)], 30, -Z, X)
+    turned('cream', g + v(0, .107, -.0126), [(0, .0118), (.0002, .0118), (.0002, 0)], 30, -Z, X)
+    for i in range(12):
+        a = tau * i / 12
+        d = v(sin(a), cos(a), 0)
+        beam('iron', g + v(0, .107, -.0130) + d * .0092, g + v(0, .107, -.0130) + d * .0110, .0008, .0002)
+    beam('iron', g + v(0, .107, -.0134), g + v(0, .1155, -.0134), .0009, .0004)
+    beam('iron', g + v(0, .107, -.0134), g + v(.0056, .1035, -.0134), .0011, .0004)
+    box('slate', g + v(0, .052, -.0097), .018, .062, .001, edge=0)
+    rod('gold', g + v(0, .080, -.0106), g + v(0, .040, -.0106), .0005, n=6)
+    turned('gold', g + v(0, .037, -.0100), [(0, .0060), (.0012, .0060), (.0020, 0)], 20, -Z, X)
     solid(g + Y * .06, .036, .12, .024)
     # Lamps from the beams.
     for x, z in ((-.24, HZ + .02), (-.03, HZ - .09), (-.1, HZ + .13)):
-        rod('iron', v(x, CEILING - .01, z), v(x, FLOOR + .15, z), .001, n=5)
-        spun('brass', v(x, FLOOR + .128, z), [(.014, .019), (.02, .012), (.024, .003)], 16)
-        k.m.bulb(v(x, FLOOR + .138, z), .0075, 'light', .08)
+        rod('iron', v(x, CEILING - .01, z), v(x, FLOOR + .15, z), .001, n=7)
+        turned(['copper', 'copper', 'brass', 'brass'], v(x, FLOOR + .128, z), [(.0140, .0205), (.0200, .0135), (.0245, .0050), (.0275, .0036), (.0285, 0)], 26)
+        turned('cream', v(x, FLOOR + .128, z), [(.0138, .0196), (.0195, .0128)], 26)
+        turned('gold', v(x, FLOOR + .128, z), [(.0132, .0200), (.0138, .0211), (.0146, .0204)], 26)
+        k.m.bulb(v(x, FLOOR + .138, z), .0068, 'light', .08)
         k.m.special.append([x, FLOOR + .12, z, .2])
     # Garlands along two beams.
     for j in (1, 3):
         z = HZ - HD / 2 + .05 + j * .086
         last = None
-        for i in range(29):
-            t = i / 28
+        for i in range(57):
+            t = i / 56
             p = v(HX - HW / 2 + .02 + t * .37, CEILING - .022 - .03 * abs(sin(t * pi * 3)), z)
             if last is not None:
-                rod('pine', last, p, .0026, n=5)
-            if i % 3 == 1:
-                k.m.bulb(p - Y * .005, .0036, ('light', 'berry', 'gold')[i // 3 % 3])
+                rod('pine', last, p, .0012, n=5)
+                for g2 in range(4):
+                    d = ((p - last).normalized() * .8 + v(0, sin(g2 * 1.6 + i), cos(g2 * 1.6 + i))).normalized()
+                    turned('pine' if (i + g2) % 3 else 'leaf', last, [(0, .0009), (.0048, .0008), (.0074, 0)], 5, d, d.cross(X + Y * .2).normalized())
+            if i % 6 == 2:
+                k.m.bulb(p - Y * .005, .0030, ('light', 'berry', 'gold')[i // 6 % 3])
             last = p
-    # Paper stars in the windows' light, crates of glass, a sledge against the wall.
+    # Crates packed with straw, the globes in them ready for their people.
     for i, (x, z) in enumerate(((.105, HZ + .185), (.075, HZ + .19), (.1, HZ + .155))):
-        block(('log', 'wood', 'log')[i], v(x, FLOOR + .014, z), .027, .028, .027)
-        tiny_globe(v(x, FLOOR + .028, z), .009)
+        solid(v(x, FLOOR + .014, z), .027, .028, .027)
+        c = v(x, FLOOR, z)
+        for j in range(3):
+            for f2, u2 in ((X, Z), (-X, Z), (Z, X), (-Z, X)):
+                box(('log', 'wood', 'log')[(i + j) % 3], c + Y * (.0052 + .0090 * j) + f2 * .0125, .0265, .0078, .0016, u2, Y, f2)
+        for s2 in (-1, 1):
+            for t2 in (-1, 1):
+                box('wood', c + v(s2 * .0130, .0140, t2 * .0130), .0034, .0290, .0034)
+        flat_box('log', c + Y * .010, .023, .018, .023)
+        for j in range(26):
+            a = j * 2.4
+            d = v(sin(a * 1.7), .35 * sin(j), cos(a * 1.3)).normalized()
+            q = c + v(.0095 * sin(a) * ((j % 5) / 5 + .2), .0235, .0095 * cos(a) * ((j % 5) / 5 + .2))
+            beam('gold' if j % 3 else 'cream', q - d * .0042, q + d * .0042, .0006, .0005, Y if abs(d.y) < .9 else X)
+        small_globe(c + Y * .0240, .0092, (i * 2 + 1) % 4)
+    # Under the bench somebody has made a bed of a matchbox, and is asleep in it.
+    c = b + v(.040, .0140, .0120)
+    for s2, w2, d2, x2, z2 in ((0, .0150, .0008, 0, .0044), (0, .0150, .0008, 0, -.0044), (0, .0008, .0088, .0075, 0), (0, .0008, .0088, -.0075, 0)):
+        box('navy', c + v(x2, .0018, z2), w2, .0036, d2, edge=.0001)
+    box('paper', c + Y * .0008, .0146, .0014, .0084, edge=.0001)
+    ball('cream', c + v(-.0052, .0026, 0), .0021, .0012, .0032, 10, 6)
+    ball('rose', c + v(.0022, .0026, 0), .0050, .0022, .0038, 14, 8)
+    ball('stone', c + v(-.0040, .0040, .0004), .0018, .0016, .0016, 12, 8)
+    ball('stone', c + v(-.0056, .0037, .0008), .0011, .0008, .0008, 9, 6)
+    ball('rose', c + v(-.0066, .0037, .0009), .0003, .0003, .0003, 6, 4)
+    for i in (-1, 1):
+        ball('stone', c + v(-.0032, .0054, .0004 + i * .0013), .0004, .0010, .0010, 9, 6)
+    tube('rose', [c + v(.0060, .0020, .0036), c + v(.0084, .0030, .0060), c + v(.0072, -.0006, .0080), c + v(.0096, -.0012, .0092)], .0003, 6, .5)
 
 
 def works():
@@ -596,9 +836,29 @@ def coach():
     k.m.special.append([0, .16, 0, .13])
 
 
-def grounds():
+footprints = []     # drawn with the cottage's things: they are no roof for the snow under them
+
+
+def smooth_snow():
+    """The snow one sees lies on the snow one stands on (ground_mesh), only finer."""
+    base = k.Part('coarse snow')
+    k.parts.remove(base)
+    town, k.m = k.m, base
+    state = k.rng.getstate()
+    k.rng.seed(1935)
     k.snowfield()
-    under_house(k.m)
+    under_house(base)
+    k.rng.setstate(state)
+    tree = BVHTree.FromPolygons(base.vertices, base.faces, all_triangles=True)
+    k.m = town
+    def height(x, z):
+        hit = tree.ray_cast(v(x, 1, z), -Y)[0]
+        return hit.y if hit else .126
+    art.snowfield(base, height)
+
+
+def grounds():
+    smooth_snow()
     # Somebody small came by before you: over the snow, round the lamp, up to the door.
     snow = BVHTree.FromPolygons(k.m.vertices, k.m.faces, all_triangles=True)
     way = [v(.33, 0, .5), v(.2, 0, .47), v(.12, 0, .42), v(.03, 0, .37), v(-.05, 0, .345), v(-.095, 0, .31)]
@@ -610,10 +870,9 @@ def grounds():
             step += 1
             c = a + d * (.0125 * i) + side * (.0042 if step % 2 else -.0042)
             for off, r in ((O, .0026), *((d * .0038 + side * (q * .0021), .00115) for q in (-1, 0, 1))):
-                hit = snow.ray_cast(c + off + Y, -Y)[0]
-                if hit:
-                    m0 = hit + Y * .0005
-                    k.m.face('slate', [m0 + (X * cos(tau * j / 7) + Z * sin(tau * j / 7)) * r for j in range(7)], Y)
+                rim = [snow.ray_cast(c + off + (X * cos(tau * j / 9) + Z * sin(tau * j / 9)) * r + Y, -Y)[0] for j in range(9)]
+                if None not in rim:
+                    footprints.append([q + Y * .0007 for q in rim])
     k.tree(-.585, .29, .69, .175, True)
     pines = [(-.53, -.27, .47, .13), (-.29, -.499, .32, .119), (.49, -.382, .41, .108), (.57, .187, .31, .107), (.122, -.513, .55, .155)]
     for q in pines:
@@ -625,11 +884,10 @@ def grounds():
         solid(v(x, .24, .481), .03, .2, .03)
     # Where the keeper and the fox stand.
     for x, z in [(-.353, .478), (.269, .437)]:
-        ball('snow', v(x, .151, z), .121, .044, .106, 13, 6)
+        ball('snow', v(x, .151, z), .121, .044, .106, 40, 16)
         solid(v(x, .26, z), .075, .24, .075)
     for i in range(5):
-        p = v(-.107 + .029 * cos(i), .155, .461 + i * .068)
-        ball('ice', p, .072, .008, .031, 10, 4)
+        art.flagstone(v(-.107 + .029 * cos(i), .1565, .461 + i * .068), .058, .027, i + 3)
     k.fence(v(-.235, .207, -.681), v(.243, .207, -.681), 6)
     solid(v(.004, .19, -.681), .48, .1, .02)
     for s in (-1, 1):
@@ -642,9 +900,13 @@ def grounds():
         c = v(.348 + .064 * j, .176, .294 + .046 * (j % 2))
         h = .071 if j != 1 else .096
         block(['jade', 'red', 'teal'][j], c, .058, h, .066)
+        cushion(c + v(-.008, h * .5 + .001, -.012), .022, .007, .020, seed=j)
         box('gold', c, .012, h + .006, .069)
         box('gold', c, .061, h + .005, .012)
-        k.m.bulb(c + Y * (h * .5 + .009), .013, 'red' if j != 1 else 'jade')
+        paint = 'red' if j != 1 else 'jade'
+        for i in range(6):      # a bow of ribbon
+            d = v(cos(tau * i / 6), 0, sin(tau * i / 6))
+            tube(paint, [c + Y * (h * .5 + .004) + d * (.017 * sin(pi * t)) + Y * (.014 * t * (1 - .35 * t)) for t in [q / 6 for q in range(7)]], .0034, 7, .8)
 
 
 def ground_mesh():
@@ -684,9 +946,20 @@ if __name__ == '__main__':
     house()
     tower()
     part('Cottage', .05)
+    for rim in footprints:
+        k.m.face('slate', rim, Y)
     hearth()
     workshop()
     works()
+    # Every glass over something small, drawn as glass.
+    part('Glassware', .001)
+    for c, radius in glassware:
+        ball('ice', c, radius, radius, radius, 20, 13)
+    part('ShelfTrain', .004)
+    shelf_train()
+    for name in ('KeeperCoat', 'KeeperHead', 'KeeperEyes', 'KeeperArm'):
+        part(name, .16)
+        art.keeper()
     part('Key', .02)
     key()
     for name, teeth, r in (('GearWide', 36, .062), ('GearSmall', 18, .03)):
@@ -727,3 +1000,7 @@ if __name__ == '__main__':
             doc['scenes'][0]['nodes'].append(i)
             doc['nodes'].append(dict(name=p.name, mesh=i))
     k.write(layout, title='Winter glass')
+    import gzip
+    whole = k.OUT.read_bytes()
+    k.OUT.with_suffix('.glb.gz').write_bytes(gzip.compress(whole, 9, mtime=0))
+    k.OUT.unlink()

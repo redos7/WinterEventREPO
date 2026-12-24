@@ -7,7 +7,7 @@ namespace StarlightCabaret
 {
     internal sealed partial class Places
     {
-        // A summer night made of arithmetic: crickets, frogs, water, leaves, seven notes. Whatever sounds on the estate
+        // A summer night made of arithmetic: crickets, frogs, water, leaves, seven notes, a waltz through the wall. Whatever sounds on the estate
         // comes through the water, low and far off.
         sealed partial class Water
         {
@@ -15,7 +15,8 @@ namespace StarlightCabaret
             Task<Dictionary<string, float[]>> scoring;
             readonly Dictionary<string, AudioClip> score = new();
             readonly AudioSource[] voices = new AudioSource[10];
-            AudioSource crickets, crickets2, leaves, lap;
+            AudioSource crickets, crickets2, leaves, lap, waltz;
+            float croaks;
             int nextVoice;
             readonly List<(AudioLowPassFilter low, AudioSource source)> under = new();
             readonly List<AudioSource> quiet = new();
@@ -61,7 +62,42 @@ namespace StarlightCabaret
                 });
                 all["dive"] = Rush(2.4f, true); all["rise"] = Rush(1.9f, false);
                 all["note"] = Clip(3.4f, (t, i) => { float e = Mathf.Exp(-t * 1.5f) * Mathf.Clamp01(t * 90); return .34f * e * (Mathf.Sin(Tau * 523.25f * t + .8f * Mathf.Exp(-t * 5) * Mathf.Sin(Tau * 1467 * t)) + .3f * Mathf.Exp(-t * 2) * Mathf.Sin(Tau * 1046.5f * t) + .18f * Mathf.Sin(Tau * 261.6f * t)); });
+                all["waltz"] = Waltz();
+                uint s4 = 11; float a4 = 0;
+                all["purr"] = Clip(2.4f, (t, i) => { a4 += (Noise(ref s4) - a4) * .12f; float breath = .55f + .45f * Mathf.Sin(Tau * t / 1.2f), beat = Mathf.Pow(.5f + .5f * Mathf.Sin(Tau * 26 * t), 4); return Mathf.Clamp01(t * 6) * Mathf.Clamp01((2.4f - t) * 6) * breath * beat * (a4 * 1.6f + .30f * Mathf.Sin(Tau * 78 * t)); });
                 return all;
+            }
+
+            // Sixteen bars of an old waltz as it comes through a wall: an accordion for the tune, a soft piano for the time.
+            static float[] Waltz()
+            {
+                const float Beat = Bar / 3; const float Tau = Mathf.PI * 2; int n = (int)(16 * Bar * Rate); var d = new float[n];
+                // Twice each note's midi number and how many beats it lasts; the tune may lean over the bar line.
+                (int note, float beats)[] tune = { (69, 2), (72, 1), (77, 2), (76, 1), (74, 1.5f), (72, .5f), (70, 1), (67, 3), (70, 2), (74, 1), (79, 2), (77, 1), (76, 1), (74, 1), (72, 1), (69, 3),
+                    (77, 2), (74, 1), (70, 2), (74, 1), (72, 1.5f), (69, .5f), (65, 1), (69, 3), (67, 1), (69, 1), (70, 1), (74, 1), (72, 1), (70, 1), (69, 1), (67, 1), (64, 1), (65, 3) };
+                int[][] chords = { new[] { 41, 57, 60, 65 }, new[] { 41, 57, 60, 65 }, new[] { 43, 58, 62, 67 }, new[] { 36, 58, 60, 64 }, new[] { 43, 58, 62, 67 }, new[] { 36, 58, 60, 64 }, new[] { 36, 58, 60, 64 }, new[] { 41, 57, 60, 65 },
+                    new[] { 46, 58, 62, 65 }, new[] { 46, 58, 62, 65 }, new[] { 41, 57, 60, 65 }, new[] { 38, 57, 60, 66 }, new[] { 43, 58, 62, 67 }, new[] { 36, 58, 60, 64 }, new[] { 36, 58, 60, 64 }, new[] { 41, 57, 60, 65 } };
+                float Hz(int m) => 440 * Mathf.Pow(2, (m - 69) / 12f);
+                // Every note runs on round the end, so the loop has no seam.
+                void Play(float from, float lasts, System.Func<float, float> f) { int a = (int)(from * Rate), k = (int)(lasts * Rate); for (int i = 0; i < k; i++) d[(a + i) % n] += f(i / (float)Rate); }
+                float at = 0;
+                foreach (var (note, beats) in tune)
+                {
+                    float hz = Hz(note), len = beats * Beat;
+                    Play(at, len + .12f, t => { float e = Mathf.Clamp01(t * 14) * Mathf.Clamp01((len + .12f - t) * 9), v = 1 + .0035f * Mathf.Sin(Tau * 5.2f * t) * Mathf.Clamp01(t * 2); return .115f * e * (Mathf.Sin(Tau * hz * v * t) + .42f * Mathf.Sin(Tau * hz * 2.004f * t) + .22f * Mathf.Sin(Tau * hz * 3.01f * t) + .5f * Mathf.Sin(Tau * hz * 1.006f * t)); });
+                    at += len;
+                }
+                for (int b = 0; b < 16; b++) for (int q = 0; q < 3; q++)
+                    foreach (int m in q == 0 ? new[] { chords[b][0] } : new[] { chords[b][1], chords[b][2], chords[b][3] })
+                    {
+                        float hz = Hz(m), much = q == 0 ? .20f : .052f;
+                        Play((b * 3 + q) * Beat + .008f * (m % 3), q == 0 ? 1.1f : .5f, t => much * Mathf.Clamp01(t * 160) * Mathf.Exp(-t * (q == 0 ? 3.2f : 7)) * Mathf.Clamp01(((q == 0 ? 1.1f : .5f) - t) * 20) * (Mathf.Sin(Tau * hz * t) + .35f * Mathf.Sin(Tau * hz * 2 * t)));
+                    }
+                // The wall, twice; and a breath of the needle.
+                for (int pass = 0; pass < 2; pass++) { float y = d[n - 1]; for (int k = 0; k < 2; k++) for (int i = 0; i < n; i++) { y += (d[i] - y) * .16f; if (k == 1) d[i] = y; } }
+                float most = 0; foreach (float a in d) most = Mathf.Max(most, Mathf.Abs(a));
+                if (most > 0) for (int i = 0; i < n; i++) d[i] *= .85f / most;
+                return d;
             }
 
             void Score()
@@ -77,6 +113,7 @@ namespace StarlightCabaret
                 AudioSource Bed(string clip, float pan) { var s = Voice("Summer " + clip, 60, true); s.clip = score[clip]; s.loop = true; s.panStereo = pan; s.volume = 0; return s; }
                 crickets = Bed("crickets", -.45f); crickets2 = Bed("crickets2", .5f); leaves = Bed("leaves", .1f);
                 lap = Voice("Water at the bank", 11, false); lap.clip = score["lap"]; lap.loop = true; lap.volume = 0;
+                waltz = Voice("Summer waltz", 34, false); waltz.clip = score["waltz"]; waltz.loop = true; waltz.volume = 0; waltz.minDistance = 3; waltz.transform.position = World(new Vector3(0, 1.6f, -10.2f));
                 for (int i = 0; i < voices.Length; i++) voices[i] = Voice("Summer sound", 26, false);
             }
             void Say(string clip, Vector3 at, float volume, float pitch = 1, bool around = false)
@@ -92,9 +129,11 @@ namespace StarlightCabaret
                 float k = 1 - Mathf.Exp(-1.6f * Time.unscaledDeltaTime), here = Inside ? 1 - .8f * dark : 0;
                 void Bed(AudioSource s, float v) { s.volume = Mathf.Lerp(s.volume, v, k); if (v > 0 && !s.isPlaying) s.Play(); else if (v <= 0 && s.volume < .002f && s.isPlaying) s.Stop(); }
                 float shore = Mathf.Clamp01((new Vector2(ownAt.x / 7.9f, ownAt.z / 4.8f).magnitude - .5f) * 1.3f);
-                Bed(crickets, here * (.055f + .06f * shore)); Bed(crickets2, here * (.04f + .06f * shore)); Bed(leaves, here * .16f);
+                Bed(crickets, here * (.09f + .09f * shore)); Bed(crickets2, here * (.065f + .09f * shore)); Bed(leaves, here * .24f);
                 if (Inside) { var q = new Vector2(ownAt.x / 7.6f, ownAt.z / 4.5f); q = q.sqrMagnitude > .01f ? q.normalized : Vector2.up; lap.transform.position = World(new Vector3(q.x * 7.6f, .1f, q.y * 4.5f)); }
-                Bed(lap, here * .32f);
+                Bed(lap, here * .32f); Bed(waltz, here * .55f);
+                // Frogs answer each other along the bank.
+                if (Inside && (croaks -= Time.unscaledDeltaTime) < 0) { croaks = UnityEngine.Random.Range(1.6f, 6.5f); float a = UnityEngine.Random.Range(0, 6.283f); Say("frog", World(new Vector3(7.7f * Mathf.Cos(a), .1f, 4.7f * Mathf.Sin(a))), .17f, UnityEngine.Random.Range(.72f, 1.15f)); }
                 if (!Inside || Time.unscaledTime < listenAt) return;
                 listenAt = Time.unscaledTime + 2.5f;
                 // Whatever has begun to sound above since.
@@ -122,7 +161,7 @@ namespace StarlightCabaret
             void RingSound(Vector3 at, int k) => Say("note", at, .75f, Seven[((k % 7) + 7) % 7]);
             void FrogSound(Vector3 at, bool splash) { if (splash) Say("plop", at, .34f, UnityEngine.Random.Range(.9f, 1.1f)); else Say("frog", at, .30f, UnityEngine.Random.Range(.86f, 1.2f)); }
             void TwinSound() => Say("note", CabaretPlugin.Origin + WaterAt, .28f, .75f);
-            void ClearSound() { Surface(); score.Clear(); crickets = crickets2 = leaves = lap = null; Array.Clear(voices, 0, voices.Length); }
+            void ClearSound() { Surface(); score.Clear(); crickets = crickets2 = leaves = lap = waltz = null; Array.Clear(voices, 0, voices.Length); }
 
             /// A voice from the other side of the ice: it comes through the water where its owner stands.
             internal bool Through(Vector3 head) => ready && Below(head) != Inside && (Inside ? (head - CabaretPlugin.Origin - WaterAt).sqrMagnitude < 14 * 14 : NativeCabaretClient.InDoorway == false);

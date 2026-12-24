@@ -84,7 +84,7 @@ namespace StarlightCabaret
 
         void VisitCrossing(Undertide crossing, bool underground, Vector3 eye, float t)
         {
-            bool near = underground && eye.x < 1f && eye.z < -18f;
+            bool near = underground && eye.x < 1f && eye.z < -18f && !InWater; // (the pond's far side is as deep)
             // SetVisible toggles all active Renderers on the venue. Keep
             // these registered even while culling the interior from above.
             if (crossing.Room.forceRenderingOff == near)

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -13,7 +14,8 @@ namespace StarlightCabaret
             ParticleSystem snow, steam;
             readonly ParticleSystem.Particle[] fall = new ParticleSystem.Particle[1000], puffs = new ParticleSystem.Particle[48];
             readonly Vector4[] where = new Vector4[1000];
-            AudioSource wind, knock, works, hearthSound, strike;
+            AudioSource wind, knock, works, hearthSound, strike, box;
+            Task<float[]> carol;
             Light star;
             float gale;
             int heardKnock, heardWinding, heardFinale;
@@ -48,6 +50,8 @@ namespace StarlightCabaret
                 knock = Voice("A knock on the glass", new Vector3(0, .5f, 1), 60, .8f); knock.clip = foley?.WinterCue("winter-room-pipe4"); knock.pitch = .42f;
                 works = Voice("The great clock", keyAt / GlassScale, 16, .42f); works.clip = EventFoley.Effect("tick", made); works.loop = true; works.pitch = .8f;
                 strike = Voice("The clock strikes", keyAt / GlassScale, 90, .9f); strike.clip = foley?.WinterCue("winter-room-golden") ?? foley?.WinterCue("winter-globe"); strike.pitch = .75f;
+                // Every globe like this one is a music box. It plays by itself, faintly, somewhere under the clockwork.
+                box = Voice("The music box", keyAt / GlassScale + new Vector3(0, -.12f, .10f), 46, 0); box.loop = true; box.minDistance = 4; carol = Task.Run(MusicBox);
                 star = new GameObject("Star over the small town").AddComponent<Light>();
                 star.transform.SetParent(root, false); star.transform.localPosition = new Vector3(-.585f, .52f, .29f);
                 star.type = LightType.Point; star.range = 30; star.color = new Color(1, .84f, .5f); star.intensity = 0; star.shadows = LightShadows.None;
@@ -77,8 +81,12 @@ namespace StarlightCabaret
                     if (wind.clip && !wind.isPlaying) wind.Play();
                     wind.volume = .1f + .5f * gale;
                     if (works.clip && !works.isPlaying) works.Play();
+                    if (!box.clip && carol is { IsCompletedSuccessfully: true }) { var c = AudioClip.Create("Music box", carol.Result.Length, 1, BoxRate, false); c.SetData(carol.Result, 0); made.Add(c); box.clip = c; carol = null; }
+                    if (box.clip && !box.isPlaying) box.Play();
+                    // Under a storm it is lost; when the two worlds have the same snow it is what one hears.
+                    box.volume = Mathf.MoveTowards(box.volume, finale < 60 ? .85f : .34f * (1 - .6f * gale), Time.unscaledDeltaTime * .4f);
                 }
-                else { wind.Stop(); works.Stop(); }
+                else { wind.Stop(); works.Stop(); box.Stop(); box.volume = 0; }
                 heardKnock = tap; heardWinding = wound;
                 if (Stamp(2) != heardFinale) { heardFinale = Stamp(2); if (heardFinale != 0 && finale < 5 && Inside) strike.Play(); }
 
@@ -117,6 +125,37 @@ namespace StarlightCabaret
                     fall[i].startLifetime = fall[i].remainingLifetime = 1;
                 }
                 snow.SetParticles(fall, count);
+            }
+
+            // An old carol on a steel comb: midi numbers and eighths, six to a bar.
+            const int BoxRate = 22050;
+            static float[] MusicBox()
+            {
+                const float Eighth = .37f, Tau = Mathf.PI * 2;
+                (int note, int eighths)[] tune = { (79, 3), (81, 1), (79, 2), (76, 6), (79, 3), (81, 1), (79, 2), (76, 6), (86, 4), (86, 2), (83, 6), (84, 4), (84, 2), (79, 6),
+                    (81, 4), (81, 2), (84, 3), (83, 1), (81, 2), (79, 3), (81, 1), (79, 2), (76, 6), (81, 4), (81, 2), (84, 3), (83, 1), (81, 2), (79, 3), (81, 1), (79, 2), (76, 6),
+                    (86, 4), (86, 2), (89, 3), (86, 1), (83, 2), (84, 6), (88, 6), (84, 3), (79, 1), (76, 2), (79, 3), (77, 1), (74, 2), (72, 6), (0, 6) };
+                // A chord a bar, picked under it.
+                int[] roots = { 60, 60, 60, 60, 55, 55, 60, 60, 53, 53, 60, 60, 53, 53, 60, 60, 55, 55, 60, 60, 60, 55, 60, 60 };
+                int n = (int)(24 * 6 * Eighth * BoxRate); var d = new float[n];
+                void Pluck(float from, int midi, float much)
+                {
+                    float hz = 440 * Mathf.Pow(2, (midi - 69) / 12f), last = 2.6f; int a = (int)(from * BoxRate), k = (int)(last * BoxRate);
+                    // The comb is steel: its second voice is a little sharp and gone first.
+                    for (int i = 0; i < k; i++)
+                    {
+                        float t = i / (float)BoxRate;
+                        d[(a + i) % n] += much * Mathf.Clamp01(t * 700) * Mathf.Clamp01((last - t) * 8) * (Mathf.Exp(-t * 2.3f) * Mathf.Sin(Tau * hz * t) + .34f * Mathf.Exp(-t * 5.5f) * Mathf.Sin(Tau * hz * 2.76f * t) + .12f * Mathf.Exp(-t * 14) * Mathf.Sin(Tau * hz * 5.4f * t));
+                    }
+                }
+                float at = 0;
+                foreach (var (note, eighths) in tune) { if (note > 0) Pluck(at + .006f * Mathf.Sin(at * 7), note, .30f); at += eighths * Eighth; }
+                for (int b = 0; b < 24; b++)
+                {
+                    int r = roots[b]; int third = r + 4, fifth = r + 7;
+                    foreach (var (q, m, much) in new[] { (0, r, .17f), (2, fifth, .09f), (3, third + 12, .08f), (4, fifth, .08f) }) if (b < 23 || q == 0) Pluck((b * 6 + q) * Eighth + .004f * Mathf.Cos(b * 3 + q), m, much);
+                }
+                return d;
             }
 
             void Steam(float t, bool standing)

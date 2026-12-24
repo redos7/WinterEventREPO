@@ -1,9 +1,11 @@
 {
   "editor": "6000.3.28f1",
   "target": "Windows/D3D11",
-  "bundle": "8b373d82b0f413cdae83193edf80212489ce29900c9074606b7ae008809e5164",
+  "bundle": "39b9a4a7012750d0fd6d71c809859973487da7296fd85d11c314dbee84c23fb2",
   "sources": {
-    "Assets/Editor/BuildGlass.cs": "393cbc4aee90bdc2dc26631d2fe4bd773078755fb573cc7064576b5e44989389",
-    "Assets/Pane.shader": "4da95efc54531c8933ddacb3e3f7f66140f91a5ad3240b89ee6d8a6b68cf26b3"
+    "Assets/Editor/BuildGlass.cs": "4904e1d8906735ce3a81d5fb9857e5b28eec89329f14402ec5f493276a59c8d5",
+    "Assets/Pane.shader": "626ffa9d09c2f5629ce6dd06cd9cd26ad12669e426b7bfa20ae59fb4043faec6",
+    "Assets/TownGlass.shader": "db129a7a7fb7c4aa02cbdbd578de7631d572bc8a19777e3f5d367d3ea4ba024f",
+    "Assets/TownPaint.shader": "9fa73c6640530af9293cd3fdfb9abef656306b1f4fdee037e81e29571b847f49"
   }
 }

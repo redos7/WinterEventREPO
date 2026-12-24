@@ -22,13 +22,17 @@ Shader "StarlightCabaret/StillSky"
             {
                 float3 d=normalize(i.dir);float h=saturate(d.y);
                 float west=saturate(dot(normalize(d.xz+1e-4),normalize(float2(-.55,-.84)))*.5+.5);
-                float3 low=lerp(float3(.20,.13,.25),float3(1.02,.42,.17),pow(west,2.6));
-                float3 mid=lerp(float3(.10,.085,.21),float3(.44,.20,.30),west*west);
-                float3 top=float3(.030,.035,.115);
-                float3 c=lerp(low,mid,smoothstep(0,.17,h));c=lerp(c,top,smoothstep(.12,.72,h));
+                float3 low=lerp(float3(.44,.27,.40),float3(1.35,.66,.26),pow(west,2.2));
+                float3 mid=lerp(float3(.24,.19,.38),float3(.80,.37,.40),west*west);
+                float3 top=float3(.055,.075,.225);
+                float3 c=lerp(low,mid,smoothstep(0,.20,h));c=lerp(c,top,smoothstep(.10,.80,h));
+                // Where the sun has just gone: a glow behind the house, and long soft rays from it.
+                float2 to=normalize(float2(-.55,-.84));float side=dot(d.xz,float2(-to.y,to.x)),front=saturate(dot(normalize(d.xz+1e-4),to));
+                float glow=exp(-(side*side*3.2+h*h*22))*front;c+=float3(.55,.27,.08)*glow;
+                float ray=noise(float2(atan2(d.y+.10,side)*7,2.5));c+=float3(.20,.085,.045)*smoothstep(.45,.95,ray)*front*front*exp(-h*3.4)*smoothstep(0,.05,h);
                 float2 q=d.xz/(d.y+.22);
                 float cloud=smoothstep(.52,.78,fbm(q*float2(1.1,2.6)+_Time.y*.003))*smoothstep(.02,.12,h)*smoothstep(.62,.2,h);
-                c=lerp(c,lerp(float3(.17,.10,.22),float3(.86,.36,.26),west),cloud*.55);
+                c=lerp(c,lerp(float3(.34,.24,.40),float3(1.10,.55,.34),west),cloud*.55);
                 float2 g=d.xz/(1+d.y)*46;float2 cell=floor(g);float s=hash(cell);
                 float2 at=frac(g)-.5-(float2(hash(cell+3),hash(cell+9))-.5)*.7;
                 float star=step(.90,s)*smoothstep(.10,.0,length(at))*(.6+.4*sin(_Time.y*(.6+s)+s*40));

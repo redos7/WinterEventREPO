@@ -33,10 +33,11 @@ namespace StarlightCabaret
         {
             readonly Places room;
             readonly List<UnityEngine.Object> made = new();
-            Transform root, key, pendulum;
+            Transform root, key, pendulum, shelfTrain;
+            Dictionary<string, Mesh> parts;
             readonly Transform[] gears = new Transform[3], hands = new Transform[8];
             readonly List<Light> lamps = new();
-            Material paint, warm;
+            Material paint, yard, warm;
             bool building, ready;
             float usedAt = -999;
             JObject plan;
@@ -216,7 +217,14 @@ namespace StarlightCabaret
                     var g = new StaticGltf("WinterGlass.town.glb");
                     var all = new Dictionary<string, (Vector3[] v, Vector3[] n, Vector2[] u, int[] t)>();
                     var list = (JArray)g.Document["meshes"];
-                    for (int i = 0; i < list.Count; i++) all[(string)list[i]["name"]] = g.MeshArrays(i);
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        string name = (string)list[i]["name"]; var (v, n, u, t) = g.MeshArrays(i);
+                        var quarters = MeshCut.Quarters(v, t, 26000);
+                        if (quarters == null) { all[name] = (v, n, u, t); continue; }
+                        // "Town", "Town 1", "Town 2"...: put up together.
+                        for (int q = 0; q < quarters.Count; q++) { var (from, own) = quarters[q]; all[q == 0 ? name : name + " " + q] = (MeshCut.Pick(v, from), MeshCut.Pick(n, from), MeshCut.Pick(u, from), own); }
+                    }
                     return (g, all, ReadPlan());
                 });
                 while (!reading.IsCompleted) yield return null;
@@ -236,14 +244,18 @@ namespace StarlightCabaret
                     if (!HallPictures.Load(t, gltf.ImageBytes(gltf.Document["images"][i]), true)) throw new InvalidDataException(name);
                     return t;
                 }
-                paint = new Material(Shader.Find("Standard")) { name = "Town enamel", mainTexture = Sheet(0, "Town enamel") }; made.Add(paint);
+                paint = new Material(FestiveShaders.Find("StarlightCabaret/TownPaint", Shader.Find("Standard"))) { name = "Town enamel", mainTexture = Sheet(0, "Town enamel") }; made.Add(paint);
                 yield return null;
                 paint.EnableKeyword("_EMISSION");
                 paint.SetTexture("_EmissionMap", Sheet(1, "Town lamps"));
                 paint.SetColor("_EmissionColor", Color.white * 1.05f);
-                paint.SetFloat("_Glossiness", .16f); paint.SetFloat("_Metallic", .04f);
+                if (paint.HasProperty("_Glossiness")) { paint.SetFloat("_Glossiness", .16f); paint.SetFloat("_Metallic", .04f); }
+                if (paint.HasProperty("_Rows")) paint.SetFloat("_Rows", paint.mainTexture.height / 16);
+                // Out of doors there is frost on everything.
+                yard = new Material(paint) { name = "Town enamel, frosted" }; made.Add(yard);
+                if (yard.HasProperty("_Dust")) yard.SetFloat("_Dust", 1);
                 yield return null;
-                var meshes = new Dictionary<string, Mesh>();
+                var meshes = parts = new Dictionary<string, Mesh>();
                 foreach (var pair in shapes)
                 {
                     var (v, n, u, t) = pair.Value;
@@ -256,13 +268,19 @@ namespace StarlightCabaret
                 {
                     var go = new GameObject(name); go.transform.SetParent(root, false); go.transform.localPosition = at;
                     go.AddComponent<MeshFilter>().sharedMesh = meshes[name];
-                    var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = paint; r.receiveShadows = true;
+                    var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = name.StartsWith("Town", StringComparison.Ordinal) || name == "Rails" ? yard : paint; r.receiveShadows = true;
                     r.shadowCastingMode = shade ? ShadowCastingMode.On : ShadowCastingMode.Off;
                     return go.transform;
                 }
                 var floor = new Vector3(0, GlassFloor, 0);
-                Put("Town", floor, true);
-                Put("Cottage", floor);
+                foreach (string name in new List<string>(meshes.Keys))
+                {
+                    bool town = name.StartsWith("Town", StringComparison.Ordinal);
+                    if (town || name.StartsWith("Cottage", StringComparison.Ordinal)) { Put(name, floor, town); yield return null; }
+                }
+                var ware = Put("Glassware", floor).GetComponent<MeshRenderer>();
+                ware.sharedMaterial = new Material(FestiveShaders.Find("StarlightCabaret/TownGlass", Shader.Find("Sprites/Default"))) { name = "Small glasses" }; made.Add(ware.sharedMaterial); ware.receiveShadows = false;
+                shelfTrain = Put("ShelfTrain", floor + new Vector3(.007f, .2135f, -.1635f));
                 var works = keyAt / GlassScale;
                 key = Put("Key", works + new Vector3(0, .06f, 0));
                 gears[0] = Put("GearWide", works + new Vector3(0, .06f, .032f));
@@ -321,7 +339,7 @@ namespace StarlightCabaret
                 ready = false;
                 foreach (var o in made) if (o) { if (o is Mesh || o is Material || o is Texture || o is GameObject) Destroy(o); }
                 made.Clear(); lamps.Clear();
-                root = key = pendulum = null; mist = null; flakes = null; speck = null; paint = warm = null;
+                root = key = pendulum = shelfTrain = null; parts = null; yard = null; mist = null; flakes = null; speck = null; paint = warm = null;
                 ClearFigures();
                 whirl = white = 0;
             }

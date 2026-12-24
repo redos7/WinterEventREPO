@@ -13,7 +13,7 @@ public static class BuildGlass
         PlayerSettings.SetUseDefaultGraphicsAPIs(target,false);
         PlayerSettings.SetGraphicsAPIs(target,new[]{GraphicsDeviceType.Direct3D11});
         Directory.CreateDirectory("Bundles");
-        var map = new AssetBundleBuild {assetBundleName="winter-glass",assetNames=new[]{"Assets/Pane.shader"}};
+        var map = new AssetBundleBuild {assetBundleName="winter-glass",assetNames=new[]{"Assets/Pane.shader","Assets/TownPaint.shader","Assets/TownGlass.shader"}};
         if (!BuildPipeline.BuildAssetBundles("Bundles",new[]{map},
             BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.StrictMode,target))
             throw new Exception("Winter glass shader build failed");

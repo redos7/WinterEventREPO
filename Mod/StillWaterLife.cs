@@ -7,7 +7,8 @@ namespace StarlightCabaret
 {
     internal sealed partial class Places
     {
-        // What moves over there: the seven lanterns, fireflies, moths at the lamps, frogs that will not be caught.
+        // What moves over there: the seven lanterns, fireflies, moths at the lamps, frogs that will not be caught, a cat who
+        // would rather not, two old machines dancing in the large room to a record, fish, dragonflies, petals.
         sealed partial class Water
         {
             // ---- the ring. A lantern is lit by two at it, one on either side of the water; for one alone their own
@@ -72,8 +73,8 @@ namespace StarlightCabaret
             // ---- small lights, all of them one mesh of cards turned to the eye
             const int Flies = 150, Moths = 21;
             Mesh sparkMesh;
-            readonly Vector3[] sparkAt = new Vector3[(Flies + Moths + 24) * 4];
-            readonly Color[] sparkTint = new Color[(Flies + Moths + 24) * 4];
+            readonly Vector3[] sparkAt = new Vector3[(Flies + Moths + 64) * 4];
+            readonly Color[] sparkTint = new Color[(Flies + Moths + 64) * 4];
             readonly Vector4[] flySeed = new Vector4[Flies];
             readonly Vector3[] flyHome = new Vector3[Flies];
             sealed class Hopper { internal Transform T; internal Vector3 At, From, To; internal float Hop = 1, Wait, Yaw; internal bool Wet; }
@@ -83,7 +84,7 @@ namespace StarlightCabaret
             void BuildLife()
             {
                 var dice = new System.Random(9); float R() => (float)dice.NextDouble();
-                int n = Flies + Moths + 24; var uv = new Vector2[n * 4]; var tri = new int[n * 6];
+                int n = Flies + Moths + 64; var uv = new Vector2[n * 4]; var tri = new int[n * 6];
                 for (int i = 0; i < n; i++)
                 {
                     uv[4 * i] = new Vector2(0, 0); uv[4 * i + 1] = new Vector2(0, 1); uv[4 * i + 2] = new Vector2(1, 1); uv[4 * i + 3] = new Vector2(1, 0);
@@ -127,7 +128,8 @@ namespace StarlightCabaret
                 // Halos of the ring, and what rises off a lantern just lit.
                 for (int i = 0; i < 7; i++) Card(ringFloat[i].localPosition + new Vector3(0, .24f, 0), .62f, new Color(1, .50f, .18f, .20f * ringLight[i]));
                 foreach (var h in lampHeads) if (k < Flies + Moths + 13) Card(h, .85f, new Color(1, .48f, .17f, .13f));
-                while (k < Flies + Moths + 24) Card(Vector3.down * 50, 0, Color.clear);
+                Petals(t, Card);
+                while (k < Flies + Moths + 64) Card(Vector3.down * 50, 0, Color.clear);
                 sparkMesh.vertices = sparkAt; sparkMesh.colors = sparkTint;
 
                 foreach (var f in frogs)
@@ -153,7 +155,97 @@ namespace StarlightCabaret
                     f.T.localScale = new Vector3(1.25f, 1.25f * (1 + (f.Hop < 1 ? .15f : .035f * Mathf.Sin(t * 5 + f.Yaw))), 1.25f);
                 }
             }
-            void ClearLife() { sparkMesh = null; frogs.Clear(); lampHeads.Clear(); }
+            // ---- petals let go by the tree by the glasshouse
+            static readonly Vector3 Blossom = new(-13, 0, -3.4f);
+            void Petals(float t, System.Action<Vector3, float, Color> card)
+            {
+                for (int i = 0; i < 26; i++)
+                {
+                    float a = i * 2.399f, u = Mathf.Repeat(t * (.075f + .02f * (i % 5)) + i * .37f, 1), r = .5f + 1.9f * Mathf.Repeat(i * .618f, 1), h = 3.5f * (1 - u);
+                    var at = Blossom + new Vector3(r * Mathf.Cos(a) + .8f * u + .22f * Mathf.Sin(t * 1.9f + i), h + .28f, r * Mathf.Sin(a) + .5f * u + .22f * Mathf.Cos(t * 1.5f + i * 2));
+                    float turn = Mathf.Abs(Mathf.Sin(t * 2.7f + i * 1.3f));
+                    card(at, .016f + .016f * turn, new Color(1, .74f, .78f, .75f * Mathf.Sin(u * Mathf.PI)));
+                }
+            }
+
+            // ---- in the large room, and on the bench before it
+            const float Bar = 1.875f;       // of the waltz (StillWaterSound.cs)
+            Transform dancers, record, catHead, catTail, catBody;
+            static readonly Vector3 CatSeat = new(5.22f, 0, -6.02f);
+            float catYaw, catPitch, purrs;
+            sealed class Dart { internal Transform T, Left, Right; internal Vector3 At, To; internal float Wait; }
+            readonly List<Dart> darts = new();
+            Transform fish; float leaps = 6, leapt = 9; Vector3 leapAt, leapTo;
+
+            void BuildCompany()
+            {
+                dancers = Put("Dancers", root, shapes["Dancers"], land, new Vector3(0, .33f, -11.3f)).transform;
+                record = Put("Record", root, shapes["Record"], land, new Vector3(-1.45f, 1.138f, -9.2f)).transform;
+                var seat = CatSeat + new Vector3(0, GroundAt(CatSeat.x, CatSeat.z) + .467f, 0);
+                catBody = Put("Cat", root, shapes["Cat"], land, seat).transform; catBody.localRotation = Quaternion.Euler(0, 24, 0);
+                catHead = Put("Cat's head", catBody, shapes["CatHead"], land, new Vector3(0, .235f, .035f)).transform;
+                catTail = Put("Cat's tail", catBody, shapes["CatTail"], land, new Vector3(-.05f, .05f, -.12f)).transform;
+                fish = Put("Fish", root, shapes["Fish"], both, Vector3.down * 40).transform; fish.localScale = Vector3.one * 1.5f;
+                foreach (var home in new[] { new Vector3(-5.6f, .7f, 2.2f), new Vector3(5.7f, .8f, 2.0f), new Vector3(3.4f, .6f, -3.0f) })
+                {
+                    var d = new Dart { T = Put("Dragonfly", root, shapes["Dragonfly"], land, home).transform, At = home, To = home };
+                    d.Right = Put("Wings", d.T, shapes["Wing"], both, new Vector3(.004f, .006f, 0)).transform; d.Left = Put("Wings", d.T, shapes["Wing"], both, new Vector3(-.004f, .006f, 0)).transform;
+                    d.T.localScale = Vector3.one * 1.5f; darts.Add(d);
+                }
+            }
+            void Company(Vector3 own)
+            {
+                if (!dancers) return;
+                float t = Time.time, beat = waltz && waltz.isPlaying && waltz.clip ? waltz.time / Bar : t / Bar;
+                // Once round in four bars, a slow circle over the carpet, a rise on every first beat.
+                float turn = beat * 90, path = beat * 360 / 16 * Mathf.Deg2Rad, rise = Mathf.Abs(Mathf.Sin(beat * Mathf.PI));
+                dancers.localPosition = new Vector3(1.75f * Mathf.Sin(path), .33f + .022f * rise, -10.9f + .78f * Mathf.Cos(path));
+                dancers.localRotation = Quaternion.Euler(2.2f * Mathf.Sin(beat * Mathf.PI * 2), turn, 2.6f * Mathf.Sin(beat * Mathf.PI));
+                record.localRotation = Quaternion.Euler(0, t * 200, 0);
+
+                // It looks at whoever is near, blinks and purrs at whoever is nearer, and says nothing.
+                var to = own + new Vector3(0, 1.1f, 0) - (catBody.localPosition + new Vector3(0, .25f, 0)); float far = to.magnitude;
+                float yaw = far < 6 ? Mathf.Clamp(Mathf.DeltaAngle(24, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg), -78, 78) : 26 * Mathf.Sin(t * .23f) * Mathf.Sin(t * .11f), pitch = far < 6 ? Mathf.Clamp(-Mathf.Asin(to.y / Mathf.Max(far, .1f)) * Mathf.Rad2Deg, -42, 12) : 4 * Mathf.Sin(t * .31f);
+                float ease = 1 - Mathf.Exp(-3.2f * Time.deltaTime); catYaw = Mathf.Lerp(catYaw, yaw, ease); catPitch = Mathf.Lerp(catPitch, pitch, ease);
+                catHead.localRotation = Quaternion.Euler(catPitch, catYaw, 3 * Mathf.Sin(t * .6f));
+                catTail.localRotation = Quaternion.Euler(8 * Mathf.Sin(t * 1.1f), 0, 16 * Mathf.Sin(t * 1.4f) * (.5f + .5f * Mathf.Sin(t * .37f)));
+                catBody.localScale = new Vector3(1, 1 + .012f * Mathf.Sin(t * 2.4f), 1);
+                purrs -= Time.deltaTime; if (far < 1.7f && purrs <= 0) { purrs = 2.35f; Say("purr", World(catBody.localPosition), .5f); }
+
+                foreach (var d in darts)
+                {
+                    d.Wait -= Time.deltaTime;
+                    var fled = d.At - own - Vector3.up; bool shy = fled.magnitude < 1.3f && d.Wait < 1.2f;
+                    if (d.Wait <= 0 || shy)
+                    {
+                        d.Wait = Random.Range(1.4f, 4f);
+                        float a = Random.Range(0, 6.283f), r = Random.Range(.62f, 1.02f);
+                        d.To = new Vector3(7.4f * r * Mathf.Cos(a), Random.Range(.35f, 1.25f), 4.4f * r * Mathf.Sin(a));
+                        if ((d.To - d.At).magnitude > 4.5f) d.To = d.At + (d.To - d.At).normalized * 3.2f;
+                    }
+                    var step = d.To - d.At; d.At += step * (1 - Mathf.Exp(-4.5f * Time.deltaTime));
+                    d.T.localPosition = d.At + new Vector3(0, .02f * Mathf.Sin(t * 3.1f + d.Wait), 0);
+                    if (step.sqrMagnitude > .01f) d.T.localRotation = Quaternion.Slerp(d.T.localRotation, Quaternion.LookRotation(new Vector3(step.x, step.y * .3f, step.z)), 1 - Mathf.Exp(-9 * Time.deltaTime));
+                    float flap = 24 * Mathf.Sin(t * 62 + d.Wait * 7);
+                    d.Right.localRotation = Quaternion.Euler(0, 0, flap); d.Left.localRotation = Quaternion.Euler(0, 180, flap) * Quaternion.Euler(0, 0, 0);
+                }
+
+                leaps -= Time.deltaTime; leapt += Time.deltaTime / .78f;
+                if (leaps <= 0)
+                {
+                    leaps = Random.Range(9f, 21f); leapt = 0; float a = Random.Range(0, 6.283f), r = Random.Range(.45f, .8f), way = Random.Range(0, 6.283f);
+                    leapAt = new Vector3(7.2f * r * Mathf.Cos(a), 0, 4.2f * r * Mathf.Sin(a)); if (Mathf.Abs(leapAt.x) < 1.3f && leapAt.z > 0) leapAt.x = 2.2f;
+                    leapTo = leapAt + new Vector3(Mathf.Cos(way), 0, Mathf.Sin(way)) * .75f; Splash(leapAt, 1.2f);
+                }
+                if (leapt < 1)
+                {
+                    fish.localPosition = Vector3.Lerp(leapAt, leapTo, leapt) + Vector3.up * (4 * .46f * leapt * (1 - leapt) - .03f); var d = leapTo - leapAt;
+                    fish.localRotation = Quaternion.LookRotation(new Vector3(d.x, 1.84f * (1 - 2 * leapt), d.z)) * Quaternion.Euler(0, 9 * Mathf.Sin(leapt * 30), 0);
+                }
+                else if (fish.localPosition.y > -10) { fish.localPosition = Vector3.down * 40; if (leapt < 2) Splash(leapTo, 2); }
+            }
+            void Splash(Vector3 own, float much) { var w = World(own); steps[nextStep++ % steps.Length] = new Vector4(w.x, w.z, Time.timeSinceLevelLoad, much); FrogSound(w, true); }
+            void ClearLife() { sparkMesh = null; frogs.Clear(); lampHeads.Clear(); darts.Clear(); dancers = record = catHead = catTail = catBody = fish = null; }
         }
     }
 }
