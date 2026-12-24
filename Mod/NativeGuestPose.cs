@@ -99,6 +99,21 @@ namespace StarlightCabaret
         internal Vector3 Head => left && right ? (left.position + right.position) * .5f : root.TransformPoint(Vector3.up);
         internal Vector3 HeadPivot => headUp ? headUp.position : Head;
 
+        /// The steering joints level until disposed (GuestCrown measures a costume so); the picture is not drawn in between.
+        internal Level Rest(Transform jaw) => new Level(new[] { headUp, headSide, bodyUp, bodySide, lean, lookAt, jaw });
+        internal readonly struct Level : System.IDisposable
+        {
+            readonly Transform[] joints;
+            readonly Quaternion[] were;
+            internal Level(Transform[] joints)
+            {
+                this.joints = joints;
+                were = new Quaternion[joints.Length];
+                for (int i = 0; i < joints.Length; i++) if (joints[i]) { were[i] = joints[i].localRotation; joints[i].localRotation = Quaternion.identity; }
+            }
+            public void Dispose() { for (int i = joints.Length - 1; i >= 0; i--) if (joints[i]) joints[i].localRotation = were[i]; }
+        }
+
         internal void Hop(ulong impulse, ulong tick)
         {
             // Don't replay a previous jump on a whole snapshot, rejoin or warp.
