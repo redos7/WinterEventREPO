@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.34.70
+
+- The host can add time to a quest room that is being played: "+30 s", "+1 min", "+3 min" on the room's card and in its enlarged view, up to 10 minutes a game. The team's clock moves at once and the team is told how much was added.
+- Points for speed are reckoned from the room's ordinary time, and records keep the time really played. With added time the night run waits at the platform until its clock runs out.
+- The buttons appear on an updated server; the mod and the server go on working with an older one of the other.
+- Ведущий может добавить время идущей квест-комнате: «+30 с», «+1 мин», «+3 мин» на карточке комнаты и в её крупном виде, до 10 минут за одну игру. Часы команды сразу переходят на новое время, команда видит, сколько добавлено.
+- Очки за скорость считаются от обычного времени комнаты, рекорды хранят время, проведённое в игре. «Ночной рейс» с добавленным временем ждёт у перрона, пока не выйдут часы.
+- Кнопки появляются на обновлённом сервере; мод и сервер по-прежнему работают и с прежней версией друг друга.
+
 ## 2.34.69
 
 - Small improvements to the estate.
