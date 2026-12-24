@@ -9,8 +9,8 @@ namespace StarlightCabaret
         // light over whoever comes down, and from the ground a spark for each of them.
         sealed partial class Road
         {
-            sealed class Walker { internal Vector3 At, Was, Foot, Heading = Vector3.forward; internal float Air, Seen, Canopy; internal bool Own; internal Silk Shade; }
-            sealed class Silk { internal Transform T; internal MeshRenderer[] R; internal MaterialPropertyBlock B = new(); internal float Let = -1, Sway; }
+            sealed class Walker { internal Vector3 At, Was, Foot, Heading = Vector3.forward; internal float Air, Seen, Canopy; internal bool Own; internal Silk Shade; internal float Clear = 1; }
+            sealed class Silk { internal Transform T; internal MeshRenderer[] R; internal MaterialPropertyBlock B = new(); internal float Let = -1, Sway, Dim = 1; }
             readonly Dictionary<int, Walker> walkers = new();
             readonly Vector4[] steps = new Vector4[24], pairs = new Vector4[8];
             readonly float[] stepAt = new float[24];
@@ -54,7 +54,7 @@ namespace StarlightCabaret
                     }
                 }
                 if (sheet && sheet.HasProperty(LiftId)) { sheet.SetVectorArray(StepsId, steps); sheet.SetVectorArray(PairsId, pairs); sheet.SetFloat("_Together", n); bool trod = false; foreach (var q in steps) trod |= q.w > 0 && q.w < 1; sheet.SetFloat("_Trod", trod ? 1 : 0); }
-                Lamps(dt); Sparks();
+                Lamps(dt); Sparks(); Veil();
             }
 
             void Follow(int actor, Vector3 at, bool own, float dt)
@@ -67,10 +67,10 @@ namespace StarlightCabaret
                 var flat = at - w.Foot; flat.y = 0; var going = at - w.Was; going.y = 0; if (going.magnitude / dt > .8f) w.Heading = Vector3.Slerp(w.Heading, going.normalized, 1 - Mathf.Exp(-dt * 4)).normalized;
                 if (on && flat.magnitude > .82f) { w.Foot = at; Step(feet, own); }
                 bool falling = w.Air > .45f && down > .8f || w.Canopy > 0 && w.Air > .2f;
-                if (!falling && w.Canopy > .5f) { LetGo(w); if (!on || own) Touchdown(at, own); w.Canopy = 0; }
+                if (!falling && w.Canopy > .5f) { LetGo(w); if ((!on || own) && w.Clear > 0) Touchdown(at, own); w.Canopy = 0; }
                 w.Canopy = Mathf.MoveTowards(w.Canopy, falling ? 1 : 0, dt / (falling ? .9f : .35f));
                 if (own && falling && w.Canopy > 0 && w.Canopy <= dt / .9f + .001f) OpenSound();
-                Shade(w);
+                w.Clear = Clearly(w); Shade(w);
             }
             float Height(Vector3 feet)
             {
@@ -82,7 +82,7 @@ namespace StarlightCabaret
             void Step(Vector3 feet, bool own)
             {
                 int i = nextStep++ % steps.Length; steps[i] = new Vector4(feet.x, feet.y, feet.z, .001f); stepAt[i] = Time.unscaledTime;
-                StepNote(feet, own);
+                if (Inside || called > 0) StepNote(feet, own);
             }
 
             // ---- the parachute: silk of light that opens over whoever comes down, breathes, and at the ground lets go of them and floats away
@@ -99,9 +99,9 @@ namespace StarlightCabaret
                 w.Shade ??= Made(); float k = Mathf.SmoothStep(0, 1, w.Canopy), t = Time.time; var s = w.Shade;
                 // It leans a very little after whoever steers; for its own guest less still, or the sky would seem to rock.
                 var lean = w.Own ? 2.0f : 4; s.T.localPosition = w.At + Vector3.up * .42f; s.T.localRotation = Quaternion.Euler(lean * Mathf.Sin(t * .8f), t * 4 % 360, lean * Mathf.Cos(t * .63f));
-                float full = 1 + .02f * Mathf.Sin(t * 1.9f); s.T.localScale = new Vector3((.25f + .75f * k) * full, .55f + .45f * k, (.25f + .75f * k) * full); Lit(s, k);
+                float full = 1 + .02f * Mathf.Sin(t * 1.9f); s.T.localScale = new Vector3((.25f + .75f * k) * full, .55f + .45f * k, (.25f + .75f * k) * full); s.Dim = w.Clear; Lit(s, k);
             }
-            void Lit(Silk s, float k) { s.B.SetFloat(ShowId, k); foreach (var r in s.R) r.SetPropertyBlock(s.B); }
+            void Lit(Silk s, float k) { s.B.SetFloat(ShowId, k * s.Dim); foreach (var r in s.R) r.SetPropertyBlock(s.B); }
             void LetGo(Walker w) { if (w.Shade == null) return; if (w.Canopy > .3f) { w.Shade.Let = 0; letGo.Add(w.Shade); } else { w.Shade.T.gameObject.SetActive(false); spare.Add(w.Shade); } w.Shade = null; }
             void Drift(float dt)
             {
@@ -171,7 +171,7 @@ namespace StarlightCabaret
                 {
                     float far = (w.Value.At - eye).magnitude;
                     // Near by they are themselves; from far off a light with a slow beat.
-                    float k = Mathf.Clamp01((far - 9) / 10); if (k > 0) Glow(w.Value.At + Vector3.up * 1.05f, Mathf.Clamp(far * .020f, .35f, 1.5f), new Color(1, .82f, .45f) * (1.25f * k), 1);
+                    float k = Mathf.Clamp01((far - 9) / 10) * (Inside ? 1 : called); if (k > 0) Glow(w.Value.At + Vector3.up * 1.05f, Mathf.Clamp(far * .020f, .35f, 1.5f), new Color(1, .82f, .45f) * (1.25f * k), 1);
                 }
                 if (Inside)
                     for (int i = 0; i < 70; i++)
@@ -188,7 +188,7 @@ namespace StarlightCabaret
                 End(sparkMesh);
             }
             Material sparkPaint;
-            void NoSparks() { if (sparkMesh && sparkMesh.vertexCount > 0) sparkMesh.Clear(); if (walkers.Count > 0) walkers.Clear(); }
+            void NoSparks() { Unveil(); if (sparkMesh && sparkMesh.vertexCount > 0) sparkMesh.Clear(); if (walkers.Count > 0) walkers.Clear(); }
             void ClearSparks()
             {
                 foreach (var o in new Object[] { sparks ? sparks.gameObject : null, sparkMesh, sparkPaint }) if (o) Destroy(o);
@@ -205,7 +205,45 @@ namespace StarlightCabaret
             {
                 m.Clear(); m.SetVertices(sv); m.SetUVs(0, su); m.SetUVs(1, sw); m.SetColors(sc); m.SetTriangles(st, 0); m.bounds = new Bounds(new Vector3(0, 40, -20), Vector3.one * 500);
             }
-            void Leave() { }
+            // ---- from the ground, while the road is not called: whoever is up there is out of sight with it, or they would be seen to walk on
+            // air. One who comes down comes into sight over the last of the trees, parachute and all.
+            readonly Dictionary<int, List<Renderer>> veiled = new(); readonly List<int> unveil = new(); readonly List<Renderer> parts = new(); float veilAt;
+            float Clearly(Walker w)
+            {
+                if (w.Own || Inside || called > 0) return 1;
+                // (A hop on the road is no coming down.)
+                bool over = w.Canopy < .5f && Plan.Room(w.At, out float wide, out _) && wide > 0;
+                return !over && (w.Canopy > 0 || w.Air > .45f) ? Mathf.Clamp01((14 - (w.At.y - Plan.Open(w.At.x, w.At.z, out _, out _))) / 5) : 0;
+            }
+            void Veil()
+            {
+                unveil.Clear(); foreach (int k in veiled.Keys) if (!walkers.TryGetValue(k, out var w) || w.Clear > 0) unveil.Add(k);
+                foreach (int k in unveil) Unveil(k);
+                bool again = Time.unscaledTime >= veilAt; if (again) veilAt = Time.unscaledTime + .25f;
+                foreach (var w in walkers)
+                {
+                    if (w.Value.Clear > 0 || !again && veiled.ContainsKey(w.Key)) continue;
+                    if (NativeCabaretClient.Guests is not { } guests || !guests.TryGetValue(w.Key, out var guest) || !guest) continue;
+                    if (!veiled.TryGetValue(w.Key, out var off)) veiled[w.Key] = off = new();
+                    Hush(w.Key, guest, off);
+                }
+            }
+            readonly Dictionary<int, int> grown = new();
+            void Hush(int actor, NativeGuestView guest, List<Renderer> off)
+            {
+                grown[actor] = guest.transform.hierarchyCount;
+                guest.GetComponentsInChildren(true, parts); foreach (var r in parts) if (!r.forceRenderingOff) { r.forceRenderingOff = true; if (!off.Contains(r)) off.Add(r); }
+            }
+            /// Before any eye looks: whoever has put on something else up there is not to be seen by it.
+            void Dressed()
+            {
+                var guests = NativeCabaretClient.Guests; if (guests == null) return;
+                foreach (var pair in veiled) if (guests.TryGetValue(pair.Key, out var guest) && guest && (!grown.TryGetValue(pair.Key, out int was) || was != guest.transform.hierarchyCount)) Hush(pair.Key, guest, pair.Value);
+            }
+            void Unveil(int actor) { if (!veiled.TryGetValue(actor, out var off)) return; foreach (var r in off) if (r) r.forceRenderingOff = false; veiled.Remove(actor); }
+            void Unveil() { if (veiled.Count == 0) return; foreach (var off in veiled.Values) foreach (var r in off) if (r) r.forceRenderingOff = false; veiled.Clear(); }
+            internal bool Veiled(Vector3 head) { if (veiled.Count > 0) foreach (int k in veiled.Keys) if (walkers.TryGetValue(k, out var w) && (Local(head) - w.At).sqrMagnitude < 4) return true; return false; }
+            void Leave() { Unveil(); }
             void Landed() { foreach (var w in walkers.Values) if (w.Own) w.Seen = -9; }
         }
     }

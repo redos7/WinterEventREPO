@@ -188,7 +188,7 @@ namespace StarlightCabaret
             internal bool Welcome { get; private set; }
 
             internal Road(Places places) { room = places; Camera.onPreCull += Before; }
-            internal void Dispose() { Camera.onPreCull -= Before; Clear(); ClearFigure(); ClearSparks(); }
+            internal void Dispose() { Camera.onPreCull -= Before; Unveil(); Clear(); ClearFigure(); ClearSparks(); }
 
             static bool Known => NativeCabaretClient.Implements("high_road2");
             static int[] Row => NativeCabaretClient.Client?.CurrentRoom?.CustomProperties[Key] as int[];
@@ -203,10 +203,12 @@ namespace StarlightCabaret
             internal void Tick()
             {
                 var pc = PlayerController.instance;
-                if (!pc || !pc.rb || !Known) { if (Inside) Go(false); if (ready) Clear(); ClearFigure(); Welcome = false; return; }
+                if (!pc || !pc.rb || !Known) { if (Inside) Go(false); if (ready) Clear(); Unveil(); called = 0; ClearFigure(); Welcome = false; return; }
                 var body = pc.rb.position;
                 bool inside = NativeCabaretClient.InDoorway && Aloft(body);
                 if (inside != Inside) Go(inside);
+                // The road is there for the ground from a strike that counts until its foot has gone up again, and not a moment besides.
+                called = Mathf.MoveTowards(called, Down && !Shut ? 1 : 0, Mathf.Min(Time.unscaledDeltaTime, .1f) / (Down ? 1.2f : 3.5f));
                 Figure(); Sky();
                 if (Plan == null)
                 {
@@ -280,8 +282,9 @@ namespace StarlightCabaret
                 var hall = BuildHall();
                 while (hall.MoveNext()) yield return hall.Current;
                 // Drawn once each while nothing of it shows: the first sight of a cloud must not cost a stumble.
-                silk = Paint("HighSilk", "Parachute of light", 3030); shadeMesh = Take(art.Canopy); threadMesh = Take(art.Threads); var first = Made();
+                silk = Paint("HighSilk", "Parachute of light", 3030); shadeMesh = Take(art.Canopy); threadMesh = Take(art.Threads); var first = Made(); Lit(first, 0);
                 foreach (var m in new[] { sheet, hem, great, cloud, ice, deep, vale, coat, silk }) if (m && m.HasProperty(ShowId)) m.SetFloat(ShowId, 0);
+                if (pool) pool.enabled = true;
                 foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
                 {
                     if (!r || !r.gameObject.activeInHierarchy) continue;
@@ -289,6 +292,7 @@ namespace StarlightCabaret
                     yield return null; yield return null;
                     if (r) r.ResetLocalBounds(); // (not what they were: some of these meshes are empty as yet, and would be left out of every picture but one of the map's middle)
                 }
+                if (pool) pool.enabled = false;
                 first.T.gameObject.SetActive(false); spare.Add(first);
                 // The light figures of guests far below: made here, on the way to the belfry, and not at the first step up.
                 yield return null; beyond ??= Small(); beyond.Draw(); beyond.Hide();
@@ -337,10 +341,11 @@ namespace StarlightCabaret
             /// To the right of the road at one of its samples.
             Vector3 Side(int i) => HighRoadArt.Side(Plan.Samples, i);
 
-            Material Paint(string shader, string name, int queue = -1)
+            Material Paint(string shader, string name, int queue = -1, bool dark = true)
             {
                 var m = new Material(FestiveShaders.Find("StarlightCabaret/" + shader, Shader.Find("Sprites/Default"))) { name = name };
                 if (queue > 0) m.renderQueue = queue;
+                if (dark && m.HasProperty(ShowId)) m.SetFloat(ShowId, 0); // (nothing of it shows while it is being built)
                 made.Add(m);
                 return m;
             }

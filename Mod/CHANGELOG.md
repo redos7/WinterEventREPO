@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.71
+
+- Small improvements to the estate.
+- The mod and the server go on working with an older one of the other.
+- Небольшие улучшения поместья.
+- Мод и сервер по-прежнему работают и с прежней версией друг друга.
+
 ## 2.34.70
 
 - The host can add time to a quest room that is being played: "+30 s", "+1 min", "+3 min" on the room's card and in its enlarged view, up to 10 minutes a game. The team's clock moves at once and the team is told how much was added.

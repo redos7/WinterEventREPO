@@ -31,7 +31,7 @@ namespace StarlightCabaret
                 upper.Add(Put("Hall of ice", root, Take(art.Hall), ice)); yield return null;
                 var floor = Put("Floor of the hall", root, Take(art.Floor), deep); floor.transform.localPosition = middle + Vector3.up * .012f; upper.Add(floor);
                 var star = Put("Star of the hall", root, Take(art.Star), ice); hangs = star.transform; hangs.localPosition = middle + Vector3.up * Hangs; upper.Add(star); yield return null;
-                starMesh = new Mesh { name = "Lights of the hall" }; starMesh.MarkDynamic(); made.Add(starMesh); starLight = Paint("HighGlow", "Lights of the hall", 3035); Put("Lights of the hall", root, starMesh, starLight);
+                starMesh = new Mesh { name = "Lights of the hall" }; starMesh.MarkDynamic(); made.Add(starMesh); starLight = Paint("HighGlow", "Lights of the hall", 3035, false); Put("Lights of the hall", root, starMesh, starLight);
                 drawMesh = new Mesh { name = "Drawing with light" }; drawMesh.MarkDynamic(); made.Add(drawMesh); Put("Drawing with light", root, drawMesh, drawPaint);
                 drawn = ""; linesBefore = -1; ownLast = -1; System.Array.Clear(bloom, 0, bloom.Length);
             }
@@ -62,7 +62,7 @@ namespace StarlightCabaret
                 foreach (var m in new[] { ice, deep }) if (m && m.HasProperty("_Glow")) { m.SetFloat("_Glow", iceGlow); m.SetFloat(ShowId, within); }
                 if (hangs) { hangs.localRotation = Quaternion.Euler(0, t * 5 % 360, 0); hangs.localScale = Vector3.one * (1 + .03f * Mathf.Sin(t * .8f)); }
                 pen.Clear(); Begin();
-                if (within > .02f || Down) Way();
+                if (within > .02f || called > 0) Way();
                 if (within > .3f) { Halo(); Dust(); }
                 if (shown) { Drawn(row, stood, lines, up, dt, t); }
                 if (up < 1 && !rose) { rose = true; if (shown) RiseSound(); } else if (up > 3) rose = false;
@@ -136,7 +136,7 @@ namespace StarlightCabaret
                     for (int i = 0; i < 4; i += 2) { var d = (lips[i + 1] - lips[i]).normalized; HighRoadArt.Line(pen, lips[i] - d * .2f + Vector3.up * .02f, lips[i + 1] + d * .2f + Vector3.up * .02f, new Vector3(d.z, 0, -d.x), .24f, new Color(1, .88f, .60f, 1) * near, 0); }
                 }
                 // While its foot comes down and until somebody has gone up, a thin breath of light stands over it: seen over the trees.
-                float beam = Down && !Shut ? show * Mathf.Clamp01(1.6f - lift * 1.2f) * (Inside ? 0 : 1) * Mathf.Clamp01(((eye - (Vector3)Plan.Samples[0]).magnitude - 2.5f) / 5) : 0;
+                float beam = called > 0 ? called * show * Mathf.Clamp01(1.6f - lift * 1.2f) * (Inside ? 0 : 1) * Mathf.Clamp01(((eye - (Vector3)Plan.Samples[0]).magnitude - 2.5f) / 5) : 0;
                 if (beam > 0)
                 {
                     var foot = (Vector3)Plan.Samples[0]; var look = foot - eye; look.y = 0; var across = Vector3.Cross(Vector3.up, look.normalized); float[] h = { -.1f, 3.5f, 11, 24 }, a = { .75f, .60f, .25f, 0 }; int k = pen.V.Count;

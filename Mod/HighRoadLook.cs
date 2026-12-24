@@ -14,12 +14,13 @@ namespace StarlightCabaret
             Material sheet, hem, great, cloud, vale, coat;
             // `within`: whether this guest is up there. From the ground one sees the lowest ribbon and no more: what it leads to is
             // for those who go.
-            float lift = 1, shake, show, within, invite, touchedAt = -99;
+            // `called`: how far the road has been let into the sight of those on the ground; `laid`: the light on the snow at its foot.
+            float lift = 1, shake, show, called, laid, within, invite, touchedAt = -99;
             bool touched = true;
             Task<HighRoadArt.All> drawing;
             HighRoadArt.All art;
             Mesh cloudMesh, poolMesh;
-            MeshRenderer pool;
+            MeshRenderer pool, sheetDraw, hemDraw;
             Vector3 sortedFor;
             readonly List<int> order2 = new();
             readonly List<MeshRenderer> upper = new();
@@ -43,10 +44,10 @@ namespace StarlightCabaret
                 yield return null;
                 lift = Down || Inside ? 0 : 1; touched = lift == 0; show = 0;
                 sheet = Paint("HighRibbon", "High road sheet", 3020); hem = Paint("HighCurtain", "High road curtains", 3010); great = Paint("HighCurtain", "Great curtains", 2985);
-                cloud = Paint("HighCloud", "High clouds", 2998); vale = Paint("HighVale", "Valley", 1100); coat = Paint("HighDeer", "Night reindeer", 2992); drawPaint = Paint("HighThread", "Drawing with light", 3034);
+                cloud = Paint("HighCloud", "High clouds", 2998); vale = Paint("HighVale", "Valley", 1100); coat = Paint("HighDeer", "Night reindeer", 2992); drawPaint = Paint("HighThread", "Drawing with light", 3034, false);
                 if (great.HasProperty("_Big")) great.SetFloat("_Big", 1);
-                Put("High road sheet", root, Take(art.Sheet), sheet); yield return null;
-                Put("High road curtains", root, Take(art.Hems), hem); yield return null;
+                sheetDraw = Put("High road sheet", root, Take(art.Sheet), sheet); yield return null;
+                hemDraw = Put("High road curtains", root, Take(art.Hems), hem); yield return null;
                 upper.Add(Put("Great curtains", root, Take(art.Greats), great)); yield return null;
                 upper.Add(Put("Valley", root, Take(art.Vale), vale)); yield return null;
                 cloudMesh = Take(art.Cloud); cloudMesh.MarkDynamic(); upper.Add(Put("High clouds", root, cloudMesh, cloud)); yield return null;
@@ -77,9 +78,11 @@ namespace StarlightCabaret
                 lift = Mathf.MoveTowards(lift, low ? 0 : 1, dt / 4.5f);
                 if (!low) touched = false; else if (!touched && lift <= .03f) { touched = true; touchedAt = now; if (!Inside) { Burst((Vector3)Plan.Samples[0] + Vector3.up * .1f, 1.5f, 34); TouchSound(); } }
                 shake = Mathf.MoveTowards(shake, struck < 7 ? Mathf.Exp(-struck * .5f) : 0, dt * 2);
-                // From the ground it is a breath of light over the trees, until it is let down or somebody walks on it.
-                float want = Shut ? 0 : Inside || Down ? 1 : .17f + .22f * Flare + .60f * shake;
-                show = Mathf.MoveTowards(show, want, dt / (Shut ? 2.5f : 1.8f));
+                // From the ground there is nothing over the trees until it is let down. A strike at another time only makes it shiver into
+                // sight for a moment: something is there that heard the bell.
+                float want = Shut ? 0 : Inside || Down ? 1 : (.17f + .60f * shake) * Mathf.Clamp01(shake * 5);
+                show = Mathf.MoveTowards(show, want, dt / (Shut ? 2.5f : shake > 0 && !low && want > show ? 1.1f : want > show || shake > 0 ? 1.8f : 4));
+                foreach (var r in new[] { sheetDraw, hemDraw }) if (r && r.enabled != show > 0) r.enabled = show > 0;
                 within = Mathf.MoveTowards(within, Inside && !Shut ? 1 : 0, dt / (Inside ? 1.6f : .8f));
                 invite = Mathf.MoveTowards(invite, Down && !Shut && touched ? Inside ? .25f : 1 : 0, dt / 1.2f);
                 float reach = Mathf.Lerp(Down ? 52 : 40, 420, within * within);
@@ -96,14 +99,14 @@ namespace StarlightCabaret
                 if (vale && vale.HasProperty(ShowId)) { vale.SetFloat(ShowId, within * Mathf.SmoothStep(0, 1, (eye.y - 3.5f) / 9)); vale.SetFloat(FlareId, flare); }
                 foreach (var r in upper) if (r && r.enabled != within > 0) r.enabled = within > 0;
                 if (within > 0 && (eye - sortedFor).sqrMagnitude > .8f && Time.frameCount % 6 == 0) { sortedFor = eye; HighRoadArt.Sorted(art.Heaps, order2, art.Tops, eye); cloudMesh.SetTriangles(order2, 0, false); }
-                float glow = Shut || !low ? 0 : Mathf.Clamp01(1 - lift * 1.4f);
+                laid = Mathf.MoveTowards(laid, low && !Shut && touched ? 1 : 0, dt / (low ? .3f : 3));
                 if (pool)
                 {
-                    bool on = glow > 0 && show > .01f; if (pool.enabled != on) pool.enabled = on;
+                    bool on = laid > 0 && show > .01f; if (pool.enabled != on) pool.enabled = on;
                     if (on)
                     {
-                        float age = touched ? Mathf.Clamp01((now - touchedAt) / 2.4f) : 0; for (int i = 0; i < poolTint.Count; i++) { var c = poolTint[i]; c.a = age; poolTint[i] = c; }
-                        poolMesh.SetColors(poolTint); poolPaint.SetFloat(ShowId, (touched ? 1 : .0f) * show * (Inside ? .7f : 1));
+                        float age = Mathf.Clamp01((now - touchedAt) / 2.4f); for (int i = 0; i < poolTint.Count; i++) { var c = poolTint[i]; c.a = age; poolTint[i] = c; }
+                        poolMesh.SetColors(poolTint); poolPaint.SetFloat(ShowId, laid * show * (Inside ? .7f : 1));
                     }
                 }
                 Herd(dt);
@@ -189,7 +192,7 @@ namespace StarlightCabaret
             {
                 foreach (var s in herd) if (!s.Grazes) for (int i = 0; i < s.Trail.Length; i++) { int age = (s.Mark - 1 - i) % s.Trail.Length; if (s.Mark <= i) break; if (age < 0) age += s.Trail.Length; var p = s.Trail[age]; float k = 1 - i / (float)s.Trail.Length; Glow(p + new Vector3(.18f * Mathf.Sin(age * 9), -.02f * i, .18f * Mathf.Cos(age * 7)), .05f + .09f * k, new Color(.70f, .95f, 1) * (1.0f * k * within), 1); }
             }
-            void ClearLook() { herd.Clear(); perches.Clear(); upper.Clear(); art = null; sheet = hem = great = cloud = vale = coat = drawPaint = poolPaint = null; cloudMesh = poolMesh = null; pool = null; sortedFor = Vector3.zero; invite = 0; }
+            void ClearLook() { herd.Clear(); perches.Clear(); upper.Clear(); art = null; sheet = hem = great = cloud = vale = coat = drawPaint = poolPaint = null; cloudMesh = poolMesh = null; pool = sheetDraw = hemDraw = null; laid = 0; sortedFor = Vector3.zero; invite = 0; }
         }
     }
 }

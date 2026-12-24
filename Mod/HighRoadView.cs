@@ -22,7 +22,7 @@ namespace StarlightCabaret
             float againAt;
             internal int Gone => gone.Count;
 
-            void Before(Camera cam) { }
+            void Before(Camera cam) { if (veiled.Count > 0) Dressed(); }
 
             // The first look down on the whole estate used to cost a stumble: hundreds of things were drawn for the first time in one
             // frame. So while the ribbon is on its way down, a small eye high over the estate looks at it a piece at a time.
