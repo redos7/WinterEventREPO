@@ -245,3 +245,17 @@ fn a_real_save_takes_titles_and_keeps_the_rest() {
     assert_eq!(after[..before.len()], before[..]);
     eprintln!("room {name}: {} lines before, {} after", before.len(), after.len());
 }
+
+/// `RED_TITLES_BACK=<the same copy after the installed older world has run on it>`: the titles are told by the lines.
+#[test]
+fn a_save_the_older_world_wrote_still_tells_them() {
+    let Some(path) = std::env::var_os("RED_TITLES_BACK").map(std::path::PathBuf::from) else { return };
+    assert!(read_ledger(&ledger_path(&path)).rooms.values().all(|r| r.titles.is_none()), "the older world has written it");
+    let mut e = Engine::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+    e.load(&path).unwrap();
+    let r = e.rooms.values_mut().next().unwrap();
+    r.open = true;
+    r.join(5, "Title host".into()).unwrap();
+    assert_eq!(shown(r)[0], json!([5, "Title host", "Проверка", 2]));
+    eprintln!("back: {}, {} restore lines of today", shown(r), r.ledger.entries().filter(|e| e.kind == "restore" && e.name == "Title host").count());
+}
