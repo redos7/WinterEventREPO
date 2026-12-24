@@ -9,19 +9,19 @@ namespace StarlightCabaret
     // stance the guest is in. What is left to follow is the body itself: walking, jumping, sitting down, falling over.
     internal sealed class GuestCrown
     {
-        // The stock rig's neck over its soles, in its own metres: standing, crouched (and seated), crawling. Its breathing
-        // and its steps move it by a few centimetres around these.
-        const float Standing = 1.0f, Crouched = .62f, Crawling = .42f;
+        // The stock rig's neck over its soles, in its own metres, measured on the stand: 1.236 standing, breathing by a
+        // centimetre about that. Crouched (and seated) and crawling it is at .54, bent forward: the costume tops out lower.
+        const float Standing = 1.236f, Crouched = .46f, Crawling = .46f;
         // Fallen over there is no up and down of a costume: a little over the middle of the body, however it rolls.
         const float Fallen = .55f, Middle = .45f;
         // A bare robot's crown over its eyes, and the air over any costume.
-        const float Skull = .28f, Air = .035f;
+        const float Skull = .28f, Air = .055f;
         const float Settle = 11;
 
         // By costume, in the rig's metres: the height of its top over the neck.
         static readonly Dictionary<int, float> Known = new Dictionary<int, float>();
 
-        float height, over, provisionalUntil;
+        float height, over, settled, next;
         int costume = int.MinValue, frame = -1;
         bool measured, placed;
         Vector3 at, last, slip;
@@ -43,18 +43,19 @@ namespace StarlightCabaret
         internal Vector3 Over(in Body body)
         {
             if (frame == Time.frameCount) return at;
-            if (body.costume != costume) { costume = body.costume; measured = false; provisionalUntil = Time.unscaledTime + .25f; }
-            // A costume just put on settles for a moment. Measured standing, once and for everybody who wears it.
+            if (body.costume != costume) { costume = body.costume; measured = false; over = Skull; settled = Time.unscaledTime + 1.2f; next = 0; }
+            // A costume just put on takes a moment to stand as it will: hair and plumes rise. The highest it was seen in its first
+            // second, standing, counts from then on for everybody who wears it.
             if (!measured)
             {
                 if (Known.TryGetValue(costume, out float known)) { over = known; measured = true; }
-                else if (body.dressed && Time.unscaledTime >= provisionalUntil)
+                else if (body.dressed && Time.unscaledTime >= next)
                 {
-                    over = Measure(body);
-                    if (body.stance == 0) { Known[costume] = over; measured = true; }
-                    else provisionalUntil = Time.unscaledTime + 1;
+                    next = Time.unscaledTime + .15f;
+                    over = Mathf.Max(over, Measure(body));
+                    if (body.stance != 0) settled = Time.unscaledTime + .5f;
+                    else if (Time.unscaledTime >= settled) { Known[costume] = over; measured = true; }
                 }
-                else if (!placed) over = Measure(body);
             }
             bool down = body.stance == 3;
             float wants = down ? Fallen + Middle : (body.stance == 2 ? Crawling : body.stance == 1 ? Crouched : Standing) + over;

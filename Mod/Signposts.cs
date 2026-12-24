@@ -7,8 +7,8 @@ using UnityEngine;
 
 namespace StarlightCabaret
 {
-    // The grounds' signposts. The model's own planks are short, blank and point nowhere in particular, so they
-    // are taken off its pole and finger boards are hung there instead, one for each place, lettered on both
+    // The grounds' signposts: one hewn post on the middle of the solid the map has there, and finger boards
+    // held to it by an iron collar with two straps each, one for each place, lettered on both
     // sides and turned straight at the place itself: its door, its middle (Targets). The angles are written nowhere: layout.json
     // `signposts` only says which places a post names, top board first, so a post or a place can be moved and the boards
     // follow. Public places only: a post beside something hidden says no more than the way to the hall.
@@ -16,8 +16,14 @@ namespace StarlightCabaret
     // feet of the letters over it.
     internal static class Signposts
     {
-        const float Lowest = 1.30f, Highest = 2.50f;          // the old planks, over the pole's foot
-        const float Width = 1.42f, Height = .25f, Step = .272f, Depth = .022f, Pole = .075f;
+        const float Highest = 2.50f;                           // over the foot
+        const float Width = 1.42f, Height = .25f, Step = .272f, Depth = .022f, Pole = .075f;   // Pole: half its thickness
+        const float Brow = 2.74f;                              // the edge of the post's cap
+        // (radius, height): a stout foot let into the snow, the shaft, a cap to shed the snow.
+        static readonly (float r, float y)[] Post =
+        {
+            (.125f, -.35f), (.125f, .15f), (.112f, .175f), (.086f, .195f), (Pole, .205f), (Pole, 2.655f), (.092f, 2.685f), (.105f, 2.70f), (.105f, Brow), (.030f, 2.86f), (0f, 2.872f),
+        };
         const float Capital = .12f;                            // the capitals' height, the same on every board: just under half of it
 
         static string Says(string place)
@@ -74,29 +80,14 @@ namespace StarlightCabaret
             return all;
         }
 
-        /// Take the blank planks off the (shared) model, once.
-        internal static void Bare(Mesh mesh)
+        /// The baked snow on the heads of the posts there were before: it would hang beside these.
+        internal static int[] Uncap(Vector3[] v, int[] t, JObject layout, Func<float, float, float> ground)
         {
-            if (mesh.name.EndsWith(" bare")) return;
-            var v = mesh.vertices; float foot = mesh.bounds.min.y;
-            Vector3 Middle(float from, float to, out float wide)
-            {
-                var low = Vector3.one * 1e6f; var high = -low; foreach (var p in v) if (p.y - foot >= from && p.y - foot <= to) { low = Vector3.Min(low, p); high = Vector3.Max(high, p); }
-                wide = (high.x - low.x + high.z - low.z) / 4; return new Vector3((low.x + high.x) / 2, high.y, (low.z + high.z) / 2);
-            }
-            Head = Middle(2.88f, 9, out HeadWide); Plinth = Middle(-1, .1f, out _);
-            for (int sub = 0; sub < mesh.subMeshCount; sub++)
-            {
-                var all = mesh.GetTriangles(sub); var kept = new List<int>(all.Length);
-                for (int t = 0; t < all.Length; t += 3)
-                {
-                    float y = (v[all[t]].y + v[all[t + 1]].y + v[all[t + 2]].y) / 3 - foot;
-                    if (y > Lowest && y < Highest) continue;
-                    kept.Add(all[t]); kept.Add(all[t + 1]); kept.Add(all[t + 2]);
-                }
-                mesh.SetTriangles(kept, sub, false);
-            }
-            mesh.name += " bare";
+            var heads = layout["signposts"].Select(p => { float x = (float)p["at"][0], z = (float)p["at"][1]; return new Vector3(x, ground(x, z) + 2.5f, z); }).ToArray();
+            bool Off(Vector3 p) { foreach (var h in heads) if (p.y > h.y && new Vector2(p.x - h.x, p.z - h.z).sqrMagnitude < .25f) return true; return false; }
+            var kept = new List<int>(t.Length);
+            for (int k = 0; k < t.Length; k += 3) if (!Off(v[t[k]])) { kept.Add(t[k]); kept.Add(t[k + 1]); kept.Add(t[k + 2]); }
+            return kept.ToArray();
         }
 
         /// (2.34.41) a post a step
@@ -109,7 +100,7 @@ namespace StarlightCabaret
                 var foot = new Vector3(x, ground(x, z), z);
                 // One batch a post, so that each is culled by itself.
                 var batch = new FestiveLettering.Batch(venue, "Signpost " + stood);
-                batch.Geometry.Bar("Walnut", foot + Vector3.up * (Lowest - .12f), foot + Vector3.up * (Highest + .12f), 2 * Pole, 2 * Pole);
+                batch.Geometry.Turned("Oak", foot, Post, 8, true);
                 for (int i = 0; i < ways.Length; i++)
                 {
                     float bearing = ways[i].bearing; var along = Quaternion.Euler(0, bearing, 0) * Vector3.forward;
@@ -131,6 +122,7 @@ namespace StarlightCabaret
                         text.transform.localPosition -= normal * .014f;
                         painted.Add(text, normal);
                     }
+                    Hold(batch.Geometry, centre, bearing);
                     hung++;
                 }
                 yield return null;
@@ -140,9 +132,23 @@ namespace StarlightCabaret
             Debug.Log("[Starlight Cabaret] Signposts: " + stood + " posts, " + hung + " boards");
         }
 
+        // A collar round the post at the middle of the board, and from it a strap along either side of the board's tail, two bolts in each.
+        static void Hold(FestiveLettering.Mesher m, Vector3 centre, float bearing)
+        {
+            var turn = Quaternion.Euler(0, bearing, 0); var axis = centre - turn * Vector3.forward * (Width / 2 + Pole - .03f);
+            m.Pose = Matrix4x4.TRS(axis, turn, Vector3.one);
+            m.Turned("Iron", Vector3.zero, new[] { (Pole - .002f, -.031f), (Pole + .009f, -.027f), (Pole + .009f, .027f), (Pole - .002f, .031f) }, 8, true);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                m.Box("Iron", new Vector3(side * (Depth + .016f), 0, Pole + .042f), new Vector3(.008f, .044f, .125f));
+                foreach (float far in new[] { .045f, .085f }) m.Box("Brass", new Vector3(side * (Depth + .022f), 0, Pole + far), new Vector3(.006f, .014f, .014f));
+            }
+            m.Pose = Matrix4x4.identity;
+        }
+
         static Vector3 Centre(Vector3 foot, int i, Vector3 along) => foot + Vector3.up * (Highest - .05f - Step * i) + along * (Width / 2 + Pole - .03f);
 
-        // ---- the snow on them: along the top of every board, on the pole's shoulder and head, and a drift about the foot.
+        // ---- the snow on them: along the top of every board, on the post's cap, and a drift about the foot.
         // The boards of one direction are 22 mm apart: under another board there is only a dusting that fits the gap, and a board
         // that swings out from under those above it carries more the farther it is from the pole. No bank stands high before the
         // letters of the board over it.
@@ -179,9 +185,10 @@ namespace StarlightCabaret
             }
         }
 
-        internal static Mesh Snow(Transform venue, List<(float x, float z, (string place, float bearing)[] ways)> posts, Func<float, float, float> ground)
+        /// Two paints: what lies on the wood, and the drifts about the feet, which are the ground's own snow.
+        internal static Mesh Snow(List<(float x, float z, (string place, float bearing)[] ways)> posts, Func<float, float, float> ground)
         {
-            var bank = new Bank(); int n = 0; const int Pieces = 14;
+            var bank = new Bank(); var drifts = new List<int>(); int n = 0; const int Pieces = 14;
             foreach (var (x, z, ways) in posts)
             {
                 var foot = new Vector3(x, ground(x, z), z); float seed = 11.3f * ++n;
@@ -192,7 +199,7 @@ namespace StarlightCabaret
                     for (int k = 0; k <= Pieces; k++)
                     {
                         // From the pole to a little way down the point's slope.
-                        float u = Mathf.Lerp(2 * Pole - .03f + .004f, Width - tip * .55f, k / (float)Pieces), over = u - (Width - tip);
+                        float u = Mathf.Lerp(.03f + .004f, Width - tip * .55f, k / (float)Pieces), over = u - (Width - tip);
                         float top = Height / 2 - Mathf.Max(0, over) * (Height / 2 / tip) - .003f;
                         float open = 1; for (int j = 0; j < i; j++) open = Mathf.Min(open, Mathf.InverseLerp(.08f, .30f, 2 * u * Mathf.Sin(Mathf.Abs(Mathf.DeltaAngle(bearing, ways[j].bearing)) * Mathf.Deg2Rad / 2)));
                         float lump = Mathf.PerlinNoise(u * 4.7f + seed, i * 1.7f + seed), fine = Mathf.PerlinNoise(u * 11f + seed, i * 2.9f), ends = Mathf.Min(1, Mathf.Min(k + .15f, Pieces - k) / 2.2f);
@@ -204,24 +211,17 @@ namespace StarlightCabaret
                     }
                     bank.Skin(sections, false);
                 }
-                // The shoulder where the boards' pole ends and the thinner one goes on, the head, and the foot.
-                bank.Heap(foot + Vector3.up * (Highest + .12f), new[] { (Pole * 1.32f, -.012f), (Pole * 1.52f, .008f), (Pole * 1.25f, .032f), (Pole * .55f, .046f), (0f, .046f) }, 10, seed, .10f);
-                foreach (Transform model in venue)
-                {
-                    if (model.name != "Grounds Signpost" || new Vector2(model.localPosition.x - x, model.localPosition.z - z).sqrMagnitude > .01f) continue;
-                    var head = model.localPosition + model.localRotation * Vector3.Scale(Head, model.localScale);
-                    bank.Heap(head, new[] { (HeadWide * 1.02f, -.036f), (HeadWide * 1.24f, -.012f), (HeadWide * 1.14f, .026f), (HeadWide * .74f, .066f), (HeadWide * .28f, .084f), (0f, .086f) }, 10, seed + 5, .09f);
-                    var plinth = model.localPosition + model.localRotation * Vector3.Scale(Plinth, model.localScale); plinth.y = foot.y;
-                    float lee = Mathf.Atan2(EstateWind.Prevailing.x, EstateWind.Prevailing.y);
-                    bank.Heap(plinth, new[] { (.74f, -.075f), (.58f, -.012f), (.43f, .048f), (.31f, .105f), (.22f, .148f), (.13f, .165f), (.07f, .166f) }, 14, seed + 9, .20f, a => 1 + .45f * Mathf.Pow(Mathf.Max(0, Mathf.Cos(a - lee)), 2));
-                }
+                // On the cap, and a drift about the foot, a little longer on the lee side.
+                bank.Heap(foot + Vector3.up * Brow, new[] { (.100f, -.006f), (.120f, .004f), (.123f, .022f), (.108f, .054f), (.068f, .100f), (.030f, .140f), (0f, .150f) }, 14, seed + 5, .06f);
+                float lee = Mathf.Atan2(EstateWind.Prevailing.x, EstateWind.Prevailing.y);
+                int above = bank.T.Count;
+                bank.Heap(foot, new[] { (.74f, -.075f), (.58f, -.012f), (.43f, .048f), (.31f, .105f), (.22f, .148f), (.155f, .166f), (.105f, .168f) }, 26, seed + 9, .30f, a => 1 + .25f * Mathf.Pow(Mathf.Max(0, Mathf.Cos(a - lee)), 2));
+                drifts.AddRange(bank.T.GetRange(above, bank.T.Count - above)); bank.T.RemoveRange(above, bank.T.Count - above);
             }
-            var mesh = new Mesh { name = "Signpost snow" }; mesh.SetVertices(bank.V); mesh.SetUVs(0, new Vector2[bank.V.Count]); mesh.SetTriangles(bank.T, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
-            Debug.Log("[Starlight Cabaret] Signposts: snow, " + bank.T.Count / 3 + " triangles");
+            var mesh = new Mesh { name = "Signpost snow" }; mesh.SetVertices(bank.V); mesh.SetUVs(0, new Vector2[bank.V.Count]); mesh.subMeshCount = 2; mesh.SetTriangles(bank.T, 0); mesh.SetTriangles(drifts, 1); mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            Debug.Log("[Starlight Cabaret] Signposts: snow, " + (bank.T.Count + drifts.Count) / 3 + " triangles");
             return mesh;
         }
-        // Where the model's pole ends and where it stands, in the model's own measure (found when its planks are taken off).
-        static Vector3 Head, Plinth; static float HeadWide = .09f;
 
         /// The font size (metres of capital, for a 3D text) that gives capitals of `Capital`.
         static float Size(TMP_FontAsset font)

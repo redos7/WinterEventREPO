@@ -17,7 +17,7 @@ namespace StarlightCabaret
             readonly AudioSource[] voices = new AudioSource[12];
             AudioSource wind, breath, sail, glass;
             int nextVoice;
-            float heardStrike = -1;
+            int heardStrike;   // the room's clock, whole: a float does not hold every one of its stamps
 
             static Dictionary<string, float[]> Compose()
             {
@@ -88,7 +88,7 @@ namespace StarlightCabaret
                 Bed(wind, Inside ? (.05f + .19f * high) * (1 - .45f * hall) : 0); Bed(breath, Inside ? (.10f + .06f * high) * (1 - .35f * hall) : 0); Bed(glass, Inside ? .20f * hall : 0); Bed(sail, Inside ? .20f * falling : 0);
                 // The strike: the sheet over the trees answers.
                 float struck = Struck;
-                if (struck < 1.2f && Stamp(0) != (int)heardStrike)
+                if (struck < 1.2f && Stamp(0) != heardStrike)
                 {
                     heardStrike = Stamp(0); var sky = CabaretPlugin.Origin + (Vector3)Plan.Samples[14] + Vector3.up * 7;
                     Say("shimmer", sky, Down ? .85f : .38f, Down ? 1 : .75f, false, 60);

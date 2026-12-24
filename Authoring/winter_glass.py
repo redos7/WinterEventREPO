@@ -175,6 +175,10 @@ def house():
         box('log', c + Y * (.04 + .024 * i), .089, .022, .091)
     box('plum', c + Y * .159, .114, .034, .115)
     # The waiting room: only its outside.
+    # (On a sheet of its own first: its roof reached into the parlour, over the ceiling beams.)
+    town, k.m = k.m, k.Part('waiting room')
+    k.parts.remove(k.m)
+    k.m.reach = town.reach
     # It begins behind the tower, whose shaft is hollow now.
     side, rear = T.x + TW / 2 - .001, T.z - TD / 2 + .001
     for paint, y, high, x1a, zf, zb in (('wood', .301, .314, .5025, .112, -.24), ('cream', .324, .23, .5065, .116, -.244)):
@@ -185,6 +189,15 @@ def house():
             window(v(.288 + j * .127, .318, -.064) + q * .182, .079, .114, q)
     window(v(.51, .323, -.064), .127, .135, X, True)
     roof(True, .338, -.064, .337, .36, .459, .153, False)
+    hollow(k.m, v(x0 + .0075, .150, z0 + .0075), v(x1 - .0075, EAVES + .02, z1 - .0075))
+    annex, k.m = k.m, town
+    first = len(town.vertices)
+    town.vertices += annex.vertices
+    town.normals += annex.normals
+    town.paint += annex.paint
+    town.lights += annex.lights
+    town.special += annex.special
+    town.faces += [tuple(first + i for i in face) for face in annex.faces]
     for j in (-1, 1):
         window(v(x0 - .005, .343, HZ + j * .106), .1, .158, -X, True)
 
@@ -223,9 +236,6 @@ def tower():
         for i in (-1, 1):
             box('gold', v(d, FLOOR + HATCH_H / 2, HATCH_Z + i * (HATCH_W / 2 + .003)), .004, HATCH_H, .006)
         box('gold', v(d, FLOOR + HATCH_H + .003, HATCH_Z), .004, .006, HATCH_W + .012)
-    for i in (-1, 1):
-        for j in (-1, 1):
-            box('log', T + v(i * .107, .62, j * .115), .035, .787, .037)
     for h, d, p in [(.668, .261, 'gold'), (.697, .295, 'wood'), (.719, .302, 'snow'), (.751, .263, 'brass'),
                     (.995, .269, 'gold'), (1.023, .314, 'wood')]:
         if h in (.995, 1.023):
@@ -237,6 +247,12 @@ def tower():
             box(p, T + v(s * (TW / 2 + reach / 2), h, 0), reach, .024, d + .016)
             box(p, T + v(0, h, s * (TD / 2 + reach / 2)), TW, .024, reach)
     block('wood', v(T.x, FLOOR - .012, T.z), TW - .002, .024, TD - .002)
+    for j in range(10):                 # boards of its own at the foot of the stairs
+        wide = (TD - 2 * TWALL) / 10
+        for i in range(2):
+            cut = T.x + (.03 if j % 2 else -.035)
+            a, b = (x0 + TWALL, cut) if i == 0 else (cut, x1 - TWALL)
+            box('log' if (j * 3 + i) % 4 else 'wood', v((a + b) / 2, FLOOR + .0004, z0 + TWALL + wide * (j + .5)), b - a - .0007, .0016, wide - .001, edge=.0003)
     # Four dials with nothing in them but the hands: whoever stands inside looks out through the clock.
     for i in range(4):
         f = radial(i * pi / 2)
@@ -788,6 +804,53 @@ def under_house(part):
             p.y = min(p.y, .138)
 
 
+def hollow(part, lo, hi):
+    """Cuts a box out of what the part has so far: of each triangle only what lies outside it stays."""
+    kept = []
+    def between(i, j, t):
+        part.vertices.append(part.vertices[i].lerp(part.vertices[j], t))
+        n = part.normals[i].lerp(part.normals[j], t)
+        part.normals.append(n.normalized() if n.length > 1e-6 else part.normals[i])
+        part.paint.append(part.paint[i])
+        return len(part.vertices) - 1
+    def split(poly, axis, at, sign):
+        """(beyond the plane, before it)"""
+        out, rest = [], []
+        for i, a in enumerate(poly):
+            b = poly[(i + 1) % len(poly)]
+            da, db = sign * (part.vertices[a][axis] - at), sign * (part.vertices[b][axis] - at)
+            if da >= 0:
+                out.append(a)
+            if da <= 0:
+                rest.append(a)
+            if da * db < 0:
+                c = between(a, b, da / (da - db))
+                out.append(c)
+                rest.append(c)
+        return out, rest
+    def size(poly):
+        o = part.vertices[poly[0]] if poly else None
+        return sum((part.vertices[a] - o).cross(part.vertices[b] - o).length for a, b in zip(poly[1:], poly[2:]))
+    for face in part.faces:
+        q = [part.vertices[i] for i in face]
+        if any(max(p[j] for p in q) <= lo[j] or min(p[j] for p in q) >= hi[j] for j in range(3)):
+            kept.append(face)
+            continue
+        poly, pieces = list(face), []
+        for j in range(3):
+            for at, sign in ((lo[j], -1), (hi[j], 1)):
+                if len(poly) > 2:
+                    out, poly = split(poly, j, at, sign)
+                    if size(out) > 1e-9:
+                        pieces.append(out)
+        if size(poly) <= 1e-9:          # it only touches the box
+            kept.append(face)
+            continue
+        for out in pieces:
+            kept += [(out[0], out[i], out[i + 1]) for i in range(1, len(out) - 1)]
+    part.faces = kept
+
+
 def roof(east, *a):
     # The roofs lean on the tower, and end inside its walls.
     first = len(k.m.vertices)
@@ -944,6 +1007,12 @@ if __name__ == '__main__':
     part('Town', .15)
     grounds()
     house()
+    for i in (-1, 1):       # the tower's corner posts, seen from without only
+        for j in (-1, 1):
+            box('log', T + v(i * .107, .57, j * .115), .035, .887, .037)     # down into the snow, and to the parlour's floor
+    # The house's ceiling, beams, floor and both roofs ran on through the open shaft: whoever climbed the stairs
+    # went through them. The cut lies inside the thickness of the tower's walls.
+    hollow(k.m, v(T.x - TW / 2 + .0065, .150, T.z - TD / 2 + .0065), v(T.x + TW / 2 - .0065, LOFT - .001, T.z + TD / 2 - .0065))
     tower()
     part('Cottage', .05)
     for rim in footprints:

@@ -1372,7 +1372,10 @@ namespace StarlightCabaret
             var tints=visual.GetComponentsInChildren<PlayerMaterial>(true).Where(m=>m.tintable&&m.GetComponent<Renderer>()).Select(m=>new Tint{renderer=m.GetComponent<Renderer>(),part=(int)m.cosmeticType,type=m.tintType,fresnel=m.tintFresnel}).ToArray();
             if(tintsReported++==0)Debug.Log("[Native Cabaret] a guest takes its colours on "+tints.Length+" parts");
             PrepareVisual(visual);
-            var view=root.AddComponent<NativeGuestView>();view.tints=tints;view.expression=face;view.talkHead=mouth;view.talkAngle=angle;view.rig=visual.transform;view.animators=visual.GetComponentsInChildren<Animator>(true);foreach(var a in view.animators){a.enabled=true;a.fireEvents=false;}
+            var view=root.AddComponent<NativeGuestView>();view.tints=tints;view.expression=face;view.talkHead=mouth;view.talkAngle=angle;view.rig=visual.transform;view.animators=visual.GetComponentsInChildren<Animator>(true);
+            // An operator out of sight is switched off. Switched on again, an animator takes the pose it finds for the normal one:
+            // whoever had vanished crouching or falling came back without a waist and with a flat chest, and stayed so.
+            foreach(var a in view.animators){a.enabled=true;a.fireEvents=false;a.keepAnimatorStateOnDisable=true;}
             view.pose=pose;view.grabber=grabber;view.pivot=pivot;
             view.ArmsAtRest=leftArm&&rightArm;
             // (2.30) For the seated pose: the part that rests on a seat (the stock rig's own name).
