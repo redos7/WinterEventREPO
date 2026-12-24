@@ -117,8 +117,8 @@ fn ledger_karaoke_result_is_booked_with_the_song() {
     let vk = "https://vk.com/video-77521_162222515";
     let id = "vk-77521_162222515";
     let fetch = |r: &mut Room| {
-        let videos = [(id.to_string(), FetchVideo { state: "ready".into(), title: "Video".into(), duration: 10., error: String::new(), key: format!("{id}-v1"), seg: 2., have: vec![[0, 5]] })].into_iter().collect();
-        let s = FetchStatus { films: Default::default(), base: "https://event.srv.test/screen/".into(), alive: now(), videos, sources: vec!["youtube".into(), "vk".into()] };
+        let videos = [(id.to_string(), FetchVideo { state: "ready".into(), title: "Video".into(), duration: 10., error: String::new(), key: format!("{id}-v1"), seg: 2., have: vec![[0, 5]], ..Default::default() })].into_iter().collect();
+        let s = FetchStatus { films: Default::default(), base: "https://event.srv.test/screen/".into(), alive: now(), videos, sources: vec!["youtube".into(), "vk".into()], ..Default::default() };
         r.screen_status(&s, now());
     };
     let k = |r: &mut Room, actor: i32, k: Value| quest(r, actor, json!({"do": "karaoke", "k": k}));

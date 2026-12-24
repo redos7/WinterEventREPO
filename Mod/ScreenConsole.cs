@@ -29,7 +29,7 @@ namespace StarlightCabaret {
     case "members_only":return L.T("только для спонсоров канала");
     case "geo_blocked":return L.T("недоступно в стране сервера");
     case "unavailable":return L.T("видео недоступно или удалено");
-    case "too_long":return L.T("длиннее 60 минут");
+    case "too_long":return L.T("слишком длинное видео");
     case "no_formats":return L.T("нет подходящего качества");
     case "download_failed":return L.T("не удалось скачать");
     case "convert_failed":return L.T("не удалось перекодировать");
@@ -37,6 +37,9 @@ namespace StarlightCabaret {
     case "timeout":return L.T("сайт видео не ответил вовремя");
     case "login_required":return L.T("VK показывает его только вошедшим в аккаунт");
     case "unreachable":return L.T("сервер не может связаться с сайтом видео");
+    case "site_refused":return L.T("сайт отказал в загрузке");
+    case "bot_check":return L.T("YouTube временно не отвечает серверу");
+    case "stalled":return L.T("загрузка остановилась");
     default:return L.T("не удалось подготовить");
    }
   }
@@ -84,6 +87,7 @@ namespace StarlightCabaret {
     case "already_queued":return L.T("Это видео уже в очереди");
     case "queue_full":return L.T("В очереди уже 20 видео");
     case "video_error":return L.T("Это видео показать нельзя");
+    case "not_failed":return L.T("Это видео уже загружается");
     case "no_video":return L.T("На экране ничего нет");
     case "no_next_video":return L.T("Дальше в очереди ничего нет");
     case "unknown_film":return L.T("Фильм больше не доступен в медиатеке Plex");
