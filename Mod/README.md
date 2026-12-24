@@ -2,6 +2,24 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.76
+
+- Имена над гостями держатся за гостя: с трёх метров имя уменьшается с расстоянием вместе с костюмом и на любом расстоянии стоит сразу над шапкой. Вблизи оно не крупнее прежнего, вдали остаётся небольшим, но читаемым.
+- Имя больше не прыгает и не качается, когда человек говорит, кивает или оглядывается. Оно следует за телом: ходьба, прыжок, присед, посадка на стул.
+- Когда вас снимает оператор, вы видите на экране зала и себя — так, как вас видят остальные: костюм, поза, вещь в руках, рот при разговоре. Ведущий виден себе и на картинках квест-комнат.
+- Оператор, если он не скрыт, больше не снимает изнутри собственной головы: на экране зала нет ни огромных глаз, ни разрезанного объективом костюма. В своём кадре он только отбрасывает тень.
+- Убраны звуки самой игры при входе: два удара надписи, взмах камеры и спрятанный грузовик с дверью и экраном. Звон мода, гудок поезда и звуки зала остались; в обычной игре всё как было.
+- Нужно только обновить мод.
+
+### English
+
+- Names above guests follow the guest: from three metres on a name shrinks with the distance as the costume does, and it stands right over the hat at any distance. Close by it is never larger than before, and far off it keeps a small size that can still be read.
+- A name no longer jumps or tips when its owner talks, nods or looks around. It goes with the body: walking, jumping, crouching, sitting down.
+- You see yourself on the hall's screen when the operator films you, as everybody else sees you: costume, pose, what you hold and your mouth as you talk. The host sees themself in the quest rooms' pictures too.
+- The operator, when not hidden, no longer films from inside their own head: no giant eyes and no costume cut open by the lens on the hall's screen. In their own picture they cast a shadow and nothing more.
+- The game's own sounds on arrival are gone: the two blows of the caption, the camera's rush and the hidden truck with its door and screen. The mod's chime, the train's whistle and the hall remain; in the ordinary game nothing changes.
+- Client only: update the mod to have it.
+
 ## 2.34.75
 
 - Указатели стоят на одном цельном тёсаном столбе от снега до навершия: больше никаких кусков, сдвинутых друг относительно друга. Каждая доска держится на железном хомуте с накладками, снег лежит на самом столбе. Надписи, места и направления прежние.
