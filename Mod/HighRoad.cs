@@ -231,7 +231,7 @@ namespace StarlightCabaret
                 Walkers();
                 Listen();
                 Observe();
-                if (inside) { Thin(body); Sort(body); } else if (near && Down) Foresee();
+                if (inside) { Thin(body); Sort(body); } else if (near) Foresee();
             }
 
             float edgeFor;
@@ -290,6 +290,8 @@ namespace StarlightCabaret
                     if (r) r.ResetLocalBounds(); // (not what they were: some of these meshes are empty as yet, and would be left out of every picture but one of the map's middle)
                 }
                 first.T.gameObject.SetActive(false); spare.Add(first);
+                // The light figures of guests far below: made here, on the way to the belfry, and not at the first step up.
+                yield return null; beyond ??= Small(); beyond.Draw(); beyond.Hide();
             }
 
             void BuildFloor()
@@ -354,7 +356,7 @@ namespace StarlightCabaret
 
             void Clear()
             {
-                Thick(); Unscout();
+                Thick(); Unscout(); looked = 0;
                 ready = false;
                 ClearSound(); ClearLook(); ClearHall(); beyond?.Release(); beyond = null;
                 foreach (var o in made) if (o) Destroy(o);

@@ -211,6 +211,8 @@ namespace StarlightCabaret
                 }
                 void Put(Vector3 at, float half)
                 {
+                    // (Under the ice nothing of it may come up through the floor, however it is turned to the eye.)
+                    if (ice) at.y = Mathf.Min(at.y, pad.y - .86f * half - .06f);
                     var o = at - middle; var n = new Vector3(o.x / w, (o.y + .9f) / (1.4f * big), o.z / w).normalized; float number = R(0, 1); int k = f.V.Count;
                     for (int i = 0; i < 4; i++) f.Add(at, n, Color.white, new Vector2(i % 3 == 0 ? -1 : 1, i < 2 ? -1 : 1), new Vector2(half, number));
                     heaps.Add(new Heap { At = at, First = k });

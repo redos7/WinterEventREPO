@@ -17,7 +17,8 @@ namespace StarlightCabaret
             readonly HashSet<Renderer> gone = new();
             readonly List<(Light light, LightShadows was)> sharp = new();
             readonly List<Transform> branches = new();
-            int next, nextBranch;
+            int next, nextBranch, nextFound;
+            readonly System.Diagnostics.Stopwatch watch = new();
             float againAt;
             internal int Gone => gone.Count;
 
@@ -25,10 +26,10 @@ namespace StarlightCabaret
 
             // The first look down on the whole estate used to cost a stumble: hundreds of things were drawn for the first time in one
             // frame. So while the ribbon is on its way down, a small eye high over the estate looks at it a piece at a time.
-            const int Looks = 49; int looked; Camera scout; RenderTexture scouted;
+            const int Above = 49, Tiles = 6; static readonly int[] along = { 40, 58, 66, 74, 92, 120, 160, 215, 285, 385 }; int Looks => Above + Tiles * along.Length; int looked; Camera scout; RenderTexture scouted;
             void Foresee()
             {
-                if (looked >= Looks || Time.frameCount % 2 != 0) return;
+                if (looked >= Looks || Time.frameCount % 3 != 0) return;
                 var main = Camera.main; if (!main) return;
                 if (!scout)
                 {
@@ -36,8 +37,14 @@ namespace StarlightCabaret
                     scout.clearFlags = CameraClearFlags.SolidColor; scout.backgroundColor = Color.black; scout.nearClipPlane = 1; scout.farClipPlane = 170; scout.fieldOfView = 17; scout.useOcclusionCulling = false; scout.transform.localPosition = new Vector3(-2, 62, -20);
                     scouted = new RenderTexture(64, 64, 24, main.allowHDR ? RenderTextureFormat.DefaultHDR : RenderTextureFormat.Default); scout.targetTexture = scouted;
                 }
-                int x = looked % 7 - 3, y = looked / 7 - 3; looked++;
-                scout.transform.localRotation = Quaternion.Euler(90, 0, 0) * Quaternion.Euler(y * 16, x * 16, 0);
+                if (looked < Above) { int x = looked % 7 - 3, y = looked / 7 - 3; scout.transform.localRotation = Quaternion.Euler(90, 0, 0) * Quaternion.Euler(y * 16, x * 16, 0); }
+                else
+                {
+                    // And from the road itself, the way one will look going up it.
+                    int k = looked - Above, i = along[k / Tiles], t = k % Tiles; var side = Side(i); float yaw = Mathf.Atan2(-side.z, side.x) * Mathf.Rad2Deg;
+                    scout.fieldOfView = 34; scout.farClipPlane = 430; scout.transform.localPosition = (Vector3)Plan.Samples[i] + Vector3.up * 1.5f; scout.transform.localRotation = Quaternion.Euler(t < 3 ? 1 : 30, yaw + (t % 3 - 1) * 33, 0);
+                }
+                looked++;
                 try { scout.Render(); } catch (System.Exception) { looked = Looks; }
                 if (looked >= Looks) Unscout();
             }
@@ -45,16 +52,19 @@ namespace StarlightCabaret
 
             void Thin(Vector3 body)
             {
-                if (Time.unscaledTime > againAt) { againAt = Time.unscaledTime + 25; branches.Clear(); nextBranch = 0; foreach (Transform t in room.transform.root) branches.Add(t); pieces.RemoveAll(r => !r); }
-                var watch = System.Diagnostics.Stopwatch.StartNew();
-                while (nextBranch < branches.Count && watch.Elapsed.TotalMilliseconds < .8)
+                bool looking = nextBranch < branches.Count || nextFound < found.Count;
+                if (!looking && Time.unscaledTime > againAt) { againAt = Time.unscaledTime + 25; branches.Clear(); nextBranch = 0; foreach (Transform t in room.transform.root) branches.Add(t); pieces.RemoveAll(r => !r); looking = true; }
+                // (By the piece, not by the branch: one branch holds thousands, and to know them all in one frame was the stumble
+                // that came a few seconds up the road, just as the estate came into view.)
+                watch.Restart();
+                while (looking && watch.Elapsed.TotalMilliseconds < .8)
                 {
-                    var b = branches[nextBranch++];
+                    if (nextFound < found.Count) { Know(found[nextFound++]); continue; }
+                    if (nextBranch >= branches.Count) break;
+                    found.Clear(); nextFound = 0; var b = branches[nextBranch++];
                     if (!b || b == root || b.GetComponentInChildren<NativeGuestView>(true) && !room.transform.IsChildOf(b)) continue;
                     if (room.transform.IsChildOf(b) && b.childCount > 0) { foreach (Transform t in b) branches.Add(t); if (b.TryGetComponent<Renderer>(out var own)) Know(own); continue; }
                     b.GetComponentsInChildren(true, found);
-                    foreach (var r in found) Know(r);
-                    found.Clear();
                 }
                 var eye = Camera.main; if (!eye || pieces.Count == 0) return;
                 var at = eye.transform.position; float half = eye.fieldOfView / 70f;
@@ -73,7 +83,7 @@ namespace StarlightCabaret
             readonly HashSet<Renderer> known = new();
             void Know(Renderer r)
             {
-                if (r && !r.GetComponentInParent<NativeGuestView>() && !(r is ParticleSystemRenderer) && !(root && r.transform.IsChildOf(root)) && known.Add(r)) pieces.Add(r);
+                if (r && !known.Contains(r) && !r.GetComponentInParent<NativeGuestView>() && !(r is ParticleSystemRenderer) && !(root && r.transform.IsChildOf(root)) && known.Add(r)) pieces.Add(r);
             }
             // ---- guests far below: the nearest few are themselves, the others one light mesh, as seen through the pond's water
             const int Whole = 10;
@@ -124,7 +134,7 @@ namespace StarlightCabaret
                 foreach (var off in plain.Values) foreach (var r in off) if (r) r.forceRenderingOff = false;
                 plain.Clear(); light.Clear(); beyond?.Hide(); sortAt = 0;
                 foreach (var r in gone) if (r) r.forceRenderingOff = false;
-                gone.Clear(); pieces.Clear(); known.Clear(); branches.Clear(); next = nextBranch = 0; againAt = 0;
+                gone.Clear(); pieces.Clear(); known.Clear(); branches.Clear(); found.Clear(); next = nextBranch = nextFound = 0; againAt = 0;
             }
         }
     }
