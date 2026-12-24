@@ -9,13 +9,13 @@ namespace StarlightCabaret
     // stance the guest is in. What is left to follow is the body itself: walking, jumping, sitting down, falling over.
     internal sealed class GuestCrown
     {
-        // The stock rig's neck over its soles, in its own metres: standing, crouched (and seated), crawling. Its breathing
-        // and its steps move it by a few centimetres around these.
-        const float Standing = 1.0f, Crouched = .62f, Crawling = .42f;
+        // The stock rig's neck over its soles, in its own metres, measured on the stand: 1.236 standing, breathing by a
+        // centimetre about that. Crouched (and seated) and crawling it is at .54, bent forward: the costume tops out lower.
+        const float Standing = 1.236f, Crouched = .46f, Crawling = .46f;
         // Fallen over there is no up and down of a costume: a little over the middle of the body, however it rolls.
         const float Fallen = .55f, Middle = .45f;
         // A bare robot's crown over its eyes, and the air over any costume.
-        const float Skull = .28f, Air = .035f;
+        const float Skull = .28f, Air = .055f;
         const float Settle = 11;
 
         // By costume, in the rig's metres: the height of its top over the neck.
