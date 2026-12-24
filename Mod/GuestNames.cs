@@ -20,10 +20,16 @@ namespace StarlightCabaret
         const float Covered = .42f;
         // Two guests about as far away as each other do not swap over at every step.
         const float SwapMetres = .3f;
-        // Size by distance like the game's own names (font 20 - metres), but with a floor
-        // so a far guest stays readable, a cap so a near one is never huge, and a fade-out.
-        internal const float Near = 6, MinScale = .62f, MaxScale = 1.15f, FadeFrom = 34, FadeTo = 48;
-        internal static float ScaleAt(float metres) => Mathf.Clamp(Mathf.Sqrt(Near / Mathf.Max(metres, .1f)), MinScale, MaxScale);
+        // A name is as large as the guest it belongs to: from three metres on it shrinks with the distance as the costume does.
+        // Nearer than that it stays as it is, and far off, where it could not be read any more, it eases into its least size.
+        internal const float Full = 3, MinScale = .5f, MaxScale = 1.15f, FadeFrom = 34, FadeTo = 48;
+        internal static float ScaleAt(float depth)
+        {
+            float natural = MaxScale * Full / Mathf.Max(depth, Full);
+            return Mathf.Sqrt(Mathf.Sqrt(Mathf.Pow(natural, 4) + Mathf.Pow(MinScale, 4) * (1 - Mathf.Pow(natural / MaxScale, 4))));
+        }
+        // Half a hat, in metres.
+        const float Brim = .16f;
         internal static float AlphaAt(float metres) => 1 - Mathf.Clamp01((metres - FadeFrom) / (FadeTo - FadeFrom));
         sealed class Plate
         {
@@ -216,11 +222,11 @@ namespace StarlightCabaret
                         if (row == null || (bool?)row["removed"] == true || (bool?)row["role"]?["hidden"] == true ||
                             (int?)row["wing"] != wing || !Places.NameInView(camera.transform.position, guest.Head, (bool?)row["doorway"] == true) ||
                             PartyGame.Concealed(pair.Key) || Places.BehindGate(guest.transform.position)) continue;
-                        Show(camera, pair.Key, (string)row["name"], PlayerList.Role(row), guest.Head, guest.HeadPivot, guest);
+                        Show(camera, pair.Key, (string)row["name"], PlayerList.Role(row), guest.Head, guest);
                     }
                     int small = Places.MiniatureLook(camera.transform, out var at);
                     if (small > 0 && NativeCabaretClient.PlayerRow(small) is JObject who)
-                        Show(camera, small, (string)who["name"], PlayerList.Role(who), at, at, null, true);
+                        Show(camera, small, (string)who["name"], PlayerList.Role(who), at, null, true);
                 }
             }
             else if (camera && CabaretNetwork.Online && CabaretNetwork.Room != null)
@@ -234,8 +240,7 @@ namespace StarlightCabaret
                     var eyes = rig.playerEyes;
                     var head = eyes && eyes.eyeLeft && eyes.eyeRight ? (eyes.eyeLeft.position + eyes.eyeRight.position) * .5f
                         : rig.transform.TransformPoint(Vector3.up);
-                    Show(camera, player.ActorNumber, player.NickName, player.IsMasterClient ? "host" : "guest", head,
-                        rig.headUpTransform ? rig.headUpTransform.position : head);
+                    Show(camera, player.ActorNumber, player.NickName, player.IsMasterClient ? "host" : "guest", head);
                 }
             }
             foreach (var plate in plates) if (plate.frame != Time.frameCount && plate.box) DeskKit.Show(plate.box, false);
@@ -286,26 +291,16 @@ namespace StarlightCabaret
             return free;
         }
 
-        static float Top(Camera camera, Vector3 head, NativeGuestView guest)
+        // The point on the body's axis over the costume, and the hat's breadth over that when it is seen from above or below.
+        static Vector3 Above(Camera camera, Vector3 head, NativeGuestView guest)
         {
             var up = camera.transform.up;
-            if (!guest) return camera.WorldToViewportPoint(head + up * .6f).y;
-            float scale = guest.VisualScale;
-            float top = camera.WorldToViewportPoint(head + up * (.28f * scale)).y;
-            // Measure along the camera's up axis, including in the moon library.
-            var axis = new Vector3(Mathf.Abs(up.x), Mathf.Abs(up.y), Mathf.Abs(up.z));
-            foreach (var part in guest.Headwear)
-            {
-                if (!part || !part.enabled || !part.gameObject.activeInHierarchy) continue;
-                var bounds = part.bounds;
-                float height = Vector3.Dot(axis, bounds.extents) + .025f * scale;
-                var point = camera.WorldToViewportPoint(bounds.center + up * height);
-                if (point.z > camera.nearClipPlane) top = Mathf.Max(top, point.y);
-            }
-            return top;
+            if (!guest) return head + up * .6f;
+            float level = Vector3.Dot(up, guest.BodyUp);
+            return guest.Crown + up * (Brim * guest.VisualScale * Mathf.Sqrt(Mathf.Max(0, 1 - level * level)));
         }
 
-        void Show(Camera camera, int actor, string name, string role, Vector3 head, Vector3 pivot, NativeGuestView guest = null, bool model = false)
+        void Show(Camera camera, int actor, string name, string role, Vector3 head, NativeGuestView guest = null, bool model = false)
         {
             var eye = camera.WorldToViewportPoint(head);
             if (eye.z <= camera.nearClipPlane || eye.z > camera.farClipPlane ||
@@ -345,13 +340,12 @@ namespace StarlightCabaret
                 float width = Mathf.Clamp(Mathf.Ceil(plate.text.preferredWidth) + 8, 22, 260);
                 plate.box.sizeDelta = new Vector2(width + inset, Height);
             }
+            var centre = camera.WorldToViewportPoint(Above(camera, head, guest));
+            if (centre.z <= camera.nearClipPlane) centre = eye;
             // The HUD's units follow the frame texture, so size against a 720-line screen.
-            float scale = ScaleAt(metres) * screen.rect.height / 720;
+            float scale = ScaleAt(centre.z) * screen.rect.height / 720;
             plate.box.localScale = new Vector3(scale, scale, 1);
-            float top = Top(camera, head, guest);
-            // Use the centre of the head for alignment, even when the eyes turn sideways.
-            var centre = camera.WorldToViewportPoint(pivot);
-            float anchorX = centre.z > camera.nearClipPlane ? Mathf.Clamp01(centre.x) : eye.x;
+            float top = centre.y, anchorX = Mathf.Clamp01(centre.x);
             var size = screen.rect.size;
             float w = plate.box.sizeDelta.x * scale, h = Height * scale, gap = Gap * scale;
             float x = Mathf.Clamp(anchorX * size.x - w * .5f, gap, size.x - w - gap);

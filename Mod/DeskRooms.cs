@@ -627,7 +627,8 @@ namespace StarlightCabaret
             var main=Camera.main;camera.cullingMask=(main?main.cullingMask:~0)&~(1<<5);
             camera.transform.SetPositionAndRotation(view.At,view.Turn);camera.fieldOfView=view.Fov;camera.farClipPlane=view.Far;camera.targetTexture=target;camera.aspect=16f/9;
             float shadows=QualitySettings.shadowDistance;QualitySettings.shadowDistance=0;if(view.Roofed)MoonLight.Indoors(true);
-            try{camera.Render();}finally{QualitySettings.shadowDistance=shadows;if(view.Roofed)MoonLight.Indoors(false);camera.targetTexture=null;}
+            if(NativeCabaretClient.PlayerRow(CabaretNetwork.Actor)?["wing"]?.Type==JTokenType.Integer)OwnBody.Want();
+            try{OwnBody.Render(camera);}finally{QualitySettings.shadowDistance=shadows;if(view.Roofed)MoonLight.Indoors(false);camera.targetTexture=null;}
         }
         internal void Release()
         {
