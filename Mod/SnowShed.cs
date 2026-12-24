@@ -203,16 +203,18 @@ namespace StarlightCabaret
                 float far = (l.transform.position - eye).sqrMagnitude; if (far > 45f * 45f) continue;
                 near.Add((l, pool, far));
             }
+            // (2.36) And one cool one, in its own colour (Passives.cs). The four are drawn in any case.
+            if (Passives.Pool is { } cool && (cool.transform.position - eye).sqrMagnitude < 45f * 45f) { near.RemoveAll(n => n.light == cool); near.Add((cool, .85f, -1)); }
             near.Sort((a, b) => a.far.CompareTo(b.far));
             Lit = Mathf.Min(Max, near.Count);
             for (int i = 0; i < 8; i++)
             {
                 if (i >= Lit) { at[i] = new Vector4(0, -9999, 0, .01f); colour[i] = Vector4.zero; continue; }
-                var (l, pool, _) = near[i]; var p = l.transform.position;
+                var (l, pool, first) = near[i]; var p = l.transform.position;
                 float level = Mathf.Min(l.intensity, 4f) / 2.5f;
                 at[i] = new Vector4(p.x, p.y, p.z, Mathf.Clamp(l.range * .55f, 2f, 7f));
                 // the light's own colour, a little paler: a lamp's amber, a fire's orange, not a red stain
-                var c = Color.Lerp(l.color, new Color(1f, .8f, .6f), .35f) * level; colour[i] = new Vector4(c.r, c.g, c.b, pool * Gain);
+                var c = Color.Lerp(l.color, new Color(1f, .8f, .6f), first < 0 ? 0 : .35f) * level; colour[i] = new Vector4(c.r, c.g, c.b, pool * Gain);
             }
             Shader.SetGlobalVectorArray("_SnowLights", at); Shader.SetGlobalVectorArray("_SnowLightColor", colour);
             if (moon) { var m = moon.color.linear * Mathf.Min(moon.intensity, 2f); Shader.SetGlobalVector("_SnowMoon", new Vector4(m.r, m.g, m.b, 0)); Shader.SetGlobalVector("_SnowMoonDir", -moon.transform.forward); }

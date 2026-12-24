@@ -35,7 +35,7 @@ namespace StarlightCabaret
         internal readonly Vector3[] Broad = new Vector3[2 * Points];
         readonly Vector3[] speed = new Vector3[2 * Points];
         static readonly Vector3[] arc = Arc();
-        Pose last; Vector3 first, pace; float go, wave, hop; bool set;
+        Pose last; Vector3 first, pace; float go, wave, hop, spread; bool set;
         // Which way each one trails: 0 straight behind the wearer, on towards its own side. It never goes round by the other.
         readonly float[] near = new float[2], end = new float[2], late = new float[2]; readonly float[] aim = new float[2];
         const float Least = -.30f, Most = 2.75f;
@@ -52,8 +52,9 @@ namespace StarlightCabaret
         static float Smooth(float a, float b, float x) { x = Mathf.Clamp01((x - a) / (b - a)); return x * x * (3 - 2 * x); }
 
         /// moved: how the feet went since the last frame. sway, hem, bell: how the cloak hangs just now.
-        internal void Step(bool fresh, float dt, Pose now, Vector3 moved, float tuck, Vector3 sway, Vector3 hem, float bell)
+        internal void Step(bool fresh, float dt, Pose now, Vector3 moved, float tuck, Vector3 sway, Vector3 hem, float bell, float wings = 0)
         {
+            spread = wings;
             if (!set || Vector3.Dot(last.Sky, now.Sky) < .9f) { set = true; last = now; first = pace = default; go = hop = 0; fresh = true; Lay(now, tuck); }
             var v = fresh || dt <= 0 ? pace : Vector3.ClampMagnitude(moved / dt, 9);
             float all = Mathf.Min(dt, .1f); int n = Mathf.Clamp(Mathf.CeilToInt(all * 45), 1, 6); float h = all / n;
@@ -124,8 +125,14 @@ namespace StarlightCabaret
                         float sw = Mathf.Sin(way), cw = Mathf.Cos(way), k = go < .999f ? go : 1; trailX += x * sw * (Link * .93f); trailZ -= cw * (Link * .93f);
                         qx += (trailX + x * cw * w1 - qx) * k; qy += (py - .20f * l + .03f + w2 - qy) * k; qz += (trailZ + sw * w1 - qz) * k;
                     }
+                    // (2.36) Held out on both sides like wings, their ends still trailing up a little.
+                    if (spread > .001f)
+                    {
+                        float k = spread * (1 - tuck), out_ = l * (.94f - .10f * u), up_ = l * (.46f - .30f * u) + .05f * u * Mathf.Sin(wave * 1.3f + u * 4);
+                        qx += (px + x * out_ - qx) * k; qy += (py + up_ - qy) * k; qz += (pz - .30f * l * (.5f + .5f * u) - qz) * k;
+                    }
                     // A fall lifts them, a rise draws them down, and both a little out.
-                    qy += hop * .22f * l; qx += x * Mathf.Abs(hop) * .05f * l;
+                    qy += hop * .22f * l * (1 - .7f * spread); qx += x * Mathf.Abs(hop) * .05f * l;
                     if (tuck > 0) { qx += (px + x * .14f * u - qx) * tuck; qy += (py - .42f * u - qy) * tuck; qz += (pz - .20f * u - qz) * tuck; }
                     // One link from the last, and where that would be under the ground, along it.
                     float dx = qx - rawX, dy = qy - rawY, dz = qz - rawZ, k1 = len / Mathf.Max(Mathf.Sqrt(dx * dx + dy * dy + dz * dz), 1e-4f); rawX = qx; rawY = qy; rawZ = qz; dx *= k1; dy *= k1; dz *= k1;
@@ -135,7 +142,7 @@ namespace StarlightCabaret
                         f = Mathf.Sqrt(Mathf.Max(len * len - dy * dy, 0)) / f; dx *= f; dz *= f;
                     }
                     gx += dx; gy += dy; gz += dz; Clear(ref gx, ref gy, ref gz, x, i);
-                    float stiff = Mathf.Lerp(30, 44, go) * (1 - .40f * u), damp = 1.55f * Mathf.Sqrt(stiff); int j = o + i;
+                    float stiff = Mathf.Lerp(Mathf.Lerp(30, 44, go) * (1 - .40f * u), 120, spread), damp = 1.55f * Mathf.Sqrt(stiff); int j = o + i;
                     if (led != 0) { float cx = X[j] - mx, cz = Z[j] - mz; X[j] += cz * ls - cx * lc; Z[j] += -cx * ls - cz * lc; cx = vx[j]; cz = vz[j]; vx[j] += cz * ls - cx * lc; vz[j] += -cx * ls - cz * lc; }
                     vx[j] += ((gx - X[j]) * stiff - vx[j] * damp) * h; vy[j] += ((gy - Y[j]) * stiff - vy[j] * damp) * h; vz[j] += ((gz - Z[j]) * stiff - vz[j] * damp) * h;
                     ox[j] = X[j]; oy[j] = Y[j]; oz[j] = Z[j]; X[j] += vx[j] * h; Y[j] += vy[j] * h; Z[j] += vz[j] * h;

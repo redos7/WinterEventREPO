@@ -257,16 +257,29 @@ impl Room {
         let known = state["implemented"].as_array_mut().unwrap();
         known.push(json!("finery"));
         known.push(json!("fineries"));
+        known.push(json!("passives"));
         state["properties"][FINERY_KEY] = json!([stands(0), bell]);
         state["properties"][FINERIES_KEY] = json!([stands(1), stands(2), stands(3)]);
     }
     fn finery_row(&self, p: &Player, row: &mut Value) {
+        if p.finery_told > 0 {
+            row["passive"] = json!(p.passive);
+        }
         if p.finery_told & 1 == 1 {
             row["finery"] = json!((p.finery_own & 1) + (p.finery_on == 1) as u8);
         }
         // Which of the later ones are theirs, a bit each, and sixteen times the one that is on.
         if p.finery_told > 1 {
             row["fineries"] = json!(p.finery_own as i32 >> 1 | (p.finery_on as i32 - 1).max(0) << 4);
+        }
+    }
+    /// For the movement check (examples/audit_bridge.rs): on, as if it had been found. No request reaches this.
+    #[doc(hidden)]
+    pub fn finery_dress(&mut self, actor: i32, kind: usize) {
+        if let Some(who) = self.finery_person(actor) {
+            self.activities.finery[kind] = Some(crate::activities::Finery { who, at: 1, taken: true, on: true });
+            self.finery_known();
+            let _ = self.finery_wear(actor, kind, true);
         }
     }
     /// From the server's own machine only (engine.rs, main.rs). True when there was something to let go.

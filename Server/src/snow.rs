@@ -381,6 +381,8 @@ struct Trail {
     pace: Vector,
     /// Whom it knocked down this flight (2.25; 0 nobody): its puff says so.
     felled: i32,
+    /// Whose glass it came off this flight (passives.rs; 0 nobody's): where it bursts then has caught not them.
+    glass: i32,
 }
 #[derive(Clone, Serialize, Default)]
 struct Snow {
@@ -395,6 +397,11 @@ struct Snow {
     hit: Vec<i32>,
     /// The last few, newest last: a client shows each it has not seen (several can come in one state).
     puffs: Vec<Puff>,
+    /// (2.36, passives.rs) Those that came off a glass, and how many there have been.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    chimes: Vec<Chime>,
+    #[serde(skip)]
+    chime: u32,
     #[serde(skip)]
     made: BTreeMap<i32, u64>,
     // The tick of the last puff (tidy.rs spaces its own out so that clients see each).
@@ -1060,7 +1067,7 @@ impl Room {
         if !self.snow_underfoot(p) {
             return Err("no_snow_here".into());
         }
-        if self.snow.made.get(&actor).is_some_and(|t| self.tick.saturating_sub(*t) < SNOW_MAKE_TICKS) {
+        if self.snow.made.get(&actor).is_some_and(|t| self.tick.saturating_sub(*t) < self.snow_make_ticks(actor)) {
             return Err("snow_cooldown".into());
         }
         let yaw = p.input.as_ref().map_or(0., |i| i.yaw).to_radians();
@@ -1270,6 +1277,7 @@ impl Room {
             if !held.is_empty() || tick.saturating_sub(trail.when) > 2 * TICK_HZ as u64 {
                 trail.touched = 0;
                 trail.felled = 0;
+                trail.glass = 0;
             }
             if !held.is_empty() {
                 self.snow.rolls.retain(|(l, _), _| *l != i);
@@ -1305,6 +1313,12 @@ impl Room {
                     let by = if own.1 { own.0 } else { 0 };
                     if let Some(way) = self.snow_fell(i, actor, by, self.snow.lumps[i].radius, pace, on) {
                         knocked.push((actor, way));
+                    }
+                    // Off a glass: it has hit them as any other, and flies on.
+                    if (thrown || self.snow.lumps[i].flung) && self.snow_chimes(i, actor, on) {
+                        self.snow.trails[i].felled = 0;
+                        caught.push((actor, by, pace, snow_mass(r)));
+                        continue;
                     }
                 }
             }
@@ -1408,7 +1422,7 @@ impl Room {
                 // (Never its own thrower, just let go of it: one's own ball breaking at one's feet has caught nobody.)
                 let mut hit: Vec<i32> = people
                     .iter()
-                    .filter(|(a, ..)| !(own.1 && *a == own.0))
+                    .filter(|(a, ..)| !(own.1 && *a == own.0) && *a != self.snow.trails[i].glass)
                     .filter(|(_, q, _, _, half)| if below { away(q) < r + 0.3 && (q.y + half - (at.y - r)).abs() < 0.3 } else { away(q) < r + 0.55 && (q.y - at.y).abs() < half + r + 0.25 })
                     .min_by(|a, b| away(&a.1).total_cmp(&away(&b.1)))
                     .map(|(a, ..)| *a)

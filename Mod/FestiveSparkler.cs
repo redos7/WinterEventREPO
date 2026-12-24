@@ -81,10 +81,13 @@ namespace StarlightCabaret
             }
         }
 
-        internal void Burn(ParticleSystem rays,ParticleSystem branches,ParticleSystem core,BurnState s,Vector3 tip,float burn,float density=1)
+        internal void Burn(ParticleSystem rays,ParticleSystem branches,ParticleSystem core,BurnState s,Vector3 tip,float burn,float density=1,bool slow=false)
         {
             core.transform.position=tip;
-            float dt=Time.deltaTime,step=Mathf.Min(dt,.10f);
+            // (2.36) Slowly: the same sparks, their own time running at a third, and more of them sinking to the ground.
+            float pace=slow?.30f:1;
+            var time=rays.main;if(time.simulationSpeed!=pace){time.simulationSpeed=pace;time=branches.main;time.simulationSpeed=pace;}
+            float real=Time.deltaTime,dt=real*pace,step=Mathf.Min(dt,.10f);
             s.Time+=dt;
             for(int i=s.Count-1;i>=0;i--)
             {
@@ -112,8 +115,8 @@ namespace StarlightCabaret
             if(!s.HasTip&&burn<.022f)s.Rays+=6; // only the guests who saw the ignition
             int count=(int)s.Rays;s.Rays-=count;
             var delta=tip-s.LastTip;
-            bool continuous=s.HasTip&&dt>.00001f&&delta.magnitude<Mathf.Min(1.6f,.085f+18*dt);
-            var inherit=continuous?Vector3.ClampMagnitude(delta/dt,8)*.25f:Vector3.zero;
+            bool continuous=s.HasTip&&dt>.00001f&&delta.magnitude<Mathf.Min(1.6f,.085f+18*real);
+            var inherit=continuous?Vector3.ClampMagnitude(delta/real,8)*.25f:Vector3.zero;
             var from=continuous?s.LastTip:tip;
             for(int i=0;i<count;i++)
             {
@@ -121,7 +124,8 @@ namespace StarlightCabaret
                 bool fork=++s.Serial%6==0&&s.Count<s.Pending.Length&&burn<.97f;
                 var v=Random.onUnitSphere*(fork?R(1.1f,2.7f):R(.42f,2.24f))*Mathf.Lerp(.56f,1,fuel)+Vector3.up*.13f+inherit;
                 float life=fork?R(.085f,.19f):R(.12f,.31f);
-                Emit(rays,at,v,Random.value<.76f?Color.white:Ivory,fork?R(.008f,.014f):R(.006f,.012f),life);
+                bool sinks=slow&&!fork&&s.Serial%3==1;if(sinks){life=R(.45f,.85f);v*=.55f;}
+                Emit(rays,at,v,Random.value<.76f?Color.white:Ivory,fork||sinks?R(.008f,.014f):R(.006f,.012f),life);
                 if(fork)
                 {
                     var g=Physics.gravity*SparkGravity;
@@ -131,7 +135,7 @@ namespace StarlightCabaret
             s.LastTip=tip;s.HasTip=true;
             // One white-hot centre, its soft amber aureole and a few narrow rays are shaded
             // on the same small local billboard. No transient lights and no bloom dependency.
-            s.Core+=step*23;
+            s.Core+=Mathf.Min(real,.10f)*23;
             while(s.Core>=1)
             {
                 s.Core--;

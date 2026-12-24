@@ -423,6 +423,9 @@ pub struct Input {
     /// world that says "crawl". Without it a crouch is the 2.24 body of 1 m.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub crawl: bool,
+    /// (2.36) A client that foresees a gentler way down (passives.rs): its own row's motor ends with two more numbers.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub light: bool,
 }
 /// The look and the item observed when the use key was released. The server still computes
 /// speed, checks the current hold, and rejects a stale or future observation.
@@ -644,6 +647,10 @@ pub(crate) struct Player {
     finery_told: u8,
     /// Their client has spoken of it, so it can also take it off.
     finery_knows: u8,
+    /// (2.36, passives.rs) What it does just now; whether their client foresees the light step, and how long it still lasts.
+    passive: u8,
+    light: bool,
+    wings: f32,
     seat: Option<usize>,
     arrival: usize,
     // Movement envelope (see `Room::step`): where the body was before this step's physics, the
@@ -1390,6 +1397,9 @@ impl Room {
                 finery_on: 0,
                 finery_told: 0,
                 finery_knows: 0,
+                passive: 0,
+                light: false,
+                wings: 0.,
                 seat: None,
                 arrival: slot,
             },
@@ -1500,6 +1510,7 @@ impl Room {
         if !p.crouched {
             p.low = input.crawl;
         }
+        p.light = input.light;
         p.camera_yaw = input.yaw;
         p.input = Some(input);
         p.input_tick = self.tick;
@@ -1866,6 +1877,7 @@ impl Room {
         }
         self.midnight_arrival();
         self.sky_arrival();
+        self.passives_tick();
         // A client that sends its ticks: this step is the next of them (crate::commands), whatever its latest
         // packet said.
         let dt = 1. / TICK_HZ as f32;
@@ -1937,7 +1949,7 @@ impl Room {
             let taken = p.commands.take(at_rest, stride.is_some());
             if p.commands.guesses != guesses {
                 let rb = &self.physics.bodies[p.body];
-                let undo = Undo { at: rb.translation(), v: rb.linvel(), motor: p.motor.clone(), grounded: p.grounded, launch: p.launch, ground_hold: p.ground_hold, ground_off: p.ground_off, coyote: p.coyote, jump_buffer: p.jump_buffer, jump_cooldown: p.jump_cooldown, jump_pending: p.jump_pending, gravity: p.gravity, crouched: p.crouched, crouch_hold: p.crouch_hold, crouch_rest: p.crouch_rest, tumble_lock: p.tumble_lock, footing: p.footing, warp: p.warp, doorway: p.in_doorway(), high: p.high, aloft: p.aloft_now, gliding: p.gliding };
+                let undo = Undo { at: rb.translation(), v: rb.linvel(), motor: p.motor.clone(), grounded: p.grounded, launch: p.launch, ground_hold: p.ground_hold, ground_off: p.ground_off, coyote: p.coyote, jump_buffer: p.jump_buffer, jump_cooldown: p.jump_cooldown, jump_pending: p.jump_pending, gravity: p.gravity, crouched: p.crouched, crouch_hold: p.crouch_hold, crouch_rest: p.crouch_rest, tumble_lock: p.tumble_lock, footing: p.footing, warp: p.warp, doorway: p.in_doorway(), high: p.high, aloft: p.aloft_now, gliding: p.gliding, wings: p.wings };
                 p.guess_log.push_back((p.commands.executed, undo));
                 if p.guess_log.len() > 16 {
                     p.guess_log.pop_front();
@@ -2410,7 +2422,7 @@ impl Room {
                 // first; no more is carried over than a steep ramp gives. A jump pressed as the body comes
                 // down is taken once the footing ball (0.15 m round the feet) meets the ground, and the
                 // fall eats into it: the stock controller's own hop.
-                let rise = velocity.y.min(2.5);
+                let rise = p.sunk(velocity.y).min(2.5);
                 let takeoff = if p.crawling {
                     p.crawl_impulse = self.tick;
                     self.revision += 1;
@@ -2428,6 +2440,7 @@ impl Room {
                     p.grounded = false;
                     p.ground_hold = 0.;
                     p.ground_off = 0.1;
+                    p.wings = if !p.crawling && p.winged() { SINK_SPAN } else { 0. };
                     // Whatever a jump is taken from is footing (the top of a rail is under the
                     // feet for one step only, too briefly for the probe after the solver to see it).
                     p.footing = Some((frame.level - p.half(), p.warp));
@@ -2436,6 +2449,11 @@ impl Room {
                 }
             } else if !p.grounded && !clock {
                 impulse.y = -CUSTOM_GRAVITY * crate::physics::STEP;
+            }
+            let falls = velocity.y + impulse.y / BODY_MASS;
+            let sinks = p.sink(velocity.y, falls, dt);
+            if sinks != falls {
+                impulse.y = (sinks - velocity.y) * BODY_MASS;
             }
             let _ = jump;
             p.jump_buffer = (p.jump_buffer - dt).max(0.);
@@ -2877,6 +2895,11 @@ impl Room {
                     motor.extend(tail.iter().cloned());
                 }
             }
+            if p.commands.active && p.light {
+                if let Some(motor) = row["motor"].as_array_mut() {
+                    motor.extend([json!(p.winged() as u8), json!(p.wings)]);
+                }
+            }
             if let Some(deck) = deck {
                 row["deck"] = deck;
             }
@@ -3089,6 +3112,7 @@ struct Undo {
     high: bool,
     aloft: bool,
     gliding: bool,
+    wings: f32,
 }
 
 /// (2.24 int) A step was run on a guessed tick that came otherwise (a press, a turn, keys let go): the player is put
@@ -3111,7 +3135,7 @@ fn undo_guess(p: &mut Player, physics: &mut PhysicsWorld, index: u32) {
             physics.colliders[p.collider].set_collision_groups(p.walk_groups());
         }
     }
-    p.gliding = u.gliding;
+    (p.gliding, p.wings) = (u.gliding, u.wings);
     let rb = &mut physics.bodies[p.body];
     rb.set_translation(u.at, true);
     rb.set_linvel(u.v, true);
@@ -3898,6 +3922,8 @@ include!("moon_threads.rs");
 include!("hour_wheel.rs");
 include!("hour_wheel_tests.rs");
 include!("finery.rs");
+include!("passives.rs");
+include!("passives_tests.rs");
 include!("winter_glass.rs");
 include!("high_road.rs");
 include!("still_water.rs");

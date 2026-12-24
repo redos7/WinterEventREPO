@@ -13,6 +13,8 @@ fn main() {
     let mut room = Room::new("audit".into(), map, 1).unwrap();
     room.open = true;
     for i in 0..n { room.join(i as i32 + 1, format!("p{i}")).unwrap(); }
+    // AUDIT_FINERY=3: the first has the fourth of the skins on (the light step, Server/src/passives.rs).
+    if let Some(kind) = std::env::var("AUDIT_FINERY").ok().and_then(|k| k.parse().ok()) { room.finery_dress(1, kind); }
     for _ in 0..60 { room.step(); }
     let out = std::io::stdout(); let mut out = std::io::BufWriter::new(out.lock());
     for line in std::io::stdin().lock().lines() {

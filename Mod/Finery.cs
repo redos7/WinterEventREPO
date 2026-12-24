@@ -281,6 +281,7 @@ namespace StarlightCabaret
             for (int i = 0; i < Marks; i++) marks[i].Born = -99;
         }
 
+        static float Even(int i, int k) { float x = Mathf.Sin(i * 12.9898f + k * 78.233f) * 43758.5453f; return x - Mathf.Floor(x); }
         void Sprite(int slot, int sprite, Vector3 at, Vector3 side, Vector3 top, Color32 c)
         {
             int v = slot * 4; const float s = 1 / 3f; float x = sprite * s;
@@ -326,14 +327,15 @@ namespace StarlightCabaret
                 }
             }
             // Snow beside them stops in the air, and lets go when they do.
-            bool want = shown && idle > 2.4f;
+            bool want = shown && idle > Passives.HangsAfter(2.4f);
             if (want && !hung)
             {
-                hung = true;
+                // (The same ones for everybody who looks: by the world's axes, not by a throw of dice.)
+                hung = true; var side = Vector3.Cross(up, Mathf.Abs(up.y) > .7f ? Vector3.forward : Vector3.up).normalized; var deep = Vector3.Cross(up, side);
                 for (int i = 0; i < Flakes; i++)
                 {
-                    float a = (i + UnityEngine.Random.value * .7f) * Mathf.PI * 2 / Flakes * 3, r = .72f + .50f * UnityEngine.Random.value;
-                    flakes[i] = body.position + body.right * (Mathf.Sin(a) * r) + body.forward * (Mathf.Cos(a) * r) + up * (.25f + 1.8f * UnityEngine.Random.value); fall[i] = 0;
+                    float a = (i + Even(i, 1) * .7f) * Mathf.PI * 2 / Flakes * 3, r = .72f + .50f * Even(i, 2);
+                    flakes[i] = body.position + side * (Mathf.Sin(a) * r) + deep * (Mathf.Cos(a) * r) + up * (.25f + 1.8f * Even(i, 3)); fall[i] = 0;
                 }
             }
             hang = Mathf.MoveTowards(hang, want ? 1 : 0, dt / (want ? 1.4f : .8f)); if (hang <= 0) hung = false;

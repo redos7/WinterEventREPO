@@ -134,7 +134,7 @@ impl Room {
         if d > crate::route::CRATE_REACH {
             return Err("no_snow_here".into());
         }
-        if self.snow.made.get(&actor).is_some_and(|t| self.tick.saturating_sub(*t) < SNOW_MAKE_TICKS) {
+        if self.snow.made.get(&actor).is_some_and(|t| self.tick.saturating_sub(*t) < self.snow_make_ticks(actor)) {
             return Err("snow_cooldown".into());
         }
         if self.activities.route.crated.iter().filter(|c| c.1 == car && c.2 == end).count() >= crate::route::CRATE_BALLS {

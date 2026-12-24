@@ -114,6 +114,8 @@ namespace StarlightCabaret
             {
                 ulong id=(ulong)e["id"],until=(ulong)e["until"],start=(ulong)e["start"];
                 int kind=(int)e["kind"];
+                // (2.36, Passives.cs) One that was given longer may be cut to the usual while it burns.
+                if(kind==1&&seen.Contains(id)){var lit=slots.Find(q=>q.Root.activeSelf&&q.Id==id);if(lit!=null)lit.Until=until;continue;}
                 if(kind<0||kind>3||until<=tick||!seen.Add(id))continue;
                 bool fresh=tick<=start||tick-start<NativeCabaretClient.TickHz*.5f;
                 if(kind!=1&&!fresh)continue;
@@ -175,7 +177,7 @@ namespace StarlightCabaret
                 }
                 // A crowd of them, or one far across the hall, sheds fewer sparks; the core and burn time are the same.
                 float far=eye==Vector3.zero?1:Mathf.Lerp(1,.5f,Mathf.InverseLerp(14,30,(tip-eye).magnitude));
-                effects.Burn(s.Fx,s.Accent,s.Core,s.Burn,tip,burn,density*far);
+                effects.Burn(s.Fx,s.Accent,s.Core,s.Burn,tip,burn,density*far,Passives.Slowly(s.Actor));
                 if(StallDressing.Instance)StallDressing.Instance.FestiveEffect(StallCatReaction.Kind.Spark,tip,s.Id);
                 s.Sound.transform.position=tip;
                 // Start quietly even when seeking into an active loop, and taper down with the last sparks.
