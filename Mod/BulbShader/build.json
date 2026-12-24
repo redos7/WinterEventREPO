@@ -1,0 +1,9 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "Windows/D3D11",
+  "bundle": "593d90d3959f5f60278d65a5db05c2ec03c35c16ab48285428d2c684c1e9643d",
+  "sources": {
+    "Assets/Bulb.shader": "0435ecf0ae3dff855c084d3bea536c73fa5c633ecff8ed4efb7020703c9f5525",
+    "Assets/Editor/BuildBulb.cs": "23abf3ccb6f426131a6c48b86f95c5ea3202911d29a885c2365fc8ec167b009e"
+  }
+}
