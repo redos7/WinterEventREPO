@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.34.79
+
+- The host can give a player a title: Host's desk → People, pick somebody, type up to 24 characters, choose one of six colours, "Give title". The last ones given can be picked again; "Remove" takes it away. The host may have one too.
+- Everybody sees it: under the name above the head, in the players' list, at the desks, on the score board, in My points, on the karaoke cards, in the photo booth's picture and on the server's web page. A long name keeps its place and the title is shortened first.
+- A title stays with its owner over a rejoin, a restart and from one evening to the next until a host removes it; resetting the evening does not touch it. It goes by the name, as coins do: of two people with one name each has their own while both are in, and the first to come back takes the one kept longest.
+- Appears on an updated server. An older mod shows no titles, and on an older server the field is not there.
+- Ведущий может дать игроку титул: пульт ведущего → «Люди», выбрать человека, вписать до 24 знаков, выбрать один из шести цветов, «Дать титул». Последние титулы можно вписать снова одним нажатием, «Снять» убирает. Себе тоже можно.
+- Титул видят все: под именем над головой, в списке игроков, на пультах, на табло очков, в «Моих очках», на карточках караоке, на снимке фотобудки и на странице сервера. Длинное имя остаётся на месте, первым сокращается титул.
+- Титул остаётся за человеком при перезаходе, перезапуске и от вечера к вечеру, пока ведущий его не снимет; сброс вечера его не трогает. Он привязан к имени, как монеты: у двух тёзок, пока оба в зале, титулы разные, а вернувшийся первым получает тот, что ждал дольше.
+- Появляется на обновлённом сервере. Старый мод титулов не показывает, а на старом сервере поля для них нет.
+
 ## 2.34.78
 
 - Video on the stage screen: far fewer videos fail. A download that is refused, breaks off or stands still goes on by another way within seconds, from where it stopped; the next videos of the queue are made ready whole ahead of their turn; a VK page that only shows a YouTube video plays it.
