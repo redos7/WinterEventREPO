@@ -1,0 +1,11 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "Windows/D3D11",
+  "bundle": "6908811232de13d09273b4bc179afb4114428789c8930595497231cf4442d915",
+  "sources": {
+    "Assets/Editor/BuildFilm.cs": "1439233056d4f5480728490a5b648927c254316f21eadd9df42f6dc3380709c6",
+    "Assets/SilentBeam.shader": "e3a24d9d29434200617075635576cc63df7279ff9c593de30aa7518d408843d5",
+    "Assets/SilentFlat.shader": "29dd884ecbf2ba39493158aea1d39a66a41972ff3388d4f963f6a07ce0469f47",
+    "Assets/SilentPicture.shader": "e3f845d3244e8e9d07d4acff74bdc693d82c44cdbb952e93cf199ea69cdbc535"
+  }
+}

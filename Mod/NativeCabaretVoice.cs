@@ -111,7 +111,7 @@ namespace StarlightCabaret
                 var thin=entry.Key.GetComponent<AudioHighPassFilter>();
                 if(through&&!giant&&!thin)thin=entry.Key.gameObject.AddComponent<AudioHighPassFilter>();
                 if(thin){thin.enabled=through&&!giant;thin.cutoffFrequency=1300;}
-                pa.Trim=LocalGain(actor)*HostGain(actor)*HostHall.VoiceGain(actor);pa.Frame(actor);
+                pa.Trim=LocalGain(actor)*HostGain(actor)*HostHall.VoiceGain(actor)*(view?Places.FilmVoice(view.position):1);pa.Frame(actor);
                 // The server sends a voice only to its zone. Somebody who becomes audible again after a silence (walked into
                 // my room, or their room went on the stage screen) would otherwise be mute for up to 2.5 s: see Resync.
                 bool audible=Audible(actor);if(audible&&(!heard.TryGetValue(entry.Value,out bool was)||!was))Resync(entry.Value);heard[entry.Value]=audible;

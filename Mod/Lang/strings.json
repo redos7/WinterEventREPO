@@ -604,6 +604,10 @@
    "ru": "Полюс",
    "en": "Pole"
   },
+  "christmaswardrobe.12ae583e": {
+   "ru": "Ведущий · мантия и корона",
+   "en": "Host · mantle and crown"
+  },
   "christmaswardrobe.19264cd9": {
    "ru": "Оператор · полевая съёмка",
    "en": "Operator · field shoot"
@@ -635,6 +639,10 @@
   "christmaswardrobe.2d9b96a7": {
    "ru": "Тюлень на коньках",
    "en": "Skating Seal"
+  },
+  "christmaswardrobe.2db03ab2": {
+   "ru": "Король",
+   "en": "King"
   },
   "christmaswardrobe.36c66562": {
    "ru": "Ведущий · парадный фрак",
@@ -672,6 +680,10 @@
    "ru": "Эфир",
    "en": "On Air"
   },
+  "christmaswardrobe.4cf93f76": {
+   "ru": "Ведущая · вечернее платье",
+   "en": "Hostess · evening gown"
+  },
   "christmaswardrobe.59bff9c4": {
    "ru": "Пикми",
    "en": "Pick-Me"
@@ -696,6 +708,10 @@
    "ru": "Зимняя карусель",
    "en": "Winter Carousel"
   },
+  "christmaswardrobe.7801c3e3": {
+   "ru": "Ведущий · лава и пламя",
+   "en": "Host · lava and flame"
+  },
   "christmaswardrobe.79312118": {
    "ru": "Мятное какао",
    "en": "Mint Cocoa"
@@ -707,6 +723,10 @@
   "christmaswardrobe.7d33266c": {
    "ru": "Похититель подарков",
    "en": "Gift Thief"
+  },
+  "christmaswardrobe.88b9e60b": {
+   "ru": "Демон",
+   "en": "Demon"
   },
   "christmaswardrobe.8c021daf": {
    "ru": "Винил",
@@ -744,6 +764,10 @@
    "ru": "Оператор · режиссёр",
    "en": "Operator · director"
   },
+  "christmaswardrobe.b56cfc53": {
+   "ru": "Ведущий · белые крылья",
+   "en": "Host · white wings"
+  },
   "christmaswardrobe.bc3ad52e": {
    "ru": "Новогодний мандарин",
    "en": "New Year Mandarin"
@@ -763,6 +787,10 @@
   "christmaswardrobe.cc03f880": {
    "ru": "Ня",
    "en": "Nya"
+  },
+  "christmaswardrobe.d10bc2cd": {
+   "ru": "Леди",
+   "en": "Lady"
   },
   "christmaswardrobe.d71e370b": {
    "ru": "Ведущий · вечерний костюм",
@@ -803,6 +831,10 @@
   "christmaswardrobe.fb3e3ea8": {
    "ru": "Ведущая · джаз",
    "en": "Host · jazz"
+  },
+  "christmaswardrobe.fc708792": {
+   "ru": "Ангел",
+   "en": "Angel"
   },
   "deskcoins.04c91be4": {
    "ru": "Ещё раз — ",
@@ -9799,6 +9831,46 @@
   "screenstatus.ffa51e2d": {
    "ru": "Это видео показать не получается",
    "en": "This video can't be shown"
+  },
+  "silentfilm.044ece05": {
+   "ru": "«Моя шляпа!»",
+   "en": "\"My hat!\""
+  },
+  "silentfilm.3393c3a0": {
+   "ru": "Они прошли мимо друг друга.",
+   "en": "They passed each other by."
+  },
+  "silentfilm.3b0a1505": {
+   "ru": "ВСТРЕЧА\nдрама в одной части",
+   "en": "THE MEETING\na drama in one reel"
+  },
+  "silentfilm.3d5abbe9": {
+   "ru": "Не на тот путь!",
+   "en": "The wrong track!"
+  },
+  "silentfilm.9df3e20f": {
+   "ru": "Погас фонарь…",
+   "en": "The lamp went out…"
+  },
+  "silentfilm.a12c76a2": {
+   "ru": "Последняя роза…",
+   "en": "The last rose…"
+  },
+  "silentfilm.ba46d1d7": {
+   "ru": "КОНЕЦ",
+   "en": "THE END"
+  },
+  "silentfilm.cf1243e3": {
+   "ru": "В РОЛЯХ",
+   "en": "THE CAST"
+  },
+  "silentfilm.de4cfb6b": {
+   "ru": "И так каждый вечер.",
+   "en": "And so it goes, every night."
+  },
+  "silentfilm.fb80d57c": {
+   "ru": "Они встретились.",
+   "en": "They met."
   },
   "skydelivery.30f77417": {
    "ru": "   Бросить   •   ",

@@ -42,6 +42,14 @@ if (fire.get('editor') != '6000.3.28f1' or fire.get('target') != 'Windows/D3D11'
     fire['sources'] != {p.relative_to(fire_src).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
                         for p in (fire_src/'Assets').rglob('*') if p.is_file()}):
     raise SystemExit('Rebuild the bonfire shader with Authoring/Bonfire/build.py.')
+suit_src = Path('Authoring/HostSuitShader')
+suit_out = mod / 'HostSuits'
+suits = json.loads((suit_out / 'build.json').read_text())
+if (suits.get('editor') != '6000.3.28f1' or suits.get('target') != 'Windows/D3D11' or
+    suits['sources'] != {p.relative_to(suit_src).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                         for g in ('Assets/*.shader', 'Assets/*.cginc', 'Assets/Editor/*.cs', 'Tex/*.png') for p in suit_src.glob(g)} or
+    suits['bundles'] != {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in [suit_out / 'host-suits-d3d11', *suit_out.glob('tex-?')]}):
+    raise SystemExit("Rebuild the host's suits with Authoring/HostSuitShader/build.py bundle.")
 shader_src = Path('Authoring/FestiveShaders')
 bundle = mod / 'FestiveShaders/starlight-festive-d3d11'
 bake_record = bundle.with_name('build.json')

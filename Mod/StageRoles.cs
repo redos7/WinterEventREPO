@@ -14,6 +14,8 @@ namespace StarlightCabaret {
   internal static void ObservePose(int actor,float pitch,float fov,ulong tick){if(actor==poseActor&&tick<=poseTick&&Time.unscaledTime-poseAt<1)return;poseActor=actor;posePitch=pitch;poseFov=fov;poseTick=tick;poseAt=Time.unscaledTime;}
   internal static bool Pose(int actor,out float pitch,out float fov){pitch=posePitch;fov=poseFov;return actor>0&&actor==poseActor&&Time.unscaledTime-poseAt<.5f;}
   TextMeshProUGUI helpLabel;
+  /// Something is on: a video, the operator's picture, the scores, somebody at the microphone.
+  internal static bool Showing{get;private set;}
   StageCurtains curtains;StageProps props;StageEntranceLight entrance;
   bool atMicrophone;float nextPerformerCheck;
   VenueModel hall;Camera broadcastCamera;RenderTexture picture;GameObject screen;Material screenMaterial;float nextFrame;
@@ -67,7 +69,7 @@ namespace StarlightCabaret {
    bool video=ScreenVideo.OnScreen&&!showing;
    bool scoring=Scores(showing||video);
    if(Time.unscaledTime>=nextPerformerCheck){atMicrophone=hall.StageLight.enabled&&PerformerAtMicrophone();nextPerformerCheck=Time.unscaledTime+.12f;}
-   bool open=showing||scoring||video||atMicrophone;
+   bool open=Showing=showing||scoring||video||atMicrophone;open|=Places.FilmWay;
    curtains.Tick(open);entrance.Tick(open,curtains.Aperture,Time.unscaledDeltaTime);
    screen.SetActive(showing||video&&ScreenVideo.Picture);
    var wanted=video&&ScreenVideo.Picture?ScreenVideo.Picture:picture;if(screenMaterial.mainTexture!=wanted)screenMaterial.mainTexture=wanted;

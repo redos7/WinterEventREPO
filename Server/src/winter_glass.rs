@@ -81,6 +81,10 @@ fn install_glass(physics: &mut PhysicsWorld, map: &Map) -> Result<Option<Vector>
 
 /// Whether a body that has the flag stands in the town, and not in the library.
 fn behind_glass(door: Vector, at: Vector) -> bool {
+    far_west(door, at) && !in_film(door, at)
+}
+/// Neither the library nor anything of the estate: the glass, or the film (silent_film.rs).
+fn far_west(door: Vector, at: Vector) -> bool {
     at.x - door.x < GLASS_WEST + 42.25
 }
 

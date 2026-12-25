@@ -19,7 +19,8 @@ namespace StarlightCabaret
         Town town;
 
         /// In the town's part of the map. The library's flag is on there as well: this tells the two apart.
-        internal static bool BehindGlass(Vector3 world) => world.x - CabaretPlugin.Origin.x < -150;
+        internal static bool BehindGlass(Vector3 world) => FarWest(world) && !InFilm(world);
+        internal static bool FarWest(Vector3 world) => world.x - CabaretPlugin.Origin.x < -150;
         internal static bool InTown => instance && instance.town != null && instance.town.Inside;
         internal static bool TownBounds(Vector3 local) => InTown && (local - GlassAt).sqrMagnitude < 25 * 25;
         /// The use key inside, and at the globe for whoever stands by it.

@@ -76,7 +76,7 @@ void Move(inout float3 p, inout float3 n, float4 pivot, float4 axis, float4 at)
         if (l > 1e-7) { m /= l; n = dot(m, n) < -.2 ? -m : m; }
         return;
     }
-    if (kind < 2.5) { float a = _Clock * axis.w * _Live; p = pivot.xyz + Turn(p - pivot.xyz, axis.xyz, a); n = Turn(n, axis.xyz, a); p.z += .07 * _Tuck.x; return; }
+    if (kind < 2.5) { float a = (axis.w > 10 ? _Flow * (axis.w - 10) : _Clock * axis.w) * _Live; p = pivot.xyz + Turn(p - pivot.xyz, axis.xyz, a); n = Turn(n, axis.xyz, a); p.z += .07 * _Tuck.x; return; }
     if (kind < 3.5) { p += Flight(axis.w > 0 ? 1 : -1) * _Live; return; }
     if (kind < 4.5)
     {

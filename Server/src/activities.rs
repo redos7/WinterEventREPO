@@ -128,6 +128,9 @@ pub struct Activities {
     /// (2.35) The evening's figure in the sky (high_road.rs), kept in the same way.
     #[serde(skip)]
     pub figure: crate::world::Figure,
+    /// (2.35) Which pieces of the film have been found (silent_film.rs), a bit each: kept in the same way.
+    #[serde(skip)]
+    pub film: u8,
     /// Who sits in the small train there, and where: not saved.
     #[serde(skip)]
     pub glass_riders: std::collections::BTreeMap<i32, usize>,
@@ -248,6 +251,12 @@ pub struct EstateSave {
     /// The figure in the sky (high_road.rs).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub figure: Option<crate::world::Figure>,
+    /// The pieces of the film that have been found (silent_film.rs).
+    #[serde(default, skip_serializing_if = "nothing")]
+    pub film: u8,
+}
+fn nothing(n: &u8) -> bool {
+    *n == 0
 }
 impl Activities {
     /// When the globe in the keeper's room was last wound.
@@ -259,10 +268,11 @@ impl Activities {
         self.rail[6]
     }
     pub fn estate(&self) -> EstateSave {
-        EstateSave { figure: (!self.figure.links.is_empty()).then(|| self.figure.clone()), finery: self.finery[0].clone(), fineries: if self.finery[1..].iter().any(|f| f.is_some()) { self.finery[1..].to_vec() } else { vec![] }, night: self.night.clone(), owl_sorted: self.owl_sorted.clone(), owl_sent: self.owl_sent.clone(), owl_reply: self.owl_reply.clone(), owl_trace: self.owl_trace.clone(), owl_wind: self.owl_wind.clone(), owl_notes: self.owl_notes.clone(), owl_carousel: self.owl_carousel.clone(), owl_deer: self.owl_deer.clone(), owl_sleigh: self.owl_sleigh.clone(), owl_parcels: self.owl_parcels.clone(), valves: self.valves.clone(), chart: self.chart.clone(), star_open: self.star_open.clone(), moon_points: self.moon_points.clone(), mini_run: self.mini_run.clone(), first_run: self.first_run.clone(), tree: self.tree.clone(), gears: self.gears.clone(), glass: self.glass.clone(), flowers: self.flowers.clone() }
+        EstateSave { film: self.film, figure: (!self.figure.links.is_empty()).then(|| self.figure.clone()), finery: self.finery[0].clone(), fineries: if self.finery[1..].iter().any(|f| f.is_some()) { self.finery[1..].to_vec() } else { vec![] }, night: self.night.clone(), owl_sorted: self.owl_sorted.clone(), owl_sent: self.owl_sent.clone(), owl_reply: self.owl_reply.clone(), owl_trace: self.owl_trace.clone(), owl_wind: self.owl_wind.clone(), owl_notes: self.owl_notes.clone(), owl_carousel: self.owl_carousel.clone(), owl_deer: self.owl_deer.clone(), owl_sleigh: self.owl_sleigh.clone(), owl_parcels: self.owl_parcels.clone(), valves: self.valves.clone(), chart: self.chart.clone(), star_open: self.star_open.clone(), moon_points: self.moon_points.clone(), mini_run: self.mini_run.clone(), first_run: self.first_run.clone(), tree: self.tree.clone(), gears: self.gears.clone(), glass: self.glass.clone(), flowers: self.flowers.clone() }
     }
     pub fn set_estate(&mut self, e: EstateSave) {
         self.tree = TreeLight::kept(e.tree);
+        self.film = e.film & 15;
         self.gears = e.gears;
         let mut kept = std::iter::once(e.finery).chain(e.fineries);
         self.finery = std::array::from_fn(|_| kept.next().flatten());

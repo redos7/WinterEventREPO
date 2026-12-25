@@ -49,7 +49,7 @@ mod passives_tests {
 
     #[test]
     fn only_the_owner_only_while_it_is_on_and_kept_through_a_restart() {
-        for kind in 0..FINERIES {
+        for kind in 0..4 {
             let mut r = room(2, SNOW);
             assert!(r.snapshot()["implemented"].as_array().unwrap().contains(&json!("passives")));
             assert!(row(&r, 1).get("passive").is_none());
@@ -79,7 +79,7 @@ mod passives_tests {
 
     #[test]
     fn every_game_puts_it_to_rest_and_it_comes_back() {
-        for kind in 0..FINERIES {
+        for kind in 0..4 {
             let on = kind as u8 + 1;
             let mut r = room(4, SNOW);
             dress(&mut r, 1, kind);

@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.34.90
+
+- Four new costumes for whoever is the host, in the wardrobe: the Angel, the Demon, the King and the Lady. They are not painted on: cloth, hair, wings and fur hang, swing and settle as you walk, run, turn, jump and sit.
+- The Angel has feathered wings that open, beat in a jump and fold when you sit or stand in a crowd, a halo and gold armour over a pleated coat.
+- The Demon has wings of torn skin on fiery veins, plates with lava under them, a tail and a crown of flames that flares when he speaks.
+- The King has a heavy velvet mantle with ermine and gold needlework that spreads on the floor behind him, and a crown with cut stones.
+- The Lady has an evening gown with a train, waves of auburn hair, a fur stole, plumes and a rose, and a neon sign that flickers on.
+- Only the host can wear them; with the role the costume goes too. Update both the mod and the Event Server: on an older server the four are not in the wardrobe.
+- Names stand close above whatever somebody wears on their head: a hat, horns, a halo or plumes. They used to float too high over tall costumes.
+- Films in 4K play better on the big screen: preparing them takes the server less time.
+- Small improvements to the estate.
+- Четыре новых костюма для ведущего, в гардеробе: Ангел, Демон, Король и Леди. Они не нарисованы на роботе: ткань, волосы, крылья и мех висят, качаются и ложатся, когда вы идёте, бежите, поворачиваетесь, прыгаете и садитесь.
+- У Ангела крылья из перьев: раскрываются, машут в прыжке и складываются, когда он сидит или стоит в толпе. Ещё нимб и золотые латы поверх плиссированного плаща.
+- У Демона крылья из рваной кожи с огненными жилами, пластины, под которыми течёт лава, хвост и корона из пламени: она вспыхивает, когда он говорит.
+- У Короля тяжёлая бархатная мантия с горностаем и золотым шитьём, она ложится позади него на пол, и корона с гранёными камнями.
+- У Леди вечернее платье со шлейфом, каштановые локоны, меховая накидка, перья с розой и неоновая надпись, которая загорается не сразу.
+- Носить их может только ведущий; вместе с ролью уходит и костюм. Обновите и мод, и сервер: на старом сервере в гардеробе этих четырёх нет.
+- Имя висит прямо над головным убором: шляпой, рогами, нимбом или перьями. Раньше над высокими костюмами оно поднималось слишком высоко.
+- Фильмы в 4K лучше идут на большом экране: серверу проще их готовить.
+- Небольшие улучшения усадьбы.
+
 ## 2.34.89
 
 - On the device (hold Tab) a guest calls one friend at a time: pick them, then press the call key. Only the host can call everybody at once.

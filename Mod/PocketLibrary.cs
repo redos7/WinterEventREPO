@@ -275,7 +275,7 @@ namespace StarlightCabaret
             if (cam != Camera.main) { UnveilFor(cam); return; }
             if (!opening.enabled || (estate != null && !estate.Visible)) { Unveil(); viewInside = false; return; }
             // Behind the globe's glass and under the ice there is no door to look through, wherever the eye passes.
-            if (InWater || InTown) { Unveil(); viewInside = eyeEntered = haveVisitor = false; return; }
+            if (InWater || InTown || Filmed) { Unveil(); viewInside = eyeEntered = haveVisitor = false; return; }
             var eye = doorFrame.InverseTransformPoint(cam.transform.position);
             TrackVisitor(eye);
             if (!inLibrary && revealStarted >= 0) CloseVault();
@@ -366,7 +366,7 @@ namespace StarlightCabaret
         internal static bool NameInView(Vector3 camera, Vector3 head, bool guestInside)
         {
             var p = instance;
-            if (BehindGlass(camera) || BehindGlass(head)) return BehindGlass(camera) == BehindGlass(head);
+            if (FarWest(camera) || FarWest(head)) return FarWest(camera) && FarWest(head) && InFilm(camera) == InFilm(head);
             if (!OnHigh && guestInside && p && p.road != null && p.road.Veiled(head)) return false;
             if (OnHigh || guestInside && Aloft(head)) return (head - camera).sqrMagnitude < (OnHigh ? 45 * 45 : 9 * 9);
             if (InWater || guestInside && UnderIce(head)) return InWater && (Below(head) || OwnWater(head).y < 0 && (OwnWater(head).x * OwnWater(head).x + OwnWater(head).z * OwnWater(head).z) < 64);

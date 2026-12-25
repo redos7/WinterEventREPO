@@ -42,11 +42,13 @@ namespace StarlightCabaret
             ("Penny", L.T("Почтальон Санты"), "Penny"), ("Runa", L.T("Лисица сияния"), "Runa"),
             ("Clementine", L.T("Новогодний мандарин"), "Clementine"), ("Bijou", L.T("Ёлочный шар"), "Bijou"),
             ("Dasha", L.T("Матрёшка"), "Dasha"),
-            ("", "", ""), ("", "", ""), ("", "", "") // FineryKin holds these.
+            ("", "", ""), ("", "", ""), ("", "", ""), // FineryKin holds these.
+            ("", "", ""), // Kept free: HostSuits.First counts from here.
+            (L.T("Ангел"), L.T("Ведущий · белые крылья"), ""), (L.T("Демон"), L.T("Ведущий · лава и пламя"), ""), (L.T("Король"), L.T("Ведущий · мантия и корона"), ""), (L.T("Леди"), L.T("Ведущая · вечернее платье"), "") // HostSuits.cs
         });
         /// Pictures in the sheet of portraits; the single ones have their own.
         internal const int Pictured = 49;
-        internal static bool Exists(int preset) => preset >= 1 && preset <= Options.Count && !FineryKin.Any(preset);
+        internal static bool Exists(int preset) => preset >= 1 && preset < HostSuits.First - 1 && !FineryKin.Any(preset);
         static readonly AccessTools.FieldRef<GameplayManager, bool> CosmeticsVisible =
             AccessTools.FieldRefAccess<GameplayManager, bool>("cosmetics");
         static readonly AccessTools.FieldRef<PlayerCosmetics, bool> AwaitingSetup =
@@ -68,11 +70,11 @@ namespace StarlightCabaret
             this.log = log;
             foreach(var preview in UnityEngine.Object.FindObjectsByType<PlayerAvatarMenu>(FindObjectsInactive.Include,FindObjectsSortMode.None))previews.Add(preview);
             choice = config.Bind("Wardrobe", "Selected costume", 1, new ConfigDescription(
-                string.Join(", ", Enumerable.Range(1, Options.Count).Where(Exists).Select(preset => $"{preset} {Options[preset - 1].Name}")) + ". Applies at Starlight Cabaret.",
+                string.Join(", ", Enumerable.Range(1, Options.Count).Where(p => Exists(p) || HostSuits.Is(p)).Select(preset => $"{preset} {Options[preset - 1].Name}")) + ". Applies at Starlight Cabaret.",
                 new AcceptableValueRange<int>(1, Options.Count)));
         }
 
-        internal int Selected => Exists(choice.Value) ? choice.Value : 1;
+        internal int Selected => Exists(choice.Value) || HostSuits.Is(choice.Value) ? choice.Value : 1;
         // Presets are persisted locally and sent over the wire. New releases append
         // costumes instead of renumbering the existing tabs.
         internal static int Category(int preset) => preset switch
@@ -82,6 +84,7 @@ namespace StarlightCabaret
             11 or 12 or 13 or 20 or 21 or 26 => 2,
             14 or 15 or 16 or 22 or 23 or 27 => 3,
             17 or 18 or 19 or 24 or 25 or 28 => 4,
+            >= HostSuits.First and < HostSuits.First + HostSuits.Count => 4,
             Finery.Preset or >= FineryKin.First and < FineryKin.First + FineryKin.Count => 0,
             _ => throw new ArgumentOutOfRangeException(nameof(preset))
         };
@@ -89,11 +92,12 @@ namespace StarlightCabaret
         {
             2 => "dj", 3 => "operator", 4 => "host", _ => null
         };
-        internal static bool Allowed(int preset) => preset == Finery.Preset ? Finery.Mine : FineryKin.Is(preset) ? FineryKin.Mine(preset) : RequiredRole(preset) == null || NativeCabaretClient.Active && RequiredRole(preset) == (string)StageRoles.Mine?["role"]?["kind"];
-        int Chosen => Allowed(Selected) ? Selected : 1;
+        internal static bool Allowed(int preset) => preset == Finery.Preset ? Finery.Mine : FineryKin.Is(preset) ? FineryKin.Mine(preset) : HostSuits.Is(preset) && !HostSuits.Known ? false : RequiredRole(preset) == null || NativeCabaretClient.Active && RequiredRole(preset) == (string)StageRoles.Mine?["role"]?["kind"];
+        // (A server that has not heard of a host's suit is told its cover.)
+        int Chosen => Allowed(Selected) ? Selected : HostSuits.Is(Selected) && !HostSuits.Known && Allowed(HostSuits.Cover(Selected)) ? HostSuits.Cover(Selected) : 1;
         /// Which of the single ones is on, or 0.
         static int Fine => Finery.On && Finery.Ready ? Finery.Preset : FineryKin.Worn;
-        int Effective => Fine is > 0 and var fine ? fine : Chosen;
+        int Effective => Fine is > 0 and var fine ? fine : HostSuits.Drawn(Chosen);
         /// What is on, for the picker.
         internal int Worn => Fine is > 0 and var fine ? fine : Selected;
 
@@ -107,7 +111,7 @@ namespace StarlightCabaret
         internal void Select(int index)
         {
             if (FineryKin.Any(index)) { if (Allowed(index) && Fine != index) FineryKin.Wear(index, true); return; }
-            if (!Exists(index) || !Allowed(index)) return;
+            if (!Exists(index) && !HostSuits.Is(index) || !Allowed(index)) return;
             if (Fine > 0) FineryKin.Wear(Fine, false);
             if (index == Selected) return;
             choice.Value = index;
@@ -187,7 +191,7 @@ namespace StarlightCabaret
         internal GameObject[] AttachPreview(int preset, Transform rig) => models.Attach(preset, rig);
         internal GameObject[] AttachGuest(int preset, Transform rig)
         {
-            if(!Exists(preset)&&!FineryKin.Any(preset)||(!NativeCabaretClient.Active&&(!GameplayManager.instance||!CosmeticsVisible(GameplayManager.instance))))return Array.Empty<GameObject>();
+            if(!Exists(preset)&&!FineryKin.Any(preset)&&!HostSuits.Is(preset)||(!NativeCabaretClient.Active&&(!GameplayManager.instance||!CosmeticsVisible(GameplayManager.instance))))return Array.Empty<GameObject>();
             try{return models.Attach(preset,rig);}
             catch(Exception ex){if(reported.Add(preset))log.LogError($"Could not equip remote {preset}: {ex}");return Array.Empty<GameObject>();}
         }
@@ -240,7 +244,7 @@ namespace StarlightCabaret
         public void Dispose()
         {
             foreach (var target in new List<PlayerCosmetics>(outfits.Keys)) RemoveOutfit(target, true);
-            models.Dispose();previews.Clear();Finery.Dispose();FineryKin.Dispose();
+            models.Dispose();previews.Clear();Finery.Dispose();FineryKin.Dispose();HostSuits.Dispose();
         }
     }
 }

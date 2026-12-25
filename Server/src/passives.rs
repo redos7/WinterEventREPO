@@ -17,6 +17,9 @@ pub(crate) const PASSIVE_CLOCK: u8 = 1;
 pub(crate) const PASSIVE_GLOBE: u8 = 2;
 pub(crate) const PASSIVE_LIGHTS: u8 = 4;
 const PASSIVE_LIGHTS_DIM: u8 = 5;
+/// The film star's: drawn and heard only. A client from before it takes any number from 4 up for the gentle jump and would
+/// foresee one, so this never goes out as `passive` but as `reel`.
+const PASSIVE_FILM: u8 = 6;
 const SPARKLER_LONG: f32 = 18.;
 /// The most a jump comes down at (m/s; a plain one lands at 8.5), and for how long after the take-off: a jump on the level
 /// and a little over.
@@ -43,7 +46,7 @@ struct Chime {
 impl Player {
     /// Whether the next jump of theirs comes down gently: the client foresees it, and it is on the estate's own ground.
     fn winged(&self) -> bool {
-        self.light && self.passive >= PASSIVE_LIGHTS && !self.in_doorway() && !self.gliding
+        self.light && matches!(self.passive, PASSIVE_LIGHTS | PASSIVE_LIGHTS_DIM) && !self.in_doorway() && !self.gliding
     }
     /// The body's speed up as the tick leaves it (before the engine's gravity): `falls`, or what the light step makes of it.
     fn sink(&mut self, before: f32, falls: f32, dt: f32) -> f32 {
@@ -65,9 +68,13 @@ impl Room {
         if p.finery_on == 0 || p.wing.is_some() || p.role.flying || p.removed
             || self.quest.party.active(actor)
             || self.quest_playing(actor)
+            || self.is_jailed(actor)
             || self.karaoke_on_stage(actor)
         {
             return 0;
+        }
+        if p.finery_on == 5 {
+            return PASSIVE_FILM;
         }
         if p.finery_on == PASSIVE_LIGHTS && self.quest.party.hiding() { PASSIVE_LIGHTS_DIM } else { p.finery_on }
     }
