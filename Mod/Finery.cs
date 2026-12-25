@@ -31,7 +31,7 @@ namespace StarlightCabaret
         internal static float SinceBell { get { int at = Known ? BellAt : 0; return at == 0 ? 1e6f : Mathf.Abs(unchecked(WinterNight.Clock - at) * .001f); } }
 
         /// The costume to draw on somebody.
-        internal static int Shown(JObject row) => Told(row) > 1 && Ready ? Preset : FineryKin.On(row) is > 0 and var kin ? kin : (int?)row?["costume"] ?? 0;
+        internal static int Shown(JObject row) => Told(row) > 1 && Ready ? Preset : FineryKin.On(row) is > 0 and var kin ? kin : HostSuits.On(row) is > 0 and var suit ? suit : (int?)row?["costume"] ?? 0;
         internal static string Name => Text("name");
         internal static string Card => Text("card");
         internal static string Role => Text("role");

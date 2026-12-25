@@ -196,7 +196,7 @@ namespace StarlightCabaret
             bool begins = stops && !standing; standing = stops; float before = t - dt;
             // Only the person through the frame has a roof here. Leave the
             // approach snowy so flakes are still visible through the exit.
-            bool library = Places.UnderLibraryRoof || Places.InWater || (eye.z < MoonDoor.Local.z && eye.z > MoonDoor.Local.z - 1.5f
+            bool library = Places.UnderLibraryRoof || Places.InWater || Places.Filmed || (eye.z < MoonDoor.Local.z && eye.z > MoonDoor.Local.z - 1.5f
                 && Mathf.Abs(eye.x - MoonDoor.Local.x) < MoonDoor.EntranceHalfWidth && eye.y < MoonDoor.Local.y + MoonDoor.Height);
             for (int i = 0; i < Count; i++)
             {

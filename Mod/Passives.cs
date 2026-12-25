@@ -13,7 +13,7 @@ namespace StarlightCabaret
     // of that guest, so it is the same for all at the same moment. There is one of each skin, so one of each thing here.
     // Nothing is made before the first of them is needed, and four looks a second at the rows are all it costs without one.
     [DefaultExecutionOrder(15760)] // before the snowfall, which asks whether it is to stand still
-    internal sealed class Passives : MonoBehaviour
+    internal sealed partial class Passives : MonoBehaviour
     {
         internal const int Clock = 1, Globe = 2, Summer = 3, Lights = 4, LightsDim = 5;
         static Passives instance;
@@ -27,13 +27,13 @@ namespace StarlightCabaret
             internal int Actor, Kind; internal Transform Body; internal bool Own;
             internal Vector3 At, Up = Vector3.up, Pace; internal float Still, Rise, Level; internal bool Low, Inside, Fresh = true, Leapt, Fell;
         }
-        readonly Owner[] owners = new Owner[5];
+        readonly Owner[] owners = new Owner[6];
         float looked; bool any; Material flake, light; Mesh quads; readonly List<Object> made = new();
 
         void Awake() => instance = this;
         void OnDestroy()
         {
-            if (instance == this) { instance = null; Glowing = 0; }
+            if (instance == this) { instance = null; Glowing = 0; SilentPicture.SpotCount = 0; }
             thaw?.Dispose(); foreach (var o in made) if (o) Destroy(o); made.Clear();
         }
         T Keep<T>(T o) where T : Object { made.Add(o); return o; }
@@ -47,9 +47,9 @@ namespace StarlightCabaret
                 foreach (var one in rows)
                 {
                     if (one is not JObject row) continue;
-                    int kind = (int?)row["passive"] ?? 0; if (kind == 0) continue;
-                    int slot = Mathf.Min(kind, Lights), actor = (int?)row["actor"] ?? 0;
-                    if (kind < 0 || kind > LightsDim || owners[slot] is { Kind: > 0 }) continue;
+                    bool reel = HasReel(row); int kind = reel ? Reel : (int?)row["passive"] ?? 0; if (kind == 0) continue;
+                    int slot = reel ? ReelSlot : Mathf.Min(kind, Lights), actor = (int?)row["actor"] ?? 0;
+                    if (kind < 0 || kind > LightsDim && !reel || owners[slot] is { Kind: > 0 }) continue;
                     bool own = actor == CabaretNetwork.Actor;
                     var body = own ? OwnBody() : NativeCabaretClient.FindGuest(actor); if (!body) continue;
                     var o = owners[slot];
@@ -66,7 +66,7 @@ namespace StarlightCabaret
             if (Time.unscaledTime >= looked) Look();
             float dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
             if (any) for (int k = 1; k < owners.Length; k++) if (owners[k] != null) Follow(owners[k], dt);
-            Hang(owners[Clock]); Shower(owners[Globe], dt); Thaw(owners[Summer], dt); Ring(owners[Lights]); Glow(owners[Lights], dt);
+            Hang(owners[Clock]); Shower(owners[Globe], dt); Thaw(owners[Summer], dt); Ring(owners[Lights]); Glow(owners[Lights], dt); Project(owners[ReelSlot]); Accompany(owners[ReelSlot], dt);
         }
 
         void Follow(Owner o, float dt)

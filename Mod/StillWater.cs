@@ -24,7 +24,7 @@ namespace StarlightCabaret
         /// In the far side's part of the map, for whoever has the library's flag.
         internal static bool UnderIce(Vector3 world) => world.x - CabaretPlugin.Origin.x > -22 && !Aloft(world);
         /// The library and nothing else that has its flag.
-        internal static bool Elsewhere(Vector3 world) => BehindGlass(world) || UnderIce(world) || Aloft(world);
+        internal static bool Elsewhere(Vector3 world) => FarWest(world) || UnderIce(world) || Aloft(world);
         internal static Vector3 OwnWater(Vector3 world) { var p = world - CabaretPlugin.Origin - WaterAt; return new Vector3(p.x, -p.y, -p.z); }
         /// Whether a body there stands the other way up. Told by the place alone, as everywhere in the library: soles are
         /// 11 cm apart, and where the estate has cellars at these heights nobody can stand on the far side.

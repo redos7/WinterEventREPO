@@ -186,13 +186,14 @@ fn christmas_wardrobe_is_bounded_per_real_human() {
         assert_eq!(r.snapshot()["players"][0]["costume"], preset);
         assert_eq!(r.snapshot()["players"][1]["costume"], 0);
     }
-    for preset in 11..=28 {
+    // The last four are the host's own suits (host_suits.rs).
+    for preset in (11..=28).chain(54..=57) {
         assert_eq!(
             r.action(1, Action::Costume { preset }).unwrap_err(),
             "costume_role_required"
         );
     }
-    for preset in std::iter::once(44).chain(50..=u8::MAX) {
+    for preset in std::iter::once(44).chain(50..=53).chain(58..=u8::MAX) {
         assert_eq!(r.action(1, Action::Costume { preset }).unwrap_err(), "invalid_costume");
     }
     assert_eq!(r.snapshot()["players"][0]["costume"], 49);

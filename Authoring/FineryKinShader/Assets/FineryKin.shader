@@ -1,5 +1,6 @@
 Shader "StarlightCabaret/FineryKin"
 {
+    Properties { [NoScaleOffset] _Frames ("Pictures of the film", 2D) = "gray" {} }
     SubShader
     {
         Tags { "RenderType"="Opaque" "Queue"="Geometry" }
@@ -8,6 +9,7 @@ Shader "StarlightCabaret/FineryKin"
         #pragma target 4.0
         #pragma surface surf Standard fullforwardshadows vertex:vert addshadow nolightmap nodynlightmap nodirlightmap nometa
         #include "Kin.cginc"
+        sampler2D _Frames;
         struct appdata
         {
             float4 vertex : POSITION; float3 normal : NORMAL; float4 tangent : TANGENT; fixed4 color : COLOR;
@@ -167,6 +169,28 @@ Shader "StarlightCabaret/FineryKin"
                 float sheen = pow(rim, 2.2);
                 emit = 1.5 * (base * (.50 + 1.05 * lamp) + lerp(base, float3(.45, .52, .75), .45) * sheen * .38) * ao * amb;
                 emit += (IN.mat.w > .5 ? .03 : .15) * smoothstep(.55, 1.2, sky) * amb;
+            }
+            // (Apart from the rest: one more link and the compiler gives the chain up.)
+            [branch] if (kind == 13)
+            {
+                // Four strips of film: holes down both edges, a dark bar between two pictures, and the pictures run.
+                float s = (uv.x * .5 + .5) * 4, strip = floor(min(s, 3.999)), x = s - strip, v = uv.y * 2.35 + strip * .37 + _Clock * .16;
+                float edge = min(x, 1 - x), row = floor(v), y = frac(v), w = fwidth(s) + 1e-4, wv = fwidth(v) + 1e-4;
+                float2 hole = abs(float2(edge - .070, frac(v * 9) - .5)) - float2(.026, .26); float gone = saturate(.5 - max(hole.x / w, hole.y / (wv * 9)));
+                float frame_ = saturate((edge - .135) / w + .5) * saturate((min(y, 1 - y) - .035) / wv + .5);
+                float which = fmod(strip * 3 + row + 400, 4), beat = fmod(floor(_Clock * 4), 4);
+                float2 q = float2((x - .135) / .73, 1 - (y - .035) / .93); q = (saturate(q) * .96 + .02 + float2(beat, which)) * .25;
+                float g = tex2Dgrad(_Frames, q, float2(ddx(s), 0) * .25, float2(ddy(s), ddy(v)) * .25).r;
+                float shade = lerp(.55, 1.06, smoothstep(.02, .8, saturate(.5 + .5 * IN.at.w)));
+                float3 c = lerp(.016, g * g * float3(1, .985, .94), frame_); c = lerp(c, .42, gone * .8);
+                emit = (c * (.42 + .72 * lamp) + frame_ * c * .28 + pow(rim, 2.6) * .22) * shade * lerp(.6, 1, ao) * amb * 1.55; base = c * .35;
+            }
+            [branch] if (kind == 14)
+            {
+                // Black, and still seen: folds in charcoal, a silver light where it turns away.
+                float shade = IN.at.z >= .999 ? 1 : lerp(.45, 1.1, smoothstep(.04, .85, saturate(.5 + .5 * IN.at.w)));
+                float shine = smoothstep(.55, 1.2, sky) * (IN.mat.y > .5 ? .30 : .10);
+                emit = (base * (.7 + 1.9 * lamp) * shade + float3(.78, .80, .86) * (pow(rim, 3.2) * .62 + pow(rim, 1.5) * .06) + shine * float3(.8, .82, .9)) * lerp(.55, 1, ao) * amb * 1.5; base *= .5;
             }
             emit *= kind == 9 ? 1 : lerp(.62, 1, _Live);
             emit += fill * base * _Fill * (1 - .4 * metal) * (.35 + .65 * saturate(N.y * .45 + dot(N, we) * .75)) * ao * float3(1, .90, .78) * .5;

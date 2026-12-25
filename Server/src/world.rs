@@ -649,6 +649,9 @@ pub(crate) struct Player {
     finery_told: u8,
     /// Their client has spoken of it, so it can also take it off.
     finery_knows: u8,
+    /// (2.36, host_suits.rs)
+    host_suit: u8,
+    host_suit_told: bool,
     /// (evening.rs) Its client has the device; it is up.
     evening: bool,
     tab: bool,
@@ -990,6 +993,7 @@ pub struct Room {
     glass: WinterGlass,
     water: StillWater,
     road: HighRoad,
+    film: SilentFilm,
     owl: GladeOwl,
     star_door: Option<RigidBodyHandle>,
     station_door: Option<RigidBodyHandle>,
@@ -1148,6 +1152,7 @@ impl Room {
             glass: WinterGlass { centre: install_glass(&mut physics, &map)?, ..Default::default() },
             water: StillWater { centre: install_water(&mut physics, &map)?, ..Default::default() },
             road: HighRoad { here: install_road(&mut physics, &map)?, ..Default::default() },
+            film: SilentFilm { centre: install_film(&mut physics, &map), ..Default::default() },
             owl: GladeOwl::default(),
             map,
             physics,
@@ -1410,6 +1415,8 @@ impl Room {
                 finery_on: 0,
                 finery_told: 0,
                 finery_knows: 0,
+                host_suit: 0,
+                host_suit_told: false,
                 evening: false,
                 tab: false,
                 passive: 0,
@@ -1582,6 +1589,9 @@ impl Room {
             if key == ROAD_READY {
                 return self.road_ready(actor);
             }
+            if key == FILM_ENTER {
+                return self.film_enter(actor);
+            }
             if key == WATER_ENTER {
                 return self.water_enter(actor);
             }
@@ -1653,14 +1663,18 @@ impl Room {
                 if let Some(kind) = finery_of(preset) {
                     return self.finery_wear(actor, kind, true);
                 }
+                if let Some(suit) = host_suit_of(preset) {
+                    return self.host_suit_wear(actor, suit);
+                }
                 if preset > MAX_COSTUME_PRESET {
                     return Err("invalid_costume".into());
                 }
                 if !costume_allowed(preset, p.role.kind) { return Err("costume_role_required".into()); }
-                if p.costume == preset || p.finery_on != 0 {
+                if p.costume == preset && p.host_suit == 0 || p.finery_on != 0 {
                     return Ok(());
                 }
-                self.players.get_mut(&actor).unwrap().costume = preset;
+                let p = self.players.get_mut(&actor).unwrap();
+                (p.costume, p.host_suit) = (preset, 0);
             }
             Action::Colors { colors } => {
                 if colors.is_empty() || colors.len() > 2 * MAX_COLOR_PARTS || colors.len() % 2 != 0 || !colors.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -2510,6 +2524,7 @@ impl Room {
         self.finery_tick();
         self.glass_tick();
         self.water_tick();
+        self.film_tick();
         self.road_tick();
         self.owl_tick();
         self.props_hold();
@@ -2721,6 +2736,7 @@ impl Room {
                     }
                     if let Some(door) = self.library_door
                         && !p.behind_glass(library_door, self.physics.bodies[p.body].translation())
+                        && !p.in_film(library_door, self.physics.bodies[p.body].translation())
                         && !p.under_ice(library_door, self.physics.bodies[p.body].translation())
                         && !p.aloft(library_door, self.physics.bodies[p.body].translation())
                         && p.walk_doorway(&mut self.physics, door, before)
@@ -2748,6 +2764,7 @@ impl Room {
             let wing = p.wing.and_then(|room| self.map.quest.as_ref().map(|q| (q, room)));
             let mut library = self.library_door.filter(|_| p.in_doorway());
             let town = p.behind_glass(library, pos);
+            let film = p.in_film(library, pos);
             let water = p.under_ice(library, pos);
             if p.aloft(library, pos) {
                 // Over the estate and nowhere else; what is under it is the estate's own.
@@ -2758,7 +2775,7 @@ impl Room {
             } else if library.is_none() && wing.is_none() && Self::road_cross(&self.road, origin, !self.quest.party.running() && !p.role.flying && p.tumble.is_none() && p.seat.is_none(), tick, &mut self.physics, p, *actor, self.library_door) {
                 self.revision += 1;
             }
-            let recovery_y = if water { self.map.origin[1] - 20. } else if town { self.map.origin[1] + GLASS_AT[1] - 12. } else { library.map_or(origin[1] - 15., |door| door.y + LIBRARY_RECOVERY_Y) };
+            let recovery_y = if water { self.map.origin[1] - 20. } else if town || film { self.map.origin[1] + GLASS_AT[1] - 12. } else { library.map_or(origin[1] - 15., |door| door.y + LIBRARY_RECOVERY_Y) };
             if !pos.is_finite() || pos.y < recovery_y {
                 if library.take().is_some() {
                     p.set_doorway(&mut self.physics, false);
@@ -2780,6 +2797,10 @@ impl Room {
                 let centre = self.map.point(WATER_AT);
                 pos.x = pos.x.clamp(centre.x - WATER_REACH, centre.x + WATER_REACH);
                 pos.z = pos.z.clamp(centre.z - WATER_REACH, centre.z + WATER_REACH);
+            } else if film && library.is_some() {
+                let centre = self.map.point(FILM_AT);
+                pos.x = pos.x.clamp(centre.x - FILM_HALF[0] - 1., centre.x + FILM_HALF[0] + 1.);
+                pos.z = pos.z.clamp(centre.z - FILM_HALF[1] - 1., centre.z + FILM_HALF[1] + 1.);
             } else if town && library.is_some() {
                 let centre = self.map.point(GLASS_AT);
                 pos.x = pos.x.clamp(centre.x - GLASS_REACH, centre.x + GLASS_REACH);
@@ -2868,6 +2889,7 @@ impl Room {
         let props = self.props_snapshot();
         let players = self.players.iter().map(|(actor,p)| {
             let mut row = json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"look":p.look,"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":(self.physics.bodies[p.body].translation() + self.physics.bodies[p.body].rotation() * Vector::Y * p.lift()).to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.riding(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":if p.mine {self.map.quest.as_ref().map(|q|q.rooms.len())} else {p.wing},"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat});
+            Self::host_suit_row(p, &mut row);
             if let Some(clock) = self.floor_clock(*actor, p) {
                 row["role"]["floor_clock"] = clock;
             }
@@ -2942,7 +2964,7 @@ impl Room {
         state["sparks"] = Value::Array(self.festive.sparks());
         state["mod"] = json!(WORLD_MOD.as_str());
         state["mod_old"] = json!({"ru": old_mod()["ru"], "en": old_mod()["en"]});
-        state["implemented"].as_array_mut().unwrap().extend([json!("quest_time"), json!("free_sparklers")]);
+        state["implemented"].as_array_mut().unwrap().extend([json!("quest_time"), json!("free_sparklers"), json!("host_suits")]);
         if self.library_door.is_some() {
             state["implemented"].as_array_mut().unwrap().extend([json!("clock_gravity"), json!("clock_tunnel")]);
         }
@@ -2954,6 +2976,7 @@ impl Room {
         self.glass_put(&mut state);
         self.water_put(&mut state);
         self.road_put(&mut state);
+        self.film_put(&mut state);
         self.jail_put(&mut state);
         state["players"] = Value::Array(players);
         if let Some(archive) = self.photos.snapshot() {
@@ -3956,11 +3979,13 @@ include!("moon_threads.rs");
 include!("hour_wheel.rs");
 include!("hour_wheel_tests.rs");
 include!("finery.rs");
+include!("host_suits.rs");
 include!("passives.rs");
 include!("passives_tests.rs");
 include!("winter_glass.rs");
 include!("high_road.rs");
 include!("still_water.rs");
+include!("silent_film.rs");
 include!("glade_owl.rs");
 include!("hall_lights.rs");
 include!("host_hall.rs");

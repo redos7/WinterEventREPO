@@ -102,7 +102,7 @@ impl Player {
         match door {
             _ if self.aloft(door, at) => WalkFrame::upright(at),
             Some(door) if self.in_doorway() && under_ice(door, at) => WalkFrame::water(at),
-            Some(door) if self.in_doorway() && !behind_glass(door, at) => WalkFrame::library(at, well_origin(door)),
+            Some(door) if self.in_doorway() && !far_west(door, at) => WalkFrame::library(at, well_origin(door)),
             _ => WalkFrame::upright(at),
         }
     }

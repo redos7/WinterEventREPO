@@ -223,6 +223,7 @@ namespace StarlightCabaret
                         foreach (var v in mesh.vertices)
                             if (v.y > .05f && v.y < .27f && Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg, HourGear.Side)) < 16)
                                 outfit.Hip = Mathf.Max(outfit.Hip, new Vector2(v.x, v.z).magnitude);
+                    if (GuestCrown.OfHead(piece.Socket)) GuestCrown.Learn(mesh, mesh.vertices, mesh.triangles);
                     mesh.UploadMeshData(true);
                     outfit.Pieces.Add(piece);
                 }
@@ -239,6 +240,7 @@ namespace StarlightCabaret
         /// (2.34.41) An outfit's model read while the hall loads, not in the wearer's first frame there.
         internal void Preload(int preset)
         {
+            if (HostSuits.Is(preset)) { HostSuits.Ready(preset); return; }
             if (!ChristmasWardrobe.Exists(preset)) return;
             int index = preset - 1;
             cache[index] ??= Load(ChristmasWardrobe.Options[index].Model);
@@ -248,12 +250,12 @@ namespace StarlightCabaret
         {
             var rig=target.playerAvatarVisuals;
             Func<string,Transform> mounts=socket=>target.cosmeticParents.FirstOrDefault(p=>p.parent&&p.parent.name==socket)?.parent;
-            var roots=FineryKin.Any(preset)?Fine(preset,mounts,rig.transform,rig.playerAvatar&&rig.playerAvatar==PlayerAvatar.instance||rig.isMenuAvatar):Attach(preset,mounts);
+            var roots=FineryKin.Any(preset)||HostSuits.Is(preset)?Fine(preset,mounts,rig.transform,rig.playerAvatar&&rig.playerAvatar==PlayerAvatar.instance||rig.isMenuAvatar):Attach(preset,mounts);
             if(rig&&rig.playerAvatar&&rig.playerAvatar==PlayerAvatar.instance)rig.ApplyLocalVisibilityBody();
             return roots;
         }
-        internal GameObject[] Attach(int preset, Transform rig) => FineryKin.Any(preset) ? Fine(preset,socket=>rig.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==socket),rig,!rig.GetComponentInParent<NativeGuestView>()) : Attach(preset,socket=>rig.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==socket));
-        GameObject[] Fine(int preset,Func<string,Transform> mounts,Transform rig,bool own)=>FineryKin.Drawable(preset)?FineryKin.Attach(preset,mounts,rig,own):Attach(FineryKin.Cover(preset),mounts);
+        internal GameObject[] Attach(int preset, Transform rig) => FineryKin.Any(preset) || HostSuits.Is(preset) ? Fine(preset,socket=>rig.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==socket),rig,!rig.GetComponentInParent<NativeGuestView>()) : Attach(preset,socket=>rig.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==socket));
+        GameObject[] Fine(int preset,Func<string,Transform> mounts,Transform rig,bool own)=>HostSuits.Is(preset)?HostSuits.Ready(preset)?HostSuits.Attach(preset,mounts,rig,own):Attach(HostSuits.Cover(preset),mounts):FineryKin.Drawable(preset)?FineryKin.Attach(preset,mounts,rig,own):Attach(FineryKin.Cover(preset),mounts);
         GameObject[] Attach(int preset, Func<string,Transform> mountFor)
         {
             int index = preset - 1;

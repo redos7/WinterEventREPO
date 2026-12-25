@@ -8,13 +8,13 @@ pub const FINERY_KEY: &str = "StarlightCabaret.finery";
 /// The later ones, together: how each stands (0 nobody's, 1 somebody's and still standing, 2 gone). Asked with ten times
 /// which of them, and what: 0 off, 1 take it, 2 on again if it was on, 3 on.
 pub const FINERIES_KEY: &str = "StarlightCabaret.fineries";
-pub(crate) const FINERIES: usize = 4;
+pub(crate) const FINERIES: usize = 5;
 pub(crate) const FINERY_PRESET: u8 = 44;
-const FINERY_PRESETS: [u8; FINERIES] = [FINERY_PRESET, 50, 51, 52];
-const FINERY_COVERS: [u8; FINERIES] = [5, 9, 8, 7];
+const FINERY_PRESETS: [u8; FINERIES] = [FINERY_PRESET, 50, 51, 52, 53];
+const FINERY_COVERS: [u8; FINERIES] = [5, 9, 8, 7, 5];
 /// Where each stands: from the well's lip, from the middle behind the glass, from the ice (its own upright metres), from
-/// the middle of the high hall.
-const FINERY_AT: [Vector; FINERIES] = [Vector::new(15.7, -26., 53.), Vector::new(3.6, -4.4, 5.7), Vector::new(3.1, 1.35, -7.35), Vector::new(5.45, 0.95, -4.65)];
+/// the middle of the high hall, from the middle of the film.
+const FINERY_AT: [Vector; FINERIES] = [Vector::new(15.7, -26., 53.), Vector::new(3.6, -4.4, 5.7), Vector::new(3.1, 1.35, -7.35), Vector::new(5.45, 0.95, -4.65), Vector::new(-9.2, 0.95, 3.6)];
 const FINERY_REACH: f32 = 2.6;
 /// What makes it an arrival in the later places: metres on their own feet since they came in, and a moment there.
 const FINERY_WALK: f32 = 3.;
@@ -86,6 +86,9 @@ impl Room {
         if p.under_ice(door, at) {
             return Some((2, water_out(Vector::ZERO, at - self.water.centre?)));
         }
+        if p.in_film(door, at) {
+            return Some((4, at - self.film.centre?));
+        }
         let hall = road_plan().pads[1];
         p.aloft(door, at).then(|| (3, at - self.map.point([hall[0], hall[1], hall[2]])))
     }
@@ -95,6 +98,7 @@ impl Room {
         match kind {
             1 => r < 13.4 && feet.y > -6.2,
             2 => r > 6.4 && r < WATER_REACH && (0.18..1.2).contains(&feet.y) && !(feet.x.abs() < 1. && (1.7..7.4).contains(&feet.z)),
+            4 => feet.y.abs() < 0.6,
             _ => r < road_plan().pads[1][3] - 1.2 && feet.y.abs() < 0.4,
         }
     }
@@ -128,7 +132,9 @@ impl Room {
                 guest.walked += step;
             }
             guest.stood = if Self::finery_there(kind, q - Vector::Y * p.half()) { guest.stood + 1 } else { 0 };
-            if !guest.done && guest.walked >= FINERY_WALK && guest.stood >= FINERY_STOOD {
+            // In the film it is not the coming in that counts, but seeing it to the end.
+            let due = kind != 4 || self.film_ended();
+            if !guest.done && due && guest.walked >= FINERY_WALK && guest.stood >= FINERY_STOOD {
                 guest.done = true;
                 arrived.push((guest.since, -guest.walked, actor, kind));
             }
@@ -259,11 +265,14 @@ impl Room {
         known.push(json!("fineries"));
         known.push(json!("passives"));
         state["properties"][FINERY_KEY] = json!([stands(0), bell]);
-        state["properties"][FINERIES_KEY] = json!([stands(1), stands(2), stands(3)]);
+        state["properties"][FINERIES_KEY] = json!((1..FINERIES).map(stands).collect::<Vec<_>>());
     }
     fn finery_row(&self, p: &Player, row: &mut Value) {
         if p.finery_told > 0 {
-            row["passive"] = json!(p.passive);
+            row["passive"] = json!(if p.passive == PASSIVE_FILM { 0 } else { p.passive });
+            if p.passive == PASSIVE_FILM {
+                row["reel"] = json!(1);
+            }
         }
         if p.finery_told & 1 == 1 {
             row["finery"] = json!((p.finery_own & 1) + (p.finery_on == 1) as u8);
@@ -566,10 +575,11 @@ mod fineries_tests {
 
     #[test]
     fn each_place_gives_its_own_to_the_first_who_walks_there() {
-        for kind in 1..FINERIES {
+        // (The film gives its own only at its end: silent_film.rs.)
+        for kind in 1..4 {
             let mut r = room(3);
             let op = 10 * kind as i64;
-            assert_eq!(stands(&r), json!([0, 0, 0]));
+            assert_eq!(stands(&r), json!([0, 0, 0, 0]));
             come(&mut r, kind, &[1]);
             wait(&mut r, 3.);
             // Let in, but not a step of their own yet.
@@ -619,18 +629,18 @@ mod fineries_tests {
     fn nobody_gets_a_second_one_and_it_waits_for_the_next() {
         let mut r = room(3);
         visit(&mut r, 1, 1);
-        assert_eq!(stands(&r), json!([1, 0, 0]));
+        assert_eq!(stands(&r), json!([1, 0, 0, 0]));
         // Straight on to the other places: the first goes with them, nothing else is claimed.
         for kind in [2, 3] {
             visit(&mut r, kind, 1);
-            assert_eq!(stands(&r), json!([2, 0, 0]));
+            assert_eq!(stands(&r), json!([2, 0, 0, 0]));
         }
         r.finery_arrived(1, 0);
         assert!(r.activities.finery[0].is_none());
         assert_eq!(row(&r, 1)["fineries"].as_i64().unwrap() & 15, 1);
         // Somebody with none, while the other still stands there.
         visit(&mut r, 2, 2);
-        assert_eq!(stands(&r), json!([2, 1, 0]));
+        assert_eq!(stands(&r), json!([2, 1, 0, 0]));
         // An owner of the oldest one is passed by in the same way.
         r.finery_arrived(3, 0);
         assert!(r.activities.finery[0].is_some());
@@ -739,12 +749,12 @@ mod fineries_tests {
         let mut r = room(2);
         r.activities.set_estate(serde_json::from_value(old.clone()).unwrap());
         wait(&mut r, 1.1);
-        assert_eq!((row(&r, 1)["finery"].as_i64(), stands(&r)), (Some(1), json!([0, 0, 0])));
+        assert_eq!((row(&r, 1)["finery"].as_i64(), stands(&r)), (Some(1), json!([0, 0, 0, 0])));
         let same = serde_json::to_value(r.estate()).unwrap();
         assert_eq!((&same["finery"], same.get("fineries")), (&old["finery"], None));
         // Three with one person, by some accident: all stay theirs, one at a time is on.
         let f = |a: i32| Some(Finery { who: who(&r, a), at: 1, taken: true, on: false });
-        let several = [f(1), None, f(1), f(1)];
+        let several = [f(1), None, f(1), f(1), None];
         r.activities.finery = several.clone();
         let mut r = again(&r, 2);
         assert_eq!(r.activities.finery, several);

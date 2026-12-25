@@ -17,7 +17,7 @@ namespace StarlightCabaret
         const float GridLeft = -338f, GridWidth = 458f, PreviewLeft = 137f, PreviewWidth = 196f;
         // One more place on the first page for whoever has something to put there.
         bool fine;
-        int Columns(int tab) => tab == 0 && fine ? GuestColumns + 1 : tab <= 1 ? GuestColumns : 3;
+        int Columns(int tab) => tab == 0 && fine ? GuestColumns + 1 : tab <= 1 || Pages[tab].Length > 9 ? GuestColumns : 3;
         int Rows(int tab) => (Pages[tab].Length + Columns(tab) - 1) / Columns(tab);
         // A third row leaves no room for the description, which moves above the live preview.
         bool Compact(int tab) => Rows(tab) > 2;
@@ -50,7 +50,7 @@ namespace StarlightCabaret
         RawImage previewImage;
         TextMeshProUGUI previewName, previewRole;
         MenuButton turnLeft, step, turnRight;
-        bool livePreview;
+        bool livePreview; int tried;
         string observedRole; int observedWorn;
         void Update()
         {
@@ -58,6 +58,8 @@ namespace StarlightCabaret
             if (Closing) { ReleasePreview(); return; }
             var role = NativeCabaretClient.Active ? (string)StageRoles.Mine?["role"]?["kind"] : null;
             if (role != observedRole) { observedRole = role; Refresh(); }
+            // One of the host's came in while its flat picture was up.
+            if (!livePreview && preview && previewPreset != tried && HostSuits.Is(previewPreset) && HostSuits.Ready(previewPreset)) { int shown = tried = previewPreset; previewPreset = 0; ShowPreview(shown); }
             if (observedWorn != wardrobe.Worn) { observedWorn = wardrobe.Worn; Refresh(); }
         }
         readonly MenuButton[] tabs = new MenuButton[TabNames.Length];
@@ -88,7 +90,8 @@ namespace StarlightCabaret
             this.popup = popup;
             var own = Enumerable.Range(1, ChristmasWardrobe.Options.Count).Where(p => FineryKin.Any(p) && ChristmasWardrobe.Allowed(p) && FineryKin.Drawable(p)).Select(p => p - 1).ToArray();
             fine = own.Length > 0;
-            Pages = Always.Select((page, tab) => tab == 0 && fine ? page.Concat(own).ToArray() : page).ToArray();
+            var suits = HostSuits.Known ? Enumerable.Range(HostSuits.First - 1, HostSuits.Count).ToArray() : Array.Empty<int>();
+            Pages = Always.Select((page, tab) => tab == 0 && fine ? page.Concat(own).ToArray() : tab == ChristmasWardrobe.Category(HostSuits.First) ? page.Concat(suits).ToArray() : page).ToArray();
             var page = menuPage = popup.GetComponent<MenuPage>();
             popup.bodyTextMesh.raycastTarget = false;
             // Stretch the native sliced dialog behind the grid. Keep its sprite, tint and scaling.
@@ -109,7 +112,7 @@ namespace StarlightCabaret
                 portraits.wrapMode = TextureWrapMode.Clamp;
             }
 
-            for (int i = 0; i < cards.Length; i++) if (ChristmasWardrobe.Exists(i + 1) || own.Contains(i)) BuildCard(popup.okButton, i);
+            for (int i = 0; i < cards.Length; i++) if (ChristmasWardrobe.Exists(i + 1) || own.Contains(i) || suits.Contains(i)) BuildCard(popup.okButton, i);
             float tabWidth = (GridWidth + Gap) / tabs.Length - Gap;
             for (int i=0;i<tabs.Length;i++) {
                 int tab=i; var button=tabs[i]=Instantiate(popup.okButton,transform,false); button.resizeButton=false;
@@ -207,9 +210,9 @@ namespace StarlightCabaret
         static string Plain(string marked) => marked.Replace("<mark=#000000C0>", "").Replace("</mark>", "").Trim();
         Texture Picture(int preset, out Rect part)
         {
-            bool own = FineryKin.Any(preset);
+            bool suit = HostSuits.Is(preset), own = suit || FineryKin.Any(preset);
             part = own ? new Rect(0, 0, 1, 1) : new Rect((float)(preset - 1) / Sheet, 0, 1f / Sheet, 1);
-            return own ? FineryKin.Portrait(preset) : portraits;
+            return suit ? HostSuits.Portrait(preset) : own ? FineryKin.Portrait(preset) : portraits;
         }
 
         void BuildPreview(MenuButton template)
@@ -259,7 +262,7 @@ namespace StarlightCabaret
         {
             if (previewPreset == preset) return;
             livePreview = false;
-            if (preview)
+            if (preview && (!HostSuits.Is(preset) || HostSuits.Ready(preset)))
             {
                 try
                 {

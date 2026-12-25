@@ -4,7 +4,7 @@
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>StarlightCabaret</AssemblyName>
-    <Version>2.34.89</Version>
+    <Version>2.34.90</Version>
     <Deterministic>true</Deterministic>
     <!-- The debug file is named in the DLL by its path: keep the builder's own folders out of what is published. -->
     <PathMap>$(MSBuildProjectDirectory)=/StarlightCabaret</PathMap>
@@ -41,6 +41,12 @@
     <EmbeddedResource Include="StillWater/still-water" LogicalName="CabaretShaders.stillWater" />
     <EmbeddedResource Include="../Server/data/still_water.json" LogicalName="StillWater.plan" />
     <EmbeddedResource Include="HighRoad/high-road" LogicalName="CabaretShaders.highRoad" />
+    <EmbeddedResource Include="SilentFilm/silent-film" LogicalName="CabaretShaders.silentFilm" />
+    <EmbeddedResource Include="../Server/data/silent_film.json" LogicalName="SilentFilm.plan" />
+    <EmbeddedResource Include="SilentFilm/set.png" LogicalName="SilentFilm.set.png" />
+    <EmbeddedResource Include="SilentFilm/set.json" LogicalName="SilentFilm.set.json" />
+    <EmbeddedResource Include="SilentFilm/sky.jpg" LogicalName="SilentFilm.sky.jpg" />
+    <EmbeddedResource Include="SilentFilm/street.jpg" LogicalName="SilentFilm.street.jpg" />
     <EmbeddedResource Include="BulbShader/bulb-d3d11" LogicalName="CabaretShaders.bulb" />
     <EmbeddedResource Include="../Server/data/sky_road.json" LogicalName="HighRoad.plan" />
     <EmbeddedResource Include="StillWater/garden.bin" LogicalName="StillWater.garden" />
@@ -56,6 +62,11 @@
     <EmbeddedResource Include="Finery/portrait2.png" LogicalName="FineryKin.portrait2" />
     <EmbeddedResource Include="Finery/kin3.bin" LogicalName="FineryKin.suit3" />
     <EmbeddedResource Include="Finery/portrait3.png" LogicalName="FineryKin.portrait3" />
+    <EmbeddedResource Include="HostSuits/host-suits-d3d11" LogicalName="CabaretShaders.hostSuits" />
+    <EmbeddedResource Include="HostSuits/*.bin;HostSuits/*.png;HostSuits/tex-?" LogicalName="HostSuits.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Finery/kin4.bin" LogicalName="FineryKin.suit4" />
+    <EmbeddedResource Include="Finery/portrait4.png" LogicalName="FineryKin.portrait4" />
+    <EmbeddedResource Include="Finery/frames.png" LogicalName="FineryKin.frames" />
     <EmbeddedResource Include="Bonfire/bonfire-d3d11" LogicalName="CabaretShaders.bonfire" />
     <EmbeddedResource Include="FestiveShaders/starlight-festive-d3d11" LogicalName="CabaretShaders.festive" />
     <EmbeddedResource Include="LetteringShaders/starlight-lettering-d3d11" LogicalName="CabaretShaders.lettering" />

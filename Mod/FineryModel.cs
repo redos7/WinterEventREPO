@@ -23,9 +23,46 @@ namespace StarlightCabaret
         internal readonly Dictionary<string, (Vector3 At, Quaternion Turn)> Rest = new();
         internal string Words;
 
-        /// `clear` draws what one looks through.
-        internal FineryModel(Stream suit, byte[] art, Shader lit, Shader glow, Shader clear = null)
+        /// What the file says, before it is anything of the engine's: may be read on any thread.
+        internal sealed class Raw
         {
+            internal sealed class Part { internal string Socket; internal int Detail; internal bool Clear; internal Vector3[] At, Normal; internal Color32[] Colour; internal readonly Vector4[][] Uv = new Vector4[4][]; internal ushort[] Index; }
+            internal string Words; internal readonly List<(string Socket, Vector3 At, Quaternion Turn)> Rest = new(); internal readonly List<Part> Parts = new();
+            internal static Raw Read(Stream packed)
+            {
+                using var plain = new MemoryStream();
+                using (var inflate = new DeflateStream(packed, CompressionMode.Decompress)) inflate.CopyTo(plain);
+                plain.Position = 0; var raw = new Raw();
+                using var r = new BinaryReader(plain);
+                if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "SUIT" || r.ReadInt32() != 2) throw new InvalidDataException("suit");
+                raw.Words = Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()));
+                for (int k = r.ReadInt32(); k > 0; k--)
+                    raw.Rest.Add(("Cosmetic Parent - " + Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32())), new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()), new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle())));
+                for (int k = r.ReadInt32(); k > 0; k--)
+                {
+                    var part = new Part { Socket = "Cosmetic Parent - " + Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32())), Detail = r.ReadInt32(), Clear = r.ReadInt32() != 0 };
+                    int n = r.ReadInt32(), m = r.ReadInt32();
+                    // Whole blocks at a time: the file holds them as memory does.
+                    T[] Block<T>(int count, int size) where T : struct { var b = r.ReadBytes(count * size); if (b.Length != count * size) throw new InvalidDataException("suit"); return MemoryMarshal.Cast<byte, T>(b).ToArray(); }
+                    part.At = Block<Vector3>(n, 12); part.Normal = Block<Vector3>(n, 12); part.Colour = Block<Color32>(n, 4); for (int u = 0; u < 4; u++) part.Uv[u] = Block<Vector4>(n, 16); part.Index = Block<ushort>(m, 2); raw.Parts.Add(part);
+                }
+                return raw;
+            }
+        }
+
+        /// `clear` draws what one looks through.
+        internal FineryModel(Stream suit, byte[] art, Shader lit, Shader glow, Shader clear = null) : this(Raw.Read(suit), art, lit, glow, clear)
+        {
+            try { foreach (var part in raw.Parts) Put(part); } catch { Dispose(); throw; }
+            raw = null;
+        }
+        Raw raw;
+        /// All its meshes are made: what was read may go.
+        internal void Whole() => raw = null;
+        /// Without its meshes yet: whoever makes it puts them in one by one (Put).
+        internal FineryModel(Raw suit, byte[] art, Shader lit, Shader glow, Shader clear)
+        {
+            raw = suit;
             if (art != null)
             {
                 Art = new Texture2D(2, 2, TextureFormat.RGBA32, true, true) { name = "Finery", wrapMode = TextureWrapMode.Clamp, anisoLevel = 1 };
@@ -34,40 +71,24 @@ namespace StarlightCabaret
             Lit = new Material(lit) { name = "Finery" };
             Glow = new Material(glow) { name = "Finery • glow", mainTexture = Art };
             if (clear) Clear = new Material(clear) { name = "Finery • clear" };
-            try { Read(suit); } catch { Dispose(); throw; }
+            Words = suit.Words; foreach (var (socket, at, turn) in suit.Rest) Rest[socket] = (at, turn);
         }
 
-        void Read(Stream packed)
+        internal void Put(Raw.Part part)
         {
-            using var plain = new MemoryStream();
-            using (var inflate = new DeflateStream(packed, CompressionMode.Decompress)) inflate.CopyTo(plain);
-            plain.Position = 0;
-            using var r = new BinaryReader(plain);
-            if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "SUIT" || r.ReadInt32() != 2) throw new InvalidDataException("suit");
-            Words = Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()));
-            for (int k = r.ReadInt32(); k > 0; k--)
-                Rest["Cosmetic Parent - " + Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()))] = (new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()),
-                    new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle()));
-            for (int k = r.ReadInt32(); k > 0; k--)
-            {
-                var piece = new Piece { Socket = "Cosmetic Parent - " + Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32())), Detail = r.ReadInt32(), Clear = r.ReadInt32() != 0 };
-                int n = r.ReadInt32(), m = r.ReadInt32();
-                // Whole blocks at a time: the file holds them as memory does.
-                T[] Block<T>(int count, int size) where T : struct { var b = r.ReadBytes(count * size); if (b.Length != count * size) throw new InvalidDataException("suit"); return MemoryMarshal.Cast<byte, T>(b).ToArray(); }
-                Vector3[] Threes() => Block<Vector3>(n, 12); Vector4[] Fours() => Block<Vector4>(n, 16);
-                var mesh = piece.Mesh = new Mesh { name = "Finery " + Pieces.Count };
-                if (piece.Socket.EndsWith("Stand", StringComparison.Ordinal)) Stand = mesh; else Pieces.Add(piece);
-                mesh.vertices = Threes(); mesh.normals = Threes();
-                mesh.colors32 = Block<Color32>(n, 4);
-                for (int u = 0; u < 4; u++) mesh.SetUVs(u, Fours());
-                var index = Block<ushort>(m, 2);
-                mesh.SetIndexBufferParams(m, IndexFormat.UInt16);
-                mesh.SetTriangles(index, 0, true);
-                // The cloak leaves the resting shape. (Not wider: the fitting room frames its picture by this.)
-                // Nothing else does, and names stand on the head's own bounds.
-                if (!piece.Clear && piece.Socket.EndsWith("Body Top", StringComparison.Ordinal)) { var b = mesh.bounds; b.Expand(.9f); mesh.bounds = b; }
-                mesh.UploadMeshData(true);
-            }
+            var piece = new Piece { Socket = part.Socket, Detail = part.Detail, Clear = part.Clear }; var mesh = piece.Mesh = new Mesh { name = "Finery " + Pieces.Count };
+            if (piece.Socket.EndsWith("Stand", StringComparison.Ordinal)) Stand = mesh; else Pieces.Add(piece);
+            mesh.vertices = part.At; mesh.normals = part.Normal; mesh.colors32 = part.Colour;
+            for (int u = 0; u < 4; u++) mesh.SetUVs(u, part.Uv[u]);
+            mesh.SetIndexBufferParams(part.Index.Length, IndexFormat.UInt16);
+            mesh.SetTriangles(part.Index, 0, true);
+            // The cloak leaves the resting shape. (Not wider: the fitting room frames its picture by this.)
+            // Nothing else does.
+            if (!piece.Clear && piece.Socket.EndsWith("Body Top", StringComparison.Ordinal)) { var b = mesh.bounds; b.Expand(.9f); mesh.bounds = b; }
+#if !UNITY_EDITOR   // (the look-development project reads suits with this file alone)
+            if (piece.Clear || GuestCrown.OfHead(piece.Socket)) GuestCrown.Learn(mesh, part.At, Array.ConvertAll(part.Index, i => (int)i));
+#endif
+            mesh.UploadMeshData(true);
         }
 
         /// Socket by socket. The renderers come back in the order of the pieces.

@@ -7,17 +7,17 @@ using Object = UnityEngine.Object;
 
 namespace StarlightCabaret
 {
-    // The three that came after the first (Finery.cs; the world's side of all four is Server/src/finery.rs). Nobody has more
-    // than one of the four. Each is read from the disk the first time somebody in the room has it on, or stands before it.
+    // The four that came after the first (Finery.cs; the world's side of all five is Server/src/finery.rs). Nobody has more
+    // than one of the five. Each is read from the disk the first time somebody in the room has it on, or stands before it.
     internal static class FineryKin
     {
         internal const string Key = "StarlightCabaret.fineries";
-        internal const int First = 50, Count = 3;
-        sealed class Suit { internal FineryModel Model; internal JObject Words; internal Texture2D Portrait; internal bool Failed; }
-        static readonly Suit[] suits = { new(), new(), new() };
-        static readonly int[] covers = { 9, 8, 7 };
+        internal const int First = 50, Count = 4;
+        sealed class Suit { internal FineryModel Model; internal JObject Words; internal Texture2D Portrait; internal bool Failed; internal Texture2D Frames; }
+        static readonly Suit[] suits = { new(), new(), new(), new() };
+        static readonly int[] covers = { 9, 8, 7, 5 };
         /// How far what one looks through may fly from where it rests.
-        internal static readonly float[] Loose = { 0, .9f, 3.4f };
+        internal static readonly float[] Loose = { 0, .9f, 3.4f, 0 };
         static bool shaders;
 
         internal static bool Is(int preset) => preset >= First && preset < First + Count;
@@ -64,6 +64,12 @@ namespace StarlightCabaret
                 suit.Model = new FineryModel(packed, null, S("FineryKin"), S("FineryKin"), S("FineryKinClear"));
                 // Snow that falls behind the glass is not drawn over it.
                 if (kind == 0) suit.Model.Clear.SetFloat("_Solid", 1);
+                if (kind == 3)
+                {
+                    // The pictures that run down the cape.
+                    using var s = typeof(FineryKin).Assembly.GetManifestResourceStream("FineryKin.frames"); using var m = new MemoryStream(); s.CopyTo(m);
+                    suit.Frames = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Finery frames", wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 }; ImageConversion.LoadImage(suit.Frames, m.ToArray(), true); suit.Model.Lit.SetTexture("_Frames", suit.Frames);
+                }
                 suit.Words = JObject.Parse(suit.Model.Words);
                 return true;
             }
@@ -109,7 +115,7 @@ namespace StarlightCabaret
         }
         internal static void Dispose()
         {
-            foreach (var s in suits) { s.Model?.Dispose(); s.Model = null; s.Failed = false; s.Words = null; if (s.Portrait) Object.Destroy(s.Portrait); }
+            foreach (var s in suits) { s.Model?.Dispose(); s.Model = null; s.Failed = false; s.Words = null; if (s.Portrait) Object.Destroy(s.Portrait); if (s.Frames) Object.Destroy(s.Frames); s.Frames = null; }
             hello = null;
         }
     }
@@ -153,7 +159,7 @@ namespace StarlightCabaret
             float spin = dt > 0 ? Vector3.SignedAngle(ahead, facing, transform.up) * Mathf.Deg2Rad / dt : 0; ahead = facing;
             // A jump, a landing or a quick turn shakes the ball, and it takes a while to settle.
             if (dt > 0) stir = Mathf.Min(stir + ((velocity - was_).magnitude * .16f + Mathf.Abs(spin) * dt * .10f), Mathf.Max(stir, 1));
-            stir = Mathf.MoveTowards(stir, 0, dt / 5); flow += dt * (1 + 3.4f * stir);
+            stir = Mathf.MoveTowards(stir, 0, dt / 5); flow += dt * (kind == 3 ? 1 + 1.7f * along : 1 + 3.4f * stir); // (the reel: quicker when they run)
             var here = transform.InverseTransformDirection(velocity);
             for (float left = still ? 0 : dt; left > 0; left -= .012f)
             {
@@ -189,6 +195,8 @@ namespace StarlightCabaret
 
         /// (2.36, Passives.cs) What a snowball at the glass stirs up: the thickest there is, for a moment.
         internal void Whirl() { stir = 1.9f; }
+        /// The film star's rose, in the world; false for the others.
+        internal bool Rose(out Vector3 at) { at = transform.TransformPoint(new Vector3(-.196f, 1.075f - .876f, .345f)); return kind == 3; }
         // Off the ground in a jump: from before its top until the feet are down. (Nothing but a jump goes up so fast.)
         float wings; bool leaps; int actor = -1;
         float Wings(float dt)
@@ -264,6 +272,7 @@ namespace StarlightCabaret
                 (GlassAt + new Vector3(3.6f, -5.34f, 5.7f), Quaternion.Euler(0, 12, 0)),
                 (WaterAt + new Vector3(3.1f, -.36f, 7.35f), Over * Quaternion.Euler(0, -14, 0)),
                 (HallAt + new Vector3(5.45f, .02f, -4.65f), Quaternion.Euler(0, -49.5f, 0)),
+                (FilmAt + new Vector3(-9.2f, 0, 3.6f), Quaternion.Euler(0, 152, 0)),
             };
             readonly Places room; int shown = -1; float live;
             Transform root; MeshRenderer form; GameObject[] suit; KinDrive drive; readonly List<GameObject> mounts = new();
@@ -272,6 +281,7 @@ namespace StarlightCabaret
 
             int Here(Vector3 at)
             {
+                if (room.film is { Inside: true, Ready: true }) return 3;
                 if (room.town is { Inside: true, Ready: true }) return 0;
                 if (room.water is { Inside: true, Ready: true }) return 1;
                 return room.road is { Inside: true } && (at - CabaretPlugin.Origin - HallAt).sqrMagnitude < 34 * 34 ? 2 : -1;

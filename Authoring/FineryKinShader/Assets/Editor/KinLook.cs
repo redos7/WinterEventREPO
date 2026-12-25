@@ -6,7 +6,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// Look-development and the shipping bundle of the three later suits (Authoring/ChristmasWardrobe/estate_suits.py).
+// Look-development and the shipping bundle of the four later suits (Authoring/ChristmasWardrobe/estate_suits.py).
 public static class KinLook
 {
     [Serializable] class RigMesh { public string mesh; public bool active; public float[] v, n, uv; public int[] tri; public float[] m; }
@@ -136,6 +136,7 @@ public static class KinLook
         {
             StarlightCabaret.FineryModel model; using (var f = File.OpenRead(data + "/kin" + k + ".bin")) model = new StarlightCabaret.FineryModel(f, null, S("FineryKin"), S("FineryKin"), S("FineryKinClear"));
             if (k == "1") model.Clear.SetFloat("_Solid", 1);
+            if (k == "4") { var t = new Texture2D(2, 2, TextureFormat.RGBA32, true); t.LoadImage(File.ReadAllBytes(data + "/frames.png")); model.Lit.SetTexture("_Frames", t); }
             Light("studio"); var suit = Suit(model, rig, Vector3.zero, 0); drag = 0; Uniforms(suit, 0);
             if (env.Contains("turn")) Save(k + "-turn", new[] { 0f, 35, 90, 180, 215 }.Select(a => Shot(Ring(a, 4.2f, 1.35f), mid, 34, 470, 760, dark)).ToArray());
             if (env.Contains("close")) Save(k + "-close", Shot(Ring(8, 1.9f, 1.5f), new Vector3(0, 1.35f, .1f), 36, 760, 760, dark), Shot(Ring(190, 2.3f, 1.5f), new Vector3(0, 1.1f, -.2f), 40, 760, 760, dark));

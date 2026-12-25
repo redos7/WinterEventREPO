@@ -1,4 +1,4 @@
-"""Three more suits of the same family (brass_suit.py has the tools). Surfaces: Authoring/FineryKinShader.
+"""Four more suits of the same family (brass_suit.py has the tools). Surfaces: Authoring/FineryKinShader.
 
 blender -b --factory-startup --python-exit-code 1 -P estate_suits.py -- rig.json words.json out-dir [1,2,3]
 words.json: {"1": {...}, "2": {...}, "3": {...}}. Neither file is distributed.
@@ -14,6 +14,7 @@ from brass_suit import unit, frame, lathe, ball, tube, band, circle, blade, loft
 ARGV = sys.argv[sys.argv.index('--') + 1:]
 PLAIN, SCROLL, VELVET, FUR, WOOD, SNOW, LEAF, PETAL, ICE, LIGHT, NIGHT, FIR, FROST = range(13)
 DOME, WATER, RIBBON, WING = 20, 21, 22, 23
+FILM, COAL = 13, 14
 STILL, CLOAK, SPIN, HOVER, FLAP, STREAM, DRIP = range(7)
 b.F.update({
     'brass': ('dfa040', 1., .70, PLAIN, 0), 'gold': ('f0bb48', 1., .74, PLAIN, 0), 'bronze': ('a8682a', 1., .6, PLAIN, 0),
@@ -28,6 +29,9 @@ b.F.update({
     'sun': ('ffb928', 0., .5, LIGHT, 1), 'ice': ('a8e0ff', 0., .9, ICE, 0), 'drop': ('a8e0ff', 0., .9, ICE, 0), 'water': ('2fc7c0', 0., .9, WATER, 1), 'wing': ('8fe8ff', 0., .9, WING, 1), 'fly': ('1fa7a0', 1., .8, PLAIN, 0),
     # the lights
     'night': ('17246e', 0., .3, NIGHT, 1), 'plum': ('2a1a66', 0., .45, VELVET, 1), 'dusk': ('1d2a72', 0., .35, VELVET, 1), 'star': ('fff0c0', 0., .5, LIGHT, 1), 'thread': ('a9b9e2', 1., .7, PLAIN, 0), 'crystal': ('a9d4ff', 0., .95, ICE, 1),
+    # the film
+    'coal': ('17161c', 0., .35, COAL, 1), 'silk': ('121117', 0., .6, COAL, 1), 'satin': ('a9a9b2', 0., .55, PLAIN, 1), 'white': ('f1efe8', 0., .3, PLAIN, 1), 'grey': ('5f6168', 0., .45, PLAIN, 0),
+    'reel': ('c9ccd4', 1., .74, PLAIN, 0), 'frames': ('ffffff', 0., .3, FILM, 1), 'celluloid': ('1b1a20', 0., .7, COAL, 0), 'rose': ('e0142a', 0., .3, PETAL, 1), 'greyleaf': ('8e9096', 0., .4, LEAF, 1),
     'ribbon': ('35ffb0', 0., .9, RIBBON, 1), 'frost': ('9fcdf2', 0., .8, FROST, 1), 'navyboot': ('28357c', 0., .6, PLAIN, 0),
 })
 SEE_THROUGH = {'dome', 'water', 'wing', 'ribbon'}
@@ -310,10 +314,12 @@ def bough(M, long, wide, finish, cup=.10):
 
 
 # ---- the head is dressed too: a shell from behind the eyes over the crown, its edge the brows
-def cap(finish, edge, thick=.0098, fat=0., seam=True):
+def cap(finish, edge, thick=.0098, fat=0., seam=True, bare=0.):
     n, m = (73, 13) if near() else (31, 7)
     A = np.linspace(0, pi, 241)
     E = np.array([b.brow(a) for a in A])
+    if bare:                              # nothing of it on the forehead: a hat comes down there
+        E = np.maximum(E, bare * (1 - np.clip((A - .85) / .35, 0, 1)))
     soft = np.maximum(np.convolve(np.pad(E, 2, mode='edge'), np.ones(5) / 5, 'valid'), E - .012)
     low = lambda a: float(np.interp(abs(a), A, soft))
     f = np.linspace(-1, 1, n)
@@ -901,11 +907,156 @@ def scroll2(cloth, p, t, way):
     cloth.thread(put([(.004, -.03), (.006, .01)] + spiral((.030, .016), .023, 1.2, -1, pi)[1:]), .0062, 'thread')
 
 
+# ==== 4. The star of the silent film.
+TAILS = Cloth(lambda t: radians(150 - 32 * smooth(.25, .75, t)),
+              lambda a, t: .318 + .022 * smooth(0, .2, t) + .030 * t + .060 * t ** 2 + .010 * sin(a) ** 2 * t,
+              lambda p: .400 + .150 * smooth(.55, 1, abs(p)), 5, lambda p, t: .002 + .010 * t ** 1.5)
+CAPE = Cloth(lambda t: radians(74 + 16 * smooth(0, .7, t)),
+             lambda a, t: .352 + .030 * smooth(0, .18, t) + .045 * t + .150 * t ** 2.0,
+             lambda p: .440, 4, lambda p, t: .002 + .018 * t ** 1.4)
+
+
+def front(low, high, left, right, R, finish, lift=.0, rows=14, cols=9, **k):
+    """A piece of cloth on the chest: between two edges given as metres from the middle, for heights from low to high."""
+    V = []
+    for i in range(rows):
+        y = low + (high - low) * i / (rows - 1)
+        a, c = left(y), right(y)
+        for j in range(cols):
+            x = a + (c - a) * j / (cols - 1)
+            r = (R(y) if callable(R) else R) + lift * sin(pi * j / (cols - 1))
+            V.append((r * sin(x / r), y, r * cos(x / r)))
+    emit(V, grid(rows, cols), finish, crease=70, extra=1., hint=(0, (low + high) / 2, 0), **k)
+
+
+def film_star():
+    b.state['socket'] = 'Head Top'
+    cap('grey', None, bare=1.625)
+    # The hat: a great deal of it, and a broad band.
+    M, r = crown_frame(.05, .118)
+    curl = lambda x, y, z, a, h: (x * (1.06 if h in (1, 2, 3, 4) else 1.), y + (.052 * abs(sin(a)) ** 2.4 if h in (1, 2, 3, 4) else 0.), z)
+    lathe([(r - .012, -.020), (r + .118, -.016), (r + .134, -.006), (r + .134, .008), (r + .118, .016), (r + .012, .020)], 'silk', M, seg=56, warp=curl, crease=60, extra=1.)
+    lathe([(r + .012, .016), (r + .002, .05), (r + .004, .19), (r + .028, .335), (r + .050, .392), (r + .046, .408), (r + .02, .416), (.0001, .420)], 'silk', M, seg=48, crease=42, extra=1.)
+    lathe([(r + .004, .024), (r + .020, .026), (r + .022, .036), (r + .022, .112), (r + .020, .122), (r + .004, .124)], 'reel', M, seg=48, crease=30)
+    # A silver line round the brim: what is black at night still has an edge.
+    tube([M[:3, :3] @ np.array(((r + .139) * 1.06 * sin(a), .001 + .052 * abs(sin(a)) ** 2.4, (r + .139) * cos(a))) + M[:3, 3] for a in np.linspace(0, tau, 73 if near() else 33)], .0068, 'reel', seg=5, cap=False, up=(0, 1, 0))
+    tube([M[:3, :3] @ np.array(((r + .050) * sin(a), .400, (r + .050) * cos(a))) + M[:3, 3] for a in np.linspace(0, tau, 61 if near() else 25)], .0062, 'reel', seg=5, cap=False, up=(0, 1, 0))
+
+    b.state['socket'] = 'Body Top'
+    lathe([(.268, .575), (.300, .60), (.306, .85), (.304, 1.10), (.292, 1.21), (.262, 1.235)], 'coal', seg=36, crease=70, extra=1.)
+    # Shirt, waistcoat, lapels.
+    open_ = lambda y: float(np.interp(y, (.82, .86, 1.20), (.0, .018, .150)))
+    front(.82, 1.215, lambda y: -open_(y), open_, .3125, 'white', .006)
+    for y in (.93, 1.01):
+        ball((0, y, .322), .0175, 'celluloid', seg=10, squash=(1, 1, .6))
+    for s in (-1, 1):
+        edge = lambda y, s=s: s * open_(y)
+        out = lambda y, s=s: s * (open_(y) + float(np.interp(y, (.80, .98, 1.06, 1.075, 1.215), (.006, .085, .128, .080, .098))))
+        front(.80, 1.215, edge, out, lambda y: .352 + .020 * smooth(.86, 1.12, y), 'satin', .014, rows=22)
+        for y in (.70, .79):
+            ball((s * .050, y, .310), .0165, 'reel', seg=10, squash=(1, 1, .6))
+        ball((s * .165, .735, .300), .026, 'reel', seg=12, squash=(1, 1, .6))
+    # A watch chain.
+    tube([(-.050 - .150 * u, .792 - .062 * sin(pi * u) + .012 * u, .318 - .030 * u) for u in np.linspace(0, 1, 13)], .0072, 'reel', seg=5)
+    # The coat: black, cut away before, two tails behind, with a pale line along its edge.
+    c, m = (89, 12) if near() else (37, 6)
+    TAILS.sheet(c, m, 'coal', .004)
+    TAILS.sheet(c if near() else 21, 6, 'satin', -.006, inside=True)
+    e = np.linspace(.02, 1, 13)
+    TAILS.tubes([(-1, t) for t in e] + [(p, 1.) for p in np.linspace(-1, 1, 73)[1:]] + [(1, t) for t in e[::-1][1:]], .0088, 'reel', 5)
+    # A collar that stands up and away.
+    wrap = radians(136)
+    def col(p, t):
+        a = p * wrap
+        r_ = .322 + .085 * t + .030 * smooth(.55, 1, abs(p)) * t
+        return np.array((r_ * sin(a), 1.205 + (.070 + .045 * smooth(.45, .9, abs(p))) * t, -r_ * cos(a)))
+    k, l = (41, 5) if near() else (19, 3)
+    for off, fin in ((.006, 'coal'), (-.006, 'satin')):
+        V = [col(p, t) + unit((col(p, t)[0], 0, col(p, t)[2])) * off for t in np.linspace(0, 1, l) for p in np.linspace(-1, 1, k)]
+        f = grid(l, k)
+        A = np.array(V); g = f[len(f) // 2]
+        if (np.cross(A[g[1]] - A[g[0]], A[g[2]] - A[g[0]])[2] > 0) == (off > 0):
+            f = [x[::-1] for x in f]
+        emit(V, f, fin, extra=1., crease=80)
+    tube([col(-1, t) for t in (0, .5)] + [col(p, 1) for p in np.linspace(-1, 1, k)] + [col(1, t) for t in (.5, 0)], .0085, 'reel', seg=5, up=(0, .2, 1))
+    # The cape: four strips of film side by side; the shader has the holes at their edges and the pictures, which run.
+    n, m = (81, 15) if near() else (33, 8)
+    for off, inside in ((.006, False), (-.006, True)):
+        V, uv, w, fo = [], [], [], []
+        for i in range(m):
+            for p in np.linspace(-1, 1, n):
+                t = .035 + .965 * i / (m - 1)
+                q = CAPE(p, t)
+                V.append(q + unit((q[0], 0, q[2])) * off)
+                uv.append((p, t)); w.append(t); fo.append(CAPE.fold(p) * min(1., CAPE.deep(p, t) / .02))
+        f = grid(m, n); A = np.array(V); g = f[len(f) // 2]
+        if (np.cross(A[g[1]] - A[g[0]], A[g[2]] - A[g[0]])[2] > 0) != inside:
+            f = [x[::-1] for x in f]
+        emit(V, f, 'celluloid' if inside else 'frames', uv=uv, weight=w, extra=1., fold=fo, crease=88, motion=CLOAK)
+    CAPE.tubes([(-1, t) for t in e] + [(p, 1.) for p in np.linspace(-1, 1, 61)[1:]] + [(1, t) for t in e[::-1][1:]], .0098, 'reel', 6)
+    # The reel between the shoulders. It turns, the quicker the more he runs (ratio over ten: by _Flow).
+    hub = np.array((0, 1.02, -.490))
+    F = frame(hub, (0, .10, -1))
+    turn = dict(motion=SPIN, pivot=(0, 0, 0), axis=(0, 0, 1), ratio=10.9)
+    Z = F @ np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1.]])       # y of a lathe along the axle
+    big, seg = .268, 48
+    lathe([(.030, -.040), (big - .040, -.040), (big - .040, .020), (.030, .020)], 'celluloid', Z, seg=seg, crease=30, extra=1., hint=(0, -.01, 0), **{**turn, 'axis': (0, 1, 0)})
+    for z in (.034, -.052):
+        o, i_ = circle(big, 48), circle(big - .034, 48)
+        band(o, i_, z - .010, z + .010, .005, 'reel', F, **turn)
+        h = circle(.074, 48)
+        band(h, circle(.020, 48), z - .010, z + .014, .005, 'reel', F, **turn)
+        if z > 0 or near():
+            for q in range(6):
+                a = tau * q / 6
+                d, x = np.array((sin(a), cos(a), 0)), np.array((cos(a), -sin(a), 0))
+                quad = [d * .066 - x * .020, d * .066 + x * .020, d * (big - .026) + x * .030, d * (big - .026) - x * .030]
+                V = [v + (0, 0, z + .008) for v in quad] + [v + (0, 0, z - .008) for v in quad]
+                emit(V, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], 'reel', F, crease=20, hint=tuple(d * .12 + (0, 0, z)), **turn)
+    ball((0, 0, .046), .026, 'reel', F, seg=12, squash=(1, 1, .6), **turn)
+    for q in range(5):
+        a = tau * q / 5
+        ball((.046 * sin(a), .046 * cos(a), .046), .0085, 'celluloid', F, seg=8, **turn)
+    # The end of the film, let out over the shoulder of the reel and down on to the cape.
+    tube([hub + (0, 0, .055), (0, 1.12, -.36)], .026, 'reel', seg=8)
+    # The bow tie: large, white, puffed.
+    for s in (-1, 1):
+        g, V = 9 if near() else 5, []
+        for i in range(g):
+            u = i / (g - 1)
+            hgt, dep = float(np.interp(u, (0, .25, .8, 1), (.026, .050, .092, .086))), float(np.interp(u, (0, .3, .75, 1), (.016, .038, .034, .010)))
+            for j in range(12):
+                a = tau * j / 12
+                V.append((s * (.022 + .150 * u), 1.190 + hgt * sg_(sin(a), .55), .352 - .030 * u + dep * sg_(cos(a), .8)))
+        V += [(s * .022, 1.190, .352), (s * .172, 1.190, .322)]
+        f = grid(g, 12, True) + [(12 * g, j, (j + 1) % 12) for j in range(12)] + [(12 * g + 1, 12 * (g - 1) + j, 12 * (g - 1) + (j + 1) % 12) for j in range(12)]
+        emit(V, f, 'white', crease=50, extra=1., hint=(s * .10, 1.190, .338))
+    ball((0, 1.190, .362), .036, 'white', seg=12, squash=(.85, 1.05, .8), extra=1.)
+    # The one thing that has a colour.
+    P = frame((-.196, 1.062, .322), (-.42, .22, 1))
+    for i in range(5):
+        a = tau * i / 5 + .5
+        petal(P @ frame((.040 * sin(a), .040 * cos(a), -.004), (sin(a) * .2, cos(a) * .2, 1), (sin(a), cos(a), 0)), .078, .036, .10, 'greyleaf', blunt=0)
+    ring_of(P, 6, .080, .044, .18, 'rose', .86)
+    ring_of(P @ shift(0, 0, .010), 5, .062, .040, .16, 'rose', .60, .4)
+    ring_of(P @ shift(0, 0, .016), 4, .048, .034, .10, 'rose', .34, .9)
+    ball((0, 0, .034), .022, 'rose', P, seg=10, extra=0.)
+    for s, side in ((-1, 'Left'), (1, 'Right')):
+        A = arm(s, 'Arm ' + side, 'coal', 'white', 'white', .004, bracelet='white')
+        for y in (-.285, -.245):
+            ball((s * .098, y, .0), .0135, 'reel', A, seg=8)
+        leg(s, 'Leg ' + side, 'celluloid', 'coal', 'reel', trim='reel')
+
+
+def sg_(v, power):
+    return float(np.sign(v) * abs(v) ** power)
+
+
 # ==== what each waits on
 def form(kind):
     b.state['socket'] = 'Stand'
     U = shift(0, .10, 0)
-    base, body, rim = (('walnut', 'walnut', 'brass'), ('bark', 'bark', 'gold'), ('frost', 'frost', 'silver'))[kind - 1]
+    base, body, rim = (('walnut', 'walnut', 'brass'), ('bark', 'bark', 'gold'), ('frost', 'frost', 'silver'), ('celluloid', 'satin', 'reel'))[kind - 1]
     if kind == 1:
         lathe([(.43, 0), (.445, .012), (.445, .055), (.425, .070), (.405, .076), (.395, .096), (.0001, .100)], base, seg=48, extra=1.)
         lathe([(.446, .024), (.454, .032), (.446, .040)], rim, seg=48)
@@ -918,16 +1069,21 @@ def form(kind):
         for i in range(5):
             a = 2.4 * i + .5
             daisy(frame((.41 * sin(a), .115, .41 * cos(a)), (sin(a) * .6, 1, cos(a) * .6)), .045)
+    elif kind == 4:
+        # A film can.
+        lathe([(.44, 0), (.452, .010), (.452, .060), (.440, .070), (.446, .074), (.446, .092), (.434, .100), (.0001, .100)], base, seg=56, crease=30, extra=1.)
+        for y in (.010, .062, .092):
+            lathe([(.450, y - .006), (.458, y), (.450, y + .006)], rim, seg=56)
     else:
         for i in range(15):
             a = tau * i / 15
             crystal((.37 * sin(a), .02, .37 * cos(a)), (sin(a) * .8, .9 + .3 * noise(i), cos(a) * .8), .05, .13 + .05 * abs(noise(i * 1.7)), 'frost', turn=i)
         lathe([(.42, 0), (.40, .07), (.385, .098), (.0001, .100)], base, seg=14, crease=10, extra=1.)
     lathe([(.18, .56), (.262, .60), (.276, .74), (.272, .90), (.268, 1.06), (.262, 1.19), (.20, 1.225), (.09, 1.235), (.075, 1.27), (.10, 1.30), (.215, 1.335), (.240, 1.38), (.236, 1.48), (.215, 1.575), (.185, 1.63), (.15, 1.668), (.09, 1.700), (.0001, 1.712)],
-          body, U, seg=36 if kind < 3 else 12, crease=60 if kind < 3 else 8, extra=1.)
+          body, U, seg=36 if kind != 3 else 12, crease=60 if kind != 3 else 8, extra=1.)
     lathe([(.030, .02), (.030, .57)], rim, U, seg=12)
     for s in (-1, 1):
-        lathe([(.030, .03), (.042, .12), (.060, .30), (.085, .45), (.095, .55), (.08, .60)], body, shift(s * .1292, .10, 0), seg=16 if kind < 3 else 8, crease=60 if kind < 3 else 8, extra=1.)
+        lathe([(.030, .03), (.042, .12), (.060, .30), (.085, .45), (.095, .55), (.08, .60)], body, shift(s * .1292, .10, 0), seg=16 if kind != 3 else 8, crease=60 if kind != 3 else 8, extra=1.)
     lathe([(.0165, .09), (.0125, .11), (.0125, .52), (.018, .535)], rim, frame((0, 0, .560), (0, 0, 1)), seg=12)
     P = frame((0, .56, .565), (0, .62, 1))
     n = [(.150 * b.sg_(cos(a)), .062 * b.sg_(sin(a))) for a in np.linspace(0, tau, 41)[:-1]]
@@ -939,7 +1095,7 @@ if __name__ == '__main__':
     rig = json.loads(Path(ARGV[0]).read_text())
     words = json.loads(Path(ARGV[1]).read_text())
     for kind in [int(k) for k in (ARGV[3] if len(ARGV) > 3 else '1,2,3').split(',')]:
-        make = (globe, summer, lights)[kind - 1]
+        make = (globe, summer, lights, film_star)[kind - 1]
         b.parts.clear()
         b.Q = 1.
         make()
