@@ -2,6 +2,20 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.79
+
+- Ведущий может дать игроку титул: пульт ведущего → «Люди», выбрать человека, вписать до 24 знаков, выбрать один из шести цветов, «Дать титул». Последние титулы можно вписать снова одним нажатием, «Снять» убирает. Себе тоже можно.
+- Титул видят все: под именем над головой, в списке игроков, на пультах, на табло очков, в «Моих очках», на карточках караоке, на снимке фотобудки и на странице сервера. Длинное имя остаётся на месте, первым сокращается титул.
+- Титул остаётся за человеком при перезаходе, перезапуске и от вечера к вечеру, пока ведущий его не снимет; сброс вечера его не трогает. Он привязан к имени, как монеты: у двух тёзок, пока оба в зале, титулы разные, а вернувшийся первым получает тот, что ждал дольше.
+- Появляется на обновлённом сервере. Старый мод титулов не показывает, а на старом сервере поля для них нет.
+
+### English
+
+- The host can give a player a title: Host's desk → People, pick somebody, type up to 24 characters, choose one of six colours, "Give title". The last ones given can be picked again; "Remove" takes it away. The host may have one too.
+- Everybody sees it: under the name above the head, in the players' list, at the desks, on the score board, in My points, on the karaoke cards, in the photo booth's picture and on the server's web page. A long name keeps its place and the title is shortened first.
+- A title stays with its owner over a rejoin, a restart and from one evening to the next until a host removes it; resetting the evening does not touch it. It goes by the name, as coins do: of two people with one name each has their own while both are in, and the first to come back takes the one kept longest.
+- Appears on an updated server. An older mod shows no titles, and on an older server the field is not there.
+
 ## 2.34.78
 
 - Видео на экране сцены: срывов намного меньше. Загрузка, которой сайт отказал, которая оборвалась или встала, за секунды продолжается другим путём с того же места; следующие видео очереди готовятся целиком заранее; страница VK, где показано видео YouTube, играет его.
