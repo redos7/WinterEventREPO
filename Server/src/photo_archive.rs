@@ -965,6 +965,11 @@ mod tests {
         room.join(2, "elsewhere".into()).unwrap();
         room.join(4, "  Снег <b>\u{202e}".into()).unwrap();
         room.join(5, "hidden".into()).unwrap();
+        // A title from the host before the shutter; what it becomes later is another evening's.
+        room.join(6, "host".into()).unwrap();
+        room.set_role(6, super::super::StageRole::Host).unwrap();
+        room.title_set(6, 4, "Друг фонарщика", 2, 1).unwrap();
+        room.leave(6).unwrap();
         room.players.get_mut(&5).unwrap().role.hidden = true;
         assert!(room.snapshot().get("photo_archive").is_none());
         room.photos.writer = Some(Writer::start(dir.clone()).unwrap());
@@ -1047,7 +1052,7 @@ mod tests {
         let caption: Value = serde_json::from_slice(&fs::read(&sidecar).unwrap()).unwrap();
         assert_eq!(
             caption,
-            json!({"names":["Снег ‹b›","guest"],"heads":[[409,278],[819,235]],"taken_at":at})
+            json!({"names":["Снег ‹b› ✦ Друг фонарщика","guest"],"heads":[[409,278],[819,235]],"taken_at":at})
         );
         room.leave(1).unwrap();
         assert_eq!(room.snapshot()["photo_archive"], json!({}));
