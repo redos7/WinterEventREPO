@@ -312,8 +312,10 @@ namespace StarlightCabaret {
    if(Input.GetKeyDown(KeyCode.U)&&SemiFunc.NoTextInputsActive()){Retry();return;}
    if(Time.unscaledTime-hintAt<12)return;hintAt=Time.unscaledTime;
    string why=net.Dead?L.T("нет связи с сервером видео"):stream!=null&&stream.Percent(3)>=100?L.T("картинка не открывается"):L.T("связь слишком медленная");
-   Hinted=L.T("Видео у вас не грузится: ")+why+L.T(" · U — попробовать ещё раз")+(net.Dead?L.T(" · в России может помочь WARP"):"");
-   try{SemiFunc.UIFocusText(Hinted,Color.white,new Color(1f,.85f,.3f),5f);}catch(Exception){}}
+   string title=L.T("Видео у вас не грузится: "),rest=why+L.T(" · U — попробовать ещё раз")+(net.Dead?L.T(" · в России может помочь WARP"):"");
+   // (It comes back every twelve seconds: only the first one rings.)
+   var sound=Hinted.Length==0?NoticeSound.Trouble:NoticeSound.None;Hinted=title+rest;
+   NoticeCards.Show(NoticeIcon.Trouble,title.TrimEnd(':',' '),rest,sound,"video",5f);}
   /// Everything from the start for this client: the ways are asked afresh, the players opened again.
   internal void Retry(){Retries++;hintAt=Time.unscaledTime;net.Forget();streamKey=null;Debug.Log("[Starlight Cabaret] Screen: tried again by the player; "+net.Report());}
   internal static string NetReport()=>net.Report();
