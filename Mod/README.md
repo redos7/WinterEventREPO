@@ -2,6 +2,24 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.78
+
+- Видео на экране сцены: срывов намного меньше. Загрузка, которой сайт отказал, которая оборвалась или встала, за секунды продолжается другим путём с того же места; следующие видео очереди готовятся целиком заранее; страница VK, где показано видео YouTube, играет его.
+- Плохая связь: видео приходит небольшими частями с нескольких адресов, остаётся лучший. Зависшее соединение стоит секунд, а не песни; на медленной связи сначала идёт звук, потом картинка попроще; после провала видео само догоняет зал.
+- Перед началом зал до восьми секунд ждёт тех, у кого видео ещё грузится, и экран говорит кого. У ведущих в «Сцене» — «Запустить сейчас» и «Ждать всех: да / нет». Песня караоке ждёт своего певца.
+- Ведущие видят, что сервер делает с каждым видео, почему оно не вышло и когда следующая попытка, у кого нет картинки и почему; через десять секунд приходит уведомление. У неудачного видео есть «Ещё раз».
+- Игрок видит, что загружается у него, а U пробует ещё раз, если видео не идёт.
+- Обновите мод: со старым видео работает как раньше, но без новых путей и без сообщений ведущим.
+
+### English
+
+- Video on the stage screen: far fewer videos fail. A download that is refused, breaks off or stands still goes on by another way within seconds, from where it stopped; the next videos of the queue are made ready whole ahead of their turn; a VK page that only shows a YouTube video plays it.
+- A bad line: the video comes in small pieces from several addresses, and the best one is kept. A connection that freezes costs seconds, not the song; a slow line gets the sound first and a simpler picture; after a gap the video catches up by itself.
+- Before a video starts the room waits up to eight seconds for players who are still loading, and the screen says for whom. Hosts have "Start now" and "Wait for all: yes / no" under "Stage". A karaoke song waits for its singer.
+- Hosts see what the server is doing with every video, why one fails and when it is tried again, who has no picture and why, and get a notice after ten seconds. "Try again" stands beside a failed video.
+- Players see what their own client is loading, and U tries again when the video does not come.
+- Update the mod: the old one plays as before, but without the new routes and without telling the hosts.
+
 ## 2.34.77
 
 - Небольшие улучшения поместья.

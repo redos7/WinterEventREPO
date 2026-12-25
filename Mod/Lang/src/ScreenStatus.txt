@@ -1,0 +1,108 @@
+= готовит
+> preparing
+= идёт · 
+> playing · 
+= Ждём: 
+> Waiting for: 
+= Запустить сейчас
+> Start now
+= Ждать всех: да
+> Wait for all: yes
+= Ждать всех: нет
+> Wait for all: no
+= сайт отказал в загрузке
+> the site refused the download
+= YouTube временно не отвечает серверу
+> YouTube is turning the server away for now
+= загрузка остановилась
+> the download stopped
+= слишком длинное видео
+> the video is too long
+= Это видео уже загружается
+> This video is already loading
+=  · запасной путь
+>  · spare route
+= попытка 
+> try 
+= ищем видео
+> looking the video up
+= скачиваем
+> downloading
+= готовим к показу
+> converting
+= не вышло
+> it did not work
+=  · снова через 
+>  · again in 
+= ждёт своей очереди
+> waits for its turn
+= найдите другую загрузку этого видео
+> look for another upload of this video
+= выберите другое видео
+> pick another video
+= попробуйте ещё раз или другую загрузку
+> try again, or another upload
+= медленная связь
+> slow line
+= нет связи с сервером видео
+> can't reach the video server
+= игра занята
+> the game is busy
+= картинка не открывается
+> the picture won't open
+= загружает
+> loading
+= и ещё 
+> and 
+= старый мод, не сообщают: 
+> old mod, no word from: 
+= Запасной путь к YouTube на сегодня исчерпан — видео идут обычным
+> The spare route to YouTube is used up for today — videos take the usual one
+= Видео не загрузить: 
+> The video can't be loaded: 
+= Песня ждёт певца: 
+> The song waits for its singer: 
+=  · «Запустить сейчас» — в «Сцене»
+>  · “Start now” is under “Stage”
+= : видео не грузится — 
+> : the video won't load — 
+= Видео не грузится: 
+> The video won't load for: 
+= Это видео показать не получается
+> This video can't be shown
+= Видео готово
+> The video is ready
+= Загружаем видео · 
+> Loading the video · 
+= Сейчас начнём
+> Starting in a moment
+= Ждём певца: 
+> Waiting for the singer: 
+= Сервер готовит видео
+> The server is preparing the video
+= Нет связи с сервером видео — пробуем другие пути
+> Can't reach the video server — trying other routes
+= Медленная связь — сначала звук, потом картинка попроще
+> Slow line — sound first, then a simpler picture
+= связь слишком медленная
+> the line is too slow
+= Видео у вас не грузится: 
+> The video won't load for you: 
+=  · U — попробовать ещё раз
+>  · U — try again
+=  · в России может помочь WARP
+>  · in Russia, WARP may help
+= пауза · 
+> paused · 
+=  · ждём певца
+>  · waiting for the singer
+=  · ждём ещё 
+>  · waiting another 
+= сервер: 
+> server: 
+= начать песню без певца: у него видео ещё не загрузилось (
+> start the song without its singer, whose video has not loaded yet (
+= готово у 
+> ready for 
+= Ещё раз
+> Try again
