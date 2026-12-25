@@ -143,7 +143,7 @@ namespace StarlightCabaret
         static void Notice(string text,NoticeSound sound,string key,float seconds=5.5f)
         {
             LastNotice=text;NoticeAt=Time.unscaledTime;
-            NoticeCards.Show(key=="hush"?NoticeIcon.Hush:sound==NoticeSound.Trouble?NoticeIcon.Barred:NoticeIcon.Host,text,null,sound,key,seconds);
+            NoticeCards.Show(key=="hush"?NoticeIcon.Hush:sound==NoticeSound.Trouble?NoticeIcon.Barred:NoticeIcon.Stage,text,null,sound,key,seconds);
         }
         /// Top right, clear of the purse, the item slots and the prompt line: a dark plate, a speaker, one line.
         void BuildBadge()

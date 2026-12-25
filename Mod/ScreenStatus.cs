@@ -104,7 +104,7 @@ namespace StarlightCabaret
             if(play==null)return;
             string error=Error(now);
             if(error!=null&&!toldError){toldError=true;string advice=Advice(error);Say(L.T("Видео не загрузить: "),ScreenConsole.Why(error)+(advice.Length>0?" — "+advice:""),6);return;}
-            if(Gate&&Singer!=0&&GateLeft==0&&!toldSinger){toldSinger=true;Say(L.T("Песня ждёт певца: "),Name(Singer)+L.T(" · «Запустить сейчас» — в «Сцене»"),6,NoticeIcon.Wait);return;}
+            if(Gate&&Singer!=0&&GateLeft==0&&!toldSinger){toldSinger=true;Say(L.T("Песня ждёт певца: "),Name(Singer)+L.T(" · «Запустить сейчас» — в «Сцене»"),6,NoticeIcon.Song);return;}
             var stuck=Late.Where(b=>b.Secs>=10&&told.Add(b.Actor)).ToArray();
             if(stuck.Length==1)Say(Name(stuck[0].Actor),L.T(": видео не грузится — ").TrimStart(':',' ')+Reason(stuck[0]),5);
             else if(stuck.Length>1)Say(L.T("Видео не грузится: "),Names(stuck.Select(b=>b.Actor)),5);
@@ -113,7 +113,7 @@ namespace StarlightCabaret
         static void Say(string title,string detail,float seconds,NoticeIcon icon=NoticeIcon.Trouble)
         {
             title=title.TrimEnd(':',' ');sent=detail==null?title:title+": "+detail;Debug.Log("[Starlight Cabaret] Screen notice: "+sent);
-            NoticeCards.Show(icon,title,detail,icon==NoticeIcon.Wait?NoticeSound.News:NoticeSound.Trouble,seconds:seconds);
+            NoticeCards.Show(icon,title,detail,icon==NoticeIcon.Song?NoticeSound.News:NoticeSound.Trouble,seconds:seconds);
         }
         /// The last notice (the probe reads it).
         internal static string LastSaid=>sent??"";

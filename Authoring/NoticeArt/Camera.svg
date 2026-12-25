@@ -1,34 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="232" height="232" viewBox="0 -12 116 116">
-<path fill="#fff" d="M38 4L44-9H72L78 4Z"/><path fill="#08090b" d="M49-4H67V3H49Z"/><path fill="#fff" d="M14-1H30V6H14Z"/>
-<path fill="#fff" d="M8 4H108V60H8Z"/><path fill="#c6c6c6" d="M8 4H14V60H8ZM8 54H108V60H8Z"/><path fill="#08090b" d="M8 19H108V45H8Z"/><path fill="#08090b" d="M90 8H102V15H90Z"/>
-<circle cx="58" cy="32" r="27" fill="#08090b"/><circle cx="58" cy="32" r="23.500" fill="#fff"/><path fill="#c6c6c6" d="M42 14.800A23.500 23.500 0 0 0 48 53.300L51 47A16.500 16.500 0 0 1 46 20.500Z"/><circle cx="58" cy="32" r="16.500" fill="#08090b"/><path fill="#fff" d="M46 31a12 12 0 0 1 11-11l1 6a7 7 0 0 0-6 6Z"/>
-  <!-- The leaf springs link each axlebox to two hangers on the wagon frame. -->
-  <defs>
-    <g id="wagon-spring">
-      <path fill="#535353" d="M-12 75H-8V80H-12ZM8 75H12V80H8Z"/>
-      <path fill="#aaa" d="M-12 78H-8Q0 85 8 78H12V80Q0 90 -12 80Z"/>
-      <path fill="#626262" d="M-4 82H4V89L2 91H-2L-4 89Z"/>
-      <circle cy="88" r="2" fill="#bebebe"/>
-    </g>
-  </defs>
-  <path fill="#777" d="M0 72H12V71H104V72H111V71H115V76H103V77H11V76H0Z"/>
-  <g xmlns:xlink="http://www.w3.org/1999/xlink">
-    <use xlink:href="#wagon-spring" transform="translate(23)"/>
-    <use xlink:href="#wagon-spring" transform="translate(90)"/>
-  </g>
-  <path fill="#dfdfdf" d="M4 54h105v4h-2v15H8V58H4Z"/>
-  <path fill="#fff" d="M4 54h105v3H94q-4 3-8 0H69q-4 4-7 0H42q-4 3-7 0H18q-3 4-7 0H4Z"/>
-  <path fill="#505050" d="M8 70h99v3H8Z"/>
-  <!-- The evergreen chain runs across the wagon side above the chassis. -->
-  <path fill="none" stroke="#272727" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"
-        d="M11 59Q22 72 34 59Q45 72 57 59Q68 72 80 59Q91 72 103 59"/>
-  <g fill="#707070" stroke="#222" stroke-width="1">
-    <circle cx="11" cy="59" r="2.5"/><circle cx="34" cy="59" r="2.5"/>
-    <circle cx="57" cy="59" r="2.5"/><circle cx="80" cy="59" r="2.5"/><circle cx="103" cy="59" r="2.5"/>
-  </g>
-  <g fill="#fff">
-    <circle cx="22.5" cy="65.5" r="2"/><circle cx="45.5" cy="65.5" r="2"/>
-    <circle cx="68.5" cy="65.5" r="2"/><circle cx="91.5" cy="65.5" r="2"/>
-  </g>
-
+<svg xmlns="http://www.w3.org/2000/svg" width="236" height="280" viewBox="0 0 236 280">
+<path fill="none" stroke="#08090b" stroke-width="24" d="M104 140L38 270M116 140L182 270"/><path fill="none" stroke="#fff" stroke-width="14" d="M104 140L38 274M110 140V274M116 140L182 274"/><path fill="#08090b" d="M26 274H50V280H26ZM170 274H194V280H170Z"/>
+<path fill="#fff" d="M80 134H140V152H80Z"/><path fill="#08090b" d="M80 152H140V158H80Z"/><path fill="#fff" d="M196 42H206V92H176V82H196ZM170 24H232V40H170Z"/><path fill="#08090b" d="M178 28H224V33H178Z"/><path fill="#fff" d="M84 26H136V46H84ZM36 44H184V134H36Z"/><path fill="#c6c6c6" d="M172 44H184V134H172ZM36 124H184V134H36Z"/><path fill="#08090b" d="M46 54H64V68H46Z"/>
+<circle cx="110" cy="88" r="42" fill="#08090b"/><circle cx="110" cy="88" r="35" fill="#fff"/><circle cx="110" cy="88" r="24" fill="#08090b"/><path fill="#fff" d="M94 86a17 17 0 0 1 15-15l1 9a9 9 0 0 0-8 8Z"/>
 </svg>

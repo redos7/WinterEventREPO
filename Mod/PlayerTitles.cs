@@ -76,7 +76,7 @@ namespace StarlightCabaret
                 string text=Clean((string)n["title"]);
                 LastNotice=text.Length>0?L.T("Ведущий дал вам титул: ")+text:L.T("Ведущий снял ваш титул");LastNoticeAt=Time.unscaledTime;
                 Debug.Log("[Native Cabaret] TITLE notice (note "+id+"): "+LastNotice);
-                NoticeCards.Show(NoticeIcon.Host,text.Length>0?L.T("Ведущий дал вам титул: ").TrimEnd(':',' '):LastNotice,text,key:"title");
+                NoticeCards.Show(text.Length>0?NoticeIcon.Title:NoticeIcon.Untitled,text.Length>0?L.T("Ведущий дал вам титул: ").TrimEnd(':',' '):LastNotice,text,key:"title");
             }
             if(told.Count>256)told.Clear();
         }

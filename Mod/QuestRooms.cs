@@ -840,9 +840,9 @@ namespace StarlightCabaret
                     var last=found[found.Count-1];bool mine=(int)last["actor"]==CabaretNetwork.Actor;
                     NightSky.Surge(.6f);
                     if(mine)Banner(L.T("НАЙДЕНО! +")+((int?)built?["hunt"]?["points"]??10),new Color(.4f,1f,.5f),3);
-                    else NoticeCards.Show(NoticeIcon.Star,((string)last["name"]??L.T("Игрок"))+L.T(" — находка ")+found.Count+L.T(" из ")+count,key:"hunt");
+                    else NoticeCards.Show(NoticeIcon.Find,((string)last["name"]??L.T("Игрок"))+L.T(" — находка ")+found.Count+L.T(" из ")+count,key:"hunt");
                 }
-                else if(!running&&huntRunning&&round==huntRound&&(found?.Count??0)<count)NoticeCards.Show(NoticeIcon.Star,L.T("Поиск окончен: найдено ")+(found?.Count??0)+L.T(" из ")+count,key:"hunt");
+                else if(!running&&huntRunning&&round==huntRound&&(found?.Count??0)<count)NoticeCards.Show(NoticeIcon.Find,L.T("Поиск окончен: найдено ")+(found?.Count??0)+L.T(" из ")+count,key:"hunt");
                 huntRound=round;huntFound=found?.Count??0;huntRunning=running;
             }
             if(!running||!playing)return;
@@ -1008,10 +1008,10 @@ namespace StarlightCabaret
                 {
                     bool match=CurlingMatch(last,room,list,Math.Max(0,results-offset));
                     Banner(outcome=="solved"?L.T("РЕШЕНО"):outcome=="timeout"?(match?L.T("МАТЧ ЗАВЕРШЁН"):L.T("ВРЕМЯ ВЫШЛО")):L.T("КОМНАТА ЗАКРЫТА"),outcome=="solved"?new Color(.4f,1f,.5f):new Color(1f,.5f,.35f),4);
-                    if(beat&&outcome=="solved")NoticeCards.Show(NoticeIcon.Star,title,Plain(ResultLine(quest,(int)last["team"],null,fin)),NoticeSound.None);
+                    if(beat&&outcome=="solved")NoticeCards.Show(NoticeIcon.Solved,title,Plain(ResultLine(quest,(int)last["team"],null,fin)),NoticeSound.None);
                 }
-                else if(outcome=="solved"&&beat)NoticeCards.Show(NoticeIcon.Star,title,Plain(ResultLine(quest,(int)last["team"],null,fin))+L.T(" — решено ")+now+L.T(" из ")+goal);
-                else if(outcome=="solved")NoticeCards.Show(NoticeIcon.Star,TeamName(quest,(int)last["team"])+L.T(" прошла «")+title+L.T("» — на часах ")+now+L.T(" из ")+goal);
+                else if(outcome=="solved"&&beat)NoticeCards.Show(NoticeIcon.Solved,title,Plain(ResultLine(quest,(int)last["team"],null,fin))+L.T(" — решено ")+now+L.T(" из ")+goal);
+                else if(outcome=="solved")NoticeCards.Show(NoticeIcon.Solved,TeamName(quest,(int)last["team"])+L.T(" прошла «")+title+L.T("» — на часах ")+now+L.T(" из ")+goal);
             }
             minutes=now;results=offset+count;struck=strike;
             if(Time.unscaledTime<bannerUntil)SemiFunc.UIBigMessage(banner,"{!}",28f,bannerColor,Color.white);
