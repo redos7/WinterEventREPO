@@ -128,6 +128,8 @@ namespace StarlightCabaret
             if (Time.unscaledTime - refreshed > .25f) Refresh();
         }
 
+        // (Only by an older world: a bag has room for any number of them.)
+        static bool SparklerRefused => FestiveShop.BagFull && !FestiveShop.FreeSparklers;
         void Refresh()
         {
             refreshed = Time.unscaledTime;
@@ -155,8 +157,8 @@ namespace StarlightCabaret
                 if (toBag)
                 {
                     // Out of physical ones: a hand sparkler, into the bag (2.34.28).
-                    notes[kind].text = FestiveShop.BagFull ? L.T("сумка полна (6 / 6)") : tokens >= price ? price + L.T(" мон.  • в сумку") : L.T("нужно ") + price + L.T(" мон.");
-                    notes[kind].color = FestiveShop.BagFull || tokens < price ? new Color(.72f, .76f, .8f, 1) : new Color(1f, .86f, .4f, 1);
+                    notes[kind].text = SparklerRefused ? L.T("сумка полна (6 / 6)") : tokens >= price ? price + L.T(" мон.  • в сумку") : L.T("нужно ") + price + L.T(" мон.");
+                    notes[kind].color = SparklerRefused || tokens < price ? new Color(.72f, .76f, .8f, 1) : new Color(1f, .86f, .4f, 1);
                     continue;
                 }
                 notes[kind].text = kind>=Drinks&&full ? L.T("сумка полна (6 / 6)") : away ? L.T("сейчас у другого гостя") : tokens >= price ? price + L.T(" мон. ") + (kind < Drinks ? "" : physical ? L.T(" • на прилавок") : L.T(" • с собой: ") + FestiveShop.Count(kind-Drinks)) : L.T("нужно ") + price + L.T(" мон.");
@@ -183,7 +185,7 @@ namespace StarlightCabaret
                     Refresh();
                     return;
                 }
-                if (item == 1 && FestiveShop.SparklerToBag && FestiveShop.BagFull) { Refresh(); return; }
+                if (item == 1 && FestiveShop.SparklerToBag && SparklerRefused) { Refresh(); return; }
                 if (FestiveShop.PhysicalStock) { FestiveShop.Order(item); Leave(); return; }
                 if (!FestiveShop.BagFull) NativeCabaretClient.FestiveAction("festive_buy", item);
                 Refresh();

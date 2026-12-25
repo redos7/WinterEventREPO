@@ -1,0 +1,9 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "StandaloneWindows64/D3D11",
+  "bundle": "a3f6a4c399e7d16f1fb3e2611e0fd1ff0e61b52c4679866649dd79a30b04cc9a",
+  "sources": {
+    "Assets/Editor/PartyPaperBundle.cs": "c46302186d296bd2ec3286dc6209c47dc1e4ba7af6d6ea4bf0aed97aa0dd9317",
+    "Assets/PartyPaper.shader": "6eded3040393be6e3c571550f60d62b300eb1a3f71ac6a476bf93ac8a434af77"
+  }
+}

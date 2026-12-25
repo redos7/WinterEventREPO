@@ -105,7 +105,7 @@ impl Room {
             if company > GLADE_COMPANY
                 || p.tumble.is_some()
                 || (p.seat.is_none() && v.x.hypot(v.z) > 3.3)
-                || self.festive.sparkler_burning(*actor, self.tick)
+                || self.festive.sparklers_burning(*actor, self.tick) > 0
                 || p.grab.as_ref().is_some_and(|g| self.snow_extent(g.prop).is_some())
             {
                 return false;

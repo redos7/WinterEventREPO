@@ -4,6 +4,8 @@
 // as does the base game's cocktail glass. An empty cup left alone
 // goes back to its table full, and so in time does a full one left lying about.
 
+include!("mouthful.rs");
+
 /// The client's models, in the order the tables are laid: `Map::drinks[i]` is of kind `i % 6`.
 pub const CUP_KINDS: [&str; 6] = ["drink_cocoa", "drink_latte", "drink_tea", "drink_mulled", "drink_sparkling", "drink_berry"];
 /// Half the height and the radius of each vessel as a cylinder.
@@ -130,6 +132,9 @@ struct Drink {
     spill: [f32; 6],
     thrown: bool,
     hit: Vec<i32>,
+    /// Of the last spill: what somebody drank (mouthful.rs).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gulp: Option<Gulp>,
     /// Who bought it last (the stall's cups only).
     bought: i32,
     #[serde(skip)]
@@ -227,7 +232,7 @@ impl Room {
         }
         // The host's gift cups follow the stall's (festive_gifts.rs): drink `cups() + j` is of kind `j % 6`. Then the third chairs'.
         (0..map.cups()).map(|i| map.first_cup + i).chain(map.gift_pool.cups.iter().copied()).chain(map.third_cups.iter().copied())
-            .map(|prop| Drink { prop, owner: 0, sips: CUP_SIPS, spilled_empty: false, sip_tick: 0, serial: 0, spilt: 0, spill_at: None, spill: [0.; 6], thrown: false, hit: vec![], bought: 0, idle: 0, flight: None })
+            .map(|prop| Drink { prop, owner: 0, sips: CUP_SIPS, spilled_empty: false, sip_tick: 0, serial: 0, spilt: 0, spill_at: None, spill: [0.; 6], thrown: false, hit: vec![], gulp: None, bought: 0, idle: 0, flight: None })
             .collect()
     }
     fn drink_held(&self, actor: i32, drink: usize) -> Result<usize> {
@@ -292,6 +297,7 @@ impl Room {
         d.flight = None;
         d.idle = 0;
         d.spilled_empty = false;
+        d.gulp = None;
         d.bought = actor;
         d.serial += 1;
         self.revision += 1;
@@ -320,7 +326,9 @@ impl Room {
             .map(|(other, _)| *other)
             .collect();
         hit.sort_unstable();
+        let gulp = self.drink_mouthful(Some(prop), actor, from, way * SPLASH_PACE, self.drinks[drink].sips, 0.07);
         let d = &mut self.drinks[drink];
+        d.gulp = gulp;
         d.sips = 0;
         d.spilled_empty = true;
         d.spilt += 1;
@@ -349,6 +357,7 @@ impl Room {
             let up = *body.rotation() * Vector::Y;
             let at = body.translation();
             let pace = body.linvel();
+            let mut poured = None;
             let d = &mut self.drinks[i];
             if d.owner != owner {
                 d.owner = owner;
@@ -383,6 +392,7 @@ impl Room {
                 // The drink's own velocity as it leaves the lip: the cup's (a thrown cup's drink flies on with it, and
                 // comes down about where it does) and the pour's over the lip. Clients before 2.25 take its direction.
                 let way = pace + (Vector::NEG_Y + radial * 0.3).normalize() * SPILL_POUR_SPEED;
+                poured = Some((if owner != 0 { owner } else { thrower.unwrap_or(0) }, mouth, way, d.sips));
                 d.sips = 0;
                 d.spilled_empty = true;
                 d.spilt += 1;
@@ -405,6 +415,9 @@ impl Room {
             }
             // (When it goes back, and how: tidy.rs.)
             d.idle = if owner != 0 { 0 } else { d.idle + 1 };
+            if let Some((holder, from, way, sips)) = poured {
+                self.drinks[i].gulp = self.drink_mouthful(Some(index), holder, from, way, sips, 0.12);
+            }
         }
         if changed {
             self.revision += 1;
@@ -425,6 +438,7 @@ impl Room {
         d.flight = None;
         d.idle = 0;
         d.spilled_empty = false;
+        d.gulp = None;
         self.revision += 1;
     }
 }
@@ -1183,3 +1197,7 @@ mod drinks_regression {
         assert_eq!(r.players[&1].grab.as_ref().map(|g| g.prop), Some(r.drinks[d].prop), "sitting down, the cup stays in hand");
     }
 }
+
+#[cfg(test)]
+#[path = "mouthful_tests.rs"]
+mod mouthful_tests;

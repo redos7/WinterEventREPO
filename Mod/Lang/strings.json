@@ -3188,10 +3188,6 @@
    "ru": "  •  в руке",
    "en": "  •  in hand"
   },
-  "festiveinventory.117bcc3a": {
-   "ru": "Ваш бенгальский огонь ещё горит",
-   "en": "Your sparkler is still burning"
-  },
   "festiveinventory.1f1dc74c": {
    "ru": "  •  поднесите к огню",
    "en": "  •  hold it to the fire"
@@ -3199,6 +3195,10 @@
   "festiveinventory.27458cbe": {
    "ru": "Съесть поджаренный маршмеллоу",
    "en": "Eat the toasted marshmallow"
+  },
+  "festiveinventory.34366fa3": {
+   "ru": "Поставить горящий огонь",
+   "en": "Set the burning sparkler down"
   },
   "festiveinventory.4710b3f1": {
    "ru": "   Поджарить маршмеллоу   •   9  Убрать",
@@ -3232,10 +3232,6 @@
    "ru": "Shift+9  Взять поджаренный\n",
    "en": "Shift+9  Take the toasted one\n"
   },
-  "festiveinventory.caa301be": {
-   "ru": "   Зажечь (поднесите к огню)",
-   "en": "   Light (hold it to a flame)"
-  },
   "festiveinventory.d9ea6fa3": {
    "ru": " (готово: ",
    "en": " (done: "
@@ -3251,10 +3247,6 @@
   "festiveinventory.e715fe75": {
    "ru": "Дождитесь, пока догорит огонь",
    "en": "Wait for the fire to burn out"
-  },
-  "festiveinventory.f7ce1baa": {
-   "ru": "Ваш бенгальский огонь ещё горит: следующий — когда он погаснет",
-   "en": "Your sparkler is still burning: light the next one when it goes out"
   },
   "festiveinventory.fe5389b5": {
    "ru": "Дёрнуть хлопушку",
@@ -3319,10 +3311,6 @@
   "festivephysicalprops.673cfbd5": {
    "ru": "Поднесите фитиль к огню",
    "en": "Hold the fuse to the fire"
-  },
-  "festivephysicalprops.6dcb3ac5": {
-   "ru": "Поднесите к огню, чтобы зажечь",
-   "en": "Hold it to the fire to light it"
   },
   "festivephysicalprops.73387541": {
    "ru": "Дождитесь, пока огонь догорит",
@@ -3407,10 +3395,6 @@
   "festivephysicalprops.c21432f4": {
    "ru": "Посмотрите на свободное место перед собой",
    "en": "Look at a free spot in front of you"
-  },
-  "festivephysicalprops.cd4a3aa1": {
-   "ru": "Поднесите к огню или к горящему бенгальскому огню",
-   "en": "Hold it to a flame or to a burning sparkler"
   },
   "festivephysicalprops.ce64eb0b": {
    "ru": "Поднесите маршмеллоу к огню",

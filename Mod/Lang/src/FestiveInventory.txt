@@ -30,11 +30,7 @@
 >   Put away
 = 7  Потушить бенгальский огонь\n
 > 7  Put out the sparkler\n
-= Ваш бенгальский огонь ещё горит: следующий — когда он погаснет
-> Your sparkler is still burning: light the next one when it goes out
-= Ваш бенгальский огонь ещё горит
-> Your sparkler is still burning
 =    Зажечь от огня
 >    Light from the flame
-=    Зажечь (поднесите к огню)
->    Light (hold it to a flame)
+= Поставить горящий огонь
+> Set the burning sparkler down

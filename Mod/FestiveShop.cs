@@ -32,18 +32,18 @@ namespace StarlightCabaret
             internal AudioSource Sound,Ignition;
             internal float SoundStarted;
             internal ulong Id,Start,Until;
-            internal int Actor,Kind,Physical;
+            internal int Actor,Kind,Physical;internal Spark Spark;
             internal readonly FestiveEffects.BurnState Burn=new FestiveEffects.BurnState();
         }
         readonly List<Slot> slots=new List<Slot>();
-        // A safety ceiling only (the world's stock and bags bound the sparklers far below it).
+        // (Of the sparklers only the nearest few take a slot: FestiveSparks.cs.)
         const int SlotCeiling=160,SlotsAtStart=24;
         // Up to this many burning at once every sparkler is drawn in full; past it they share the same spark budget,
         // each keeping at least SparkFloor of its sparks so it still reads as a sparkler.
         const int SparkFull=12;const float SparkFloor=.5f;
         readonly HashSet<ulong> seen=new HashSet<ulong>(), live=new HashSet<ulong>(), sounded=new HashSet<ulong>();
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
-        AudioClip pop,ignite,spark,paper;FestiveEffects effects;FestiveItemArt art;VenueModel hall;bool active;float nextKey;
+        AudioClip pop,ignite,spark,paper;FestiveEffects effects;FestiveItemArt art;PartyPoppers poppers;internal static PartyPoppers Poppers=>shop?shop.poppers:null;VenueModel hall;bool active;float nextKey;
         static Texture2D[] icons;
         GameObject hudRoot;TextMeshProUGUI hud;
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
@@ -61,6 +61,9 @@ namespace StarlightCabaret
             yield return null;
             art=new FestiveItemArt(transform,Clip("fx_festive_marsh_toast")??Clip("shop-toast"),
                 Clip("fx_festive_marshmallow")??Clip("shop-bite"),effects);
+            poppers=new PartyPoppers(transform,owned,art,effects,Clip("party_crack"),Clip("party_string"),paper);
+            poppers.Cracked=(at,id)=>{if(StallDressing.Instance)StallDressing.Instance.FestiveEffect(StallCatReaction.Kind.Pop,at,id);};
+            yield return null;
             for(int i=0;i<SlotsAtStart;i++){slots.Add(MakeSlot(i));yield return null;}
             yield return BuildIcons();
             BuildDisplay();
@@ -91,7 +94,7 @@ namespace StarlightCabaret
             SyncBonfires(hall.Visible ? state : null,NativeCabaretClient.FestiveTick);
             Hud(state);
             if(state==null||!hall.Visible){
-                if(active){foreach(var s in slots)if(s!=null&&s.Root.activeSelf)Release(s);seen.Clear();ClearHands();effects.ClearFood();art.StopSounds();}
+                if(active){foreach(var s in slots)if(s!=null&&s.Root.activeSelf)Release(s);seen.Clear();ClearSparks();poppers?.Clear();ClearHands();effects.ClearFood();art.StopSounds();}
                 if(state==null)sounded.Clear(); // A new room can reuse event ids.
                 active=false;return;
             }
@@ -104,7 +107,8 @@ namespace StarlightCabaret
             if(events!=null)foreach(var e in events)live.Add((ulong)e["id"]);
             seen.RemoveWhere(Missing);sounded.RemoveWhere(Missing);
             foreach(var s in slots)
-                if(s.Root.activeSelf&&(tick>=s.Until||!live.Contains(s.Id)))Release(s);
+                if(s.Root.activeSelf&&s.Spark==null&&(tick>=s.Until||!live.Contains(s.Id)))Release(s);
+            bool free=FreeSparklers;if(free)SparkFrame(NativeCabaretClient.Sparks,tick,entering);
             if(events!=null)foreach(var e in events)
             {
                 ulong id=(ulong)e["id"],until=(ulong)e["until"],start=(ulong)e["start"];
@@ -113,11 +117,13 @@ namespace StarlightCabaret
                 bool fresh=tick<=start||tick-start<NativeCabaretClient.TickHz*.5f;
                 if(kind!=1&&!fresh)continue;
                 int physical=(int?)e["prop"]??-1,actor=(int)e["actor"];
+                if(kind==1&&physical<0&&free)continue; // (told in full elsewhere)
                 var at=Vec(e["at"]);
                 // Reopening the hall can resume a running loop, but never repeats its attack.
                 // A one-shot already in progress on the first room snapshot is history.
                 bool attack=fresh&&(!entering||tick<=start)&&sounded.Add(id);
                 if(kind==3){if(attack)art.CookSound(at,true);continue;}
+                if(kind!=1){Pop(kind,id,actor,physical,at,e["up"] as JArray,attack);continue;}
                 var s=slots.Find(v=>!v.Root.activeSelf);
                 if(s==null){if(slots.Count>=SlotCeiling)continue;slots.Add(s=MakeSlot(slots.Count));}
                 s.Id=id;s.Actor=actor;s.Kind=kind;s.Start=start;s.Until=until;s.Physical=physical;
@@ -133,12 +139,6 @@ namespace StarlightCabaret
                 var mouth=physical>=0?at:s.Root.transform.TransformPoint(Vector3.up*(kind==1?.316f:kind==2?.094f:.140f));
                 s.Sound.transform.position=mouth;
                 StartSound(s,attack,tick);
-                if(kind!=1)
-                {
-                    effects.Burst(kind,s.Fx,s.Accent,mouth,rot);
-                    if(attack && StallDressing.Instance)
-                        StallDressing.Instance.FestiveEffect(kind==0 ? StallCatReaction.Kind.Pop : StallCatReaction.Kind.Flakes,mouth,id);
-                }
             }
             int burning=0;
             foreach(var s in slots)if(s.Root.activeSelf&&s.Kind==1)burning++;
@@ -150,7 +150,8 @@ namespace StarlightCabaret
                 float burn=Mathf.Clamp01((tick>=s.Start?tick-s.Start:0)/(float)(s.Until-s.Start));
                 float height=Mathf.Lerp(.316f,.117f,burn);
                 Vector3 tip; GameObject wand=null;
-                if(s.Physical>=0)
+                if(s.Spark!=null){wand=s.Prop;tip=s.Spark.Tip;}
+                else if(s.Physical>=0)
                 {
                     var model=PhysicalFestiveModel(s.Physical);
                     if(model){wand=model.gameObject;tip=model.TransformPoint(0,height,0);s.Root.transform.SetPositionAndRotation(tip,model.rotation);}
@@ -182,7 +183,19 @@ namespace StarlightCabaret
                 s.Sound.volume=.20f*Mathf.SmoothStep(0,1,opening)*Mathf.SmoothStep(0,1,Mathf.Clamp01(remaining/.72f));
             }
         }
-        void StartSound(Slot s,bool attack,ulong tick)
+        /// A popper pulled or a handful of confetti thrown: PartyPoppers.cs.
+        void Pop(int kind,ulong id,int actor,int physical,Vector3 at,JArray axis,bool sound)
+        {
+            var up=axis!=null?Vec(axis):Vector3.up;var turn=up.sqrMagnitude>.001f?Quaternion.FromToRotation(Vector3.up,up.normalized):Quaternion.identity;
+            // Out of the bag it goes off in the hand, which moves on while the string is wound. A physical one says where its mouth was.
+            Func<(bool,Vector3,Quaternion)> hand=null;
+            if(physical<0){hand=()=>{bool here=TryHandPose(actor,out var g,out var r);return (here,g,r);};var (ok,grip,facing)=hand();if(ok){at=grip;turn=facing;}}
+            else if(kind==0)at-=turn*Vector3.up*.140f;
+            if(kind==2&&physical<0)at+=turn*Vector3.up*.094f;
+            poppers.Go(id,actor,at,turn,kind==2,sound,hand);
+            if(kind==2&&sound&&StallDressing.Instance)StallDressing.Instance.FestiveEffect(StallCatReaction.Kind.Flakes,at,id);
+        }
+        void StartSound(Slot s,bool attack,ulong tick,bool voice=true)
         {
             if(s.Kind!=1)
             {
@@ -190,7 +203,7 @@ namespace StarlightCabaret
                 return;
             }
             if(attack)OneShot(s.Ignition,ignite,.28f);
-            if(!spark)return;
+            if(!spark||!voice)return;
             s.SoundStarted=Time.unscaledTime;
             var loop=s.Sound;loop.clip=spark;loop.loop=true;loop.pitch=1;loop.volume=0;
             double age=tick>s.Start?(tick-s.Start)/(double)NativeCabaretClient.TickHz:0;
@@ -206,7 +219,7 @@ namespace StarlightCabaret
         void Release(Slot s)
         {
             if(s.HotWand)art.SparkHeat(s.HotWand,0,false);
-            s.HotWand=null;
+            s.HotWand=null;if(s.Spark!=null){if(s.Spark.Slot==s)s.Spark.Slot=null;s.Spark=null;}
             s.Sound.Stop();s.Sound.clip=null;s.Sound.loop=false;
             s.Ignition.Stop();s.Ignition.clip=null;
             s.Fx.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);

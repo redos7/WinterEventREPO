@@ -148,7 +148,7 @@ namespace StarlightCabaret
                     {
                         int poured=pending.Sips>0?pending.Sips:liquids[i].Remaining;
                         pending.Prepared=Prepare(i%6,where,(bool?)d["thrown"]==true,
-                            unchecked(i*397^count),poured>0?poured/3f:1f,pending.Due);
+                            unchecked(i*397^count),poured>0?poured/3f:1f,pending.Due,d["gulp"]);
                     }
                     // Present on the nearest frame. Never use half a hitch as the
                     // tolerance and never move the flight's original start time.
@@ -169,7 +169,11 @@ namespace StarlightCabaret
                     spills.Add(pending.Prepared);
                     var hit=d["hit"] as JArray;
                     double age=Time.realtimeSinceStartupAsDouble-pending.Due;
-                    if(age<1.6&&hit!=null&&hit.Any(a=>(int)a==CabaretNetwork.Actor))
+                    // What went into somebody's mouth is swallowed, and is not in their face.
+                    int drinker=(int?)d["gulp"]?["actor"]??0,into=(int?)d["gulp"]?["sips"]??0;
+                    if(into>0&&age<1.6)swallows.Add(new Swallow{Actor=drinker,Left=into,Next=pending.Due+.24});
+                    bool clean=drinker==CabaretNetwork.Actor&&into>=((int?)d["gulp"]?["of"]??9);
+                    if(age<1.6&&!clean&&hit!=null&&hit.Any(a=>(int)a==CabaretNetwork.Actor))
                     {
                         wetUntil=pending.Due+1.6;wetKind=i%6;
                         if(age<.35)try{GameDirector.instance.CameraShake.Shake(2.5f,.35f);GameDirector.instance.CameraImpact.Shake(1.5f,.1f);}catch(Exception){}
@@ -180,8 +184,41 @@ namespace StarlightCabaret
             }
             // In the face: the world goes the colour of the drink for a moment.
             if(Time.realtimeSinceStartupAsDouble<wetUntil){try{var c=Liquid[wetKind];PostProcessing.Instance.VignetteOverride(new Color(c.r*.6f,c.g*.6f,c.b*.6f),.75f,.35f,3f,2f,.1f,hall.Root);}catch(Exception){}}
+            Swallows();
             for(int k=spills.Count-1;k>=0;k--)if(!spills[k].Tick()){spills[k].Dispose();spills.RemoveAt(k);}
             models.Frame();
+        }
+        // ---- a drink into a mouth (the server says whose and how much: mouthful.rs)
+        sealed class Swallow{internal int Actor,Left;internal double Next;}
+        readonly List<Swallow> swallows=new List<Swallow>();AudioClip swallowSound;AudioSource[] throats;int throat;
+        /// Where a guest's mouth is as drawn here (one's own: under the camera).
+        static bool Mouth(int actor,out Vector3 at)
+        {
+            at=default;
+            if(actor==CabaretNetwork.Actor){var eye=Camera.main;if(!eye)return false;var t=eye.transform;at=t.position-t.up*.11f+t.forward*.07f;return true;}
+            var guests=NativeCabaretClient.Guests;if(guests==null||!guests.TryGetValue(actor,out var g)||!g||!g.Valid)return false;
+            at=g.Mouth;return true;
+        }
+        void Swallows()
+        {
+            double now=Time.realtimeSinceStartupAsDouble;
+            for(int k=swallows.Count-1;k>=0;k--)
+            {
+                var s=swallows[k];
+                if(NativeCabaretClient.Guests!=null&&NativeCabaretClient.Guests.TryGetValue(s.Actor,out var guest)&&guest&&now>s.Next-.24)guest.Gape(.1f);
+                if(now<s.Next)continue;
+                s.Next=now+.34;s.Left--;
+                if(Mouth(s.Actor,out var at))
+                    try
+                    {
+                        if(!swallowSound)using(var file=typeof(CabaretDrinks).Assembly.GetManifestResourceStream("CabaretAudio.drink_swallow.wav"))using(var reader=new System.IO.BinaryReader(file)){swallowSound=EventFoley.ReadPcm(reader,"drink_swallow");owned.Add(swallowSound);}
+                        throats??=new AudioSource[4];var v=throats[throat=(throat+1)%4];
+                        if(!v){v=throats[throat]=new GameObject("Swallow").AddMapSound();v.transform.SetParent(hall.Root.transform,true);v.playOnAwake=false;v.spatialBlend=1;v.minDistance=.7f;v.maxDistance=9;v.rolloffMode=AudioRolloffMode.Linear;}
+                        v.transform.position=at;v.clip=swallowSound;v.volume=.55f;v.pitch=UnityEngine.Random.Range(.93f,1.08f);v.Play();
+                    }
+                    catch(Exception e){Debug.LogWarning("[Starlight Cabaret] Swallow: "+e.Message);}
+                if(s.Left<=0)swallows.RemoveAt(k);
+            }
         }
         // ---- a drink out of its cup: drops in the air, a splash to hear, a puddle that dries
         // A drink leaving its cup: drops that fly as streaks, come down where the world is (floor, table, wall,
@@ -196,7 +233,7 @@ namespace StarlightCabaret
             readonly double born;double settled;readonly Color32 head,tail;Color stain;float life=Life;
             readonly AudioSource voice;
             readonly float[] delay;
-            internal Spill(CabaretDrinks owner,Color colour,Vector3 origin,Vector3 velocity,bool flung,int seed,float amount,double due)
+            internal Spill(CabaretDrinks owner,Color colour,Vector3 origin,Vector3 velocity,bool flung,int seed,float amount,double due,Vector3? mouth=null,float drunk=0)
             {
                 // In the air a liquid catches the light; lying, it is darker than it was in the cup.
                 // (Drawn unlit: as dark as the lit room makes a drink of that colour, not as bright as its paint.)
@@ -219,6 +256,13 @@ namespace StarlightCabaret
                     float wide=(spray?spread*1.7f:spread*.6f)*Mathf.Max(pace,.8f);
                     way[i]=velocity*R(.82f,1.06f)+new Vector3(R(-wide,wide),R(-wide*.5f,wide*.7f),R(-wide,wide));
                     size[i]=(flung?R(.010f,.03f):R(.005f,.012f))*(spray?.6f:1f);turn[i]=R(0,6.283f);
+                    // What is drunk runs into the mouth and is gone there; only the rest reaches the floor.
+                    if(mouth is Vector3 lips&&i%12<drunk*12-.01f)
+                    {
+                        var to=lips-from[i];float run=Mathf.Clamp(to.magnitude/Mathf.Max(pace,1.6f)*R(.8f,1.1f),.10f,.6f);
+                        way[i]=(to+Vector3.up*(.5f*9.81f*run*run))/run+new Vector3(R(-.06f,.06f),0,R(-.06f,.06f));
+                        lands[i]=delay[i]+run;landed[i]=lips;normal[i]=Vector3.up;continue;
+                    }
                     // Where it comes down: along its own arc, against whatever is there. A drop that meets
                     // something that moves (a player, a prop) is gone; on the world it stays as a spot.
                     lands[i]=delay[i]+Flight;landed[i]=Arc(i,Flight);normal[i]=Vector3.up;
@@ -334,7 +378,9 @@ namespace StarlightCabaret
                     // A bright bead with a tapering trail. Keep the head round even coming
                     // straight at the camera, and never stretch the tail back through the cup.
                     float elapsed=age-delay[i];var p=Arc(i,elapsed);var velocity=way[i]+Vector3.down*(9.81f*elapsed);
-                    var view=eye-p;var side=Vector3.Cross(velocity,view);
+                    var view=eye-p;
+                    // (Poured into one's own mouth it runs past right under the eyes: not a curtain before them.)
+                    if(view.sqrMagnitude<.05f&&(i%3!=0||view.sqrMagnitude<.012f)){Gone(i);continue;}var side=Vector3.Cross(velocity,view);
                     if(side.sqrMagnitude<1e-8f)side=cam?cam.transform.right:Vector3.right;
                     side=side.normalized*size[i];var radius=Vector3.Cross(view,side).normalized*size[i];
                     var front=p+radius;var back=p-radius-velocity*Mathf.Min(.013f,elapsed);
@@ -385,7 +431,7 @@ namespace StarlightCabaret
         }
         // A splash and a pour, made here: a burst of noise through a closing filter, and a thinner trickle.
 
-        Spill Prepare(int kind,JArray where,bool flung,int seed,float amount,double due)
+        Spill Prepare(int kind,JArray where,bool flung,int seed,float amount,double due,JToken gulp=null)
         {
             try
             {
@@ -393,7 +439,8 @@ namespace StarlightCabaret
                 var way=new Vector3((float)where[3],(float)where[4],(float)where[5]);
                 // Older worlds and explicit splash actions send a unit direction.
                 var velocity=Mathf.Abs(way.sqrMagnitude-1f)<.001f?way*(flung?5.4f:1.2f):way;
-                return new Spill(this,Liquid[kind],at,velocity,flung,seed,amount,due);
+                Vector3? mouth=gulp!=null&&Mouth((int)gulp["actor"],out var lips)?lips:(Vector3?)null;
+                return new Spill(this,Liquid[kind],at,velocity,flung,seed,amount,due,mouth,mouth.HasValue?(int)gulp["sips"]/(float)Mathf.Max(1,(int)gulp["of"]):0);
             }
             catch(Exception e){Debug.LogWarning("[Starlight Cabaret] Drink splash: "+e.Message);return null;}
         }

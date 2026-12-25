@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.34.79
+
+- Party poppers: the string is wound, it cracks with a puff of smoke, and every one holds something else: gold foil, streamers that unroll and hang on things and guests, paper snowflakes, hearts, stars that glow in the dark, and now and then a surprise. The paper catches the light of lamps and stage, lies on floor and snow for a while and stays on hats. Everybody sees the same. Snow confetti flutters and lies in the same way.
+- Sparklers have no limits any more: light as many as you like, one after another, anywhere with the use key, one in each hand. The third sends the oldest into the snow or down on the floor, where it burns on. With Shift+7 (7 when the bag has none left) you put the burning one where you look. The stall never runs out of them and they take no room in the bag. One costs 2 coins and burns 12 seconds, as before; lighting one at a fire, a candle or a friend's still works.
+- A drink poured, splashed or thrown so that it meets an open mouth is drunk, your own or a friend's; what misses is spilt as before.
+- Sparklers without limits and the drunk drink need the updated server; the mod and the server go on working with an older one of the other.
+- Хлопушки: верёвочка натягивается, хлопок с облачком дыма, и в каждой своё: золотая фольга, серпантин, который разматывается и виснет на предметах и гостях, бумажные снежинки, сердечки, звёзды, светящиеся в темноте, а изредка сюрприз. Бумага ловит свет ламп и сцены, какое-то время лежит на полу и снегу и остаётся на шапках. Все видят одно и то же. Снежное конфетти порхает и ложится так же.
+- У бенгальских огней больше нет ограничений: зажигайте сколько угодно, один за другим, в любом месте клавишей действия, по одному в каждой руке. Третий отправляет самый старый в снег или на пол, где он догорает. Shift+7 (просто 7, если в сумке их не осталось) ставит горящий туда, куда вы смотрите. На прилавке они не кончаются и места в сумке не занимают. Один стоит 2 монеты и горит 12 секунд, как и раньше; зажечь от костра, свечи или огня друга по-прежнему можно.
+- Напиток, вылитый, выплеснутый или брошенный так, что попал в открытый рот, выпит — и свой, и у друга; что мимо, проливается, как раньше.
+- Бенгальским огням без ограничений и выпитому напитку нужен обновлённый сервер; мод и сервер по-прежнему работают и с прежней версией друг друга.
+
 ## 2.34.78
 
 - Video on the stage screen: far fewer videos fail. A download that is refused, breaks off or stands still goes on by another way within seconds, from where it stopped; the next videos of the queue are made ready whole ahead of their turn; a VK page that only shows a YouTube video plays it.
