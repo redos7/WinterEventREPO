@@ -15,6 +15,8 @@ namespace StarlightCabaret
         internal int Prop { get; private set; } = -1;
         internal bool Hunting => Mode==Intent.Chase || Mode==Intent.Pounce;
         internal bool CanPlay => Mode==Intent.Rest || Mode==Intent.Sniff;
+        // It cannot jump at a toy from its back or while it spins.
+        internal bool Playable(Pose p) => CanPlay && p.PathAge>=.35f && act!=Activity.Roll && (act!=Activity.Spin || p.PathAge>=pivot);
         internal bool Outside => Mode!=Intent.None;
         readonly StallCatGait gait = new StallCatGait();
         JObject source;
@@ -412,6 +414,14 @@ namespace StarlightCabaret
                 f.Offset=inverse*(f.Plant-last)/StallCatRig.Scale-Neutral(i);
                 f.Offset.x+=Curve(w.Spread,x.Spread,y.Spread,z.Spread);
                 f.Offset.y=Curve(w.Offset.y,x.Offset.y,y.Offset.y,z.Offset.y);
+                if (x.Duration==0 && y.Duration>0 && y.Offset.y>0)
+                {
+                    // The step began within this tick. Early in a swing the
+                    // height grows as its square.
+                    f.Start=y.Start; f.StartAngle=y.StartAngle;
+                    f.End=y.End; f.Duration=y.Duration; f.Lift=y.Lift;
+                    f.Swing=y.Swing*Mathf.Sqrt(Mathf.Clamp01(f.Offset.y/y.Offset.y));
+                }
                 f.Twist=Curve(w.Twist,x.Twist,y.Twist,z.Twist);
                 f.Toe=Curve(w.Toe,x.Toe,y.Toe,z.Toe);
             }

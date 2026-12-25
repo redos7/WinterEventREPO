@@ -46,7 +46,24 @@ namespace StarlightCabaret
         // When the paw reaches the snow in a sniff, and never on some days.
         internal static float Scoop(Pose p) => p.Beat < .3f ? 99 : 1.01f + 1.3f * Mathf.Abs(p.Beat - .5f);
         internal static float Stroke(float time, float beat) => Mathf.Max(0, time - .42f) / (.34f + .1f * beat);
-        internal static float Groom(Pose p) => Mathf.Repeat(Mathf.Max(0, p.Elapsed - 1.15f) / (1.38f+.34f*p.Rhythm), 1);
+        // Now and then something catches its ear half way through. It stops
+        // with a paw in the air, listens and carries on where it left off.
+        internal static float Clock(Pose p,out float held)
+        {
+            float scale=p.Act==Activity.Wash ? 1 : p.Act==Activity.Groom ? .8f : p.Act==Activity.Dig || p.Act==Activity.Scratch ? .55f : 0;
+            held=0;
+            if (scale==0 || p.Beat<.58f) return p.Elapsed;
+            float stop=1.1f+scale*(.5f+1.8f*Mathf.Repeat(p.Beat*7.3f,1)), wait=scale*(.6f+.9f*Mathf.Repeat(p.Beat*3.1f,1)), x=p.Elapsed-stop;
+            held=Ease(x/.2f)*Ease((wait+.3f-x)/.34f);
+            const float ramp=.14f;
+            float lost=x<=0 ? 0 : x<ramp ? x*x/(2*ramp) : x<wait ? x-.5f*ramp : x<wait+ramp ? wait-(wait+ramp-x)*(wait+ramp-x)/(2*ramp) : wait;
+            return p.Elapsed-lost;
+        }
+        // A cat with time on its hands treads the blanket before it lies down.
+        internal static float Bedding(Pose p) =>
+            p.Act==Activity.Blanket && p.Beat>.5f ? 1.1f+3*(p.Beat-.5f) : 0;
+        internal static float Groom(Pose p) => Groom(Clock(p,out _),p.Rhythm);
+        internal static float Groom(float time,float rhythm) => Mathf.Repeat(Mathf.Max(0,time-1.15f)/(1.38f+.34f*rhythm),1);
 
         internal float Step(Pose p, double clock, float t, bool visitor, bool attentive, bool stroke, bool sold, bool startled,
                             StallCatReaction reaction = default)
@@ -89,7 +106,7 @@ namespace StarlightCabaret
                 }
                 // A trot can land both diagonal paws on one beat. Give each
                 // pad its own puff of snow, even during the sound cooldown.
-                if (!stroke && p.Walk > .3f && p.Stride > last.Stride)
+                if (!stroke && p.Act != Activity.Hop && p.Walk > .3f && p.Stride > last.Stride)
                 {
                     for (int i=0; i<4; i++)
                     {
@@ -120,7 +137,7 @@ namespace StarlightCabaret
                     for (int i=0; i<2; i++)
                     {
                         float half = i*.5f-.2f;
-                        if (Mathf.Floor(Stroke(p.Elapsed,p.Beat)+half) <= Mathf.Floor(Stroke(last.Elapsed,p.Beat)+half)) continue;
+                        if (Mathf.Floor(Stroke(Clock(p,out _),p.Beat)+half) <= Mathf.Floor(Stroke(Clock(last,out _),p.Beat)+half)) continue;
                         if (snow) { SnowPaws |= 1<<(near^i); Thrown = true; }
                         Play?.Invoke(i==0 ? Sound.Snow1 : Sound.Snow2, .15f);
                     }
@@ -131,8 +148,39 @@ namespace StarlightCabaret
                     Play?.Invoke(Sound.Brush, .17f);
                 }
                 if (!stroke && p.Act == Activity.Scratch && p.Remaining > .7f &&
-                    Mathf.Floor((p.Elapsed-.6f)/.31f) > Mathf.Floor((last.Elapsed-.6f)/.31f) && p.Elapsed > .7f)
+                    Mathf.Floor((Clock(p,out _)-.6f)/.31f) > Mathf.Floor((Clock(last,out _)-.6f)/.31f) && p.Elapsed > .7f)
                     Play?.Invoke(Sound.Brush, .075f);
+                if (!stroke && p.Act == Activity.Sneeze && (Reached(.62f) || p.Beat > .55f && Reached(1.07f)))
+                {
+                    Play?.Invoke(Sound.Brush, .2f);
+                    Play?.Invoke(Sound.Charm, .1f);
+                }
+                if (!attentive && !stroke && p.Act == Activity.Watch && p.Beat > .4f && Reached(1.2f+p.Beat)) Play?.Invoke(Sound.Chirp, .17f);
+                if (!attentive && !stroke && p.Act == Activity.Groom && p.Remaining > .8f && p.Elapsed > 1 &&
+                    Mathf.Floor((Clock(p,out _)-1.05f)/.62f) > Mathf.Floor((Clock(last,out _)-1.05f)/.62f)) Play?.Invoke(Sound.Brush, .07f);
+                if (p.Act == Activity.Roll)
+                {
+                    if (Reached(.95f)) { Shaken = snow; Play?.Invoke(Sound.Brush, .24f); }
+                    if (p.Beat >= .3f && p.Elapsed > 1.8f && p.Remaining > 1.4f && Mathf.Floor(p.Elapsed/.6f) > Mathf.Floor(last.Elapsed/.6f))
+                        Play?.Invoke(Sound.Brush, .08f);
+                    if (last.Act == p.Act && last.Remaining > .6f && p.Remaining <= .6f) Play?.Invoke(Sound.Charm, .13f);
+                }
+                if (!stroke && p.Act == Activity.Rise && last.Act == p.Act && last.Remaining > .22f && p.Remaining <= .22f)
+                {
+                    if (snow) SnowPaws |= 3;
+                    Play?.Invoke(snow ? Sound.Snow1 : Sound.Wood1, .16f);
+                }
+                if (!stroke && p.Act == Activity.Offer)
+                {
+                    if (Reached(.44f)) Play?.Invoke(snow ? Sound.Snow2 : Sound.Wood2, .12f);
+                    if (Reached(3.45f)) Play?.Invoke(Sound.Brush, .13f);
+                }
+                if (p.Act == Activity.Hop && last.Act != p.Act) Play?.Invoke(Sound.Charm, .17f);
+                if (last.Act == Activity.Hop && last.Progress < 1 && (p.Act != Activity.Hop || p.Progress >= 1))
+                {
+                    if (snow) { SnowPaws = 15; SnowLanding = true; }
+                    Play?.Invoke(Sound.LandSnow, .28f);
+                }
                 if (!stroke && p.Act == Activity.Flick && Reached(.5f)) Play?.Invoke(Sound.Brush, .09f);
                 if (!attentive && !stroke && p.Act == Activity.Swat && Reached(1.02f+.45f*p.Beat)) Play?.Invoke(Sound.Brush, .11f);
                 if (!attentive && !stroke && p.Act == Activity.Wash &&

@@ -29,7 +29,9 @@ namespace StarlightCabaret
             (Activity.Sniff,"Sniff",2.1f,3.2f),(Activity.Dig,"Sniff",2,1.5f),(Activity.Stalk,"Pounce",2.5f,.9f),
             (Activity.Look,"Rest",.95f,.6f),(Activity.Greet,"Rest",2.4f,3.2f),(Activity.Wash,"Rest",4.2f,3.4f),
             (Activity.Loaf,"Rest",6,8),(Activity.Stretch,"Rest",2.4f,.5f),(Activity.Scratch,"Rest",2.6f,1.2f),
-            (Activity.Shake,"Rest",1.3f,.2f),(Activity.Flick,"Rest",1.4f,.4f),(Activity.Swat,"Rest",2.4f,1.2f)
+            (Activity.Shake,"Rest",1.3f,.2f),(Activity.Flick,"Rest",1.4f,.4f),(Activity.Swat,"Rest",2.4f,1.2f),
+            (Activity.Watch,"Rest",3.2f,3.2f),(Activity.Doze,"Rest",5,6),(Activity.Sneeze,"Rest",1.5f,.4f),(Activity.Groom,"Rest",3.4f,2.6f),
+            (Activity.Roll,"Rest",4.6f,2.4f),(Activity.Spin,"Rest",1.2f,.6f),(Activity.Rise,"Rest",2.4f,1.4f),(Activity.Offer,"Rest",5,2)
         };
 
         static JObject Habit(Activity act,int start,float length,Vector2 at,float yaw,float turn,float side,float beat)
@@ -37,7 +39,7 @@ namespace StarlightCabaret
             var h=Array.Find(Outdoors,o=>o.act==act);
             return new JObject {
                 ["mode"]=h.mode,["act"]=act.ToString(),["start"]=start,["span"]=Mathf.RoundToInt(50*(h.least+h.more*length)),
-                ["turn"]=turn==0 ? 0 : Mathf.RoundToInt(50*(.09f+Mathf.Abs(turn)/300)),
+                ["turn"]=turn==0 ? 0 : Mathf.RoundToInt(50*(act==Activity.Spin ? Mathf.Abs(turn)/200 : .09f+Mathf.Abs(turn)/300)),
                 ["from"]=new JArray(at.x,at.y),["to"]=new JArray(at.x,at.y),["yaw"]=yaw,["heading"]=yaw+turn,
                 ["actor"]=0,["prop"]=-1,["side"]=side,["beat"]=beat,["rolling"]=false
             };
@@ -74,9 +76,15 @@ namespace StarlightCabaret
             Try("changes of mind in mid-stride and the leap home at 600 Hz",()=>CheckTakeover(scene,owned,route));
             foreach (var h in Outdoors)
                 Try($"{h.act} looks like itself, on both sides",()=>CheckShape(scene,owned,h.act));
-            Try("every habit into every other at 600 Hz",()=>CheckPairs(scene,owned));
+            for (int part=0;part<4;part++)
+                Try($"every habit into every other at 600 Hz, part {part+1} of 4",()=>CheckPairs(scene,owned,part));
+            foreach (int hz in new[]{60,600})
+                foreach (string how in new[]{"walk","hop","stroke","play"})
+                    Try($"habits cut short by a {how} at {hz} Hz",()=>CheckCuts(scene,owned,hz,how));
             Try("moods show and change smoothly",()=>CheckMoods(scene,owned,route));
             Try("habits throw snow and make their sounds",()=>CheckHabitCues());
+            Try("a friend is brought the yarn",()=>CheckGift(scene,owned,route));
+            Try("a friend who leaves is looked after, or leaves the cat to play alone",()=>CheckDeparture(route));
             Try("standalone cat varies its way and its habits",()=>CheckRoutine(scene,owned,route));
             if (failures.Count>0) throw new Exception($"{failures.Count} habit checks failed: {string.Join("; ",failures)}");
         }
@@ -98,7 +106,8 @@ namespace StarlightCabaret
         static void CheckWays(Transform scene,List<Object> owned,StallCatRoute route)
         {
             const int hz=600;
-            var counter=new[]{(Activity.Look,2.8f),(Activity.Greet,3.8f),(Activity.Wash,5.4f),(Activity.Loaf,6.5f)};
+            var counter=new[]{(Activity.Look,2.8f),(Activity.Greet,3.8f),(Activity.Wash,5.4f),(Activity.Loaf,6.5f),
+                (Activity.Watch,4.6f),(Activity.Doze,7f),(Activity.Groom,4.6f)};
             int way=0;
             foreach (var (act,hold) in counter)
                 foreach (bool back in new[]{false,true})
@@ -173,7 +182,7 @@ namespace StarlightCabaret
             foreach (float at in new[]{1.52f,2.4f,5.1f})
                 Cut("wake",Visit(route,9,0,1,Activity.Blanket,0,20),at,s=>s.Hold=at+1.88f);
             Cut("wake from a loaf",Visit(route,9,0,1,Activity.Loaf,0,12),3,s=>s.Hold=4.88f);
-            foreach (var act in new[]{Activity.Look,Activity.Greet,Activity.Wash,Activity.Loaf})
+            foreach (var act in new[]{Activity.Look,Activity.Greet,Activity.Wash,Activity.Loaf,Activity.Watch,Activity.Doze,Activity.Groom})
             {
                 foreach (var (at,next) in new[]{(1.12f,4),(3.3f,2)})
                     Cut($"leave during {act}",Visit(route,2,act==Activity.Wash ? 3 : 7,8,act,0,9,1,.7f),at,
@@ -278,7 +287,7 @@ namespace StarlightCabaret
 
         // One circuit through all ordered pairs, so each habit starts from
         // the tail end of each other one.
-        static void CheckPairs(Transform scene,List<Object> owned)
+        static void CheckPairs(Transform scene,List<Object> owned,int part)
         {
             const int hz=600;
             int n=Outdoors.Length;
@@ -286,7 +295,7 @@ namespace StarlightCabaret
             for (int i=0;i<n;i++)
             {
                 left[i]=new List<int>();
-                for (int k=1;k<n;k++) left[i].Add((i+k*5)%n);
+                for (int k=1;k<n;k++) left[i].Add((i+k*7)%n);
                 left[i].RemoveAll(j=>j==i);
                 for (int j=0;j<n;j++) if (j!=i && !left[i].Contains(j)) left[i].Add(j);
             }
@@ -301,18 +310,20 @@ namespace StarlightCabaret
                 left[v].RemoveAt(0);
             }
             if (circuit.Count!=n*(n-1)+1) throw new Exception($"Circuit of {circuit.Count} habits");
-            var random=new System.Random(12);
+            var random=new System.Random(12+part);
             var rig=new StallCatRig(scene,owned);
             var pops=new Teleports(rig);
             var roam=new StallCatRoam();
             Pose p=default;
             float yaw=20;
-            int start=0, frame=0;
-            for (int i=0;i<circuit.Count;i++)
+            int start=0, frame=0, length=(circuit.Count-1)/4, first=part*length;
+            for (int i=first;i<=first+length;i++)
             {
                 float turn=random.Next(3)==0 ? (random.Next(2)==0 ? 1 : -1)*(16+52*(float)random.NextDouble()) : 0;
+                int side=random.Next(2)*2-1;
+                if (Outdoors[circuit[i]].act==Activity.Spin) turn=side*(360+180*(float)random.NextDouble());
                 var plan=Habit(Outdoors[circuit[i]].act,start,.4f*(float)random.NextDouble(),new Vector2(.6f,-3.6f),yaw,turn,
-                    random.Next(2)*2-1,(float)random.NextDouble());
+                    side,(float)random.NextDouble());
                 yaw+=turn;
                 start+=(int)plan["span"]+(int)plan["turn"];
                 float worst=pops.Worst;
@@ -325,8 +336,63 @@ namespace StarlightCabaret
                 }
                 if (pops.Worst>worst) worst=pops.Worst;
                 if (!(worst<.0005f))
-                    Smooth($"{(i>0 ? Outdoors[circuit[i-1]].act.ToString() : "nothing")} into {Outdoors[circuit[i]].act}, turn {turn:F0}, beat {plan["beat"]:F2}, begun at {(int)plan["start"]/50f:F2} s",pops);
+                    Smooth($"{(i>first ? Outdoors[circuit[i-1]].act.ToString() : "nothing")} into {Outdoors[circuit[i]].act}, turn {turn:F0}, beat {plan["beat"]:F2}, begun at {(int)plan["start"]/50f:F2} s",pops);
             }
+        }
+
+        // Somebody walks up, strokes it, offers the yarn or treads on it at
+        // any point of a habit.
+        static void CheckCuts(Transform scene,List<Object> owned,int hz,string how)
+        {
+            float worst=0;
+            string where="";
+            var guest=new Vector3(.5f,.6f,.5f);
+            var acts=new List<Activity>{Activity.Fetch};
+            foreach (var h in Outdoors) acts.Add(h.act);
+            foreach (var act in acts)
+                    for (int n=0;n<5;n++)
+                    {
+                        float side=n%2==1 ? -1 : 1, turn=act==Activity.Spin ? side*430 : 0;
+                        var plan=act==Activity.Fetch ? Leg("Follow",0,25,95,Vector2.zero,Along(120*side,1.4f),0,120*side) :
+                            Habit(act,0,.3f,Vector2.zero,0,turn,side,(.25f+.32f*n)%1);
+                        plan["act"]=act.ToString();
+                        int length=act==Activity.Fetch ? 25 : (int)plan["span"]+(int)plan["turn"], cut=Mathf.RoundToInt(length*new[]{.22f,.5f,.8f,.36f,.65f}[n]);
+                        if (act==Activity.Stalk && length-cut<68) continue; // Nothing stops a spring.
+                        if (how=="play" && (act is Activity.Roll or Activity.Stalk or Activity.Fetch || cut<(int)plan["turn"])) continue;
+                        var rig=new StallCatRig(scene,owned);
+                        var pops=new Teleports(rig);
+                        var roam=new StallCatRoam();
+                        JObject next=null;
+                        Pose p=default;
+                        float paused=0, pause=how=="stroke" ? 2.4f : how=="play" ? StallCatReaction.Duration : 0;
+                        for (int frame=0;frame<(cut/50f+pause+2.4f)*hz;frame++)
+                        {
+                            double t=frame/(double)hz;
+                            bool halt=t*50>=cut && paused<pause;
+                            if (halt) paused+=1f/hz;
+                            double clock=t-paused;
+                            if (next==null && pause==0 && t*50>=cut)
+                            {
+                                float yaw=roam.Evaluate(cut/50.0).Yaw, off=(how=="hop" ? yaw+95*side : yaw+70*side)*Mathf.Deg2Rad;
+                                float reach=how=="hop" ? .44f : 1.4f;
+                                next=new JObject {
+                                    ["mode"]=how=="hop" ? "Explore" : "Follow",["act"]=how=="hop" ? "Hop" : "Look",["start"]=cut,["span"]=how=="hop" ? 21 : 95,
+                                    ["turn"]=how=="hop" ? 0 : 16,["from"]=new JArray(0,0),["to"]=new JArray(reach*Mathf.Sin(off),reach*Mathf.Cos(off)),
+                                    ["yaw"]=yaw,["heading"]=how=="hop" ? yaw : yaw+70*side,["actor"]=0,["prop"]=-1,["side"]=side,["beat"]=.5f,["rolling"]=false
+                                };
+                            }
+                            p=roam.Sample(next ?? plan,clock,1f/hz,p,frame>0);
+                            p.Rhythm=next==null ? .2f : .85f;
+                            var kind=how=="play" ? StallCatReaction.Kind.Play : StallCatReaction.Kind.Stroke;
+                            rig.Animate(p,(float)t,1f/hz,halt ? guest : (Vector3?)null,halt && how=="stroke" ? 1 : 0,0,true,0,0,
+                                halt ? new StallCatReaction(kind,paused) : default);
+                            pops.Sample(t);
+                        }
+                        if (hz==600 && pops.Worst>.002f) Debug.Log($"NOTE {act} {how} {n} {pops.Where} {pops.Worst*1000:F2} mm");
+                        if (pops.Worst>worst) { worst=pops.Worst; where=$"{act} cut by a {how} at {cut/50f:F2} s, side {side}: {pops.Where}"; }
+                        Object.DestroyImmediate(rig.Root.gameObject);
+                    }
+            if (!(worst<(hz==600 ? .003f : .08f))) throw new Exception($"{where} jumped {worst*1000:F2} mm");
         }
 
         // Compare a habit with the same cat looking around in the same spot.
@@ -344,8 +410,8 @@ namespace StarlightCabaret
                     Pose p=default;
                     var stand=Habit(Activity.Look,0,1,Vector2.zero,0,0,1,.5f);
                     int cut=(int)stand["span"];
-                    var plan=Habit(act,cut,.5f,Vector2.zero,0,0,side,beat);
-                    int end=cut+(int)plan["span"];
+                    var plan=Habit(act,cut,.5f,Vector2.zero,0,act==Activity.Spin ? 430*side : 0,side,beat);
+                    int end=cut+(int)plan["span"]+(int)plan["turn"];
                     float chest=0, rump=0, chestLow=1, chestHigh=0, rumpLow=1, rumpHigh=0, sway=0, flight=0, hover=0, sunk=0, lastRoll=0;
                     var top=new float[4];
                     var lifts=new int[4];
@@ -372,7 +438,7 @@ namespace StarlightCabaret
                             if (h<.006f) down[i]=true;
                             else if (h>.016f && down[i]) { lifts[i]++; down[i]=false; }
                         }
-                        if (act==Activity.Stalk) flight=Mathf.Max(flight,lowest);
+                        if (act==Activity.Stalk || act==Activity.Roll) flight=Mathf.Max(flight,lowest);
                         else hover=Mathf.Max(hover,lowest);
                         float roll=Mathf.DeltaAngle(0,rig.Head.localEulerAngles.z);
                         if (Mathf.Abs(roll)>7 && roll*lastRoll<=0) { rolls++; lastRoll=roll; }
@@ -391,7 +457,12 @@ namespace StarlightCabaret
                         Activity.Swat => top[near]>.1f*scale && top[1-near]<.02f,
                         Activity.Stalk => sway>.008f && flight>.02f && chestLow<chest-.015f*scale,
                         Activity.Wash => top[near]>.1f*scale && top[1-near]<.03f && rumpLow<rump-.03f*scale,
-                        Activity.Greet => rumpLow<rump-.03f*scale && top[0]<.03f && top[1]<.03f,
+                        Activity.Roll => (beat<.3f || flight>.05f) && chestLow<chest-.08f*scale && rumpLow<rump-.06f*scale,
+                        Activity.Spin => lifts[0]>=2 && lifts[1]>=2 && lifts[2]>=2 && lifts[3]>=2,
+                        Activity.Rise => top[0]>.13f*scale && top[1]>.13f*scale && top[2]<.02f && top[3]<.02f && chestHigh>chest+.06f*scale,
+                        Activity.Offer => chestLow<chest-.035f*scale && top[near]>.03f*scale && top[1-near]<.02f,
+                        Activity.Look when beat>.6f => top[near]>.025f*scale && top[1-near]<.02f && Mathf.Abs(rumpLow-rump)<.02f,
+                        Activity.Greet or Activity.Watch or Activity.Doze or Activity.Groom => rumpLow<rump-.03f*scale && top[0]<.03f && top[1]<.03f,
                         Activity.Sniff => beat<.3f ? top[0]<.02f && top[1]<.02f : top[near]>.03f*scale && top[1-near]<.02f,
                         _ => top[0]<.02f && top[1]<.02f && Mathf.Abs(rumpLow-rump)<.02f
                     };
@@ -494,7 +565,127 @@ namespace StarlightCabaret
                     if (plain.left+plain.right!=0) throw new Exception($"Sniff without a scoop threw snow {plain}");
                     foreach (var act in new[]{Activity.Scratch,Activity.Flick,Activity.Swat})
                         if (Watch(act,.5f) is var seen && (seen.sounds<1 || seen.left+seen.right+seen.shaken>0)) throw new Exception($"{act} at {fps} fps {seen}");
+                    foreach (var act in new[]{Activity.Sneeze,Activity.Groom,Activity.Watch,Activity.Rise,Activity.Offer})
+                        if (Watch(act,.7f) is var seen && (seen.sounds<1 || seen.thrown+seen.shaken>0)) throw new Exception($"{act} at {fps} fps {seen}");
+                    var twice=Watch(Activity.Sneeze,.7f);
+                    var once=Watch(Activity.Sneeze,.3f);
+                    if (twice.sounds!=2*once.sounds) throw new Exception($"Sneezes at {fps} fps {once} {twice}");
+                    var roll=Watch(Activity.Roll,.5f);
+                    if (roll.shaken!=1 || roll.sounds<2) throw new Exception($"Roll at {fps} fps {roll}");
+                    var doze=Watch(Activity.Doze,.7f);
+                    if (doze.sounds+doze.left+doze.right>0) throw new Exception($"Doze at {fps} fps {doze}");
                 }
+        }
+
+        static readonly System.Reflection.BindingFlags Hidden=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+
+        // A planner that behaves the same way every time.
+        static StallCatRoam Seeded(int seed)
+        {
+            var planner=new StallCatRoam();
+            typeof(StallCatRoam).GetField("random",Hidden).SetValue(planner,new System.Random(seed));
+            return planner;
+        }
+
+        // A friend stands about for four minutes. Sooner or later the cat
+        // digs up the yarn, carries it over and offers it.
+        static void CheckGift(Transform scene,List<Object> owned,StallCatRoute route)
+        {
+            const int hz=60;
+            int offers=0, stays=0, carried=0;
+            float farthest=0, widest=0, worst=0;
+            string where="";
+            for (int seed=0;seed<8;seed++)
+            {
+                var planner=Seeded(seed);
+                var rig=new StallCatRig(scene,owned);
+                var pops=new Teleports(rig);
+                Pose last=default;
+                Vector3? planned=null;
+                var order=new List<Activity>();
+                var friend=new Vector3(.9f,.016f,-3.4f);
+                for (int i=0;i<240*hz;i++)
+                {
+                    float t=i/(float)hz;
+                    foreach (var (name,value) in new[]{("trust",.8f),("play",.8f),("energy",.8f)})
+                        typeof(StallCatRoam).GetField(name,Hidden).SetValue(planner,value);
+                    var p=planner.Local(route,11.54+t,1f/hz,friend,Vector3.forward,Vector3.zero);
+                    if (i>0 && (p.At-last.At).magnitude>(p.Jumping || last.Jumping ? .09f : .0355f)) throw new Exception($"Jumped {(p.At-last.At).magnitude} m at {t} s, seed {seed}");
+                    // The gait hides a plan that starts somewhere else.
+                    Vector3? plan=planner.Outside ? planner.Evaluate(11.54+t).At : null;
+                    if (plan is { } now && planned is { } then && (now-then).magnitude>.0355f) throw new Exception($"The plan jumped {(now-then).magnitude} m at {t} s, seed {seed}");
+                    planned=plan;
+                    rig.LegDistance=Vector3.ProjectOnPlane(friend-p.At,Vector3.up).magnitude;
+                    rig.Animate(p,t,1f/hz,friend+.7f*Vector3.up,0,0,true);
+                    pops.Sample(t);
+                    if (p.Mode!=StallCatRoam.Intent.None && (order.Count==0 || p.Act!=last.Act))
+                    {
+                        order.Add(p.Act);
+                        int n=order.Count;
+                        if (p.Act==Activity.Fetch) carried++;
+                        if (p.Act==Activity.Fetch && (n<2 || order[n-2]!=Activity.Dig)) throw new Exception($"Yarn out of thin air after {(n<2 ? "nothing" : order[n-2].ToString())}, seed {seed}");
+                        if (p.Act==Activity.Offer) offers++;
+                    }
+                    if (p.Act==Activity.Offer && p.Rest>.99f)
+                    {
+                        var d=friend-p.At;
+                        farthest=Mathf.Max(farthest,d.magnitude);
+                        widest=Mathf.Max(widest,Mathf.Abs(Mathf.DeltaAngle(p.Yaw,Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg)));
+                    }
+                    last=p;
+                }
+                if (order.Contains(Activity.Offer)) stays++;
+                if (pops.Worst>worst) { worst=pops.Worst; where=$"seed {seed}: {pops.Where}"; }
+                Object.DestroyImmediate(rig.Root.gameObject);
+            }
+            string seen=$"{offers} offers in {stays} of 8 stays, {carried} carried over, from {farthest:F2} m and {widest:F0} degrees off at most, worst jolt {worst*1000:F0} mm, {where}";
+            if (stays<6 || carried<offers || offers>24 || farthest>1.15f || widest>40 || worst>.08f) throw new Exception(seen);
+            Debug.Log($"PASS {seen}");
+        }
+
+        // The friend walks off for good, once while the yarn is on its way to
+        // them and once in the middle of an ordinary visit.
+        static void CheckDeparture(StallCatRoute route)
+        {
+            int alone=0, watched=0;
+            foreach (bool gift in new[]{true,false})
+                for (int seed=0, more=8;seed<40 && more>0;seed++)
+                {
+                    var planner=Seeded(seed);
+                    void Set(string name,object value) => typeof(StallCatRoam).GetField(name,Hidden).SetValue(planner,value);
+                    if (!gift) Set("fetchAfter",1e9);
+                    var friend=new Vector3(.9f,.016f,-3.4f);
+                    var away=new Vector3(seed%2==0 ? 1 : -1,0,-1).normalized;
+                    float left=-1;
+                    Pose last=default;
+                    for (int i=0;i<240*50;i++)
+                    {
+                        float t=i*.02f;
+                        foreach (string name in new[]{"trust","play","energy"}) Set(name,.8f);
+                        bool gone=(friend-last.At).magnitude>6;
+                        var p=planner.Local(route,11.54+t,.02f,gone ? null : friend,Vector3.forward,left<0 ? Vector3.zero : 3*away);
+                        if (left<0 && (gift ? p.Act==Activity.Fetch && p.Walk>.3f : t>20+2*seed && p.Mode!=StallCatRoam.Intent.None && (friend-p.At).magnitude<1.5f)) { left=t; more--; }
+                        if (left>=0)
+                        {
+                            friend+=.06f*away;
+                            if (gift && last.Act==Activity.Fetch && p.Act!=Activity.Fetch)
+                            {
+                                if (p.Act!=Activity.Offer) throw new Exception($"Dropped the yarn for {p.Act}, seed {seed}");
+                                alone++;
+                                break;
+                            }
+                            var d=friend-p.At;
+                            bool outside=Mathf.Abs(friend.x)>3.7f || friend.z<-5.6f;
+                            if (!gift && outside && p.Mode==StallCatRoam.Intent.Rest && p.Act is Activity.Greet or Activity.Look && p.PathAge>.9f &&
+                                Mathf.Abs(Mathf.DeltaAngle(p.Yaw,Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg))<30) { watched++; break; }
+                            if (t-left>9) break;
+                        }
+                        last=p;
+                    }
+                }
+            string seen=$"{alone} games alone and {watched} long looks in 8 departures each";
+            if (alone<8 || watched<5) throw new Exception(seen);
+            Debug.Log($"PASS {seen}");
         }
 
         // Without a room the visitor's own game decides.
@@ -504,10 +695,11 @@ namespace StarlightCabaret
             var habits=new Dictionary<Activity,int>();
             var ways=new Dictionary<string,int>();
             int stops=0, repeats=0;
-            for (int visit=0;visit<6;visit++)
+            for (int visit=0;visit<12;visit++)
             {
-                var planner=new StallCatRoam();
+                var planner=Seeded(visit);
                 Pose last=default;
+                Vector3? planned=null;
                 string order="";
                 Activity previous=Activity.Bell;
                 double from=1000*visit;
@@ -515,6 +707,9 @@ namespace StarlightCabaret
                 {
                     var p=planner.Local(route,from+i*.02,.02f,null,Vector3.forward,Vector3.zero);
                     if (i>0 && (p.At-last.At).magnitude>(p.Jumping || last.Jumping ? .1f : .042f)) throw new Exception($"Jumped {(p.At-last.At).magnitude} m at {i*.02f} s");
+                    Vector3? plan=planner.Outside ? planner.Evaluate(from+i*.02).At : null;
+                    if (plan is { } now && planned is { } then && (now-then).magnitude>.042f) throw new Exception($"The plan jumped {(now-then).magnitude} m at {i*.02f} s");
+                    planned=plan;
                     bool still=p.Mode==StallCatRoam.Intent.Rest || p.Mode==StallCatRoam.Intent.Sniff || p.Mode==StallCatRoam.Intent.Pounce;
                     if (still && (last.Mode!=p.Mode || p.PathAge<last.PathAge))
                     {
@@ -538,7 +733,7 @@ namespace StarlightCabaret
             int most=0;
             foreach (var n in habits.Values) most=Mathf.Max(most,n);
             string seen=$"{stops} stops of {habits.Count} kinds, at most {most} alike, {repeats} repeats, {orders.Count} different visits, ways {string.Join(" ",ways.Keys)}";
-            if (habits.Count<10 || most>.35f*stops || repeats>0 || ways.Count<3 || orders.Count<3) throw new Exception(seen);
+            if (habits.Count<19 || most>.35f*stops || repeats>0 || ways.Count<3 || orders.Count<3) throw new Exception(seen);
             Debug.Log($"PASS {seen}");
 
             // Visitors to a room without a cat share only its clock.

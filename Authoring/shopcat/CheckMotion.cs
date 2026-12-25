@@ -1338,13 +1338,16 @@ namespace StarlightCabaret
                 if (greetings!=2) throw new Exception("Missing greeting after settling");
                 Debug.Log("PASS wake, vocal timing and deferred greeting");
 
-                var local=new StallCatRoam();
                 var g=new Vector3(-1.25f,.8f,-3.17f);
+                foreach (int seed in new[]{0,1,2,3,4,5,6,7,8,9,10,11})
+                {
+                var local=Seeded(seed);
                 local.Local(route,0,.02f,null,Vector3.right,Vector3.zero);
                 bool followed=false, brushed=false, hunted=false, pounced=false;
                 Array.Clear(planted,0,planted.Length);
                 int contacts=0;
                 float slide=0;
+                string slid="";
                 var ball=new Vector3(.26f,.1f,-3.75f);
                 for(int i=0;i<450;i++)
                 {
@@ -1363,15 +1366,16 @@ namespace StarlightCabaret
                         if (down && planted[j])
                         {
                             contacts++;
-                            slide=Mathf.Max(slide,Vector3.ProjectOnPlane(at-previous[j],Vector3.up).magnitude);
+                            float slip=Vector3.ProjectOnPlane(at-previous[j],Vector3.up).magnitude;
+                            if (slip>slide) { slide=slip; slid=$"paw {j}, {p.Mode} {p.Act} at {i*.02f:F2} s"; }
                         }
                         previous[j]=at;
                         planted[j]=down;
                     }
                 }
-                if(contacts<300 || slide>.001f) throw new Exception($"Outdoor contacts {contacts}, slide {slide} m");
-                Debug.Log($"PASS {contacts} outdoor contacts, worst horizontal drift {slide*1000:F3} mm");
-                if(!followed || !brushed || !hunted || !pounced) throw new Exception("Standalone interaction sequence");
+                if(contacts<300 || slide>.001f) throw new Exception($"Outdoor contacts {contacts}, slide {slide} m, {slid}, seed {seed}");
+                if(!followed || !brushed || !hunted || !pounced) throw new Exception($"Standalone interaction sequence, seed {seed}");
+                }
                 Debug.Log("PASS standalone approach, cheek pass and snowball switch");
 
                 // In a room without a cat field, the open-ground planner

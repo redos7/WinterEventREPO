@@ -130,7 +130,8 @@ namespace StarlightCabaret
     // Times are multiples of one room tick. The server samples the same stops for reach and pauses.
     internal sealed class StallCatRoute
     {
-        internal enum Activity { Blanket, Sniff, Greet, Wash, Look, Bell, Loaf, Stretch, Dig, Scratch, Shake, Flick, Swat, Stalk }
+        internal enum Activity { Blanket, Sniff, Greet, Wash, Look, Bell, Loaf, Stretch, Dig, Scratch, Shake, Flick, Swat, Stalk,
+                                  Watch, Doze, Sneeze, Groom, Roll, Spin, Rise, Fetch, Offer, Hop }
         sealed class Stop
         {
             internal Vector3 At;

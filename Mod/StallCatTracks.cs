@@ -108,7 +108,7 @@ namespace StarlightCabaret
             last=t;
             if (cues.OnSnow)
             {
-                var centre=floor.InverseTransformPoint(rig.Root.position);
+                var centre=floor.InverseTransformPoint(rig.Ground);
                 var forward=floor.InverseTransformDirection(rig.Root.forward);
                 Quad(Capacity,centre,forward,.20f,.32f);
                 Opacity(Capacity,.36f);

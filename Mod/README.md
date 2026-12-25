@@ -2,6 +2,24 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.88
+
+- У рыночного кота десяток новых занятий. Он катается на спине в снегу, гоняется за своим хвостом, встаёт на задние лапы, дремлет сидя, чихает, выворачивается, чтобы вылизать бок, и сидит, глядя на снежинки.
+- Другу он приносит подарок: выкапывает из снега свой клубок, несёт в зубах и кладёт у ног. Чтобы поиграть, посмотрите на кота и нажмите клавишу «Клубок» из подсказки.
+- Он больше замечает людей. Обнюхивает сапоги незнакомца, выпрашивает угощение у того, у кого в сумке кошачье печенье, отпрыгивает, если на него идут, садится и смотрит вслед уходящему другу и нюхает место, где только что стояли.
+- Теперь одно тянет за собой другое: покопался в снегу — чихнул, подремал — потянулся, повалялся — отряхнулся. А посреди умывания он может на миг замереть, как настоящие кошки.
+- Двигается он плавнее: нос, колени и лапы больше не дёргаются, когда его отвлекают, когда он выходит из лавки или возвращается домой.
+- Обновите и мод, и сервер мира. На старом сервере у кота останутся прежние привычки.
+
+### English
+
+- The market cat has a dozen new things to do. It rolls on its back in the snow, chases its own tail, stands up on its hind legs, dozes off sitting up, sneezes, twists round to groom its side and sits watching the flakes.
+- It brings a friend a present: it digs its ball of yarn out of the snow, carries it over and lays it at their feet. Look at the cat and press the yarn key shown on screen to play.
+- It notices people more. It sniffs a stranger's boots, begs from anyone with a cat biscuit in the bag, hops aside when somebody walks into it, sits and looks after a friend who leaves, and goes to sniff the spot where somebody was standing.
+- One thing leads to another now: a sneeze after digging, a stretch after a doze, a good shake after a roll. It also stops for a moment in the middle of washing or grooming, as cats do.
+- It moves more smoothly: its nose, knees and paws no longer jump when something interrupts it, when it leaves the stall or when it comes home.
+- Update both the mod and the Event Server. With an older server the cat keeps its old habits.
+
 ## 2.34.87
 
 - Зажмите Tab на ивенте: робот возьмёт в руку игровой прибор с картой, а на его экране будет вечер. Движение и звуки игровые, идти, смотреть и говорить можно как обычно. Работает и ваша собственная клавиша карты, и геймпад (B, крестовина, курки и бамперы). На обычных уровнях прибор, как всегда, показывает карту

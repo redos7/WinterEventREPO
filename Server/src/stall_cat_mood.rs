@@ -17,6 +17,16 @@ enum CatAct {
     Flick,
     Swat,
     Stalk,
+    Watch,
+    Doze,
+    Sneeze,
+    Groom,
+    Roll,
+    Spin,
+    Rise,
+    Fetch,
+    Offer,
+    Hop,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -75,11 +85,46 @@ fn cat_habit(act: CatAct) -> (CatIntent, f64, f64) {
         Shake => (CatIntent::Rest, 1.3, 0.2),
         Flick => (CatIntent::Rest, 1.4, 0.4),
         Swat => (CatIntent::Rest, 2.4, 1.2),
-        Blanket | Bell => (CatIntent::Rest, 4., 2.),
+        Watch => (CatIntent::Rest, 3.2, 3.2),
+        Doze => (CatIntent::Rest, 5., 6.),
+        Sneeze => (CatIntent::Rest, 1.5, 0.4),
+        Groom => (CatIntent::Rest, 3.4, 2.6),
+        Roll => (CatIntent::Rest, 4.6, 2.4),
+        Spin => (CatIntent::Rest, 1.2, 0.6),
+        Rise => (CatIntent::Rest, 2.4, 1.4),
+        Offer => (CatIntent::Rest, 5., 2.),
+        // Only ever on the move or indoors.
+        Fetch | Hop | Blanket | Bell => (CatIntent::Rest, 4., 2.),
+    }
+}
+
+// How much likelier one habit makes the next.
+fn cat_leads(last: Option<CatAct>, next: CatAct) -> f32 {
+    use CatAct::*;
+    let Some(last) = last else { return 1. };
+    match (last, next) {
+        (Dig, Sneeze) | (Loaf | Doze, Stretch) => 6.,
+        (Roll, Shake) => 5.,
+        (Sniff, Sneeze) => 4.,
+        (Dig | Stalk, Shake) | (Dig, Flick) => 3.,
+        (Scratch, Shake) | (Doze, Loaf) => 2.5,
+        (Stalk, Wash) | (Wash, Groom) => 2.2,
+        (Spin, Wash | Look) | (Sneeze, Wash | Shake) | (Watch, Stalk) => 2.,
+        (Sniff, Dig) | (Groom, Wash) => 1.8,
+        (Watch, Swat) | (Swat, Stalk) => 1.6,
+        (Stalk | Loaf | Doze | Stretch, Look) | (Roll, Stretch) | (Spin, Greet) | (Stretch, Scratch) => 1.5,
+        _ => 1.,
     }
 }
 
 impl CatPath {
+    fn face(&mut self, toward: Vector) {
+        let at = cat_flat(self.from);
+        let turn = cat_angle((toward.x - at.x).atan2(toward.z - at.z).to_degrees() - self.yaw);
+        self.heading = self.yaw + turn;
+        self.turn = if turn.abs() < 4. { 0 } else { crate::ticks(0.09 + turn.abs() as f64 / 300.) };
+    }
+
     // `length` picks a duration between the shortest and the longest.
     fn stop(act: CatAct, time: u64, at: Vector, yaw: f32, side: f32, beat: f32, length: f64) -> Self {
         let (mode, least, more) = cat_habit(act);
@@ -140,31 +185,45 @@ impl CatMemory {
         self.recent = [Some(act), self.recent[0], self.recent[1]];
     }
 
-    fn habit(&mut self, company: bool) -> CatAct {
+    fn habit(&mut self, company: bool, treats: bool) -> CatAct {
         use CatAct::*;
-        let CatMood { energy, play, fear, snow, .. } = self.mood;
+        let CatMood { energy, trust, play, fear, snow, .. } = self.mood;
         let ease = (1. - 1.6 * fear).max(0.); // Too wary to turn its back or lie down.
         let tired = (1. - energy).powi(2);
+        let fond = trust.max(0.);
+        let idle = ease * (1. - 0.7 * snow); // Not while its coat is full of snow.
+        // Washing also settles the nerves once a fright has passed.
+        let nerves = if (0.1..0.45).contains(&fear) { 3. } else { 1. };
+        let with = |alone: f32, joined: f32| if company { joined } else { alone };
         let common = [
             (Look, 0.55 + 1.7 * fear),
             (Greet, (0.6 + 1.1 * tired + if company { 0.7 } else { 0. }) * ease),
-            (Wash, (0.3 + 2.2 * snow) * ease),
+            (Wash, (0.3 + 2.2 * snow) * ease * nerves),
             (Loaf, (0.06 + 1.9 * tired) * ease),
             (Scratch, 0.34 * ease),
             (Stretch, 0.3 * ease),
             (Shake, 0.08 + 2.2 * snow),
             (Flick, 0.2 + 1.3 * snow),
             (Swat, (0.12 + 0.6 * play) * ease),
+            (Watch, with(0.3 + 0.25 * energy, 0.15) * idle),
+            (Doze, with(1.5, 1.2) * tired * idle),
+            (Sneeze, 0.05 + 0.35 * snow),
+            (Groom, (with(0.28, 0.2) + 0.7 * snow) * ease * nerves),
+            (Roll, with(0.35 * play + 0.2 * fond, 0.1 + 1.1 * fond) * idle),
+            (Spin, with(0.45, 0.2) * play * energy * idle),
+            (Rise, (with(0.22, 0.25 + 0.9 * fond) + if treats { 2.6 } else { 0. }) * idle),
         ];
+        let last = self.recent[0];
+        let led = |options: &[(CatAct, f32)]| options.iter().map(|&(act, w)| (act, w * cat_leads(last, act))).collect::<Vec<_>>();
         if company {
-            return self.draw(&common);
+            return self.draw(&led(&common));
         }
         let alone = [
             (Sniff, 0.95 * (1. - 0.6 * fear)),
             (Dig, (0.2 + 0.7 * play) * (0.25 + 0.75 * energy) * ease),
             (Stalk, 1.3 * play * energy * ease),
         ];
-        self.draw(&[&common[..], &alone[..]].concat())
+        self.draw(&led(&[&common[..], &alone[..]].concat()))
     }
 
     fn stop(&mut self, act: CatAct, time: u64, at: Vector, yaw: f32, guest: Option<Vector>) -> CatPath {
@@ -184,6 +243,11 @@ impl CatMemory {
             path.heading = yaw + turn;
             path.turn = crate::ticks(0.09 + turn.abs() as f64 / 300.);
         }
+        if act == Spin {
+            let round = 360. + 180. * self.pick();
+            path.heading = yaw + side * round;
+            path.turn = crate::ticks(round as f64 / 200.);
+        }
         match act {
             Dig => self.mood.snow = (self.mood.snow + 0.3).min(1.),
             Stalk => {
@@ -193,6 +257,15 @@ impl CatMemory {
             Shake => self.mood.snow *= 0.4,
             Flick => self.mood.snow *= 0.7,
             Wash => self.mood.snow *= 0.15,
+            Groom => self.mood.snow *= 0.4,
+            Roll => {
+                self.mood.snow = (self.mood.snow + 0.5).min(1.);
+                self.mood.play *= 0.8;
+            }
+            Spin => {
+                self.mood.play *= 0.75;
+                self.mood.energy = (self.mood.energy - 0.04).max(0.);
+            }
             _ => {}
         }
         path
@@ -303,12 +376,14 @@ impl StallCat {
             return match self.stay.act {
                 CatAct::Blanket => 0.045,
                 CatAct::Loaf => 0.014,
+                CatAct::Doze => 0.01,
                 _ => -0.004,
             };
         };
         match path.mode {
             CatIntent::Pounce => -0.015,
             CatIntent::Rest if path.act == CatAct::Loaf => 0.014,
+            CatIntent::Rest if path.act == CatAct::Doze => 0.01,
             CatIntent::Rest | CatIntent::Sniff => -0.003,
             _ => {
                 let pace = cat_flat(path.from).distance(cat_flat(path.to)) / path.span as f32 * TICK_HZ as f32;
@@ -326,6 +401,7 @@ impl StallCat {
         let (at, next) = if self.memory.bed { (CAT_APRON, CAT_BLANKET) } else { (CAT_GATE, CAT_COUNTER) };
         self.roam = None;
         self.memory.bed = false;
+        self.memory.gift = None;
         self.stay = CatStay {
             start: time,
             made: time,
@@ -386,6 +462,9 @@ impl StallCat {
                     (Greet, 0.6 + social),
                     (Wash, (0.6 + 1.6 * snow) * ease),
                     (Loaf, (0.15 + 1.4 * tired) * ease),
+                    (Watch, 0.3 * ease),
+                    (Doze, 0.9 * tired * ease),
+                    (Groom, (0.25 + 0.8 * snow) * ease),
                 ]);
                 at = if act == Wash { CAT_COUNTER } else { CAT_COUNTER_BACK };
                 // The bell is dull for two minutes after a tap, and there is
@@ -403,10 +482,13 @@ impl StallCat {
                     Wash => 5.4 + 3. * m.pick(),
                     Loaf => 6.5 + (3. + 9. * tired) * m.pick(),
                     Look => 2.8 + 2.4 * m.pick(),
+                    Doze => 6. + 9. * tired * m.pick(),
                     _ => 3.8 + 4.6 * m.pick(),
                 };
-                if act == Wash {
-                    m.mood.snow *= 0.15;
+                match act {
+                    Wash => m.mood.snow *= 0.15,
+                    Groom => m.mood.snow *= 0.4,
+                    _ => {}
                 }
                 (act, next, hold)
             }
@@ -484,7 +566,7 @@ impl Room {
         let left = stay.hold.saturating_sub(age);
         let counter = cat_point(0., -1.105);
         let gate = cat_point(-0.04, -2.28);
-        let waiting = |r: &Self| r.cat_visitor(frame, counter, 0, false).is_some_and(|g| {
+        let waiting = |r: &Self| r.cat_visitor(frame, counter, 0, false, None).is_some_and(|g| {
             g.at.z < counter.z && g.at.distance(counter) < 1.55 && g.velocity.length() < 0.4 && r.festive.cat.memory.bond(g.id) > -0.3
         });
         let blocked = |r: &Self| r.cat_obstacles(frame, -1).iter().any(|o| o.at.distance(gate) < o.radius + 0.12);
@@ -514,7 +596,7 @@ impl Room {
             // A quiet observer can watch the nap. Wake for a close footstep,
             // a fast approach or a moving ball.
             let bed = cat_point(-1.90, -0.88);
-            let rushed = self.cat_visitor(frame, bed, 0, false).is_some_and(|g| {
+            let rushed = self.cat_visitor(frame, bed, 0, false, None).is_some_and(|g| {
                 let offset = bed - g.at;
                 let range = offset.length();
                 range < 0.85 || (range < 2.8 && g.velocity.dot(offset) > 1.6 * range)
@@ -532,7 +614,7 @@ impl Room {
                     let cat = &mut self.festive.cat;
                     cat.stay.hold += crate::ticks(3.2 + 2.8 * cat.memory.pick() as f64);
                     cat.stay.made = time;
-                    if matches!(stay.act, CatAct::Look | CatAct::Wash) {
+                    if !matches!(stay.act, CatAct::Greet | CatAct::Loaf) {
                         cat.stay.act = CatAct::Greet;
                     }
                     cat.memory.mood.warm(0.02);
@@ -602,7 +684,7 @@ mod stall_cat_tests_mood {
     fn tally(m: &mut CatMemory, company: bool) -> BTreeMap<CatAct, usize> {
         let mut seen = BTreeMap::new();
         for _ in 0..4000 {
-            *seen.entry(m.habit(company)).or_default() += 1;
+            *seen.entry(m.habit(company, false)).or_default() += 1;
         }
         seen
     }
@@ -637,7 +719,7 @@ mod stall_cat_tests_mood {
         for company in [false, true] {
             let mut last = None;
             for _ in 0..3000 {
-                let next = Some(m.habit(company));
+                let next = Some(m.habit(company, false));
                 assert_ne!(next, last);
                 last = next;
             }
@@ -657,7 +739,7 @@ mod stall_cat_tests_mood {
     #[test]
     fn outdoor_habits_are_many_and_none_dominates() {
         let seen = tally(&mut CatMemory::default(), false);
-        assert!(seen.len() >= 11, "{seen:?}");
+        assert_eq!(seen.len(), 19, "{seen:?}");
         assert!(seen.values().all(|&n| n < 1000), "{seen:?}");
     }
 
@@ -675,7 +757,7 @@ mod stall_cat_tests_mood {
         let wary = with(|m| m.fear = 0.9);
         assert!(share(&tired, &[Loaf, Greet]) > 2. * share(&lively, &[Loaf, Greet]), "{tired:?} {lively:?}");
         assert!(share(&lively, &[Stalk, Dig, Swat]) > 2. * share(&tired, &[Stalk, Dig, Swat]), "{tired:?} {lively:?}");
-        assert!(share(&snowy, &[Shake, Flick, Wash]) > 0.5, "{snowy:?}");
+        assert!(share(&snowy, &[Shake, Flick, Wash, Groom]) > 0.5, "{snowy:?}");
         assert!(share(&wary, &[Look]) > 0.3 && share(&wary, &[Loaf, Scratch, Stalk]) < 0.05, "{wary:?}");
     }
 
@@ -687,7 +769,66 @@ mod stall_cat_tests_mood {
         assert!(seen.contains_key(&Greet) && !seen.contains_key(&Stalk));
     }
 
-    // Half an hour alone. Collect where the cat went and what it did there.
+    #[test]
+    fn one_thing_leads_to_another() {
+        use CatAct::*;
+        let share = |last: CatAct, next: CatAct| {
+            let mut m = CatMemory::default();
+            (m.mood.snow, m.mood.play, m.mood.energy) = (0.2, 0.5, 0.6);
+            (0..4000).filter(|_| {
+                m.recent = [Some(last), None, None];
+                m.habit(false, false) == next
+            }).count()
+        };
+        for (last, next) in [(Dig, Sneeze), (Doze, Stretch), (Roll, Shake), (Wash, Groom)] {
+            let (led, plain) = (share(last, next), share(Flick, next));
+            assert!(led as f32 > 1.6 * plain as f32, "{next:?} {led} times after {last:?}, {plain} after a flick");
+        }
+    }
+
+    #[test]
+    fn treats_bring_the_cat_up_on_its_hind_legs() {
+        let rises = |treats| {
+            let mut m = CatMemory::default();
+            (0..4000).filter(|_| m.habit(true, treats) == CatAct::Rise).count()
+        };
+        assert!(rises(true) > 2 * rises(false), "{} and {}", rises(true), rises(false));
+    }
+
+    #[test]
+    fn a_cat_chases_its_tail_all_the_way_round() {
+        let mut m = CatMemory::default();
+        for _ in 0..40 {
+            let p = m.stop(CatAct::Spin, 100, cat_point(0., -4.), 170., None);
+            let (mut last, mut round) = (p.yaw, 0.);
+            for time in 101..=p.end() {
+                let (at, yaw) = p.sample(time);
+                let step = (yaw - last) * p.side;
+                assert!((-0.01..6.1).contains(&step), "{step} degrees in a tick");
+                assert!(at.distance(cat_point(0., -4.)) < 1e-4);
+                (last, round) = (yaw, round + step);
+                assert!(!p.playable(time) || time >= p.start + p.turn);
+            }
+            assert!((359.9..541.).contains(&round), "{round}");
+        }
+        let roll = m.stop(CatAct::Roll, 100, cat_point(0., -4.), 0., None);
+        assert!((100..roll.end()).all(|t| !roll.playable(t)));
+    }
+
+    #[test]
+    fn old_haunts_can_be_reached() {
+        for haunt in cat_haunts() {
+            for x in [-0.15, 0., 0.15] {
+                assert!(cat_safe(haunt.at + cat_point(x, 0.) - cat_point(0., 0.)), "{:?}", haunt.act);
+            }
+        }
+        let (_, paths) = alone(40);
+        for haunt in cat_haunts() {
+            assert!(paths.iter().any(|p| p.act == haunt.act && cat_flat(p.from).distance(haunt.at) < 0.3), "never went to {:?}", haunt.act);
+        }
+    }
+
+    // Some time alone. Collect where the cat went and what it did there.
     fn alone(minutes: u64) -> (Vec<CatStay>, Vec<CatPath>) {
         let mut r = room();
         let (mut stays, mut paths): (Vec<CatStay>, Vec<CatPath>) = (vec![r.festive.cat.stay], vec![]);
@@ -707,7 +848,7 @@ mod stall_cat_tests_mood {
 
     #[test]
     fn the_cat_picks_a_different_way_through_the_stall_each_time() {
-        let (stays, _) = alone(30);
+        let (stays, _) = alone(60);
         let mut exits: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
         let mut naps = BTreeSet::new();
         let mut tours = BTreeSet::new();
@@ -832,7 +973,7 @@ mod stall_cat_tests_mood {
     #[test]
     fn the_cat_seeks_out_who_feeds_it_and_gives_way_to_who_scares_it() {
         let at = cat_point(0., -3.4);
-        let guest = CatVisitor { id: 7, at: at + Vector::X * 1.2, velocity: Vector::ZERO, right: Vector::Z };
+        let guest = CatVisitor { id: 7, at: at + Vector::X * 1.2, velocity: Vector::ZERO, right: Vector::Z, treats: false, idle: false };
         let go = |bond: f32| {
             let mut cat = StallCat::default();
             cat.memory.home = crate::ticks(60.);
