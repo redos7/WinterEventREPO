@@ -2,6 +2,16 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.82
+
+- Фейерверк стал на 70% громче: взлёт, разрывы, треск и осыпающиеся искры, над залом, во дворе и над деревней по дороге. Разница между «близко» и «далеко», за стеклом и в вестибюле осталась прежней, и ваша собственная громкость звуков действует как раньше. Самый резкий удар разрыва придержан, чтобы не хрипел.
+- Это изменение только в моде: обновлять ради него сервер не нужно.
+
+### English
+
+- The fireworks are 70% louder: the launch, the bursts, the crackle and the falling sparks, over the hall, from the grounds and over the village on the ride. The balance between near and far, glass and lobby is as it was, and your own sound volume still applies. The sharpest crack of a burst is held just below distortion.
+- This is in the mod only: the server needs no update for it.
+
 ## 2.34.81
 
 - У коротких сообщений новый вид: справа вверху появляются полоски ночного леса с рельсами, как на экране загрузки. Паровозик привозит имя того, кто вошёл, и увозит имя того, кто вышел. Подарки, монеты, почта, снимки и находки приезжают на вагонах, а семафор или шлагбаум с красным фонарём значит, что что-то не получилось.

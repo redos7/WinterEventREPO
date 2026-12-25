@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.34.82
+
+- The fireworks are 70% louder: the launch, the bursts, the crackle and the falling sparks, over the hall, from the grounds and over the village on the ride. The balance between near and far, glass and lobby is as it was, and your own sound volume still applies. The sharpest crack of a burst is held just below distortion.
+- This is in the mod only: the server needs no update for it.
+- Фейерверк стал на 70% громче: взлёт, разрывы, треск и осыпающиеся искры, над залом, во дворе и над деревней по дороге. Разница между «близко» и «далеко», за стеклом и в вестибюле осталась прежней, и ваша собственная громкость звуков действует как раньше. Самый резкий удар разрыва придержан, чтобы не хрипел.
+- Это изменение только в моде: обновлять ради него сервер не нужно.
+
 ## 2.34.81
 
 - Short messages have a new look: small strips of night forest along a rail at the top right, in the style of the loading screen. The little engine brings in the name of whoever joins and takes away the name of whoever leaves. Gifts, coins, mail, photos and finds ride in on wagons, and a signal or a barrier with a red lamp means that something went wrong.
