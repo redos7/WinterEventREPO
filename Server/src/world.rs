@@ -2940,6 +2940,8 @@ impl Room {
         state["screen_work"] = self.screen_work_snapshot();
         state["screen_net"] = self.screen_net_snapshot();
         state["sparks"] = Value::Array(self.festive.sparks());
+        state["mod"] = json!(WORLD_MOD.as_str());
+        state["mod_old"] = json!({"ru": old_mod()["ru"], "en": old_mod()["en"]});
         state["implemented"].as_array_mut().unwrap().extend([json!("quest_time"), json!("free_sparklers")]);
         if self.library_door.is_some() {
             state["implemented"].as_array_mut().unwrap().extend([json!("clock_gravity"), json!("clock_tunnel")]);
@@ -3963,6 +3965,7 @@ include!("glade_owl.rs");
 include!("hall_lights.rs");
 include!("host_hall.rs");
 include!("players_kick.rs");
+include!("mod_version.rs");
 include!("props.rs");
 include!("hinge.rs");
 include!("night_ride.rs");

@@ -2,6 +2,20 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.89
+
+- На приборе (держите Tab) гость зовёт одного друга за раз: выберите его и нажмите «позвать». Звать всех сразу может только ведущий.
+- Паузы остались: 20 секунд между вызовами и минута до повторного вызова того же друга. Прибор показывает, сколько ждать.
+- Мод старее сервера больше не пускают: окно говорит, какая версия на сервере, какая у вас и где обновить. Моды до этой версии сервер возвращает в меню с той же причиной. Мод новее сервера заходит как раньше.
+- Пульт ведущего, «Сцена»: фильмы нужны не выше 1080p, об этом написано над списком. Фильм, который есть в медиатеке только в 4K, помечен «4K»: он готовится гораздо дольше. Если копий несколько, берётся 1080p. Видео по ссылкам, как и раньше, берутся в 720p.
+- Обновите и мод, и сервер. Вызов всех сразу от кого угодно, кроме ведущего, сервер не примет.
+
+- On the device (hold Tab) a guest calls one friend at a time: pick them, then press the call key. Only the host can call everybody at once.
+- The waits stay: 20 seconds between two calls, a minute before the same friend can be called again. The device shows how long is left.
+- A mod older than the server is not let in: a window says which version the server runs, which one you have and where to update. Mods before this release are sent back to the menu with the same reason. A mod newer than the server gets in as before.
+- Host's desk, "Stage": films have to be 1080p at most, and the list says so. A film the library has only in 4K is marked "4K": preparing it takes far longer. Of several copies the 1080p one is taken. Videos from links are fetched in 720p as before.
+- Update both the mod and the Event Server. The server refuses a call to everybody from anyone but the host.
+
 ## 2.34.88
 
 - У рыночного кота десяток новых занятий. Он катается на спине в снегу, гоняется за своим хвостом, встаёт на задние лапы, дремлет сидя, чихает, выворачивается, чтобы вылизать бок, и сидит, глядя на снежинки.

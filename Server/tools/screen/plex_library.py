@@ -76,12 +76,17 @@ class PlexLibrary:
                     for film in self.request('/library/sections/' + key + '/all').get('Metadata', []):
                         rk = str(film.get('ratingKey', ''))
                         if rk.isdigit() and len(rk) <= 10:
-                            titles['plex' + rk.zfill(10)] = str(film.get('title', 'Фильм')) + (' (' + str(film['year']) + ')' if film.get('year') else '')
+                            titles['plex' + rk.zfill(10)] = str(film.get('title', 'Фильм')) + (' (' + str(film['year']) + ')' if film.get('year') else '') + (' · 4K' if film.get('Media') and all(self.over(m) for m in film['Media']) else '')
                 with self.lock:
                     self.titles = titles
             except Exception:
                 pass  # Missing NAS/Plex must not stop YouTube or expose credentials in exception URLs.
             time.sleep(60)
+
+    @staticmethod
+    def over(media):
+        """Above 1080p: 58-84 Mbit/s to fetch and ten bits to turn into eight; the hall shows 720 lines anyway."""
+        return int(media.get('width') or 0) > 1920 or int(media.get('height') or 0) > 1088
 
     def catalog(self):
         with self.lock:
@@ -100,7 +105,8 @@ class PlexLibrary:
         if vid not in self.catalog():
             raise ValueError('unknown film')
         md = self.request('/library/metadata/' + str(int(vid[4:])) )['Metadata'][0]
-        part = md['Media'][0]['Part'][0]
+        # (Of several copies of a film the first one not above 1080p.)
+        part = next((m for m in md['Media'] if not self.over(m)), md['Media'][0])['Part'][0]
         if self.remote():
             key = str(part.get('key', ''))
             if not key.startswith('/library/parts/'):

@@ -2608,6 +2608,10 @@
    "ru": " — её снимает оператор",
    "en": " — the operator is filming it"
   },
+  "deskstage1080.6396783e": {
+   "ru": " · не выше 1080p",
+   "en": " · 1080p at most"
+  },
   "desktime.0d9ecd06": {
    "ru": "секунду|секунды|секунд",
    "en": "second|seconds"
@@ -5655,6 +5659,10 @@
   "midnightpost.fb75ba4f": {
    "ru": "В письме архивариуса сказано: полуденный мешок шёл под печатью с елью.",
    "en": "The archivist's letter says: the noon sack went out under the fir seal."
+  },
+  "modversion.418968d5": {
+   "ru": "Обновите мод",
+   "en": "Update the mod"
   },
   "nativecabaretclient.09ea53a4": {
    "ru": "Несовместимая физика сервера: нужен профиль PhysX 50 Гц версии 2.20 или новее. Обновите мод и сервер вместе.",

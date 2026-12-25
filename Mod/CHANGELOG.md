@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.34.89
+
+- On the device (hold Tab) a guest calls one friend at a time: pick them, then press the call key. Only the host can call everybody at once.
+- The waits stay: 20 seconds between two calls, a minute before the same friend can be called again. The device shows how long is left.
+- A mod older than the server is not let in: a window says which version the server runs, which one you have and where to update. Mods before this release are sent back to the menu with the same reason. A mod newer than the server gets in as before.
+- Host's desk, "Stage": films have to be 1080p at most, and the list says so. A film the library has only in 4K is marked "4K": preparing it takes far longer. Of several copies the 1080p one is taken. Videos from links are fetched in 720p as before.
+- Update both the mod and the Event Server. The server refuses a call to everybody from anyone but the host.
+- На приборе (держите Tab) гость зовёт одного друга за раз: выберите его и нажмите «позвать». Звать всех сразу может только ведущий.
+- Паузы остались: 20 секунд между вызовами и минута до повторного вызова того же друга. Прибор показывает, сколько ждать.
+- Мод старее сервера больше не пускают: окно говорит, какая версия на сервере, какая у вас и где обновить. Моды до этой версии сервер возвращает в меню с той же причиной. Мод новее сервера заходит как раньше.
+- Пульт ведущего, «Сцена»: фильмы нужны не выше 1080p, об этом написано над списком. Фильм, который есть в медиатеке только в 4K, помечен «4K»: он готовится гораздо дольше. Если копий несколько, берётся 1080p. Видео по ссылкам, как и раньше, берутся в 720p.
+- Обновите и мод, и сервер. Вызов всех сразу от кого угодно, кроме ведущего, сервер не примет.
+
 ## 2.34.88
 
 - The market cat has a dozen new things to do. It rolls on its back in the snow, chases its own tail, stands up on its hind legs, dozes off sitting up, sneezes, twists round to groom its side and sits watching the flakes.

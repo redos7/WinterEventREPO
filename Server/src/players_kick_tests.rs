@@ -62,7 +62,7 @@ fn a_kick_marks_the_row_with_the_reason_and_stops_input_and_actions() {
     assert_eq!(p["removed"], true);
     assert_eq!(p["removed_reason"], "shouting  into the mic", "control characters dropped, trimmed");
     assert!(row(&r, 3).get("removed_reason").is_none(), "only on the removed row");
-    assert_eq!(quest(&mut r, 2, json!({"do":"ping","ms":40})), Err("removed".into()), "no actions while the adapter closes");
+    assert_eq!(quest(&mut r, 2, json!({"do":"ping","ms":40,"mod":WORLD_MOD.as_str()})), Err("removed".into()), "no actions while the adapter closes");
     let long = "x".repeat(300);
     quest(&mut r, 1, json!({"do":"remove","actor":3,"reason":long})).unwrap();
     assert_eq!(r.players[&3].removed_reason.chars().count(), KICK_REASON_MAX);
@@ -104,16 +104,16 @@ fn an_old_client_hello_and_old_remove_still_work() {
 fn ping_is_published_smoothed_rate_limited_and_not_a_revision() {
     let mut r = room();
     let rev = r.revision;
-    quest(&mut r, 3, json!({"do":"ping","ms":90})).unwrap();
+    quest(&mut r, 3, json!({"do":"ping","ms":90,"mod":WORLD_MOD.as_str()})).unwrap();
     assert_eq!(row(&r, 3)["ping"], 90, "a guest reports their own; first report as is");
     assert_eq!(r.revision, rev, "a ping is not a world revision");
-    quest(&mut r, 3, json!({"do":"ping","ms":900})).unwrap();
+    quest(&mut r, 3, json!({"do":"ping","ms":900,"mod":WORLD_MOD.as_str()})).unwrap();
     assert_eq!(row(&r, 3)["ping"], 90, "a second report within 2 s is dropped quietly");
     run(&mut r, 2.1);
-    quest(&mut r, 3, json!({"do":"ping","ms":390})).unwrap();
+    quest(&mut r, 3, json!({"do":"ping","ms":390,"mod":WORLD_MOD.as_str()})).unwrap();
     assert_eq!(row(&r, 3)["ping"], 190, "a third of the way to the new report");
     run(&mut r, 2.1);
-    quest(&mut r, 3, json!({"do":"ping","ms":4_000_000})).unwrap();
+    quest(&mut r, 3, json!({"do":"ping","ms":4_000_000,"mod":WORLD_MOD.as_str()})).unwrap();
     assert!(row(&r, 3)["ping"].as_u64().unwrap() <= 9999, "clamped");
     assert!(row(&r, 2)["ping"].is_null(), "others untouched");
 }

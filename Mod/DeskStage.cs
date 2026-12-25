@@ -190,7 +190,7 @@ namespace StarlightCabaret
             DeskKit.Say(queueCaption,L.T("ОЧЕРЕДЬ · ")+(queue?.Count??0));
             var films=Films();int pages=Math.Max(1,(films.Length+TileCols*TileRows-1)/(TileCols*TileRows));filmAt=Mathf.Clamp(filmAt,0,pages-1);
             var all=screen?["films"] as JObject;
-            DeskKit.Say(filmCaption,L.T("ФИЛЬМЫ PLEX · ")+(all==null||!all.HasValues?L.T("медиатека недоступна"):filmFilter.Length>0?films.Length+L.T(" из ")+all.Count:all.Count+L.T(" · по алфавиту")));
+            DeskKit.Say(filmCaption,L.T("ФИЛЬМЫ PLEX · ")+(all==null||!all.HasValues?L.T("медиатека недоступна"):filmFilter.Length>0?films.Length+L.T(" из ")+all.Count:all.Count+L.T(" · не выше 1080p")));
             DeskKit.Say(filmPage,films.Length==0?(all!=null&&all.HasValues?L.T("нет такого"):""):(filmAt+1)+" / "+pages);
             DeskKit.Enable(filmPrev,pages>1);DeskKit.Enable(filmNext,pages>1);
             for(int i=0;i<tiles.Count;i++)
