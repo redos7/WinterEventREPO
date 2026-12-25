@@ -13,6 +13,7 @@ import screen_fetcher as sf
 
 FFMPEG = next((p for p in ('/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/usr/bin/ffmpeg') if os.access(p, os.X_OK)), None)
 VK = 'vk-77521_162222515'
+PLAIN = ['--fixup', 'never', '--hls-use-mpegts']  # what every run of yt-dlp gets
 
 # The stand-in yt-dlp: argv goes to $VKFAKE/argv.log; -J prints $VKFAKE/info.json (or fails with $VKFAKE/error.txt);
 # a download copies $VKFAKE/<format id>.media to -o in small pieces, as a download would grow.
@@ -64,7 +65,7 @@ class Ids(unittest.TestCase):
         self.assertEqual(sf.source_url('mN0zPOpADL4'), 'https://www.youtube.com/watch?v=mN0zPOpADL4')
         YT = 'mN0zPOpADL4'
         a = SimpleNamespace(yt_dlp_proxy='socks5://127.0.0.1:1080', vk_proxy=None)  # a pre-2.30.3 config: the old key only
-        self.assertEqual(sf.yt_dlp_args(a, YT), ['--proxy', 'socks5://127.0.0.1:1080'])
+        self.assertEqual(sf.yt_dlp_args(a, YT), PLAIN + ['--proxy', 'socks5://127.0.0.1:1080'])
         vk = sf.yt_dlp_args(a, VK)
         self.assertIn('--use-extractors', vk)
         self.assertEqual(vk[vk.index('--use-extractors') + 1], 'vk')
@@ -77,22 +78,22 @@ class Ids(unittest.TestCase):
             return sf.yt_dlp_args(a, YT), sf.yt_dlp_args(a, VK)
         # both keys
         yt, vk = args(youtube_proxy='socks5h://127.0.0.1:1080', vk_proxy='socks5h://127.0.0.1:1081')
-        self.assertEqual(yt, ['--proxy', 'socks5h://127.0.0.1:1080'])
+        self.assertEqual(yt, PLAIN + ['--proxy', 'socks5h://127.0.0.1:1080'])
         self.assertEqual(vk[-2:], ['--proxy', 'socks5h://127.0.0.1:1081'])
         # empty = direct, even with the old key present
         yt, vk = args(youtube_proxy='', vk_proxy='socks5h://127.0.0.1:1081', yt_dlp_proxy='socks5://127.0.0.1:1080')
-        self.assertEqual(yt, [])
+        self.assertEqual(yt, PLAIN)
         self.assertEqual(vk[-2:], ['--proxy', 'socks5h://127.0.0.1:1081'])
         yt, vk = args(youtube_proxy='', vk_proxy='')
-        self.assertEqual(yt, [])
+        self.assertEqual(yt, PLAIN)
         self.assertNotIn('--proxy', vk)
         # nothing set: direct
         yt, vk = args()
-        self.assertEqual(yt, [])
+        self.assertEqual(yt, PLAIN)
         self.assertNotIn('--proxy', vk)
         # fallback only for the source whose own key is absent
         yt, vk = args(vk_proxy='http://proxy.example:3128', yt_dlp_proxy='socks5://127.0.0.1:1080')
-        self.assertEqual(yt, ['--proxy', 'socks5://127.0.0.1:1080'])
+        self.assertEqual(yt, PLAIN + ['--proxy', 'socks5://127.0.0.1:1080'])
         self.assertEqual(vk[-2:], ['--proxy', 'http://proxy.example:3128'])
         for ok in ('socks5://u:p@10.0.0.1:1080', 'socks4a://h:1', 'https://p.example:443/', 'socks5h://[::1]:1080'):
             self.assertEqual(sf.source_proxy(SimpleNamespace(vk_proxy=ok), 'vk'), (ok, None), ok)
@@ -104,7 +105,7 @@ class Ids(unittest.TestCase):
             with self.assertRaises(sf.Refused) as c:
                 sf.yt_dlp_args(a, VK)
             self.assertEqual(c.exception.args[0], 'unreachable')
-            self.assertEqual(sf.yt_dlp_args(a, YT), [])
+            self.assertEqual(sf.yt_dlp_args(a, YT), PLAIN)
         sf.check_proxies(SimpleNamespace(youtube_proxy='socks5://u:secret@h:1', vk_proxy='nope'))  # logs, never raises
 
 
@@ -240,7 +241,8 @@ class Whole(unittest.TestCase):
                 self.assertGreater((out / ('a%05d.opk' % k)).stat().st_size, 100)
             downloads = [json.loads(l) for l in (d / 'argv.log').read_text().splitlines() if '-J' not in l]
             self.assertEqual(len(downloads), 1, 'one download feeds the picture and the sound')
-            self.assertEqual(downloads[0][-1], 'https://vk.com/video-77521_162222515')
+            self.assertEqual(downloads[0][-2], '--load-info-json')
+            self.assertIn('--continue', downloads[0])
             return status
 
     def test_hls_streams_as_it_comes(self):

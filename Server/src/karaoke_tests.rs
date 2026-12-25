@@ -28,8 +28,8 @@ impl K {
     }
     /// The screen fetcher's word: alive, takes VK, and these videos ready with this length.
     fn fetcher(&mut self, ready: &[(&str, f64)]) {
-        let videos = ready.iter().map(|(id, d)| (id.to_string(), FetchVideo { state: "ready".into(), title: format!("Video {id}"), duration: *d, error: String::new(), key: format!("{id}-v1"), seg: 2., have: vec![[0, (*d / 2.).ceil() as u32]] })).collect();
-        let s = FetchStatus { films: Default::default(), base: "https://event.srv.test/screen/".into(), alive: now(), videos, sources: vec!["youtube".into(), "vk".into()] };
+        let videos = ready.iter().map(|(id, d)| (id.to_string(), FetchVideo { state: "ready".into(), title: format!("Video {id}"), duration: *d, error: String::new(), key: format!("{id}-v1"), seg: 2., have: vec![[0, (*d / 2.).ceil() as u32]], ..Default::default() })).collect();
+        let s = FetchStatus { films: Default::default(), base: "https://event.srv.test/screen/".into(), alive: now(), videos, sources: vec!["youtube".into(), "vk".into()], ..Default::default() };
         self.r.screen_status(&s, now());
     }
     fn k(&mut self, actor: i32, k: Value) -> Result<()> {
@@ -635,4 +635,29 @@ fn jury_plays_the_evening_as_a_guest() {
     let teams = k.snap()["quest"]["teams"].clone();
     let dealt = |a: i32| teams.as_array().unwrap().iter().any(|t| t["members"].as_array().unwrap().contains(&json!(a)));
     assert_eq!((dealt(3), dealt(4)), (true, false), "dealt into a team: {teams}");
+}
+
+/// (2.34.78) A song waits for its singer as long as it takes; the host may start all the same, and setting the waiting off
+/// for the evening does not start a song without its singer.
+#[test]
+fn karaoke_waits_for_the_singer_until_the_host_forces_it() {
+    use crate::world::ScreenCommand as C;
+    for wait in [true, false] {
+        let mut k = K::new();
+        k.k(1, json!({"op": "song_add", "link": YT})).unwrap();
+        k.fetcher(&[(YT_ID, 30.)]);
+        for a in 1..=5 { k.r.screen_command(a, C::Able).unwrap(); }
+        if !wait { k.r.screen_command(1, C::Wait { on: false }).unwrap(); }
+        k.k(2, json!({"op": "ask", "song": 1})).unwrap();
+        k.k(1, json!({"op": "admit", "actor": 2, "yes": true})).unwrap();
+        k.k(1, json!({"op": "call"})).unwrap();
+        k.k(1, json!({"op": "start"})).unwrap();
+        for a in [1, 3, 4, 5] { k.r.screen_command(a, C::Load { item: 1, pct: 100, ok: true, why: String::new() }).unwrap(); }
+        k.ticks(crate::ticks(20.));
+        let s = k.snap();
+        assert_eq!((&s["screen_play"]["waiting"], &s["screen_net"]["singer"]), (&json!(true), &json!(2)));
+        assert!(k.r.karaoke_singing());
+        if wait { k.r.screen_command(1, C::Force).unwrap(); } else { k.r.screen_command(2, C::Load { item: 1, pct: 100, ok: true, why: String::new() }).unwrap(); k.ticks(1); }
+        assert_eq!(k.snap()["screen_play"]["waiting"], false);
+    }
 }

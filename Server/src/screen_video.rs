@@ -15,6 +15,12 @@
 // a host-selected id from the trusted Plex catalog; no player-provided URL or filesystem path is handed to a process.
 // It waits for everybody (`waiting`) when the playhead would pass what has been made, and starts again once enough
 // is ready ahead: all the clients stop and start together instead of each running dry on its own.
+//
+// (2.34.78) Before a video starts it also waits a little for the players: each client that can (`able`) says how much of the
+// first seconds it has (`load`), and the start comes when all of them have it, after SCREEN_WAIT at the latest, or at once
+// when the host says so (`force`, or `wait` off for the evening). Only a karaoke singer is waited for without an end: a
+// song cannot begin without them. Who comes later joins at the room's moment. What the fetcher is doing (`screen_work`)
+// and who still has no picture (`screen_net`) are keys that never touch `revision`: they ride the once-a-second state.
 
 /// The most videos a queue holds.
 pub const SCREEN_QUEUE: usize = 20;
@@ -22,6 +28,16 @@ pub const SCREEN_QUEUE: usize = 20;
 const SCREEN_LEAD_TICKS: u64 = crate::ticks(1.5);
 /// After a seek or a stall, inside what is already made (0.5 s).
 const SCREEN_SEEK_LEAD_TICKS: u64 = crate::ticks(0.5);
+/// Before a video starts, the most the room waits for players who are still loading it.
+pub const SCREEN_WAIT_TICKS: u64 = crate::ticks(8.);
+/// The start's lead when everybody has said they have the first seconds.
+const SCREEN_ALL_LEAD_TICKS: u64 = crate::ticks(0.75);
+/// A player without the picture this long is news for the hosts.
+const SCREEN_STUCK_TICKS: u64 = crate::ticks(10.);
+/// After «try again» the fetcher's old refusal is not believed for this long.
+const SCREEN_AGAIN_TICKS: u64 = crate::ticks(3.);
+/// Why a client has no picture, in its own word; anything else reads "loading".
+const SCREEN_WHY: [&str; 6] = ["loading", "slow", "no_server", "busy", "picture", "off"];
 /// How much must be made ahead of the playhead before it runs (or runs again after a stall), seconds.
 const SCREEN_AHEAD: f64 = 6.;
 /// The longest jump of one seek, seconds.
@@ -57,6 +73,16 @@ pub enum ScreenCommand {
     Volume { percent: u8 },
     /// Anybody: this client plays the item on the screen in step (ok), or cannot (!ok).
     Ready { item: u32, ok: bool },
+    /// (2.34.78) Anybody: this client reports how it loads (`load`), so it may be waited for.
+    Able,
+    /// Anybody: `pct` of the seconds ahead are here; ok: enough to play (or playing in step); why: one of SCREEN_WHY.
+    Load { item: u32, pct: u8, ok: bool, #[serde(default)] why: String },
+    /// Host: start now, for those who have it; the others come in when they do.
+    Force,
+    /// Host: whether a start waits for the players at all.
+    Wait { on: bool },
+    /// Host: have the fetcher try a refused video again.
+    Again { item: u32 },
 }
 
 /// What the fetcher says (status.json). Everything in it is checked before it reaches a client.
@@ -75,6 +101,12 @@ pub struct FetchStatus {
     /// The link sources this fetcher handles (2.30: "vk"); an older fetcher says nothing and takes YouTube only.
     #[serde(default)]
     pub sources: Vec<String>,
+    /// (2.34.78) Every address clients may fetch from, in the order to try; `base` is the one older clients use.
+    #[serde(default)]
+    pub bases: Vec<String>,
+    /// The paid spare way is used up: a calm word for the hosts, nothing else changes.
+    #[serde(default)]
+    pub spare_used: bool,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct FetchVideo {
@@ -96,10 +128,30 @@ pub struct FetchVideo {
     /// The segments that exist, as [first, end) runs of indices.
     #[serde(default)]
     pub have: Vec<[u32; 2]>,
+    /// (2.34.78) What it is doing: lookup, download, convert, wait (between two tries), queued, ready, error.
+    #[serde(default)]
+    pub phase: String,
+    /// Percent of the source downloaded, where its size is known.
+    #[serde(default)]
+    pub pct: Option<u8>,
+    /// Tries without success so far, why the last one failed (a word of SCREEN_ERRORS), seconds to the next.
+    #[serde(default)]
+    pub tries: u32,
+    #[serde(default)]
+    pub last: String,
+    #[serde(default)]
+    pub next: Option<u32>,
+    /// The way it comes: "spare" or "usual".
+    #[serde(default)]
+    pub via: String,
+    /// A small picture (l<n>.webm) is beside every big one.
+    #[serde(default)]
+    pub small: bool,
 }
+const SCREEN_PHASES: [&str; 7] = ["lookup", "download", "convert", "wait", "queued", "ready", "error"];
 /// Why a video cannot be played, as the fetcher says it; anything else reads "failed".
 /// (2.30: login_required — VK shows it only to a signed-in account; unreachable — the server cannot reach the site.)
-const SCREEN_ERRORS: [&str; 18] = ["live", "upcoming", "age_restricted", "private", "members_only", "unavailable", "too_long", "download_failed", "convert_failed", "no_space", "timeout", "failed", "no_formats", "geo_blocked", "plex_unavailable", "plex_unsupported", "login_required", "unreachable"];
+const SCREEN_ERRORS: [&str; 21] = ["live", "upcoming", "age_restricted", "private", "members_only", "unavailable", "too_long", "download_failed", "convert_failed", "no_space", "timeout", "failed", "no_formats", "geo_blocked", "plex_unavailable", "plex_unsupported", "login_required", "unreachable", "site_refused", "stalled", "bot_check"];
 /// The sources this world takes, in the screen's snapshot: a client offers VK links only where "vk" is listed, and
 /// the world lists (and takes) it only once its fetcher has said it handles VK: a 2.29 fetcher would drop VK ids and
 /// leave them «preparing» for ever.
@@ -133,6 +185,11 @@ struct ScreenItem {
     /// Who plays it in step (ready) or cannot (failed), while it is on the screen.
     ready: std::collections::BTreeSet<i32>,
     failed: std::collections::BTreeSet<i32>,
+    /// What the fetcher is doing with it, for the hosts (screen_work); its small picture; the host's tries again.
+    work: Value,
+    small: bool,
+    again: u32,
+    again_at: Option<u64>,
 }
 impl ScreenItem {
     fn segments(&self) -> u32 { if self.seg > 0. && self.duration > 0. { (self.duration / self.seg).ceil() as u32 } else { 0 } }
@@ -161,6 +218,10 @@ struct ScreenPlay {
     /// The position `at` (seconds) holds at this tick; while running it goes on from there with the ticks.
     tick: u64,
     at: f64,
+    /// Its first start: enough is made since this tick, and the players are waited for.
+    gate: Option<u64>,
+    /// The host does not want to wait for them.
+    forced: bool,
 }
 impl ScreenPlay {
     fn running(&self) -> bool { self.playing && !self.waiting }
@@ -179,10 +240,20 @@ pub(crate) struct Screen {
     fetcher_seen: bool,
     /// The fetcher has said it handles VK (kept while it is quiet for a moment).
     vk: bool,
+    bases: Vec<String>,
+    spare_used: bool,
+    /// A start waits for the players (the host's setting).
+    wait: bool,
+    /// Who reports how they load; what they said of the video on the screen; since when they are without it.
+    able: std::collections::BTreeSet<i32>,
+    loads: BTreeMap<i32, ScreenLoad>,
+    without: BTreeMap<i32, u64>,
 }
+#[derive(Clone, Debug)]
+struct ScreenLoad { item: u32, pct: u8, ok: bool, why: &'static str }
 impl Default for Screen {
     fn default() -> Self {
-        Self { queue: Vec::new(), films: BTreeMap::new(), serial: 0, current: None, volume: SCREEN_DEFAULT_VOLUME, base: String::new(), fetcher_seen: false, vk: false }
+        Self { queue: Vec::new(), films: BTreeMap::new(), serial: 0, current: None, volume: SCREEN_DEFAULT_VOLUME, base: String::new(), fetcher_seen: false, vk: false, bases: Vec::new(), spare_used: false, wait: true, able: Default::default(), loads: BTreeMap::new(), without: BTreeMap::new() }
     }
 }
 
@@ -313,7 +384,9 @@ impl Room {
         if entry.state == ScreenState::Error { return Err("video_error".into()); }
         entry.ready.clear();
         entry.failed.clear();
-        self.screen.current = Some(ScreenPlay { item: entry.item, playing: true, waiting: true, tick: self.tick, at: 0. });
+        self.screen.current = Some(ScreenPlay { item: entry.item, playing: true, waiting: true, tick: self.tick, at: 0., gate: None, forced: false });
+        self.screen.loads.clear();
+        self.screen.without.clear();
         self.screen_flow();
         Ok(())
     }
@@ -326,6 +399,38 @@ impl Room {
             let changed = if ok { entry.failed.remove(&actor) | entry.ready.insert(actor) } else { entry.ready.remove(&actor) | entry.failed.insert(actor) };
             if changed { self.revision += 1; }
             return Ok(());
+        }
+        match &command {
+            ScreenCommand::Able => { self.screen.able.insert(actor); return Ok(()); }
+            ScreenCommand::Load { item, pct, ok, why } => {
+                // (No `revision` here: sixty clients report every second.)
+                if self.screen.current.is_none_or(|c| c.item != *item) { return Err("not_on_screen".into()); }
+                let index = self.screen_item(*item)?;
+                let why = SCREEN_WHY.iter().find(|w| *w == why).copied().unwrap_or("loading");
+                self.screen.able.insert(actor);
+                self.screen.loads.insert(actor, ScreenLoad { item: *item, pct: (*pct).min(100), ok: *ok, why });
+                let entry = &mut self.screen.queue[index];
+                if *ok { entry.failed.remove(&actor); entry.ready.insert(actor); self.screen.without.remove(&actor); } else { entry.ready.remove(&actor); }
+                return Ok(());
+            }
+            ScreenCommand::Force | ScreenCommand::Wait { .. } | ScreenCommand::Again { .. } => {
+                if kind != StageRole::Host { return Err("host_required".into()); }
+                match command {
+                    ScreenCommand::Force => { self.screen.current.as_mut().ok_or("no_video")?.forced = true; self.screen_flow(); }
+                    ScreenCommand::Wait { on } => { self.screen.wait = on; self.screen_flow(); }
+                    ScreenCommand::Again { item } => {
+                        let (index, now) = (self.screen_item(item)?, self.tick);
+                        let entry = &mut self.screen.queue[index];
+                        if entry.state != ScreenState::Error { return Err("not_failed".into()); }
+                        (entry.state, entry.again, entry.again_at, entry.work) = (ScreenState::Preparing, entry.again + 1, Some(now), Value::Null);
+                        entry.error.clear();
+                    }
+                    _ => unreachable!(),
+                }
+                self.revision += 1;
+                return Ok(());
+            }
+            _ => {}
         }
         // Each queue item and the active screen are controlled by their source's role.
         let source = match &command {
@@ -343,7 +448,7 @@ impl Room {
         if kind != source.role() { return Err(source.refusal().into()); }
         let now = self.tick;
         match command {
-            ScreenCommand::Ready { .. } => unreachable!(),
+            ScreenCommand::Ready { .. } | ScreenCommand::Able | ScreenCommand::Load { .. } | ScreenCommand::Force | ScreenCommand::Wait { .. } | ScreenCommand::Again { .. } => unreachable!(),
             ScreenCommand::Add { link } | ScreenCommand::Film { id: link } => {
                 let (source, id) = if source == ScreenSource::Plex {
                     if !self.screen.films.contains_key(&link) { return Err("unknown_film".into()); } (source, link)
@@ -351,7 +456,7 @@ impl Room {
                 if self.screen.queue.iter().any(|i| i.id == id) { return Err("already_queued".into()); }
                 if self.screen.queue.len() >= SCREEN_QUEUE { return Err("queue_full".into()); }
                 self.screen.serial += 1;
-                self.screen.queue.push(ScreenItem { item: self.screen.serial, source, id, title: String::new(), duration: 0., state: ScreenState::Preparing, error: String::new(), key: String::new(), seg: 0., have: Vec::new(), ready: Default::default(), failed: Default::default() });
+                self.screen.queue.push(ScreenItem { item: self.screen.serial, source, id, title: String::new(), duration: 0., state: ScreenState::Preparing, error: String::new(), key: String::new(), seg: 0., have: Vec::new(), ready: Default::default(), failed: Default::default(), work: Value::Null, small: false, again: 0, again_at: None });
             }
             ScreenCommand::Show { item } => {
                 let index = self.screen_item(item)?;
@@ -422,11 +527,25 @@ impl Room {
         if c.waiting {
             // Ready from here: enough ahead, or everything up to the end.
             let enough = made.is_some_and(|m| m >= (at + SCREEN_AHEAD).min(end) - 1e-6);
-            if entry.state == ScreenState::Ready && enough {
+            // (A video refused halfway still plays what is made of it.)
+            if (entry.state == ScreenState::Ready || entry.state == ScreenState::Error && at > 0.01) && enough {
                 // From the very beginning the clients have nothing yet; inside a video they mostly have it.
-                let lead = if at < 0.01 { SCREEN_LEAD_TICKS } else { SCREEN_SEEK_LEAD_TICKS };
-                self.screen.current = Some(ScreenPlay { waiting: false, tick: self.tick + lead, at, ..c });
-                self.revision += 1;
+                let lead = if at < 0.01 {
+                    let pending = self.screen_pending(c.item);
+                    let singer = self.screen_singer(c.item).filter(|a| pending.contains(a));
+                    let Some(since) = c.gate else {
+                        // The first moment it could start: from here the players are waited for.
+                        if !pending.is_empty() && !c.forced && (self.screen.wait || singer.is_some()) {
+                            self.screen.current = Some(ScreenPlay { gate: Some(self.tick), ..c });
+                            self.revision += 1;
+                            return;
+                        }
+                        return self.screen_start(c, at, SCREEN_LEAD_TICKS);
+                    };
+                    if !pending.is_empty() && !c.forced && (singer.is_some() || self.screen.wait && self.tick < since + SCREEN_WAIT_TICKS) { return; }
+                    if pending.is_empty() && self.players.keys().all(|a| self.screen.able.contains(a)) { SCREEN_ALL_LEAD_TICKS } else { SCREEN_LEAD_TICKS }
+                } else { SCREEN_SEEK_LEAD_TICKS };
+                self.screen_start(c, at, lead);
             }
         } else if made.is_none_or(|m| m < end && at >= m - 0.25) {
             // Ran into what is not made yet: everybody holds here.
@@ -434,9 +553,37 @@ impl Room {
             self.revision += 1;
         }
     }
+    fn screen_start(&mut self, c: ScreenPlay, at: f64, lead: u64) {
+        self.screen.current = Some(ScreenPlay { waiting: false, tick: self.tick + lead, at, gate: None, ..c });
+        self.revision += 1;
+    }
+    /// Who reports how they load and does not have the video on the screen yet.
+    fn screen_pending(&self, item: u32) -> Vec<i32> {
+        self.screen.able.iter().filter(|a| self.players.contains_key(a) && !self.screen.loads.get(a).is_some_and(|l| l.item == item && l.ok)).copied().collect()
+    }
+    /// The one singing to this video, who has to have it.
+    fn screen_singer(&self, item: u32) -> Option<i32> {
+        self.karaoke_singing_to(item).filter(|a| self.screen.able.contains(a) && self.players.contains_key(a))
+    }
+    /// Once in half a second: since when each player is without the video though it could be had.
+    fn screen_watch(&mut self) {
+        if self.tick % crate::ticks(0.5) != 0 { return; }
+        let Some(c) = self.screen.current else { self.screen.without.clear(); return };
+        // While the server itself is still making it, nobody is behind.
+        if !c.playing || c.waiting && c.gate.is_none() { self.screen.without.clear(); return; }
+        let pending = self.screen_pending(c.item);
+        self.screen.without.retain(|a, _| pending.contains(a));
+        let now = self.tick;
+        for a in pending { self.screen.without.entry(a).or_insert(now); }
+        if let Some(entry) = self.screen.queue.iter_mut().find(|i| i.item == c.item) {
+            // The count older hosts read: «не грузится у».
+            for (a, since) in &self.screen.without { if now >= since + SCREEN_STUCK_TICKS { entry.failed.insert(*a); } }
+        }
+    }
     /// Every tick: hold or go on (screen_flow), and a video that has played to its end gives the screen to the next
     /// playable one in the queue, or leaves it free.
     fn screen_step(&mut self) {
+        self.screen_watch();
         let Some(c) = self.screen.current else { return };
         let Some(index) = self.screen.queue.iter().position(|i| i.item == c.item) else { self.screen.current = None; self.revision += 1; return };
         let duration = self.screen.queue[index].duration;
@@ -452,13 +599,16 @@ impl Room {
     }
     fn screen_leave(&mut self, actor: i32) {
         for item in &mut self.screen.queue { item.ready.remove(&actor); item.failed.remove(&actor); }
+        self.screen.able.remove(&actor);
+        self.screen.loads.remove(&actor);
+        self.screen.without.remove(&actor);
     }
     /// What this room needs from the fetcher: every queued id, and for the one on the screen the segment it is at.
     pub fn screen_wanted(&self) -> Vec<ScreenWant> {
-        self.screen.queue.iter().filter(|i| i.state != ScreenState::Error || self.screen.current.is_some_and(|c| c.item == i.item)).map(|i| {
+        self.screen.queue.iter().enumerate().filter(|(_, i)| i.state != ScreenState::Error || self.screen.current.is_some_and(|c| c.item == i.item)).map(|(place, i)| {
             let on = self.screen.current.filter(|c| c.item == i.item);
             let from = on.map(|c| if i.seg > 0. { (c.position(self.tick) / i.seg).floor() as u32 } else { 0 });
-            ScreenWant { id: i.id.clone(), screen: on.is_some(), from }
+            ScreenWant { id: i.id.clone(), screen: on.is_some(), from, place: place as u32, again: i.again }
         }).collect()
     }
     /// What the fetcher has made of the queue; `now` in Unix seconds.
@@ -469,11 +619,21 @@ impl Room {
         let alive = status.alive.is_finite() && now - status.alive < SCREEN_FETCHER_STALE;
         let base = if screen_base_ok(&status.base) { status.base.clone() } else { String::new() };
         if base != self.screen.base { self.screen.base = base; changed = true; }
+        if status.spare_used != self.screen.spare_used { self.screen.spare_used = status.spare_used; changed = true; }
+        let mut bases: Vec<String> = Vec::new();
+        for b in status.bases.iter().filter(|b| screen_base_ok(b)) { if bases.len() < 6 && !bases.contains(b) { bases.push(b.clone()); } }
+        if bases != self.screen.bases { self.screen.bases = bases; changed = true; }
         if alive != self.screen.fetcher_seen { self.screen.fetcher_seen = alive; changed = true; }
         let vk = status.sources.iter().any(|s| s == "vk");
         if alive && vk != self.screen.vk { self.screen.vk = vk; changed = true; }
+        let (tick, on_screen) = (self.tick, self.screen.current.map(|c| c.item));
         for entry in &mut self.screen.queue {
             let Some(v) = status.videos.get(&entry.id) else { continue };
+            if v.state == "error" && entry.again_at.is_some_and(|t| tick < t + SCREEN_AGAIN_TICKS) { continue; }
+            // (No `revision`: it moves every second while a video downloads.)
+            let word = |w: &str, known: &[&str]| known.iter().find(|k| **k == w).map_or("", |k| *k).to_string();
+            entry.work = json!({"item": entry.item, "phase": word(&v.phase, &SCREEN_PHASES), "pct": v.pct.map(|p| p.min(100)), "tries": v.tries.min(999), "last": word(&v.last, &SCREEN_ERRORS), "next": v.next.map(|n| n.min(999)), "via": word(&v.via, &["spare", "usual"])});
+            entry.small = v.small;
             let title = screen_title(&v.title);
             let duration = if v.duration.is_finite() && v.duration > 0. && v.duration < 6. * 3600. { (v.duration * 1000.).round() / 1000. } else { 0. };
             let seg = if v.seg.is_finite() && SCREEN_SEGMENT.contains(&v.seg) { v.seg } else { 0. };
@@ -489,10 +649,14 @@ impl Room {
             // The video on the screen keeps its facts if the fetcher forgets them for a moment (a restart): its
             // segments that exist stay where they are.
             if entry.state == ScreenState::Ready && state == ScreenState::Preparing && self.screen.current.is_some_and(|c| c.item == entry.item) { continue; }
+            // Refused while it plays: what is made of it stays.
+            let (key, seg, have) = if state == ScreenState::Error && on_screen == Some(entry.item) { (entry.key.clone(), entry.seg, entry.have.clone()) } else { (key, seg, have) };
+            // (Not said again is not forgotten: only a new title or length is a change.)
+            let title = if title.is_empty() { entry.title.clone() } else { title };
+            let duration = if duration > 0. { duration } else { entry.duration };
             let before = (entry.state, &entry.error, &entry.title, entry.duration, &entry.key, entry.seg, &entry.have);
             if before != (state, &error, &title, duration, &key, seg, &have) { changed = true; }
-            if !title.is_empty() { entry.title = title; }
-            if duration > 0. { entry.duration = duration; }
+            (entry.title, entry.duration) = (title, duration);
             (entry.state, entry.error, entry.key, entry.seg, entry.have) = (state, error, key, seg, have);
         }
         if changed { self.revision += 1; }
@@ -503,7 +667,7 @@ impl Room {
         let s = &self.screen;
         let s_vk = s.vk;
         json!({
-            "poster_base": s.base, "films": s.films, "fetcher": s.fetcher_seen, "volume": s.volume, "sources": SCREEN_SOURCES.iter().filter(|s| **s != "vk" || s_vk).collect::<Vec<_>>(),
+            "poster_base": s.base, "films": s.films, "fetcher": s.fetcher_seen, "volume": s.volume, "wait": s.wait, "spare_used": s.spare_used, "sources": SCREEN_SOURCES.iter().filter(|s| **s != "vk" || s_vk).collect::<Vec<_>>(),
             "queue": s.queue.iter().map(|i| json!({"item": i.item, "source": i.source, "id": i.id, "title": i.title, "duration": i.duration, "state": i.state, "error": i.error, "made": i.made()})).collect::<Vec<_>>(),
         })
     }
@@ -515,8 +679,26 @@ impl Room {
         json!({
             "item": c.item, "source": i.source, "owner": i.source.role(), "title": i.title, "duration": i.duration,
             "playing": c.playing, "waiting": c.waiting, "tick": c.tick, "at": (c.at * 1000.).round() / 1000.,
+            "gate": c.gate.map(|t| t + SCREEN_WAIT_TICKS), "bases": s.bases, "small": i.small,
             "base": s.base, "key": i.key, "seg": i.seg, "have": i.have, "volume": s.volume,
         })
+    }
+    /// What the fetcher does with every queued video that is not whole yet.
+    fn screen_work_snapshot(&self) -> Value {
+        self.screen.queue.iter().filter(|i| !i.work.is_null() && !(i.state == ScreenState::Ready && i.complete())).map(|i| i.work.clone()).collect::<Vec<_>>().into()
+    }
+    /// Who does not have the video on the screen: [actor, percent, why, seconds without it (by fives)], and who has a mod
+    /// that does not say. `wait`: how many the start waits for; `singer`: the one it cannot do without.
+    fn screen_net_snapshot(&self) -> Value {
+        let Some(c) = self.screen.current else { return Value::Null };
+        let pending = self.screen_pending(c.item);
+        let behind = pending.iter().map(|a| {
+            let l = self.screen.loads.get(a).filter(|l| l.item == c.item);
+            let secs = self.screen.without.get(a).map_or(0, |t| self.tick.saturating_sub(*t) / crate::ticks(5.) * 5).min(995);
+            json!([a, l.map_or(0, |l| l.pct), l.map_or("busy", |l| l.why), secs])
+        }).collect::<Vec<_>>();
+        json!({"item": c.item, "behind": behind, "old": self.players.keys().filter(|a| !self.screen.able.contains(a)).collect::<Vec<_>>(),
+            "wait": if c.gate.is_some() { pending.len() } else { 0 }, "singer": self.screen_singer(c.item).filter(|a| pending.contains(a))})
     }
     /// How many of the players here now play the video on the screen in step: a key of its own, so that a client's
     /// word changes only it.
@@ -533,6 +715,9 @@ pub struct ScreenWant {
     pub id: String,
     pub screen: bool,
     pub from: Option<u32>,
+    /// Its place in the queue (what is next is made ready first) and how often the host has asked to try it again.
+    pub place: u32,
+    pub again: u32,
 }
 
 /// The world's side of the fetcher's two files, on a thread of its own. `want` and `latest` never block.
@@ -611,7 +796,7 @@ fn screen_link_preserves_distinct_playheads_before_prefetches() {
     let (wanted, requests) = std::sync::mpsc::channel();
     let (_, status) = std::sync::mpsc::channel();
     let mut link = ScreenLink { wanted, status, told: None, last: None };
-    let item = |id: &str, from: Option<u32>| ScreenWant { id: id.into(), screen: from.is_some(), from };
+    let item = |id: &str, from: Option<u32>| ScreenWant { id: id.into(), screen: from.is_some(), from, place: 0, again: 0 };
     let mut rooms = vec![item("a", None), item("z", Some(88)), item("z", None), item("z", Some(2)), item("z", Some(2))];
     link.want(rooms.clone());
     assert_eq!(requests.try_recv().unwrap(), vec![item("z", Some(2)), item("z", Some(88)), item("a", None)]);

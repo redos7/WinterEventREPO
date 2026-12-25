@@ -4702,7 +4702,7 @@
   },
   "karaoke.bbe42739": {
    "ru": "Ещё раз",
-   "en": "Once more"
+   "en": "Try again"
   },
   "karaoke.bbe5e9b8": {
    "ru": "Этот сервер ещё не умеет караоке",
@@ -8831,6 +8831,218 @@
   "screenconsole.fd44f0cd": {
    "ru": "YouTube не ответил вовремя",
    "en": "YouTube didn't answer in time"
+  },
+  "screenstatus.0777ef0e": {
+   "ru": "Запасной путь к YouTube на сегодня исчерпан — видео идут обычным",
+   "en": "The spare route to YouTube is used up for today — videos take the usual one"
+  },
+  "screenstatus.0c9a4dd8": {
+   "ru": "Нет связи с сервером видео — пробуем другие пути",
+   "en": "Can't reach the video server — trying other routes"
+  },
+  "screenstatus.0df50b84": {
+   "ru": " · U — попробовать ещё раз",
+   "en": " · U — try again"
+  },
+  "screenstatus.0f0fa4cb": {
+   "ru": ": видео не грузится — ",
+   "en": ": the video won't load — "
+  },
+  "screenstatus.11e88482": {
+   "ru": "Ждать всех: нет",
+   "en": "Wait for all: no"
+  },
+  "screenstatus.1c1e17c8": {
+   "ru": "загружает",
+   "en": "loading"
+  },
+  "screenstatus.2bafec75": {
+   "ru": "попытка ",
+   "en": "try "
+  },
+  "screenstatus.2cc3dd4b": {
+   "ru": "картинка не открывается",
+   "en": "the picture won't open"
+  },
+  "screenstatus.45fe1d05": {
+   "ru": "готовим к показу",
+   "en": "converting"
+  },
+  "screenstatus.46c0c429": {
+   "ru": "найдите другую загрузку этого видео",
+   "en": "look for another upload of this video"
+  },
+  "screenstatus.470ac8b6": {
+   "ru": "Загружаем видео · ",
+   "en": "Loading the video · "
+  },
+  "screenstatus.477789f8": {
+   "ru": "и ещё ",
+   "en": "and "
+  },
+  "screenstatus.4e2f87b4": {
+   "ru": "Запустить сейчас",
+   "en": "Start now"
+  },
+  "screenstatus.4ec4da6d": {
+   "ru": "выберите другое видео",
+   "en": "pick another video"
+  },
+  "screenstatus.4ee5d35e": {
+   "ru": " · запасной путь",
+   "en": " · spare route"
+  },
+  "screenstatus.50db06a8": {
+   "ru": " · «Запустить сейчас» — в «Сцене»",
+   "en": " · “Start now” is under “Stage”"
+  },
+  "screenstatus.524eed58": {
+   "ru": "начать песню без певца: у него видео ещё не загрузилось (",
+   "en": "start the song without its singer, whose video has not loaded yet ("
+  },
+  "screenstatus.5273529a": {
+   "ru": "ждёт своей очереди",
+   "en": "waits for its turn"
+  },
+  "screenstatus.52941e6a": {
+   "ru": "Видео не грузится: ",
+   "en": "The video won't load for: "
+  },
+  "screenstatus.5f566b51": {
+   "ru": " · в России может помочь WARP",
+   "en": " · in Russia, WARP may help"
+  },
+  "screenstatus.63463dbb": {
+   "ru": "готовит",
+   "en": "preparing"
+  },
+  "screenstatus.6559c62d": {
+   "ru": "Ждать всех: да",
+   "en": "Wait for all: yes"
+  },
+  "screenstatus.6cc5cfaf": {
+   "ru": "игра занята",
+   "en": "the game is busy"
+  },
+  "screenstatus.728e054d": {
+   "ru": " · ждём певца",
+   "en": " · waiting for the singer"
+  },
+  "screenstatus.74e22330": {
+   "ru": "слишком длинное видео",
+   "en": "the video is too long"
+  },
+  "screenstatus.7568da2b": {
+   "ru": " · ждём ещё ",
+   "en": " · waiting another "
+  },
+  "screenstatus.770bd4b7": {
+   "ru": " · снова через ",
+   "en": " · again in "
+  },
+  "screenstatus.7a948090": {
+   "ru": "пауза · ",
+   "en": "paused · "
+  },
+  "screenstatus.83512c48": {
+   "ru": "Видео у вас не грузится: ",
+   "en": "The video won't load for you: "
+  },
+  "screenstatus.8611ae5b": {
+   "ru": "скачиваем",
+   "en": "downloading"
+  },
+  "screenstatus.8de2f089": {
+   "ru": "сайт отказал в загрузке",
+   "en": "the site refused the download"
+  },
+  "screenstatus.8fe0d91e": {
+   "ru": "Ждём: ",
+   "en": "Waiting for: "
+  },
+  "screenstatus.93b57b80": {
+   "ru": "ищем видео",
+   "en": "looking the video up"
+  },
+  "screenstatus.9868c9c5": {
+   "ru": "связь слишком медленная",
+   "en": "the line is too slow"
+  },
+  "screenstatus.9e704507": {
+   "ru": "Песня ждёт певца: ",
+   "en": "The song waits for its singer: "
+  },
+  "screenstatus.9fd04a5e": {
+   "ru": "Это видео уже загружается",
+   "en": "This video is already loading"
+  },
+  "screenstatus.aa13bd10": {
+   "ru": "готово у ",
+   "en": "ready for "
+  },
+  "screenstatus.afeb9736": {
+   "ru": "Ждём певца: ",
+   "en": "Waiting for the singer: "
+  },
+  "screenstatus.b0e4716e": {
+   "ru": "идёт · ",
+   "en": "playing · "
+  },
+  "screenstatus.b3fa5414": {
+   "ru": "Медленная связь — сначала звук, потом картинка попроще",
+   "en": "Slow line — sound first, then a simpler picture"
+  },
+  "screenstatus.b4229556": {
+   "ru": "попробуйте ещё раз или другую загрузку",
+   "en": "try again, or another upload"
+  },
+  "screenstatus.b50209d4": {
+   "ru": "нет связи с сервером видео",
+   "en": "can't reach the video server"
+  },
+  "screenstatus.b6f4b258": {
+   "ru": "Сейчас начнём",
+   "en": "Starting in a moment"
+  },
+  "screenstatus.bf87c1f2": {
+   "ru": "Сервер готовит видео",
+   "en": "The server is preparing the video"
+  },
+  "screenstatus.c15a6d31": {
+   "ru": "сервер: ",
+   "en": "server: "
+  },
+  "screenstatus.c36738ff": {
+   "ru": "не вышло",
+   "en": "it did not work"
+  },
+  "screenstatus.d1d65411": {
+   "ru": "старый мод, не сообщают: ",
+   "en": "old mod, no word from: "
+  },
+  "screenstatus.dc61248c": {
+   "ru": "YouTube временно не отвечает серверу",
+   "en": "YouTube is turning the server away for now"
+  },
+  "screenstatus.df929a36": {
+   "ru": "Видео не загрузить: ",
+   "en": "The video can't be loaded: "
+  },
+  "screenstatus.e3a01c22": {
+   "ru": "Видео готово",
+   "en": "The video is ready"
+  },
+  "screenstatus.e80939d1": {
+   "ru": "медленная связь",
+   "en": "slow line"
+  },
+  "screenstatus.fbd4b1b4": {
+   "ru": "загрузка остановилась",
+   "en": "the download stopped"
+  },
+  "screenstatus.ffa51e2d": {
+   "ru": "Это видео показать не получается",
+   "en": "This video can't be shown"
   },
   "skydelivery.30f77417": {
    "ru": "   Бросить   •   ",

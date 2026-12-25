@@ -21,11 +21,11 @@ fn cmd(r: &mut Room, actor: i32, command: Value) -> Result<(), String> {
     r.action(actor, action)
 }
 fn resolved(id: &str, duration: f64, have: &[[u32; 2]]) -> FetchVideo {
-    FetchVideo { state: "ready".into(), title: format!("Video {id}"), duration, error: String::new(), key: format!("{id}-v1"), seg: 2., have: have.to_vec() }
+    FetchVideo { state: "ready".into(), title: format!("Video {id}"), duration, error: String::new(), key: format!("{id}-v1"), seg: 2., have: have.to_vec(), ..Default::default() }
 }
 fn now() -> f64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs_f64() }
 fn status(videos: &[(&str, FetchVideo)]) -> FetchStatus {
-    FetchStatus { films: Default::default(), base: "https://event.srv.test/screen/".into(), alive: now(), videos: videos.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(), sources: vec!["youtube".into(), "vk".into()] }
+    FetchStatus { films: Default::default(), base: "https://event.srv.test/screen/".into(), alive: now(), videos: videos.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(), sources: vec!["youtube".into(), "vk".into()], ..Default::default() }
 }
 fn queue(r: &Room) -> Value { r.snapshot()["screen"]["queue"].clone() }
 fn play(r: &Room) -> Value { r.snapshot()["screen_play"].clone() }
@@ -366,7 +366,7 @@ fn the_world_and_the_fetcher_talk_through_two_files() {
     let requests = dir.join("requests.json");
     assert!(wait(&mut engine, &|_| std::fs::read_to_string(&requests).is_ok_and(|t| t.contains(ID))), "the world asks for the video");
     let asked: Value = serde_json::from_str(&std::fs::read_to_string(&requests).unwrap()).unwrap();
-    assert_eq!(asked, json!({"schema": 2, "videos": [{"id": ID, "screen": false, "from": null}]}));
+    assert_eq!(asked, json!({"schema": 2, "videos": [{"id": ID, "screen": false, "from": null, "place": 0, "again": 0}]}));
     // A half-written or oversized status is not taken; a whole one is.
     std::fs::write(dir.join("status.json"), b"{\"alive\": 1").unwrap();
     std::thread::sleep(std::time::Duration::from_millis(600));
@@ -616,4 +616,102 @@ fn next_takes_the_queue_as_it_stands_films_and_links_alike() {
     // Still the host's alone.
     r.set_role(2, StageRole::Operator).unwrap();
     for actor in [2, 3] { assert_eq!(cmd(&mut r, actor, json!({"do":"next"})).unwrap_err(), "host_required"); }
+}
+
+// ---- 2.34.78: the players are waited for, the host starts all the same, a refused video is tried again
+fn able(r: &mut Room, actor: i32) { cmd(r, actor, json!({"do": "able"})).unwrap(); }
+fn load(r: &mut Room, actor: i32, pct: u8, ok: bool) { let i = play(r)["item"].clone(); cmd(r, actor, json!({"do": "load", "item": i, "pct": pct, "ok": ok, "why": "slow"})).unwrap(); }
+fn net(r: &Room) -> Value { r.snapshot()["screen_net"].clone() }
+#[test]
+fn a_start_waits_for_the_players_who_say_how_they_load_and_not_longer_than_eight_seconds() {
+    let mut r = queued();
+    for a in 1..=3 { able(&mut r, a); }
+    by(&mut r, "show", 0).unwrap();
+    assert_eq!(play(&r)["waiting"], true);
+    assert!(play(&r)["gate"].is_u64());
+    assert_eq!(net(&r)["wait"], 3);
+    assert_eq!(net(&r)["old"], json!([4]), "4 has a mod that does not say: never waited for");
+    let before = r.revision;
+    load(&mut r, 1, 100, true);
+    load(&mut r, 2, 40, false);
+    assert_eq!(r.revision, before, "a report moves no revision");
+    assert_eq!(net(&r)["behind"], json!([[2, 40, "slow", 0], [3, 0, "busy", 0]]));
+    load(&mut r, 2, 100, true);
+    steps(&mut r, HZ);
+    assert_eq!(play(&r)["waiting"], true);
+    load(&mut r, 3, 100, true);
+    r.step();
+    assert_eq!(play(&r)["waiting"], false, "all have it: it starts");
+    // One who never has it holds the room eight seconds, no more.
+    by(&mut r, "show", 1).unwrap();
+    for a in 1..=2 { load(&mut r, a, 100, true); }
+    steps(&mut r, 7 * HZ);
+    assert_eq!(play(&r)["waiting"], true);
+    steps(&mut r, HZ + 2);
+    assert_eq!(play(&r)["waiting"], false);
+    steps(&mut r, 3 * HZ);
+    let row = net(&r)["behind"][0].clone();
+    assert_eq!((row[0].as_i64(), row[3].as_u64()), (Some(3), Some(10)), "news for the hosts");
+    assert_eq!(r.snapshot()["screen_ready"]["failed"], 1);
+    load(&mut r, 3, 100, true);
+    assert_eq!(net(&r)["behind"], json!([]));
+    assert_eq!(r.snapshot()["screen_ready"], json!({"item": 2, "ready": 3, "failed": 0, "players": 4}));
+}
+#[test]
+fn the_host_starts_at_once_or_for_the_whole_evening() {
+    let mut r = queued();
+    for a in 1..=4 { able(&mut r, a); }
+    by(&mut r, "show", 0).unwrap();
+    assert_eq!(cmd(&mut r, 2, json!({"do": "force"})), Err("host_required".into()));
+    assert_eq!(cmd(&mut r, 2, json!({"do": "wait", "on": false})), Err("host_required".into()));
+    cmd(&mut r, 1, json!({"do": "force"})).unwrap();
+    assert_eq!(play(&r)["waiting"], false);
+    cmd(&mut r, 1, json!({"do": "wait", "on": false})).unwrap();
+    assert_eq!(r.snapshot()["screen"]["wait"], false);
+    by(&mut r, "show", 1).unwrap();
+    assert_eq!(play(&r)["waiting"], false, "no waiting tonight");
+    cmd(&mut r, 1, json!({"do": "stop"})).unwrap();
+    assert_eq!(cmd(&mut r, 1, json!({"do": "force"})), Err("no_video".into()));
+}
+#[test]
+fn who_leaves_is_not_waited_for_and_a_seek_or_a_pause_waits_for_nobody() {
+    let mut r = queued();
+    for a in 1..=4 { able(&mut r, a); }
+    by(&mut r, "show", 1).unwrap();
+    for a in 1..=3 { load(&mut r, a, 100, true); }
+    r.leave(4);
+    r.step();
+    assert_eq!(play(&r)["waiting"], false);
+    steps(&mut r, 2 * HZ);
+    cmd(&mut r, 1, json!({"do": "seek", "seconds": 20})).unwrap();
+    assert_eq!(play(&r)["waiting"], false);
+}
+#[test]
+fn a_refused_video_is_tried_again_and_its_word_is_passed_on() {
+    let mut r = queued();
+    let failed = FetchVideo { state: "error".into(), error: "site_refused".into(), phase: "error".into(), tries: 14, last: "site_refused".into(), ..Default::default() };
+    assert_eq!(cmd(&mut r, 1, json!({"do": "again", "item": 1})), Err("not_failed".into()));
+    r.screen_status(&status(&[(ID, failed.clone())]), now());
+    assert_eq!(queue(&r)[0]["error"], "site_refused");
+    assert!(!r.screen_wanted().iter().any(|w| w.id == ID));
+    assert_eq!(cmd(&mut r, 2, json!({"do": "again", "item": 1})), Err("host_required".into()));
+    by(&mut r, "again", 0).unwrap();
+    let w = r.screen_wanted().into_iter().find(|w| w.id == ID).unwrap();
+    assert_eq!((w.again, w.place), (1, 0));
+    r.screen_status(&status(&[(ID, failed)]), now());
+    assert_eq!(queue(&r)[0]["state"], "preparing", "the old word is not believed");
+    let before = r.revision;
+    r.screen_status(&status(&[(ID, FetchVideo { state: "resolving".into(), phase: "wait".into(), tries: 3, last: "bot_check".into(), next: Some(5), pct: Some(130), via: "http://x".into(), ..Default::default() })]), now());
+    assert_eq!(r.snapshot()["screen_work"][0], json!({"item": 1, "phase": "wait", "pct": 100, "tries": 3, "last": "bot_check", "next": 5, "via": ""}));
+    assert_eq!(r.revision, before);
+}
+#[test]
+fn every_checked_address_is_passed_to_the_clients() {
+    let mut r = queued();
+    let mut s = status(&[(ID, FetchVideo { small: true, ..resolved(ID, 231.5, &[[0, 5]]) })]);
+    s.bases = vec!["https://a.test/screen/".into(), "ftp://b.test/".into(), "http://c.test:28090/screen/".into(), "https://a.test/screen/".into(), "http://d.test/no\"/".into()];
+    r.screen_status(&s, now());
+    by(&mut r, "show", 0).unwrap();
+    assert_eq!(play(&r)["bases"], json!(["https://a.test/screen/", "http://c.test:28090/screen/"]));
+    assert_eq!(play(&r)["small"], true);
 }
