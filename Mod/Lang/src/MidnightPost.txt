@@ -10,8 +10,6 @@
 > the Comet
 = Осмотреть бирку на санях
 > Check the tag on the sleigh
-= Три пропавшие депеши   •   Ищите в архиве, на санях и в звёздном атласе
-> Three missing dispatches   •   Look in the archive, on the sleigh and in the star atlas
 = Очаг
 > the Hearth
 = Последняя защёлка открыта.
@@ -26,32 +24,22 @@
 > Study the astronomer's atlas
 = Заводная карусель играет
 > The wind-up carousel plays
-=    Закрыть журнал
->    Close the log
 = Комету
 > the Comet
 =    Навести телескоп на 
 >    Aim the telescope at 
-= Пропавшая музыкальная шкатулка найдена.
-> The missing music box is found.
 =    Завести музыкальную шкатулку ещё раз
 >    Wind the music box again
 = Печать подошла. Следующая защёлка готова.
 > The seal fits. The next latch is ready.
-= ПОЛУНОЧНАЯ ПОЧТА   •   Журнал депеш
-> MIDNIGHT POST   •   Dispatch log
 =    •   депеша: 
 >    •   dispatch: 
-= Не найдено: бирка с саней
-> Not found: the sleigh tag
 = Корону
 > the Crown
 = ПОЛНОЧНАЯ ПОЧТА
 > MIDNIGHT POST
 = Полуночную депешу астроном скрепил печатью с луной.
 > The astronomer sealed the midnight dispatch with the moon.
-= Порядок на замке архива: рассвет, полдень, полночь.
-> The order on the archive lock: dawn, noon, midnight.
 =    Печать: 
 >    Seal: 
 = Корона
@@ -66,13 +54,9 @@
 > Starfall   •   Look north through the glass or from the garden
 = Полуденная ведомость • Рядом с подписью архивариуса писарь оттиснул печать с елью.
 > Noon ledger • Next to the archivist's signature the clerk pressed the fir seal.
-= Не найдено: звёздный атлас
-> Not found: the star atlas
 = Латунная труба поворачивается: теперь в ней 
 > The brass tube turns: now it shows 
 = Защёлка соскочила. Начните снова с рассветной депеши.
 > The latch slipped. Start again with the dawn dispatch.
 = В письме архивариуса сказано: полуденный мешок шёл под печатью с елью.
 > The archivist's letter says: the noon sack went out under the fir seal.
-= Не найдено: письмо из архива
-> Not found: the letter from the archive

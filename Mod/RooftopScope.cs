@@ -26,6 +26,8 @@ namespace StarlightCabaret
         }
 
         Spyglass scope;
+        /// The telescope, the planets, the owl's flight or a paper to read has the player's eyes.
+        internal static bool AtScope => instance && (instance.scope != null && instance.scope.Open || instance.readingPanel && instance.readingPanel.activeSelf);
         float lastSight = -30;
 
         void OpenScope(Transform eye, KeyCode key)

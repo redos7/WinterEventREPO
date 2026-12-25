@@ -66,9 +66,8 @@ namespace StarlightCabaret
             var ours = new List<MenuButton> { Entry("Players", L.T("Игроки"), () => CabaretRoster.Open(__instance)) };
             // Stage staff get their desk here: the host's quest control, the operator's desk, the DJ's deck.
             // (The DJ's desk needs no quest: a server with stage roles is enough.)
-            string role = NativeCabaretClient.Active && (NativeCabaretClient.QuestDefs != null || StageRoles.Supported) ? (string)StageRoles.Mine?["role"]?["kind"] : null;
-            if (role != "dj" && NativeCabaretClient.QuestDefs == null) role = null;
-            if (role == "host" || role == "operator" || role == "dj")
+            string role = RoleDesk.Role;
+            if (role != null)
                 ours.Add(Entry("Quest desk", role == "host" ? L.T("Ведущий") : role == "dj" ? L.T("Пульт диджея") : L.T("Оператор"), () => { if (role == "dj") DjDesk.Show(false); else QuestConsole.Open(role); }));
             var costumes = shown.FirstOrDefault(b => b == __instance.customizeButton);
             if (costumes) ours.Add(costumes);
@@ -176,7 +175,7 @@ namespace StarlightCabaret
             if (popup.GetComponent<DjDesk>()) return false;
             if (!popup.GetComponent<CabaretSkinPicker>() && !popup.GetComponent<CabaretRoster>() && !popup.GetComponent<QuestConsole>() && !popup.GetComponent<KaraokeCard>()) return true;
             if (CurrentPage(MenuManager.instance) == popup.GetComponent<MenuPage>() && !QuestConsole.Typing && SemiFunc.InputDown(InputKey.Back))
-                popup.ButtonEvent();
+                {if (popup.GetComponent<QuestConsole>() is QuestConsole desk && desk) desk.Leave(); else popup.ButtonEvent();}
             return false;
         }
 

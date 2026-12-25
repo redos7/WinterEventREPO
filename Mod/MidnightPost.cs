@@ -17,6 +17,7 @@ namespace StarlightCabaret
             L.T("Полуночную депешу астроном скрепил печатью с луной.")
         };
         static readonly string[] Labels={L.T("Прочесть письмо архивариуса"),L.T("Осмотреть бирку на санях"),L.T("Изучить атлас астронома")};
+        static readonly string[] Where={L.T("письмо в архиве"),L.T("бирка на санях"),L.T("звёздный атлас")};
         static readonly string[] Bearings={L.T("Очаг"),L.T("Корону"),L.T("Комету")};
         static readonly int[] Tune={0,1,2,1,0,2,3,2,1,2,0,3};
         readonly VenueModel hall;
@@ -28,7 +29,6 @@ namespace StarlightCabaret
         internal readonly EstateCue[] Seals={new EstateCue("seal0"),new EstateCue("seal1"),new EstateCue("seal2")};
         readonly EstateCue scope=new EstateCue("scope");
         internal float Bearing=>turn;
-        bool journal;
         int lastBeat=-1, lastMusic;
         float noteUntil, turn;
         string note="";
@@ -84,18 +84,23 @@ namespace StarlightCabaret
             if(timer>=0)edit[Prefix+Keys[timer]]=now;
             CabaretNetwork.Room.SetCustomProperties(edit,new Props{{key,expected}});
         }
+        string Unread()
+        {
+            string list="";
+            for(int i=0;i<3;i++)if(Read(i)==0)list+=(list.Length>0?", ":"")+Where[i];
+            return list;
+        }
         void Say(string text)
         {
-            note=text;noteUntil=Time.unscaledTime+4;
+            note=text;noteUntil=Time.unscaledTime+6;
         }
         public void Visit()
         {
-            journal=false;noteUntil=0;lastBeat=-1;
+            noteUntil=0;lastBeat=-1;
             turn=(Read(5)-2)*36;lastMusic=Read(4);
         }
-        public void Tick(bool openJournal,Action<int> play)
+        public void Tick(Action<int> play)
         {
-            if(openJournal)journal=!journal;
             int music=Read(4),clock=Clock;
             float age=PostRules.Age(clock,music);
             bool solved=Read(3)==3;
@@ -164,7 +169,8 @@ namespace StarlightCabaret
             }
             if(Read(0)+Read(1)+Read(2)<3)
             {
-                hint=L.T("Три пропавшие депеши   •   Ищите в архиве, на санях и в звёздном атласе");return true;
+                // What the group has not read yet is named here, at the lock; what it has is read again where it lies.
+                hint=L.T("Замок закрыт   •   Ещё не прочитано: ")+Unread();return true;
             }
             hint=key+L.T("   Печать: ")+Buttons[button]+L.T("   •   депеша: ")+new[]{L.T("рассвет"),L.T("полдень"),L.T("полночь")}[progress];
             if(pressed)
@@ -175,20 +181,8 @@ namespace StarlightCabaret
             }
             return true;
         }
-        public void Draw(KeyCode journalKey)
+        public void Draw()
         {
-            if(journal)
-            {
-                GUILayout.BeginArea(new Rect(20,24,Mathf.Min(440,Screen.width-40),255),GUI.skin.box);
-                GUILayout.Label(L.T("ПОЛУНОЧНАЯ ПОЧТА   •   Журнал депеш"));
-                GUILayout.Space(7);
-                for(int i=0;i<Evidence.Length;i++)
-                    GUILayout.Label(Read(i)==1?Evidence[i]:new[]{L.T("Не найдено: письмо из архива"),L.T("Не найдено: бирка с саней"),L.T("Не найдено: звёздный атлас")}[i]);
-                GUILayout.Space(7);
-                GUILayout.Label(Read(3)==3?L.T("Пропавшая музыкальная шкатулка найдена."):L.T("Порядок на замке архива: рассвет, полдень, полночь."));
-                GUILayout.Label(Pad.Hint(journalKey+L.T("   Закрыть журнал")));
-                GUILayout.EndArea();
-            }
             if(Time.unscaledTime<noteUntil)
             {
                 float w=Mathf.Min(680,Screen.width-24);

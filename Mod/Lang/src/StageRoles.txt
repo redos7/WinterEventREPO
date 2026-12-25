@@ -6,26 +6,14 @@
 > player 
 = показаться
 > show
-= невидимость
-> invisible
-= приземлиться
-> land
 = полёт
 > fly
-= снять с эфира
-> off air
 = в эфир
 > go live
 =  · [Пробел/Ctrl] выше/ниже
 >  · [Space/Ctrl] up/down
-=  · [Esc] → Оператор
->  · [Esc] → Operator
-=  · микрофон у вас · [F] вернуть микрофон
->  · you have the mic · [F] hand it back
 =  · [F] взять микрофон
 >  · [F] take the mic
-=  · [Esc] → «Ведущий»
->  · [Esc] → "Host"
 = Диджей
 > DJ
 = ОЧКИ ВЕЧЕРА

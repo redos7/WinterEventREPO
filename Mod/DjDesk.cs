@@ -50,6 +50,7 @@ namespace StarlightCabaret
             DjDeck.Scan(true);
         }
         bool closing;
+        internal static void CloseTop(){var d=shown;if(!d||!RoleDesk.Top(d.page))return;d.SetLights(false);d.Close();}
         internal void Close(){if(closing)return;closing=true;if(FromBooth)MenuManager.instance.PageCloseAll();else popup.ButtonEvent();}
 
         // ---- building
