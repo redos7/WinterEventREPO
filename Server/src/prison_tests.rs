@@ -264,10 +264,39 @@ mod prison_tests {
                 r.leave(1).unwrap();
             }
             run(&mut r, 8. - leaves.unwrap_or(0.));
-            assert!(r.is_jailed(2) && inside(&r, 2) && !r.is_jailed(1), "the old one leaves: {leaves:?}");
+            assert!(r.is_jailed(2) && inside(&r, 2), "the old one leaves: {leaves:?}");
             assert!((580. ..=596.).contains(&left(&r, 2)), "{} left", left(&r, 2));
             assert!(r.jail.away.is_empty(), "nothing waits for the next of that name");
         }
+    }
+    #[test]
+    fn a_silent_prisoner_is_not_let_out_by_somebody_of_the_same_name() {
+        let mut r = evening(1);
+        jail(&mut r, 1, 600).unwrap();
+        run(&mut r, 1.);
+        r.join(2, "guest1".into()).unwrap();
+        run(&mut r, 8.);
+        assert!(r.is_jailed(1) && inside(&r, 1), "silence is no way out");
+        r.input(1, Input { seq: 1, ..Default::default() }).unwrap();
+        run(&mut r, 0.5);
+        r.leave(1).unwrap();
+        r.leave(2).unwrap();
+        r.join(3, "guest1".into()).unwrap();
+        assert!(r.is_jailed(3), "nor is coming back");
+    }
+    #[test]
+    fn two_crashes_in_a_row_leave_no_second_sentence_behind() {
+        let mut r = evening(1);
+        jail(&mut r, 1, 600).unwrap();
+        run(&mut r, 1.);
+        r.join(2, "guest1".into()).unwrap();
+        run(&mut r, 5.);
+        r.leave(2).unwrap();
+        r.join(3, "guest1".into()).unwrap();
+        run(&mut r, 1.);
+        r.leave(1).unwrap();
+        run(&mut r, 1.);
+        assert!(r.is_jailed(3) && r.jail.away.is_empty(), "{:?}", r.jail.away.keys());
     }
     #[test]
     fn a_namesake_of_a_prisoner_stays_free() {

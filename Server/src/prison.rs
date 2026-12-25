@@ -60,13 +60,15 @@ struct Sentence {
     rung: bool,
 }
 
+/// `new` came in under the name of a prisoner whose old connection is still here; `serves`: the sentence is theirs too by now.
+struct Back { old: i32, new: i32, since: u64, serves: bool }
+
 #[derive(Default)]
 pub(crate) struct Jail {
     inside: BTreeMap<i32, Sentence>,
     /// Of those who left the game while shut in, by name: `until` is the time still to serve.
     away: BTreeMap<String, Sentence>,
-    /// Those who came in under a prisoner's name while the prisoner is still here: (prisoner, newcomer, when).
-    back: Vec<(i32, i32, u64)>,
+    back: Vec<Back>,
     presses: std::collections::VecDeque<(i32, u32)>,
     serial: u32,
     news: std::collections::VecDeque<(u32, &'static str, String, u32, i32)>,
@@ -193,27 +195,28 @@ impl Room {
         self.players.get_mut(&who).unwrap().mine = true;
     }
     fn jail_leave(&mut self, actor: i32, name: &str) {
+        let back = self.jail.back.iter().position(|b| b.old == actor).map(|i| self.jail.back.remove(i)).filter(|b| self.players.contains_key(&b.new));
         if let Some(mut s) = self.jail.inside.remove(&actor) {
             self.work_leave(actor);
             s.until = s.until.saturating_sub(self.tick);
-            if self.jail.away.len() < 64 {
+            if self.jail.away.len() < 64 && !back.as_ref().is_some_and(|b| b.serves) {
                 self.jail.away.insert(kick_key(name), s);
             }
         }
-        if let Some(i) = self.jail.back.iter().position(|b| b.0 == actor) {
-            let (_, new, _) = self.jail.back.remove(i);
-            if self.players.contains_key(&new) {
-                self.jail_rejoin(new);
-            }
+        if let Some(b) = back.filter(|b| !b.serves) {
+            self.jail_rejoin(b.new);
         }
     }
     fn jail_rejoin(&mut self, actor: i32) {
         let key = kick_key(&self.players[&actor].name);
-        if let Some(mut s) = self.jail.away.remove(&key) {
+        let old = self.jail.inside.keys().copied().filter(|a| kick_key(&self.players[a].name) == key).min_by_key(|a| self.players[a].input_tick);
+        let away = self.jail.away.remove(&key);
+        if let Some(old) = old {
+            self.jail.back.push(Back { old, new: actor, since: self.tick, serves: away.is_some() });
+        }
+        if let Some(mut s) = away {
             s.until += self.tick;
             self.jail_serve(actor, s);
-        } else if let Some(old) = self.jail.inside.keys().copied().filter(|a| kick_key(&self.players[a].name) == key).min_by_key(|a| self.players[a].input_tick) {
-            self.jail.back.push((old, actor, self.tick));
         }
     }
     fn jail_serve(&mut self, who: i32, s: Sentence) {
@@ -222,22 +225,20 @@ impl Room {
         self.jail.inside.insert(who, s);
     }
     /// After a crash the old connection is kept for half a minute. If nothing more comes over it, the newcomer of that name
-    /// is the prisoner and serves on; if it does, they only share a name.
+    /// is the prisoner and serves on; if it does, they only share a name. The old one stays shut in either way.
     fn jail_back(&mut self) {
-        for (old, new, since) in std::mem::take(&mut self.jail.back) {
-            let alive = self.players.get(&old).is_none_or(|p| p.input_tick > since + span(0.5));
-            let host = self.players.get(&new).is_none_or(|p| p.role.kind == StageRole::Host);
-            if alive || host || !self.is_jailed(old) || self.is_jailed(new) {
-                continue;
+        for mut b in std::mem::take(&mut self.jail.back) {
+            let alive = self.players.get(&b.old).is_none_or(|p| p.input_tick > b.since + span(0.5));
+            let host = self.players.get(&b.new).is_none_or(|p| p.role.kind == StageRole::Host);
+            let Some(s) = self.jail.inside.get(&b.old).filter(|_| !alive && !host).copied() else { continue };
+            if !b.serves && self.tick >= b.since + span(3.) {
+                b.serves = true;
+                if !self.is_jailed(b.new) {
+                    self.jail_serve(b.new, s);
+                    self.revision += 1;
+                }
             }
-            if self.tick < since + span(3.) {
-                self.jail.back.push((old, new, since));
-            } else if let Some(s) = self.jail.inside.remove(&old) {
-                self.work_leave(old);
-                self.quest_to_hall(old);
-                self.jail_serve(new, s);
-                self.revision += 1;
-            }
+            self.jail.back.push(b);
         }
     }
     /// Work done takes time off for everybody inside, down to half of what the host set.
