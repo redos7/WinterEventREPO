@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a2ac44-ddd6-726e-b16d-73ff7a6bb44f",
+  "assetId": "01a2ac45-12c5-7864-845b-d4f3ffc97e7a",
+  "approval": "yes",
+  "prompt": "One heavy footstep of a wooden soldier's boot on stone floor: hollow wooden knock. Isolated high fidelity game sound effect, dry, close, old wood iron and coal, no music, no speech.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "One heavy footstep of a wooden soldier's boot on stone floor: hollow wooden knock. Isolated high fidelity game sound effect, dry, close, old wood iron and coal, no music, no speech.",
+    "duration": 0.6,
+    "output_format": "wav_mono"
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2ac44-ddd6-726e-b16d-73ff7a6bb44f",
+    "format": "wav",
+    "sha256": "abc2608c2e1947084d4736b2b21e4f497b4c8c0d0d49682444697396ad40c031"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-25T08:15:41.9308400+00:00"
+}

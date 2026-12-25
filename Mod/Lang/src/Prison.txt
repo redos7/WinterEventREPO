@@ -1,0 +1,104 @@
+= в тюрьме
+> in prison
+= В тюрьму…
+> To prison…
+= Выпустить
+> Let out
+= Заглянуть
+> Look in
+= 1 мин
+> 1 min
+= на сколько?
+> how long?
+= Ведущего в тюрьму не посадить
+> A host cannot be sent to prison
+= В тюрьме больше нет мест
+> The prison is full
+= Такого срока нет
+> There is no such sentence
+= Этот игрок уже не в тюрьме
+> This player is no longer in prison
+= Игрок сейчас в тюрьме
+> The player is in prison now
+= Нужна кирка: они висят слева от угля
+> You need a pickaxe: they hang to the left of the coal
+= Руки заняты: сначала положите, что несёте
+> Your hands are full: put down what you carry first
+= Бункер ещё не полон
+> The hopper is not full yet
+= Тюрьма
+> Prison
+= Вас выпустили!
+> You have been let out!
+= Свобода!
+> Freedom!
+= {0} — в тюрьме
+> {0} is in prison
+= срок: 
+> sentence: 
+= {0} — на свободе
+> {0} is free
+= выпустили раньше срока
+> let out early
+= срок вышел
+> time served
+= полный бункер
+> a full hopper
+= песенка на трубах
+> the tune on the pipes
+= золотой орех
+> the golden nut
+= ВЫ В ТЮРЬМЕ
+> YOU ARE IN PRISON
+= Орех — Щелкунчику в окошко
+> Take the nut to the Nutcracker's hatch
+= Уголь — в бункер
+> Coal goes into the hopper
+=    Повесить кирку
+>    Hang up the pickaxe
+=    Взять кирку
+>    Take a pickaxe
+=    Дёрнуть рычаг
+>    Pull the lever
+=    Стукнуть по трубе
+>    Knock on the pipe
+=    Потрясти дверь
+>    Rattle the door
+=    Нацарапать чёрточку
+>    Scratch a mark
+=    Поговорить с Мышиным королём
+>    Talk to the Mouse King
+=    Провести кружкой по решётке
+>    Run a mug along the bars
+= В бункере угля: 
+> Coal in the hopper: 
+=  из 6
+>  of 6
+=    Держать — замах, отпустить — удар
+>    Hold to raise, let go to strike
+= Я тут не сижу. Я тут царствую.
+> I am not locked up here. I reign here.
+= За что я здесь? За сыр. За ОЧЕНЬ большой сыр.
+> What am I in for? Cheese. A VERY big cheese.
+= Копай, копай. Я двести лет копаю. Ложкой.
+> Dig, dig. I have been digging for two hundred years. With a spoon.
+= Деревянный меня боится. Видишь, решётку поставил!
+> The wooden one is afraid of me. See, he put up bars!
+= Стучишь фальшиво. У меня во дворце за это… тоже стучали.
+> You are off key. At my palace, for that… they knocked too.
+= Золотой орех увидишь — неси деревянному. У него зубы, у нас срок.
+> Find a golden nut, take it to the wooden one. He has the teeth, we have the time.
+= Семь голов у меня было. Осталась самая умная.
+> I had seven heads once. The cleverest one stayed.
+= Уголь на Рождество? Поздравляю, ты в списке плохих.
+> Coal for Christmas? Congratulations, you are on the naughty list.
+= Полный бункер — и срок короче. Арифметика!
+> A full hopper, a shorter sentence. Arithmetic!
+= Тише! Он сейчас уснёт у печки, и я покажу ему язык.
+> Hush! He is about to doze off by the stove, and I will stick out my tongue at him.
+= Корона настоящая. Из-под шпрот.
+> The crown is real. It came off a tin of sprats.
+= Выйдешь — передай наверху: трон мой, сыр мой, я вернусь.
+> When you get out, tell them upstairs: my throne, my cheese, I will be back.
+= минута|минуты|минут
+> minute|minutes

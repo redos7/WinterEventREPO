@@ -507,7 +507,7 @@ namespace StarlightCabaret
             if(homeWanted&&here<0){homeWanted=false;MenuManager.instance.PageCloseAll();return;}
             if(visitWanted>=0&&here==visitWanted)
             {
-                var d=NativeCabaretClient.QuestDefs?["rooms"]?[visitWanted];visitWanted=-1;
+                var d=visitWanted<RoomCount?NativeCabaretClient.QuestDefs["rooms"][visitWanted]:null;visitWanted=-1;
                 if(d?["board"] is JArray b&&b.Count>=3&&StageRoles.Mine?["position"] is JArray p&&p.Count==3&&CameraAim.Instance)
                 {
                     var to=new Vector3((float)b[0]-(float)p[0],0,(float)b[2]-(float)p[2]);

@@ -1,0 +1,628 @@
+/// Coal in the prison mine is borrowed snow: every prop number on the wire is taken, so a lump out of the snow's pool is
+/// a lump of coal for as long as somebody is inside. Its own state keeps every rule of snow off it.
+const COAL_DENSITY: f32 = 170.;
+const COAL_MOST: usize = 8;
+const COAL_SIZES: [f32; 2] = [0.13, 0.20];
+const COAL_SPLITS: f32 = 0.15;
+const COAL_BREAK_PACE: f32 = 6.;
+const NUT_SIZE: f32 = 0.11;
+const FACE_POINTS: u8 = 5;
+const HOPPER_FULL: u8 = 6;
+const MOUSE_LINES: i32 = 12;
+const TALLY_MOST: usize = 60;
+const TUNE_NOTE: f64 = 0.6;
+const GUARD_PACE: f32 = 0.9;
+const GUARD_HURRY: f32 = 1.8;
+const GUARD_IDLE: f64 = 40.;
+const CRACK_BANG: f64 = 1.2;
+
+fn coal_mass(r: f32) -> f32 {
+    (COAL_DENSITY * r * r * r).max(0.4)
+}
+fn span(seconds: f64) -> u64 {
+    crate::ticks(seconds) as u64
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub enum JailWork {
+    /// Take a pick off the rack, or put it back.
+    Pick { on: bool },
+    /// `face`: which digging place, or none for a blow on stone or iron. `full`: raised all the way.
+    Strike { #[serde(default)] face: Option<usize>, full: bool },
+    Lever,
+    Pipe { pipe: usize },
+    Rattle,
+    Shake,
+    /// Along the wall and up from the middle of the marks, metres.
+    Tally { at: [f32; 2] },
+    Talk,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Guard { #[default] Walk, Look, Nod, Wake, Rap, Stamp, Salute, Door, Crack }
+impl Guard {
+    fn rank(self) -> u8 {
+        match self {
+            Guard::Walk | Guard::Look | Guard::Nod | Guard::Wake => 0,
+            Guard::Rap | Guard::Stamp => 1,
+            Guard::Salute => 2,
+            Guard::Door => 3,
+            Guard::Crack => 4,
+        }
+    }
+    fn seconds(self) -> f64 {
+        match self {
+            Guard::Walk => 0.,
+            Guard::Look => 3.5,
+            Guard::Nod => 14.,
+            Guard::Wake => 1.2,
+            Guard::Rap => 1.8,
+            Guard::Stamp => 1.6,
+            Guard::Salute => 2.5,
+            Guard::Door => 2.6,
+            Guard::Crack => 2.8,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Mouse { #[default] Sit, Tease, Sleep, Point, Clap, Knock, Talk, Hide }
+
+/// Walking he goes in a line from `at` to `to`, there at `until`; else he stands at `at`.
+#[derive(Clone, Copy, Default)]
+struct GuardNow { state: Guard, from: u64, until: u64, target: i32, at: [f32; 2], to: [f32; 2], next: Option<(Guard, i32)> }
+#[derive(Clone, Copy, Default)]
+struct MouseNow { state: Mouse, from: u64, until: u64, arg: i32 }
+/// `from`: when the Mouse King began to knock it (0: not heard yet, nobody can repeat it). `again`: when he next will.
+#[derive(Default)]
+struct Tune { notes: Vec<u8>, from: u64, got: usize, by: i32, again: u64 }
+impl Tune {
+    fn over(&self) -> u64 {
+        self.from + span(TUNE_NOTE) * self.notes.len() as u64
+    }
+}
+
+#[derive(Default)]
+struct Work {
+    here: bool,
+    seed: u64,
+    faces: [u8; 8],
+    picks: std::collections::BTreeSet<i32>,
+    struck: BTreeMap<i32, u64>,
+    did: BTreeMap<i32, u64>,
+    flew: BTreeMap<usize, Vector>,
+    nut: Option<usize>,
+    /// One lump in this many is the nut (0: none).
+    nut_odds: usize,
+    hopper: u8,
+    /// The nut lies on the guard's side of the hatch, not cracked yet.
+    shelf: bool,
+    tune: Tune,
+    guard: GuardNow,
+    mouse: MouseNow,
+    unsaid: Vec<i32>,
+    worked: u64,
+    tally: std::collections::VecDeque<[f32; 2]>,
+    serial: u32,
+    events: std::collections::VecDeque<(u32, u64, &'static str, Vector, i32)>,
+}
+
+impl Work {
+    fn random(&mut self, below: usize) -> usize {
+        xorshift(&mut self.seed, below)
+    }
+    fn tell(&mut self, tick: u64, kind: &'static str, at: Vector, actor: i32) {
+        self.serial += 1;
+        self.events.push_back((self.serial, tick, kind, at, actor));
+        if self.events.len() > 64 {
+            self.events.pop_front();
+        }
+    }
+    fn new_tune(&mut self, tick: u64, length: usize) {
+        let mut notes: Vec<u8> = Vec::new();
+        while notes.len() < length {
+            let n = self.random(3) as u8;
+            if !notes.ends_with(&[n, n]) {
+                notes.push(n);
+            }
+        }
+        self.tune = Tune { notes, again: tick + span(3.), ..Default::default() };
+    }
+    fn guard_at(&self, tick: u64) -> [f32; 2] {
+        let g = &self.guard;
+        if g.state != Guard::Walk {
+            return g.at;
+        }
+        let k = ((tick - g.from) as f32 / (g.until - g.from).max(1) as f32).min(1.);
+        [g.at[0] + (g.to[0] - g.at[0]) * k, g.at[1] + (g.to[1] - g.at[1]) * k]
+    }
+    fn guard_do(&mut self, tick: u64, state: Guard, target: i32) {
+        let at = self.guard_at(tick);
+        self.guard = GuardNow { state, from: tick, until: tick + span(state.seconds()), target, at, to: at, next: None };
+    }
+    fn guard_walk(&mut self, tick: u64, to: [f32; 2], next: Option<(Guard, i32)>) {
+        let at = self.guard_at(tick);
+        let pace = if next.is_some() { GUARD_HURRY } else { GUARD_PACE };
+        let way = (to[0] - at[0]).hypot(to[1] - at[1]);
+        self.guard = GuardNow { state: Guard::Walk, from: tick, until: tick + span((way / pace) as f64).max(1), target: next.map_or(0, |n| n.1), at, to, next };
+    }
+    /// Something for him to do, unless he is on something more important.
+    fn guard_job(&mut self, tick: u64, job: Guard, target: i32, to: Option<[f32; 2]>) {
+        let on = self.guard.next.map_or(self.guard.state, |n| n.0);
+        if on.rank() > job.rank() && tick < self.guard.until {
+            return;
+        }
+        match to {
+            Some(to) => self.guard_walk(tick, to, Some((job, target))),
+            None => self.guard_do(tick, job, target),
+        }
+    }
+    fn mouse_do(&mut self, tick: u64, state: Mouse, arg: i32, seconds: f64) {
+        let rank = |m: Mouse| match m {
+            Mouse::Sit => 0,
+            Mouse::Tease | Mouse::Sleep => 1,
+            Mouse::Point | Mouse::Clap => 2,
+            Mouse::Knock => 3,
+            Mouse::Talk => 4,
+            Mouse::Hide => 5,
+        };
+        if rank(state) >= rank(self.mouse.state) || tick >= self.mouse.until {
+            self.mouse = MouseNow { state, from: tick, until: tick + span(seconds), arg };
+        }
+    }
+    fn noise(&mut self, tick: u64) {
+        if self.guard.state == Guard::Nod {
+            self.guard_do(tick, Guard::Wake, 0);
+        }
+    }
+}
+
+impl Room {
+    fn coal_take(&mut self, r: f32, at: Vector, velocity: Vector) -> Option<usize> {
+        let lump = self.snow_take()?;
+        self.snow_size(lump, r);
+        self.snow_loose(lump, velocity);
+        self.snow.lumps[lump].state = LumpState::Coal;
+        self.coal_weigh(lump);
+        let body = self.snow_body(lump);
+        self.physics.bodies[body].set_translation(at, true);
+        self.revision += 1;
+        Some(lump)
+    }
+    fn coal_weigh(&mut self, lump: usize) {
+        let l = &self.snow.lumps[lump];
+        let (prop, r) = (l.prop, l.radius);
+        self.physics.colliders[self.props[prop].collider].set_mass(coal_mass(r));
+    }
+    fn coal_lumps(&self) -> Vec<usize> {
+        (0..self.snow.lumps.len()).filter(|i| self.snow.lumps[*i].state == LumpState::Coal).collect()
+    }
+    fn coal_home(&mut self, lump: usize) {
+        self.snow_stock(lump);
+        let w = &mut self.jail.work;
+        w.flew.remove(&lump);
+        if w.nut == Some(lump) {
+            w.nut = None;
+        }
+        self.revision += 1;
+    }
+
+    /// The door opens for somebody who comes in.
+    fn work_welcome(&mut self, who: i32) {
+        let (tick, plan) = (self.tick, prison_plan());
+        let seed = self.quest.coin_seed;
+        let w = &mut self.jail.work;
+        if !w.here {
+            if w.seed == 0 {
+                w.seed = seed ^ tick.rotate_left(17) | 1;
+            }
+            w.here = true;
+            w.nut_odds = 10;
+            w.worked = tick;
+            w.guard = GuardNow { at: plan.guard.door, to: plan.guard.door, ..Default::default() };
+            w.mouse = MouseNow::default();
+            w.new_tune(tick, 3);
+            w.tune.again = tick + span(6.);
+            w.guard_do(tick, Guard::Door, who);
+        } else {
+            w.guard_job(tick, Guard::Door, who, Some(plan.guard.door));
+        }
+        w.tell(tick, "in", Vector::from_array(plan.door), who);
+    }
+    /// The last seconds of a sentence: the bell, and he goes to unlock.
+    fn work_bell(&mut self, who: i32) {
+        let (tick, plan) = (self.tick, prison_plan());
+        let w = &mut self.jail.work;
+        w.tell(tick, "bell", Vector::from_array(plan.door), who);
+        w.guard_job(tick, Guard::Door, who, Some(plan.guard.door));
+        self.revision += 1;
+    }
+    fn work_leave(&mut self, who: i32) {
+        let w = &mut self.jail.work;
+        w.picks.remove(&who);
+        w.struck.remove(&who);
+        w.did.remove(&who);
+    }
+    /// Nobody is inside any more: the lumps are snow again and the mine is as it was, but for the marks on the wall.
+    fn work_empty(&mut self) {
+        if !self.jail.work.here {
+            return;
+        }
+        for lump in self.coal_lumps() {
+            self.snow_stock(lump);
+        }
+        let old = std::mem::take(&mut self.jail.work);
+        self.jail.work = Work { seed: old.seed, serial: old.serial, events: old.events, tally: old.tally, unsaid: old.unsaid, ..Default::default() };
+        self.revision += 1;
+    }
+
+    fn jail_work(&mut self, actor: i32, k: JailWork) -> Result<()> {
+        let p = self.players.get(&actor).ok_or("not_joined")?;
+        if !self.is_jailed(actor) {
+            return Err("not_jailed".into());
+        }
+        let (tick, plan) = (self.tick, prison_plan());
+        let centre = self.map.point(PRISON_AT);
+        let eye = self.eye(p) - centre;
+        let yaw = p.input.as_ref().map_or(0., |i| i.yaw).to_radians();
+        let busy = p.grab.is_some();
+        let near = |at: [f32; 3], reach: f32| -> Result<()> {
+            if (at[0] - eye.x).hypot(at[2] - eye.z) > reach { Err("out_of_reach".into()) } else { Ok(()) }
+        };
+        let rested = |w: &Work, seconds: f64| -> Result<()> {
+            if w.did.get(&actor).is_some_and(|t| tick < t + span(seconds)) { Err("too_soon".into()) } else { Ok(()) }
+        };
+        let w = &mut self.jail.work;
+        match k {
+            JailWork::Pick { on } => {
+                if on {
+                    near(plan.rack, 2.)?;
+                    if w.picks.insert(actor) {
+                        w.tell(tick, "pick", Vector::from_array(plan.rack), actor);
+                    }
+                } else {
+                    w.picks.remove(&actor);
+                }
+            }
+            JailWork::Strike { face, full } => {
+                if !w.picks.contains(&actor) {
+                    return Err("no_pick".into());
+                }
+                if busy {
+                    return Err("hands_full".into());
+                }
+                let since = w.struck.get(&actor).map_or(u64::MAX, |t| tick - t);
+                if since < span(0.55) {
+                    return Err("too_soon".into());
+                }
+                let full = full && since >= span(0.9);
+                let Some(face) = face else {
+                    w.struck.insert(actor, tick);
+                    w.tell(tick, "ring", eye + Vector::new(yaw.sin(), -0.2, yaw.cos()) * 1.1, actor);
+                    w.noise(tick);
+                    self.revision += 1;
+                    return Ok(());
+                };
+                let at = Vector::from_array(plan.faces.get(face).ok_or("invalid_face")?.at);
+                if (at - eye).length() > 2.6 {
+                    return Err("out_of_reach".into());
+                }
+                w.struck.insert(actor, tick);
+                w.worked = tick;
+                w.tell(tick, if full { "blow" } else { "hit" }, at, actor);
+                if full {
+                    w.noise(tick);
+                }
+                w.faces[face] += if full { 2 } else { 1 };
+                self.work_dug(face, at, actor);
+            }
+            JailWork::Lever => {
+                near(plan.lever, 2.)?;
+                if w.hopper < HOPPER_FULL {
+                    return Err("hopper_not_full".into());
+                }
+                w.hopper = 0;
+                w.worked = tick;
+                w.tell(tick, "lever", Vector::from_array(plan.hopper.at), actor);
+                w.noise(tick);
+                w.mouse_do(tick, Mouse::Hide, 0, 4.);
+                self.jail_cut(15);
+            }
+            JailWork::Pipe { pipe } => {
+                let at = *plan.pipes.get(pipe).ok_or("invalid_pipe")?;
+                near(at, 2.2)?;
+                rested(w, 0.14)?;
+                w.did.insert(actor, tick);
+                w.worked = tick;
+                w.tell(tick, "knock", Vector::from_array(at), actor);
+                if w.tune.from == 0 || tick < w.tune.over() {
+                    self.revision += 1;
+                    return Ok(());
+                }
+                if w.tune.notes[w.tune.got] as usize != pipe {
+                    w.tune = Tune { notes: std::mem::take(&mut w.tune.notes), again: tick + span(1.5), ..Default::default() };
+                    w.tell(tick, "wrong", Vector::from_array(plan.mouse), actor);
+                } else if w.tune.got + 1 < w.tune.notes.len() {
+                    w.tune.got += 1;
+                    w.tune.by = actor;
+                    w.tune.again = w.tune.again.max(tick + span(8.));
+                } else {
+                    let length = w.tune.notes.len();
+                    w.new_tune(tick, if length >= 6 { 3 } else { length + 1 });
+                    w.tell(tick, "tune", Vector::from_array(plan.mouse), actor);
+                    w.mouse_do(tick, Mouse::Clap, 0, 2.5);
+                    self.jail_cut(15);
+                }
+            }
+            JailWork::Rattle => {
+                if eye.z > -3. {
+                    return Err("out_of_reach".into());
+                }
+                rested(w, 0.8)?;
+                w.did.insert(actor, tick);
+                w.tell(tick, "rattle", Vector::new(eye.x, 1.2, -4.2), actor);
+                w.noise(tick);
+                let x = eye.x.clamp(plan.guard.route[0][0], 1.2);
+                w.guard_job(tick, Guard::Stamp, actor, Some([x, plan.guard.door[1]]));
+            }
+            JailWork::Shake => {
+                near(plan.door, 1.9)?;
+                rested(w, 0.8)?;
+                w.did.insert(actor, tick);
+                w.tell(tick, "shake", Vector::from_array(plan.door), actor);
+                w.noise(tick);
+            }
+            JailWork::Tally { at } => {
+                near(plan.tally, 2.)?;
+                rested(w, 0.4)?;
+                if !(at[0].abs() <= 1. && at[1].abs() <= 0.9) {
+                    return Err("invalid_mark".into());
+                }
+                w.did.insert(actor, tick);
+                w.tally.push_back(at);
+                if w.tally.len() > TALLY_MOST {
+                    w.tally.pop_front();
+                }
+                w.tell(tick, "tally", Vector::from_array(plan.tally) + Vector::new(0., at[1], at[0]), actor);
+            }
+            JailWork::Talk => {
+                near(plan.mouse, 2.6)?;
+                rested(w, 0.8)?;
+                w.did.insert(actor, tick);
+                if w.unsaid.is_empty() {
+                    w.unsaid = (0..MOUSE_LINES).collect();
+                }
+                let pick = w.random(w.unsaid.len());
+                let line = w.unsaid.swap_remove(pick);
+                w.mouse_do(tick, Mouse::Talk, line, 4.);
+            }
+        }
+        self.revision += 1;
+        Ok(())
+    }
+    /// Enough points and room for one more lump: it comes off the face, now and then with the nut in it.
+    fn work_dug(&mut self, face: usize, at: Vector, actor: i32) {
+        let tick = self.tick;
+        let out = self.coal_lumps().len();
+        let w = &mut self.jail.work;
+        if w.faces[face] < FACE_POINTS || out >= COAL_MOST {
+            w.faces[face] = w.faces[face].min(FACE_POINTS - 1);
+            if w.faces[face] == FACE_POINTS - 1 {
+                w.mouse_do(tick, Mouse::Point, face as i32, 3.);
+            }
+            return;
+        }
+        let golden = w.nut.is_none() && !w.shelf && w.nut_odds > 0 && w.random(w.nut_odds) == 0;
+        let r = if golden { NUT_SIZE } else { COAL_SIZES[0] + (COAL_SIZES[1] - COAL_SIZES[0]) * w.random(100) as f32 / 99. };
+        let side = w.random(100) as f32 / 99. - 0.5;
+        let from = self.map.point(PRISON_AT) + at + Vector::new(side * 0.3, 0., -0.3);
+        let lump = self.coal_take(r, from, Vector::new(side * 1.2, 1.4, -1.3));
+        let w = &mut self.jail.work;
+        if lump.is_none() {
+            w.faces[face] = FACE_POINTS - 1;
+            return;
+        }
+        w.faces[face] = 0;
+        if golden {
+            w.nut = lump;
+        }
+        w.tell(tick, if golden { "nut" } else { "lump" }, at, actor);
+        w.mouse_do(tick, Mouse::Clap, face as i32, 2.);
+    }
+
+    fn work_step(&mut self) {
+        let tick = self.tick;
+        let events = self.jail.work.events.len();
+        self.jail.work.events.retain(|e| tick < e.1 + span(3.));
+        if self.jail.work.events.len() != events {
+            self.revision += 1;
+        }
+        self.work_coal();
+        self.work_guard();
+        self.work_mouse();
+    }
+    fn work_coal(&mut self) {
+        let (tick, plan) = (self.tick, prison_plan());
+        let centre = self.map.point(PRISON_AT);
+        let hopper = Vector::from_array(plan.hopper.at);
+        let hatch = Vector::from_array(plan.hatch);
+        for lump in self.coal_lumps() {
+            let body = self.snow_body(lump);
+            let (at, v) = (self.physics.bodies[body].translation() - centre, self.physics.bodies[body].linvel());
+            if !in_cell(at) {
+                self.coal_home(lump);
+                continue;
+            }
+            let nut = self.jail.work.nut == Some(lump);
+            if nut && !self.jail.work.shelf && (at - hatch).length() < 0.65 {
+                let by = self.prop_holders(self.snow.lumps[lump].prop).next().unwrap_or(self.snow.lumps[lump].holder);
+                self.coal_home(lump);
+                let w = &mut self.jail.work;
+                w.shelf = true;
+                w.worked = tick;
+                w.tell(tick, "given", hatch, by);
+                w.guard_job(tick, Guard::Crack, by, Some(plan.guard.hatch));
+                continue;
+            }
+            let off = at - hopper;
+            let within = |by: f32| off.x.abs() < plan.hopper.size[0] / 2. + by && off.z.abs() < plan.hopper.size[2] / 2. + by;
+            let (inside, r) = (within(-0.06), self.snow.lumps[lump].radius);
+            let full = self.jail.work.hopper;
+            let refuses = nut || full >= HOPPER_FULL;
+            let held: Vec<i32> = self.prop_holders(self.snow.lumps[lump].prop).collect();
+            if !held.is_empty() {
+                self.jail.work.flew.remove(&lump);
+                // Pulled at the hopper it would stick to its side: it slides up over the rim.
+                let inward = held.iter().filter_map(|a| self.players[a].grab.as_ref()).any(|g| g.force.x * off.x + g.force.z * off.z < 0.);
+                if inward && !refuses && !inside && within(r + 0.08) && at.y < plan.hopper.size[1] + r {
+                    self.physics.bodies[body].set_linvel(Vector::new(v.x, v.y.max(2.), v.z), true);
+                }
+                continue;
+            }
+            let last = self.jail.work.flew.insert(lump, v);
+            if inside && refuses && at.y < 0.95 {
+                self.physics.bodies[body].set_linvel(Vector::new(0., 3.2, 2.4), true);
+                self.jail.work.flew.remove(&lump);
+                continue;
+            }
+            if inside && !refuses && at.y < 0.55 + 0.08 * full as f32 {
+                self.coal_home(lump);
+                let w = &mut self.jail.work;
+                w.hopper += 1;
+                w.worked = tick;
+                w.tell(tick, "hopper", at, 0);
+                continue;
+            }
+            if let Some(last) = last.filter(|l| !nut && r >= COAL_SPLITS && l.length() > COAL_BREAK_PACE && (v - *l).length() > 2.5) {
+                self.coal_split(lump, at, last, v);
+            }
+        }
+    }
+    fn coal_split(&mut self, lump: usize, at: Vector, came: Vector, goes: Vector) {
+        if self.coal_lumps().len() >= COAL_MOST {
+            return;
+        }
+        let r = self.snow.lumps[lump].radius * 0.76;
+        let side = Vector::new(came.z, 0., -came.x).normalize_or(Vector::X);
+        let goes = goes * 0.5 + Vector::Y;
+        let centre = self.map.point(PRISON_AT);
+        if self.coal_take(r, centre + at + side * r * 1.05, goes + side * 1.2).is_none() {
+            return;
+        }
+        self.snow_size(lump, r);
+        self.coal_weigh(lump);
+        let body = self.snow_body(lump);
+        self.physics.bodies[body].set_translation(centre + at - side * r * 1.05, true);
+        self.physics.bodies[body].set_linvel(goes - side * 1.2, true);
+        let (tick, by) = (self.tick, self.snow.lumps[lump].holder);
+        let w = &mut self.jail.work;
+        w.flew.remove(&lump);
+        w.tell(tick, "break", at, by);
+        w.noise(tick);
+        self.revision += 1;
+    }
+    fn work_guard(&mut self) {
+        let (tick, plan) = (self.tick, prison_plan());
+        let centre = self.map.point(PRISON_AT);
+        let g = self.jail.work.guard;
+        if g.state == Guard::Crack && tick == g.from + span(CRACK_BANG) && self.jail.work.shelf {
+            let w = &mut self.jail.work;
+            w.shelf = false;
+            w.tell(tick, "crack", Vector::from_array(plan.hatch), g.target);
+            w.mouse_do(tick, Mouse::Hide, 0, 3.);
+            self.jail_cut(30);
+        }
+        let rapping = |g: &GuardNow| g.state == Guard::Rap || g.next.is_some_and(|n| n.0 == Guard::Rap);
+        let nearest = |from: [f32; 2]| {
+            self.jail.inside.keys().filter_map(|a| {
+                let at = self.physics.bodies[self.players.get(a)?.body].translation() - centre;
+                Some((*a, at.x, (at.x - from[0]).hypot(at.z - from[1])))
+            }).min_by(|a, b| a.2.total_cmp(&b.2))
+        };
+        let near = nearest(self.jail.work.guard_at(tick));
+        let guest = self.players.iter().find(|(a, p)| p.mine && !p.role.flying && !self.is_jailed(**a)).map(|(a, _)| *a);
+        let w = &mut self.jail.work;
+        if tick >= w.worked + span(GUARD_IDLE) && !rapping(&w.guard) && w.guard.state != Guard::Nod {
+            if let Some((who, x, _)) = near {
+                w.guard_job(tick, Guard::Rap, who, Some([x.clamp(plan.guard.route[0][0], 1.2), plan.guard.door[1]]));
+                if rapping(&w.guard) {
+                    w.worked = tick;
+                    self.revision += 1;
+                }
+                return;
+            }
+        }
+        if tick < w.guard.until {
+            return;
+        }
+        self.revision += 1;
+        if w.guard.state == Guard::Walk {
+            w.guard.at = w.guard.to;
+            if let Some((job, who)) = w.guard.next {
+                w.guard.from = tick;
+                w.guard_do(tick, job, who);
+                if job == Guard::Rap {
+                    w.tell(tick, "rap", Vector::new(w.guard.at[0], 1.4, -4.2), 0);
+                }
+                return;
+            }
+        }
+        let stove = plan.guard.stove;
+        if w.shelf {
+            w.guard_walk(tick, plan.guard.hatch, Some((Guard::Crack, 0)));
+        } else if w.guard.state == Guard::Nod {
+            w.guard_do(tick, Guard::Wake, 0);
+        } else if let Some(guest) = guest {
+            w.guard_do(tick, Guard::Look, guest);
+        } else if w.guard.state == Guard::Walk && w.guard.at == stove {
+            w.guard_do(tick, Guard::Nod, 0);
+        } else if w.guard.state == Guard::Walk && w.random(2) == 0 {
+            w.guard_do(tick, Guard::Look, near.map_or(0, |n| n.0));
+        } else if w.random(6) == 0 && tick < w.worked + span(20.) {
+            w.guard_walk(tick, stove, None);
+        } else {
+            let [a, b] = plan.guard.route;
+            let x = a[0] + (b[0] - a[0]) * w.random(100) as f32 / 99.;
+            w.guard_walk(tick, [x, a[1]], None);
+        }
+    }
+    fn work_mouse(&mut self) {
+        let tick = self.tick;
+        let w = &mut self.jail.work;
+        if tick >= w.tune.again {
+            w.tune.from = tick;
+            w.tune.got = 0;
+            w.tune.again = w.tune.over() + span(30.);
+            w.mouse_do(tick, Mouse::Knock, 0, TUNE_NOTE * w.tune.notes.len() as f64);
+            self.revision += 1;
+        }
+        if tick < w.mouse.until {
+            return;
+        }
+        let away = w.guard.state == Guard::Walk && w.guard.to[0] < w.guard.at[0];
+        let teases = away && w.mouse.state == Mouse::Sit && w.random(2) == 0;
+        let (state, seconds) = match w.mouse.state {
+            Mouse::Tease => (Mouse::Sleep, 3.),
+            _ if teases => (Mouse::Tease, 3.),
+            _ => (Mouse::Sit, 3. + w.random(5) as f64),
+        };
+        w.mouse_do(tick, state, 0, seconds);
+        self.revision += 1;
+    }
+    fn work_put(&self, block: &mut Value) {
+        let w = &self.jail.work;
+        let (g, m) = (&w.guard, &w.mouse);
+        block["faces"] = json!(w.faces);
+        block["picks"] = json!(w.picks);
+        block["nut"] = json!(w.nut.map_or(-1, |n| n as i32));
+        block["hopper"] = json!(w.hopper);
+        block["shelf"] = json!(w.shelf);
+        block["tune"] = json!({"notes": w.tune.notes, "from": w.tune.from, "got": w.tune.got, "by": w.tune.by});
+        block["guard"] = json!([g.state, g.from, g.until, g.target, g.at[0], g.at[1], g.to[0], g.to[1]]);
+        block["mouse"] = json!([m.state, m.from, m.until, m.arg]);
+        block["tally"] = json!(w.tally);
+        block["events"] = w.events.iter().map(|(n, t, kind, at, who)| json!([n, t, kind, at.x, at.y, at.z, who])).collect();
+    }
+}

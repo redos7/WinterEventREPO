@@ -212,11 +212,14 @@ namespace StarlightCabaret
             if (vertices.Length > 65535) mesh.indexFormat = IndexFormat.UInt32;
             mesh.vertices = vertices;
             mesh.normals = Vectors((int)attr["NORMAL"], reflectX);
-            var (start, count, stride) = Access((int)attr["TEXCOORD_0"], 8);
-            var uv = new Vector2[count];
-            for (int i = 0; i < count; i++, start += stride)
-                uv[i] = new Vector2(BitConverter.ToSingle(buffer, start), 1f - BitConverter.ToSingle(buffer, start+4));
-            mesh.uv = uv;
+            if (attr["TEXCOORD_0"] != null)
+            {
+                var (start, count, stride) = Access((int)attr["TEXCOORD_0"], 8);
+                var uv = new Vector2[count];
+                for (int i = 0; i < count; i++, start += stride)
+                    uv[i] = new Vector2(BitConverter.ToSingle(buffer, start), 1f - BitConverter.ToSingle(buffer, start+4));
+                mesh.uv = uv;
+            }
             mesh.subMeshCount = prim.Count;
             for (int slot = 0; slot < prim.Count; slot++)
             {

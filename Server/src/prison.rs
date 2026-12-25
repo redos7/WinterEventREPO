@@ -1,0 +1,286 @@
+// The prison: a host sends a player to a coal mine for a set time.
+//
+// A place of its own beside the quest rooms, entered only by a warp. Whoever is shut in may do only what `jail_refuses`
+// lets through, and the end of every step puts back whoever is not where a prisoner should be, so a way of moving
+// players added later is not a way out.
+
+const PRISON_AT: [f32; 3] = [278., 0., 12.];
+const PRISON_HALF: [f32; 2] = [8., 7.];
+/// What `visit` calls it.
+const PRISON_ROOM: &str = "prison";
+const PRISON_SECONDS: [u32; 4] = [60, 180, 300, 600];
+const PRISON_MOST: usize = 12;
+const PRISON_NEWS: usize = 8;
+
+#[derive(Deserialize)]
+struct PrisonPlan {
+    solids: Vec<[f32; 6]>,
+    spawns: Vec<[f32; 3]>,
+    /// Where a visiting host is set down, in the guard's passage.
+    look: Vec<[f32; 3]>,
+    faces: Vec<PrisonFace>,
+    rack: [f32; 3],
+    pipes: Vec<[f32; 3]>,
+    hopper: PrisonHopper,
+    lever: [f32; 3],
+    hatch: [f32; 3],
+    tally: [f32; 3],
+    door: [f32; 3],
+    guard: PrisonPost,
+    mouse: [f32; 3],
+}
+#[derive(Deserialize)]
+struct PrisonFace {
+    at: [f32; 3],
+}
+#[derive(Deserialize)]
+struct PrisonHopper {
+    at: [f32; 3],
+    size: [f32; 3],
+}
+/// The guard's places, [x, z].
+#[derive(Deserialize)]
+struct PrisonPost {
+    route: [[f32; 2]; 2],
+    stove: [f32; 2],
+    hatch: [f32; 2],
+    door: [f32; 2],
+}
+fn prison_plan() -> &'static PrisonPlan {
+    static PLAN: std::sync::OnceLock<PrisonPlan> = std::sync::OnceLock::new();
+    PLAN.get_or_init(|| serde_json::from_str(include_str!("../data/prison.json")).expect("invalid prison"))
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Sentence {
+    until: u64,
+    /// As the host set it, and how much work has taken off (at most half).
+    total: u64,
+    cut: u64,
+    rung: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct Jail {
+    inside: BTreeMap<i32, Sentence>,
+    /// Of those who left the game while shut in, by name: `until` is the time still to serve.
+    away: BTreeMap<String, Sentence>,
+    presses: std::collections::VecDeque<(i32, u32)>,
+    serial: u32,
+    news: std::collections::VecDeque<(u32, &'static str, String, u32, i32)>,
+    work: Work,
+}
+
+fn install_prison(physics: &mut PhysicsWorld, map: &Map) {
+    if map.quest.is_none() {
+        return;
+    }
+    let centre = map.point(PRISON_AT);
+    for &[x, y, z, w, h, d] in &prison_plan().solids {
+        physics.colliders.insert(
+            ColliderBuilder::cuboid(w * 0.5, h * 0.5, d * 0.5)
+                .translation(centre + Vector::new(x, y, z))
+                .collision_groups(door_groups(false))
+                .friction(0.7)
+                .build(),
+        );
+    }
+}
+/// Within the part of the mine a prisoner may stand in (`at` from its centre).
+fn in_cell(at: Vector) -> bool {
+    at.x.abs() < 8. && (-0.5..5.).contains(&at.y) && at.z > -4.2 && at.z < 6.4 && !(at.x > 5.25 && at.z < 3.4)
+}
+
+impl Player {
+    /// Which sealed place they are in, if any.
+    fn zone(&self) -> Option<usize> {
+        if self.mine { Some(usize::MAX) } else { self.wing }
+    }
+}
+
+impl Room {
+    fn is_jailed(&self, actor: i32) -> bool {
+        self.jail.inside.contains_key(&actor)
+    }
+    fn free_members(&self, team: u8) -> Vec<i32> {
+        self.quest.members(team).into_iter().filter(|a| !self.is_jailed(*a)).collect()
+    }
+    fn jail(&mut self, by: i32, who: i32, seconds: u32, press: u32) -> Result<()> {
+        if self.players.get(&by).ok_or("not_joined")?.role.kind != StageRole::Host {
+            return Err("host_required".into());
+        }
+        self.quest_def()?;
+        if !PRISON_SECONDS.contains(&seconds) {
+            return Err("invalid_seconds".into());
+        }
+        if self.jail.presses.contains(&(by, press)) {
+            return Ok(());
+        }
+        let p = self.players.get(&who).filter(|p| !p.removed).ok_or("not_joined")?;
+        if p.role.kind == StageRole::Host {
+            return Err("cannot_jail_host".into());
+        }
+        let name = p.name.clone();
+        if !self.is_jailed(who) {
+            if self.jail.inside.len() >= PRISON_MOST {
+                return Err("jail_full".into());
+            }
+            self.jail_place(who);
+            self.work_welcome(who);
+        }
+        self.jail.presses.push_back((by, press));
+        if self.jail.presses.len() > 64 {
+            self.jail.presses.pop_front();
+        }
+        let total = crate::ticks(seconds as f64) as u64;
+        self.jail.inside.insert(who, Sentence { until: self.tick + total, total, cut: 0, rung: false });
+        self.jail_news("in", name, seconds, who);
+        Ok(())
+    }
+    fn jail_free(&mut self, by: i32, who: i32) -> Result<()> {
+        if self.players.get(&by).ok_or("not_joined")?.role.kind != StageRole::Host {
+            return Err("host_required".into());
+        }
+        if !self.is_jailed(who) {
+            return Err("not_jailed".into());
+        }
+        self.jail_release(who, "freed");
+        Ok(())
+    }
+    fn jail_release(&mut self, who: i32, how: &'static str) {
+        if self.jail.inside.remove(&who).is_none() {
+            return;
+        }
+        self.work_leave(who);
+        if let Some(name) = self.players.get(&who).map(|p| p.name.clone()) {
+            self.quest_to_hall(who);
+            self.jail_news(how, name, 0, who);
+        }
+    }
+    fn jail_release_all(&mut self) {
+        self.jail.away.clear();
+        self.jail.work.tally.clear();
+        for who in self.jail.inside.keys().copied().collect::<Vec<_>>() {
+            self.jail_release(who, "freed");
+        }
+    }
+    fn jail_news(&mut self, how: &'static str, name: String, seconds: u32, who: i32) {
+        self.jail.serial += 1;
+        self.jail.news.push_back((self.jail.serial, how, name, seconds, who));
+        if self.jail.news.len() > PRISON_NEWS {
+            self.jail.news.pop_front();
+        }
+        self.revision += 1;
+    }
+    /// Everything they were part of lets go of them, as when they leave the game, and they stand in the mine.
+    fn jail_place(&mut self, who: i32) {
+        self.quest.party.leave(who);
+        self.road.ready.remove(&who);
+        self.karaoke_leave(who);
+        if self.broadcast == who { self.broadcast = 0; }
+        if self.microphone_owner == who { self.microphone_owner = 0; }
+        if self.dj_track.as_ref().is_some_and(|t| t.actor == who) { self.dj_track = None; }
+        let spots: Vec<Vector> = prison_plan().spawns.iter().map(|s| self.map.point(PRISON_AT) + Vector::from_array(*s) + Vector::Y * 0.9).collect();
+        let at = spots.iter().copied().find(|at| self.role_clear(who, *at)).unwrap_or(spots[who.unsigned_abs() as usize % spots.len()]);
+        let p = self.players.get_mut(&who).unwrap();
+        p.role = StageRoleState { kind: p.role.kind, ..Default::default() };
+        p.knocked = None;
+        let collider = p.collider;
+        self.physics.colliders[collider].set_enabled(true);
+        self.warp(who, at, None);
+        self.players.get_mut(&who).unwrap().mine = true;
+    }
+    fn jail_leave(&mut self, actor: i32, name: &str) {
+        if let Some(mut s) = self.jail.inside.remove(&actor) {
+            self.work_leave(actor);
+            s.until = s.until.saturating_sub(self.tick);
+            if self.jail.away.len() < 64 {
+                self.jail.away.insert(kick_key(name), s);
+            }
+        }
+    }
+    fn jail_rejoin(&mut self, actor: i32) {
+        let key = kick_key(&self.players[&actor].name);
+        if let Some(mut s) = self.jail.away.remove(&key) {
+            s.until += self.tick;
+            self.jail_place(actor);
+            self.work_welcome(actor);
+            self.jail.inside.insert(actor, s);
+        }
+    }
+    /// Work done takes time off for everybody inside, down to half of what the host set.
+    fn jail_cut(&mut self, seconds: u32) {
+        for s in self.jail.inside.values_mut() {
+            let off = (crate::ticks(seconds as f64) as u64).min((s.total / 2).saturating_sub(s.cut));
+            s.cut += off;
+            s.until = s.until.saturating_sub(off);
+        }
+        self.revision += 1;
+    }
+    fn jail_step(&mut self) {
+        let centre = self.map.point(PRISON_AT);
+        for (who, s) in self.jail.inside.clone() {
+            if self.tick >= s.until {
+                self.jail_release(who, "out");
+                continue;
+            }
+            if !s.rung && s.until - self.tick <= span(4.) {
+                self.jail.inside.get_mut(&who).unwrap().rung = true;
+                self.work_bell(who);
+            }
+            let Some(p) = self.players.get(&who) else { continue };
+            let at = self.physics.bodies[p.body].translation() - centre;
+            if !p.mine || p.wing.is_some() || p.seat.is_some() || p.role.flying || p.in_doorway() || self.activities.riding(&who) || !in_cell(at) {
+                self.jail_place(who);
+            }
+        }
+        if self.jail.inside.is_empty() {
+            self.work_empty();
+        } else {
+            self.work_step();
+        }
+    }
+    /// What a prisoner may not do: everything that is not named here.
+    fn jail_refuses(&self, actor: i32, action: &Action) -> bool {
+        self.is_jailed(actor)
+            && !matches!(action, Action::PropGrab { .. } | Action::PropRelease | Action::PropThrow { .. } | Action::PropDistance { .. }
+                | Action::FestiveUse { .. } | Action::DrinkSip { .. } | Action::DrinkSplash { .. } | Action::Expression { .. } | Action::Costume { .. }
+                | Action::Colors { .. } | Action::Screen { .. }
+                | Action::Quest { command: QuestCommand::Ping { .. } | QuestCommand::Ledger { .. } | QuestCommand::JailWork { .. } })
+    }
+    /// A host looks in, from the guard's side of the bars.
+    fn jail_visit(&mut self, actor: i32) -> Result<()> {
+        let index = self.quest_def()?.rooms.len();
+        let p = &self.players[&actor];
+        if p.role.visit == Some(index) {
+            return Ok(());
+        }
+        let back = match p.role.visit {
+            Some(_) => p.role.return_position,
+            None => (p.seat.is_none() && !self.activities.riding(&actor)).then(|| self.physics.bodies[p.body].translation()),
+        };
+        let guard = self.jail.work.guard_at(self.tick);
+        let at = prison_plan().look.iter().map(|s| self.map.point(PRISON_AT) + Vector::from_array(*s) + Vector::Y * 0.9)
+            .find(|at| {
+                let off = *at - self.map.point(PRISON_AT);
+                (off.x - guard[0]).hypot(off.z - guard[1]) > 0.9 && self.role_clear(actor, *at)
+            }).ok_or("visit_no_room")?;
+        self.warp(actor, at, None);
+        let p = self.players.get_mut(&actor).unwrap();
+        p.mine = true;
+        p.role.visit = Some(index);
+        p.role.return_position = back;
+        self.jail.work.guard_job(self.tick, Guard::Salute, actor, None);
+        Ok(())
+    }
+    fn jail_put(&self, state: &mut Value) {
+        if self.map.quest.is_none() {
+            return;
+        }
+        state["implemented"].as_array_mut().unwrap().push(json!("jail"));
+        let inside: serde_json::Map<String, Value> = self.jail.inside.iter().map(|(a, s)| (a.to_string(), json!([s.until, s.total]))).collect();
+        let mut block = json!({"inside": inside, "news": self.jail.news});
+        self.work_put(&mut block);
+        state["jail"] = block;
+    }
+}

@@ -71,7 +71,7 @@ namespace StarlightCabaret
         internal static JObject[] Teams=>(NativeCabaretClient.Quest?["teams"] as JArray)?.Cast<JObject>().ToArray()??new JObject[0];
         internal static int TeamOf(JObject[] teams,int actor){foreach(var t in teams)if(((t["members"] as JArray)??new JArray()).Any(m=>(int)m==actor))return (int)t["id"];return 0;}
         internal static string TeamLabel(JObject[] teams,int id){string name=(string)teams.FirstOrDefault(t=>(int)t["id"]==id)?["name"];return string.IsNullOrEmpty(name)?L.T("команда ")+id:name;}
-        static string RoomTitle(JToken wing){var rooms=NativeCabaretClient.QuestDefs?["rooms"] as JArray;return rooms!=null&&wing!=null&&wing.Type==JTokenType.Integer&&(int)wing>=0&&(int)wing<rooms.Count?(string)rooms[(int)wing]["title"]:null;}
+        static string RoomTitle(JToken wing){if(Prison.Title(wing) is string mine)return mine;var rooms=NativeCabaretClient.QuestDefs?["rooms"] as JArray;return rooms!=null&&wing!=null&&wing.Type==JTokenType.Integer&&(int)wing>=0&&(int)wing<rooms.Count?(string)rooms[(int)wing]["title"]:null;}
         internal static string Short(string text,int most)=>text==null?"":text.Length<=most?text:text.Substring(0,most-1)+"…";
         /// Where somebody is: a quest room's title, the train, outdoors, or the hall (the world's own 15 x 15 m round the origin).
         internal static string Where(JObject row)

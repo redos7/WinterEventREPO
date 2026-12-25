@@ -34,6 +34,10 @@
     <EmbeddedResource Include="WinterGlass/winter-glass" LogicalName="CabaretShaders.winterGlass" />
     <EmbeddedResource Include="WinterGlass/town.glb.gz" LogicalName="WinterGlass.town.glb.gz" />
     <EmbeddedResource Include="../Server/data/winter_glass.json" LogicalName="WinterGlass.plan" />
+    <EmbeddedResource Include="../Server/data/prison.json" LogicalName="Prison.plan" />
+    <EmbeddedResource Include="Prison/guard.bin" LogicalName="Prison.guard" />
+    <EmbeddedResource Include="Prison/mouse.bin" LogicalName="Prison.mouse" />
+    <EmbeddedResource Include="Prison/*.png" LogicalName="PrisonArt.%(Filename)%(Extension)" />
     <EmbeddedResource Include="StillWater/still-water" LogicalName="CabaretShaders.stillWater" />
     <EmbeddedResource Include="../Server/data/still_water.json" LogicalName="StillWater.plan" />
     <EmbeddedResource Include="HighRoad/high-road" LogicalName="CabaretShaders.highRoad" />
@@ -82,7 +86,7 @@
   <!-- The estate and the quest wing go in gzip-compressed (see Packed.cs): plain, they alone are fifty megabytes.
        gzip -n leaves the name and time out, so the same model always packs to the same bytes. -->
   <ItemGroup>
-    <PackedModel Include="../Map/StarlightCabaret.glb;../Map/QuestWing.glb;../Map/QuestWing2.glb;../Map/QuestWing3.glb" />
+    <PackedModel Include="../Map/StarlightCabaret.glb;../Map/QuestWing.glb;../Map/QuestWing2.glb;../Map/QuestWing3.glb;../Map/Prison.glb" />
   </ItemGroup>
   <Target Name="PackModels" BeforeTargets="BeforeBuild" Inputs="@(PackedModel)" Outputs="@(PackedModel->'$(IntermediateOutputPath)packed/%(Filename)%(Extension).gz')">
     <MakeDir Directories="$(IntermediateOutputPath)packed" />

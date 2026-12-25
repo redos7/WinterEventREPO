@@ -27,7 +27,7 @@ namespace StarlightCabaret
         void Awake(){Instance=this;}
         GameObject shown;
         internal static bool Contains(Vector3 world)=>world.x>140f;
-        void Cull(Camera cam){if(!shown||!cam)return;bool inside=Contains(cam.transform.position);if(shown.activeSelf!=inside)shown.SetActive(inside);}
+        void Cull(Camera cam){if(!shown||!cam)return;bool inside=Contains(cam.transform.position)&&!Prison.Contains(cam.transform.position);if(shown.activeSelf!=inside)shown.SetActive(inside);}
         void OnDestroy(){Camera.onPreCull-=Cull;if(Instance==this)Instance=null;foreach(var o in owned)if(o)Destroy(o);owned.Clear();}
         static bool Has(string resource)=>Packed.Has(resource);
         // Start, not construction: the venue root is assembled inactive, and a coroutine needs it live.

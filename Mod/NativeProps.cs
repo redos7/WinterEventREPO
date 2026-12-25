@@ -64,6 +64,7 @@ namespace StarlightCabaret
         /// Where a prop is drawn now (2.25: the curling stone whose turn it is).
         internal static bool Where(int index,out Vector3 at){at=default;if(!instance||index<0||index>=instance.items.Length||!instance.items[index].Root)return false;at=instance.items[index].Root.transform.position;return true;}
         internal static string KindOf(int index)=>instance&&index>=0&&index<instance.items.Length?instance.items[index].Kind??"":"";
+        internal static bool HeldBy(int index,int actor)=>instance&&index>=0&&index<instance.items.Length&&instance.items[index].Holders>0&&instance.items[index].Holder==actor;
         internal static bool Held(int index)=>instance&&index>=0&&index<instance.items.Length&&instance.items[index].Holders>0;
         /// A lump of snow where it is drawn, its radius and whether somebody holds it (for the marks it leaves in the snow).
         internal static bool Lump(int index,out Vector3 at,out float radius,out bool held)
@@ -804,7 +805,7 @@ namespace StarlightCabaret
                 lastHolder=item.Holder;lastHolders=item.Holders;lastAsleep=item.Asleep;
                 var scale=item.Collider?item.Collider.transform.lossyScale:item.Size;
                 snow=item.Kind=="snow_lump";mass=item.Mass;broke=unstuck=breakOnContact=false;grounded=true;rest=0;radius=0;apartUntil=0;
-                if(snow){float r=owner.LumpRadius(index);if(r>0){mass=Mathf.Max(.3f,42*r*r*r);radius=r;}
+                if(snow){float r=owner.LumpRadius(index);if(r>0){mass=Snowmen.StateOf(index)==Snowmen.Coal?Mathf.Max(.4f,170*r*r*r):Mathf.Max(.3f,42*r*r*r);radius=r;}
                     // (Taken off a snowman, it and all above it do not stick again for three seconds: snow.rs snow_part.)
                     if(Snowmen.StateOf(index)==2)apartUntil=Time.unscaledTime+3;}
                 rolls=item.Type!="box";curling=item.Kind.StartsWith("curling_",StringComparison.Ordinal);
@@ -817,6 +818,8 @@ namespace StarlightCabaret
                 if(mass<LightProp||snow)local=Vector3.zero;
                 else{var half=Extent(item.Type,scale)*(snow?.55f:1);local=Quaternion.Inverse(q)*(grabPoint-p);local=Vector3.Max(-half,Vector3.Min(half,local));}
                 pull=p+q*local;turn=q;
+                // The mine's coal is lent by the snow but neither sticks nor bursts (prison_work.rs).
+                if(snow&&Snowmen.StateOf(index)==Snowmen.Coal)snow=false;
             }
             internal void Release(NativeProps owner,bool confirmed)
             {
@@ -1229,7 +1232,7 @@ namespace StarlightCabaret
         }
         // The pose stream and the snow list can arrive in either order. Initial placements and older servers have three fields.
         static bool SnowReady(Item item,JArray row)=>item.Placed&&row!=null&&row.Count>=3&&
-            ((int)row[1]==1||(int)row[1]==2)&&(row.Count<4||item.Tick>=(ulong)row[3]);
+            ((int)row[1]==1||(int)row[1]==2||(int)row[1]==Snowmen.Coal)&&(row.Count<4||item.Tick>=(ulong)row[3]);
         internal static bool SnowVisible(int index,JArray row)
         {
             if(!instance||(uint)index>=(uint)instance.items.Length)return false;

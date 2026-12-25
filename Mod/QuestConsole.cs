@@ -369,7 +369,7 @@ namespace StarlightCabaret
                 case "invalid_title":return L.T("В титуле нет знаков, которые можно показать");
                 case "operator_required":return L.T("Нужна роль оператора");
                 case "target_not_joined":case "not_joined":return L.T("Игрок уже вышел");
-                default:return VisitRefusal(code)??TimeRefusal(code)??HallLightScenes.Refusal(code)??ScreenConsole.Refusal(code)??ShopRefusal(code)??L.T("Сервер отказал: ")+code;
+                default:return VisitRefusal(code)??JailRefusal(code)??TimeRefusal(code)??HallLightScenes.Refusal(code)??ScreenConsole.Refusal(code)??ShopRefusal(code)??L.T("Сервер отказал: ")+code;
             }
         }
         static string Clock(int seconds)=>(Math.Max(0,seconds)/60)+":"+(Math.Max(0,seconds)%60).ToString("00");
@@ -387,7 +387,7 @@ namespace StarlightCabaret
         static JObject[] Players=>(NativeCabaretClient.World?["players"] as JArray)?.Cast<JObject>().ToArray()??new JObject[0];
         static int TeamOf(JObject[] teams,int actor){foreach(var t in teams)if(((JArray)t["members"]).Any(m=>(int)m==actor))return (int)t["id"];return 0;}
         static string TeamLabel(JObject[] teams,int id){string name=(string)teams.FirstOrDefault(t=>(int)t["id"]==id)?["name"];return string.IsNullOrEmpty(name)?L.T("команда ")+id:name;}
-        static string RoomTitle(JToken wing){var defs=NativeCabaretClient.QuestDefs;var rooms=defs?["rooms"] as JArray;return rooms!=null&&wing!=null&&wing.Type==JTokenType.Integer&&(int)wing>=0&&(int)wing<rooms.Count?(string)rooms[(int)wing]["title"]:null;}
+        static string RoomTitle(JToken wing){if(Prison.Title(wing) is string mine)return mine;var defs=NativeCabaretClient.QuestDefs;var rooms=defs?["rooms"] as JArray;return rooms!=null&&wing!=null&&wing.Type==JTokenType.Integer&&(int)wing>=0&&(int)wing<rooms.Count?(string)rooms[(int)wing]["title"]:null;}
         // The game's own text prompt, on top of this page; confirming returns here (a team's name, an exact time).
         internal static void Ask(string title,string current,Action<string> done,string confirm=null,int most=40)
         {

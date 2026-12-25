@@ -22,6 +22,7 @@ impl Room {
                 && !p.removed
                 && !p.role.flying
                 && p.wing.is_none()
+                && !p.mine
                 && p.seat.is_none()
                 && !self.activities.riding(&actor)
         })
