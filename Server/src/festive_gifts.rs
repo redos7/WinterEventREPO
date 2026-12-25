@@ -189,7 +189,7 @@ impl Room {
         let Some(kept) = self.festive.gift.kept.remove(&name) else { return };
         let bag = self.festive.bags.entry(actor).or_default();
         for k in 0..4 {
-            let room = 6u8.saturating_sub(bag.units());
+            let room = if k == SPARKLER { SPARKLER_PURSE.saturating_sub(bag.counts[k]) } else { 6u8.saturating_sub(bag.units()) };
             let n = kept[k].min(room);
             bag.counts[k] += n;
             bag.gifted[k] += n;

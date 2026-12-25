@@ -68,13 +68,13 @@ namespace StarlightCabaret
         }
         internal void Prepare(ParticleSystem fx,ParticleSystem accent,int kind)
         {
-            if(kind==0){Dress(fx,Ink.Paper,.60f,.14f);Dress(accent,Ink.Ribbon,.45f,.23f);}
-            else if(kind==1)PrepareSparks(fx,accent);
-            else{Dress(fx,Ink.Flake,.16f,.31f);Dress(accent,Ink.Glint,.10f,.18f);}
+            if(kind==1)PrepareSparks(fx,accent); // (paper is PartyPoppers.cs)
         }
         static void Emit(ParticleSystem ps,Vector3 pos,Vector3 vel,Color color,float size,float life,float spin=0)
         {
             if(!ps.isPlaying)ps.Play(false);
+            // (On a very slow machine a spark still lives to be seen once.)
+            life=Mathf.Max(life,Time.deltaTime*1.6f);
             var ep=new ParticleSystem.EmitParams{position=pos,velocity=vel,startSize=size,startLifetime=life,startColor=color,
                 rotation=Random.Range(0f,360f),angularVelocity=spin};
             ps.Emit(ep,1);
@@ -85,31 +85,6 @@ namespace StarlightCabaret
             Vector2 p=Random.insideUnitCircle;return new Vector3(p.x*x,y,p.y*z);
         }
 
-        internal void Burst(int kind,ParticleSystem fx,ParticleSystem accent,Vector3 at,Quaternion facing)
-        {
-            if(kind==0)
-            {
-                // A tight, fast cone and a few wider curling streamers coming out of the foil rim.
-                for(int i=0;i<45;i++)
-                    Emit(fx,at,facing*Disk(1.65f,R(1.8f,3.65f),1.65f),i%5<2?Cranberry:i%5<4?Foil:Ivory,
-                        R(.035f,.074f),R(.64f,1.35f),R(-330,330));
-                for(int i=0;i<10;i++)
-                    Emit(accent,at,facing*Disk(1.85f,R(2.1f,3.4f),1.85f),i%3==0?Cranberry:Foil,
-                        R(.105f,.18f),R(.85f,1.58f),R(-210,210));
-            }
-            else
-            {
-                // Two layers of flakes, rising in a broad fan, then drifting down. Glitter is
-                // sparser and shorter so the six-armed silhouettes remain legible.
-                Vector3 fan=facing*Vector3.forward;
-                for(int i=0;i<37;i++)
-                    Emit(fx,at+Disk(.04f,0,.04f),Disk(1.25f,R(.60f,1.45f),1.25f)+fan*.32f,
-                        i%3!=0?Frost:Ice,R(.051f,.108f),R(1.25f,2.12f),R(-100,100));
-                for(int i=0;i<15;i++)
-                    Emit(accent,at,Disk(1.04f,R(.80f,1.50f),1.04f)+fan*.35f,
-                        i%3!=0?Ice:Ivory,R(.023f,.047f),R(.46f,.98f),R(-65,65));
-            }
-        }
         internal void Roasting(Vector3 at,float progress,ref float carry)
         {
             carry+=Mathf.Min(.12f,Time.deltaTime)*Mathf.Lerp(3,14,Mathf.SmoothStep(0,1,progress));

@@ -142,6 +142,10 @@ An order with `physical: true` places one item at a free serving position on the
 
 `festive_use` accepts modes `store`, `take` and `activate` with the item's kind and prop ID. Storage and retrieval also carry the slot. These actions use the same grab and motion stream as drinks. The world checks possession, free space for retrieval, fire proximity while cooking, and sparkler burn time. Dropping a lit sparkler leaves it burning on the prop. Leaving the room drops stored physical purchases. Older clients' bag purchases and shortcuts retain their existing behaviour.
 
+Sparklers have no limits (`free_sparklers` in `implemented`, `src/sparklers.rs`): `use` lights one out of the bag anywhere, one burns in each hand, a third puts the oldest down, and `plant` puts the one last lit where its holder looks. All that burn out of a bag are in the top-level `sparks`, short: `[id, guest, start, ticks, hand]`, and for a planted one (hand 0) its foot in centimetres and its way in hundredths after that. `festive.events` tells older clients of the newest one of each guest. They take no room in the bag and the stall never runs out. The only guard is technical: 64 burning at once for one guest.
+
+A spill or splash that meets a mouth is drunk (`src/mouthful.rs`): the drink's `gulp` says by whom and how many of the sips that were left; older clients see the ordinary spill.
+
 ## Physics sync in 2.22.1
 
 The Rust world includes the held or recently released object's pose and velocities with the player's applied input sequence. The transport must preserve the player row in owner event 186. Observers continue to use the existing NP01 stream. [The wire format and fallback](PROPS.md#wire) are documented for adapter maintainers.
