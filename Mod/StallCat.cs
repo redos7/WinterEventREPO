@@ -62,8 +62,9 @@ namespace StarlightCabaret
                 roam.Walker(spot,Root.parent.InverseTransformDirection(velocity));
                 // Keep a companion through a pass. A spectator joining the
                 // room must not steal a step just by being listed last.
-                float score=d*(id==preferred ? .65f : 1);
-                if (score<visitorScore || (score==visitorScore && id<selected))
+                // With the yarn out it has eyes for one friend only.
+                float score=roam.Friend==id ? 0 : d*(id==preferred ? .65f : 1);
+                if (StallCatRoam.InYard(spot) && (score<visitorScore || score==visitorScore && id<selected))
                 {
                     visitorScore=score;
                     selected=id;
@@ -430,13 +431,14 @@ namespace StarlightCabaret
         {
             hint = "";
             if (!ready || pose.Jumping || pose.Inside || !Root.gameObject.activeInHierarchy ||
-                (pc.rb.position - (Root.position + Vector3.up*.22f)).sqrMagnitude > 1.65f*1.65f) return false;
+                pose.Act == StallCatRoute.Activity.Hop && pose.Remaining > 0 ||
+                (pc.rb.position - (rig.Ground + Vector3.up*.22f)).sqrMagnitude > 1.65f*1.65f) return false;
             if (StageRoles.Flying || NativeProps.InHand >= 0 || (PhysGrabber.instance && PhysGrabber.instance.grabbed)) return false;
             var camera = Camera.main;
             if (!camera || !(AimedAt(camera.transform, rig.Head.position, .17f, pc.rb) ||
-                             AimedAt(camera.transform, Root.position+Vector3.up*.19f, .16f, pc.rb))) return false;
+                             AimedAt(camera.transform, rig.Ground+Vector3.up*Mathf.Lerp(.19f,.09f,rig.Tipped), .16f, pc.rb))) return false;
             bool waiting = cooling || Time.unscaledTime < requestUntil;
-            bool room = roam.Outside ? roam.CanPlay && pose.PathAge>=.35f :
+            bool room = roam.Outside ? roam.Playable(pose) :
                 pose.Elapsed>=1 && pose.Remaining>=1 && (!pose.OnCounter || pose.AtCounterCentre);
             bool space = canPlay && playKey!=KeyCode.None && playKey!=key && room;
             bool offer = RoomCat && FestiveShop.HasTreat;

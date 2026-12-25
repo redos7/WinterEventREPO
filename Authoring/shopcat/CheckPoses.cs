@@ -370,9 +370,10 @@ namespace StarlightCabaret
             Pose p=default;
             var stand=Habit(Activity.Look,0,1,Vector2.zero,0,0,1,.5f);
             int cut=(int)stand["span"];
-            var plan=Habit(act,cut,.5f,Vector2.zero,0,0,side,beat);
-            int end=cut+(int)plan["span"];
-            var after=Habit(Activity.Look,end,1,Vector2.zero,0,0,1,.5f);
+            float turn=act==Activity.Spin ? 430*side : 0;
+            var plan=Habit(act,cut,.5f,Vector2.zero,0,turn,side,beat);
+            int end=cut+(int)plan["span"]+(int)plan["turn"];
+            var after=Habit(Activity.Look,end,1,Vector2.zero,turn,0,1,.5f);
             for (int f=0;f<(end+45)*hz/50;f++)
             {
                 double t=f/(double)hz;

@@ -85,7 +85,7 @@ namespace StarlightCabaret
                     var spoke=Quaternion.Euler(0,k*137.5f,0)*rig.Root.forward;
                     float u=(k*.618034f)%1;
                     powder.Emit(new ParticleSystem.EmitParams {
-                        position=rig.Root.position+Vector3.up*(.17f+.06f*u)+spoke*.07f, velocity=spoke*(.42f+.34f*u)+Vector3.up*(.16f+.3f*u),
+                        position=rig.Ground+Vector3.up*(.17f+.06f*u)+spoke*.07f, velocity=spoke*(.42f+.34f*u)+Vector3.up*(.16f+.3f*u),
                         startSize=.05f+.032f*u, startLifetime=.42f+.2f*u, rotation=k*77
                     },1);
                 }
@@ -109,7 +109,7 @@ namespace StarlightCabaret
                 {
                     if ((cues.SnowPaws & (1<<i))==0) continue;
                     Vector3 at=rig.PawAt(i);
-                    at.y=rig.Root.position.y+.012f;
+                    at.y=rig.Ground.y+.012f;
                     Vector3 side=rig.Root.right*(i%2==0 ? -1 : 1);
                     int count=landing ? 7 : 3;
                     for (int k=0;k<count;k++)

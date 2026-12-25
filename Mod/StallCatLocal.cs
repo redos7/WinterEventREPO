@@ -32,6 +32,13 @@ namespace StarlightCabaret
         double felt=double.NaN, rang=double.NegativeInfinity;
         bool bed;
         int dash, chain;
+        bool joined;
+        int? gift; // Whose yarn it is.
+        internal int? Friend => act==Activity.Fetch || act==Activity.Dig ? gift : null;
+        double fetchAfter, gaze;
+        (Vector3 At,double Time)? seen, trace;
+        (Activity Act,Vector3 At,Vector3 Toward)? errand;
+        readonly System.Collections.Generic.HashSet<int> met=new System.Collections.Generic.HashSet<int>();
         readonly Activity?[] recent=new Activity?[3];
         readonly Vector3[] past=new Vector3[3];
         static readonly Vector3 Apron=new Vector3(-1.93f,.016f,-1.97f), Gate=new Vector3(-.04f,.016f,-2.28f);
@@ -41,7 +48,7 @@ namespace StarlightCabaret
         {
             float dt=double.IsNaN(felt) ? 0 : Mathf.Clamp((float)(now-felt),0,60);
             felt=now;
-            float effort=p.Act==Activity.Blanket && !Outside ? .045f : p.Act==Activity.Loaf ? .014f :
+            float effort=p.Act==Activity.Blanket && !Outside ? .045f : p.Act==Activity.Loaf ? .014f : p.Act==Activity.Doze ? .01f :
                 Outside && !CanPlay && Mode!=Intent.Pounce ? -.006f-.024f*Mathf.Clamp01(((to-from).magnitude/duration-.95f)/.65f) :
                 Mode==Intent.Pounce ? -.015f : -.004f;
             trust*=Mathf.Exp(-dt/240);
@@ -70,7 +77,6 @@ namespace StarlightCabaret
                 left-=option.weight;
                 if (left<0) break;
             }
-            Did(act);
             return act;
         }
 
@@ -78,25 +84,53 @@ namespace StarlightCabaret
 
         Activity NextHabit(bool company)
         {
-            float tired=(1-energy)*(1-energy), alone=company ? 0 : 1;
-            return Draw((Activity.Look,.55f),(Activity.Greet,.6f+1.1f*tired+(company ? .7f : 0)),(Activity.Wash,.3f+2.2f*snow),
-                (Activity.Loaf,.06f+1.9f*tired),(Activity.Scratch,.34f),(Activity.Stretch,.3f),(Activity.Shake,.08f+2.2f*snow),
-                (Activity.Flick,.2f+1.3f*snow),(Activity.Swat,.12f+.6f*play),(Activity.Sniff,.95f*alone),
-                (Activity.Dig,(.2f+.7f*play)*(.25f+.75f*energy)*alone),(Activity.Stalk,1.3f*play*energy*alone));
+            float tired=(1-energy)*(1-energy), alone=company ? 0 : 1, idle=1-.7f*snow;
+            float With(float single,float joined) => company ? joined : single;
+            var last=recent[0];
+            (Activity,float) Led(Activity act,float weight) => (act,weight*Leads(last,act));
+            return Draw(Led(Activity.Look,.55f),Led(Activity.Greet,.6f+1.1f*tired+(company ? .7f : 0)),Led(Activity.Wash,.3f+2.2f*snow),
+                Led(Activity.Loaf,.06f+1.9f*tired),Led(Activity.Scratch,.34f),Led(Activity.Stretch,.3f),Led(Activity.Shake,.08f+2.2f*snow),
+                Led(Activity.Flick,.2f+1.3f*snow),Led(Activity.Swat,.12f+.6f*play),
+                Led(Activity.Watch,With(.3f+.25f*energy,.15f)*idle),Led(Activity.Doze,With(1.5f,1.2f)*tired*idle),
+                Led(Activity.Sneeze,.05f+.35f*snow),Led(Activity.Groom,With(.28f,.2f)+.7f*snow),
+                Led(Activity.Roll,With(.35f*play+.2f*trust,.1f+1.1f*trust)*idle),Led(Activity.Spin,With(.45f,.2f)*play*energy*idle),
+                Led(Activity.Rise,With(.22f,.25f+.9f*trust)*idle),Led(Activity.Sniff,.95f*alone),
+                Led(Activity.Dig,(.2f+.7f*play)*(.25f+.75f*energy)*alone),Led(Activity.Stalk,1.3f*play*energy*alone));
         }
+
+        // How much likelier one habit makes the next, as in cat_leads.
+        static float Leads(Activity? last,Activity next) => (last,next) switch {
+            (Activity.Dig,Activity.Sneeze) or (Activity.Loaf or Activity.Doze,Activity.Stretch) => 6,
+            (Activity.Roll,Activity.Shake) => 5,
+            (Activity.Sniff,Activity.Sneeze) => 4,
+            (Activity.Dig or Activity.Stalk,Activity.Shake) or (Activity.Dig,Activity.Flick) => 3,
+            (Activity.Scratch,Activity.Shake) or (Activity.Doze,Activity.Loaf) => 2.5f,
+            (Activity.Stalk,Activity.Wash) or (Activity.Wash,Activity.Groom) => 2.2f,
+            (Activity.Spin,Activity.Wash or Activity.Look) or (Activity.Sneeze,Activity.Wash or Activity.Shake) or (Activity.Watch,Activity.Stalk) => 2,
+            (Activity.Sniff,Activity.Dig) or (Activity.Groom,Activity.Wash) => 1.8f,
+            (Activity.Watch,Activity.Swat) or (Activity.Swat,Activity.Stalk) => 1.6f,
+            (Activity.Stalk or Activity.Loaf or Activity.Doze or Activity.Stretch,Activity.Look) or (Activity.Roll,Activity.Stretch)
+                or (Activity.Spin,Activity.Greet) or (Activity.Stretch,Activity.Scratch) => 1.5f,
+            _ => 1
+        };
 
         static (Intent mode,float least,float more) Length(Activity act) => act switch {
             Activity.Sniff => (Intent.Sniff,2.1f,3.2f), Activity.Dig => (Intent.Sniff,2,1.5f), Activity.Stalk => (Intent.Pounce,2.5f,.9f),
             Activity.Look => (Intent.Rest,.95f,.6f), Activity.Greet => (Intent.Rest,2.4f,3.2f), Activity.Wash => (Intent.Rest,4.2f,3.4f),
             Activity.Loaf => (Intent.Rest,6,8), Activity.Stretch => (Intent.Rest,2.4f,.5f), Activity.Scratch => (Intent.Rest,2.6f,1.2f),
-            Activity.Shake => (Intent.Rest,1.3f,.2f), Activity.Flick => (Intent.Rest,1.4f,.4f), _ => (Intent.Rest,2.4f,1.2f)
+            Activity.Shake => (Intent.Rest,1.3f,.2f), Activity.Flick => (Intent.Rest,1.4f,.4f),
+            Activity.Watch => (Intent.Rest,3.2f,3.2f), Activity.Doze => (Intent.Rest,5,6), Activity.Sneeze => (Intent.Rest,1.5f,.4f),
+            Activity.Groom => (Intent.Rest,3.4f,2.6f), Activity.Roll => (Intent.Rest,4.6f,2.4f), Activity.Spin => (Intent.Rest,1.2f,.6f),
+            Activity.Rise => (Intent.Rest,2.4f,1.4f), Activity.Offer => (Intent.Rest,5,2), _ => (Intent.Rest,2.4f,1.2f)
         };
 
-        void Perform(Activity kind,Pose p,double now,Vector3? guest=null)
+        bool Perform(Activity kind,Pose p,double now,Vector3? guest=null)
         {
             var (mode,least,more)=Length(kind);
-            if (!Go(mode,p,p.At,now,hold:least+more*Pick())) return;
+            if (!Go(mode,p,p.At,now,hold:least+more*Pick())) return false;
             Prop=-1;
+            joined=false;
+            gift=null;
             act=kind;
             side=Pick()<.5f ? -1 : 1;
             beat=Pick();
@@ -113,6 +147,12 @@ namespace StarlightCabaret
                 heading=yaw+turn;
                 pivot=.09f+Mathf.Abs(turn)/300;
             }
+            if (kind==Activity.Spin)
+            {
+                float round=360+180*Pick();
+                heading=yaw+side*round;
+                pivot=round/200;
+            }
             switch (kind)
             {
                 case Activity.Dig: snow=Mathf.Min(1,snow+.3f); break;
@@ -120,8 +160,32 @@ namespace StarlightCabaret
                 case Activity.Shake: snow*=.4f; break;
                 case Activity.Flick: snow*=.7f; break;
                 case Activity.Wash: snow*=.15f; break;
+                case Activity.Groom: snow*=.4f; break;
+                case Activity.Roll: snow=Mathf.Min(1,snow+.5f); play*=.8f; break;
+                case Activity.Spin: play*=.75f; energy=Mathf.Max(0,energy-.04f); break;
             }
+            return true;
         }
+
+        // Something it means to do rather than a habit it falls into.
+        bool Intend(Activity kind,Pose p,double now,Vector3? toward=null)
+        {
+            if (!Perform(kind,p,now)) return false;
+            Did(kind);
+            if (!toward.HasValue) return true;
+            var d=toward.Value-from;
+            float turn=Mathf.DeltaAngle(yaw,Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg);
+            heading=yaw+turn;
+            pivot=Mathf.Abs(turn)<4 ? 0 : .09f+Mathf.Abs(turn)/300;
+            return true;
+        }
+
+        // The menu easel, the firewood and the lights over the counter.
+        static readonly (Activity Act,Vector3 At,Vector3 Toward)[] Haunts={
+            (Activity.Rise,new Vector3(2.05f,.016f,-2.64f),new Vector3(2.05f,.016f,-1.8f)),
+            (Activity.Sniff,new Vector3(-1.1f,.016f,2.62f),new Vector3(-1.1f,.016f,1.8f)),
+            (Activity.Watch,new Vector3(.55f,.016f,-2.75f),new Vector3(.55f,.016f,-1))
+        };
 
         void Land(StallCatRoute route,double now,bool waiting)
         {
@@ -158,7 +222,9 @@ namespace StarlightCabaret
                     break;
                 default:
                     kind=Draw((Activity.Look,.35f+.3f*play),(Activity.Greet,.6f+(waiting ? 1.2f+trust : 0)),
-                        (Activity.Wash,.6f+1.6f*snow),(Activity.Loaf,.15f+1.4f*tired));
+                        (Activity.Wash,.6f+1.6f*snow),(Activity.Loaf,.15f+1.4f*tired),(Activity.Watch,.3f),
+                        (Activity.Doze,.9f*tired),(Activity.Groom,.25f+.8f*snow));
+                    Did(kind);
                     at=kind==Activity.Wash ? 3 : 7;
                     bool blocked=walkers.Exists(w => (w-Gate).sqrMagnitude<.51f*.51f);
                     float room=.6f*(Place(from.At)==4 ? .15f : 1)*Pick();
@@ -166,8 +232,9 @@ namespace StarlightCabaret
                     float gate=blocked ? 0 : (.45f+.9f*play*energy)*Pick();
                     next=gate>room && gate>shelf ? 2 : shelf>room ? 8 : 4;
                     hold=kind==Activity.Wash ? 5.4f+3*Pick() : kind==Activity.Loaf ? 6.5f+(3+9*tired)*Pick() :
-                        kind==Activity.Look ? 2.8f+2.4f*Pick() : 3.8f+4.6f*Pick();
+                        kind==Activity.Look ? 2.8f+2.4f*Pick() : kind==Activity.Doze ? 6+9*tired*Pick() : 3.8f+4.6f*Pick();
                     if (kind==Activity.Wash) snow*=.15f;
+                    if (kind==Activity.Groom) snow*=.4f;
                     break;
             }
             inside=new StallCatRoute.Stay {
@@ -221,7 +288,7 @@ namespace StarlightCabaret
                 else if ((inside.At==3 || inside.At==7) && waiting && left>1.7f && left<2.3f && age<22+14*trust)
                 {
                     inside.Hold+=3.2f+2.8f*Pick();
-                    if (inside.Act==Activity.Look || inside.Act==Activity.Wash) inside.Act=Activity.Greet;
+                    if (inside.Act!=Activity.Loaf) inside.Act=Activity.Greet;
                     trust=Mathf.Min(1,trust+.02f);
                 }
             }
@@ -229,6 +296,7 @@ namespace StarlightCabaret
         }
 
         static Vector3 Ground(Vector3 p) => new Vector3(p.x,.016f,p.z);
+        internal static bool InYard(Vector3 p) => Mathf.Abs(p.x)<=3.7f && p.z>=-5.6f && p.z<=3.65f;
         static bool Open(Vector3 p,float pad=0) => Mathf.Abs(p.x)<=3.46f-pad && p.z>=-5.3f+pad && p.z<=3.35f-pad &&
             (p.x<=-2.56f-pad || p.x>=2.76f+pad || p.z>=2.17f+pad || p.z<=(p.x>1.39f-pad?-2.23f:-1.87f)-pad);
         bool Clear(Vector3 a,Vector3 b,float pad=0)
@@ -349,7 +417,9 @@ namespace StarlightCabaret
                     foreach (float s in new[]{.28f,.2f,.14f})
                     {
                         if (!Free(p.At+speed*s)) continue;
+                        bool carrying=act==Activity.Fetch;
                         Go(Mode,p,p.At+speed*s,now,speed.magnitude,flank:side,sudden:true);
+                        if (carrying) act=Activity.Fetch;
                         return false;
                     }
                 }
@@ -403,6 +473,7 @@ namespace StarlightCabaret
         void MakeWay(double now,Pose p)
         {
             double age=now-start-pivot;
+            if (act==Activity.Hop && age<duration) return;
             // A stalking cat can still get up until it springs.
             if (Mode==Intent.Pounce && age<duration && (act!=Activity.Stalk || age>duration-Spring)) return;
             float Miss(System.Func<float,Vector3> cat,float seconds)
@@ -424,7 +495,8 @@ namespace StarlightCabaret
             bool moving=age>0 && age<duration && speed.magnitude>.12f;
             float best=float.NegativeInfinity, miss=0, pace=0;
             var goal=p.At;
-            void Try(Vector3 to,float turn,float run)
+            float hop=0;
+            void Try(Vector3 to,float turn,float run,float spring=0)
             {
                 if (!Clear(p.At,to)) return;
                 bool flows=moving && turn<38;
@@ -435,7 +507,7 @@ namespace StarlightCabaret
                 },1.2f);
                 float score=5*Mathf.Min(gap,.46f)-.4f*turn/180-.3f*reach-(moving && !flows ? .8f : 0);
                 if (score<=best) return;
-                best=score; miss=gap; pace=run; goal=to;
+                best=score; miss=gap; pace=run; goal=to; hop=spring;
             }
             for (int i=0;i<16;i++)
             {
@@ -443,6 +515,13 @@ namespace StarlightCabaret
                 foreach (float reach in new[]{.45f,.62f,.8f})
                     Try(p.At+Quaternion.Euler(0,p.Yaw+turn,0)*Vector3.forward*reach,Mathf.Abs(turn),Mathf.Max(1.35f,speed.magnitude));
             }
+            // Too close to turn round first. Spring sideways, clear of the boots.
+            Vector3? under=null;
+            for (int i=0;i<walkers.Count;i++)
+                if (strides[i].sqrMagnitude>.81f && Vector3.Distance(p.At,walkers[i])<1.05f) under=walkers[i];
+            if (under.HasValue && !moving)
+                foreach (float turn in new[]{-105f,-78,78,105})
+                    Try(p.At+Quaternion.Euler(0,p.Yaw+turn,0)*Vector3.forward*.44f,0,1.35f,Mathf.Sign(turn));
             if (moving)
             {
                 foreach (float turn in new[]{-35f,-18,18,35})
@@ -450,8 +529,16 @@ namespace StarlightCabaret
                 Try(p.At+.2f*speed,0,speed.magnitude);
             }
             if (miss<kept+.06f) return;
+            bool carrying=act==Activity.Fetch;
             Go(Intent.Explore,p,goal,now,pace,sudden:true);
             if (pivot>0) pivot=Mathf.Abs(heading-yaw)/420;
+            if (hop!=0)
+            {
+                heading=yaw; bend=entrySlope=pivot=0; duration=.42f;
+                act=Activity.Hop; side=hop;
+                errand=(Activity.Look,goal,under.Value);
+            }
+            else if (carrying) act=Activity.Fetch;
             check=now+pivot+duration;
         }
 
@@ -468,6 +555,8 @@ namespace StarlightCabaret
         {
             check=now+.1;
             guestPace=Vector3.ProjectOnPlane(velocity,Vector3.up);
+            // Somebody out of the yard has left. See Room::cat_visitor.
+            if (visitor.HasValue && !InYard(visitor.Value)) visitor=null;
             var anchor=approachCentre;
             approachCentre=null;
             bool done=now>=start+pivot+duration;
@@ -484,7 +573,9 @@ namespace StarlightCabaret
                     {
                         var goal=p.At+dir*.33f+side*((i==0?.97f:-.97f)*Mathf.Sign(offset));
                         if (!Clear(p.At,goal)) continue;
+                        bool carrying=act==Activity.Fetch;
                         Go(Intent.Explore,p,goal,now,1.62f,sudden:true);
+                        if (carrying) act=Activity.Fetch;
                         check=now+pivot+duration;
                         nextRub=now+4;
                         dash=0;
@@ -514,7 +605,7 @@ namespace StarlightCabaret
                 }
                 return;
             }
-            if (Mode!=Intent.Home && now>=nextChase && Time.time-toyTime<.35f && Vector3.Distance(p.At,toy)<4.45f)
+            if (Mode!=Intent.Home && act!=Activity.Fetch && now>=nextChase && Time.time-toyTime<.35f && Vector3.Distance(p.At,toy)<4.45f)
             {
                 float rangeToBall=Vector3.Distance(p.At,toy);
                 float stop=toyRadius+.277f;
@@ -553,12 +644,26 @@ namespace StarlightCabaret
                 }
             }
             bool walking=velocity.sqrMagnitude>.12f;
-            if (walking) ignoreUntil=0;
-            if (Mode!=Intent.Home && visitor.HasValue && now>=ignoreUntil && now<home)
+            // It ends its own walk before it comes back to somebody waiting.
+            if (walking || done && now>=ignoreUntil) ignoreUntil=0;
+            // Back on its feet after a hop, it looks round at the boots.
+            if (done && act==Activity.Hop && now<home && errand is var (glance,_,boots))
+            {
+                errand=null;
+                Intend(glance,p,now,visitor.HasValue ? Ground(visitor.Value) : boots);
+                gaze=now+pivot+.8;
+                return;
+            }
+            if (Mode!=Intent.Home && (now<home || act==Activity.Fetch) && Bring(now,p,visitor,visitorId,walking,done)) return;
+            // Nobody else can end its game with the yarn.
+            if (!done && (now<gaze || act==Activity.Offer && gift!=visitorId)) return;
+            if (Mode!=Intent.Home && visitor.HasValue && ignoreUntil==0 && now<home)
             {
                 var g=Ground(visitor.Value);
                 float range=Vector3.Distance(g,p.At);
                 if (!walking && !done && Mode==Intent.Rub) return;
+                // Finish what it is doing for a guest before going round their legs.
+                if (!walking && !done && CanPlay && (gift.HasValue || joined && range<1.1f)) return;
                 if (!walking && now>=nextRub)
                 {
                     // A player looking down can rotate the view every frame.
@@ -625,7 +730,8 @@ namespace StarlightCabaret
             }
             // Flow through an open patch of snow before the braking ramp.
             // Match the tangent and pace, and only extend a stroll once.
-            if (Mode==Intent.Explore && !rolling && scent==0 && coasting && dash==0 && now+4<home)
+            if (Mode==Intent.Explore && !rolling && scent==0 && coasting && dash==0 && now+4<home &&
+                (!errand.HasValue || Vector3.Distance(errand.Value.At,to)>.1f))
             {
                 float speed=Vector3.Distance(p.At,Evaluate(now-.02).At)*50;
                 float turn=(random.Next(2)==0?-1:1)*(18+16*(float)random.NextDouble());
@@ -653,6 +759,12 @@ namespace StarlightCabaret
                 else Go(Intent.Home,p,next,now,.84f);
                 return;
             }
+            if (seen.HasValue && !visitor.HasValue && now<seen.Value.Time+3 && (CanPlay || Mode==Intent.Follow))
+            {
+                // Sit and look after a friend who has just walked off.
+                if (Intend(recent[0]==Activity.Greet ? Activity.Look : Activity.Greet,p,now,seen.Value.At)) seen=null;
+                return;
+            }
             bool still=CanPlay || Mode==Intent.Pounce;
             if (dash>0 || CanPlay && play*energy>.3f && Pick()<.34f)
             {
@@ -666,19 +778,21 @@ namespace StarlightCabaret
                 {
                     var aim=Anywhere();
                     if (Vector3.Distance(p.At,aim)<1.5f || !Clear(p.At,aim)) continue;
-                    if (!walking && visitor.HasValue) ignoreUntil=System.Math.Max(ignoreUntil,now+1.4);
-                    Go(Intent.Explore,p,aim,now,1.5f+.25f*Pick());
+                    if (!Go(Intent.Explore,p,aim,now,1.5f+.25f*Pick())) dash++;
+                    else if (!walking && visitor.HasValue) ignoreUntil=System.Math.Max(ignoreUntil,now+3+5*Pick());
                     return;
                 }
                 dash=0;
             }
             bool company=visitor.HasValue && !walking && Vector3.Distance(p.At,Ground(visitor.Value))<1.1f;
-            bool again=still && chain<2 && Pick()<.2f+.5f*snow;
+            bool leads=recent[0] is Activity.Dig or Activity.Roll or Activity.Loaf or Activity.Doze or Activity.Spin;
+            bool again=still && chain<2 && Pick()<.2f+.5f*snow+(leads ? .35f : 0);
             if (still && !again)
             {
                 chain=0;
                 float best=float.NegativeInfinity;
                 var goal=p.At;
+                if (Curious(now,p)) return;
                 for (int i=0,found=0;i<24 && found<3;i++)
                 {
                     var aim=Anywhere();
@@ -696,15 +810,115 @@ namespace StarlightCabaret
                 if (goal!=p.At)
                 {
                     past[2]=past[1]; past[1]=past[0]; past[0]=goal;
-                    // Let a self-initiated walk start before reconsidering
-                    // the same idle visitor. Motion or a ball can interrupt.
-                    if (!walking && visitor.HasValue) ignoreUntil=System.Math.Max(ignoreUntil,now+1.4);
+                    if (!walking && visitor.HasValue) ignoreUntil=System.Math.Max(ignoreUntil,now+3+5*Pick());
                     Go(Intent.Explore,p,goal,now,(.5f+.33f*Pick())*(.84f+.3f*energy));
                     return;
                 }
             }
             if (again) chain++;
-            Perform(NextHabit(company),p,now,company ? Ground(visitor.Value) : null);
+            var plan=errand;
+            errand=null;
+            if (!still && plan is var (what,where,view) && Vector3.Distance(p.At,where)<.3f && recent[0]!=what)
+            {
+                Intend(what,p,now,view);
+                return;
+            }
+            // A stranger's boots are sniffed before any other habit.
+            if (company && recent[0]!=Activity.Sniff && met.Add(visitorId))
+            {
+                joined=Intend(Activity.Sniff,p,now,Ground(visitor.Value));
+                if (!joined) met.Remove(visitorId);
+                return;
+            }
+            var habit=NextHabit(company);
+            if (!Perform(habit,p,now,company ? Ground(visitor.Value) : null)) return;
+            Did(habit);
+            joined=company;
+        }
+
+        // See who has been standing there, or go and look at an old haunt.
+        bool Curious(double now,Pose p)
+        {
+            (Activity Act,Vector3 At,Vector3 Toward) plan;
+            if (trace.HasValue && now>trace.Value.Time+3 && now<trace.Value.Time+45 && Pick()<.45f)
+            {
+                var spot=trace.Value.At;
+                trace=null;
+                plan=(Activity.Sniff,spot+(p.At-spot).normalized*.24f,spot);
+            }
+            else if (Pick()<.16f)
+            {
+                plan=Haunts[random.Next(Haunts.Length)];
+                plan.At.x+=.3f*Pick()-.15f;
+            }
+            else return false;
+            if (Vector3.Distance(p.At,plan.At)<.76f || !Clear(p.At,plan.At) || walkers.Exists(w => (w-plan.At).sqrMagnitude<.39f*.39f)) return false;
+            past[2]=past[1]; past[1]=past[0]; past[0]=plan.At;
+            errand=plan;
+            Go(Intent.Explore,p,plan.At,now,(.5f+.33f*Pick())*(.84f+.3f*energy));
+            ignoreUntil=System.Math.Max(ignoreUntil,now+pivot+duration+.5);
+            return true;
+        }
+
+        // Where to put the yarn down. See cat_doorstep.
+        Vector3? Doorstep(Vector3 at,Vector3 friend)
+        {
+            float bearing=Mathf.Atan2(at.x-friend.x,at.z-friend.z)*Mathf.Rad2Deg;
+            foreach (float turn in new[]{0f,35,-35,70,-70,110,-110,150,-150})
+            {
+                var spot=friend+Quaternion.Euler(0,bearing+turn,0)*Vector3.forward*.68f;
+                if (Open(spot) && walkers.TrueForAll(w => (w-spot).sqrMagnitude>=.39f*.39f)) return spot;
+            }
+            return null;
+        }
+
+        // Dig the yarn out of the snow and carry it to a friend. See cat_gift.
+        bool Bring(double now,Pose p,Vector3? visitor,int visitorId,bool walking,bool done)
+        {
+            if (act!=Activity.Fetch && act!=Activity.Dig && (act!=Activity.Offer || done)) gift=null;
+            bool carrying=act==Activity.Fetch, digging=act==Activity.Dig && gift.HasValue;
+            var friend=now>=home || gift.HasValue && gift!=visitorId ? null : visitor;
+            bool Alone()
+            {
+                if (!Intend(Activity.Offer,p,now)) return true;
+                fetchAfter=now+60;
+                return true;
+            }
+            if (!friend.HasValue)
+            {
+                if (digging && done) gift=null;
+                return carrying ? Alone() : digging && !done;
+            }
+            var g=Ground(friend.Value);
+            float near=Vector3.Distance(g,p.At);
+            if (!walking) trace=(g,now);
+            if (trust>.3f && near<4.5f) seen=(g+1.2f*guestPace,now);
+            var spot=Doorstep(p.At,g);
+            var next=spot.HasValue ? Waypoint(p.At,spot.Value,false) : p.At;
+            bool way=Vector3.Distance(p.At,next)>.05f;
+            if (carrying || digging && done)
+            {
+                if (!carrying) home=System.Math.Max(home,now+16);
+                if (!walking && near<.9f && (done || spot.HasValue && Vector3.Distance(p.At,spot.Value)<.1f))
+                {
+                    if (!Intend(Activity.Offer,p,now,g)) return true;
+                    joined=true;
+                    gift=visitorId;
+                    fetchAfter=now+90+90*Pick();
+                    ignoreUntil=0;
+                    return true;
+                }
+                if (!way) return !done || near<.9f || Alone();
+                if (carrying && !done && Mode==Intent.Follow && Vector3.Distance(to,next)<.23f) return true;
+                if (Go(Intent.Follow,p,next,now,walking ? 1.4f : .86f)) act=Activity.Fetch;
+                return true;
+            }
+            bool idle=CanPlay || Mode==Intent.Explore && !errand.HasValue;
+            if (!done || !idle || walking || trust<.3f || play<.3f || energy<.12f || near<1.2f || near>4.4f || now<fetchAfter) return false;
+            fetchAfter=now+20;
+            if (!way || recent[0]==Activity.Dig || Pick()>.55f) return false;
+            if (Intend(Activity.Dig,p,now)) gift=visitorId;
+            return true;
         }
 
         Vector3 Anywhere() => new Vector3(Pick()*6.8f-3.4f,.016f,Pick()*8.5f-5.2f);

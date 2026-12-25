@@ -70,7 +70,8 @@ impl CatPath {
         }
         let turn = (age as f32 / self.turn.max(1) as f32).min(1.);
         let entry = self.bend.atan().to_degrees();
-        let angle = cat_angle(self.heading + entry - self.yaw);
+        // Chasing its tail takes the cat right round, and round again.
+        let angle = if self.act == CatAct::Spin { self.heading - self.yaw } else { cat_angle(self.heading + entry - self.yaw) };
         let yaw = self.yaw + angle * turn * turn * (3. - 2. * turn)
             + (self.bend * (1. - 2. * frac)).atan().to_degrees() - entry;
         (cat_arc(cat_flat(self.from), cat_flat(self.to), self.bend, frac), yaw)
@@ -120,7 +121,8 @@ impl CatPath {
     }
 
     fn playable(self, time: u64) -> bool {
-        matches!(self.mode, CatIntent::Rest | CatIntent::Sniff) && time >= self.start + crate::ticks(0.35)
+        let busy = self.act == CatAct::Roll || self.act == CatAct::Spin && time < self.start + self.turn;
+        matches!(self.mode, CatIntent::Rest | CatIntent::Sniff) && time >= self.start + crate::ticks(0.35) && !busy
     }
 }
 
@@ -340,7 +342,99 @@ struct CatMemory {
     dash: u8,  // Legs left of a run around the snow.
     chain: u8,
     rang: u64,
+    gift: Option<i32>, // Whose yarn it is digging out.
+    fetch_after: u64,
+    seen: Option<(Vector, u64)>,  // Where a friend was going a moment ago.
+    trace: Option<(Vector, u64)>, // Where somebody stood.
+    then: Option<CatErrand>,
+    gaze: u64, // Looks round after a hop until then.
 }
+// What it set out to do at the end of a walk, and what it is looking at.
+#[derive(Clone, Copy)]
+struct CatErrand {
+    act: CatAct,
+    at: Vector,
+    toward: Vector,
+}
+// The menu easel, the firewood and the lights over the counter.
+fn cat_haunts() -> [CatErrand; 3] {
+    [(CatAct::Rise, 2.05, -2.64, -1.8), (CatAct::Sniff, -1.1, 2.62, 1.8), (CatAct::Watch, 0.55, -2.75, -1.)]
+        .map(|(act, x, z, look)| CatErrand { act, at: cat_point(x, z), toward: cat_point(x, look) })
+}
+
+// Where to put the yarn down: on the near side of a friend, or as far round
+// them as it takes to find open snow.
+fn cat_doorstep(at: Vector, friend: Vector, obstacles: &[CatObstacle]) -> Option<Vector> {
+    let bearing = (at.x - friend.x).atan2(at.z - friend.z);
+    [0f32, 35., -35., 70., -70., 110., -110., 150., -150.].into_iter().map(|turn| {
+        let (x, z) = (bearing + turn.to_radians()).sin_cos();
+        friend + cat_point(x, z) * 0.68
+    }).find(|&p| cat_safe(p) && obstacles.iter().all(|o| p.distance(o.at) >= o.radius))
+}
+
+// Bring a friend the yarn: dig it out of the snow, carry it over and put it
+// down. Some(None) keeps the present path.
+fn cat_gift(memory: &mut CatMemory, old: CatPath, time: u64, guest: Option<CatVisitor>, obstacles: &[CatObstacle]) -> Option<Option<CatPath>> {
+    use CatIntent::*;
+    let (at, yaw) = old.sample(time);
+    let finished = time >= old.end();
+    let carrying = old.act == CatAct::Fetch;
+    let dug = finished && old.act == CatAct::Dig && memory.gift.take().is_some();
+    if dug {
+        memory.home = memory.home.max(time + crate::ticks(16.));
+    }
+    // Nobody to give it to. Play alone.
+    let alone = |memory: &mut CatMemory| {
+        memory.fetch_after = time + crate::ticks(60.);
+        memory.did(CatAct::Offer);
+        Some(Some(memory.stop(CatAct::Offer, time, at, yaw, None)))
+    };
+    let Some(g) = guest.filter(|_| time < memory.home) else {
+        return if carrying { alone(memory) } else { None };
+    };
+    let near = at.distance(g.at);
+    let slow = g.velocity.length() < 0.34;
+    let spot = cat_doorstep(at, g.at, obstacles);
+    let next = spot.map(|s| cat_around(at, cat_waypoint(at, s), obstacles)).filter(|s| at.distance(*s) > 0.05);
+    if carrying || dug {
+        if slow && near < 0.9 && (finished || spot.is_some_and(|s| at.distance(s) < 0.1)) {
+            memory.fetch_after = time + crate::ticks(90. + 90. * memory.pick() as f64);
+            memory.bored = memory.bored.max(time + crate::ticks(9.));
+            memory.friend = g.id;
+            memory.did(CatAct::Offer);
+            let mut p = memory.stop(CatAct::Offer, time, at, yaw, None);
+            p.face(g.at);
+            p.actor = g.id;
+            return Some(Some(p));
+        }
+        let Some(next) = next else {
+            return if !finished || near < 0.9 { Some(None) } else { alone(memory) };
+        };
+        if !finished && old.mode == Follow && cat_flat(old.to).distance(next) < 0.23 {
+            return Some(None);
+        }
+        let moving = time > old.start + old.turn && time + crate::ticks(0.09) < old.end() && old.from != old.to;
+        let mut p = CatPath::new(Follow, time, at, yaw, next, if slow { 0.86 } else { 1.4 }, moving, obstacles);
+        (p.act, p.actor) = (CatAct::Fetch, g.id);
+        return Some(Some(p));
+    }
+    let CatMood { energy, trust, play, .. } = memory.mood;
+    let fond = 0.5 * trust + memory.bond(g.id);
+    let idle = matches!(old.mode, Rest | Sniff) || old.mode == Explore && memory.then.is_none();
+    if !finished || !idle || !slow || energy < 0.12 || fond <= 0.3 || play <= 0.3
+        || !(1.2..4.4).contains(&near) || time < memory.fetch_after
+    {
+        return None;
+    }
+    memory.fetch_after = time + crate::ticks(20.);
+    if next.is_none() || memory.recent[0] == Some(CatAct::Dig) || memory.pick() >= 0.55 {
+        return None;
+    }
+    memory.gift = Some(g.id);
+    memory.did(CatAct::Dig);
+    Some(Some(memory.stop(CatAct::Dig, time, at, yaw, None)))
+}
+
 impl CatMemory {
     fn pick(&mut self) -> f32 {
         self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
@@ -390,6 +484,8 @@ struct CatVisitor {
     at: Vector,
     velocity: Vector,
     right: Vector,
+    treats: bool,
+    idle: bool, // Has stood there so long that the cat has its own plans.
 }
 #[derive(Clone, Copy)]
 struct CatBall {
@@ -400,11 +496,12 @@ struct CatBall {
 }
 
 impl Room {
-    fn cat_visitor(&self, frame: &CatFrame, at: Vector, fav: i32, bored: bool) -> Option<CatVisitor> {
-        let mut best = None;
+    // `only` looks for one player and nobody else.
+    fn cat_visitor(&self, frame: &CatFrame, at: Vector, fav: i32, bored: bool, only: Option<i32>) -> Option<CatVisitor> {
+        let (mut best, mut waiting) = (None, None);
         let mut score = 5.4;
         for (&id, p) in &self.players {
-            if p.seat.is_some() || p.tumble.is_some() || p.role.flying || p.removed {
+            if p.seat.is_some() || p.tumble.is_some() || p.role.flying || p.removed || only.is_some_and(|o| o != id) {
                 continue;
             }
             let body = &self.physics.bodies[p.body];
@@ -418,19 +515,22 @@ impl Room {
             if spot.x.abs() > 3.7 || spot.z < -5.6 || spot.z > 3.65 || distance > 6.2 {
                 continue;
             }
-            if id == fav && bored && velocity.length() < 0.24 {
-                continue;
-            }
             // Keep one visitor through a pass. Only a substantially nearer guest
             // can attract attention while the cat is still approaching.
-            let rank = distance - if id == fav { 1.7 } else { 0. } - 1.1 * self.festive.cat.memory.bond(id);
-            if rank < score {
+            let treats = self.festive.bags.get(&id).is_some_and(|b| b.treats > 0);
+            let rank = distance - if id == fav { 1.7 } else { 0. } - if treats { 0.5 } else { 0. } - 1.1 * self.festive.cat.memory.bond(id);
+            let idle = id == fav && bored && only.is_none() && velocity.length() < 0.24;
+            if rank < score || idle {
                 let (s, c) = p.input.as_ref().map_or(0., |i| i.yaw).to_radians().sin_cos();
-                score = rank;
-                best = Some(CatVisitor { id, at: spot, velocity, right: frame.flat(cat_point(c, -s)) });
+                let found = Some(CatVisitor { id, at: spot, velocity, right: frame.flat(cat_point(c, -s)), treats, idle });
+                if idle {
+                    waiting = found;
+                } else {
+                    (best, score) = (found, rank);
+                }
             }
         }
-        best
+        best.or(waiting)
     }
 
     fn cat_obstacles(&self, frame: &CatFrame, chasing: i32) -> Vec<CatObstacle> {
@@ -574,6 +674,7 @@ impl StallCat {
             let kept = std::mem::replace(&mut self.memory, before);
             self.memory.startled_until = kept.startled_until;
             self.memory.destination = kept.destination;
+            self.memory.then = kept.then;
             return Some(way);
         }
         let next = next?;
@@ -591,7 +692,8 @@ impl StallCat {
         let old = self.roam?;
         let kept = next.unwrap_or(old);
         // A stalking cat can still get up until it springs.
-        let leaping = old.mode == CatIntent::Pounce && (old.act != CatAct::Stalk || time + crate::ticks(1.35) > old.end());
+        let leaping = old.act == CatAct::Hop
+            || old.mode == CatIntent::Pounce && (old.act != CatAct::Stalk || time + crate::ticks(1.35) > old.end());
         if leaping && time < old.end() {
             return None;
         }
@@ -620,6 +722,20 @@ impl StallCat {
                 }
             }
         }
+        // Too close to turn round first. Spring sideways, clear of the boots.
+        let under = obstacles.iter().find(|o| o.velocity.length() > 0.9 && at.distance(o.at) < 1.05).map(|o| o.at);
+        if under.is_some() && !moving {
+            for turn in [-105f32, -78., 78., 105.] {
+                let (x, z) = (yaw + turn).to_radians().sin_cos();
+                let to = at + cat_point(x, z) * 0.44;
+                if cat_clear(at, to) && still(to) {
+                    let mut p = CatPath::new(CatIntent::Explore, time, at, yaw, to, 1.35, false, &[]);
+                    (p.heading, p.bend, p.turn, p.span) = (yaw, 0., 0, crate::ticks(0.42));
+                    (p.act, p.side) = (CatAct::Hop, turn.signum());
+                    ways.push(p);
+                }
+            }
+        }
         if moving {
             for turn in [-35f32, -18., 18., 35.] {
                 let (x, z) = (yaw + turn).to_radians().sin_cos();
@@ -636,7 +752,7 @@ impl StallCat {
                 ways.push(CatPath::new(CatIntent::Explore, time, at, yaw, to, speed, true, &[]));
             }
         }
-        let (miss, _, way) = ways.into_iter().map(|p| {
+        let (miss, _, mut way) = ways.into_iter().map(|p| {
             let miss = cat_miss(&p, time, 1.2, obstacles);
             let turn = cat_angle(p.heading - yaw).abs() / 180.;
             let sudden = moving && p.turn > 0;
@@ -646,8 +762,13 @@ impl StallCat {
         if miss < now + 0.06 {
             return None;
         }
+        if old.act == CatAct::Fetch && way.act != CatAct::Hop {
+            (way.act, way.actor) = (old.act, old.actor);
+        }
         self.memory.startled_until = way.end();
         self.memory.destination = Some(way.to);
+        self.memory.then = under.filter(|_| way.act == CatAct::Hop)
+            .map(|toward| CatErrand { act: CatAct::Look, at: cat_flat(way.to), toward });
         Some(way)
     }
 
@@ -677,7 +798,7 @@ impl StallCat {
                 half = (rest * 0.5).clamp(8., 38.);
             }
             let mut path = cat_swing(CatIntent::Follow, time, at, yaw, side * half, chord, speed.clamp(0.8, 1.25), obstacles)?;
-            path.actor = next.actor;
+            (path.actor, path.act) = (next.actor, next.act);
             Some(path)
         })
     }
@@ -703,6 +824,9 @@ impl StallCat {
         let to = [0.28, 0.2, 0.14, 0.1].map(|s| at + step * (s * TICK_HZ as f32)).into_iter().find(|&to| clear(to))?;
         let mut p = CatPath::new(old.mode, time, at, yaw, to, speed, true, obstacles);
         (p.actor, p.prop, p.side) = (old.actor, old.prop, old.side);
+        if old.act == CatAct::Fetch {
+            p.act = old.act;
+        }
         Some(Some(p))
     }
 
@@ -716,12 +840,23 @@ impl StallCat {
         let memory = &mut self.memory;
         let approach = memory.approach.take();
         let finished = time >= old.end();
+        let idle = guest.filter(|g| g.idle);
+        let mut guest = guest.filter(|g| !g.idle);
+        if old.act != CatAct::Dig {
+            memory.gift = None;
+        }
+        // Now and then it goes back to a friend of its own accord.
+        if finished && guest.is_none() && idle.is_some_and(|g| memory.bond(g.id) > 0.3) && memory.pick() < 0.15 {
+            memory.bored = time + crate::ticks(12.);
+            guest = idle;
+        }
         let same_goal = |kind, to: Vector| !finished && old.mode == kind && cat_flat(old.to).distance(to) < 0.23;
         if old.mode == Pounce && !finished || time < memory.startled_until && !finished {
             return None;
         }
         if let Some(from) = memory.scare.take() {
             memory.dash = 0;
+            memory.gift = None;
             memory.rub_after = memory.rub_after.max(time + crate::ticks(9.));
             if let Some(goal) = cat_flee(at, from, 2.1, obstacles) {
                 let path = travel(Explore, goal, 1.7);
@@ -756,6 +891,9 @@ impl StallCat {
                     memory.dash = 0;
                     memory.mood.startle(0.4);
                     memory.befriend(g.id, -0.12);
+                    if old.act == CatAct::Fetch {
+                        (path.act, path.actor) = (old.act, old.actor);
+                    }
                     return Some(path);
                 }
             }
@@ -837,6 +975,25 @@ impl StallCat {
                 }
             }
         }
+        // Back on its feet after a hop, it looks round at the boots.
+        if let Some(e) = memory.then.filter(|_| finished && old.act == CatAct::Hop && time < memory.home) {
+            memory.then = None;
+            memory.did(e.act);
+            let mut p = memory.stop(e.act, time, at, yaw, None);
+            p.face(guest.or(idle).map_or(e.toward, |g| g.at));
+            memory.gaze = time + p.turn + crate::ticks(0.8);
+            return Some(p);
+        }
+        if let Some(plan) = cat_gift(memory, old, time, guest.or(idle).filter(|_| !wary), obstacles) {
+            return plan;
+        }
+        // Nobody else can end its game with the yarn.
+        if !finished && (time < memory.gaze || old.act == CatAct::Offer && guest.is_none_or(|g| g.id != old.actor)) {
+            return None;
+        }
+        if let Some(g) = idle {
+            memory.trace = Some((g.at, time));
+        }
         // A stationary guest gets a flank pass. Approach along the outside of
         // one boot, then brush past it. Abort if the guest moves out from under us.
         if let Some(g) = guest.filter(|_| !wary && old.mode != Home && time < memory.home) {
@@ -849,6 +1006,16 @@ impl StallCat {
             let near = at.distance(g.at);
             let slow = g.velocity.length() < 0.34;
             if old.mode == Rub && !finished && old.actor == g.id && slow && near < 0.58 {
+                return None;
+            }
+            if slow {
+                memory.trace = Some((g.at, time));
+            }
+            if fond > 0.3 {
+                memory.seen = Some((g.at + g.velocity * 1.2, time));
+            }
+            // Finish what it is doing for a guest before going round their legs.
+            if slow && !finished && matches!(old.mode, Rest | Sniff) && (memory.gift.is_some() || old.actor == g.id && near < 1.1) {
                 return None;
             }
             if slow && !drowsy && time >= memory.rub_after {
@@ -908,8 +1075,15 @@ impl StallCat {
                 return Some(p);
             }
             if near < 0.93 && (finished || !matches!(old.mode, Rest | Sniff)) {
-                let act = memory.habit(true);
+                // A stranger's boots are sniffed before any other habit.
+                let stranger = memory.bond(g.id).abs() < 0.03 && memory.recent[0] != Some(CatAct::Sniff);
+                let act = if stranger { CatAct::Sniff } else { memory.habit(true, g.treats) };
                 let mut p = memory.stop(act, time, at, yaw, Some(g.at));
+                if stranger {
+                    memory.did(act);
+                    memory.befriend(g.id, 0.06);
+                    p.face(g.at);
+                }
                 p.actor = g.id;
                 return Some(p);
             }
@@ -958,6 +1132,7 @@ impl StallCat {
         // snowball interrupts take priority. Extend a free walk only once.
         if coasting && old.mode == Explore && !old.rolling && old.scent == 0. && memory.dash == 0
             && memory.destination == Some(old.to) && time + crate::ticks(4.) < memory.home
+            && memory.then.is_none_or(|e| cat_pair(e.at) != old.to)
         {
             let speed = at.distance(old.sample(time - 1).0) * TICK_HZ as f32;
             let turn = 18. + 16. * memory.pick();
@@ -978,6 +1153,15 @@ impl StallCat {
         }
         if !finished && !matches!(old.mode, Follow | Chase | Rub) {
             return None;
+        }
+        // Sit and look after a friend who has just walked off.
+        let seen = memory.seen.take().filter(|s| guest.or(idle).is_none() && time < s.1 + crate::ticks(3.));
+        if let Some((spot, _)) = seen.filter(|_| old.mode != Explore && old.mode != Home && time < memory.home) {
+            let act = if memory.recent[0] == Some(CatAct::Greet) { CatAct::Look } else { CatAct::Greet };
+            memory.did(act);
+            let mut p = memory.stop(act, time, at, yaw, None);
+            p.face(spot);
+            return Some(p);
         }
         if time >= memory.home {
             if at.distance(gate) < 0.03 {
@@ -1020,13 +1204,42 @@ impl StallCat {
             memory.dash = 0;
         }
         // One thing leads to another, such as a shake after digging.
-        let again = still && memory.chain < 2 && memory.pick() < 0.2 + 0.5 * mood.snow;
+        let leads = matches!(memory.recent[0], Some(CatAct::Dig | CatAct::Roll | CatAct::Loaf | CatAct::Doze | CatAct::Spin));
+        let again = still && memory.chain < 2 && memory.pick() < 0.2 + 0.5 * mood.snow + if leads { 0.35 } else { 0. };
         if !still || again {
             memory.chain += again as u8;
-            let act = memory.habit(false);
-            return Some(memory.stop(act, time, at, yaw, None));
+            let errand = memory.then.take().filter(|e| !still && at.distance(e.at) < 0.3 && memory.recent[0] != Some(e.act));
+            let act = errand.map_or_else(|| memory.habit(false, false), |e| e.act);
+            let mut p = memory.stop(act, time, at, yaw, None);
+            if let Some(e) = errand {
+                memory.did(act);
+                p.face(e.toward);
+            }
+            return Some(p);
         }
         memory.chain = 0;
+        let pace = (0.5 + 0.33 * memory.pick()) * (0.84 + 0.3 * mood.energy) + 0.14 * mood.fear;
+        // See who has been standing there, or go and look at an old haunt.
+        let left = memory.trace.filter(|t| (crate::ticks(3.)..crate::ticks(45.)).contains(&time.saturating_sub(t.1)));
+        let errand = if left.is_some() && memory.pick() < 0.45 {
+            memory.trace = None;
+            left.map(|(spot, _)| CatErrand { act: CatAct::Sniff, at: spot + (at - spot).normalize_or_zero() * 0.24, toward: spot })
+        } else if memory.pick() < 0.16 {
+            let mut haunt = cat_haunts()[(memory.pick() * 3.) as usize % 3];
+            haunt.at.x += 0.3 * memory.pick() - 0.15;
+            Some(haunt)
+        } else {
+            None
+        };
+        if let Some(e) = errand.filter(|e| cat_safe(e.at) && at.distance(e.at) > 0.76 && obstacles.iter().all(|o| e.at.distance(o.at) >= o.radius)) {
+            let next = waypoint(e.at);
+            if at.distance(next) > 0.15 {
+                memory.past = [cat_pair(e.at), memory.past[0], memory.past[1]];
+                memory.destination = Some(cat_pair(e.at));
+                memory.then = Some(e);
+                return Some(travel(Explore, next, pace));
+            }
+        }
         let mut best: Option<(f32, Vector, Vector)> = None;
         let mut found = 0;
         for _ in 0..16 {
@@ -1052,7 +1265,6 @@ impl StallCat {
         if let Some((_, goal, next)) = best {
             memory.past = [cat_pair(goal), memory.past[0], memory.past[1]];
             memory.destination = Some(cat_pair(goal));
-            let pace = (0.5 + 0.33 * memory.pick()) * (0.84 + 0.3 * mood.energy) + 0.14 * mood.fear;
             let mut path = travel(Explore, next, pace);
             if path.span >= crate::ticks(2.25) && memory.pick() < 0.5 {
                 path.scent = 0.32 + 0.36 * memory.pick();
@@ -1134,8 +1346,14 @@ impl Room {
             let cat = &mut self.festive.cat;
             cat.portrait_walk(time, centre, occupied, &obstacles).and_then(|p| cat.brake(time, &p, None, &obstacles).unwrap_or(Some(p)))
         } else {
-            let guest = self.cat_visitor(&frame, at, m.friend, time >= m.bored);
-            let ball = self.cat_ball(&frame, at, if path.mode == CatIntent::Chase { path.prop } else { -1 });
+            // With the yarn out it has eyes for one friend only.
+            let dear = match path.act {
+                CatAct::Fetch => Some(path.actor),
+                CatAct::Dig => m.gift,
+                _ => None,
+            };
+            let guest = self.cat_visitor(&frame, at, m.friend, time >= m.bored, dear);
+            let ball = if path.act == CatAct::Fetch { None } else { self.cat_ball(&frame, at, if path.mode == CatIntent::Chase { path.prop } else { -1 }) };
             let obstacles = self.cat_obstacles(&frame, ball.map_or(-1, |b| b.index));
             self.festive.cat.decide(time, guest, ball, &obstacles)
         };
