@@ -11,6 +11,7 @@ namespace StarlightCabaret
         JObject lastState;
         View lastRoom;
         ulong lastStart;
+        internal static bool ByEar;
 
         // These recordings and the emitters using them have the lifetime of the wing.
         internal AudioClip Sound(string name)
@@ -32,6 +33,7 @@ namespace StarlightCabaret
             controls = null;
             lastRoom = null;
             lastState = null;
+            ByEar = false;
         }
 
         static ulong StartTick(JObject run) => (ulong?)run?["begun"] ?? (ulong?)run?["started"] ?? 0;
@@ -47,6 +49,7 @@ namespace StarlightCabaret
         void RoomSound(View room, JObject run)
         {
             string type = room?.Type;
+            ByEar = (type == "simon" || type == "safe") && !(run?["finale"] is JObject);
             CabaretPlugin.Active?.Foley?.QuestMix(room != null,
                 type == "simon" || type == "voyage" || run?["finale"] is JObject, type, Elapsed(run));
             var state = run?["state"] as JObject;

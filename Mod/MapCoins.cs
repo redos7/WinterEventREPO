@@ -184,7 +184,7 @@ namespace StarlightCabaret
                 voice.clip = ding; voice.spatialBlend = mine ? .3f : 1; voice.minDistance = 2; voice.maxDistance = 25; voice.rolloffMode = AudioRolloffMode.Linear; voice.volume = .7f;
                 voice.Play(); Destroy(voice.gameObject, ding.length + .2f);
             }
-            if (mine) SemiFunc.UIFocusText(L.T("Монета! +1 в кошелёк"), Color.white, new Color(1f, .85f, .3f), 3f);
+            if (mine) NoticeCards.Show(NoticeIcon.Coin, L.T("Монета! +1 в кошелёк"), sound: NoticeSound.None);
         }
 
         // ---- (2.34) coins by the host's hand (the world's host_coins.rs, quest.coin_gifts): a word to whoever got them
@@ -206,7 +206,7 @@ namespace StarlightCabaret
                 string text = moved > 0 ? L.T("Ведущий подарил вам ") + Coins(moved) : L.T("Ведущий забрал у вас ") + Coins(-moved);
                 LastHostCoins = text; LastHostCoinsAt = Time.unscaledTime;
                 Debug.Log("[Native Cabaret] HOST COINS notice: " + moved + " (note " + id + ")");
-                try { SemiFunc.UIFocusText(text, Color.white, new Color(1f, .85f, .3f), 4f); } catch (Exception) { }
+                NoticeCards.Show(NoticeIcon.Coin, moved > 0 ? L.T("Ведущий подарил вам ") : L.T("Ведущий забрал у вас "), Coins(Mathf.Abs(moved)));
             }
             if (hostCoinsSeen.Count > 256) hostCoinsSeen.Clear();
         }

@@ -298,7 +298,7 @@ namespace StarlightCabaret
                 var error=NativeCabaretClient.LastError;
                 if (error=="party_miss" || error=="party_catch") Miss();
                 else if (error?.StartsWith("party_",StringComparison.Ordinal)==true)
-                    SemiFunc.UIFocusText(QuestConsole.Refusal(error),Color.white,DeskKit.Hot,2);
+                    NoticeCards.Show(NoticeIcon.Trouble,QuestConsole.Refusal(error),null,NoticeSound.Trouble,"party");
             }
             // Refresh on a clock edge, a role change or a new roster. The
             // network can replace a snapshot every frame without changing it.

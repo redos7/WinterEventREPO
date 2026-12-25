@@ -29,6 +29,13 @@ The four `Audio/quest_*.wav` scores and the three `Audio/foley-choir-*.wav` cues
 The scores in `Authoring/quest_music.py` use Python and NumPy. The percussion and response cues in
 `Authoring/choir_cues.py` use Python’s standard library. Both scripts render directly to PCM without external samples.
 
+## Notification cards
+
+`Authoring/notice_chimes.py` synthesizes the four `Audio/foley-notice-*.wav` chimes with the Python standard library.
+`Authoring/notice_art.py` draws `Authoring/NoticeArt/*.svg` and renders them to `Mod/NoticeArt/*.png` with headless Chrome.
+The engine, wheels, steam, glow and clock hands are the loading screen's (`Mod/LoadingArt/`), and the wagons share its chassis.
+The semibot and the lettering are the game's own, looked up at runtime. No external samples or images are used.
+
 ## What the repository's own records show
 
 The repository keeps provenance records for part of the assets. They cover fewer files than the statement above, so the
@@ -39,12 +46,12 @@ numbers here are what the records cover, not more:
   (`Mod/Grounds/StallCat.glb.unityai.json`, model `model3d-meshy-7-5-text-to-3d`). The venue, the estate, the quest
   wings and the costumes are put together by the repository's own Blender/Python scripts (`Authoring/`) around those
   generated props.
-- Sounds: The mod embeds 234 WAV files from `Audio/` and a joining sound from `Mod/JoinArt/`. 7 have a Unity AI record next to them (`Audio/*.unityai.json`), and
+- Sounds: The mod embeds 240 WAV files from `Audio/` and a joining sound from `Mod/JoinArt/`. 7 have a Unity AI record next to them (`Audio/*.unityai.json`), and
   65 more Unity AI source takes live under `Authoring/*/`. Unity AI made them with ElevenLabs sound and music models
   (`elevenlabs-sound-effects-v3`, `elevenlabs-music-v2-5`). Other sounds, including footsteps and some effects, have
   no per-file record.
 - Images: the mechanical stationmaster figure's picture (`Mod/Quest/stationmaster.bin`) was made with Unity AI
-  (`gpt-image-2-6-flare`). The other 69 embedded PNGs (procedural surface textures, fire, sky, loading-screen and
+  (`gpt-image-2-6-flare`). The other 106 embedded PNGs (procedural surface textures, fire, sky, loading-screen and
   menu art, costume portraits) have no provenance records. The author's statement does not cover them.
 - Fonts: eight Google Fonts under the SIL Open Font License 1.1, unmodified. Full texts are in `LICENSES-fonts.txt`.
 - Not embedded: films, film posters and YouTube videos on the stage screen. The event server you connect to fetches

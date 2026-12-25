@@ -26,8 +26,8 @@ namespace StarlightCabaret
         readonly List<Job> queue = new List<Job>(Capacity);
         Room room;
         int actor;
-        string actorKey, notice;
-        double next, until;
+        string actorKey;
+        double next;
 
         internal bool Available => NativeCabaretClient.Active && NativeCabaretClient.World?["photo_archive"] is JObject;
 
@@ -44,7 +44,7 @@ namespace StarlightCabaret
             foreach (var job in queue) if (job.Stamp == stamp) return true;
             if (queue.Count >= Capacity)
             {
-                Notify(L.T("Очередь снимков на сервер заполнена"));
+                Fail(L.T("Очередь снимков на сервер заполнена"));
                 return false;
             }
             var bytes = Encode(portrait);
@@ -58,11 +58,10 @@ namespace StarlightCabaret
                 if (Send(job, heads))
                 {
                     queue.Add(job);
-                    notice = null;
                     return true;
                 }
             }
-            Notify(L.T("Не удалось отправить снимок на сервер"));
+            Fail(L.T("Не удалось отправить снимок на сервер"));
             return false;
         }
 
@@ -132,7 +131,7 @@ namespace StarlightCabaret
             double now = Time.realtimeSinceStartupAsDouble;
             if (queue.Count == 0)
             {
-                if (now >= until) Cancel();
+                Cancel();
                 return;
             }
             var ack = NativeCabaretClient.World["photo_archive"][actorKey];
@@ -140,12 +139,12 @@ namespace StarlightCabaret
             if (first.Sent == first.Parts && ack?.Type == JTokenType.Integer && (long)ack == first.Stamp)
             {
                 queue.RemoveAt(0);
-                Notify(L.T("Снимок сохранён на сервере"));
+                NoticeCards.Show(NoticeIcon.Photo, L.T("Снимок сохранён на сервере"));
             }
             while (queue.Count > 0 && now >= queue[0].Deadline)
             {
                 queue.RemoveAt(0);
-                Notify(L.T("Сервер не подтвердил сохранение снимка"));
+                Fail(L.T("Сервер не подтвердил сохранение снимка"));
             }
             if (now < next || !NativeCabaretClient.CanSendPhoto) return;
             // The archive publishes one stamp per actor. While waiting for the
@@ -157,29 +156,20 @@ namespace StarlightCabaret
                 if (!Send(job))
                 {
                     queue.RemoveAt(i);
-                    Notify(L.T("Не удалось отправить снимок на сервер"));
+                    Fail(L.T("Не удалось отправить снимок на сервер"));
                 }
                 break;
             }
         }
 
-        void Notify(string text)
-        {
-            notice = text;
-            until = Time.realtimeSinceStartupAsDouble + 3;
-        }
+        static void Fail(string text) => NoticeCards.Show(NoticeIcon.Trouble, text, null, NoticeSound.Trouble);
 
         internal void Draw()
         {
-            if (Event.current.type != EventType.Repaint || room == null) return;
-            string label = Time.realtimeSinceStartupAsDouble < until ? notice : null;
-            if (label == null)
-            {
-                if (queue.Count == 0) return;
-                var first = queue[0];
-                label = first.Sent == first.Parts ? L.T("Ждём подтверждения сервера…") :
-                    L.F("Отправка снимка на сервер • {0}%", first.Sent * 100 / first.Parts);
-            }
+            if (Event.current.type != EventType.Repaint || room == null || queue.Count == 0) return;
+            var first = queue[0];
+            string label = first.Sent == first.Parts ? L.T("Ждём подтверждения сервера…") :
+                L.F("Отправка снимка на сервер • {0}%", first.Sent * 100 / first.Parts);
             float width = Mathf.Min(364, Screen.width - 16);
             // Leave room for the item hint and the framed portrait on short screens.
             float y = Screen.height >= 540 ? Screen.height - 118 : 8;
@@ -190,8 +180,8 @@ namespace StarlightCabaret
         {
             queue.Clear();
             room = null;
-            actorKey = notice = null;
-            next = until = 0;
+            actorKey = null;
+            next = 0;
         }
     }
 }
