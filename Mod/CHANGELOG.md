@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.34.85
+
+- One key opens the panel of your role straight away: the host's, the operator's or the DJ's desk. K by default (G is the game's own expression wheel), "Role panel" in the config; the same key, Esc or "Back" returns you to the world. On a gamepad: hold D-pad down and press View; B closes.
+- The key waits while you type, while another menu is open, with the map in your hand and at the telescope. Opening the panel does not land the operator, drop the microphone or stop the music. On pages where you can simply start typing a name, press the search field first if the name begins with this key's letter.
+- The role's line at the bottom left names the new key and no longer runs under the inventory slots.
+- The Midnight Post's journal on J is gone. Each dispatch can be read again where it lies, and the lock names the ones nobody has read yet.
+- This is in the mod only: the server needs no update for it.
+- Одна клавиша сразу открывает пульт вашей роли: ведущего, оператора или диджея. По умолчанию K (G занята колесом эмоций самой игры), в настройках «Role panel»; та же клавиша, Esc или «Назад» возвращают в игру. На геймпаде: зажать крестовину вниз и нажать View; закрывает B.
+- Клавиша не действует, пока вы печатаете, пока открыто другое меню, с картой в руке и у телескопа. Пульт не сажает оператора, не роняет микрофон и не останавливает музыку. На страницах, где имя можно начать печатать сразу, сначала нажмите на поле поиска, если имя начинается с буквы этой клавиши.
+- Строка роли слева внизу называет новую клавишу и больше не заходит под ячейки инвентаря.
+- Журнал «Полуночной почты» на J убран. Каждую депешу можно перечитать на её месте, а замок называет непрочитанные.
+- Это изменение только в моде: обновлять ради него сервер не нужно.
+
 ## 2.34.84
 
 - Every kind of short message now has a picture and a movement of its own. A semibot pumps a handcar while someone is connecting, and the last carriage takes away whoever leaves. A coin rolls in along the rail, a mail sack swings from its crane, a camera flashes, a magnifying glass searches the snow, a trophy drops into place, and rockets go up and burst. The curtains open on whoever is let on stage, a crown comes with a title and floats off with it, and a microphone sways while a song waits for its singer.

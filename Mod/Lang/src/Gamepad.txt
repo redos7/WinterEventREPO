@@ -80,8 +80,6 @@
 > Go on air / off air
 = Записаться на игру / отказаться
 > Join the game / leave it
-= Журнал депеш
-> Dispatch journal
 = Аа
 > Aa
 = пробел

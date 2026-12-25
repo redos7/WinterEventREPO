@@ -11,18 +11,19 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.84")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.85")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
         internal static readonly Vector3 Origin=new Vector3(0,0,-68);
         internal static CabaretPlugin Active;
         Harmony patches;
-        ConfigEntry<KeyCode> use, journal, catPlay;
+        ConfigEntry<KeyCode> use, catPlay, desk;
         internal static bool Inside=>Active!=null&&Active.inside;
         /// The mod's keys count here: in the event, nowhere else in the game.
         internal static bool TakesKeys=>Inside;
-        internal static (string use,string play,string journal) KeyNames=>Active==null?("E","H","J"):(Active.use.Value.ToString(),Active.catPlay.Value.ToString(),Active.journal.Value.ToString());
+        internal static (string use,string play,string desk) KeyNames=>Active==null?("E","H","K"):(Active.use.Value.ToString(),Active.catPlay.Value.ToString(),Active.desk.Value.ToString());
+        internal static KeyCode DeskKey=>Active!=null&&Active.desk!=null?Active.desk.Value:KeyCode.K;
         /// What to press, in words, for a line that names the use key.
         internal static string UseName=>Pad.Say(UseKey.ToString(),PadKey.Use);
         internal static KeyCode UseKey=>Active!=null&&Active.use!=null?Active.use.Value:KeyCode.E;
@@ -63,7 +64,7 @@ namespace StarlightCabaret
                 interactMigrated.Value=true;
             }
             catPlay=Config.Bind("Controls","Play with cat",KeyCode.H,"Offer yarn to the stall cat or toss a snowball to the sleigh fox with empty hands.");
-            journal=Config.Bind("Controls","Dispatch journal",KeyCode.J,"Read the clues found by your group.");
+            desk=Config.Bind("Controls","Role panel",KeyCode.K,"Open and close the panel of your role: the host's, the operator's or the DJ's desk.");
             L.Bind(Config);
             Active=this;gameObject.AddComponent<Pad>();gameObject.AddComponent<PadMenu>();NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");LoadTrace.Install(gameObject,patches);HallStaging.Install(gameObject,patches);patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
             patches.PatchAll(typeof(SnowPrints));
@@ -473,7 +474,7 @@ namespace StarlightCabaret
             ShowFestival(festival);
             line.Tick(PlayMusicNote);
             encore.Tick();
-            post.Tick(input && (Input.GetKeyDown(journal.Value)||Pad.Down(PadKey.Journal)),PlayMusicNote);
+            post.Tick(PlayMusicNote);
             estate.Tick(pos,festival);
             if(PartyGame.Use(pressed))return;
             // The server checks the capsule centre. The stock controller pivot is down at the feet.
@@ -523,7 +524,7 @@ namespace StarlightCabaret
             {hint=use.Value+L.T("   Взять подарок");if(pressed)WriteGift(i,ReadGift(i),-Actor);return;}
             if(encore.Use(pos,pressed,use.Value,out var tableHint)){hint=tableHint;return;}
             if(input&&Snowmen.Use(pc,pressed,use.Value,out var snowHint)){hint=snowHint;return;}
-            if(hint.Length==0&&Time.unscaledTime<arrivalHintUntil)hint=L.T("Сцена впереди   •   Esc — костюмы   •   ")+journal.Value+L.T(" — журнал депеш")+(Pad.On?"   •   "+Pad.Word("dpad/down")+L.T(" — все действия"):"");
+            if(hint.Length==0&&Time.unscaledTime<arrivalHintUntil)hint=L.T("Сцена впереди   •   Esc — костюмы")+(Pad.On?"   •   "+Pad.Word("dpad/down")+L.T(" — все действия"):"");
         }
         void UseInWing(PlayerController pc,bool input,bool pressed)
         {
@@ -591,7 +592,7 @@ namespace StarlightCabaret
         void OnGUI()
         {
             if(HallStaging.Waits(typeof(CabaretPlugin)))return;
-            if(inside)post?.Draw(journal.Value);
+            if(inside)post?.Draw();
             if(hint.Length==0||promptShown)return;
             float width=Mathf.Min(590,Screen.width-24);
             GUI.Box(new Rect((Screen.width-width)/2,Screen.height-84,width,29),Pad.Hint(hint));

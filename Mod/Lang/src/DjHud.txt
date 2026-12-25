@@ -1,7 +1,3 @@
-= Диджей: [E] пульт · [F] отойти\n[Пробел] пуск/пауза · [N] далее\n[M] микрофон\n[Стрелки] кроссфейдер / музыка
-> DJ: [E] desk · [F] step away\n[Space] play/pause · [N] next\n[M] mic\n[Arrows] crossfader / music
-= Диджей: [E] у пульта: пульт · [F] за пульт
-> DJ: [E] at the desk: desk · [F] step up
 = За пультом
 > At the desk
 = Не за пультом

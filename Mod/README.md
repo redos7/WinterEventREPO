@@ -2,6 +2,22 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.85
+
+- Одна клавиша сразу открывает пульт вашей роли: ведущего, оператора или диджея. По умолчанию K (G занята колесом эмоций самой игры), в настройках «Role panel»; та же клавиша, Esc или «Назад» возвращают в игру. На геймпаде: зажать крестовину вниз и нажать View; закрывает B.
+- Клавиша не действует, пока вы печатаете, пока открыто другое меню, с картой в руке и у телескопа. Пульт не сажает оператора, не роняет микрофон и не останавливает музыку. На страницах, где имя можно начать печатать сразу, сначала нажмите на поле поиска, если имя начинается с буквы этой клавиши.
+- Строка роли слева внизу называет новую клавишу и больше не заходит под ячейки инвентаря.
+- Журнал «Полуночной почты» на J убран. Каждую депешу можно перечитать на её месте, а замок называет непрочитанные.
+- Это изменение только в моде: обновлять ради него сервер не нужно.
+
+### English
+
+- One key opens the panel of your role straight away: the host's, the operator's or the DJ's desk. K by default (G is the game's own expression wheel), "Role panel" in the config; the same key, Esc or "Back" returns you to the world. On a gamepad: hold D-pad down and press View; B closes.
+- The key waits while you type, while another menu is open, with the map in your hand and at the telescope. Opening the panel does not land the operator, drop the microphone or stop the music. On pages where you can simply start typing a name, press the search field first if the name begins with this key's letter.
+- The role's line at the bottom left names the new key and no longer runs under the inventory slots.
+- The Midnight Post's journal on J is gone. Each dispatch can be read again where it lies, and the lock names the ones nobody has read yet.
+- This is in the mod only: the server needs no update for it.
+
 ## 2.34.84
 
 - У каждого вида коротких сообщений теперь своя картинка и своё движение. Пока кто-то подключается, робот качает дрезину, а того, кто вышел, увозит последний вагон. Монета катится по рельсам, мешок с почтой качается на почтовом кране, фотоаппарат сверкает вспышкой, лупа ищет в снегу, кубок падает на своё место, ракеты взлетают и рассыпаются. Занавес открывается перед тем, кого пустили на сцену, корона появляется вместе с титулом и улетает вместе с ним, а микрофон покачивается, пока песня ждёт певца.
@@ -532,7 +548,7 @@ Small improvements to the estate, and nicknames sit right on their owners in mor
 | RT | ведущий: микрофон; диджей: за пульт; оператор: скрыться |
 | LT | оператор: полёт; в поезде и санях: сойти |
 | R3 | гость: запись на прятки и салки; оператор: эфир; диджей: микрофон |
-| View | журнал депеш |
+| View | пульт своей роли: ведущий, оператор, диджей |
 | правый стик | диджей: кроссфейдер и музыка |
 
 Бег и наклон стика — как в обычной игре; настройка «переключать бег» действует и на клавиатуре.
@@ -1461,7 +1477,7 @@ Use **E** at the ticket press to power the icehouse projector. Follow the beam t
 
 ## The Midnight Post
 
-Behind the west wrapping workshop is the dead-letter archive. Follow the stair to the upper reading desk for the night clerk’s duplicate manifest. A locked music chest has three seal buttons. Use **E** to examine a dispatch letter, a tag on the garden sleigh, and the star atlas in the observatory beyond the east bell lounge. Players can investigate in any order and share their discoveries. **J** opens the dispatch journal. Return to the chest, match each seal to its delivery time, and approach the individual button to stamp it. A correct sequence opens the hinged chest and raises a miniature rotating carousel that plays a twelve-note tune. Wind it again after the music ends.
+Behind the west wrapping workshop is the dead-letter archive. Follow the stair to the upper reading desk for the night clerk’s duplicate manifest. A locked music chest has three seal buttons. Use **E** to examine a dispatch letter, a tag on the garden sleigh, and the star atlas in the observatory beyond the east bell lounge. Players can investigate in any order and share their discoveries. Each dispatch can be read again where it lies, and the chest names the ones nobody has read yet. Return to the chest, match each seal to its delivery time, and approach the individual button to stamp it. A correct sequence opens the hinged chest and raises a miniature rotating carousel that plays a twelve-note tune. Wind it again after the music ends.
 
 ## Meteor watch
 
@@ -1924,7 +1940,7 @@ each platform canopy, as a station carries the name of its town. It is the name 
 in the game's server browser; a visit hosted by a player reads «Звёздное кабаре».
 
 **Russian throughout.** What the venue says on the screen is in Russian now: the prompts of the hall,
-the chairs, the train, the Midnight Post and its journal, the Winterglass line, the candlelight
+the chairs, the train, the Midnight Post, the Winterglass line, the candlelight
 encore, the state of the connection to the Event Server and its list of rooms, and the button in the
 main menu («Сервер событий»).
 

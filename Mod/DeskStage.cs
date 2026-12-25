@@ -122,7 +122,7 @@ namespace StarlightCabaret
             if(DeskField.Typing==null&&SemiFunc.NoTextInputsActive())
             {
                 string typed=Input.inputString;
-                if(!string.IsNullOrEmpty(typed)&&char.IsLetter(typed[0])){filmSearch.Focus(true);filmSearch.Set(filmSearch.Value+new string(typed.Where(char.IsLetter).ToArray()));filmFilter=filmSearch.Value;filmAt=0;Refresh(true);}
+                if(!RoleDesk.Held&&!string.IsNullOrEmpty(typed)&&char.IsLetter(typed[0])){filmSearch.Focus(true);filmSearch.Set(filmSearch.Value+new string(typed.Where(char.IsLetter).ToArray()));filmFilter=filmSearch.Value;filmAt=0;Refresh(true);}
             }
         }
         void RefreshStage(bool force)

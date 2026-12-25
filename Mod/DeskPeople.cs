@@ -70,7 +70,7 @@ namespace StarlightCabaret
             if(DeskField.Typing==null&&SemiFunc.NoTextInputsActive())
             {
                 string typed=Input.inputString;
-                if(!string.IsNullOrEmpty(typed)&&char.IsLetter(typed[0])){peopleSearch.Focus(true);peopleSearch.Set(peopleSearch.Value+typed.Where(char.IsLetter).Aggregate("",(s,c)=>s+c));peopleFilter=peopleSearch.Value;peopleRows.From=0;Refresh(true);}
+                if(!RoleDesk.Held&&!string.IsNullOrEmpty(typed)&&char.IsLetter(typed[0])){peopleSearch.Focus(true);peopleSearch.Set(peopleSearch.Value+typed.Where(char.IsLetter).Aggregate("",(s,c)=>s+c));peopleFilter=peopleSearch.Value;peopleRows.From=0;Refresh(true);}
             }
             var over=DropOver;
             foreach(var c in assignChips)if(c.Rect)DeskKit.Tint(c.Back,c.Rect==over?new Color(1f,.84f,.42f,.30f):c.Team==TeamOf(Teams,picked)&&picked!=0?new Color(1f,.84f,.42f,.18f):DeskKit.PanelHi);

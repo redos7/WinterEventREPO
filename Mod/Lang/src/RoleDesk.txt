@@ -1,0 +1,32 @@
+= пульт ведущего
+> host panel
+= пульт оператора
+> operator panel
+= пульт диджея
+> DJ panel
+= скрыться
+> hide
+= показаться
+> show
+= сесть
+> land
+= снять
+> off air
+=  · микрофон у вас · [F] вернуть
+>  · you have the mic · [F] hand it back
+= Диджей: 
+> DJ: 
+= пульт · [F] отойти\n[Пробел] пуск/пауза · [N] далее\n[M] микрофон\n[Стрелки] кроссфейдер / музыка
+> panel · [F] step away\n[Space] play/pause · [N] next\n[M] mic\n[Arrows] crossfader / music
+=  · [F] за пульт
+>  · [F] to the desk
+= Сцена впереди   •   Esc — костюмы
+> The stage is ahead   •   Esc — costumes
+= Замок закрыт   •   Ещё не прочитано: 
+> The lock is shut   •   Not read yet: 
+= письмо в архиве
+> the letter in the archive
+= бирка на санях
+> the tag on the sleigh
+= звёздный атлас
+> the star atlas

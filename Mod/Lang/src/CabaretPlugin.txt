@@ -46,10 +46,6 @@
 >    Put the gift back under the tree
 =    Взять подарок
 >    Take the gift
-= Сцена впереди   •   Esc — костюмы   •   
-> The stage is ahead   •   Esc for costumes   •   
-=  — журнал депеш
->  — dispatch log
 =    Пульт диджея
 >    DJ desk
 = Играет: 

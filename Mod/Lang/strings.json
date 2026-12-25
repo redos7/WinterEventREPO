@@ -348,10 +348,6 @@
    "ru": " мс хорошо · до ",
    "en": " ms good · under "
   },
-  "cabaretplugin.0c0ca083": {
-   "ru": " — журнал депеш",
-   "en": " — dispatch log"
-  },
   "cabaretplugin.0dc7cdff": {
    "ru": "   Осветить сцену",
    "en": "   Light the stage"
@@ -395,10 +391,6 @@
   "cabaretplugin.65503e44": {
    "ru": "Звезда во дворе горит",
    "en": "The star in the yard is lit"
-  },
-  "cabaretplugin.74c9ffff": {
-   "ru": "Сцена впереди   •   Esc — костюмы   •   ",
-   "en": "The stage is ahead   •   Esc for costumes   •   "
   },
   "cabaretplugin.776a8a89": {
    "ru": "Вернуть группу в лобби может хозяин",
@@ -3036,10 +3028,6 @@
    "ru": "Не за пультом",
    "en": "Not at the desk"
   },
-  "djhud.1b194a63": {
-   "ru": "Диджей: [E] пульт · [F] отойти\n[Пробел] пуск/пауза · [N] далее\n[M] микрофон\n[Стрелки] кроссфейдер / музыка",
-   "en": "DJ: [E] desk · [F] step away\n[Space] play/pause · [N] next\n[M] mic\n[Arrows] crossfader / music"
-  },
   "djhud.3266c188": {
    "ru": "Ничего не играет — [E] пульт",
    "en": "Nothing playing — [E] desk"
@@ -3059,10 +3047,6 @@
   "djhud.5cc29fb1": {
    "ru": "В очереди: ",
    "en": "Queued: "
-  },
-  "djhud.6718b240": {
-   "ru": "Диджей: [E] у пульта: пульт · [F] за пульт",
-   "en": "DJ: [E] at the desk: desk · [F] step up"
   },
   "djhud.6ea8c5ca": {
    "ru": "Микрофон вкл",
@@ -3587,10 +3571,6 @@
   "gamepad.9bf9ca17": {
    "ru": " — разделы · ",
    "en": " — sections · "
-  },
-  "gamepad.a3d015b0": {
-   "ru": "Журнал депеш",
-   "en": "Dispatch journal"
   },
   "gamepad.af5240cb": {
    "ru": " — стереть · ",
@@ -5028,10 +5008,6 @@
    "ru": "Осмотреть бирку на санях",
    "en": "Check the tag on the sleigh"
   },
-  "midnightpost.509d7b02": {
-   "ru": "Три пропавшие депеши   •   Ищите в архиве, на санях и в звёздном атласе",
-   "en": "Three missing dispatches   •   Look in the archive, on the sleigh and in the star atlas"
-  },
   "midnightpost.53e26945": {
    "ru": "Очаг",
    "en": "the Hearth"
@@ -5060,10 +5036,6 @@
    "ru": "Заводная карусель играет",
    "en": "The wind-up carousel plays"
   },
-  "midnightpost.950a03fe": {
-   "ru": "   Закрыть журнал",
-   "en": "   Close the log"
-  },
   "midnightpost.a303d725": {
    "ru": "Комету",
    "en": "the Comet"
@@ -5071,10 +5043,6 @@
   "midnightpost.ac4d3aed": {
    "ru": "   Навести телескоп на ",
    "en": "   Aim the telescope at "
-  },
-  "midnightpost.ac6a682c": {
-   "ru": "Пропавшая музыкальная шкатулка найдена.",
-   "en": "The missing music box is found."
   },
   "midnightpost.aec0f688": {
    "ru": "   Завести музыкальную шкатулку ещё раз",
@@ -5084,17 +5052,9 @@
    "ru": "Печать подошла. Следующая защёлка готова.",
    "en": "The seal fits. The next latch is ready."
   },
-  "midnightpost.b0b50340": {
-   "ru": "ПОЛУНОЧНАЯ ПОЧТА   •   Журнал депеш",
-   "en": "MIDNIGHT POST   •   Dispatch log"
-  },
   "midnightpost.b33a8010": {
    "ru": "   •   депеша: ",
    "en": "   •   dispatch: "
-  },
-  "midnightpost.b9940bef": {
-   "ru": "Не найдено: бирка с саней",
-   "en": "Not found: the sleigh tag"
   },
   "midnightpost.bdd42980": {
    "ru": "Корону",
@@ -5107,10 +5067,6 @@
   "midnightpost.c2807849": {
    "ru": "Полуночную депешу астроном скрепил печатью с луной.",
    "en": "The astronomer sealed the midnight dispatch with the moon."
-  },
-  "midnightpost.c2bd0a5e": {
-   "ru": "Порядок на замке архива: рассвет, полдень, полночь.",
-   "en": "The order on the archive lock: dawn, noon, midnight."
   },
   "midnightpost.c6dbf291": {
    "ru": "   Печать: ",
@@ -5140,10 +5096,6 @@
    "ru": "Полуденная ведомость • Рядом с подписью архивариуса писарь оттиснул печать с елью.",
    "en": "Noon ledger • Next to the archivist's signature the clerk pressed the fir seal."
   },
-  "midnightpost.ec1c4e23": {
-   "ru": "Не найдено: звёздный атлас",
-   "en": "Not found: the star atlas"
-  },
   "midnightpost.ee39f481": {
    "ru": "Латунная труба поворачивается: теперь в ней ",
    "en": "The brass tube turns: now it shows "
@@ -5155,10 +5107,6 @@
   "midnightpost.fb75ba4f": {
    "ru": "В письме архивариуса сказано: полуденный мешок шёл под печатью с елью.",
    "en": "The archivist's letter says: the noon sack went out under the fir seal."
-  },
-  "midnightpost.fb8a17d5": {
-   "ru": "Не найдено: письмо из архива",
-   "en": "Not found: the letter from the archive"
   },
   "nativecabaretclient.09ea53a4": {
    "ru": "Несовместимая физика сервера: нужен профиль PhysX 50 Гц версии 2.20 или новее. Обновите мод и сервер вместе.",
@@ -5634,7 +5582,7 @@
   },
   "pausemenu.continue": {
    "ru": "Продолжить",
-   "en": "Continue"
+   "en": "Resume"
   },
   "photobooth.1a9b9729": {
    "ru": "{0}   Фотобудка • Сделать снимок",
@@ -8260,6 +8208,66 @@
    "ru": "Найдите бирку",
    "en": "Find tag"
   },
+  "roledesk.0171424a": {
+   "ru": " · [F] за пульт",
+   "en": " · [F] to the desk"
+  },
+  "roledesk.37b1bd4a": {
+   "ru": "Диджей: ",
+   "en": "DJ: "
+  },
+  "roledesk.3871ecca": {
+   "ru": "сесть",
+   "en": "land"
+  },
+  "roledesk.3b2c7315": {
+   "ru": "письмо в архиве",
+   "en": "the letter in the archive"
+  },
+  "roledesk.4044b225": {
+   "ru": "пульт диджея",
+   "en": "DJ panel"
+  },
+  "roledesk.5ed69eac": {
+   "ru": "бирка на санях",
+   "en": "the tag on the sleigh"
+  },
+  "roledesk.73d153f1": {
+   "ru": " · микрофон у вас · [F] вернуть",
+   "en": " · you have the mic · [F] hand it back"
+  },
+  "roledesk.90508861": {
+   "ru": "пульт оператора",
+   "en": "operator panel"
+  },
+  "roledesk.9654235d": {
+   "ru": "снять",
+   "en": "off air"
+  },
+  "roledesk.a602f0f9": {
+   "ru": "Замок закрыт   •   Ещё не прочитано: ",
+   "en": "The lock is shut   •   Not read yet: "
+  },
+  "roledesk.b1265533": {
+   "ru": "скрыться",
+   "en": "hide"
+  },
+  "roledesk.bff06a18": {
+   "ru": "звёздный атлас",
+   "en": "the star atlas"
+  },
+  "roledesk.da731b99": {
+   "ru": "пульт · [F] отойти\n[Пробел] пуск/пауза · [N] далее\n[M] микрофон\n[Стрелки] кроссфейдер / музыка",
+   "en": "panel · [F] step away\n[Space] play/pause · [N] next\n[M] mic\n[Arrows] crossfader / music"
+  },
+  "roledesk.e78eec34": {
+   "ru": "пульт ведущего",
+   "en": "host panel"
+  },
+  "roledesk.e9e8466f": {
+   "ru": "Сцена впереди   •   Esc — костюмы",
+   "en": "The stage is ahead   •   Esc — costumes"
+  },
   "room.belfry.hint": {
    "ru": "Колокола играют мелодию — повторите её в том же порядке, когда они стихнут. С каждым кругом мелодия длиннее на одну ноту.",
    "en": "The bells play a tune — play it back in the same order once they fall silent. Every round the tune gets one note longer."
@@ -9148,14 +9156,6 @@
    "ru": " комнат из ",
    "en": " rooms of "
   },
-  "stageroles.55d9054f": {
-   "ru": " · [Esc] → Оператор",
-   "en": " · [Esc] → Operator"
-  },
-  "stageroles.5e1bd1ac": {
-   "ru": "невидимость",
-   "en": "invisible"
-  },
   "stageroles.65860b82": {
    "ru": "игроком ",
    "en": "player "
@@ -9192,21 +9192,9 @@
    "ru": "РЕКОРДЫ КОМНАТ",
    "en": "ROOM RECORDS"
   },
-  "stageroles.aeb1fc42": {
-   "ru": " · микрофон у вас · [F] вернуть микрофон",
-   "en": " · you have the mic · [F] hand it back"
-  },
   "stageroles.b202ec9f": {
    "ru": " · [F] взять микрофон",
    "en": " · [F] take the mic"
-  },
-  "stageroles.c6e4d431": {
-   "ru": " · [Esc] → «Ведущий»",
-   "en": " · [Esc] → \"Host\""
-  },
-  "stageroles.d53541c4": {
-   "ru": "приземлиться",
-   "en": "land"
   },
   "stageroles.d643a17d": {
    "ru": "ОЧКИ ВЕЧЕРА",
@@ -9219,10 +9207,6 @@
   "stageroles.ee457eed": {
    "ru": "Полночь пробила",
    "en": "Midnight has struck"
-  },
-  "stageroles.f4ca494f": {
-   "ru": "снять с эфира",
-   "en": "off air"
   },
   "stageroles.f946cc76": {
    "ru": "<color=#8FA3C8>Пока никто не заработал очков</color>",

@@ -35,17 +35,24 @@ namespace StarlightCabaret
         internal static bool DeskOpen=>Shown&&Shown.isActiveAndEnabled;
         /// A field of the desk has the keyboard: Esc lets go of the field instead of closing the desk.
         internal static bool Typing=>DeskField.Typing!=null||Time.frameCount-DeskField.ReleasedFrame<=2;
-        internal static void Open(string role)
+        bool direct;
+        /// `direct`: from the world by the role's key (RoleDesk): leaving the desk leaves the pause page under it as well.
+        internal static void Open(string role,bool direct=false)
         {
-            bool host=role=="host";
+            bool host=role=="host";if(direct)RoleDesk.Under();
             MenuManager.instance.PagePopUp(host?L.T("Ведущий"):L.T("Оператор"),Color.white,"",L.T("Назад"),false);
             var popup=MenuPagePopUp.instance;var desk=popup.gameObject.AddComponent<QuestConsole>();Shown=desk;
-            desk.host=host;desk.popup=popup;desk.section=host?lastHost:Section.Camera;
+            desk.host=host;desk.popup=popup;desk.direct=direct;desk.section=host?lastHost:Section.Camera;
             desk.Arrange();
             var pad=PadPage.On(popup);pad.Start=desk.PadStart;pad.Back=desk.PadBack;pad.Turn=desk.Turn;
             pad.Tab=by=>{if(desk.tabs.Count<2)return;int at=desk.tabs.FindIndex(t=>t.section==desk.section);if(at<0)at=desk.tabs.FindIndex(t=>t.section==Section.Scores);desk.Show(desk.tabs[(at+by+desk.tabs.Count)%desk.tabs.Count].section);PadMenu.Want(desk.PadStart);};
             desk.Show(desk.section);
+            if(direct)CabaretPauseMenu.SetAction(desk.back,L.T("Назад"),desk.Leave);
         }
+        bool leaving;
+        internal void Leave(){if(leaving)return;leaving=true;if(direct)MenuManager.instance.PageCloseAll();else popup.ButtonEvent();}
+        /// The role's key: only while the desk itself is on top (not under a prompt of the game).
+        internal void CloseTop(){if(RoleDesk.Top(page))Leave();}
         static void Do(JObject command)=>NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",command}});
         static void Role(string action,int actor)=>NativeCabaretClient.QuestAction(new JObject{{"action",action},{"actor",actor}});
         // ---- the frame
