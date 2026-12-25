@@ -9,7 +9,7 @@ namespace StarlightCabaret
     internal sealed partial class QuestConsole
     {
         // ======== The picked one's title, on «Люди» under the list (the world's player_titles.rs): typed freely, one of six
-        // colours, «Дать», «Снять», and the last ones given to pick again (kept on this computer). The place is shared with the
+        // colours, «Дать титул», «Снять», and the last ones given to pick again (kept on this computer). The place is shared with the
         // picked one's team by two words over it.
         const float TitleTop=Main+146,TitleRow=TitleTop+20,TitleRecent=TitleTop+46;const int RecentMost=6;const string RecentKey="StarlightCabaret.titles";
         static bool titleTab=true;static List<(int colour,string text)> titleRecent;static uint titlePress=(uint)UnityEngine.Random.Range(1,int.MaxValue/2);static string titleSent;static float titleSentAt=-10;
@@ -29,7 +29,7 @@ namespace StarlightCabaret
                 var ring=DeskKit.Box("Title colour",titleRoot,cx,TitleRow-8,16,16,DeskKit.Line);DeskKit.Box("Colour",ring.transform,2,2,12,12,Titles.Colours[i]);
                 PadSpot.Make(ring.rectTransform);titleColours.Add((ring.rectTransform,ring));cx+=19;
             }
-            titleGive=kit.Button(titleRoot,L.T("Дать"),GiveTitle,.5f);cx+=kit.Place(titleGive,cx+6,TitleRow)+18;
+            titleGive=kit.Button(titleRoot,L.T("Дать титул"),GiveTitle,.5f);cx+=kit.Place(titleGive,cx+6,TitleRow)+18;
             titleClear=kit.Button(titleRoot,L.T("Снять"),()=>SendTitle(picked,"",0),.46f);kit.Place(titleClear,cx,TitleRow);
             titleRecentCaption=kit.Text("Recent titles",titleRoot,14,TitleRecent-9,PeopleW,11,10,DeskKit.Dim);titleRecentCaption.text=L.T("НЕДАВНИЕ — нажмите, чтобы вписать снова");
             for(int i=0;i<RecentMost;i++)

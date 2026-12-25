@@ -16,7 +16,7 @@ namespace StarlightCabaret
     {
         const float Height = 26, Gap = 3, IconSpace = 20;
         // The host's title under the name, in one block with it (PlayerTitles.cs).
-        const float TitleHeight = 13, TitleSize = .58f;
+        const float TitleHeight = 14, TitleSize = .64f;
         // Every name keeps its place right above its own costume, whoever stands beside it. Where two cross, the nearer guest's
         // lies on top and the farther one fades, down to this much of itself.
         const float Covered = .42f;

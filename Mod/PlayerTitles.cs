@@ -89,11 +89,12 @@ namespace StarlightCabaret
     {
         const float Least=26;
         TextMeshProUGUI name,title;string wasName,wasTitle;float wasWidth,wasSize;
-        internal static void Set(TextMeshProUGUI label,Titles.Title t,float scale=.80f)
+        /// `most`: the room for both when the label itself is wider than what it stands on.
+        internal static void Set(TextMeshProUGUI label,Titles.Title t,float scale=.80f,float most=float.MaxValue)
         {
             if(!label)return;var tag=label.GetComponent<TitleTag>();
             if(!tag){if(t==null)return;tag=label.gameObject.AddComponent<TitleTag>();tag.name=label;tag.Make();}
-            tag.Lay(t,scale);
+            tag.Lay(t,scale,most);
         }
         /// Drawn at all now, and whole: for the release probe.
         internal static (bool shown,bool cut,string text) State(TextMeshProUGUI label){var tag=label?label.GetComponent<TitleTag>():null;return tag&&tag.title.gameObject.activeSelf?(true,tag.title.isTextTruncated,tag.title.text):(false,false,"");}
@@ -104,19 +105,20 @@ namespace StarlightCabaret
             title.textWrappingMode=TextWrappingModes.NoWrap;title.overflowMode=TextOverflowModes.Ellipsis;title.alignment=TextAlignmentOptions.MidlineLeft;
             var r=title.rectTransform;r.anchorMin=Vector2.zero;r.anchorMax=new Vector2(0,1);r.pivot=new Vector2(0,.5f);
         }
-        void Lay(Titles.Title t,float scale)
+        void Lay(Titles.Title t,float scale,float most)
         {
-            string text=t?.Text??"";float width=name.rectTransform.rect.width,size=name.fontSize;
+            string text=t?.Text??"";float full=name.rectTransform.rect.width,width=Mathf.Min(full,most),size=name.fontSize;
             if(t!=null)DeskKit.Tint(title,t.Tint);
             if(wasName==name.text&&wasTitle==text&&Mathf.Abs(wasWidth-width)<.1f&&Mathf.Abs(wasSize-size)<.01f)return;
             wasName=name.text;wasTitle=text;wasWidth=width;wasSize=size;
             bool middle=(name.horizontalAlignment&HorizontalAlignmentOptions.Center)!=0;
-            float own=Mathf.Ceil(name.GetPreferredValues(name.text).x)+1,gap=size*.42f,room=width-own-gap;
+            if(middle)name.margin=Vector4.zero;name.ForceMeshUpdate(true);
+            float own=name.textInfo.characterCount>0?Mathf.Ceil(name.textBounds.size.x)+1:0,gap=size*.42f,room=width-own-gap;
             title.fontSize=size*scale;float wants=text.Length>0?Mathf.Ceil(title.GetPreferredValues(text).x)+2:0,w=Mathf.Min(wants,room);
             bool on=text.Length>0&&name.text.Length>0&&(w>=wants||w>=Least);
             if(middle)name.margin=on?new Vector4(0,0,w+gap,0):Vector4.zero;
             DeskKit.Show(title,on);if(!on)return;
-            title.text=text;var r=title.rectTransform;r.sizeDelta=new Vector2(w,0);r.anchoredPosition=new Vector2(middle?(width-(own+gap+w))/2+own+gap:own+gap,0);
+            title.text=text;var r=title.rectTransform;r.sizeDelta=new Vector2(w,0);r.anchoredPosition=new Vector2(middle?(full-(own+gap+w))/2+own+gap:own+gap,0);
         }
     }
 }
