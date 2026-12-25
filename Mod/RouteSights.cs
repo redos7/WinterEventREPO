@@ -496,7 +496,7 @@ namespace StarlightCabaret
             if (whistle != seenWhistle) { if (seenWhistle >= 0 && Age(whistle) < 1.5f && hand && cordClip && firstProp >= 0) { int c = Mathf.Clamp(Aboard(), 0, 4); if (handles[c]) { hand.transform.position = handles[c].position; hand.PlayOneShot(cordClip, .8f); } }
                 if (seenWhistle >= 0 && Age(whistle) < 1.5f) { var sounds = root.GetComponentInChildren<TrainSounds>(); if (sounds) sounds.Blow(); } seenWhistle = whistle; }
             int show = Read("show");
-            if (show != seenShow) { if (seenShow >= 0 && Age(show) < 2 && Aboard() >= 0) SemiFunc.UIFocusText(L.T("Ледянка отвечает фейерверком!"), Color.white, new Color(1f, .85f, .45f), 3f); seenShow = show; }
+            if (show != seenShow) { if (seenShow >= 0 && Age(show) < 2 && Aboard() >= 0) NoticeCards.Show(NoticeIcon.Star, L.T("Ледянка отвечает фейерверком!"), sound: NoticeSound.None); seenShow = show; }
             int mail = Read("mail");
             if (mail != seenMail)
             {
@@ -505,7 +505,12 @@ namespace StarlightCabaret
                     int by = Read("mailBy"), count = Read("mails"); string name = Name(by);
                     var pc = PlayerController.instance; bool about = Aboard() >= 0 || (pc && (root.InverseTransformPoint(pc.transform.position) - crane.transform.localPosition).magnitude < 30);
                     if (hand && mailClip && firstProp >= 0) { var b = NativeProps.Claim(firstProp + 5, out _); if (b) { hand.transform.position = b.position; hand.PlayOneShot(mailClip); } }
-                    if (about) SemiFunc.UIFocusText((by == CabaretNetwork.Actor ? L.T("Мешок с почтой у вас в руках!") : name + L.T(" снимает мешок с почтой!")) + L.T("   Всего мешков: ") + count, Color.white, new Color(1f, .85f, .45f), 3.5f);
+                    if (about)
+                    {
+                        bool mine = by == CabaretNetwork.Actor;
+                        NoticeCards.Show(NoticeIcon.Mail, mine ? L.T("Мешок с почтой у вас в руках!") : name,
+                            (mine ? "" : L.T(" снимает мешок с почтой!") + " ") + L.T("   Всего мешков: ").Trim() + " " + count, NoticeSound.None, "mail");
+                    }
                     Debug.Log("[Starlight Cabaret] Route: the mail bag was taken by " + by + " (" + count + " in all)");
                 }
                 seenMail = mail;
@@ -521,7 +526,7 @@ namespace StarlightCabaret
                     if (by == CabaretNetwork.Actor)
                     {
                         ridesCoins++; var me = Camera.main; if (hand && coinClip && me) { hand.transform.position = me.transform.position; hand.PlayOneShot(coinClip, .9f); }
-                        SemiFunc.UIFocusText(L.T("+1 монетка за колокол!   (") + Mathf.Min(ridesCoins, CoinsARide) + L.T(" из ") + CoinsARide + L.T(" за поездку)"), Color.white, new Color(1f, .82f, .3f), 3f);
+                        NoticeCards.Show(NoticeIcon.Coin, L.T("+1 монетка за колокол!   (").TrimEnd(' ', '('), Mathf.Min(ridesCoins, CoinsARide) + L.T(" из ") + CoinsARide + L.T(" за поездку)").TrimEnd(')'), NoticeSound.None, "bell coin");
                     }
                     if (sparks && bells[board] && boards[board].activeInHierarchy)
                         for (int q = 0; q < 26; q++) sparks.Emit(new ParticleSystem.EmitParams { position = bells[board].position + Vector3.up * .1f, velocity = Vector3.up * 2.2f + UnityEngine.Random.insideUnitSphere * 1.4f, startSize = .16f, startLifetime = 1.1f, startColor = new Color(1f, .82f, .3f) }, 1);

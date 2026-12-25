@@ -98,7 +98,7 @@ namespace StarlightCabaret
         GameObject rope;readonly List<Object> owned=new List<Object>();float raised;Material brass,velvet;
         RectTransform badge;TextMeshProUGUI badgeText;CanvasGroup badgeFade;float badgeAlpha;int shownHush=100;
         int lastWarp=-1;bool wasNear;float nextPushWord;int passSeen=-1;float passLostAt=-10;
-        /// The last word said on the prompt line and when (the release probe reads them).
+        /// The last word said on a card and when (the release probe reads them).
         internal static string LastNotice="";internal static float NoticeAt=-10;
         static readonly Color BrassGlow=new Color(.16f,.10f,.035f),VelvetGlow=new Color(.20f,.012f,.03f);
         void Update()
@@ -117,15 +117,15 @@ namespace StarlightCabaret
             if(!live){if(badge)badge.gameObject.SetActive(false);shownHush=100;passSeen=-1;return;}
             // (2.34.29) My pass to the stage given or taken back: said once (not on the first state after a join).
             int pass=!HostHall.PassesSupported?-1:HostHall.PassMe?1:0;
-            if(pass!=passSeen){if(passSeen==1&&pass==0)passLostAt=Time.unscaledTime;if(passSeen>=0&&pass>=0)Notice(pass==1?L.T("Ведущий пустил вас на сцену"):L.T("Ведущий забрал ваш пропуск на сцену"),4);passSeen=pass;}
+            if(pass!=passSeen){if(passSeen==1&&pass==0)passLostAt=Time.unscaledTime;if(passSeen>=0&&pass>=0)Notice(pass==1?L.T("Ведущий пустил вас на сцену"):L.T("Ведущий забрал ваш пропуск на сцену"),pass==1?NoticeSound.News:NoticeSound.Trouble,"stage");passSeen=pass;}
             if(!badge)BuildBadge();
             // The badge: only for somebody the world has turned down, so nobody thinks their microphone broke. A change is
-            // also said once on the game's prompt line.
+            // also said once on a card.
             int mine=HostHall.MyHush;
             if(mine!=shownHush)
             {
-                if(mine<100)Notice(mine<=0?L.T("Ведущий выключил голоса в зале"):L.F("Ведущий сделал зал тише: голоса {0}%",mine),4);
-                else if(shownHush<100)Notice(L.T("Голоса в зале снова как обычно"),3);
+                if(mine<100)Notice(mine<=0?L.T("Ведущий выключил голоса в зале"):L.F("Ведущий сделал зал тише: голоса {0}%",mine),NoticeSound.News,"hush");
+                else if(shownHush<100)Notice(L.T("Голоса в зале снова как обычно"),NoticeSound.News,"hush");
                 shownHush=mine;
                 badgeText.text=Karaoke.Phase=="singing"&&HostHall.Hush>=mine&&((int?)NativeCabaretClient.World?["host_hall"]?["host_hush"]??100)>mine?L.F("Караоке: зал тише, голоса {0}%",mine):mine<=0?L.T("Зал без голосов — так решил ведущий"):L.F("Ведущий приглушил зал: голоса {0}%",mine);
                 badge.sizeDelta=new Vector2(badgeText.GetPreferredValues(badgeText.text).x+58,36);
@@ -136,15 +136,14 @@ namespace StarlightCabaret
             // (Whatever my role was a frame ago: the role and the set-down can come in one state.)
             var me=StageRoles.Mine;var at=StageRoles.V(me?["position"])-CabaretPlugin.Origin;var flat=new Vector2(at.x,at.z);var probe=flat;var still=Vector2.zero;
             int warp=(int?)me?["warp"]??-1;
-            if(warp!=lastWarp){if(lastWarp>=0&&HostHall.KeptOut&&wasNear){Notice(Time.unscaledTime-passLostAt<2?L.T("Ведущий забрал ваш пропуск — вас проводили в зал"):L.T("Сцена закрыта ведущим — вас проводили в зал"),4);nextPushWord=Time.unscaledTime+4;}lastWarp=warp;}
+            if(warp!=lastWarp){if(lastWarp>=0&&HostHall.KeptOut&&wasNear){Notice(Time.unscaledTime-passLostAt<2?L.T("Ведущий забрал ваш пропуск — вас проводили в зал"):L.T("Сцена закрыта ведущим — вас проводили в зал"),NoticeSound.Trouble,"stage");nextPushWord=Time.unscaledTime+4;}lastWarp=warp;}
             wasNear=me!=null&&Mathf.Abs(at.x)<7.5f&&Mathf.Abs(at.z)<7.5f&&(HostHall.OnStage(flat)||HostHall.Fence(ref probe,ref still));
-            if(HostHall.KeptOut&&Time.unscaledTime-HostHall.PushedAt<.3f&&Time.unscaledTime>nextPushWord){Notice(L.T("Сцена закрыта ведущим"),2);nextPushWord=Time.unscaledTime+1.6f;}
+            if(HostHall.KeptOut&&Time.unscaledTime-HostHall.PushedAt<.3f&&Time.unscaledTime>nextPushWord){Notice(L.T("Сцена закрыта ведущим"),NoticeSound.Trouble,"stage",3);nextPushWord=Time.unscaledTime+1.6f;}
         }
-        /// The game's own prompt line (the yellow line above the item slots), as the train and the coins use it.
-        static void Notice(string text,float seconds)
+        static void Notice(string text,NoticeSound sound,string key,float seconds=5.5f)
         {
             LastNotice=text;NoticeAt=Time.unscaledTime;
-            try{SemiFunc.UIFocusText(text,Color.white,new Color(1f,.85f,.3f),seconds);}catch(System.Exception){}
+            NoticeCards.Show(key=="hush"?NoticeIcon.Hush:sound==NoticeSound.Trouble?NoticeIcon.Barred:NoticeIcon.Host,text,null,sound,key,seconds);
         }
         /// Top right, clear of the purse, the item slots and the prompt line: a dark plate, a speaker, one line.
         void BuildBadge()

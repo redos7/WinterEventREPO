@@ -235,7 +235,7 @@ namespace StarlightCabaret
             // Told: a rider, or one about the train outside the hall (in the hall a show may be on: the bell is heard there, no text).
             bool near=pc&&!inWing&&(OccupiedBy(CabaretNetwork.Actor)||(StagePA.Inside(pc.transform.position-CabaretPlugin.Origin)<.5f&&Vector3.Distance(pc.transform.position,body.position)<NoticeRange));
             int seconds=Mathf.Clamp(Mathf.RoundToInt(left),1,(int)NoticeSeconds);
-            if(near)SemiFunc.UIFocusText(L.T("Поезд отправляется через ")+seconds+L.T(" с"),Color.white,new Color(1f,.85f,.45f),4f);
+            if(near)NoticeCards.Show(NoticeIcon.Train,L.T("Поезд отправляется через ")+seconds+L.T(" с"),sound:NoticeSound.None,key:"train");
             Debug.Log("[Starlight Cabaret] train: sets off by itself in "+seconds+" s; bell rung"+(near?", notice shown":", too far for the notice"));
         }
         void Guide(Rigidbody vehicle,float s,bool snap)

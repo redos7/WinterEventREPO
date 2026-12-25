@@ -427,6 +427,7 @@ namespace StarlightCabaret
             return who+(title!=null?" · "+title:"")+" · "+seconds/60+":"+(seconds%60).ToString("00")+" · "+(mistakes==0?L.T("без ошибок"):L.T("ошибок ")+mistakes)+" · <color=#FFD15A>+"+(int?)fin["points"]+"</color>"
                 +((bool?)fin["record"]==true?L.T("\n<color=#FFD15A>Рекорд комнаты")+((bool?)fin["alltime"]==true?L.T(" за всё время"):L.T(" вечера"))+"!</color>":"");
         }
+        static string Plain(string line)=>System.Text.RegularExpressions.Regex.Replace(line,"</?color[^>]*>","").Replace("\n"," · ");
         /// The room's payoff, for whoever is near enough to see it (the team inside, the stage's camera, passers-by).
         void Payoff(View view,JObject fin,bool inside,Vector3 body)
         {
@@ -839,9 +840,9 @@ namespace StarlightCabaret
                     var last=found[found.Count-1];bool mine=(int)last["actor"]==CabaretNetwork.Actor;
                     NightSky.Surge(.6f);
                     if(mine)Banner(L.T("НАЙДЕНО! +")+((int?)built?["hunt"]?["points"]??10),new Color(.4f,1f,.5f),3);
-                    else SemiFunc.UIFocusText(((string)last["name"]??L.T("Игрок"))+L.T(" — находка ")+found.Count+L.T(" из ")+count,Color.white,new Color(1f,.85f,.3f),4f);
+                    else NoticeCards.Show(NoticeIcon.Star,((string)last["name"]??L.T("Игрок"))+L.T(" — находка ")+found.Count+L.T(" из ")+count,key:"hunt");
                 }
-                else if(!running&&huntRunning&&round==huntRound&&(found?.Count??0)<count)SemiFunc.UIFocusText(L.T("Поиск окончен: найдено ")+(found?.Count??0)+L.T(" из ")+count,Color.white,new Color(1f,.85f,.3f),5f);
+                else if(!running&&huntRunning&&round==huntRound&&(found?.Count??0)<count)NoticeCards.Show(NoticeIcon.Star,L.T("Поиск окончен: найдено ")+(found?.Count??0)+L.T(" из ")+count,key:"hunt");
                 huntRound=round;huntFound=found?.Count??0;huntRunning=running;
             }
             if(!running||!playing)return;
@@ -1007,9 +1008,10 @@ namespace StarlightCabaret
                 {
                     bool match=CurlingMatch(last,room,list,Math.Max(0,results-offset));
                     Banner(outcome=="solved"?L.T("РЕШЕНО"):outcome=="timeout"?(match?L.T("МАТЧ ЗАВЕРШЁН"):L.T("ВРЕМЯ ВЫШЛО")):L.T("КОМНАТА ЗАКРЫТА"),outcome=="solved"?new Color(.4f,1f,.5f):new Color(1f,.5f,.35f),4);
-                    if(beat&&outcome=="solved")SemiFunc.UIFocusText(ResultLine(quest,(int)last["team"],title,fin),Color.white,new Color(1f,.85f,.3f),4f);
+                    if(beat&&outcome=="solved")NoticeCards.Show(NoticeIcon.Star,title,Plain(ResultLine(quest,(int)last["team"],null,fin)),NoticeSound.None);
                 }
-                else if(outcome=="solved")SemiFunc.UIFocusText(beat?ResultLine(quest,(int)last["team"],title,fin).Replace("\n"," · ")+L.T(" — решено ")+now+L.T(" из ")+goal:TeamName(quest,(int)last["team"])+L.T(" прошла «")+title+L.T("» — на часах ")+now+L.T(" из ")+goal,Color.white,new Color(1f,.85f,.3f),5f);
+                else if(outcome=="solved"&&beat)NoticeCards.Show(NoticeIcon.Star,title,Plain(ResultLine(quest,(int)last["team"],null,fin))+L.T(" — решено ")+now+L.T(" из ")+goal);
+                else if(outcome=="solved")NoticeCards.Show(NoticeIcon.Star,TeamName(quest,(int)last["team"])+L.T(" прошла «")+title+L.T("» — на часах ")+now+L.T(" из ")+goal);
             }
             minutes=now;results=offset+count;struck=strike;
             if(Time.unscaledTime<bannerUntil)SemiFunc.UIBigMessage(banner,"{!}",28f,bannerColor,Color.white);

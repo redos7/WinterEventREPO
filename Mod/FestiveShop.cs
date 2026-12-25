@@ -45,7 +45,8 @@ namespace StarlightCabaret
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         AudioClip pop,ignite,spark,paper;FestiveEffects effects;FestiveItemArt art;PartyPoppers poppers;internal static PartyPoppers Poppers=>shop?shop.poppers:null;VenueModel hall;bool active;float nextKey;
         static Texture2D[] icons;
-        GameObject hudRoot;TextMeshProUGUI hud;
+        GameObject hudRoot;TextMeshProUGUI hud;static FestiveShop shown;
+        internal static float BagBottom=>shown&&shown.hud&&shown.hudRoot.activeInHierarchy?150+shown.hud.preferredHeight:0;
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         internal static Texture2D Picture(int kind)=>icons!=null&&kind>=0&&kind<icons.Length?icons[kind]:null;
         internal void Bind(VenueModel venue){hall=venue;}
@@ -239,7 +240,7 @@ namespace StarlightCabaret
                 var go=new GameObject("Bag",typeof(RectTransform),typeof(TextMeshProUGUI));go.transform.SetParent(hudRoot.transform,false);hud=go.GetComponent<TextMeshProUGUI>();hud.font=font;hud.fontSize=17;hud.alignment=TextAlignmentOptions.TopRight;hud.raycastTarget=false;hud.color=new Color(1,.88f,.58f);hud.textWrappingMode=TextWrappingModes.NoWrap;
                 var r=hud.rectTransform;r.anchorMin=r.anchorMax=new Vector2(1,1);r.pivot=new Vector2(1,1);r.anchoredPosition=new Vector2(-24,-150);r.sizeDelta=new Vector2(415,125);
             }
-            if(hud){hud.text=text.ToUpperInvariant();hudRoot.SetActive(text.Length>0);}
+            if(hud){shown=this;hud.text=text.ToUpperInvariant();hudRoot.SetActive(text.Length>0);}
         }
         System.Collections.IEnumerator BuildIcons()
         {
