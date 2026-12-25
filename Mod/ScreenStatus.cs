@@ -100,17 +100,21 @@ namespace StarlightCabaret
             var play=ScreenConsole.Play;int now=(int?)play?["item"]??-1;
             if(now!=item){item=now;told.Clear();toldError=toldSinger=false;}
             if(!Supported||!ScreenConsole.CanControl)return;
-            bool spare=(bool?)Screen["spare_used"]==true;if(spare&&!toldSpare)Say(L.T("Запасной путь к YouTube на сегодня исчерпан — видео идут обычным"),4);toldSpare=spare;
+            bool spare=(bool?)Screen["spare_used"]==true;if(spare&&!toldSpare)Say(L.T("Запасной путь к YouTube на сегодня исчерпан — видео идут обычным"),null,4);toldSpare=spare;
             if(play==null)return;
             string error=Error(now);
-            if(error!=null&&!toldError){toldError=true;string advice=Advice(error);Say(L.T("Видео не загрузить: ")+ScreenConsole.Why(error)+(advice.Length>0?" — "+advice:""),6);return;}
-            if(Gate&&Singer!=0&&GateLeft==0&&!toldSinger){toldSinger=true;Say(L.T("Песня ждёт певца: ")+Name(Singer)+L.T(" · «Запустить сейчас» — в «Сцене»"),6);return;}
+            if(error!=null&&!toldError){toldError=true;string advice=Advice(error);Say(L.T("Видео не загрузить: "),ScreenConsole.Why(error)+(advice.Length>0?" — "+advice:""),6);return;}
+            if(Gate&&Singer!=0&&GateLeft==0&&!toldSinger){toldSinger=true;Say(L.T("Песня ждёт певца: "),Name(Singer)+L.T(" · «Запустить сейчас» — в «Сцене»"),6,NoticeIcon.Wait);return;}
             var stuck=Late.Where(b=>b.Secs>=10&&told.Add(b.Actor)).ToArray();
-            if(stuck.Length==1)Say(Name(stuck[0].Actor)+L.T(": видео не грузится — ")+Reason(stuck[0]),5);
-            else if(stuck.Length>1)Say(L.T("Видео не грузится: ")+Names(stuck.Select(b=>b.Actor)),5);
+            if(stuck.Length==1)Say(Name(stuck[0].Actor),L.T(": видео не грузится — ").TrimStart(':',' ')+Reason(stuck[0]),5);
+            else if(stuck.Length>1)Say(L.T("Видео не грузится: "),Names(stuck.Select(b=>b.Actor)),5);
         }
         internal static string Error(int which){var q=(Screen?["queue"] as JArray)?.FirstOrDefault(i=>(int?)i["item"]==which);return (string)q?["state"]=="error"?(string)q["error"]??"failed":null;}
-        static void Say(string text,float seconds){sent=text;Debug.Log("[Starlight Cabaret] Screen notice: "+text);try{SemiFunc.UIFocusText(text,Color.white,new Color(1f,.85f,.3f),seconds);}catch(Exception){}}
+        static void Say(string title,string detail,float seconds,NoticeIcon icon=NoticeIcon.Trouble)
+        {
+            title=title.TrimEnd(':',' ');sent=detail==null?title:title+": "+detail;Debug.Log("[Starlight Cabaret] Screen notice: "+sent);
+            NoticeCards.Show(icon,title,detail,icon==NoticeIcon.Wait?NoticeSound.News:NoticeSound.Trouble,seconds:seconds);
+        }
         /// The last notice (the probe reads it).
         internal static string LastSaid=>sent??"";
 

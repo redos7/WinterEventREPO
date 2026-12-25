@@ -46,7 +46,7 @@ numbers here are what the records cover, not more:
   (`Mod/Grounds/StallCat.glb.unityai.json`, model `model3d-meshy-7-5-text-to-3d`). The venue, the estate, the quest
   wings and the costumes are put together by the repository's own Blender/Python scripts (`Authoring/`) around those
   generated props.
-- Sounds: The mod embeds 240 WAV files from `Audio/` and a joining sound from `Mod/JoinArt/`. 7 have a Unity AI record next to them (`Audio/*.unityai.json`), and
+- Sounds: The mod embeds 243 WAV files from `Audio/` and a joining sound from `Mod/JoinArt/`. 7 have a Unity AI record next to them (`Audio/*.unityai.json`), and
   65 more Unity AI source takes live under `Authoring/*/`. Unity AI made them with ElevenLabs sound and music models
   (`elevenlabs-sound-effects-v3`, `elevenlabs-music-v2-5`). Other sounds, including footsteps and some effects, have
   no per-file record.
