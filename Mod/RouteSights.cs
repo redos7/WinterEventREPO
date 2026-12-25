@@ -496,7 +496,7 @@ namespace StarlightCabaret
             if (whistle != seenWhistle) { if (seenWhistle >= 0 && Age(whistle) < 1.5f && hand && cordClip && firstProp >= 0) { int c = Mathf.Clamp(Aboard(), 0, 4); if (handles[c]) { hand.transform.position = handles[c].position; hand.PlayOneShot(cordClip, .8f); } }
                 if (seenWhistle >= 0 && Age(whistle) < 1.5f) { var sounds = root.GetComponentInChildren<TrainSounds>(); if (sounds) sounds.Blow(); } seenWhistle = whistle; }
             int show = Read("show");
-            if (show != seenShow) { if (seenShow >= 0 && Age(show) < 2 && Aboard() >= 0) NoticeCards.Show(NoticeIcon.Star, L.T("Ледянка отвечает фейерверком!"), sound: NoticeSound.None); seenShow = show; }
+            if (show != seenShow) { if (seenShow >= 0 && Age(show) < 2 && Aboard() >= 0) NoticeCards.Show(NoticeIcon.Firework, L.T("Ледянка отвечает фейерверком!"), sound: NoticeSound.None); seenShow = show; }
             int mail = Read("mail");
             if (mail != seenMail)
             {

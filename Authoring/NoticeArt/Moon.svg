@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="216" height="208" viewBox="0 0 216 208">
 <mask id="dark"><rect width="216" height="208" fill="#fff"/><circle cx="140" cy="62" r="60" fill="#000"/></mask>
 <g mask="url(#dark)"><circle cx="102" cy="82" r="76" fill="#c6c6c6"/><circle cx="94" cy="74" r="72" fill="#fff"/><g fill="#c6c6c6"><circle cx="50" cy="78" r="9"/><circle cx="66" cy="112" r="6"/><circle cx="62" cy="46" r="5"/></g></g>
-<path fill="#fff" d="M150 20L157 45 182 52 157 59 150 84 143 59 118 52 143 45ZM192 82L196 97 211 101 196 105 192 120 188 105 173 101 188 97Z"/>
-<path fill="#08090b" d="M0 196Q46 150 104 168T216 196V202H0Z"/><path fill="#fff" d="M0 202Q46 160 104 178T216 202Z"/>
+<path fill="#fff" d="M150 20L157 45 182 52 157 59 150 84 143 59 118 52 143 45ZM192 82L196 97 211 101 196 105 192 120 188 105 173 101 188 97Z"/><path fill="#08090b" d="M0 196Q46 150 104 168T216 196V202H0Z"/><path fill="#fff" d="M0 202Q46 160 104 178T216 202Z"/>
 </svg>

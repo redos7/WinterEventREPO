@@ -2,6 +2,20 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.84
+
+- У каждого вида коротких сообщений теперь своя картинка и своё движение. Пока кто-то подключается, робот качает дрезину, а того, кто вышел, увозит последний вагон. Монета катится по рельсам, мешок с почтой качается на почтовом кране, фотоаппарат сверкает вспышкой, лупа ищет в снегу, кубок падает на своё место, ракеты взлетают и рассыпаются. Занавес открывается перед тем, кого пустили на сцену, корона появляется вместе с титулом и улетает вместе с ним, а микрофон покачивается, пока песня ждёт певца.
+- За словами стоит лес, деревня, ярмарка, горы или телеграфные столбы, поэтому родственные сообщения похожи друг на друга.
+- Картинки белые, и от рельсов на них поднимается немного мягкого цвета. Красный по-прежнему значит, что что-то не получилось или сцена закрыта.
+- Это изменение только в моде: обновлять ради него сервер не нужно.
+
+### English
+
+- Every kind of short message now has a picture and a movement of its own. A semibot pumps a handcar while someone is connecting, and the last carriage takes away whoever leaves. A coin rolls in along the rail, a mail sack swings from its crane, a camera flashes, a magnifying glass searches the snow, a trophy drops into place, and rockets go up and burst. The curtains open on whoever is let on stage, a crown comes with a title and floats off with it, and a microphone sways while a song waits for its singer.
+- Behind the words stands a forest, a village, a fair, mountains or a line of telegraph poles, so related messages look alike.
+- The pictures are white, with a little soft colour rising from the rail. Red still means that something went wrong or that the stage is closed.
+- This is in the mod only: the server needs no update for it.
+
 ## 2.34.83
 
 - Небольшие улучшения усадьбы.

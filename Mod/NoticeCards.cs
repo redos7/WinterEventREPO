@@ -8,10 +8,10 @@ using UnityEngine.UI;
 
 namespace StarlightCabaret
 {
-    internal enum NoticeIcon { Wait, Arrive, Leave, Gift, Coin, Train, Mail, Star, Host, Hush, Barred, Photo, Trouble }
+    internal enum NoticeIcon { Wait, Arrive, Leave, Gift, Coin, Mail, Photo, Find, Solved, Firework, Stage, Title, Untitled, Song, Train, Hush, Barred, Trouble }
     internal enum NoticeSound { None, Arrive, Leave, News, Trouble }
 
-    /// Short messages at the right edge, as pieces of the loading screen: a strip of night forest with a rail along it.
+    /// Short messages at the right edge, as pieces of the loading screen: a strip of night country with a rail along it.
     internal sealed class NoticeCards : MonoBehaviour
     {
         sealed class Scene
@@ -30,7 +30,8 @@ namespace StarlightCabaret
             internal NoticeSound Rang;
             internal float Born, Changed, Touched = float.MinValue, Until, Height, Wide, ShownWide;
             internal RectTransform Root, Strip, Past;
-            internal Image Ground;
+            internal Image Ground, Lights;
+            internal RawImage Near;
             internal CanvasGroup Group;
             internal Scene Now, Before;
             internal TextMeshProUGUI Title => Now.Title;
@@ -51,12 +52,11 @@ namespace StarlightCabaret
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         readonly Dictionary<string, Texture2D> art = new Dictionary<string, Texture2D>();
         readonly Dictionary<NoticeSound, AudioClip> clips = new Dictionary<NoticeSound, AudioClip>();
-        readonly Sprite[] grounds = new Sprite[3];
+        readonly Dictionary<string, Sprite> strips = new Dictionary<string, Sprite>();
         TMP_FontAsset font;
         Material ink;
         AudioSource voice;
         float nextSound, top;
-        int made;
 
         internal static void Show(NoticeIcon icon, string title, string detail = null, NoticeSound sound = NoticeSound.News,
             string key = null, float seconds = 5.5f, bool passing = false)
@@ -148,28 +148,45 @@ namespace StarlightCabaret
             card.Strip = Node("Strip", root);
             card.Strip.localScale = Vector3.one * Unit;
 
-            int look = made++ % grounds.Length;
-            if (!grounds[look])
-            {
-                var texture = Art("Ground" + (look + 1));
-                float scale = texture.width / StripWide;
-                // Cut between the tree line and the rail, so a second line of text only makes the ground taller.
-                owned.Add(grounds[look] = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), Vector2.zero, 100 * scale, 0,
-                    SpriteMeshType.FullRect, new Vector4(0, 10 * scale, 0, 24 * scale)));
-            }
-            card.Ground = Node("Ground", card.Strip).gameObject.AddComponent<Image>();
-            card.Ground.sprite = grounds[look];
-            card.Ground.type = Image.Type.Sliced;
-            card.Ground.raycastTarget = false;
-            var trees = Node("Trees", card.Strip).gameObject.AddComponent<RawImage>();
-            trees.texture = Art("Copse" + (look + 1));
-            trees.rectTransform.sizeDelta = new Vector2(StripHigh * trees.texture.width / trees.texture.height, StripHigh);
-            trees.raycastTarget = false;
+            card.Ground = Layer("Ground", card.Strip);
+            card.Lights = Layer("Lights", card.Strip);
+            card.Near = Node("Near", card.Strip).gameObject.AddComponent<RawImage>();
+            card.Near.raycastTarget = false;
             return card;
+        }
+
+        static Image Layer(string name, Transform parent)
+        {
+            var layer = Node(name, parent).gameObject.AddComponent<Image>();
+            layer.type = Image.Type.Sliced;
+            layer.raycastTarget = false;
+            return layer;
+        }
+
+        // Cut between the horizon and the rail, so a second line of text only makes the ground taller.
+        Sprite Strip(string name)
+        {
+            if (strips.TryGetValue(name, out var strip)) return strip;
+            var texture = Art(name);
+            float scale = texture.width / StripWide;
+            owned.Add(strips[name] = strip = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), Vector2.zero, 100 * scale, 0,
+                SpriteMeshType.FullRect, new Vector4(0, 10 * scale, 0, 24 * scale)));
+            return strip;
+        }
+
+        void Lay(Card card, string land)
+        {
+            card.Ground.sprite = Strip("Ground" + land);
+            card.Lights.sprite = Strip("Lights" + land);
+            var near = Art("Near" + land);
+            card.Near.texture = near;
+            card.Near.rectTransform.sizeDelta = new Vector2(StripHigh * near.width / near.height, StripHigh);
         }
 
         void Stage(Card card, NoticeIcon icon, float now)
         {
+            Lay(card, NoticePicture.Land(icon));
+            if (card.Now == null) card.Lights.color = NoticePicture.Tint(icon);
             if (card.Past) Destroy(card.Past.gameObject);
             card.Past = null;
             var before = card.Now;
@@ -232,7 +249,7 @@ namespace StarlightCabaret
             card.Wide = Mathf.Max(card.Before == null ? card.Wide : 0, at + Mathf.Max(head + count, body) + Edge);
             card.Height = (Pitch + grown) * Unit;
             card.Root.sizeDelta = new Vector2(StripWide * Unit, card.Height);
-            card.Ground.rectTransform.sizeDelta = new Vector2(StripWide, StripHigh + grown);
+            card.Ground.rectTransform.sizeDelta = card.Lights.rectTransform.sizeDelta = new Vector2(StripWide, StripHigh + grown);
         }
 
         static string Line(string text) => (text ?? "").Replace('\n', ' ').Trim();
@@ -327,6 +344,7 @@ namespace StarlightCabaret
                 card.ShownWide = Mathf.Lerp(card.ShownWide, card.Wide, glide);
                 float wide = card.ShownWide, off = 1 - Settle(age / Enter) + (left < Slide ? Mathf.Pow(1 - left / Slide, 2.4f) : 0);
                 card.Root.anchoredPosition = new Vector2(-wide * Unit + off * (wide * Unit + 8), -y);
+                card.Lights.color = Color.Lerp(card.Lights.color, NoticePicture.Tint(card.Icon), glide * .4f);
                 Pose(card, now);
                 if (!hidden) y += card.Height * Settle(age / .4f) * NoticePicture.Ease(left / Close);
             }

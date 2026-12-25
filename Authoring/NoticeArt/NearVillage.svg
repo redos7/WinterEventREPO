@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+<defs><g id="spruce">
+      <path fill="#262626" d="M-3 0v-22l-30 6 19-28-12 4 17-26-9 3L0-108l18 45-9-3 17 26-12-4 19 28-30-6V0Z"/>
+      <path fill="#484848" d="M0-108l11 28-11-9-9 5Zm-7 42-12 18 10-6 8-1 5-6-12 3 4-11Zm17 12 9 6-10-15-3-1Zm-23 12-15 21 17-10 8 1 6-7-16 3 4-10Z"/>
+      <path fill="#363636" d="M12-42l16 21-12-6-7-9Z"/>
+    </g></defs><path fill="#5a5a5a" d="M128 78h13v46h-13z"/><path fill="#343434" d="M58 174v-50h100v50z"/><path fill="#4c4c4c" d="M44 124L108 78 172 124z"/><path fill="#141414" d="M81 131h19v25h-19zM116 131h19v25h-19z"/><use href="#spruce" transform="translate(36.0 174.4) scale(0.739 0.704)"/><use href="#spruce" transform="translate(148.0 174.4) scale(0.778 0.778)"/>
+</svg>
