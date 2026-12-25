@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.34.81
+
+- Short messages have a new look: small strips of night forest along a rail at the top right, in the style of the loading screen. The little engine brings in the name of whoever joins and takes away the name of whoever leaves. Gifts, coins, mail, photos and finds ride in on wagons, and a signal or a barrier with a red lamp means that something went wrong.
+- At most three show at a time, below the list of what is in your bag. A message that repeats is counted (×2) and not shown twice.
+- They come with a quiet glass chime. It keeps silent while somebody sings and wherever the event has a sound of its own.
+- This is in the mod only: the server needs no update for it.
+- У коротких сообщений новый вид: справа вверху появляются полоски ночного леса с рельсами, как на экране загрузки. Паровозик привозит имя того, кто вошёл, и увозит имя того, кто вышел. Подарки, монеты, почта, снимки и находки приезжают на вагонах, а семафор или шлагбаум с красным фонарём значит, что что-то не получилось.
+- На экране не больше трёх сообщений сразу, под списком того, что лежит в сумке. Повторное сообщение не показывается второй раз, а считается (×2).
+- Сообщения сопровождает тихий стеклянный звон. Он молчит, пока кто-то поёт, и там, где у события есть свой звук.
+- Это изменение только в моде: обновлять ради него сервер не нужно.
+
 ## 2.34.80
 
 - The host can give a player a title: Host's desk → People, pick somebody, type up to 24 characters, choose one of six colours, "Give title". The last ones given can be picked again; "Remove" takes it away. The host may have one too.
