@@ -25,8 +25,10 @@ namespace StarlightCabaret
         internal static bool Locked=>Cursor.lockState==CursorLockMode.Locked&&!Cursor.visible;
         /// In the world, not in a menu, and nobody types.
         internal static bool Live=>Locked&&!Typing;
-        internal static bool Down(KeyCode key)=>!Typing&&(Input.GetKeyDown(key)||Pad.World(key));
-        internal static bool Held(KeyCode key)=>!Typing&&(Input.GetKey(key)||key==CabaretPlugin.UseKey&&Pad.UseHeld);
+        /// While the device is held up (Tab, EveningDevice) its keys are its own and do nothing else.
+        static bool Device(KeyCode key)=>key!=KeyCode.Escape&&EveningDevice.Open;
+        internal static bool Down(KeyCode key)=>!Typing&&!Device(key)&&(Input.GetKeyDown(key)||Pad.World(key));
+        internal static bool Held(KeyCode key)=>!Typing&&!Device(key)&&(Input.GetKey(key)||key==CabaretPlugin.UseKey&&Pad.UseHeld);
     }
 
     /// (2.34.30) A question answered by pressing the same thing again. The second press counts only after Gap: the stock

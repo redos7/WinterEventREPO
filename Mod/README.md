@@ -2,6 +2,26 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.87
+
+- Зажмите Tab на ивенте: робот возьмёт в руку игровой прибор с картой, а на его экране будет вечер. Движение и звуки игровые, идти, смотреть и говорить можно как обычно. Работает и ваша собственная клавиша карты, и геймпад (B, крестовина, курки и бамперы). На обычных уровнях прибор, как всегда, показывает карту
+- Гости: кто здесь, где, в какой команде, с каким титулом и очками, кто говорит. Колесом выберите гостя. E ведёт к нему дорожкой из огоньков, её видите только вы, R зовёт его к вам, F отдаёт ему вашу единственную звезду вечера. Если никто не выбран, R зовёт всех. Если кто-то зовёт слишком часто, M отключит его зов
+- Сцена: что идёт сейчас и сколько осталось, что будет дальше, какой вы в очереди караоке
+- Опрос: ведущий спрашивает всех, вы отвечаете клавишами 1–4 и до конца можете передумать. Ответы остальных видны после вашего; кто что выбрал, не показывается никому
+- Ведущий спрашивает из пульта: «Очки» → «Опрос и звёзды», там есть готовые вопросы и повтор прошлого. Там же он объявляет любимца вечера, гостя с самым большим числом звёзд
+- Пока идут прятки или салки, места, поиск и зов отключены для всех. Заключённого не найти и не позвать, но отвечать на опросы и отдать звезду он может
+- Опросу, звёздам и зову нужен обновлённый сервер. На старом прибор показывает гостей и сцену
+
+### English
+
+- Hold Tab in the event: your robot takes the game's own map device into its hand, and the evening is on its screen. The motion and sounds are the game's; you keep walking, looking and talking. It follows your own map key and works on a gamepad (B; D-pad, triggers and bumpers). In ordinary levels the device shows the map as always
+- Guests: who is here, where, with which team, title and points, and who is speaking. Pick somebody with the wheel. E leads you there by a trail of lights that only you see, R calls them over, F gives them your one star of the evening. With nobody picked, R calls everybody. If somebody calls too often, M mutes their calls
+- Stage: what is on now and how much is left, what comes next, your place in the karaoke queue
+- Poll: the host asks everybody, you answer with 1–4 and may change your mind until the end. You see how others answered once you have answered; nobody is shown who chose what
+- The host asks on the desk: Scores → Poll and stars, with ready questions and the last one again. There the host also announces the favourite of the night, the guest with the most stars
+- While hide-and-seek or tag is on, places, search and calls are off for everybody. Nobody finds or calls a prisoner, but a prisoner may still answer a poll and give a star
+- The poll, stars and calls need the updated server. On an older one the device shows guests and the stage
+
 ## 2.34.86
 
 - Ведущий может отправить игрока в тюрьму — это новое место, старая угольная шахта под усадьбой. На пульте ведущего, «Люди», выберите гостя и нажмите «В тюрьму…»: 1, 3, 5 или 10 минут. В той же строке видно, сколько осталось, там же можно выпустить раньше срока или заглянуть через решётку.

@@ -41,16 +41,19 @@ namespace StarlightCabaret
         /// What a title may be made of, as the world has it (player_titles.rs title_char).
         static bool Allowed(char c)=>c>=' '&&c<='~'&&c!='<'&&c!='>'&&c!='\\'||c>='\u00c0'&&c<='\u017f'&&c!='×'&&c!='÷'||c>='\u0400'&&c<='\u045f'||c=='\u0490'||c=='\u0491'||"«»„“”‘’–—…№·•°×★☆♥♪".IndexOf(c)>=0;
         /// What was typed or pasted, as far as it may stand (a space at the end stays while one types).
-        internal static string Typed(string raw)
+        internal static string Typed(string raw)=>Line(raw,Most);
+        internal static string Line(string raw,int most)
         {
             var b=new StringBuilder();
             foreach(char any in (raw??"").Normalize(NormalizationForm.FormC))
             {
                 char c=char.IsWhiteSpace(any)?' ':any;if(!Allowed(c)||c==' '&&(b.Length==0||b[b.Length-1]==' '))continue;
-                b.Append(c);if(b.Length>=Most)break;
+                b.Append(c);if(b.Length>=most)break;
             }
             return b.ToString();
         }
+        /// Any line of the host's for everybody (a question, an answer), as the world cleans it: no markup, whatever it says.
+        internal static string Plain(string raw){var b=new StringBuilder();foreach(char c in raw??"")if(Allowed(c))b.Append(c);return b.ToString();}
         internal static string Clean(string raw)=>Typed(raw).TrimEnd();
         /// Cut to `most` letters; nothing at all when hardly a word would be left.
         internal static string Cut(Title t,int most)=>t==null||most<5&&t.Text.Length>most?"":t.Text.Length<=most?t.Text:t.Text.Substring(0,most-1).TrimEnd()+"…";

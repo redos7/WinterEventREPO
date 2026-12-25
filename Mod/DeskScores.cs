@@ -59,6 +59,8 @@ namespace StarlightCabaret
             kit.Text("Fun caption",root,x+8,Main+179,118,11,10.5f,DeskKit.Dim).text=L.T("ЗАБАВЫ ВЕЧЕРА");
             partyOpen=kit.Button(root,L.T("Прятки и салки"),()=>Show(Section.Party),.46f);
             kit.Place(partyOpen,x+w-8-CabaretPauseMenu.Fit(partyOpen,kit.Type)*.46f,Main+179);
+            askOpen=kit.Button(root,L.T("Опрос и звёзды"),()=>Show(Section.Ask),.46f);
+            kit.Place(askOpen,x+w-8-CabaretPauseMenu.Fit(partyOpen,kit.Type)*.46f-14-CabaretPauseMenu.Fit(askOpen,kit.Type)*.46f,Main+179);
             fightLine=kit.Text("Fight line",root,x+8,Main+194,w-16,12,11,DeskKit.Ink);
             float fx=x+100;string[] levels={L.T("нет"),L.T("редко"),L.T("обычно"),L.T("часто")};
             for(int i=0;i<4;i++){int level=i;var b=kit.Button(root,levels[i],()=>SnowFight.Set(level),.44f);fx+=kit.Place(b,fx,Main+200)+10;fightButtons.Add(b);}
@@ -143,6 +145,7 @@ namespace StarlightCabaret
         }
         void RefreshFun(float x,float w)
         {
+            DeskKit.Enable(askOpen,EveningAsk.Supported);DeskKit.Colour(askOpen,EveningAsk.Poll!=null&&!EveningAsk.Over?DeskKit.Go:DeskKit.Gold);
             DeskKit.Enable(partyOpen,PartySupported);
             DeskKit.Colour(partyOpen,PartyBusy?DeskKit.Go:DeskKit.Gold);
             int? fight=(int?)NativeCabaretClient.World?["snow"]?["fight"];DeskKit.Say(fightLine,fight!=null?L.T("Снежки сбивают:"):L.T("Снежки: нет на сервере"));DeskKit.Tint(fightLine,fight!=null?DeskKit.Ink:DeskKit.Dim);

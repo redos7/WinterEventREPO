@@ -24,6 +24,8 @@ namespace StarlightCabaret
                 for (int i=0;i<ids.Count;i++) if ((int)ids[i]==actor) return true;
             return false;
         }
+        /// Hide-and-seek or tag is being played: places, looking for somebody and calls are off for everybody.
+        internal static bool Running => Live(State);
         internal static bool Playing => Live(State) && Has(State,"players",Me);
         internal static bool AtPond => Playing && (string)State["mode"]!="hide";
         internal static bool Concealed(int actor) => HideLocations && Has(State,"players",actor);

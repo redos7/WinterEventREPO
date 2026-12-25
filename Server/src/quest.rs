@@ -547,6 +547,8 @@ pub enum QuestCommand {
     RoleSet { what: RoleSwitch, on: bool },
     /// (2.31) The karaoke evening (karaoke.rs): `{"do":"karaoke","k":{"op":...}}`, from anybody (each op checks its own role).
     Karaoke { k: KaraokeCommand },
+    /// (evening.rs) Hold Tab: the poll, the stars, the calls; every guest's, with permissions of its own.
+    Evening { e: EveningCommand },
 }
 /// The evening as it is checkpointed (see `Room::saved`): the clock, team names, results, and people by
 /// name with their team and score. Actor numbers do not survive a restart, or even a reconnect; a name
@@ -1255,7 +1257,7 @@ impl Room {
             return self.ledger_request(actor, before, name);
         }
         // (2.31) Karaoke: guests ask, vote and react too; its own permissions (karaoke.rs).
-        let command = match command { QuestCommand::Karaoke { k } => return self.karaoke_command(actor, k), c => c };
+        let command = match command { QuestCommand::Karaoke { k } => return self.karaoke_command(actor, k), QuestCommand::Evening { e } => return self.evening_command(actor, e), c => c };
         if self.players.get(&actor).ok_or("not_joined")?.role.kind != StageRole::Host {
             return Err("host_required".into());
         }
@@ -1428,6 +1430,7 @@ impl Room {
             QuestCommand::Title { actor: target, text, colour, press } => return self.title_set(actor, target, &text, colour, press),
             QuestCommand::Reset => {
                 self.quest_def()?;
+                self.evening_clear();
                 self.hour.forget_laps();
                 self.jail_release_all();
                 for index in 0..self.quest.runs.len() {
@@ -1592,7 +1595,7 @@ impl Room {
             QuestCommand::HallHush { level } => return self.hall_hush(actor, level),
             QuestCommand::StageLock { on } => return self.stage_lock(actor, on),
             QuestCommand::StagePass { actor: who, name, on } => return self.stage_pass(actor, who, name, on),
-            QuestCommand::Karaoke { .. } => unreachable!("handled above"),
+            QuestCommand::Karaoke { .. } | QuestCommand::Evening { .. } => unreachable!("handled above"),
         }
         self.revision += 1;
         Ok(())

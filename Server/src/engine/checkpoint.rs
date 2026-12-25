@@ -21,7 +21,7 @@ use std::{
 pub(super) struct Marks {
     evening: Vec<u64>,
     // Names distinguish a room removed and another added in the same two-second interval.
-    ledger: Vec<(String, u64)>,
+    ledger: Vec<(String, u64, u64)>,
 }
 
 struct Checkpoint {
@@ -44,7 +44,7 @@ impl Engine {
             ledger: self
                 .rooms
                 .iter()
-                .map(|(name, r)| (name.clone(), r.ledger.seq()))
+                .map(|(name, r)| (name.clone(), r.ledger.seq(), r.evening_edits()))
                 .collect(),
         };
         if !self.dirty && marks == *previous {
@@ -61,6 +61,7 @@ impl Engine {
                 .map(|(name, r)| {
                     let mut ledger = r.ledger.checkpoint();
                     ledger.titles = Some(r.titles_saved());
+                    ledger.evening = Some(r.tab_saved());
                     (name.clone(), ledger)
                 })
                 .collect()
