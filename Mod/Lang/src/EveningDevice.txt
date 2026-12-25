@@ -1,0 +1,302 @@
+= Позвать снова через 
+> You can call again in 
+=  с
+>  s
+= Пока идёт игра, никого не зовут
+> No calls while a game is on
+= Пока идёт игра, никого не ищут
+> No searching while a game is on
+= Вы позвали всех
+> You called everybody
+= Вы позвали: 
+> You called: 
+=  зовёт 
+>  calls you 
+=  — показать дорогу
+>  to see the way
+= Ведущий спрашивает
+> The host is asking
+=  — ответить
+>  to answer
+= поезд
+> train
+= на улице
+> outside
+= зал
+> hall
+= пруд
+> pond
+= вокзал
+> station
+= рынок
+> market
+= фотобудка
+> photo booth
+= в зал
+> to the hall
+= к пруду
+> to the pond
+= на вокзал
+> to the station
+= на рынок
+> to the market
+= к фотобудке
+> to the photo booth
+= к себе
+> over
+= Гость ушёл
+> The guest has left
+= Туда след не ведёт
+> The trail does not lead there
+= Отсюда след не ведёт
+> No trail from here
+= Вы на месте
+> You are there
+= за камерой
+> behind the camera
+= След погас
+> The trail is out
+= Сначала выберите гостя
+> Pick a guest first
+= Это вы
+> That is you
+= След ведёт: 
+> Trail to: 
+= Себе звезду не дают
+> Not to yourself
+= Звезда снова у вас
+> Your star is back
+= Ваша звезда: 
+> Your star: 
+= ГОСТИ
+> GUESTS
+= СЦЕНА
+> STAGE
+= ОПРОС
+> POLL
+= Все гости
+> Everybody
+= сегодня в усадьбе
+> on the estate tonight
+= колесо: выбрать
+> wheel: pick
+= позвать всех
+> call everybody
+= это вы
+> you
+= ведущий
+> host
+= диджей
+> DJ
+= оператор
+> operator
+= жюри
+> jury
+= Зовёт 
+> Calls you 
+= идти
+> go
+= погасить
+> put out
+= найти
+> find
+= звать
+> call
+= звезда
+> star
+= На сцене никого
+> Nobody on stage
+= видео
+> video
+= на экране зала
+> on the hall screen
+= на экране · пауза
+> on screen · paused
+= за пультом диджея
+> at the DJ desk
+= СЕЙЧАС
+> NOW
+= ДАЛЬШЕ
+> NEXT
+= пока ничего
+> nothing yet
+= Караоке: вы 
+> Karaoke: you are no. 
+= -й из 
+>  of 
+= В очереди караоке: 
+> In the karaoke queue: 
+= Очередь караоке пуста
+> The karaoke queue is empty
+= Ведущий пока ни о чём не спрашивает
+> The host is not asking anything yet
+= Итог · голосов: 
+> Result · votes: 
+= Можно передумать · 
+> You may change it · 
+= ответить · 
+> answer · 
+= крестовина: выбрать
+> D-pad: pick
+= Опрос и звёзды
+> Poll and stars
+= Вопрос всем гостям
+> A question to all guests
+= впишите вопрос…
+> type a question…
+= ответ…
+> answer…
+= ответ, если нужен…
+> answer, if needed…
+= Время на ответ
+> Time to answer
+= Спросить всех
+> Ask everybody
+= Закончить
+> End now
+= Любимец вечера
+> Favourite of the night
+= Объявить
+> Announce
+= объявить любимца: после этого звёзды уже не передать
+> announce the favourite: no star can be moved after that
+= Опросы недоступны на этом сервере
+> No polls on this server
+= Ответить могут {0} из {1}
+> {0} of {1} can answer
+= у остальных старый мод
+> the others have an older mod
+= Опрос идёт: новый можно задать после него
+> A poll is open: ask again after it
+= Впишите вопрос
+> Type a question
+= Нужно хотя бы два ответа
+> At least two answers are needed
+= Два ответа одинаковы
+> Two answers are the same
+= Гости отвечают, держа Tab. Вы видите голоса сразу.
+> Guests answer holding Tab. You see the votes at once.
+= Пока ничего не спрашивали
+> Nothing asked yet
+= Ответили: 
+> Answered: 
+= осталось 
+> left: 
+= Объявлено всем: 
+> Announced to all: 
+= Гости ещё не отдали ни одной звезды
+> No star has been given yet
+= Отдано звёзд: {0}. Кому — узнают все сразу.
+> Stars given: {0}. To whom, everybody learns at once.
+= Объявить любимца
+> Announce the favourite
+=  и 
+>  and 
+= Гостя уже зовут
+> The guest is being called already
+= Звёзды уже подсчитаны
+> The stars are counted already
+= Итог опроса: 
+> Poll result: 
+= голосов: 
+> votes: 
+= Любимцы вечера: 
+> Favourites of the night: 
+= Любимец вечера: 
+> Favourite of the night: 
+= Вас не видно: звать нельзя
+> You are unseen: no calls
+= Больше не слышно: 
+> No longer heard: 
+= Снова слышно: 
+> Heard again: 
+= Ищу дорогу…
+> Looking for the way…
+= снова слышать
+> hear again
+= не слышать зов
+> mute calls
+= Сейчас не найти
+> Not to be found now
+= звезда|звезды|звёзд
+> star|stars
+=  м
+>  m
+= Позвали всех
+> Called everybody
+= Позвали: 
+> Called: 
+= Звезда отдана: 
+> Star given: 
+= Кого ищете?
+> Looking for somebody?
+= крестовина: выбрать гостя
+> D-pad: pick a guest
+= колесо: выбрать гостя
+> wheel: pick a guest
+= позвать всех ко мне
+> call everybody to me
+= это вы: друзья видят вас в этом списке
+> this is you, as your friends see you
+= погасить след
+> put trail out
+= забрать звезду
+> take star back
+= дать звезду
+> give a star
+= не слышать
+> mute calls
+= Идите по огонькам: 
+> Follow the lights: 
+= Идёт игра: искать и звать нельзя
+> A game is on: no search, no calls
+= отпустите 
+> let go of 
+= убрать
+> put away
+= Сцена пока свободна
+> The stage is free
+= Спойте первым: Esc, «Караоке»
+> Sing first: Esc, Karaoke
+= ваш: 
+> yours: 
+= Ваш ответ: 
+> Your answer: 
+= ответить
+> answer
+= вы
+> you
+= Что дальше?
+> What next?
+= Во что играть?
+> Which game?
+= Как вам?
+> How is it?
+= Прошлый
+> Last one
+= Что делаем дальше?
+> What do we do next?
+= Фильм
+> A film
+= Игра
+> A game
+= Танцы
+> Dancing
+= Во что играем?
+> What do we play?
+= Квест-комнаты
+> Quest rooms
+= Поиск предметов
+> Treasure hunt
+= Как вам вечер?
+> How do you like the evening?
+= Отлично
+> Great
+= Хорошо
+> Good
+= Хочется другого
+> Something else, please
+= другая страница
+> next page
+= на экран: 
+> on screen: 

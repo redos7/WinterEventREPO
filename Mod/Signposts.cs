@@ -71,7 +71,7 @@ namespace StarlightCabaret
         /// The posts with their places and the bearing of each (degrees, 0 north, 90 east). Once the venue's boxes stand.
         internal static List<(float x, float z, (string place, float bearing)[] ways)> Aim(Transform venue, JObject layout)
         {
-            var at = Targets(venue, layout); var all = new List<(float, float, (string, float)[])>();
+            var at = Targets(venue, layout); EveningPlaces.Spots.Clear(); foreach (var spot in at) EveningPlaces.Spots[spot.Key] = spot.Value; var all = new List<(float, float, (string, float)[])>();
             foreach (var post in layout["signposts"])
             {
                 float x = (float)post["at"][0], z = (float)post["at"][1];

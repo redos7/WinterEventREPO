@@ -17,7 +17,7 @@ namespace StarlightCabaret
     // by a player who has the role; the server checks the role again on every command.
     internal sealed partial class QuestConsole : MonoBehaviour
     {
-        internal enum Section{People,Stage,Scores,Shop,Camera,Rooms,Karaoke,History,Party}
+        internal enum Section{People,Stage,Scores,Shop,Camera,Rooms,Karaoke,History,Party,Ask}
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage,MenuPage> Under=HarmonyLib.AccessTools.FieldRefAccess<MenuPage,MenuPage>("pageUnderThisPage");
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         // Menu units: the panel takes nearly all of the menu canvas (about 720 by 405).
@@ -131,12 +131,13 @@ namespace StarlightCabaret
                 case Section.Karaoke:BuildKaraoke(r);break;
                 case Section.History:BuildHistory(r);break;
                 case Section.Party:BuildParty(r);break;
+                case Section.Ask:BuildAsk(r);break;
                 default:BuildCamera(r);break;
             }
             return r;
         }
         /// Section names in Russian; translated when shown (the language can change while the game runs).
-        static readonly Dictionary<Section,string> Names=new Dictionary<Section,string>{{Section.People,"Люди"},{Section.Stage,"Сцена"},{Section.Scores,"Очки"},{Section.Shop,"Лавка"},{Section.Camera,"Камеры"},{Section.Karaoke,"Караоке"},{Section.History,"История очков"},{Section.Rooms,"Комнаты"},{Section.Party,"Прятки и салки"}}; // loc:keep (L.T in Show)
+        static readonly Dictionary<Section,string> Names=new Dictionary<Section,string>{{Section.People,"Люди"},{Section.Ask,"Опрос и звёзды"},{Section.Stage,"Сцена"},{Section.Scores,"Очки"},{Section.Shop,"Лавка"},{Section.Camera,"Камеры"},{Section.Karaoke,"Караоке"},{Section.History,"История очков"},{Section.Rooms,"Комнаты"},{Section.Party,"Прятки и салки"}}; // loc:keep (L.T in Show)
         internal void Show(Section s)
         {
             if(DeskField.Typing!=null)DeskField.Typing.Focus(false);
@@ -144,11 +145,11 @@ namespace StarlightCabaret
             if(s!=Section.Rooms)StopPreviews();
             foreach(var kv in roots)if(kv.Value)DeskKit.Show(kv.Value,kv.Key==s);
             var root=Root(s);DeskKit.Show(root,true);
-            var lit=s==Section.History||s==Section.Party?Section.Scores:s;foreach(var (t,b) in tabs)DeskKit.Colour(b,t==lit?DeskKit.Gold:new Color(.7f,.76f,.82f));
+            var lit=s is Section.History or Section.Party or Section.Ask?Section.Scores:s;foreach(var (t,b) in tabs)DeskKit.Colour(b,t==lit?DeskKit.Gold:new Color(.7f,.76f,.82f));
             // The section's name underlined in gold: which one is open, read at a glance.
             if(tabX.TryGetValue(lit,out var at)&&tabs.Count>1){if(!tabMark)tabMark=DeskKit.Box("Tab mark",layer,0,27,10,2,DeskKit.Gold);DeskKit.Put(tabMark.rectTransform,at.x,27.5f,at.w,2);}
             page.menuHeader.text=(host?L.T("ВЕДУЩИЙ · "):L.T("ОПЕРАТОР · "))+L.T(Names[s]);
-            Refresh(true);Wire();if(s==Section.History||s==Section.Party)PadMenu.Want(PadStart);
+            Refresh(true);Wire();if(s is Section.History or Section.Party or Section.Ask)PadMenu.Want(PadStart);
         }
         void Wire()
         {
@@ -180,6 +181,7 @@ namespace StarlightCabaret
                 case Section.Karaoke:FrameKaraoke();break;
                 case Section.History:FrameHistory();break;
                 case Section.Party:FrameParty();break;
+                case Section.Ask:FrameAsk();break;
                 default:FrameCamera();break;
             }
             FrameDrag();
@@ -223,7 +225,7 @@ namespace StarlightCabaret
             if(ask.Asked!=null){ask.Clear();Refresh(true);return true;}
             if(section==Section.Rooms&&roomPicked>=0){PickRoom(-1);return true;}
             if(section==Section.People&&picked!=0){string was=picked.ToString();picked=0;Refresh(true);PadMenu.Want(()=>rosterRows.At(was)??rosterRows.Area);return true;}
-            if(section==Section.History||section==Section.Party){Show(Section.Scores);PadMenu.Want(PadStart);return true;}
+            if(section is Section.History or Section.Party or Section.Ask){Show(Section.Scores);PadMenu.Want(PadStart);return true;}
             return false;
         }
         void Turn(int turn)
@@ -264,6 +266,7 @@ namespace StarlightCabaret
                 case Section.Karaoke:RefreshKaraoke(force);break;
                 case Section.History:RefreshHistory(force);break;
                 case Section.Party:RefreshParty();break;
+                case Section.Ask:RefreshAsk();break;
                 default:RefreshCamera(force);break;
             }
         }

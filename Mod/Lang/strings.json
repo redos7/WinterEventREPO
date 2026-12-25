@@ -3080,6 +3080,554 @@
    "ru": "Музыка остановлена — подойдите к пульту",
    "en": "Music stopped — go to the desk"
   },
+  "eveningdevice.01c6ea87": {
+   "ru": "Гостя уже зовут",
+   "en": "The guest is being called already"
+  },
+  "eveningdevice.03f018aa": {
+   "ru": "на экране зала",
+   "en": "on the hall screen"
+  },
+  "eveningdevice.046172f5": {
+   "ru": "крестовина: выбрать гостя",
+   "en": "D-pad: pick a guest"
+  },
+  "eveningdevice.05082868": {
+   "ru": "объявить любимца: после этого звёзды уже не передать",
+   "en": "announce the favourite: no star can be moved after that"
+  },
+  "eveningdevice.05a9e4f3": {
+   "ru": "Отсюда след не ведёт",
+   "en": "No trail from here"
+  },
+  "eveningdevice.075619f7": {
+   "ru": "ответ…",
+   "en": "answer…"
+  },
+  "eveningdevice.08d2d30c": {
+   "ru": "забрать звезду",
+   "en": "take star back"
+  },
+  "eveningdevice.0a8656ce": {
+   "ru": "Позвали всех",
+   "en": "Called everybody"
+  },
+  "eveningdevice.0b2b9872": {
+   "ru": "Гость ушёл",
+   "en": "The guest has left"
+  },
+  "eveningdevice.0c933361": {
+   "ru": "Больше не слышно: ",
+   "en": "No longer heard: "
+  },
+  "eveningdevice.0d0978b2": {
+   "ru": "Итог опроса: ",
+   "en": "Poll result: "
+  },
+  "eveningdevice.11cc5da5": {
+   "ru": "Объявлено всем: ",
+   "en": "Announced to all: "
+  },
+  "eveningdevice.15417b7f": {
+   "ru": "-й из ",
+   "en": " of "
+  },
+  "eveningdevice.164e1902": {
+   "ru": "ОПРОС",
+   "en": "POLL"
+  },
+  "eveningdevice.1733999e": {
+   "ru": "погасить",
+   "en": "put out"
+  },
+  "eveningdevice.17df6721": {
+   "ru": "Спойте первым: Esc, «Караоке»",
+   "en": "Sing first: Esc, Karaoke"
+  },
+  "eveningdevice.1b782968": {
+   "ru": "идти",
+   "en": "go"
+  },
+  "eveningdevice.1b9895b7": {
+   "ru": "фотобудка",
+   "en": "photo booth"
+  },
+  "eveningdevice.1c7cea42": {
+   "ru": "Как вам?",
+   "en": "How is it?"
+  },
+  "eveningdevice.1d0fc871": {
+   "ru": "погасить след",
+   "en": "put trail out"
+  },
+  "eveningdevice.1d942297": {
+   "ru": "Караоке: вы ",
+   "en": "Karaoke: you are no. "
+  },
+  "eveningdevice.1f1d59ad": {
+   "ru": "Отлично",
+   "en": "Great"
+  },
+  "eveningdevice.26103ad1": {
+   "ru": "не слышать",
+   "en": "mute calls"
+  },
+  "eveningdevice.265f674a": {
+   "ru": "ответить",
+   "en": "answer"
+  },
+  "eveningdevice.2706f986": {
+   "ru": "Любимец вечера",
+   "en": "Favourite of the night"
+  },
+  "eveningdevice.277b1856": {
+   "ru": "Объявить любимца",
+   "en": "Announce the favourite"
+  },
+  "eveningdevice.27f66ace": {
+   "ru": "Вопрос всем гостям",
+   "en": "A question to all guests"
+  },
+  "eveningdevice.282bc724": {
+   "ru": "дать звезду",
+   "en": "give a star"
+  },
+  "eveningdevice.2a22b6ab": {
+   "ru": "Итог · голосов: ",
+   "en": "Result · votes: "
+  },
+  "eveningdevice.2c029bf3": {
+   "ru": "Пока идёт игра, никого не ищут",
+   "en": "No searching while a game is on"
+  },
+  "eveningdevice.2d83f5f3": {
+   "ru": "Ваша звезда: ",
+   "en": "Your star: "
+  },
+  "eveningdevice.2dc18ff5": {
+   "ru": "След ведёт: ",
+   "en": "Trail to: "
+  },
+  "eveningdevice.30427ff5": {
+   "ru": "звать",
+   "en": "call"
+  },
+  "eveningdevice.35f47c7b": {
+   "ru": "за камерой",
+   "en": "behind the camera"
+  },
+  "eveningdevice.36fa3f68": {
+   "ru": "убрать",
+   "en": "put away"
+  },
+  "eveningdevice.387599ee": {
+   "ru": "впишите вопрос…",
+   "en": "type a question…"
+  },
+  "eveningdevice.3f29e342": {
+   "ru": "Звезда отдана: ",
+   "en": "Star given: "
+  },
+  "eveningdevice.44ea8198": {
+   "ru": "Ответить могут {0} из {1}",
+   "en": "{0} of {1} can answer"
+  },
+  "eveningdevice.471d02c3": {
+   "ru": "у остальных старый мод",
+   "en": "the others have an older mod"
+  },
+  "eveningdevice.47f250fe": {
+   "ru": "След погас",
+   "en": "The trail is out"
+  },
+  "eveningdevice.48a54304": {
+   "ru": "Впишите вопрос",
+   "en": "Type a question"
+  },
+  "eveningdevice.4b05846d": {
+   "ru": "Пока идёт игра, никого не зовут",
+   "en": "No calls while a game is on"
+  },
+  "eveningdevice.4d21db9a": {
+   "ru": "отпустите ",
+   "en": "let go of "
+  },
+  "eveningdevice.4f95a4d0": {
+   "ru": "ваш: ",
+   "en": "yours: "
+  },
+  "eveningdevice.50277554": {
+   "ru": "позвать всех",
+   "en": "call everybody"
+  },
+  "eveningdevice.50df0f4d": {
+   "ru": "Игра",
+   "en": "A game"
+  },
+  "eveningdevice.5479b758": {
+   "ru": "Ведущий пока ни о чём не спрашивает",
+   "en": "The host is not asking anything yet"
+  },
+  "eveningdevice.566e2d5e": {
+   "ru": "сегодня в усадьбе",
+   "en": "on the estate tonight"
+  },
+  "eveningdevice.5758b831": {
+   "ru": "колесо: выбрать гостя",
+   "en": "wheel: pick a guest"
+  },
+  "eveningdevice.583fea6d": {
+   "ru": "Кого ищете?",
+   "en": "Looking for somebody?"
+  },
+  "eveningdevice.5a498dcb": {
+   "ru": "на экран: ",
+   "en": "on screen: "
+  },
+  "eveningdevice.5de08373": {
+   "ru": "Опрос идёт: новый можно задать после него",
+   "en": "A poll is open: ask again after it"
+  },
+  "eveningdevice.5dfd2af8": {
+   "ru": "пруд",
+   "en": "pond"
+  },
+  "eveningdevice.61ce1342": {
+   "ru": "Ваш ответ: ",
+   "en": "Your answer: "
+  },
+  "eveningdevice.6210f1d1": {
+   "ru": "Вы позвали: ",
+   "en": "You called: "
+  },
+  "eveningdevice.622ff4a8": {
+   "ru": "Гости отвечают, держа Tab. Вы видите голоса сразу.",
+   "en": "Guests answer holding Tab. You see the votes at once."
+  },
+  "eveningdevice.636b65e0": {
+   "ru": "Квест-комнаты",
+   "en": "Quest rooms"
+  },
+  "eveningdevice.639a2a52": {
+   "ru": "Что делаем дальше?",
+   "en": "What do we do next?"
+  },
+  "eveningdevice.660bf3df": {
+   "ru": "Закончить",
+   "en": "End now"
+  },
+  "eveningdevice.66d92c6b": {
+   "ru": "В очереди караоке: ",
+   "en": "In the karaoke queue: "
+  },
+  "eveningdevice.6eb176ba": {
+   "ru": "ответ, если нужен…",
+   "en": "answer, if needed…"
+  },
+  "eveningdevice.6ebe9fad": {
+   "ru": "Время на ответ",
+   "en": "Time to answer"
+  },
+  "eveningdevice.6f9724fb": {
+   "ru": "Зовёт ",
+   "en": "Calls you "
+  },
+  "eveningdevice.7114ecf5": {
+   "ru": "к фотобудке",
+   "en": "to the photo booth"
+  },
+  "eveningdevice.72144d66": {
+   "ru": "Гости ещё не отдали ни одной звезды",
+   "en": "No star has been given yet"
+  },
+  "eveningdevice.72e0023e": {
+   "ru": "Снова слышно: ",
+   "en": "Heard again: "
+  },
+  "eveningdevice.739dda97": {
+   "ru": "звезда|звезды|звёзд",
+   "en": "star|stars"
+  },
+  "eveningdevice.74cfbc05": {
+   "ru": "Позвали: ",
+   "en": "Called: "
+  },
+  "eveningdevice.762486aa": {
+   "ru": "Нужно хотя бы два ответа",
+   "en": "At least two answers are needed"
+  },
+  "eveningdevice.7743df09": {
+   "ru": "это вы",
+   "en": "you"
+  },
+  "eveningdevice.78c8ce56": {
+   "ru": "Как вам вечер?",
+   "en": "How do you like the evening?"
+  },
+  "eveningdevice.7b721e1a": {
+   "ru": " и ",
+   "en": " and "
+  },
+  "eveningdevice.7dbf2f90": {
+   "ru": "Ответили: ",
+   "en": "Answered: "
+  },
+  "eveningdevice.7ffb05b9": {
+   "ru": "Вы позвали всех",
+   "en": "You called everybody"
+  },
+  "eveningdevice.8143f25f": {
+   "ru": "Сначала выберите гостя",
+   "en": "Pick a guest first"
+  },
+  "eveningdevice.87679a68": {
+   "ru": "Туда след не ведёт",
+   "en": "The trail does not lead there"
+  },
+  "eveningdevice.892c52a2": {
+   "ru": "крестовина: выбрать",
+   "en": "D-pad: pick"
+  },
+  "eveningdevice.8d31c37e": {
+   "ru": "Позвать снова через ",
+   "en": "You can call again in "
+  },
+  "eveningdevice.8d9c3daa": {
+   "ru": "Пока ничего не спрашивали",
+   "en": "Nothing asked yet"
+  },
+  "eveningdevice.8fd61383": {
+   "ru": "Все гости",
+   "en": "Everybody"
+  },
+  "eveningdevice.90b64c4d": {
+   "ru": "Звезда снова у вас",
+   "en": "Your star is back"
+  },
+  "eveningdevice.936d3557": {
+   "ru": "Очередь караоке пуста",
+   "en": "The karaoke queue is empty"
+  },
+  "eveningdevice.9559cd82": {
+   "ru": " — показать дорогу",
+   "en": " to see the way"
+  },
+  "eveningdevice.98de9e63": {
+   "ru": "Опрос и звёзды",
+   "en": "Poll and stars"
+  },
+  "eveningdevice.9971ef11": {
+   "ru": "здесь сегодня",
+   "en": "here tonight"
+  },
+  "eveningdevice.9bdd79d9": {
+   "ru": "пока ничего",
+   "en": "nothing yet"
+  },
+  "eveningdevice.9c2625c9": {
+   "ru": "к пруду",
+   "en": "to the pond"
+  },
+  "eveningdevice.9d274859": {
+   "ru": "СЕЙЧАС",
+   "en": "NOW"
+  },
+  "eveningdevice.9eb7f8fa": {
+   "ru": "Вы на месте",
+   "en": "You are there"
+  },
+  "eveningdevice.a1e007f6": {
+   "ru": "вокзал",
+   "en": "station"
+  },
+  "eveningdevice.a2b7d42b": {
+   "ru": "СЦЕНА",
+   "en": "STAGE"
+  },
+  "eveningdevice.a742936a": {
+   "ru": "снова слышать",
+   "en": "hear again"
+  },
+  "eveningdevice.a7f99f0e": {
+   "ru": "в зал",
+   "en": "to the hall"
+  },
+  "eveningdevice.a838efc9": {
+   "ru": "Отдано звёзд: {0}. Кому — узнают все сразу.",
+   "en": "Stars given: {0}. To whom, everybody learns at once."
+  },
+  "eveningdevice.a891efa9": {
+   "ru": "Сцена пока свободна",
+   "en": "The stage is free"
+  },
+  "eveningdevice.adf98db4": {
+   "ru": "Во что играем?",
+   "en": "What do we play?"
+  },
+  "eveningdevice.ae769aae": {
+   "ru": "Можно передумать · ",
+   "en": "You may change it · "
+  },
+  "eveningdevice.b2a82c4f": {
+   "ru": "Идите по огонькам: ",
+   "en": "Follow the lights: "
+  },
+  "eveningdevice.b7e4d87c": {
+   "ru": "другая страница",
+   "en": "next page"
+  },
+  "eveningdevice.b9a7c82c": {
+   "ru": "Спросить всех",
+   "en": "Ask everybody"
+  },
+  "eveningdevice.bb4a3796": {
+   "ru": "Фильм",
+   "en": "A film"
+  },
+  "eveningdevice.bc182d2e": {
+   "ru": "Любимцы вечера: ",
+   "en": "Favourites of the night: "
+  },
+  "eveningdevice.bdd693d3": {
+   "ru": "на улице",
+   "en": "outside"
+  },
+  "eveningdevice.bfb42657": {
+   "ru": "Два ответа одинаковы",
+   "en": "Two answers are the same"
+  },
+  "eveningdevice.c043e8c8": {
+   "ru": "ДАЛЬШЕ",
+   "en": "NEXT"
+  },
+  "eveningdevice.c07819d7": {
+   "ru": "позвать всех ко мне",
+   "en": "call everybody to me"
+  },
+  "eveningdevice.c294e390": {
+   "ru": "найти",
+   "en": "find"
+  },
+  "eveningdevice.c2c3b7df": {
+   "ru": "Вас не видно: звать нельзя",
+   "en": "You are unseen: no calls"
+  },
+  "eveningdevice.c3329d0e": {
+   "ru": "Сейчас не найти",
+   "en": "Not to be found now"
+  },
+  "eveningdevice.c812f3d6": {
+   "ru": "Ведущий спрашивает",
+   "en": "The host is asking"
+  },
+  "eveningdevice.c82a80fc": {
+   "ru": "Во что играть?",
+   "en": "Which game?"
+  },
+  "eveningdevice.ce2f1281": {
+   "ru": "Прошлый",
+   "en": "Last one"
+  },
+  "eveningdevice.d190e14f": {
+   "ru": "к себе",
+   "en": "over"
+  },
+  "eveningdevice.d659d2b0": {
+   "ru": "на вокзал",
+   "en": "to the station"
+  },
+  "eveningdevice.d69e64f8": {
+   "ru": "Себе звезду не дают",
+   "en": "Not to yourself"
+  },
+  "eveningdevice.d882948d": {
+   "ru": "Опросы недоступны на этом сервере",
+   "en": "No polls on this server"
+  },
+  "eveningdevice.db471699": {
+   "ru": "Любимец вечера: ",
+   "en": "Favourite of the night: "
+  },
+  "eveningdevice.dd9e3960": {
+   "ru": " зовёт ",
+   "en": " calls you "
+  },
+  "eveningdevice.e1747a27": {
+   "ru": "колесо: выбрать",
+   "en": "wheel: pick"
+  },
+  "eveningdevice.e31d5c57": {
+   "ru": "Ищу дорогу…",
+   "en": "Looking for the way…"
+  },
+  "eveningdevice.e32ccdb5": {
+   "ru": "Что дальше?",
+   "en": "What next?"
+  },
+  "eveningdevice.e6a105af": {
+   "ru": "позвать",
+   "en": "call"
+  },
+  "eveningdevice.e7336d54": {
+   "ru": "Поиск предметов",
+   "en": "Treasure hunt"
+  },
+  "eveningdevice.e8a9604c": {
+   "ru": "не слышать зов",
+   "en": "mute calls"
+  },
+  "eveningdevice.e9e6d787": {
+   "ru": "за пультом диджея",
+   "en": "at the DJ desk"
+  },
+  "eveningdevice.ee69f96c": {
+   "ru": "Это вы",
+   "en": "That is you"
+  },
+  "eveningdevice.f0c8d39e": {
+   "ru": "это вы: друзья видят вас в этом списке",
+   "en": "this is you, as your friends see you"
+  },
+  "eveningdevice.f2704204": {
+   "ru": "Объявить",
+   "en": "Announce"
+  },
+  "eveningdevice.f292ed76": {
+   "ru": "на экране · пауза",
+   "en": "on screen · paused"
+  },
+  "eveningdevice.f4148a78": {
+   "ru": "рынок",
+   "en": "market"
+  },
+  "eveningdevice.f6810311": {
+   "ru": "осталось ",
+   "en": "left: "
+  },
+  "eveningdevice.fd36459e": {
+   "ru": "ответить · ",
+   "en": "answer · "
+  },
+  "eveningdevice.fd780049": {
+   "ru": " — ответить",
+   "en": " to answer"
+  },
+  "eveningdevice.fdc2b70a": {
+   "ru": "Звёзды уже подсчитаны",
+   "en": "The stars are counted already"
+  },
+  "eveningdevice.fe325a68": {
+   "ru": "на рынок",
+   "en": "to the market"
+  },
+  "eveningdevice.fe5e808d": {
+   "ru": "Хочется другого",
+   "en": "Something else, please"
+  },
+  "eveningdevice.fea46b85": {
+   "ru": "Идёт игра: искать и звать нельзя",
+   "en": "A game is on: no search, no calls"
+  },
   "excursiontrain.03124e2e": {
    "ru": "Поезд отправляется через ",
    "en": "The train leaves in "

@@ -649,6 +649,9 @@ pub(crate) struct Player {
     finery_told: u8,
     /// Their client has spoken of it, so it can also take it off.
     finery_knows: u8,
+    /// (evening.rs) Its client has the device; it is up.
+    evening: bool,
+    tab: bool,
     /// (2.36, passives.rs) What it does just now; whether their client foresees the light step, and how long it still lasts.
     passive: u8,
     light: bool,
@@ -965,6 +968,8 @@ pub struct Room {
     host_coins: HostCoins,
     /// The host's titles for players (player_titles.rs); kept in the ledger's side file.
     titles: Titles,
+    /// Poll, stars and calls (evening.rs); kept in the ledger's side file.
+    evening: Evening,
     /// Who is in the prison mine and for how long (prison.rs); not checkpointed.
     jail: Jail,
     dj_track: Option<DjTrack>,
@@ -1170,6 +1175,7 @@ impl Room {
             ledger: Ledger::default(),
             host_coins: HostCoins::default(),
             titles: Titles::default(),
+            evening: Evening::default(),
             jail: Jail::default(),
             dj_track: None,
             dj_track_at: None,
@@ -1404,6 +1410,8 @@ impl Room {
                 finery_on: 0,
                 finery_told: 0,
                 finery_knows: 0,
+                evening: false,
+                tab: false,
                 passive: 0,
                 light: false,
                 wings: 0.,
@@ -1413,6 +1421,7 @@ impl Room {
         );
         self.evening_rejoin(actor);
         self.title_rejoin(actor);
+        self.evening_rejoin_stars(actor);
         self.festive_gifts_rejoin(actor);
         self.jail_rejoin(actor);
         self.revision += 1;
@@ -1455,6 +1464,7 @@ impl Room {
         self.quest_leave(actor, &p.name);
         self.jail_leave(actor, &p.name);
         self.title_leave(actor, &p.name);
+        self.evening_leave(actor);
         self.screen_leave(actor);
         self.photos.leave(actor);
         self.karaoke_leave(actor);
@@ -2022,6 +2032,7 @@ impl Room {
             }
         }
         self.karaoke_step();
+        self.evening_step();
         self.ledger_step();
         self.screen_step();
         self.activities.step(&self.map, self.tick);
@@ -2872,6 +2883,7 @@ impl Room {
             }
             // A local contact is constant throughout a hold. Send it once per change,
             // including an explicit null on release for incremental player patches.
+            self.evening_row(p, &mut row);
             row["grip"] = json!(p.grab.as_ref().map(|g| rounded(g.surface.to_array(), 1e3)));
             // The adapter includes this player's row with its tick and applied input in event 186.
             // Absent on idle rows and on older worlds. The shared NP01 prop layout does not change.
@@ -2933,6 +2945,7 @@ impl Room {
             state["implemented"].as_array_mut().unwrap().extend([json!("clock_gravity"), json!("clock_tunnel")]);
         }
         self.titles_put(&mut state);
+        self.evening_put(&mut state);
         self.moon_put(&mut state);
         self.hour_put(&mut state);
         self.finery_put(&mut state);
@@ -3985,6 +3998,7 @@ include!("karaoke.rs");
 include!("score_ledger.rs");
 include!("host_coins.rs");
 include!("player_titles.rs");
+include!("evening.rs");
 
 #[cfg(test)]
 mod grounds_survey {
@@ -4328,6 +4342,9 @@ mod score_ledger_tests;
 #[cfg(test)]
 #[path = "host_coins_tests.rs"]
 mod host_coins_tests;
+#[cfg(test)]
+#[path = "evening_tests.rs"]
+mod evening_tests;
 #[cfg(test)]
 #[path = "player_titles_tests.rs"]
 mod player_titles_tests;

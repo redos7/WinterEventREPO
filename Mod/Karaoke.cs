@@ -229,9 +229,9 @@ namespace StarlightCabaret
             SingerLine(showHud&&phase=="singing"&&notes==null,phase,song);
             if(showHud&&(phase=="called"||notes!=null))Hud(phase,song,notes,t);
             // The listeners' hint while somebody sings.
-            bool showListen=!singer&&phase=="singing"&&!covered;DeskKit.Show(listen,showListen);
+            bool device=EveningDevice.Open;bool showListen=!singer&&phase=="singing"&&!covered&&!device;DeskKit.Show(listen,showListen);
             if(showListen){DeskKit.Say(listenText,"<color=#ffd76a>"+(string)Karaoke.Run?["name"]+"</color>"+L.T(" поёт «")+Karaoke.Title(song)+(Pad.On?L.Close+" · "+Pad.Name(PadKey.Applause)+L.T(" — аплодисменты · ")+Pad.Word("buttonEast")+L.T(" — «браво!»"):L.T("» · B — аплодисменты · V — «браво!»")));if(listenText.text!=listenWas){listenWas=listenText.text;OneLine(listen,listenText,19);}}
-            bool showVote=phase=="voting"&&!covered;DeskKit.Show(vote,showVote);
+            bool showVote=phase=="voting"&&!covered&&!device;DeskKit.Show(vote,showVote);
             if(showVote)Vote(singer);
             bool showResult=phase=="result"&&!covered;DeskKit.Show(result,showResult);
             if(showResult)Result();

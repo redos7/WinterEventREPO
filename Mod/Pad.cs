@@ -41,7 +41,7 @@ namespace StarlightCabaret
         {
             var g=Device;bool here=g!=null&&Here;
             // A thumb rolling over from a slot of the inventory does not open the layer; once open it stays till let go.
-            Layer=here&&g.dpad.down.isPressed&&(Layer||!g.dpad.left.isPressed&&!g.dpad.right.isPressed);
+            Layer=here&&!EveningDevice.Open&&g.dpad.down.isPressed&&(Layer||!g.dpad.left.isPressed&&!g.dpad.right.isPressed);
             // A button pressed in the layer stays the layer's until it is let go (else the game would take the rest of it).
             tail=Layer||tail&&here&&Buttons(g).Any(b=>b.isPressed);
             if(g==null||!g.buttonWest.isPressed&&!Layer)useTaken=false;else if(Layer)useTaken=true;
@@ -98,12 +98,12 @@ namespace StarlightCabaret
         }
         internal static bool Down(PadKey key)
         {
-            var g=Device;if(g==null)return false;
+            var g=Device;if(g==null||EveningDevice.Open)return false;
             if(key==PadKey.Use)return !Layer&&!tail&&InputManager.instance.KeyDown(InputKey.Interact,true);
             return Layer&&Of(key,g).wasPressedThisFrame;
         }
         /// The use button, held (a throw gathered, snow packed, a berth left).
-        internal static bool UseHeld=>On&&!useTaken&&InputManager.instance.KeyHold(InputKey.Interact,true);
+        internal static bool UseHeld=>On&&!EveningDevice.Open&&!useTaken&&InputManager.instance.KeyHold(InputKey.Interact,true);
         internal static bool UseUp=>On&&!useTaken&&InputManager.instance.KeyUp(InputKey.Interact,true);
         /// A key of the world's as the pad has it (WorldKeys.Down asks for every one of them).
         internal static bool World(KeyCode key)

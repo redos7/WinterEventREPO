@@ -10,6 +10,10 @@ namespace StarlightCabaret
         readonly Transform root, arm, shoulder, claw, orb, mount, socket, origin;
         readonly Transform[] fingers;
         readonly Quaternion rest, reach;
+        readonly Vector3 map;
+        float mapBlend, mapPitch;
+        /// The device is held up (EveningDeviceGuest): the stock arm's own pose for it, going up and down with half the look.
+        internal float? Map;
         readonly AnimationCurve open, flex, pose;
         readonly float poseSpeed, intensity, lightRange;
         readonly Light light;
@@ -38,6 +42,7 @@ namespace StarlightCabaret
             origin = rig.physGrabBeam ? Part(rig.physGrabBeam.PhysGrabPointOriginClient) : null;
             rest = Quaternion.Euler(rig.basePose);
             reach = Quaternion.Euler(rig.grabberPose);
+            map = rig.mapPose;
             fingers = rig.grabberClawChildren;
             steer = rig.grabberSteerSpring;
             swing = rig.grabberClawSpring;
@@ -64,6 +69,9 @@ namespace StarlightCabaret
             bool held = prop >= 0;
             blend = Mathf.MoveTowards(blend, held || festive ? 1 : 0, dt * poseSpeed);
             if (arm) arm.localRotation = Quaternion.SlerpUnclamped(rest, reach, pose?.Evaluate(blend) ?? blend);
+            mapBlend = Mathf.MoveTowards(mapBlend, Map.HasValue ? 1 : 0, dt * poseSpeed);
+            mapPitch = Mathf.Lerp(mapPitch, (Map ?? 0) * .5f, 20 * dt);
+            if (arm && mapBlend > 0) arm.localRotation = Quaternion.SlerpUnclamped(arm.localRotation, Quaternion.Euler(map.x, map.y + mapPitch, map.z), pose?.Evaluate(mapBlend) ?? mapBlend);
 
             // Only the contact is shared. Reconstruct the stock puller's control
             // point on this guest's view ray at the held object's depth.

@@ -289,7 +289,9 @@ impl Room {
             && !matches!(action, Action::PropGrab { .. } | Action::PropRelease | Action::PropThrow { .. } | Action::PropDistance { .. }
                 | Action::FestiveUse { .. } | Action::DrinkSip { .. } | Action::DrinkSplash { .. } | Action::Expression { .. } | Action::Costume { .. }
                 | Action::Colors { .. } | Action::Screen { .. }
-                | Action::Quest { command: QuestCommand::Ping { .. } | QuestCommand::Ledger { .. } | QuestCommand::JailWork { .. } })
+                | Action::Quest { command: QuestCommand::Ping { .. } | QuestCommand::Ledger { .. } | QuestCommand::JailWork { .. }
+                    // The poll and the star are theirs too; calls are refused in evening.rs.
+                    | QuestCommand::Evening { .. } })
     }
     /// A host looks in, from the guard's side of the bars.
     fn jail_visit(&mut self, actor: i32) -> Result<()> {

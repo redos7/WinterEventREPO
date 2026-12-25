@@ -11,7 +11,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.86")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.87")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -66,10 +66,10 @@ namespace StarlightCabaret
             catPlay=Config.Bind("Controls","Play with cat",KeyCode.H,"Offer yarn to the stall cat or toss a snowball to the sleigh fox with empty hands.");
             desk=Config.Bind("Controls","Role panel",KeyCode.K,"Open and close the panel of your role: the host's, the operator's or the DJ's desk.");
             L.Bind(Config);
-            Active=this;gameObject.AddComponent<Pad>();gameObject.AddComponent<PadMenu>();NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");LoadTrace.Install(gameObject,patches);HallStaging.Install(gameObject,patches);patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
+            Active=this;gameObject.AddComponent<Pad>();gameObject.AddComponent<EveningDevice>();gameObject.AddComponent<PadMenu>();NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");LoadTrace.Install(gameObject,patches);HallStaging.Install(gameObject,patches);patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
             patches.PatchAll(typeof(SnowPrints));
             patches.PatchAll(typeof(LibraryGravity));
-            patches.PatchAll(typeof(StockLibraryGravity));
+            patches.PatchAll(typeof(StockLibraryGravity));patches.PatchAll(typeof(EveningLevelCaption));
             if(L.Debug)patches.PatchAll(typeof(LocTextWatch));
             patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(NativePropImpacts));patches.PatchAll(typeof(FestiveStockSlots));patches.PatchAll(typeof(CabaretSocialMode));
             patches.PatchAll(typeof(CabaretPauseMenu));patches.PatchAll(typeof(CabaretUiAudio));patches.PatchAll(typeof(NativeVoicePresentation));patches.PatchAll(typeof(NativeExpressionSync));

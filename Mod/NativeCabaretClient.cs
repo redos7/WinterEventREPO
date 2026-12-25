@@ -1383,7 +1383,7 @@ namespace StarlightCabaret
             var tints=visual.GetComponentsInChildren<PlayerMaterial>(true).Where(m=>m.tintable&&m.GetComponent<Renderer>()).Select(m=>new Tint{renderer=m.GetComponent<Renderer>(),part=(int)m.cosmeticType,type=m.tintType,fresnel=m.tintFresnel}).ToArray();
             if(tintsReported++==0)Debug.Log("[Native Cabaret] a guest takes its colours on "+tints.Length+" parts");
             PrepareVisual(visual);
-            var view=root.AddComponent<NativeGuestView>();view.tints=tints;view.expression=face;view.talkHead=mouth;view.talkAngle=angle;view.rig=visual.transform;view.animators=visual.GetComponentsInChildren<Animator>(true);
+            var view=root.AddComponent<NativeGuestView>();view.device=EveningDeviceGuest.For(template,visual.transform);view.tints=tints;view.expression=face;view.talkHead=mouth;view.talkAngle=angle;view.rig=visual.transform;view.animators=visual.GetComponentsInChildren<Animator>(true);
             // An operator out of sight is switched off. Switched on again, an animator takes the pose it finds for the normal one:
             // whoever had vanished crouching or falling came back without a waist and with a flat chest, and stayed so.
             foreach(var a in view.animators){a.enabled=true;a.fireEvents=false;a.keepAnimatorStateOnDisable=true;}
@@ -1446,6 +1446,7 @@ namespace StarlightCabaret
         internal float VisualScale => pivot.localScale.y;
         NativeGuestPose pose;
         NativeGuestGrabber grabber;
+        EveningDeviceGuest device;
         NativeAttention attention;
         int actor,prop=-1;
         float viewYaw,viewPitch,shownPitch;bool pitchShown;
@@ -1610,7 +1611,8 @@ namespace StarlightCabaret
             // (2.34.24) The stock remote camera (PlayerLocalCamera.Update): eased toward each sample at 20 a second.
             if(!pitchShown){shownPitch=viewPitch;pitchShown=true;}else shownPitch=Mathf.Lerp(shownPitch,viewPitch,Mathf.Clamp01(20*dt));
             pose.Apply(actor,viewYaw,shownPitch,pace,lowPose,crawl,fallen,wasAir,held,grip,attention,Time.unscaledTime<stillUntil?0:dt);
-            grabber.Draw(held?prop:-1,grip,Head,LibraryGravity.Frame(transform.position)*Quaternion.Euler(shownPitch,viewYaw,0)*Vector3.forward,Time.frameCount-festiveGripFrame<=1,dt,VisualScale);
+            bool device=this.device!=null&&!held&&!crawl&&!fallen&&!Gathered&&EveningDeviceGuest.Holds(actor);grabber.Map=device?shownPitch:(float?)null;
+            grabber.Draw(held?prop:-1,grip,Head,LibraryGravity.Frame(transform.position)*Quaternion.Euler(shownPitch,viewYaw,0)*Vector3.forward,Time.frameCount-festiveGripFrame<=1,dt,VisualScale);this.device?.Draw(device,dt);
         }
         void MoveRoot(float dt)
         {
