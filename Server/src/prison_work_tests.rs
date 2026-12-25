@@ -399,6 +399,32 @@ mod prison_work_tests {
         assert!(r.jail.work.picks.is_empty() && r.jail.work.hopper == 0 && r.jail.work.faces == [0; 8]);
     }
     #[test]
+    fn the_guard_goes_on_with_his_round_while_a_host_still_looks_in() {
+        let mut r = cell();
+        r.quest_command(prison_tests::HOST, QuestCommand::Visit { room: "prison".into() }).unwrap();
+        run(&mut r, 5.);
+        r.quest_command(prison_tests::HOST, QuestCommand::JailFree { actor: 1 }).unwrap();
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..30 {
+            run(&mut r, 1.);
+            assert!(r.players[&prison_tests::HOST].mine);
+            let at = r.jail.work.guard_at(r.tick);
+            assert!(at[1] < -4.2, "on his side of the bars: {at:?}");
+            seen.insert(r.jail.work.guard.from);
+        }
+        assert!(seen.len() > 3, "he does something else now and then: {seen:?}");
+        assert!(r.coal_lumps().is_empty() && r.jail.work.picks.is_empty());
+    }
+    #[test]
+    fn a_host_who_looks_into_an_empty_mine_finds_the_guard_at_his_post() {
+        let mut r = prison_tests::evening(1);
+        r.quest_command(prison_tests::HOST, QuestCommand::Visit { room: "prison".into() }).unwrap();
+        for _ in 0..12 {
+            run(&mut r, 1.);
+            assert!(r.jail.work.guard_at(r.tick)[1] < -4.2);
+        }
+    }
+    #[test]
     fn time_up_in_the_middle_of_a_swing_empties_the_hands() {
         let mut r = two();
         digger(&mut r, 1, 3);

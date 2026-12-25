@@ -109,6 +109,10 @@ Near("no length", 1, PrisonRules.Way(1000, 1000, 1000));
     var seen = new PrisonRules.Serials();
     Same("an empty first sight", "", string.Join(",", seen.Fresh(Array.Empty<uint>())));
     Same("then the first", "1", string.Join(",", seen.Fresh(new uint[] { 1 })));
+    Same("told already", true, seen.Old(1, 1));
+    Same("an emptied list", true, seen.Old(0, 0));
+    Same("one more", false, seen.Old(2, 2));
+    Same("the world began again", false, new PrisonRules.Serials().Old(0, 0));
 }
 
 Console.WriteLine(failed == 0 ? "Prison rules: all as expected" : $"{failed} failed");

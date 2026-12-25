@@ -1317,8 +1317,15 @@ impl Room {
                 let jail = &self.jail.inside;
                 self.quest.teams.retain(|a, _| jail.contains_key(a));
                 self.quest.forget_absent_teams();
+                let kept = std::mem::take(&mut self.quest.teams);
                 for (i, who) in guests.into_iter().enumerate() {
                     self.quest.teams.insert(who, (i / size as usize) as u8 + 1);
+                }
+                // A prisoner's team stays theirs while there is room in it.
+                for (who, team) in kept {
+                    if self.quest.members(team).len() < size as usize {
+                        self.quest.teams.insert(who, team);
+                    }
                 }
                 // Teams that have not played yet wait on the train; the hall is for those back
                 // from a room. A team that does not fit as a whole stays where it is.

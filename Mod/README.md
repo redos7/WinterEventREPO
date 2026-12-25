@@ -2,6 +2,24 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.86
+
+- Ведущий может отправить игрока в тюрьму — это новое место, старая угольная шахта под усадьбой. На пульте ведущего, «Люди», выберите гостя и нажмите «В тюрьму…»: 1, 3, 5 или 10 минут. В той же строке видно, сколько осталось, там же можно выпустить раньше срока или заглянуть через решётку.
+- У заключённого вверху экрана стоит тюремный поезд с обратным отсчётом. Когда время выходит, семафор открывается, поезд уезжает, а игрок снова в зале. Выйти с сервера не поможет: пока игрока нет, время стоит.
+- В шахте есть работа, и она сокращает срок. Возьмите кирку и держите E для полного замаха: уголь трескается и отваливается кусками. Шесть кусков в бункере и рычаг — минус 15 секунд всем, кто сидит.
+- Простучите услышанную мелодию на трёх трубах — минус 15 секунд. Иногда из угля выпадает золотой орех: передайте его через окошко Щелкунчику, и он скинет 30.
+- За решёткой ходит Щелкунчик, а в соседней камере сидит Мышиный король, и ему есть что сказать. Ещё можно подёргать дверь, провести кружкой по решётке и царапать чёрточки на стене.
+- Нужно обновить и сервер мира. На старом сервере кнопки тюрьмы не будет.
+
+### English
+
+- The host can send a player to prison, a new place: an old coal mine under the estate. On the host's desk, "People", pick a guest and press "To prison…": 1, 3, 5 or 10 minutes. The same row shows the time left, lets them out early and lets the host look in through the bars.
+- The prisoner sees a prison train at the top of the screen with the time left. When it runs out, the signal opens, the train leaves and the player is back in the hall. Leaving the server does not help: the time stops until they are back.
+- There is work, and it shortens the sentence. Take a pickaxe and hold E for a full swing: the coal cracks and breaks off in lumps. Six lumps in the hopper and a pull of the lever take 15 seconds off for everybody inside.
+- Knock the tune you hear on the three pipes: 15 seconds. Now and then a golden nut falls out of the coal: pass it through the hatch to the Nutcracker, and he takes off 30.
+- The Nutcracker keeps watch behind the bars, and the Mouse King sits in the next cell. He has things to say. You can also rattle the door, run a mug along the bars and scratch marks on the wall.
+- The world server has to be updated too. On an older server the prison button does not appear.
+
 ## 2.34.85
 
 - Одна клавиша сразу открывает пульт вашей роли: ведущего, оператора или диджея. По умолчанию K (G занята колесом эмоций самой игры), в настройках «Role panel»; та же клавиша, Esc или «Назад» возвращают в игру. На геймпаде: зажать крестовину вниз и нажать View; закрывает B.

@@ -58,7 +58,9 @@ namespace StarlightCabaret
         void Follow()
         {
             var jail = Prison.State;
-            if (jail == null) { news.Forget(); told = 0; sitting = false; if (root) Drop(); return; }
+            var director = GameDirector.instance;
+            bool loading = director && (director.currentState == GameDirector.gameState.Load || director.currentState == GameDirector.gameState.Start);
+            if (jail == null || loading) { news.Forget(); told = 0; sitting = false; if (root) Drop(); return; }
             Tell(jail);
             bool now = Prison.Sentence(CabaretNetwork.Actor, out ulong end, out _);
             float hz = NativeCabaretClient.TickHz;
@@ -98,7 +100,7 @@ namespace StarlightCabaret
         // ---- the hall's notices
         void Tell(JObject jail)
         {
-            if (!(jail["news"] is JArray rows)) return;
+            if (!(jail["news"] is JArray rows) || news.Old(rows.Count, rows.Count > 0 ? (uint)rows[rows.Count - 1][0] : 0)) return;
             foreach (uint serial in news.Fresh(rows.Select(r => (uint)r[0])))
             {
                 var r = rows.First(x => (uint)x[0] == serial);

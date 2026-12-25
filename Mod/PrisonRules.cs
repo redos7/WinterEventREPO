@@ -74,6 +74,8 @@ namespace StarlightCabaret
                 seen = newest;
                 return fresh;
             }
+            /// Nothing in the list that has not been told (asked every frame, so without a copy of it).
+            internal bool Old(int count, uint newest) => seen >= 0 && (count == 0 || newest == seen);
             internal void Forget() => seen = -1;
         }
     }

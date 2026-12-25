@@ -71,8 +71,14 @@ impl Guard {
 enum Mouse { #[default] Sit, Tease, Sleep, Point, Clap, Knock, Talk, Hide }
 
 /// Walking he goes in a line from `at` to `to`, there at `until`; else he stands at `at`.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 struct GuardNow { state: Guard, from: u64, until: u64, target: i32, at: [f32; 2], to: [f32; 2], next: Option<(Guard, i32)> }
+impl Default for GuardNow {
+    fn default() -> Self {
+        let at = prison_plan().guard.door;
+        GuardNow { state: Guard::Walk, from: 0, until: 0, target: 0, at, to: at, next: None }
+    }
+}
 #[derive(Clone, Copy, Default)]
 struct MouseNow { state: Mouse, from: u64, until: u64, arg: i32 }
 /// `from`: when the Mouse King began to knock it (0: not heard yet, nobody can repeat it). `again`: when he next will.
@@ -221,7 +227,7 @@ impl Room {
             w.here = true;
             w.nut_odds = 10;
             w.worked = tick;
-            w.guard = GuardNow { at: plan.guard.door, to: plan.guard.door, ..Default::default() };
+            w.guard = GuardNow::default();
             w.mouse = MouseNow::default();
             w.new_tune(tick, 3);
             w.tune.again = tick + span(6.);
@@ -254,7 +260,11 @@ impl Room {
             self.snow_stock(lump);
         }
         let old = std::mem::take(&mut self.jail.work);
-        self.jail.work = Work { seed: old.seed, serial: old.serial, events: old.events, tally: old.tally, unsaid: old.unsaid, ..Default::default() };
+        self.jail.work = Work {
+            seed: old.seed, serial: old.serial, events: old.events, tally: old.tally, unsaid: old.unsaid,
+            // A host may still be looking in.
+            guard: old.guard, mouse: old.mouse, tune: old.tune, worked: old.worked, ..Default::default()
+        };
         self.revision += 1;
     }
 

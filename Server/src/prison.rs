@@ -65,6 +65,8 @@ pub(crate) struct Jail {
     inside: BTreeMap<i32, Sentence>,
     /// Of those who left the game while shut in, by name: `until` is the time still to serve.
     away: BTreeMap<String, Sentence>,
+    /// Those who came in under a prisoner's name while the prisoner is still here: (prisoner, newcomer, when).
+    back: Vec<(i32, i32, u64)>,
     presses: std::collections::VecDeque<(i32, u32)>,
     serial: u32,
     news: std::collections::VecDeque<(u32, &'static str, String, u32, i32)>,
@@ -198,14 +200,44 @@ impl Room {
                 self.jail.away.insert(kick_key(name), s);
             }
         }
+        if let Some(i) = self.jail.back.iter().position(|b| b.0 == actor) {
+            let (_, new, _) = self.jail.back.remove(i);
+            if self.players.contains_key(&new) {
+                self.jail_rejoin(new);
+            }
+        }
     }
     fn jail_rejoin(&mut self, actor: i32) {
         let key = kick_key(&self.players[&actor].name);
         if let Some(mut s) = self.jail.away.remove(&key) {
             s.until += self.tick;
-            self.jail_place(actor);
-            self.work_welcome(actor);
-            self.jail.inside.insert(actor, s);
+            self.jail_serve(actor, s);
+        } else if let Some(old) = self.jail.inside.keys().copied().filter(|a| kick_key(&self.players[a].name) == key).min_by_key(|a| self.players[a].input_tick) {
+            self.jail.back.push((old, actor, self.tick));
+        }
+    }
+    fn jail_serve(&mut self, who: i32, s: Sentence) {
+        self.jail_place(who);
+        self.work_welcome(who);
+        self.jail.inside.insert(who, s);
+    }
+    /// After a crash the old connection is kept for half a minute. If nothing more comes over it, the newcomer of that name
+    /// is the prisoner and serves on; if it does, they only share a name.
+    fn jail_back(&mut self) {
+        for (old, new, since) in std::mem::take(&mut self.jail.back) {
+            let alive = self.players.get(&old).is_none_or(|p| p.input_tick > since + span(0.5));
+            let host = self.players.get(&new).is_none_or(|p| p.role.kind == StageRole::Host);
+            if alive || host || !self.is_jailed(old) || self.is_jailed(new) {
+                continue;
+            }
+            if self.tick < since + span(3.) {
+                self.jail.back.push((old, new, since));
+            } else if let Some(s) = self.jail.inside.remove(&old) {
+                self.work_leave(old);
+                self.quest_to_hall(old);
+                self.jail_serve(new, s);
+                self.revision += 1;
+            }
         }
     }
     /// Work done takes time off for everybody inside, down to half of what the host set.
@@ -218,6 +250,7 @@ impl Room {
         self.revision += 1;
     }
     fn jail_step(&mut self) {
+        self.jail_back();
         let centre = self.map.point(PRISON_AT);
         for (who, s) in self.jail.inside.clone() {
             if self.tick >= s.until {
@@ -236,7 +269,8 @@ impl Room {
         }
         if self.jail.inside.is_empty() {
             self.work_empty();
-        } else {
+        }
+        if self.players.values().any(|p| p.mine) {
             self.work_step();
         }
     }
