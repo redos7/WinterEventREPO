@@ -24,8 +24,6 @@
 >   Light it at the fire
 = Поднесите фитиль к огню
 > Hold the fuse to the fire
-= Поднесите к огню, чтобы зажечь
-> Hold it to the fire to light it
 = Дождитесь, пока огонь догорит
 > Wait for the fire to burn out
 = Освободите место перед собой
@@ -102,11 +100,5 @@
 > Look at the clerk   •   Train ticket for 1 coin
 =    •   Билеты на поезд у кассира
 >    •   Look at the clerk for train tickets
-= Ваш бенгальский огонь ещё горит
-> Your sparkler is still burning
 = Бенгальский огонь в сумке  •  7  взять в руку
 > Sparkler in the bag  •  7  take it in hand
-= Поднесите к огню или к горящему бенгальскому огню
-> Hold it to a flame or to a burning sparkler
-= Ваш бенгальский огонь ещё горит: следующий — когда он погаснет
-> Your sparkler is still burning: light the next one when it goes out
