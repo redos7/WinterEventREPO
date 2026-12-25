@@ -6,6 +6,10 @@
 
 > **You need a server address to play.** The world runs on a separate event server, not on a player's PC. Get an address from whoever hosts your evening, or [host your own server](https://github.com/redos7/WinterEventREPO/blob/main/docs/HOSTING.md).
 
+[![Watch the video: an evening at Starlight Cabaret](https://raw.githubusercontent.com/redos7/WinterEventREPO/main/docs/demo-preview.webp)](https://github.com/redos7/WinterEventREPO/blob/main/docs/DEMO.md)
+
+**[▶ Watch the video](https://github.com/redos7/WinterEventREPO/blob/main/docs/DEMO.md)**: a little over a minute, filmed in the game.
+
 ## What you can do
 
 | | |
@@ -19,11 +23,11 @@
 
 There is also a photo booth, a market with a cat, and a few places nobody will tell you about.
 
-### 48 costumes
+### 52 costumes
 
 ![Costumes](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/skins-strip.jpg)
 
-Dress up right from the pause menu; a few outfits are kept for hosts and staff.
+Dress up right from the pause menu: 30 costumes for every guest, the other 22 for hosts, DJs and operators.
 
 ## How to join
 
