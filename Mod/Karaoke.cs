@@ -614,7 +614,7 @@ namespace StarlightCabaret
             RevealCard(marks,revealing);
             int votes=(int?)r["votes"]??0;var pitch=r["pitch"];bool notes=pitch!=null&&pitch.Type==JTokenType.Integer;int total=(int?)r["total"]??0,points=(int?)r["points"]??0;
             DeskKit.Say(resultCaption,revealing?L.T("ОЦЕНКИ ЖЮРИ"):L.T("ИТОГ ВЫСТУПЛЕНИЯ"));
-            DeskKit.Say(resultWho,StageRoles.Clean((string)r["name"]));TitleTag.Set(resultWho,Titles.Of((int?)r["actor"]??0,(string)r["name"]),.62f);DeskKit.Say(resultSong,"«"+(string)r["title"]+"»"+(jury!=null&&votes>0&&!revealing?L.T(" · зрители ")+Karaoke.Stars((int?)r["stars"]??0)+"★ ("+votes+")":""));
+            DeskKit.Say(resultWho,StageRoles.Clean((string)r["name"]));TitleTag.Set(resultWho,Titles.Of((int?)r["actor"]??0,(string)r["name"]),.62f,result.sizeDelta.x-48);DeskKit.Say(resultSong,"«"+(string)r["title"]+"»"+(jury!=null&&votes>0&&!revealing?L.T(" · зрители ")+Karaoke.Stars((int?)r["stars"]??0)+"★ ("+votes+")":""));
             foreach(var part in new Component[]{resultTotal,resultNotes,resultStars})DeskKit.Show(part,!revealing);
             if(revealing){foreach(var part in new Component[]{resultNotesBack,resultStarsBack,resultFly,resultPointsBack})DeskKit.Show(part,false);Widen(result,620,resultWho,resultSong);Scale(result,full?Mathf.Lerp(.92f,1f,KaraokeFx.OutBack((now-resultAt)/.3f)):1);return;}
             // (2.41) The total counts up; then the points fly down into the singer's score.

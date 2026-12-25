@@ -8,8 +8,8 @@
 > Player's team
 = впишите титул…
 > type a title…
-= Дать
-> Give
+= Дать титул
+> Give title
 = НЕДАВНИЕ — нажмите, чтобы вписать снова
 > RECENT — click to fill in again
 =  из 
