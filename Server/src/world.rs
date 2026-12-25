@@ -2886,7 +2886,8 @@ impl Room {
         // (Beside the macro: it is at its nesting limit.)
         state["screen_work"] = self.screen_work_snapshot();
         state["screen_net"] = self.screen_net_snapshot();
-        state["implemented"].as_array_mut().unwrap().push(json!("quest_time"));
+        state["sparks"] = Value::Array(self.festive.sparks());
+        state["implemented"].as_array_mut().unwrap().extend([json!("quest_time"), json!("free_sparklers")]);
         if self.library_door.is_some() {
             state["implemented"].as_array_mut().unwrap().extend([json!("clock_gravity"), json!("clock_tunnel")]);
         }

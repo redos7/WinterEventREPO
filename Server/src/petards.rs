@@ -147,6 +147,7 @@ impl Room {
                 (b.translation() + *b.rotation() * Vector::Y * FESTIVE_OUTLET[SPARKLER]).distance(at) < reach
             }
             // A bag sparkler burns in its holder's hand (0.7 m over the middle, as its event says).
+            None if e.hand == 0 => self.spark_tip(e).is_some_and(|t| t.distance(at) < reach),
             None => self.players.get(&e.actor).is_some_and(|p| (self.physics.bodies[p.body].translation() + Vector::Y * 0.7).distance(at) < reach + 0.15),
         });
         sparkler || self.festive.petards.lit.iter().any(|l| Some(l.prop) != not && self.petard_fuse_tip(l.prop).distance(at) < reach)
@@ -619,7 +620,7 @@ mod petard_tests {
         r.physics.bodies[r.props[spark].body].set_gravity_scale(0., true);
         r.festive.serial += 1;
         let tip = at + Vector::Y * FESTIVE_OUTLET[SPARKLER];
-        r.festive.events.push(FestiveEvent { id: r.festive.serial, actor: 2, kind: SPARKLER, prop: Some(spark), at: tip.to_array(), up: Some([0., 1., 0.]), start: r.tick, until: r.tick + 500 });
+        r.festive.events.push(FestiveEvent { id: r.festive.serial, actor: 2, kind: SPARKLER, prop: Some(spark), at: tip.to_array(), up: Some([0., 1., 0.]), start: r.tick, until: r.tick + 500, hand: 0 });
         let q = single(&mut r, tip - Vector::Y * PETARD_FUSE_TIP + Vector::X * 0.05);
         r.physics.bodies[r.props[q].body].set_gravity_scale(0., true);
         r.step();

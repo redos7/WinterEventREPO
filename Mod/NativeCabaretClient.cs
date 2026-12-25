@@ -624,6 +624,9 @@ namespace StarlightCabaret
         internal static ulong LatestQuestTick=>Active?Math.Max(Instance.serverTick,Instance.lastMotorTick):0;
         internal static double QuestClock=>Active?Instance.sweepClock.Read(Time.unscaledTimeAsDouble,TickHz,ClockLimit):0d;
         internal static ulong FestiveTick=>Active?Instance.serverTick+(ulong)(Mathf.Clamp(Time.unscaledTime-Instance.received,0,.25f)*TickHz):0;
+        /// Every sparkler burning out of a bag, short (FestiveSparks.cs).
+        internal static ulong Epoch=>Active?Instance.epoch:0;
+        internal static JArray Sparks=>Active?Instance.state?["sparks"] as JArray:null;
         internal static JObject Festive=>Active?Instance.state?["festive"] as JObject:null;
         internal static JArray FestivePlayers=>Active?Instance.state?["players"] as JArray:null;
         internal static void FestiveAction(string action,int kind,string mode=null)
@@ -1320,6 +1323,10 @@ namespace StarlightCabaret
         }
         void OnDestroy(){grabber?.Dispose();foreach(var t in tints)if(t.own)Destroy(t.own);}
         internal bool Valid=>this&&rig;
+        /// The mouth open for a moment without a word (a drink poured into it).
+        internal void Gape(float seconds){gapeUntil=Time.unscaledTime+seconds;}float gapeUntil;
+        /// Where the mouth is: under the eyes, on the front of the head, whichever way that is held.
+        internal Vector3 Mouth{get{var f=Quaternion.Euler(Mathf.Clamp(shownPitch*.8f,-75,60),viewYaw,0)*Vector3.forward;return pose.Head-transform.up*.10f+f*.15f;}}
         internal void Talk(float level){talkLevel=level;talkUntil=Time.unscaledTime+.25f;}
         // What a guest is drawn from: the game's own avatar as it ships (Resources "PlayerAvatar"), not this player's own
         // avatar as it is now. The own one carries whatever has been done to it here: the stock game draws it for
@@ -1469,6 +1476,8 @@ namespace StarlightCabaret
         bool geared;int gearedOver=-2;Transform hip;
         void Gear(bool has){if(has==geared&&(!has||preset==gearedOver)||!rig)return;geared=has;gearedOver=preset;if(!hip)hip=rig.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==HourGear.Socket);HourGear.Wear(hip,has,CabaretPlugin.Active?.Wardrobe?.Hip(preset)??HourGear.Bare,false);}
         internal bool TryGrip(out Vector3 grip)=>NativeProps.TryGrip(actor,prop,out grip);
+        /// The eyes shut for a moment at a bang near by.
+        internal void Blink(float seconds)=>expression?.Flinch(Time.unscaledTime+seconds);
         internal bool Speaking=>Time.unscaledTime<talkUntil&&talkLevel>.005f;
         internal Vector3 Head=>pose.Head;
         internal Vector3 HeadPivot=>pose.HeadPivot;
@@ -1588,7 +1597,7 @@ namespace StarlightCabaret
         }
         void LateUpdate()
         {
-            expression?.Apply();if(talkHead)NativeVoicePresentation.Animate(talkHead,talkAngle,Time.unscaledTime<talkUntil?talkLevel:0);
+            expression?.Apply();if(talkHead)NativeVoicePresentation.Animate(talkHead,talkAngle,Mathf.Max(Time.unscaledTime<talkUntil?talkLevel:0,Time.unscaledTime<gapeUntil?.085f:0));
             float dt=Time.unscaledDeltaTime;
             MoveRoot(dt);
             if(actor<=0)return; // Static portraits have no player or attention targets.

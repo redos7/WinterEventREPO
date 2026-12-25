@@ -55,7 +55,7 @@ namespace StarlightCabaret
             int count = DisplayKinds;
             for (int k = 0; k < 4; k++)
             {
-                int left = stockTotal[k] == 0 ? 2 : Mathf.Max(0, stockTotal[k] - stockUsed[k]);
+                int left = stockTotal[k] == 0 || k == 1 && FreeSparklers ? 2 : Mathf.Max(0, stockTotal[k] - stockUsed[k]);
                 for (int row = 0; row < 2; row++)
                 {
                     var goods = displayGoods[row, k];

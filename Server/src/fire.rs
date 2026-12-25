@@ -488,7 +488,7 @@ impl Room {
         // A hand sparkler (festive.rs) burns where its holder holds it; its tip is a guess, so it reaches a little further.
         for e in &self.festive.events {
             if e.kind != SPARKLER || e.prop.is_some() || e.until <= self.tick { continue; }
-            let Some(tip) = self.hand_sparkler_tip(e.actor) else { continue };
+            let Some(tip) = self.spark_tip(e) else { continue };
             if at.distance(tip) < LIGHT_FROM_TIP + 0.15 + margin { return Some(tip); }
         }
         for (&p, r) in &self.fires.roast {
@@ -506,14 +506,14 @@ impl Room {
     fn sparkler_light(&mut self, prop: usize, actor: i32) -> bool {
         if self.sparkler_lit_prop(prop) { return false; }
         let used = self.fires.burnt.get(&prop).copied().unwrap_or(0);
-        let left = crate::ticks(SPARKLER_SECONDS as f64).saturating_sub(used);
+        let left = crate::ticks(self.sparkler_seconds(actor) as f64).saturating_sub(used);
         if left == 0 { return false; }
         let body = &self.physics.bodies[self.props[prop].body];
         let up = *body.rotation() * Vector::Y;
         let tip = self.sparkler_tip(prop);
         self.festive.serial += 1;
         self.festive.events.push(FestiveEvent { id: self.festive.serial, actor, kind: SPARKLER, prop: Some(prop),
-            at: tip.to_array(), up: Some(up.to_array()), start: self.tick, until: self.tick + left });
+            at: tip.to_array(), up: Some(up.to_array()), start: self.tick, until: self.tick + left, hand: 0 });
         self.fire_event("light", tip, 0.1, None);
         true
     }
@@ -539,8 +539,6 @@ impl Room {
             }
             if self.fire_flame_at(tip, 0., Some(prop)).is_some() {
                 let actor = self.fire_holder(prop);
-                // One burning per guest: the holder's second one does not catch until the first is out.
-                if self.festive.sparkler_burning(actor, self.tick) { continue; }
                 self.sparkler_light(prop, actor);
             }
         }
@@ -567,7 +565,7 @@ impl Room {
                 // Lit again from a lit sparkler or a burning marshmallow (not from another candle: nobody carries one).
                 let lit = self.festive.events.iter().any(|e| e.kind == SPARKLER && e.until > self.tick && match e.prop {
                         Some(p) => self.sparkler_tip(p).distance(wick) < LIGHT_FROM_TIP,
-                        None => self.hand_sparkler_tip(e.actor).is_some_and(|t| t.distance(wick) < LIGHT_FROM_TIP + 0.15),
+                        None => self.spark_tip(e).is_some_and(|t| t.distance(wick) < LIGHT_FROM_TIP + 0.15),
                     })
                     || self.fires.roast.iter().any(|(&p, r)| r.burning && {
                         let b = &self.physics.bodies[self.props[p].body];
@@ -601,16 +599,6 @@ impl Room {
                 }
             }
         }
-    }
-
-    /// Activate on an unlit physical sparkler (festive_props.rs): lit if its tip is at a flame.
-    fn fire_try_light(&mut self, prop: usize, actor: i32) -> Result<()> {
-        let tip = self.sparkler_tip(prop);
-        // (2.24 clients show "come closer" for out_of_reach; 2.25 clients say what it needs before asking.)
-        if self.fire_flame_at(tip, 0.25, Some(prop)).is_none() { return Err("out_of_reach".into()); }
-        // Only one already burning or burnt down refuses: there is no cap on how many burn at once.
-        if !self.sparkler_light(prop, actor) { return Err("item_lit".into()); }
-        Ok(())
     }
 
     fn fire_snapshot(&self) -> Value {
@@ -958,11 +946,10 @@ mod fire_tests {
         let mut r = room();
         let foot = r.fire_foot(CAMP);
         let tip = |r: &Room, p: usize| r.sparkler_tip(p);
-        // Away from any flame it does not light.
+        // Away from any flame it does not light by itself (by the key it does: sparklers.rs).
         let a = item(&mut r, SPARKLER, foot + Vector::new(4., 0.6, 0.));
         hold(&mut r, a, foot + Vector::new(4., 0.6, 0.), 0.2);
         assert!(!r.sparkler_lit_prop(a));
-        assert_eq!(r.fire_try_light(a, 1).unwrap_err(), "out_of_reach");
         // Its tip in the campfire's flame: lit.
         let into = r.fire_core(CAMP) - Vector::Y * FESTIVE_OUTLET[SPARKLER];
         hold(&mut r, a, into, 0.1);
