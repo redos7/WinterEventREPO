@@ -2,6 +2,20 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.81
+
+- У коротких сообщений новый вид: справа вверху появляются полоски ночного леса с рельсами, как на экране загрузки. Паровозик привозит имя того, кто вошёл, и увозит имя того, кто вышел. Подарки, монеты, почта, снимки и находки приезжают на вагонах, а семафор или шлагбаум с красным фонарём значит, что что-то не получилось.
+- На экране не больше трёх сообщений сразу, под списком того, что лежит в сумке. Повторное сообщение не показывается второй раз, а считается (×2).
+- Сообщения сопровождает тихий стеклянный звон. Он молчит, пока кто-то поёт, и там, где у события есть свой звук.
+- Это изменение только в моде: обновлять ради него сервер не нужно.
+
+### English
+
+- Short messages have a new look: small strips of night forest along a rail at the top right, in the style of the loading screen. The little engine brings in the name of whoever joins and takes away the name of whoever leaves. Gifts, coins, mail, photos and finds ride in on wagons, and a signal or a barrier with a red lamp means that something went wrong.
+- At most three show at a time, below the list of what is in your bag. A message that repeats is counted (×2) and not shown twice.
+- They come with a quiet glass chime. It keeps silent while somebody sings and wherever the event has a sound of its own.
+- This is in the mod only: the server needs no update for it.
+
 ## 2.34.80
 
 - Ведущий может дать игроку титул: пульт ведущего → «Люди», выбрать человека, вписать до 24 знаков, выбрать один из шести цветов, «Дать титул». Последние титулы можно вписать снова одним нажатием, «Снять» убирает. Себе тоже можно.
