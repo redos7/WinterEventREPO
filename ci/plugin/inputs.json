@@ -265,7 +265,7 @@
   "Mod/CabaretMenuPointer.cs": "18eced91ccf58c4962c314e9c27d8858981587d1b2118ea3624316d4db19ed11",
   "Mod/CabaretNetwork.cs": "10ed88e88287908b658d00f5f35e33ca152bbad3455935a578847ece048d0fa6",
   "Mod/CabaretPauseMenu.cs": "b10ab7dfbae112254e284825fb2f5679c783856511daeadfcc35604c76a06924",
-  "Mod/CabaretPlugin.cs": "958006bd3512fec055aa6df99d48b8b735f6207eb53f051a8c9a74b2014e9405",
+  "Mod/CabaretPlugin.cs": "ca85e49b940a7663ac4e954c728aa054325e74a33c1bdc1de2284023af2d1846",
   "Mod/CabaretSeats.cs": "c17c2f05e6107de4171346163bf1124dc0d9ff934b70858609d9e917233fd380",
   "Mod/CabaretServerConfig.cs": "9ae7904efdd56da246a64c3a1bc8ca7de9e1235437d0baaec96c03d79d494436",
   "Mod/CabaretServerJoin.cs": "a6f230499e08d53c5c634a384d46fefa74f20f308daea13c663e65d94ef737a9",
@@ -311,7 +311,7 @@
   "Mod/Drinks/MulledWine.glb": "7d2bc785f2a21ceb4e3859f423298e8387c74eb11eb65651b03bd3c847560d30",
   "Mod/Drinks/Sparkling.glb": "92b2e3a524a5bbbae5f367867059f2a9ada8d1486fc9555e0b2ea2683a24703c",
   "Mod/Drinks/Tea.glb": "4f9bc1b36406125ee3026ad88e57ec44b1c2286581fa232c3dd8b574873c960e",
-  "Mod/EffectLevels.cs": "8525f54e160981a14699e6800d9d85dda225a73d63e1bf25c2606cb40e5140e5",
+  "Mod/EffectLevels.cs": "218d69fe6acfa95e178102297435e8ef6be3751d7797ecd3fd4f7ce7c0dcdca1",
   "Mod/EstateBooking.cs": "57b67be01953636978315c8ccb5e2c1609775c9a48c19ad83e9c0ad8fa2e9bfc",
   "Mod/EstateCabinetEffects.cs": "adb9b2c2dd628c76f25171f7663c2edb9483658393a4f1288ffc66116a7223ee",
   "Mod/EstateCabinets.cs": "bd90ed3ac023db38b92fbf9b1ff8988af83edf1627f2f68d23b267b5510b3ab3",
@@ -350,7 +350,7 @@
   "Mod/EstateWind.cs": "5de6e8bb5e737c965517a7959b7c5d92f61f81d934f5ee313d0647d5e8877abe",
   "Mod/EstateWindowLight.cs": "c62dceaf7727d56d646d5a54ea11ca32ccd7f7d8064a72920eb5bdbc4f9a549a",
   "Mod/EstateWinter.cs": "1658421fcbb1661e2597a6e992cc3d39d2b60d75dba8ab8ff9b49122df94f4ed",
-  "Mod/EventFoley.cs": "aaace5a0434f111240751dcb221810c1378a45dc82288c04501ee4145d60b811",
+  "Mod/EventFoley.cs": "3fff3f69cc73f335f26b58e73615b9c2024390511131d20495421246072a8a59",
   "Mod/ExcursionTrain.cs": "f1661cf79c06c804a2bbadfb0c58769663cd8c51323fdbca27e245f3e22c28ea",
   "Mod/FestiveBulbs.cs": "d4032c9969a24e57cf731a45bf81439d165c83b36444f0d734d2df801e8467fa",
   "Mod/FestiveEffects.cs": "085eaada246de2d010e1d7af095e8154a181589a1fe50458dc488dfe9e4d9c17",
@@ -763,7 +763,7 @@
   "Mod/StarTide.cs": "335e5e13e82e28c739f7c95a369859ed59a221564b9935a12696ab1de0045051",
   "Mod/Starfall.cs": "3ce6c7fb92eeaa53e9eb0445e20b098f25f358fdbbcac4b2e22f02f0f766164f",
   "Mod/StarfallSleigh.cs": "47b307259be4e2323505ee97ec57a446fc23f62ef8703a69f91d932c73381932",
-  "Mod/StarlightCabaret.csproj": "9766b2aab4cb9f60efa533c83954a7712cb9b78625dd75293f6b6d60c635aac1",
+  "Mod/StarlightCabaret.csproj": "7175ac17990ea19f6d833e41d24df56e816a2e829807171c5be3d27f730df615",
   "Mod/StaticGltf.cs": "b25940af8ce2dc3fa3b229702bd82bf24b1b80623ca2ce10671125a48ef24d72",
   "Mod/StillWater.cs": "4a4e12364262775bc679779686b3d94e606bb2b378a9164464c169f6031ccbab",
   "Mod/StillWaterDive.cs": "fc6baf664cb10dc308b2587b035a31de03adee9386fdea26aa64b494a5279e32",
@@ -887,5 +887,5 @@
   "Server/data/library.json": "d1c70be32db2063fbb6c037ec8ed7de3331eaf75a64e887c9d9590a1a3a98c50",
   "Server/data/library_stairs.json": "596eb387c35c216452aeb210cf69e387c590f52730a7e6d671635e5780e0318b",
   "Server/data/snow_roofs.json": "abb7b395bbb281e1266f5c89b0415d5088e8c028d1040ddf8cc3b2555ef7c81f",
-  "ci/plugin/StarlightCabaret.dll": "60221a79713d46223df7caacdccc20078739e06ed481a4741202b872cec7aa5f"
+  "ci/plugin/StarlightCabaret.dll": "ac96e530d53c044fb68e05f3cbc220e88d8053d06fecd92b754d2404cf132328"
 }
