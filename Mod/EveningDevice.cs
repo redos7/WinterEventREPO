@@ -27,6 +27,7 @@ namespace StarlightCabaret
         internal static bool Open => Here && MapToolController.instance && Out(MapToolController.instance);
         static readonly HarmonyLib.AccessTools.FieldRef<MapToolController, bool> Out = HarmonyLib.AccessTools.FieldRefAccess<MapToolController, bool>("Active");
         internal static Page Shown = Page.People;
+        static bool Hosting => (string)StageRoles.Mine?["role"]?["kind"] == "host";
         internal static int Picked;                 // an actor; 0: everybody
         internal static string KeyName => Pad.On ? "B" : Keyed(InputKey.Map, "TAB");
         static string Keyed(InputKey key, string plain) { try { var s = InputManager.instance.InputDisplayGet(key, KeyType.InputKey, MovementDirection.Up); return string.IsNullOrEmpty(s) ? plain : s.ToUpperInvariant(); } catch (Exception) { return plain; } }
@@ -107,7 +108,8 @@ namespace StarlightCabaret
                     break;
                 case 2:
                     if (!EveningAsk.Supported) break;
-                    if (Picked == CabaretNetwork.Actor) Say(L.T("Это вы"));
+                    if (Picked == 0 && !Hosting) Say(L.T("Сначала выберите гостя"));   // everybody at once: the host only
+                    else if (Picked == CabaretNetwork.Actor) Say(L.T("Это вы"));
                     else if ((bool?)StageRoles.Mine?["role"]?["hidden"] == true || StageRoles.Flying) Say(L.T("Вас не видно: звать нельзя"));
                     else if (PartyGame.Running) Say(L.T("Пока идёт игра, никого не зовут"));
                     else if (EveningAsk.CallWait(Picked) is int left && left > 0) Say(L.T("Позвать снова через ") + left + L.T(" с"));
@@ -309,7 +311,7 @@ namespace StarlightCabaret
             if (at == 0)
             {
                 Text(L.T("Кого ищете?"), Edge, py, 320, Line, Lit); Text(Pad.On ? L.T("крестовина: выбрать гостя") : L.T("колесо: выбрать гостя"), Edge, py + 35, Wide - Edge * 2, 32, Mid, TextAlignmentOptions.MidlineLeft, 0, false, 24);
-                if (EveningAsk.Supported) Act(2, L.T("позвать всех ко мне"), 0, py + 70, half * 2, EveningAsk.CallWait(0));
+                if (EveningAsk.Supported && Hosting) Act(2, L.T("позвать всех ко мне"), 0, py + 70, half * 2, EveningAsk.CallWait(0));
             }
             else
             {

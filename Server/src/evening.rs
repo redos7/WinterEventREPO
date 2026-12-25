@@ -36,7 +36,7 @@ pub enum EveningCommand {
     /// Host: no more answers.
     AskEnd { n: u32 },
     Vote { n: u32, answer: usize },
-    /// To one guest, or to everybody (0).
+    /// To one guest; the host also to everybody (0).
     Call { #[serde(default)] actor: i32 },
     /// I do not want to hear this one call.
     Mute { actor: i32, on: bool },
@@ -159,7 +159,11 @@ impl Room {
                     None => poll.votes.push((EveningWho { actor, name }, answer)),
                 }
             }
-            EveningCommand::Call { actor: to } => self.evening_call(actor, to)?,
+            EveningCommand::Call { actor: to } => {
+                // A guest calls one friend; everybody at once is the host's to call.
+                if to == 0 { host()?; }
+                self.evening_call(actor, to)?
+            }
             EveningCommand::Mute { actor: whom, on } => {
                 let pair = (self.players[&actor].name.clone(), self.players.get(&whom).ok_or("target_not_joined")?.name.clone());
                 let had = self.evening.mutes.iter().position(|m| *m == pair);

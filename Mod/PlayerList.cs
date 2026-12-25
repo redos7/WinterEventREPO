@@ -21,6 +21,7 @@ namespace StarlightCabaret
             nextPing=Time.unscaledTime+PingEvery;
             var command=new JObject{{"do","ping"},{"ms",roundTrip}};
             if(NativeCabaretClient.Implements("packet_loss") && PacketLoss.Permille is int loss)command["loss"]=loss;
+            if(NativeCabaretClient.World?["mod"]!=null)command["mod"]=ModVersion.Own;
             NativeCabaretClient.AnyAction(new JObject{{"action","quest"},{"command",command}});
         }
         internal static int? Ping(JObject row)=>NativeCabaretClient.Implements("ping")&&row?["ping"] is JValue v&&v.Type==JTokenType.Integer?(int?)(int)v:null;

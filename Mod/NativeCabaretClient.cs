@@ -1095,6 +1095,7 @@ namespace StarlightCabaret
             try
             {
                 var next=JObject.Parse(text);if((int)next["protocol"]!=1||(string)next["authority"]!="native_server"||(string)next["map"]["sha256"]!=mapHash)throw new InvalidOperationException("Invalid native snapshot");
+                if(ModVersion.TooOld(next)is (string head,string words)){Fail(words,head);return;}
                 ulong nextEpoch=(ulong)next["epoch"],tick=(ulong)next["tick"];
                 if(nextEpoch!=epoch)
                 {

@@ -342,6 +342,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let map = Map::read(&fs::read(&args[2])?).map_err(|e| format!("map: {e}"))?;
     let mut engine = Engine::new(map);
+    red_native_world::world::old_mod_read(&dir);
     let state = dir.join("worlds.json");
     engine.load(&state).map_err(|e| format!("state: {e}"))?;
     // The stage screen's video files are made by a fetcher of their own (tools/screen); the world only talks to it

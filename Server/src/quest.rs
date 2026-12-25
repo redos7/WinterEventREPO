@@ -512,7 +512,7 @@ pub enum QuestCommand {
         reason: String,
     },
     /// (2.30, players_kick.rs) Any player's own round trip in ms; not a host command (checked before the host test).
-    Ping { ms: u32, #[serde(default)] loss: Option<u16> },
+    Ping { ms: u32, #[serde(default)] loss: Option<u16>, /** The client's version (mod_version.rs). */ #[serde(default)] r#mod: Option<String> },
     /// (2.31, score_ledger.rs) Ask for older lines of the score ledger, newest first, before seq `before` (0: from the
     /// newest), of the player named `name` (empty: everybody; a guest gets only their own). Not a host command. A world
     /// without it refuses the unknown command; clients send it only when the snapshot has `ledger`.
@@ -1249,7 +1249,8 @@ impl Room {
         if let QuestCommand::JailWork { k } = command {
             return self.jail_work(actor, k);
         }
-        if let QuestCommand::Ping { ms, loss } = command {
+        if let QuestCommand::Ping { ms, loss, r#mod } = command {
+            if !self.mod_heard(actor, r#mod.as_deref()) { return Ok(()); }
             return self.ping_report(actor, ms, loss);
         }
         // (2.31) The score ledger's older lines: the host anybody's, a guest only their own (score_ledger.rs).
@@ -1585,7 +1586,7 @@ impl Room {
             QuestCommand::JailFree { actor: who } => return self.jail_free(actor, who),
             QuestCommand::Remove { actor: who, reason } => self.kick(actor, who, &reason)?,
             QuestCommand::JailWork { k } => return self.jail_work(actor, k),
-            QuestCommand::Ping { ms, loss } => return self.ping_report(actor, ms, loss),
+            QuestCommand::Ping { ms, loss, .. } => return self.ping_report(actor, ms, loss),
             QuestCommand::Ledger { before, name } => return self.ledger_request(actor, before, name),
             QuestCommand::Difficulty { level } => {
                 self.quest_def()?;

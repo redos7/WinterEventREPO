@@ -150,15 +150,20 @@ fn a_call_has_its_limits_for_caller_and_receiver() {
 }
 
 #[test]
-fn everybody_is_called_once_in_two_minutes() {
+fn only_the_host_calls_everybody_and_once_in_two_minutes() {
     let mut r = room();
-    say(&mut r, 1, json!({"op":"call"})).unwrap();
+    let refused = no(&mut r, 1, json!({"op":"call"}));
+    assert_eq!(refused, no(&mut r, 1, json!({"op":"star_announce"})), "as anything else that is the host's");
+    assert_eq!(told(&r)["calls"], json!([]));
+    say(&mut r, 1, json!({"op":"call","actor":2})).unwrap();
+    wait(&mut r, 61.);
+    say(&mut r, HOST, json!({"op":"call"})).unwrap();
     assert_eq!(told(&r)["calls"][0]["to"], 0);
     wait(&mut r, 30.);
-    assert_eq!(no(&mut r, 1, json!({"op":"call"})), "call_wait:90");
-    say(&mut r, 1, json!({"op":"call","actor":2})).unwrap();
+    assert_eq!(no(&mut r, HOST, json!({"op":"call"})), "call_wait:90");
+    say(&mut r, HOST, json!({"op":"call","actor":2})).unwrap();
     wait(&mut r, 90.);
-    say(&mut r, 1, json!({"op":"call"})).unwrap();
+    say(&mut r, HOST, json!({"op":"call"})).unwrap();
 }
 
 #[test]
@@ -171,7 +176,7 @@ fn an_operator_out_of_sight_and_a_muting_guest_are_not_told_apart() {
     assert_eq!(no(&mut r, 1, json!({"op":"call","actor":5})), "call_wait:20");
     for a in [2, 3, 4] { say(&mut r, a, json!({"op":"call","actor":5})).unwrap(); }
     assert_eq!(no(&mut r, 6, json!({"op":"call","actor":5})), "call_busy");
-    say(&mut r, 5, json!({"op":"call"})).unwrap();
+    say(&mut r, 5, json!({"op":"call","actor":4})).unwrap();
     say(&mut r, 5, json!({"op":"tab","on":true})).unwrap();
     let s = r.snapshot();
     assert_eq!(s["evening"]["calls"], json!([]));
@@ -289,7 +294,8 @@ fn a_prisoner_votes_and_gives_a_star_but_calls_nobody_and_is_called_by_nobody() 
     r.evening_step();
     assert_eq!(told(&r)["calls"], json!([]), "what was called before is over");
     wait(&mut r, 21.);
-    for (by, to) in [(1, 2), (1, 0), (2, 1)] { assert_eq!(no(&mut r, by, json!({"op":"call","actor":to})), "call_unreachable"); }
+    for (by, to) in [(1, 2), (2, 1)] { assert_eq!(no(&mut r, by, json!({"op":"call","actor":to})), "call_unreachable"); }
+    no(&mut r, 1, json!({"op":"call"}));   // everybody at once: refused to any guest
     say(&mut r, 1, json!({"op":"tab","on":true})).unwrap();
     say(&mut r, 1, json!({"op":"vote","n":n,"answer":1})).unwrap();
     say(&mut r, 1, json!({"op":"star","actor":2})).unwrap();
