@@ -259,6 +259,8 @@ enum LumpState {
     Stock,
     Loose,
     Packed,
+    /// Lent to the prison mine as a lump of coal (prison_work.rs).
+    Coal,
 }
 /// Stand runs only (2.25, knock-down rates by size measured in the real game): RED_STAND_SNOWBALLS="r1,r2,...:n" makes the
 /// first n snowballs made of radius r1, the next n r2, and so on. Unset, as everywhere but the stand: SNOW_MIN.

@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "model3d-tripo-h3-5",
+  "orgId": "10170500054293",
+  "jobId": "01a2ac01-457a-7469-9fd4-af9579a80f53",
+  "assetId": "01a2ac02-c85f-7e6b-9a47-3f7cfb1c8ea5",
+  "approval": "yes",
+  "modelName": "Tripo H3.5",
+  "modality": "Model3d",
+  "params": {
+    "face_limit": 14000,
+    "texture_quality": "detailed",
+    "reference_image": "01a2ac01-3f4c-7efc-a9a3-75ee27ad2835"
+  },
+  "inputs": [
+    {
+      "param": "reference_image",
+      "file": "MouseKingCut.png",
+      "assetId": "01a2ac01-3f4c-7efc-a9a3-75ee27ad2835"
+    }
+  ],
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2ac01-457a-7469-9fd4-af9579a80f53",
+    "material": {
+      "roughnessMedian": 0.9,
+      "metallicMedian": 0.0,
+      "metalShare": 0.0,
+      "glossyShare": 0.0,
+      "samples": 8679
+    },
+    "faces": {
+      "triangles": 13784,
+      "flipped": 10,
+      "flippedShare": 0.0,
+      "unchecked": 0
+    },
+    "format": "glb",
+    "sha256": "9d4442ee7b779f9600697226b8c52301d5281db3b905e7d7faa8ee78f181ed6b"
+  },
+  "pointsCost": 85,
+  "createdAt": "2026-12-25T07:03:16.4270230+00:00"
+}

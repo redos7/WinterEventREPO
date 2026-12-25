@@ -26,7 +26,7 @@ namespace StarlightCabaret
         const float Base = .25f;
         sealed class Lump
         {
-            internal Transform Root, Body, Model; internal float Shown; internal int State = -1; internal Vector3 Last; internal bool Seen; internal float Spray;
+            internal Transform Root, Body, Model; internal float Shown; internal int State = -1; internal int Look; internal Vector3 Last; internal bool Seen; internal float Spray;
         }
         sealed class Dressed { internal GameObject Go; internal Mesh Mesh; internal string Key; internal Vector3[] Built; internal float Due; }
 
@@ -79,7 +79,8 @@ namespace StarlightCabaret
         /// For the checks: breaks shown before the server told of them, and server puffs taken for one of those.
         internal static int Early { get; private set; }
         internal static int Matched { get; private set; }
-        /// The state the server last gave this prop as a lump: 0 in stock, 1 loose, 2 in a snowman; -1 not a lump (or not yet).
+        /// The state the server last gave this prop as a lump: 0 in stock, 1 loose, 2 in a snowman, 3 the mine's coal; -1 not a lump (or not yet).
+        internal const int Coal = 3;
         internal static int StateOf(int prop)
         {
             if (!instance || instance.first < 0) return -1; int i = prop - instance.first;
@@ -88,14 +89,14 @@ namespace StarlightCabaret
         /// A loose snowball no bigger than about `size`: the thrown one itself is still about for a moment as its burst is told of.
         internal static bool Ball(Collider c, float size)
         {
-            if (instance) foreach (var l in instance.lumps) if (l.Root && l.State != 2 && l.Shown < size * 1.5f + .03f && c.transform.IsChildOf(l.Root)) return true;
+            if (instance) foreach (var l in instance.lumps) if (l.Root && l.State != 2 && l.State != Coal && l.Shown < size * 1.5f + .03f && c.transform.IsChildOf(l.Root)) return true;
             return false;
         }
         /// The same balls near `at` as they are drawn.
         internal static void Balls(Vector3 at, float size, List<Renderer> into)
         {
             into.Clear(); if (!instance) return;
-            foreach (var l in instance.lumps) if (l.Root && l.Model && l.State != 2 && l.Shown < size * 1.5f + .03f && l.Model.gameObject.activeInHierarchy && (l.Root.position - at).sqrMagnitude < 1.5f && l.Model.TryGetComponent<Renderer>(out var r) && !r.forceRenderingOff) into.Add(r);
+            foreach (var l in instance.lumps) if (l.Root && l.Model && l.State != 2 && l.State != Coal && l.Shown < size * 1.5f + .03f && l.Model.gameObject.activeInHierarchy && (l.Root.position - at).sqrMagnitude < 1.5f && l.Model.TryGetComponent<Renderer>(out var r) && !r.forceRenderingOff) into.Add(r);
         }
         /// Whether another lump may be set on this one in a snowman: it is the top of one under four high.
         internal static bool Stackable(int prop)
@@ -316,7 +317,7 @@ namespace StarlightCabaret
                 {
                     if (lump.Model) { lump.Model.gameObject.SetActive(false); Destroy(lump.Model.gameObject); }
                     lump.Root = NativeProps.Claim(first + i, out _); if (!lump.Root) continue;
-                    lump.Body = lump.Root.Find("Body"); lump.State = -1; lump.Seen = false;
+                    lump.Body = lump.Root.Find("Body"); lump.State = -1; lump.Seen = false; lump.Look = 0;
                     var model = new GameObject("Snow"); model.SetActive(false);
                     lump.Model = model.transform; lump.Model.SetParent(lump.Root, false);
                     lump.Model.localScale = Vector3.one * radius;
@@ -328,6 +329,7 @@ namespace StarlightCabaret
                 // gone from where it lay to somewhere else at once: taken for a piece of a broken lump or for a snowball when
                 // the stock is out, it is another lump now.
                 bool fresh = lump.State <= 0 && now > 0 || lump.Seen && now > 0 && lump.Root && (lump.Root.position - lump.Last).sqrMagnitude > 4; lump.Shown = fresh || lump.State < 0 ? radius : Mathf.MoveTowards(lump.Shown, radius, dt * .35f); lump.State = now;
+                Wear(lump, now == Coal ? i : -1);
                 // (The plain shape is the collider the grabber aims at: it is as big as the lump too.)
                 if (lump.Body) lump.Body.localScale = Vector3.one * (lump.Shown * 2);
                 lump.Model.localScale = Vector3.one * lump.Shown;
@@ -608,6 +610,18 @@ namespace StarlightCabaret
 
         /// In the light the estate's own snow lies in: its night bounce, not the game's probes.
         internal static void LitAsSnow(Renderer r) { var b = instance ? instance.bounce : null; if (b != null && !b.isEmpty) { r.lightProbeUsage = LightProbeUsage.CustomProvided; r.SetPropertyBlock(b); } }
+        /// Snow, or while the mine has the lump its coal or its nut.
+        void Wear(Lump lump, int coal)
+        {
+            Mesh mesh = null; Material material = null;
+            int look = coal >= 0 && Prison.Dressed(coal, out mesh, out material) ? Prison.IsNut(coal) ? 2 : 1 : 0;
+            if (look == lump.Look) return;
+            lump.Look = look;
+            var drawn = lump.Model.GetComponent<MeshRenderer>();
+            if (look == 0) { drawn.sharedMaterial = snow; lump.Model.GetComponent<MeshFilter>().sharedMesh = shapes[Array.IndexOf(lumps, lump) % shapes.Length]; if (!bounce.isEmpty) drawn.SetPropertyBlock(bounce); drawn.lightProbeUsage = probes; return; }
+            drawn.SetPropertyBlock(null); drawn.lightProbeUsage = LightProbeUsage.Off;
+            drawn.sharedMaterial = material; lump.Model.GetComponent<MeshFilter>().sharedMesh = mesh;
+        }
         // ---- packing a snowball
         /// Out of doors, on snow, with empty hands and one's eyes on the ground: the use key packs a snowball.
         internal static bool Use(PlayerController pc, bool pressed, KeyCode key, out string hint)

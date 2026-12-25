@@ -12,7 +12,7 @@ namespace StarlightCabaret {
  internal static class HallAcoustics {
   /// Off: the hall gets the small room like the rest (the probe measures the difference and the cost).
   internal static bool On=true;
-  internal static ReverbPreset Hall,Air,Small;
+  internal static ReverbPreset Hall,Air,Small,Mine;
   static readonly Action<ReverbDirector> Apply=AccessTools.MethodDelegate<Action<ReverbDirector>>(AccessTools.Method(typeof(ReverbDirector),"NewPreset"));
   static ReverbPreset Make(string name,float room,float roomHF,float roomLF,float decay,float hfRatio,float reflections,float reflectDelay,float reverb,float reverbDelay,float hfReference,float lfReference){
    var p=ScriptableObject.CreateInstance<ReverbPreset>();p.name=name;p.hideFlags=HideFlags.HideAndDontSave;p.dryLevel=0;p.room=room;p.roomHF=roomHF;p.roomLF=roomLF;p.decayTime=decay;p.decayHFRatio=hfRatio;
@@ -25,12 +25,13 @@ namespace StarlightCabaret {
   // about three quarters of its decayTime, and at -1000 mB room the hall was too dry for music (C80 +11 dB, EDT 0.3 s).
   static void Make(){if(Hall)return;
    Hall=Make("Reverb - Starlight concert hall",-500,-250,-150,2.0f,.9f,-400,.013f,-100,.022f,5000,200);
+   Mine=Make("Reverb - Starlight mine",-900,-500,-100,1.1f,.6f,-150,.009f,-350,.014f,4200,220);
    Air=Make("Reverb - Starlight open air",-10000,-10000,0,.3f,.5f,-10000,0,-10000,0,5000,250);}
   /// Every frame (StageRoles). Only when the wanted room changes is the director told: it then glides there.
   internal static void Tick(){var director=ReverbDirector.instance;if(!director)return;Make();
    if(!Small)Small=director.currentPreset??ScriptableObject.CreateInstance<ReverbPreset>();
    var ears=StagePA.Ears();var p=ears?ears.position-CabaretPlugin.Origin:new Vector3(0,1.6f,0);
-   var want=StagePA.Inside(p)>.5f?(On?Hall:Small):StagePA.InWing()||StagePA.InLobby(p)?Small:Air;
+   var want=ears&&Prison.Contains(ears.position)?Mine:StagePA.Inside(p)>.5f?(On?Hall:Small):StagePA.InWing()||StagePA.InLobby(p)?Small:Air;
    if(director.currentPreset==want)return;director.currentPreset=want;director.lerpMult=1;Apply(director);}
  }
 }

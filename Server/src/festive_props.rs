@@ -146,7 +146,7 @@ impl Room {
             }
             FestiveMode::Activate if kind == TRAIN_TICKET => {
                 // No way out of a sealed quest via a ticket brought in from outside.
-                if p.wing.is_some() { return Err("ticket_in_quest".into()); }
+                if p.wing.is_some() || p.mine { return Err("ticket_in_quest".into()); }
                 // The same atomic seat allocation and warp as a host sending a guest to the train.
                 // A full train fails before either the held ticket or the player changes.
                 self.quest_to_train(actor)?;

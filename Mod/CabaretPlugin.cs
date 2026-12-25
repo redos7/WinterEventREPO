@@ -170,6 +170,8 @@ namespace StarlightCabaret
                     yield return null;
                     using(LoadTrace.Mark("build "+"QuestWing")){root.AddComponent<QuestWing>();}
                     yield return null;
+                    using(LoadTrace.Mark("build "+"Prison")){root.AddComponent<Prison>();root.AddComponent<PrisonClock>();}
+                    yield return null;
                     using(LoadTrace.Mark("build "+"QuestRooms")){root.AddComponent<QuestRooms>();}
                     yield return null;
                     using(LoadTrace.Mark("build "+"PartyGame")){root.AddComponent<PartyGame>();}
@@ -531,7 +533,8 @@ namespace StarlightCabaret
             // A held item keeps priority over packing. SnowAt includes the yard,
             // excludes the raised gallery and ice, and uses the same map as the server.
             if(festivities&&festivities.Use(input,pressed,use.Value,out var festiveHint))hint=festiveHint;
-            else if(PropThrow.Use(input,use.Value,out var wingHint))hint=wingHint;
+            else if(PropThrow.Use(input,use.Value,out var wingHint)){hint=wingHint;string belongs=Prison.Belongs();if(belongs.Length>0)hint=hint.Length>0?hint+"   •   "+belongs:belongs;}
+            else if(Prison.Use(input,use.Value,out var mineHint))hint=mineHint;
             else if(input&&Snowmen.Use(pc,pressed,use.Value,out var packHint))hint=packHint;
         }
         // The DJ's booth (2.19): E opens the desk and steps the DJ behind it (F's move); a guest at the booth is told

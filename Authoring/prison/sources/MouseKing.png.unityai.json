@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "gpt-image-2-6-flare",
+  "orgId": "10170500054293",
+  "jobId": "01a2abfe-f8b7-775b-ae79-6607182e7acd",
+  "assetId": "01a2abff-316f-769c-8fe6-ae79fa3d71c8",
+  "approval": "yes",
+  "prompt": "One original full-length wooden mouse king toy, a small shabby deposed king now a cheerful prisoner. Upright standing plump mouse with an oversized head, huge round ears with one notched, long snout with two buck teeth, sly half-closed bright eyes, carved whiskers held close to the cheeks, grey painted fur. Crooked battered tin crown fixed tight on the head between the ears, a tattered crimson collar with a grubby white ermine trim fitted close to the shoulders, a short black and white striped prison vest, bare feet. A thick wooden tail curving out clearly to one side, away from the legs. Front-facing perfectly upright A pose, both empty small paws clearly separated from the belly, arms forty degrees outward, short slightly spaced legs, both soles level. Sturdy classic European winter cabaret toy craftsmanship, carved painted wood, simple chunky shapes, gently worn lacquer painted texture with chipped edges, limited detail, readable at miniature scale. Orthographic front view with soft even studio illumination, whole figure with margin, transparent background. No props, no pedestal, no background, no shadow, no text.",
+  "modelName": "GPT Image 2.6 Flare",
+  "modality": "Image",
+  "params": {
+    "prompt": "One original full-length wooden mouse king toy, a small shabby deposed king now a cheerful prisoner. Upright standing plump mouse with an oversized head, huge round ears with one notched, long snout with two buck teeth, sly half-closed bright eyes, carved whiskers held close to the cheeks, grey painted fur. Crooked battered tin crown fixed tight on the head between the ears, a tattered crimson collar with a grubby white ermine trim fitted close to the shoulders, a short black and white striped prison vest, bare feet. A thick wooden tail curving out clearly to one side, away from the legs. Front-facing perfectly upright A pose, both empty small paws clearly separated from the belly, arms forty degrees outward, short slightly spaced legs, both soles level. Sturdy classic European winter cabaret toy craftsmanship, carved painted wood, simple chunky shapes, gently worn lacquer painted texture with chipped edges, limited detail, readable at miniature scale. Orthographic front view with soft even studio illumination, whole figure with margin, transparent background. No props, no pedestal, no background, no shadow, no text.",
+    "quality": "high",
+    "background": "transparent",
+    "width": 1024,
+    "height": 1024
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2abfe-f8b7-775b-ae79-6607182e7acd",
+    "format": "png",
+    "sha256": "e4043305c0e19a8fcc36e447654699c18f4c62fc5f611ed8d5996175d1e7d1b8"
+  },
+  "pointsCost": 11,
+  "createdAt": "2026-12-25T06:59:20.2341670+00:00"
+}

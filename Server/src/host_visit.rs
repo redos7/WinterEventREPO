@@ -84,6 +84,9 @@ impl Room {
         if p.role.kind != VISIT_ROLE {
             return Err("host_required".into());
         }
+        if room == PRISON_ROOM && (p.wing.is_none() || p.role.visit.is_some()) {
+            return self.jail_visit(actor);
+        }
         let index = self.quest_room(room)?;
         if matches!(self.quest_def()?.rooms[index].puzzle, PuzzleDef::Voyage { .. }) {
             return Err("visit_voyage".into());

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a2ac44-dde8-7796-a2bc-69e8346eff35",
+  "assetId": "01a2ac44-fdc6-76e2-bce7-aa9ce45810bf",
+  "approval": "yes",
+  "prompt": "A heavy ring of old iron keys shaken and jingling once on a guard's belt. Isolated high fidelity game sound effect, dry, close, old wood iron and coal, no music, no speech.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "A heavy ring of old iron keys shaken and jingling once on a guard's belt. Isolated high fidelity game sound effect, dry, close, old wood iron and coal, no music, no speech.",
+    "duration": 1.6,
+    "output_format": "wav_mono"
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2ac44-dde8-7796-a2bc-69e8346eff35",
+    "format": "wav",
+    "sha256": "4559c8b3a8402bb8a21866d5eb033cc0cfae6b1a5f516d44d88031a85cf071d0"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-25T08:15:32.9439440+00:00"
+}

@@ -630,6 +630,8 @@ pub(crate) struct Player {
     thrown: Option<u64>,
     // Wing room the player is in; None is the estate. Changed only by `warp`.
     wing: Option<usize>,
+    /// In the prison mine: shut in, or a host or a camera looking in (prison.rs).
+    mine: bool,
     // Bumped on every teleport so a client knows not to smooth across it.
     warp: u32,
     // The freestanding door changes space without ever changing the warp counter.
@@ -963,6 +965,8 @@ pub struct Room {
     host_coins: HostCoins,
     /// The host's titles for players (player_titles.rs); kept in the ledger's side file.
     titles: Titles,
+    /// Who is in the prison mine and for how long (prison.rs); not checkpointed.
+    jail: Jail,
     dj_track: Option<DjTrack>,
     /// The tick of the last title or crossfader the hall was shown (the rate limit outlives a stop).
     dj_track_at: Option<u64>,
@@ -1124,6 +1128,7 @@ impl Room {
         let snow = Self::snow_new(&map);
         let fires = Self::fires_new(&map);
         let seats = vec![0; map.seats.len()];
+        install_prison(&mut physics, &map);
         let mut made = Self {
             room,
             open: false,
@@ -1165,6 +1170,7 @@ impl Room {
             ledger: Ledger::default(),
             host_coins: HostCoins::default(),
             titles: Titles::default(),
+            jail: Jail::default(),
             dj_track: None,
             dj_track_at: None,
             hall: HallLightState::default(),
@@ -1386,6 +1392,7 @@ impl Room {
                 hand_prop: None,
                 thrown: None,
                 wing: None,
+                mine: false,
                 warp: 0,
                 doorway_at_warp: None,
                 high: false,
@@ -1407,6 +1414,7 @@ impl Room {
         self.evening_rejoin(actor);
         self.title_rejoin(actor);
         self.festive_gifts_rejoin(actor);
+        self.jail_rejoin(actor);
         self.revision += 1;
         Ok(())
     }
@@ -1445,6 +1453,7 @@ impl Room {
             night.trip = None;
         }
         self.quest_leave(actor, &p.name);
+        self.jail_leave(actor, &p.name);
         self.title_leave(actor, &p.name);
         self.screen_leave(actor);
         self.photos.leave(actor);
@@ -1523,6 +1532,9 @@ impl Room {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         if p.removed {
             return Err("removed".into());
+        }
+        if self.jail_refuses(actor, &action) {
+            return Err("jailed".into());
         }
         if let Action::Property { key, expected, value } = &action
             && key == photo_archive::KEY
@@ -2093,7 +2105,7 @@ impl Room {
         let stations: Vec<(i32, Vector, f32, Option<usize>, u32)> = self
             .players
             .iter()
-            .map(|(actor, p)| (*actor, self.physics.bodies[p.body].translation(), p.input.as_ref().map_or(0., |i| i.yaw), p.wing, p.warp))
+            .map(|(actor, p)| (*actor, self.physics.bodies[p.body].translation(), p.input.as_ref().map_or(0., |i| i.yaw), p.zone(), p.warp))
             .collect();
         for (actor, p) in self.players.iter_mut() {
             // Consumed every step, so a press made while seated, riding or
@@ -2109,7 +2121,7 @@ impl Room {
                 // room they are playing. When the server puts them somewhere else (their room starts or ends,
                 // the host sends them to the hall or the train) it lets go and stays where it is: the operator
                 // is nobody's team-mate, and was carried out of every room a team left.
-                let kept = stations.iter().find(|s| s.0 == p.role.follow).filter(|s| s.3 == p.wing && (s.4 == p.role.follow_warp || s.3.is_some()));
+                let kept = stations.iter().find(|s| s.0 == p.role.follow).filter(|s| s.3 == p.zone() && (s.4 == p.role.follow_warp || s.3.is_some()));
                 if let Some((_, at, yaw, _, warp)) = kept {
                     p.role.follow_warp = *warp;
                     // Two metres behind and a little above the followed player's heading.
@@ -2746,6 +2758,7 @@ impl Room {
                 }
                 pos = match wing {
                     Some((quest, room)) => self.map.point(quest.rooms[room].spawns[0]),
+                    None if p.mine => self.map.point(PRISON_AT) + Vector::Y,
                     None => self.map.point(self.map.arrivals[p.arrival]) + Vector::Y * 0.4,
                 };
                 self.physics.bodies[p.body].set_linvel(Vector::ZERO, true);
@@ -2767,6 +2780,10 @@ impl Room {
                 pos.x = pos.x.clamp(centre.x - ABYSS_LIMIT, centre.x + ABYSS_LIMIT);
                 let north = if in_hour_wheel(local) || in_workshop(local) { 99. } else { ABYSS_LIMIT };
                 pos.z = pos.z.clamp(centre.z - south, centre.z + north);
+            } else if p.mine {
+                let centre = self.map.point(PRISON_AT);
+                pos.x = pos.x.clamp(centre.x - PRISON_HALF[0] + 0.3, centre.x + PRISON_HALF[0] - 0.3);
+                pos.z = pos.z.clamp(centre.z - PRISON_HALF[1] + 0.3, centre.z + PRISON_HALF[1] - 0.3);
             } else {
                 let bounds = wing.map_or(self.map.bounds, |(quest, _)| quest.bounds);
                 pos.x = pos.x.clamp(origin[0] + bounds[0] + 0.3, origin[0] + bounds[2] - 0.3);
@@ -2795,6 +2812,7 @@ impl Room {
                 eprintln!("PLAYERTRACE T {:.1} {tick} {actor} {:.4} {:.4} {:.4} {:.3} {:.3} {:.3} {}", wall_ms(), pos.x, pos.y, pos.z, v.x, v.y, v.z, p.applied_seq);
             }
         }
+        self.jail_step();
         self.stage_fence_step();
         self.party_step();
         self.step_stall_cat();
@@ -2838,7 +2856,7 @@ impl Room {
     pub fn snapshot(&self) -> Value {
         let props = self.props_snapshot();
         let players = self.players.iter().map(|(actor,p)| {
-            let mut row = json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"look":p.look,"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":(self.physics.bodies[p.body].translation() + self.physics.bodies[p.body].rotation() * Vector::Y * p.lift()).to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.riding(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat});
+            let mut row = json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"look":p.look,"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":(self.physics.bodies[p.body].translation() + self.physics.bodies[p.body].rotation() * Vector::Y * p.lift()).to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.riding(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":if p.mine {self.map.quest.as_ref().map(|q|q.rooms.len())} else {p.wing},"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat});
             if let Some(clock) = self.floor_clock(*actor, p) {
                 row["role"]["floor_clock"] = clock;
             }
@@ -2921,6 +2939,7 @@ impl Room {
         self.glass_put(&mut state);
         self.water_put(&mut state);
         self.road_put(&mut state);
+        self.jail_put(&mut state);
         state["players"] = Value::Array(players);
         if let Some(archive) = self.photos.snapshot() {
             state["photo_archive"] = archive;
@@ -3945,6 +3964,10 @@ include!("festive_gifts.rs");
 include!("petards.rs");
 include!("fire.rs");
 include!("snow.rs");
+include!("prison.rs");
+include!("prison_tests.rs");
+include!("prison_work.rs");
+include!("prison_work_tests.rs");
 include!("snow_dive_tests.rs");
 include!("route_tests.rs");
 include!("route_world.rs");

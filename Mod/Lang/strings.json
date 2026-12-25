@@ -6076,6 +6076,214 @@
    "ru": "титула нет",
    "en": "no title"
   },
+  "prison.021f32f3": {
+   "ru": "Тише! Он сейчас уснёт у печки, и я покажу ему язык.",
+   "en": "Hush! He is about to doze off by the stove, and I will stick out my tongue at him."
+  },
+  "prison.152fd0d3": {
+   "ru": "В бункере угля: ",
+   "en": "Coal in the hopper: "
+  },
+  "prison.17b00ff8": {
+   "ru": "выпустили раньше срока",
+   "en": "let out early"
+  },
+  "prison.1c3f9880": {
+   "ru": "   Поговорить с Мышиным королём",
+   "en": "   Talk to the Mouse King"
+  },
+  "prison.20280d7c": {
+   "ru": "   Потрясти дверь",
+   "en": "   Rattle the door"
+  },
+  "prison.25d17734": {
+   "ru": "Орех — Щелкунчику в окошко",
+   "en": "Take the nut to the Nutcracker's hatch"
+  },
+  "prison.27fe79ff": {
+   "ru": "минута|минуты|минут",
+   "en": "minute|minutes"
+  },
+  "prison.32404d5b": {
+   "ru": "Свобода!",
+   "en": "Freedom!"
+  },
+  "prison.35d1a8f8": {
+   "ru": "   Стукнуть по трубе",
+   "en": "   Knock on the pipe"
+  },
+  "prison.429a6346": {
+   "ru": "   Держать — замах, отпустить — удар",
+   "en": "   Hold to raise, let go to strike"
+  },
+  "prison.49613048": {
+   "ru": "   Повесить кирку",
+   "en": "   Hang up the pickaxe"
+  },
+  "prison.498d4175": {
+   "ru": "   Дёрнуть рычаг",
+   "en": "   Pull the lever"
+  },
+  "prison.500d32fa": {
+   "ru": "в тюрьме",
+   "en": "in prison"
+  },
+  "prison.5d32f745": {
+   "ru": "Этот игрок уже не в тюрьме",
+   "en": "This player is no longer in prison"
+  },
+  "prison.5d4d2f68": {
+   "ru": "Стучишь фальшиво. У меня во дворце за это… тоже стучали.",
+   "en": "You are off key. At my palace, for that… they knocked too."
+  },
+  "prison.610e7e45": {
+   "ru": "Игрок сейчас в тюрьме",
+   "en": "The player is in prison now"
+  },
+  "prison.6b6a41a5": {
+   "ru": "Вас выпустили!",
+   "en": "You have been let out!"
+  },
+  "prison.75c53a47": {
+   "ru": "Нужна кирка: они висят слева от угля",
+   "en": "You need a pickaxe: they hang to the left of the coal"
+  },
+  "prison.7dd21f33": {
+   "ru": "   Провести кружкой по решётке",
+   "en": "   Run a mug along the bars"
+  },
+  "prison.7df92169": {
+   "ru": "полный бункер",
+   "en": "a full hopper"
+  },
+  "prison.84a98ba8": {
+   "ru": "Тюрьма",
+   "en": "Prison"
+  },
+  "prison.8a0ff1c6": {
+   "ru": "Выпустить",
+   "en": "Let out"
+  },
+  "prison.8ec462c3": {
+   "ru": "срок: ",
+   "en": "sentence: "
+  },
+  "prison.96238e34": {
+   "ru": "Я тут не сижу. Я тут царствую.",
+   "en": "I am not locked up here. I reign here."
+  },
+  "prison.978bc157": {
+   "ru": "Копай, копай. Я двести лет копаю. Ложкой.",
+   "en": "Dig, dig. I have been digging for two hundred years. With a spoon."
+  },
+  "prison.9979d69c": {
+   "ru": "Ведущего в тюрьму не посадить",
+   "en": "A host cannot be sent to prison"
+  },
+  "prison.a0b875ce": {
+   "ru": "Заглянуть",
+   "en": "Look in"
+  },
+  "prison.a1dcc5b7": {
+   "ru": "песенка на трубах",
+   "en": "the tune on the pipes"
+  },
+  "prison.ac91c769": {
+   "ru": "Бункер ещё не полон",
+   "en": "The hopper is not full yet"
+  },
+  "prison.b6d1c8e3": {
+   "ru": "Полный бункер — и срок короче. Арифметика!",
+   "en": "A full hopper, a shorter sentence. Arithmetic!"
+  },
+  "prison.b8111463": {
+   "ru": "Уголь на Рождество? Поздравляю, ты в списке плохих.",
+   "en": "Coal for Christmas? Congratulations, you are on the naughty list."
+  },
+  "prison.bcf331aa": {
+   "ru": "на сколько?",
+   "en": "how long?"
+  },
+  "prison.bd91ff59": {
+   "ru": "Руки заняты: сначала положите, что несёте",
+   "en": "Your hands are full: put down what you carry first"
+  },
+  "prison.c0b2865b": {
+   "ru": "В тюрьме больше нет мест",
+   "en": "The prison is full"
+  },
+  "prison.c1f3afc3": {
+   "ru": " из 6",
+   "en": " of 6"
+  },
+  "prison.c2000d3d": {
+   "ru": "срок вышел",
+   "en": "time served"
+  },
+  "prison.c5f90688": {
+   "ru": "   Нацарапать чёрточку",
+   "en": "   Scratch a mark"
+  },
+  "prison.c6652c81": {
+   "ru": "В тюрьму…",
+   "en": "To prison…"
+  },
+  "prison.c68edaca": {
+   "ru": "{0} — на свободе",
+   "en": "{0} is free"
+  },
+  "prison.cbfad825": {
+   "ru": "Семь голов у меня было. Осталась самая умная.",
+   "en": "I had seven heads once. The cleverest one stayed."
+  },
+  "prison.d3e922ad": {
+   "ru": "За что я здесь? За сыр. За ОЧЕНЬ большой сыр.",
+   "en": "What am I in for? Cheese. A VERY big cheese."
+  },
+  "prison.d7d0bcc3": {
+   "ru": "золотой орех",
+   "en": "the golden nut"
+  },
+  "prison.db8ee130": {
+   "ru": "Такого срока нет",
+   "en": "There is no such sentence"
+  },
+  "prison.e309948e": {
+   "ru": "   Взять кирку",
+   "en": "   Take a pickaxe"
+  },
+  "prison.e8b776a9": {
+   "ru": "Корона настоящая. Из-под шпрот.",
+   "en": "The crown is real. It came off a tin of sprats."
+  },
+  "prison.eeb0a97f": {
+   "ru": "Выйдешь — передай наверху: трон мой, сыр мой, я вернусь.",
+   "en": "When you get out, tell them upstairs: my throne, my cheese, I will be back."
+  },
+  "prison.f3d11e1b": {
+   "ru": "{0} — в тюрьме",
+   "en": "{0} is in prison"
+  },
+  "prison.f5125b5f": {
+   "ru": "1 мин",
+   "en": "1 min"
+  },
+  "prison.f709ec56": {
+   "ru": "Уголь — в бункер",
+   "en": "Coal goes into the hopper"
+  },
+  "prison.f9403ff8": {
+   "ru": "Деревянный меня боится. Видишь, решётку поставил!",
+   "en": "The wooden one is afraid of me. See, he put up bars!"
+  },
+  "prison.fc56cc0a": {
+   "ru": "Золотой орех увидишь — неси деревянному. У него зубы, у нас срок.",
+   "en": "Find a golden nut, take it to the wooden one. He has the teeth, we have the time."
+  },
+  "prison.fd139e1f": {
+   "ru": "ВЫ В ТЮРЬМЕ",
+   "en": "YOU ARE IN PRISON"
+  },
   "questconsole.0656d6b8": {
    "ru": "Поиск уже изменился",
    "en": "The scavenger hunt has changed"

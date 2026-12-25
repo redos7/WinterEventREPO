@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "gpt-image-2-6-flare",
+  "orgId": "10170500054293",
+  "jobId": "01a2abfe-f9c7-7b40-afd5-cef5288be717",
+  "assetId": "01a2abff-35fc-7ff3-98c1-1c8371066c6e",
+  "approval": "yes",
+  "prompt": "One original full-length wooden nutcracker soldier toy, a stern but comical prison guard. Tall column body, oversized blocky head, wide hinged jaw with two rows of big square cream teeth and a dark gap where the jaw meets the face, bushy white carved mustache and short square beard on the jaw, thick black eyebrows, small sleepy round eyes, tall black shako hat with a tarnished brass lantern badge. Faded crimson greatcoat bodice with brass buttons, dark charcoal trousers, tall black boots, one iron ring of big keys hanging flat against the belt. Visible round peg joints with a thin dark gap at the neck, shoulders, elbows and hips. Front-facing perfectly upright A pose, both empty mitten hands clearly separated from the hips, arms straight forty degrees outward, straight slightly spaced legs and both boot soles level, bilateral symmetry. Sturdy classic European winter cabaret toy craftsmanship, carved painted wood, simple chunky shapes, gently worn lacquer painted texture with chipped edges, limited detail, readable at miniature scale. Orthographic front view with soft even studio illumination, whole figure with margin, transparent background. No props, no pedestal, no background, no shadow, no text.",
+  "modelName": "GPT Image 2.6 Flare",
+  "modality": "Image",
+  "params": {
+    "prompt": "One original full-length wooden nutcracker soldier toy, a stern but comical prison guard. Tall column body, oversized blocky head, wide hinged jaw with two rows of big square cream teeth and a dark gap where the jaw meets the face, bushy white carved mustache and short square beard on the jaw, thick black eyebrows, small sleepy round eyes, tall black shako hat with a tarnished brass lantern badge. Faded crimson greatcoat bodice with brass buttons, dark charcoal trousers, tall black boots, one iron ring of big keys hanging flat against the belt. Visible round peg joints with a thin dark gap at the neck, shoulders, elbows and hips. Front-facing perfectly upright A pose, both empty mitten hands clearly separated from the hips, arms straight forty degrees outward, straight slightly spaced legs and both boot soles level, bilateral symmetry. Sturdy classic European winter cabaret toy craftsmanship, carved painted wood, simple chunky shapes, gently worn lacquer painted texture with chipped edges, limited detail, readable at miniature scale. Orthographic front view with soft even studio illumination, whole figure with margin, transparent background. No props, no pedestal, no background, no shadow, no text.",
+    "quality": "high",
+    "background": "transparent",
+    "width": 1024,
+    "height": 1024
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2abfe-f9c7-7b40-afd5-cef5288be717",
+    "format": "png",
+    "sha256": "002ec5eba8dc8d5a762b35bf1098c63fdbb4bc504655f2bbb109d02ea9cad3b0"
+  },
+  "pointsCost": 11,
+  "createdAt": "2026-12-25T06:59:21.5407970+00:00"
+}

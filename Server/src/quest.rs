@@ -499,6 +499,11 @@ pub enum QuestCommand {
     /// Call in everybody who has wandered off: every guest on foot outside the hall and not playing a room
     /// (nor riding for one) is brought back to the hall. Stage roles stay where they are.
     Gather,
+    /// The prison (prison.rs): 60, 180, 300 or 600 `seconds` in the mine; `press` as for gifts.
+    Jail { actor: i32, seconds: u32, press: u32 },
+    JailFree { actor: i32 },
+    /// A prisoner's own: what they do in the mine (prison_work.rs).
+    JailWork { k: JailWork },
     /// Have a player's connection closed. They may come back; this is for the one who will not stop.
     Remove {
         actor: i32,
@@ -1020,6 +1025,7 @@ impl Room {
         p.crouched = false;
         p.crawling = false;
         p.wing = room;
+        p.mine = false;
         // A host's visit (host_visit.rs) ends with any other move; role_visit sets it again after its own.
         if p.role.visit.take().is_some() {
             p.role.return_position = None;
@@ -1238,6 +1244,9 @@ impl Room {
             }
             _ => {}
         }
+        if let QuestCommand::JailWork { k } = command {
+            return self.jail_work(actor, k);
+        }
         if let QuestCommand::Ping { ms, loss } = command {
             return self.ping_report(actor, ms, loss);
         }
@@ -1301,11 +1310,12 @@ impl Room {
                 if self.quest.runs.iter().any(Option::is_some) {
                     return Err("team_is_playing".into());
                 }
-                let guests: Vec<i32> = self.players.iter().filter(|(_, p)| p.role.kind.plays()).map(|(a, _)| *a).collect();
+                let guests: Vec<i32> = self.players.iter().filter(|(a, p)| p.role.kind.plays() && !self.is_jailed(**a)).map(|(a, _)| *a).collect();
                 if guests.len().div_ceil(size as usize) > MAX_TEAMS {
                     return Err("too_many_teams".into());
                 }
-                self.quest.teams.clear();
+                let jail = &self.jail.inside;
+                self.quest.teams.retain(|a, _| jail.contains_key(a));
                 self.quest.forget_absent_teams();
                 for (i, who) in guests.into_iter().enumerate() {
                     self.quest.teams.insert(who, (i / size as usize) as u8 + 1);
@@ -1313,7 +1323,7 @@ impl Room {
                 // Teams that have not played yet wait on the train; the hall is for those back
                 // from a room. A team that does not fit as a whole stays where it is.
                 for team in 1..=MAX_TEAMS as u8 {
-                    let members = self.quest.members(team);
+                    let members = self.free_members(team);
                     let room = self.activities.berths.iter().filter(|b| **b == 0 || members.contains(b)).count();
                     if members.is_empty() || room < members.len() {
                         continue;
@@ -1338,7 +1348,7 @@ impl Room {
                 if self.quest.running(team).is_some() {
                     return Err("team_is_playing".into());
                 }
-                let members = self.quest.members(team);
+                let members = self.free_members(team);
                 match place.as_str() {
                     "hall" => members.into_iter().for_each(|who| self.quest_to_hall(who)),
                     "train" => {
@@ -1359,7 +1369,7 @@ impl Room {
                 if !team_ok(team) {
                     return Err("invalid_team".into());
                 }
-                let members = self.quest.members(team);
+                let members = self.free_members(team);
                 let map = self.map.clone();
                 let def = &map.quest.as_ref().unwrap().rooms[index];
                 if members.is_empty() {
@@ -1412,12 +1422,13 @@ impl Room {
             QuestCommand::Reset => {
                 self.quest_def()?;
                 self.hour.forget_laps();
+                self.jail_release_all();
                 for index in 0..self.quest.runs.len() {
                     if self.quest.runs[index].is_some() {
                         self.quest_finish(index, Outcome::Skipped);
                     }
                 }
-                let stray: Vec<i32> = self.players.iter().filter(|(_, p)| p.wing.is_some() && !p.role.flying).map(|(a, _)| *a).collect();
+                let stray: Vec<i32> = self.players.iter().filter(|(_, p)| (p.wing.is_some() || p.mine) && !p.role.flying).map(|(a, _)| *a).collect();
                 stray.into_iter().for_each(|who| self.quest_to_hall(who));
                 let (seed, difficulty, goal) = (self.quest.seed, self.quest.difficulty, self.quest.goal);
                 let hunt_round = self.quest.hunt_round;
@@ -1537,7 +1548,11 @@ impl Room {
                 if !self.players.contains_key(&who) {
                     return Err("not_joined".into());
                 }
-                self.quest_to_hall(who);
+                if self.is_jailed(who) {
+                    self.jail_release(who, "freed");
+                } else {
+                    self.quest_to_hall(who);
+                }
             }
             QuestCommand::Gather => {
                 let hall = self.map.point([0., 0., 0.]);
@@ -1548,7 +1563,7 @@ impl Room {
                         let at = self.physics.bodies[p.body].translation() - hall;
                         // Guests only: the host, the DJ and the operator are where their part of the evening has
                         // them, landed or not; one of them is sent with `Home` when that is meant.
-                        p.role.kind.plays() && p.wing.is_none() && !p.role.flying && !self.activities.riding(who) && (at.x.abs() > 7.5 || at.z.abs() > 7.5)
+                        p.role.kind.plays() && p.wing.is_none() && !p.mine && !p.role.flying && !self.activities.riding(who) && (at.x.abs() > 7.5 || at.z.abs() > 7.5)
                     })
                     .map(|(who, _)| *who)
                     .collect();
@@ -1556,7 +1571,10 @@ impl Room {
                     self.quest_to_hall(who);
                 }
             }
+            QuestCommand::Jail { actor: who, seconds, press } => return self.jail(actor, who, seconds, press),
+            QuestCommand::JailFree { actor: who } => return self.jail_free(actor, who),
             QuestCommand::Remove { actor: who, reason } => self.kick(actor, who, &reason)?,
+            QuestCommand::JailWork { k } => return self.jail_work(actor, k),
             QuestCommand::Ping { ms, loss } => return self.ping_report(actor, ms, loss),
             QuestCommand::Ledger { before, name } => return self.ledger_request(actor, before, name),
             QuestCommand::Difficulty { level } => {

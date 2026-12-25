@@ -1,0 +1,536 @@
+#[cfg(test)]
+mod prison_work_tests {
+    use super::*;
+
+    const CENTRE: [f32; 3] = PRISON_AT;
+
+    fn cell() -> Room {
+        let mut r = prison_tests::evening(1);
+        prison_tests::jail(&mut r, 1, 600).unwrap();
+        let body = r.players[&1].body;
+        let at = spot(&r, 0., 1., 0.);
+        r.physics.bodies[body].set_translation(at, true);
+        run(&mut r, 1.);
+        r
+    }
+    fn run(r: &mut Room, seconds: f64) {
+        for _ in 0..crate::ticks(seconds) {
+            r.step();
+        }
+    }
+    fn spot(r: &Room, x: f32, y: f32, z: f32) -> Vector {
+        r.map.point([CENTRE[0] + x, CENTRE[1] + y, CENTRE[2] + z])
+    }
+    fn lies(r: &Room, lump: usize) -> Vector {
+        r.physics.bodies[r.props[r.snow.lumps[lump].prop].body].translation()
+    }
+
+    #[test]
+    fn coal_dropped_on_the_mine_floor_stays_whole_and_the_same_size() {
+        let mut r = cell();
+        let at = spot(&r, 3., 1.6, 2.);
+        let lump = r.coal_take(0.18, at, Vector::ZERO).unwrap();
+        run(&mut r, 3.);
+        let l = &r.snow.lumps[lump];
+        assert!(l.state == LumpState::Coal && l.r == 0.18, "state {:?} r {}", l.state, l.r);
+        let at = lies(&r, lump);
+        assert!((at.y - spot(&r, 0., 0.18, 0.).y).abs() < 0.03, "on the floor: {at:?}");
+    }
+    #[test]
+    fn coal_thrown_hard_at_the_wall_bounces_and_stays_inside() {
+        let mut r = cell();
+        let at = spot(&r, 2., 1.5, 0.);
+        let lump = r.coal_take(0.18, at, Vector::new(14., 2., 1.)).unwrap();
+        run(&mut r, 4.);
+        let at = lies(&r, lump) - spot(&r, 0., 0., 0.);
+        assert!(r.snow.lumps[lump].state == LumpState::Coal);
+        assert!(at.x.abs() < 8. && at.z.abs() < 7. && at.y > 0. && at.y < 1., "{at:?}");
+    }
+    #[test]
+    fn coal_lies_ninety_seconds_without_melting_or_being_taken_for_snow() {
+        let mut r = cell();
+        let at = spot(&r, -3., 0.3, 2.);
+        let lump = r.coal_take(0.18, at, Vector::ZERO).unwrap();
+        run(&mut r, 90.);
+        assert!(r.snow.lumps[lump].state == LumpState::Coal && !r.snow_lain(lump));
+    }
+    #[test]
+    fn a_prisoner_picks_coal_up_and_throws_it() {
+        let mut r = cell();
+        let at = spot(&r, 0., 0.3, 1.3);
+        let lump = r.coal_take(0.18, at, Vector::ZERO).unwrap();
+        run(&mut r, 1.);
+        let prop = r.snow.lumps[lump].prop;
+        let mut seq = 0;
+        let mut hold = |r: &mut Room, seconds: f64, pitch: f32| for _ in 0..crate::ticks(seconds) {
+            seq += 1;
+            r.input(1, Input { seq, yaw: 0., pitch, ..Default::default() }).unwrap();
+            r.step();
+        };
+        hold(&mut r, 0.2, 40.);
+        r.action(1, Action::PropGrab { prop, point: None }).unwrap();
+        hold(&mut r, 1.5, -10.);
+        let up = lies(&r, lump).y - spot(&r, 0., 0., 0.).y;
+        assert!(up > 0.6, "carried at {up}");
+        r.action(1, Action::PropThrow { strength: 1., aim: None }).unwrap();
+        hold(&mut r, 3., 0.);
+        let at = lies(&r, lump) - spot(&r, 0., 0., 0.);
+        assert!(at.z > 2.5 && r.snow.lumps[lump].state == LumpState::Coal, "{at:?} {:?}", r.snow.lumps[lump].state);
+    }
+    #[test]
+    fn eight_lumps_can_be_lent_and_all_come_back_to_the_snow() {
+        let mut r = cell();
+        let stock = |r: &Room| r.snow.lumps.iter().filter(|l| l.state == LumpState::Stock).count();
+        let before = stock(&r);
+        assert!(before >= 8 + 2, "spare lumps: {before}");
+        let lent: Vec<usize> = (0..8).map(|i| {
+            let at = spot(&r, i as f32 - 4., 1., 3.);
+            r.coal_take(0.14, at, Vector::ZERO).unwrap()
+        }).collect();
+        run(&mut r, 2.);
+        assert_eq!(stock(&r), before - 8);
+        for l in lent { r.snow_stock(l); }
+        run(&mut r, 1.);
+        assert_eq!(stock(&r), before);
+    }
+
+    fn work(r: &mut Room, actor: i32, k: JailWork) -> Result<()> {
+        r.quest_command(actor, QuestCommand::JailWork { k })
+    }
+    fn stand(r: &mut Room, actor: i32, x: f32, z: f32) {
+        let (body, at) = (r.players[&actor].body, spot(r, x, 0.9, z));
+        r.physics.bodies[body].set_translation(at, true);
+        r.step();
+    }
+    /// With a pick in hand before the digging place.
+    fn digger(r: &mut Room, actor: i32, face: usize) {
+        let [x, _, z] = prison_plan().rack;
+        stand(r, actor, x + 0.8, z);
+        work(r, actor, JailWork::Pick { on: true }).unwrap();
+        let [x, _, z] = prison_plan().faces[face].at;
+        stand(r, actor, x, z - 1.2);
+    }
+    fn strike(r: &mut Room, actor: i32, face: usize, full: bool) -> Result<()> {
+        run(r, 1.);
+        work(r, actor, JailWork::Strike { face: Some(face), full })
+    }
+    fn coal(r: &Room) -> Vec<usize> {
+        (0..r.snow.lumps.len()).filter(|i| r.snow.lumps[*i].state == LumpState::Coal).collect()
+    }
+    fn fill(r: &mut Room, lumps: usize) {
+        for _ in 0..lumps {
+            let at = spot(r, 2.7, 1.6, -3.25);
+            r.coal_take(0.15, at, Vector::ZERO).unwrap();
+            run(r, 1.2);
+        }
+    }
+    fn kinds(r: &Room) -> Vec<String> {
+        r.snapshot()["jail"]["events"].as_array().unwrap().iter().map(|e| e[2].as_str().unwrap().to_string()).collect()
+    }
+    fn ends(r: &Room, actor: i32) -> f64 {
+        (r.jail.inside[&actor].until - r.tick) as f64 / crate::ticks(1.) as f64
+    }
+    fn refused(what: Result<()>) -> String {
+        what.expect_err("should have been refused").to_string()
+    }
+    fn two() -> Room {
+        let mut r = prison_tests::evening(2);
+        for actor in [1, 2] {
+            prison_tests::jail(&mut r, actor, 600).unwrap();
+        }
+        run(&mut r, 0.5);
+        r.jail.work.nut_odds = 0;
+        r
+    }
+
+    #[test]
+    fn five_points_give_one_lump_and_two_people_share_a_place() {
+        let mut r = two();
+        digger(&mut r, 1, 3);
+        digger(&mut r, 2, 3);
+        strike(&mut r, 1, 3, true).unwrap();
+        strike(&mut r, 2, 3, true).unwrap();
+        assert_eq!((r.jail.work.faces[3], coal(&r).len()), (4, 0));
+        strike(&mut r, 1, 3, false).unwrap();
+        assert_eq!((r.jail.work.faces[3], coal(&r).len()), (0, 1));
+        run(&mut r, 2.);
+        let at = lies(&r, coal(&r)[0]) - spot(&r, 0., 0., 0.);
+        assert!(in_cell(at) && at.y < 0.3, "it lies before the coal: {at:?}");
+    }
+    #[test]
+    fn a_swing_too_soon_too_far_or_without_a_pick_counts_nothing() {
+        let mut r = two();
+        assert_eq!(refused(strike(&mut r, 2, 3, true)), "no_pick");
+        assert_eq!(refused(work(&mut r, 2, JailWork::Pick { on: true })), "out_of_reach");
+        digger(&mut r, 1, 3);
+        strike(&mut r, 1, 3, true).unwrap();
+        run(&mut r, 0.4);
+        assert_eq!(refused(work(&mut r, 1, JailWork::Strike { face: Some(3), full: false })), "too_soon");
+        run(&mut r, 0.2);
+        work(&mut r, 1, JailWork::Strike { face: Some(3), full: true }).unwrap();
+        assert_eq!(r.jail.work.faces[3], 3, "no time to raise it fully: a short swing");
+        assert_eq!(refused(strike(&mut r, 1, 6, true)), "out_of_reach");
+        assert_eq!(refused(strike(&mut r, 1, 8, true)), "invalid_face");
+        assert_eq!(r.jail.work.faces, [0, 0, 0, 3, 0, 0, 0, 0]);
+        strike(&mut r, 1, 3, false).unwrap();
+        run(&mut r, 1.);
+        work(&mut r, 1, JailWork::Strike { face: None, full: true }).unwrap();
+        assert!(kinds(&r).contains(&"ring".to_string()));
+    }
+    #[test]
+    fn with_eight_lumps_out_a_place_cracks_but_holds() {
+        let mut r = two();
+        digger(&mut r, 1, 3);
+        for i in 0..8 {
+            let at = spot(&r, -6. + i as f32, 0.3, 0.);
+            r.coal_take(0.15, at, Vector::ZERO).unwrap();
+        }
+        for _ in 0..4 {
+            strike(&mut r, 1, 3, true).unwrap();
+        }
+        assert_eq!((r.jail.work.faces[3], coal(&r).len()), (4, 8));
+        let one = coal(&r)[0];
+        r.snow_stock(one);
+        strike(&mut r, 1, 3, false).unwrap();
+        assert_eq!((r.jail.work.faces[3], coal(&r).len()), (0, 8));
+    }
+    #[test]
+    fn six_lumps_and_the_lever_empty_the_hopper_and_take_fifteen_seconds_off() {
+        let mut r = two();
+        stand(&mut r, 1, 3.9, -2.2);
+        fill(&mut r, 5);
+        assert_eq!((r.jail.work.hopper, coal(&r).len()), (5, 0));
+        assert_eq!(refused(work(&mut r, 1, JailWork::Lever)), "hopper_not_full");
+        fill(&mut r, 1);
+        let before = [ends(&r, 1), ends(&r, 2)];
+        assert_eq!(refused(work(&mut r, 2, JailWork::Lever)), "out_of_reach");
+        work(&mut r, 1, JailWork::Lever).unwrap();
+        assert_eq!(r.jail.work.hopper, 0);
+        assert!((before[0] - ends(&r, 1) - 15.).abs() < 0.1 && (before[1] - ends(&r, 2) - 15.).abs() < 0.1);
+    }
+    /// Picks a lump up at one's feet, before the hopper, and looks at its mouth.
+    fn carry_to_the_hopper(r: &mut Room, lump: usize, x: f32, z: f32, down: f32) {
+        stand(r, 1, x, z);
+        let prop = r.snow.lumps[lump].prop;
+        let mut seq = 1000;
+        let mut look = |r: &mut Room, seconds: f64, pitch: f32| for _ in 0..crate::ticks(seconds) {
+            seq += 1;
+            r.input(1, Input { seq, yaw: 180., pitch, ..Default::default() }).unwrap();
+            r.step();
+        };
+        look(r, 0.2, 60.);
+        r.action(1, Action::PropGrab { prop, point: None }).unwrap();
+        look(r, 0.4, 60.);
+        look(r, 1.5, down);
+        r.action(1, Action::PropRelease).unwrap();
+        run(r, 1.);
+    }
+    #[test]
+    fn a_lump_held_against_the_hopper_climbs_over_its_rim() {
+        for (x, z, down) in [(2.2, -1.7, 8.), (3.1, -1.7, 8.), (2.7, -1.7, 0.), (2.7, -1.7, 25.), (3.1, -1.8, 8.), (3.1, -1.9, 8.), (3.1, -2.05, 8.)] {
+            let mut r = cell();
+            let at = spot(&r, x - 0.1, 0.2, z - 0.35);
+            let lump = r.coal_take(0.15, at, Vector::ZERO).unwrap();
+            run(&mut r, 0.5);
+            carry_to_the_hopper(&mut r, lump, x, z, down);
+            assert_eq!(r.jail.work.hopper, 1, "from {x} {z}, looking {down} down: lies at {:?}", lies(&r, lump) - spot(&r, 0., 0., 0.));
+        }
+    }
+    #[test]
+    fn a_full_hopper_and_the_nut_spring_back_out() {
+        let mut r = two();
+        fill(&mut r, 6);
+        fill(&mut r, 1);
+        let left = coal(&r);
+        assert_eq!((r.jail.work.hopper, left.len()), (6, 1));
+        let at = lies(&r, left[0]) - spot(&r, 0., 0., 0.);
+        assert!(at.z > -2.5 && in_cell(at), "back in the mine: {at:?}");
+        r.jail.work.nut = Some(left[0]);
+        r.jail.work.hopper = 2;
+        let to = spot(&r, 2.7, 1.6, -3.25);
+        let body = r.snow_body(left[0]);
+        r.physics.bodies[body].set_translation(to, true);
+        run(&mut r, 1.5);
+        assert_eq!((r.jail.work.hopper, r.jail.work.nut), (2, Some(left[0])));
+    }
+    #[test]
+    fn a_lump_thrown_hard_breaks_in_two_but_never_into_a_ninth() {
+        let mut r = cell();
+        r.jail.work.nut_odds = 0;
+        let at = spot(&r, 0., 1.5, 2.);
+        let lump = r.coal_take(0.19, at, Vector::new(0., 1., 11.)).unwrap();
+        run(&mut r, 1.5);
+        assert_eq!(coal(&r).len(), 2, "two pieces");
+        assert!(coal(&r).iter().all(|l| r.snow.lumps[*l].r < 0.19));
+        assert!(kinds(&r).contains(&"break".to_string()));
+        for l in coal(&r) { r.snow_stock(l); }
+        for i in 0..7 {
+            let at = spot(&r, -6. + i as f32, 0.3, -1.);
+            r.coal_take(0.19, at, Vector::ZERO).unwrap();
+        }
+        r.coal_take(0.19, at, Vector::new(0., 1., 11.)).unwrap();
+        run(&mut r, 1.5);
+        assert_eq!(coal(&r).len(), 8);
+        let _ = lump;
+    }
+    #[test]
+    fn a_lump_dropped_from_the_hands_stays_whole() {
+        let mut r = cell();
+        let at = spot(&r, 0., 1.5, 2.);
+        r.coal_take(0.19, at, Vector::new(1., 0., 1.)).unwrap();
+        run(&mut r, 2.);
+        assert_eq!(coal(&r).len(), 1);
+    }
+    fn hear(r: &mut Room) -> Vec<u8> {
+        for _ in 0..crate::ticks(60.) {
+            if r.jail.work.tune.from != 0 && r.tick >= r.jail.work.tune.over() {
+                return r.jail.work.tune.notes.clone();
+            }
+            r.step();
+        }
+        panic!("no tune in a minute");
+    }
+    fn knock(r: &mut Room, note: u8) {
+        run(r, 0.4);
+        work(r, 1, JailWork::Pipe { pipe: note as usize }).unwrap();
+    }
+    #[test]
+    fn a_tune_repeated_takes_time_off_and_grows_to_six() {
+        let mut r = two();
+        stand(&mut r, 1, 4.2, 2.6);
+        for length in [3, 4, 5, 6, 3] {
+            let notes = hear(&mut r);
+            assert_eq!(notes.len(), length);
+            let before = ends(&r, 2);
+            let from = r.tick;
+            for n in &notes { knock(&mut r, *n); }
+            let spent = (r.tick - from) as f64 / crate::ticks(1.) as f64;
+            assert!((before - ends(&r, 2) - spent - 15.).abs() < 0.1, "{length}: {} -> {}", before, ends(&r, 2));
+        }
+    }
+    #[test]
+    fn a_wrong_knock_starts_the_same_tune_over() {
+        let mut r = two();
+        stand(&mut r, 1, 4.2, 2.6);
+        let notes = hear(&mut r);
+        knock(&mut r, notes[0]);
+        assert_eq!(r.jail.work.tune.got, 1);
+        let before = ends(&r, 1);
+        knock(&mut r, (notes[1] + 1) % 3);
+        assert_eq!(r.jail.work.tune.got, 0);
+        assert!(before - ends(&r, 1) < 1.);
+        run(&mut r, 2.);
+        assert_eq!(hear(&mut r), notes);
+        assert_eq!(refused(work(&mut r, 1, JailWork::Pipe { pipe: 3 })), "invalid_pipe");
+        assert_eq!(refused(work(&mut r, 2, JailWork::Pipe { pipe: 0 })), "out_of_reach");
+    }
+    #[test]
+    fn one_lump_in_ten_is_the_nut_and_never_two_at_once() {
+        let mut r = two();
+        r.jail.work.nut_odds = 10;
+        digger(&mut r, 1, 3);
+        let (mut lumps, mut nuts) = (0, 0);
+        for _ in 0..600 {
+            r.jail.work.faces[3] = 4;
+            r.jail.work.struck.clear();
+            work(&mut r, 1, JailWork::Strike { face: Some(3), full: false }).unwrap();
+            lumps += 1;
+            nuts += r.jail.work.nut.is_some() as i32;
+            for l in coal(&r) { r.snow_stock(l); }
+            r.jail.work.nut = None;
+        }
+        assert_eq!(lumps, 600);
+        assert!((36..=88).contains(&nuts), "{nuts} of 600");
+        r.jail.work.nut_odds = 1;
+        for _ in 0..3 {
+            r.jail.work.faces[3] = 4;
+            r.jail.work.struck.clear();
+            work(&mut r, 1, JailWork::Strike { face: Some(3), full: false }).unwrap();
+        }
+        assert_eq!(coal(&r).len(), 3);
+        assert_eq!(r.jail.work.nut, Some(coal(&r)[0]), "the first one only");
+    }
+    #[test]
+    fn the_nut_handed_through_the_hatch_is_cracked_and_takes_thirty_seconds_off() {
+        let mut r = two();
+        let [x, y, z] = prison_plan().hatch;
+        let at = spot(&r, x, y, z + 0.35);
+        let nut = r.coal_take(0.12, at, Vector::ZERO).unwrap();
+        let plain = r.coal_take(0.15, at + Vector::X * 0.4, Vector::ZERO).unwrap();
+        r.jail.work.nut = Some(nut);
+        let (before, from) = (ends(&r, 1), r.tick);
+        r.step();
+        assert!(r.jail.work.nut.is_none() && r.snow.lumps[nut].state == LumpState::Stock && r.snow.lumps[plain].state == LumpState::Coal);
+        assert_eq!(r.snapshot()["jail"]["shelf"], json!(true));
+        while !kinds(&r).contains(&"crack".to_string()) {
+            r.step();
+            assert!(r.tick - from < crate::ticks(12.) as u64, "he comes and cracks it");
+        }
+        let spent = (r.tick - from) as f64 / crate::ticks(1.) as f64;
+        assert!((before - ends(&r, 1) - spent - 30.).abs() < 0.1);
+        assert_eq!(r.snapshot()["jail"]["shelf"], json!(false));
+    }
+    #[test]
+    fn the_last_one_out_sends_every_lump_home() {
+        let mut r = two();
+        let before = r.snow.lumps.iter().filter(|l| l.state == LumpState::Stock).count();
+        digger(&mut r, 1, 3);
+        for i in 0..6 {
+            let at = spot(&r, -4. + i as f32, 0.3, 0.);
+            r.coal_take(0.15, at, Vector::ZERO).unwrap();
+        }
+        stand(&mut r, 1, 0., 0.);
+        let flying = coal(&r)[0];
+        let body = r.snow_body(flying);
+        r.physics.bodies[body].set_linvel(Vector::new(2., 4., 1.), true);
+        let held = r.snow.lumps[coal(&r)[4]].prop;
+        r.input(1, Input { seq: 1, pitch: 60., ..Default::default() }).unwrap();
+        r.step();
+        r.action(1, Action::PropGrab { prop: held, point: None }).unwrap();
+        r.jail.work.hopper = 4;
+        r.jail.work.faces[2] = 3;
+        r.quest_command(prison_tests::HOST, QuestCommand::JailFree { actor: 2 }).unwrap();
+        r.step();
+        assert_eq!(coal(&r).len(), 6, "somebody is still inside");
+        r.quest_command(prison_tests::HOST, QuestCommand::JailFree { actor: 1 }).unwrap();
+        run(&mut r, 0.1);
+        assert!(coal(&r).is_empty() && r.players[&1].grab.is_none());
+        assert_eq!(r.snow.lumps.iter().filter(|l| l.state == LumpState::Stock).count(), before);
+        assert!(r.jail.work.picks.is_empty() && r.jail.work.hopper == 0 && r.jail.work.faces == [0; 8]);
+    }
+    #[test]
+    fn time_up_in_the_middle_of_a_swing_empties_the_hands() {
+        let mut r = two();
+        digger(&mut r, 1, 3);
+        strike(&mut r, 1, 3, true).unwrap();
+        r.jail.inside.get_mut(&1).unwrap().until = r.tick + 1;
+        run(&mut r, 0.1);
+        assert!(!r.jail.work.picks.contains(&1) && !r.players[&1].mine);
+        assert_eq!(refused(work(&mut r, 1, JailWork::Strike { face: Some(3), full: true })), "not_jailed");
+        assert_eq!(r.jail.work.faces[3], 2, "the other one goes on where they were");
+    }
+    #[test]
+    fn a_lump_that_got_out_of_the_mine_goes_home() {
+        let mut r = cell();
+        let at = spot(&r, 0., 1., -6.);
+        let lump = r.coal_take(0.15, at, Vector::ZERO).unwrap();
+        run(&mut r, 0.1);
+        assert_eq!(r.snow.lumps[lump].state, LumpState::Stock);
+    }
+    #[test]
+    fn the_guard_raps_when_nobody_works_for_forty_seconds() {
+        let raps = |digging: bool| {
+            let mut r = two();
+            digger(&mut r, 1, 3);
+            let mut raps = 0;
+            for second in 0..100 {
+                let last = r.jail.work.guard.state;
+                run(&mut r, 1.);
+                raps += (r.jail.work.guard.state == Guard::Rap && last != Guard::Rap) as i32;
+                if digging && second % 20 == 0 {
+                    work(&mut r, 1, JailWork::Strike { face: Some(3), full: false }).unwrap();
+                }
+            }
+            raps
+        };
+        assert!((1..=2).contains(&raps(false)), "{}", raps(false));
+        assert_eq!(raps(true), 0);
+    }
+    #[test]
+    fn the_guard_answers_the_mug_a_visiting_host_and_the_door() {
+        let seen = |r: &mut Room, what: Guard| (0..crate::ticks(12.)).any(|_| { r.step(); r.jail.work.guard.state == what });
+        let mut r = two();
+        run(&mut r, 8.);
+        stand(&mut r, 1, 0., -3.4);
+        work(&mut r, 1, JailWork::Rattle).unwrap();
+        assert!(seen(&mut r, Guard::Stamp));
+        r.quest_command(prison_tests::HOST, QuestCommand::Visit { room: "prison".into() }).unwrap();
+        assert!(seen(&mut r, Guard::Salute));
+        assert_eq!(r.jail.work.guard.target, prison_tests::HOST);
+        run(&mut r, 8.);
+        r.jail.inside.get_mut(&2).unwrap().until = r.tick + crate::ticks(6.) as u64;
+        assert!(seen(&mut r, Guard::Door));
+        assert!(kinds(&r).contains(&"bell".to_string()));
+    }
+    #[test]
+    fn both_characters_do_the_same_on_the_same_evening() {
+        let watch = || {
+            let mut r = two();
+            let mut seen = Vec::new();
+            for _ in 0..120 {
+                run(&mut r, 1.);
+                let s = r.snapshot();
+                seen.push(format!("{} {} {}", s["jail"]["guard"], s["jail"]["mouse"], s["jail"]["tune"]));
+            }
+            seen
+        };
+        let (a, b) = (watch(), watch());
+        assert_eq!(a, b);
+        let mut distinct = a.clone();
+        distinct.dedup();
+        assert!(distinct.len() > 15, "they are busy: {}", distinct.len());
+    }
+    #[test]
+    fn the_mouse_king_talks_points_claps_and_hides() {
+        let mut r = two();
+        stand(&mut r, 1, 4.4, 1.2);
+        let mut lines = std::collections::BTreeSet::new();
+        for _ in 0..30 {
+            run(&mut r, 1.);
+            work(&mut r, 1, JailWork::Talk).unwrap();
+            assert_eq!(r.jail.work.mouse.state, Mouse::Talk);
+            assert!(lines.insert(r.jail.work.mouse.arg) || lines.len() > 3);
+        }
+        assert!(lines.len() >= 8 && lines.iter().all(|l| (0..MOUSE_LINES).contains(l)), "{lines:?}");
+        r.jail.work.tune.again = u64::MAX;
+        run(&mut r, 6.);
+        digger(&mut r, 1, 5);
+        strike(&mut r, 1, 5, true).unwrap();
+        strike(&mut r, 1, 5, true).unwrap();
+        assert_eq!((r.jail.work.mouse.state, r.jail.work.mouse.arg), (Mouse::Point, 5));
+        strike(&mut r, 1, 5, true).unwrap();
+        assert_eq!(r.jail.work.mouse.state, Mouse::Clap);
+        r.jail.work.hopper = 6;
+        stand(&mut r, 1, 3.9, -2.2);
+        work(&mut r, 1, JailWork::Lever).unwrap();
+        assert_eq!(r.jail.work.mouse.state, Mouse::Hide);
+    }
+    #[test]
+    fn small_things_are_within_reach_and_marks_stay_for_the_evening() {
+        let mut r = two();
+        stand(&mut r, 1, 0., 2.);
+        for k in [JailWork::Rattle, JailWork::Shake, JailWork::Tally { at: [0., 0.] }, JailWork::Talk, JailWork::Lever] {
+            assert_eq!(refused(work(&mut r, 1, k.clone())), "out_of_reach", "{k:?}");
+        }
+        stand(&mut r, 1, -7.2, 0.4);
+        for i in 0..70 {
+            run(&mut r, 0.5);
+            work(&mut r, 1, JailWork::Tally { at: [i as f32 / 100., 0.2] }).unwrap();
+        }
+        assert_eq!(refused(work(&mut r, 1, JailWork::Tally { at: [0., 0.] })), "too_soon");
+        run(&mut r, 0.5);
+        for at in [[1.2, 0.], [0., -1.2], [f32::NAN, 0.]] {
+            assert_eq!(refused(work(&mut r, 1, JailWork::Tally { at })), "invalid_mark");
+        }
+        assert_eq!(r.jail.work.tally.len(), 60);
+        for actor in [1, 2] {
+            r.quest_command(prison_tests::HOST, QuestCommand::JailFree { actor }).unwrap();
+        }
+        run(&mut r, 1.);
+        assert_eq!(r.jail.work.tally.len(), 60);
+        r.quest_command(prison_tests::HOST, QuestCommand::Reset).unwrap();
+        assert!(r.jail.work.tally.is_empty());
+    }
+    #[test]
+    fn the_commands_read_as_the_mod_sends_them() {
+        for (text, want) in [
+            (r#"{"action":"quest","command":{"do":"jail_work","k":{"op":"strike","face":3,"full":true}}}"#, JailWork::Strike { face: Some(3), full: true }),
+            (r#"{"action":"quest","command":{"do":"jail_work","k":{"op":"strike","full":false}}}"#, JailWork::Strike { face: None, full: false }),
+            (r#"{"action":"quest","command":{"do":"jail_work","k":{"op":"pick","on":true}}}"#, JailWork::Pick { on: true }),
+            (r#"{"action":"quest","command":{"do":"jail_work","k":{"op":"tally","at":[0.5,0.1]}}}"#, JailWork::Tally { at: [0.5, 0.1] }),
+        ] {
+            let Action::Quest { command: QuestCommand::JailWork { k } } = serde_json::from_str(text).unwrap() else { panic!("{text}") };
+            assert_eq!(k, want);
+        }
+    }
+}

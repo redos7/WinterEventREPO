@@ -1,0 +1,306 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace StarlightCabaret
+{
+    // The mine's light, dust, sparks and sounds.
+    internal sealed partial class Prison
+    {
+        static readonly Color CrackGlow = new Color(.34f, .42f, .54f);
+        static readonly Color Warm = new Color(1, .62f, .30f), Coal = new Color(.10f, .10f, .115f), Haze = new Color(.33f, .30f, .28f), Gold = new Color(1, .78f, .26f);
+        readonly Dictionary<string, (Material paint, Color glow)> glows = new Dictionary<string, (Material, Color)>();
+        readonly List<(float due, Action what)> later = new List<(float, Action)>();
+        ParticleSystem sparks, dust, chips, snow, motes;
+        Light lantern, stove, candle, lamp, nutLight, flash;
+        Transform swinging, beam;
+        Vector2 swing, swings;
+        float flashed = -9;
+        Texture2D soft;
+
+        void Soon(float seconds, Action what) => later.Add((Time.time + seconds, what));
+
+        // ---- lights
+        Light Shine(string name, Transform parent, Vector3 at, Color colour, float power, float range, LightShadows shadows = LightShadows.None)
+        {
+            var l = new GameObject(name).AddComponent<Light>();
+            l.transform.SetParent(parent, false);
+            l.transform.localPosition = at;
+            l.type = LightType.Point; l.color = colour; l.intensity = power; l.range = range; l.shadows = shadows; l.shadowStrength = .75f; l.shadowBias = .04f;
+            return l;
+        }
+        void BuildLights()
+        {
+            swinging = parts["Lantern"];
+            lantern = Shine("Lantern light", swinging, new Vector3(0, -1.72f, 0), Warm, 1.35f, 10.5f, LightShadows.Soft);
+            var oven = V2(plan["guard"]["stove"]);
+            stove = Shine("Stove light", room, new Vector3(oven.x - .1f, .55f, oven.z), new Color(1, .40f, .13f), .9f, 4.5f);
+            candle = Shine("Candle light", room, V(plan["mouse"]) + new Vector3(.25f, .55f, .55f), new Color(1, .66f, .34f), .75f, 3.4f);
+            nutLight = Shine("Nut glow", room, Vector3.zero, Gold, 0, 2.6f);
+            flash = Shine("Flash", room, Vector3.zero, Gold, 0, 9);
+            var moon = Shine("Moonlight", room, V(plan["shaft"]) + Vector3.up * 1.5f, new Color(.56f, .72f, 1), .5f, 9);
+            moon.type = LightType.Spot; moon.spotAngle = 40; moon.transform.localRotation = Quaternion.Euler(88, 0, 0);
+        }
+        void HangLamp()
+        {
+            var body = Thing("Lamp", guard.Hand);
+            lamp = Shine("Guard's lamp", body, new Vector3(0, -.25f, 0), Warm, 1.1f, 5);
+        }
+        /// A thing of the mine to carry, throw or hold: its model under a node of its own.
+        Transform Thing(string name, Transform parent)
+        {
+            var t = new GameObject("Mine " + name.ToLowerInvariant()).transform;
+            t.SetParent(parent, false);
+            Show(t.gameObject, props[name].mesh, props[name].paint, true);
+            return t;
+        }
+
+        // ---- dust and sparks
+        ParticleSystem Cloud(string name, int most, Material paint, float gravity, Action<ParticleSystem, ParticleSystemRenderer> more)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(room, false);
+            var s = go.AddComponent<ParticleSystem>();
+            s.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = s.main; main.loop = true; main.playOnAwake = true; main.simulationSpace = ParticleSystemSimulationSpace.World; main.maxParticles = most; main.startSpeed = 0; main.gravityModifier = gravity;
+            var emission = s.emission; emission.enabled = false;
+            var shape = s.shape; shape.enabled = false;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = paint; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = LightProbeUsage.Off;
+            more(s, r);
+            return s;
+        }
+        static Gradient Fade(params (float at, float alpha)[] keys)
+        {
+            var g = new Gradient();
+            var alphas = new GradientAlphaKey[keys.Length];
+            for (int i = 0; i < keys.Length; i++) alphas[i] = new GradientAlphaKey(keys[i].alpha, keys[i].at);
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, alphas);
+            return g;
+        }
+        void BuildFx()
+        {
+            soft = new Texture2D(32, 32, TextureFormat.RGBA32, true) { name = "Mine speck", wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++)
+            {
+                float a = (x - 15.5f) / 16, b = (y - 15.5f) / 16;
+                soft.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(1.25f * Mathf.Exp(-3.6f * (a * a + b * b)) - .1f)));
+            }
+            soft.Apply(true, true); owned.Add(soft);
+            var paint = new Material(Shader.Find("Sprites/Default")) { name = "Mine specks", mainTexture = soft }; owned.Add(paint);
+
+            sparks = Cloud("Sparks", 500, paint, 1.1f, (s, r) =>
+            {
+                r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = .035f; r.lengthScale = 1.4f;
+                var fade = s.colorOverLifetime; fade.enabled = true; fade.color = Fade((0, 1), (.6f, .9f), (1, 0));
+                var hit = s.collision; hit.enabled = true; hit.type = ParticleSystemCollisionType.World; hit.bounce = .45f; hit.dampen = .35f; hit.quality = ParticleSystemCollisionQuality.Medium; hit.collidesWith = 1;
+            });
+            dust = Cloud("Coal dust", 400, paint, .012f, (s, r) =>
+            {
+                var fade = s.colorOverLifetime; fade.enabled = true; fade.color = Fade((0, 0), (.08f, 1), (.45f, .55f), (1, 0));
+                var grow = s.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.EaseInOut(0, .45f, 1, 1.9f));
+                var slow = s.limitVelocityOverLifetime; slow.enabled = true; slow.drag = 2.4f; slow.limit = 20;
+                var turn = s.rotationOverLifetime; turn.enabled = true; turn.z = new ParticleSystem.MinMaxCurve(-.4f, .4f);
+            });
+            chips = Cloud("Coal chips", 260, props["Lump0"].paint, 1.3f, (s, r) =>
+            {
+                r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = props["Lump0"].mesh; r.alignment = ParticleSystemRenderSpace.World; r.receiveShadows = true;
+                var main = s.main; main.startRotation3D = true;
+                var hit = s.collision; hit.enabled = true; hit.type = ParticleSystemCollisionType.World; hit.bounce = new ParticleSystem.MinMaxCurve(.2f, .5f); hit.dampen = .32f; hit.quality = ParticleSystemCollisionQuality.High; hit.collidesWith = 1; hit.radiusScale = .8f;
+                var turn = s.rotationBySpeed; turn.enabled = true; turn.separateAxes = true; turn.range = new Vector2(0, 5);
+                turn.x = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0, 1, 11)); turn.y = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0, 1, 6)); turn.z = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0, 1, 9));
+                var small = s.sizeOverLifetime; small.enabled = true; small.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 1), new Keyframe(.85f, 1), new Keyframe(1, 0)));
+            });
+            snow = Cloud("Snow down the shaft", 260, paint, 0, (s, r) =>
+            {
+                s.transform.localPosition = V(plan["shaft"]) + Vector3.up * .5f;
+                var main = s.main; main.prewarm = true; main.startLifetime = new ParticleSystem.MinMaxCurve(8, 10); main.startSize = new ParticleSystem.MinMaxCurve(.012f, .034f); main.startColor = new Color(.80f, .89f, 1, .85f);
+                var emission = s.emission; emission.enabled = true; emission.rateOverTime = 24;
+                var shape = s.shape; shape.enabled = true; shape.shapeType = ParticleSystemShapeType.Circle; shape.radius = .8f; shape.rotation = new Vector3(90, 0, 0);
+                var way = s.velocityOverLifetime; way.enabled = true; way.space = ParticleSystemSimulationSpace.World;
+                way.x = new ParticleSystem.MinMaxCurve(-.07f, .07f); way.y = new ParticleSystem.MinMaxCurve(-.72f, -.5f); way.z = new ParticleSystem.MinMaxCurve(-.07f, .07f);
+                var gust = s.noise; gust.enabled = true; gust.strength = .16f; gust.frequency = .5f; gust.scrollSpeed = .15f;
+                var fade = s.colorOverLifetime; fade.enabled = true; fade.color = Fade((0, 0), (.1f, 1), (.86f, 1), (1, 0));
+                var hit = s.collision; hit.enabled = true; hit.type = ParticleSystemCollisionType.World; hit.bounce = 0; hit.dampen = 1; hit.lifetimeLoss = .4f; hit.quality = ParticleSystemCollisionQuality.Medium; hit.collidesWith = 1;
+            });
+            motes = Cloud("Motes in the lamplight", 200, paint, 0, (s, r) =>
+            {
+                s.transform.localPosition = new Vector3(1, 2.1f, 1.2f);
+                var main = s.main; main.prewarm = true; main.startLifetime = new ParticleSystem.MinMaxCurve(7, 13); main.startSize = new ParticleSystem.MinMaxCurve(.006f, .015f); main.startColor = new Color(1, .80f, .55f, .38f);
+                var emission = s.emission; emission.enabled = true; emission.rateOverTime = 13;
+                var shape = s.shape; shape.enabled = true; shape.shapeType = ParticleSystemShapeType.Box; shape.scale = new Vector3(9, 3.4f, 8);
+                var gust = s.noise; gust.enabled = true; gust.strength = .07f; gust.frequency = .35f;
+                var fade = s.colorOverLifetime; fade.enabled = true; fade.color = Fade((0, 0), (.3f, 1), (.7f, 1), (1, 0));
+            });
+
+            // The shaft of moonlight: one soft sheet that always faces the eye.
+            var sheet = new Texture2D(32, 32, TextureFormat.RGBA32, true) { name = "Moonbeam", wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++)
+            {
+                float a = (x - 15.5f) / 15.5f, up = y / 31f;
+                sheet.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(1 - a * a) * Mathf.Clamp01(1 - a * a) * Mathf.SmoothStep(0, 1, up * 1.5f) * (.35f + .65f * up)));
+            }
+            sheet.Apply(true, true); owned.Add(sheet);
+            var ray = new Material(Shader.Find("Sprites/Default")) { name = "Moonbeam", mainTexture = sheet, color = new Color(.55f, .70f, 1, .42f) }; owned.Add(ray);
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(quad.GetComponent<Collider>());
+            quad.name = "Moonbeam"; beam = quad.transform; beam.SetParent(room, false);
+            beam.localPosition = V(plan["shaft"]) + Vector3.down * 2.3f; beam.localScale = new Vector3(2.1f, 5.2f, 1);
+            var drawn = quad.GetComponent<MeshRenderer>(); drawn.sharedMaterial = ray; drawn.shadowCastingMode = ShadowCastingMode.Off; drawn.receiveShadows = false;
+        }
+
+        static Vector3 Scatter(float by) => UnityEngine.Random.insideUnitSphere * by;
+        void Spark(Vector3 at, Vector3 away, int count, float pace, Color? colour = null, float size = .016f)
+        {
+            for (int i = 0; i < count; i++)
+                sparks.Emit(new ParticleSystem.EmitParams
+                {
+                    position = Middle + at + Scatter(.02f), velocity = (away + Scatter(.95f)).normalized * pace * UnityEngine.Random.Range(.35f, 1.15f), startSize = size * UnityEngine.Random.Range(.6f, 1.4f),
+                    startLifetime = UnityEngine.Random.Range(.18f, .75f), startColor = Color.Lerp(colour ?? new Color(1, .70f, .30f), Color.white, UnityEngine.Random.Range(0, .5f))
+                }, 1);
+        }
+        void Dust(Vector3 at, Vector3 away, int count, float size, float alpha, Color? colour = null, float spread = .12f, float life = 2.6f)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var c = Color.Lerp(colour ?? Haze, Coal, UnityEngine.Random.Range(0, .55f)); c.a = alpha * UnityEngine.Random.Range(.6f, 1);
+                dust.Emit(new ParticleSystem.EmitParams
+                {
+                    position = Middle + at + Scatter(spread), velocity = away * UnityEngine.Random.Range(.3f, 1.1f) + Scatter(.5f), startSize = size * UnityEngine.Random.Range(.6f, 1.3f),
+                    startLifetime = life * UnityEngine.Random.Range(.6f, 1.3f), startColor = c, rotation = UnityEngine.Random.Range(0, 360)
+                }, 1);
+            }
+        }
+        void Chip(Vector3 at, Vector3 away, int count, float size, float pace)
+        {
+            for (int i = 0; i < count; i++)
+                chips.Emit(new ParticleSystem.EmitParams
+                {
+                    position = Middle + at + Scatter(.05f), velocity = (away + Scatter(.8f) + Vector3.up * .5f) * pace * UnityEngine.Random.Range(.4f, 1.1f), startSize = size * UnityEngine.Random.Range(.5f, 1.5f),
+                    startLifetime = UnityEngine.Random.Range(3f, 6f), startColor = Color.white, rotation3D = Scatter(180)
+                }, 1);
+        }
+        /// Out of the ceiling, over a place.
+        void Shaken(Vector3 at, float strength)
+        {
+            for (int i = 0; i < 1 + (int)(strength * 5); i++)
+            {
+                var from = new Vector3(Mathf.Clamp(at.x + UnityEngine.Random.Range(-2.2f, 2.2f), -7.5f, 7.5f), 4.7f, Mathf.Clamp(at.z + UnityEngine.Random.Range(-3f, .4f), -3.8f, 6));
+                Dust(from, Vector3.down * 1.4f, 2, .3f, .20f * strength + .06f, null, .2f, 3.2f);
+                Chip(from, Vector3.down, UnityEngine.Random.Range(0, 3), .012f, .5f);
+            }
+        }
+        void Sway(Vector3 from, float strength)
+        {
+            var off = V(plan["lantern"]) - from; off.y = 0;
+            swings += new Vector2(off.x, off.z).normalized * strength;
+        }
+        void Flash(Vector3 at, Color colour, float power) { flash.transform.localPosition = at; flash.color = colour; flash.intensity = power; flashed = Time.time; }
+        static void Kick(float amount, float seconds = .1f)
+        {
+            try { if (GameDirector.instance && GameDirector.instance.CameraImpact) GameDirector.instance.CameraImpact.Shake(amount, seconds); } catch (Exception) { }
+        }
+        void KickNear(Vector3 at, float amount, float far)
+        {
+            try { if (GameDirector.instance && GameDirector.instance.CameraImpact) GameDirector.instance.CameraImpact.ShakeDistance(amount, 1, far, Middle + at, .1f); } catch (Exception) { }
+        }
+
+        void Effects(double now, float dt)
+        {
+            for (int i = later.Count - 1; i >= 0; i--) if (later[i].due <= Time.time) { var what = later[i].what; later.RemoveAt(i); what(); }
+
+            float t = Time.time;
+            // The lantern is a weight on 1.9 m of chain; the air of the shaft keeps it from hanging quite still.
+            swings += (-5.2f * swing - .42f * swings + .05f * new Vector2(Mathf.Sin(t * .83f), Mathf.Cos(t * .61f))) * dt;
+            swing += swings * dt;
+            swing = Vector2.ClampMagnitude(swing, .55f);
+            swinging.localRotation = Quaternion.Euler(-swing.y * Mathf.Rad2Deg, 0, swing.x * Mathf.Rad2Deg);
+            // Its glass glows and so is a part of its own: round the same pivot.
+            var glass = parts["Glow.lantern"];
+            glass.localRotation = swinging.localRotation;
+            glass.localPosition = swinging.localPosition - swinging.localRotation * swinging.localPosition;
+            float gutter = .93f + .10f * Mathf.PerlinNoise(t * 5.3f, .3f), fire = .72f + .5f * Mathf.PerlinNoise(t * 6.1f, 7.7f), wick = .8f + .35f * Mathf.PerlinNoise(t * 7.7f, 3.1f);
+            lantern.intensity = 1.35f * gutter; stove.intensity = .9f * fire; candle.intensity = .75f * wick; if (lamp) lamp.intensity = 1.1f * (.94f + .1f * Mathf.PerlinNoise(t * 4.7f, 5.5f));
+            Tint("lantern", gutter); Tint("ember", fire); Tint("flame", wick);
+            for (int i = 0; i < Bulbs.Length; i++) Tint(Bulbs[i], .62f + .38f * Mathf.Sin(t * 1.9f + i * Mathf.PI / 2));
+            flash.intensity = Mathf.MoveTowards(flash.intensity, 0, dt * 14 * Mathf.Max(.4f, flash.intensity));
+
+            int nut = (int?)jail["nut"] ?? -1;
+            Vector3 at = default;
+            bool shown = nut >= 0 && NativeProps.Where(((int?)NativeCabaretClient.World?["snow"]?["first"] ?? -999) + nut, out at) && Contains(at);
+            if (shown) { nutLight.transform.position = at + Vector3.up * .15f; if (UnityEngine.Random.value < dt * 5) Spark(at - Middle, Vector3.up, 1, .5f, Gold, .012f); }
+            nutLight.intensity = Mathf.MoveTowards(nutLight.intensity, shown ? .9f + .25f * Mathf.Sin(t * 3) : 0, dt * 3);
+
+            var eye = Camera.main;
+            if (eye) { var to = beam.position - eye.transform.position; to.y = 0; if (to.sqrMagnitude > .01f) beam.rotation = Quaternion.LookRotation(to); }
+            Airs();
+        }
+        static readonly string[] Bulbs = { "red", "green", "gold", "blue" };
+        void Tint(string name, float by) { if (glows.TryGetValue(name, out var g)) g.paint.SetColor("_EmissionColor", g.glow * by); }
+
+        // ---- what is heard
+        static readonly string[] Recorded = { "coal", "heavy", "stone", "break", "hopper", "chute", "keys", "step", "jaw", "squeak", "pipe", "mug", "drip" };
+        readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
+        readonly AudioSource[] voices = new AudioSource[12];
+        AudioSource air, oven;
+        float dripAt;
+        IEnumerable LoadSounds()
+        {
+            foreach (string name in Recorded) { clips[name] = Recording("prison-" + name); yield return null; }
+            for (int i = 0; i < voices.Length; i++) voices[i] = Voice("Mine voice", place, 22, 0);
+            air = Voice("Air of the mine", place, 60, .5f); air.spatialBlend = 0; air.loop = true; air.clip = Recording("prison-air"); yield return null;
+            oven = Voice("Stove", place, 9, .5f); oven.loop = true; oven.clip = FireKit.Clip("fire_stove_loop");
+            oven.transform.localPosition = stove.transform.localPosition;
+        }
+        AudioClip Recording(string name)
+        {
+            try { return EventFoley.Effect(name, owned); } catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] " + e.Message); return null; }
+        }
+        static AudioSource Voice(string name, Transform parent, float far, float loud)
+        {
+            var s = new GameObject(name).AddMapSound();
+            s.transform.SetParent(parent, false);
+            s.spatialBlend = 1; s.dopplerLevel = 0; s.minDistance = 1.8f; s.maxDistance = far; s.rolloffMode = AudioRolloffMode.Linear; s.volume = loud;
+            return s;
+        }
+        void Play(string what, Vector3 at, float loud, float pitch = 1)
+        {
+            AudioClip clip = what switch
+            {
+                "bars" => QuestReplaceKit.Clang, "creak" => QuestReplaceKit.Creak, "slam" => QuestReplaceKit.Slam, "bell" => QuestReplaceKit.Ding, "thud" => QuestReplaceKit.Thud,
+                "rumble" => QuestReplaceKit.Rumble, "chalk" => QuestReplaceKit.Paper, "clack" or "clap" => clips["jaw"], "stomp" => clips["step"], _ => clips.TryGetValue(what, out var own) ? own : null
+            };
+            if (!clip) return;
+            if (what == "clap") pitch *= 1.7f; else if (what == "clack") pitch *= 1.12f; else if (what == "stomp") pitch *= .78f;
+            AudioSource free = null; float oldest = float.MinValue;
+            foreach (var v in voices)
+            {
+                if (!v.isPlaying) { free = v; break; }
+                if (v.time > oldest) { oldest = v.time; free = v; }
+            }
+            free.transform.localPosition = at; free.clip = clip; free.volume = Mathf.Clamp01(loud); free.pitch = pitch * UnityEngine.Random.Range(.96f, 1.04f); free.Play();
+        }
+        void Airs()
+        {
+            if (!air.isPlaying) air.Play();
+            if (!oven.isPlaying) oven.Play();
+            if (Time.time < dripAt) return;
+            dripAt = Time.time + UnityEngine.Random.Range(2.5f, 9);
+            var at = new Vector3(UnityEngine.Random.Range(-7f, 5f), .1f, UnityEngine.Random.Range(-3f, 6f));
+            if (UnityEngine.Random.value < .5f) at = new Vector3(5.3f, .1f, 2.2f);
+            Play("drip", at, .35f);
+        }
+        void Hush()
+        {
+            if (air && air.isPlaying) { air.Stop(); oven.Stop(); }
+            later.Clear();
+        }
+        void GuardHeard(string what, Vector3 at, float loud)
+        {
+            Play(what, at + Vector3.up * .2f, loud);
+            if (what == "stomp") { Dust(at + Vector3.up * .05f, Vector3.up * .3f, 4, .22f, .22f); KickNear(at, 1, 7); }
+        }
+    }
+}

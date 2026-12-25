@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a2ac44-9712-71a4-b19c-153f8e05d3f0",
+  "assetId": "01a2ac44-c8c8-7f23-b887-e367683ae0e2",
+  "approval": "yes",
+  "prompt": "A steel pickaxe hitting solid hard rock once by mistake: bright ringing metallic clang with a short steel ring. Isolated high fidelity game sound effect, dry, close, old wood iron and coal, no music, no speech.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "A steel pickaxe hitting solid hard rock once by mistake: bright ringing metallic clang with a short steel ring. Isolated high fidelity game sound effect, dry, close, old wood iron and coal, no music, no speech.",
+    "duration": 1.4,
+    "output_format": "wav_mono"
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2ac44-9712-71a4-b19c-153f8e05d3f0",
+    "format": "wav",
+    "sha256": "95294a87ef9573fd998e64f369995783305164a33d548b6c24bd0ee2c844783d"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-25T08:15:20.6513470+00:00"
+}

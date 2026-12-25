@@ -67,7 +67,7 @@ impl Room {
         if p.tumble.is_some(){crate::world::untumble(p,&mut self.physics);}
         p.crouched=false;p.crawling=false;p.motor=Default::default();p.input=None;p.jump_pending=false;p.jump_held=false;p.jump_buffer=0.;p.tumble_pending=false;p.grab=None;
         // Landing always happens in the estate: an operator does not materialise inside a quest room.
-        if !flying {p.wing=None;}
+        if !flying {p.wing=None;p.mine=false;}
         // A camera that jumps or lands follows nobody: taking off again later must not snap it back to
         // whoever it was behind before (role_follow sets the station again after its jump).
         p.role.follow=0;
@@ -81,6 +81,8 @@ impl Room {
     pub fn set_role(&mut self,actor:i32,role:StageRole)->Result<()> {
         let p=self.players.get(&actor).ok_or("not_joined")?;
         if p.role.kind==role{return Ok(());}
+        if role==StageRole::Host{self.jail_release(actor,"freed");}
+        let p=self.players.get(&actor).ok_or("not_joined")?;
         if p.role.visit.is_some(){self.role_back(actor)?;}
         let p=self.players.get(&actor).ok_or("not_joined")?;
         if p.role.flying||p.role.at_desk {
@@ -162,14 +164,14 @@ impl Room {
         if p.role.kind!=StageRole::Operator{return Err("operator_required".into());}
         if target==actor{return Err("invalid_target".into());}
         let other=self.players.get(&target).ok_or("target_not_joined")?;
-        let wing=other.wing;
+        let (wing,mine)=(other.wing,other.mine);
         let yaw=other.input.as_ref().map_or(0.,|i|i.yaw);
         let pos=self.physics.bodies[other.body].translation()+Rotation::from_rotation_y(yaw.to_radians())*Vector::new(0.,0.,-2.)+Vector::Y*0.9;
         let previous=self.physics.bodies[p.body].translation();
         let (was_flying,saved)=(p.role.flying,p.role.return_position);
         self.role_move(actor,pos,true);
         let p=self.players.get_mut(&actor).unwrap();
-        p.wing=wing;p.role.flying=true;p.role.follow=0;
+        p.wing=wing;p.mine=mine;p.role.flying=true;p.role.follow=0;
         // The first jump remembers where to land; later jumps keep that point.
         p.role.return_position=if was_flying{saved}else{Some(previous)};
         self.revision+=1;Ok(())
