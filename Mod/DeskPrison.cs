@@ -79,7 +79,6 @@ namespace StarlightCabaret
             "no_pick" => L.T("Нужна кирка: они висят слева от угля"),
             "hands_full" => L.T("Руки заняты: сначала положите, что несёте"),
             "hopper_not_full" => L.T("Бункер ещё не полон"),
-            "too_soon" or "out_of_reach" or "invalid_face" or "invalid_pipe" or "invalid_mark" => "",
             _ => null
         };
     }

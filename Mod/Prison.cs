@@ -265,7 +265,6 @@ namespace StarlightCabaret
         }
         readonly PrisonRules.Serials serials = new PrisonRules.Serials();
         JObject jail;
-        uint last;
         void Update()
         {
             jail = State;
@@ -314,10 +313,7 @@ namespace StarlightCabaret
         readonly List<(uint serial, string kind, Vector3 at, int actor)> fresh = new List<(uint, string, Vector3, int)>();
         void Told()
         {
-            if (!(jail["events"] is JArray told)) return;
-            uint newest = told.Count > 0 ? (uint)told[told.Count - 1][0] : 0;
-            if (newest == last && told.Count > 0) return;
-            last = newest;
+            if (!(jail["events"] is JArray told) || serials.Old(told.Count, told.Count > 0 ? (uint)told[told.Count - 1][0] : 0)) return;
             var few = serials.Fresh(told.Select(e => (uint)e[0]));
             fresh.Clear();
             foreach (uint serial in few)

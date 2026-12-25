@@ -36,18 +36,25 @@ The scores in `Authoring/quest_music.py` use Python and NumPy. The percussion an
 The engine, wheels, steam, glow and clock hands are the loading screen's (`Mod/LoadingArt/`), and the wagons share its chassis.
 The semibot and the lettering are the game's own, looked up at runtime. No external samples or images are used.
 
+## The prison
+
+`Authoring/prison/room.py` and `bake.py` build and light the mine (`Map/Prison.glb`) in Blender with no outside models.
+The Nutcracker and the Mouse King (`Mod/Prison/*.bin`) are 3D models made with Tripo through Unity AI from drawings made with
+Unity AI (`gpt-image-2-6-flare`); `Authoring/prison/characters.py` cuts and rigs them. `Authoring/prison/sounds.py` cuts the
+14 `Audio/foley-prison-*.wav` from Unity AI takes. The records are in `Authoring/prison/sources/` and `Authoring/Foley/Takes/`.
+
 ## What the repository's own records show
 
 The repository keeps provenance records for part of the assets. They cover fewer files than the statement above, so the
 numbers here are what the records cover, not more:
 
-- Models: 89 model files (GLB) are embedded in the DLL. `Authoring/README.md` lists 17 Tripo task ids (plus one study),
+- Models: 90 model files (GLB) are embedded in the DLL. `Authoring/README.md` lists 17 Tripo task ids (plus one study),
   and `Tripo/` holds 22 original Tripo exports. One model (the shop cat) has a Unity AI record that names Meshy
   (`Mod/Grounds/StallCat.glb.unityai.json`, model `model3d-meshy-7-5-text-to-3d`). The venue, the estate, the quest
   wings and the costumes are put together by the repository's own Blender/Python scripts (`Authoring/`) around those
   generated props.
-- Sounds: The mod embeds 243 WAV files from `Audio/` and a joining sound from `Mod/JoinArt/`. 7 have a Unity AI record next to them (`Audio/*.unityai.json`), and
-  65 more Unity AI source takes live under `Authoring/*/`. Unity AI made them with ElevenLabs sound and music models
+- Sounds: The mod embeds 257 WAV files from `Audio/` and a joining sound from `Mod/JoinArt/`. 7 have a Unity AI record next to them (`Audio/*.unityai.json`), and
+  79 more Unity AI source takes live under `Authoring/*/`. Unity AI made them with ElevenLabs sound and music models
   (`elevenlabs-sound-effects-v3`, `elevenlabs-music-v2-5`). Other sounds, including footsteps and some effects, have
   no per-file record.
 - Images: the mechanical stationmaster figure's picture (`Mod/Quest/stationmaster.bin`) was made with Unity AI

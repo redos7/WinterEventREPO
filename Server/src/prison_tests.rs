@@ -224,9 +224,9 @@ mod prison_tests {
         r.quest_command(HOST, QuestCommand::Skip { room: "wardrobe".into() }).unwrap();
         run(&mut r, 20.);
         stays(&mut r, "the room's end");
+        assert_eq!(r.quest.teams.get(&1), Some(&1), "their team stays theirs");
         r.quest_command(HOST, QuestCommand::Deal { size: 2 }).unwrap();
         stays(&mut r, "deal");
-        assert_eq!(r.quest.teams.get(&1), Some(&1), "their team stays theirs");
         r.quest_command(HOST, QuestCommand::PartyOpen { mode: "hide".into(), seconds: 0 }).unwrap();
         assert_eq!(refused(r.quest_command(HOST, QuestCommand::PartyStart { actors: vec![1, 2, 3] })), "party_ineligible");
         r.quest_command(HOST, QuestCommand::PartyStop).unwrap();
@@ -240,6 +240,46 @@ mod prison_tests {
         r.quest_command(HOST, QuestCommand::Reset).unwrap();
         run(&mut r, 0.3);
         assert!(!r.is_jailed(1) && !r.is_jailed(2) && in_hall(&r, 1) && in_hall(&r, 2), "a reset frees all");
+    }
+    #[test]
+    fn a_deal_leaves_no_team_too_big_for_a_prisoner_to_come_back_to() {
+        let mut r = evening(7);
+        r.quest_command(HOST, QuestCommand::Deal { size: 3 }).unwrap();
+        for actor in [1, 7] {
+            jail(&mut r, actor, 60).unwrap();
+        }
+        r.quest_command(HOST, QuestCommand::Deal { size: 3 }).unwrap();
+        assert_eq!((r.quest.members(1).len(), r.quest.members(2).len()), (3, 2));
+        assert_eq!((r.quest.teams.get(&1), r.quest.teams.get(&7)), (None, Some(&3)), "a full team is left, one with room is kept");
+    }
+    #[test]
+    fn whoever_comes_back_before_their_old_connection_is_gone_serves_on() {
+        for leaves in [None, Some(1.), Some(6.)] {
+            let mut r = evening(1);
+            jail(&mut r, 1, 600).unwrap();
+            run(&mut r, 5.);
+            r.join(2, "Guest1 ".into()).unwrap();
+            if let Some(after) = leaves {
+                run(&mut r, after);
+                r.leave(1).unwrap();
+            }
+            run(&mut r, 8. - leaves.unwrap_or(0.));
+            assert!(r.is_jailed(2) && inside(&r, 2) && !r.is_jailed(1), "the old one leaves: {leaves:?}");
+            assert!((580. ..=596.).contains(&left(&r, 2)), "{} left", left(&r, 2));
+            assert!(r.jail.away.is_empty(), "nothing waits for the next of that name");
+        }
+    }
+    #[test]
+    fn a_namesake_of_a_prisoner_stays_free() {
+        let mut r = evening(1);
+        jail(&mut r, 1, 600).unwrap();
+        run(&mut r, 1.);
+        r.join(2, "guest1".into()).unwrap();
+        for seq in 1..=crate::ticks(8.) as u32 {
+            r.input(1, Input { seq: seq.into(), ..Default::default() }).unwrap();
+            r.step();
+        }
+        assert!(r.is_jailed(1) && !r.is_jailed(2));
     }
     #[test]
     fn a_team_of_prisoners_cannot_start_and_a_reset_forgets_those_away() {
