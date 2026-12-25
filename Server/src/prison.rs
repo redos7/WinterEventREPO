@@ -60,8 +60,8 @@ struct Sentence {
     rung: bool,
 }
 
-/// `new` came in under the name of a prisoner whose old connection is still here; `serves`: the sentence is theirs too by now.
-struct Back { old: i32, new: i32, since: u64, serves: bool }
+/// `new` came in under the name of a prisoner whose old connection is still here.
+struct Back { old: i32, new: i32, since: u64 }
 
 #[derive(Default)]
 pub(crate) struct Jail {
@@ -69,6 +69,8 @@ pub(crate) struct Jail {
     /// Of those who left the game while shut in, by name: `until` is the time still to serve.
     away: BTreeMap<String, Sentence>,
     back: Vec<Back>,
+    /// Everybody sentenced since they came in: an old connection has nothing more to hand over to them.
+    had: std::collections::BTreeSet<i32>,
     presses: std::collections::VecDeque<(i32, u32)>,
     serial: u32,
     news: std::collections::VecDeque<(u32, &'static str, String, u32, i32)>,
@@ -126,18 +128,21 @@ impl Room {
         }
         let name = p.name.clone();
         if !self.is_jailed(who) {
-            if self.jail.inside.len() >= PRISON_MOST {
+            let left_behind = |old: &&i32| self.jail.back.iter().any(|b| b.old == **old && self.jail.had.contains(&b.new));
+            if self.jail.inside.keys().filter(|a| !left_behind(a)).count() >= PRISON_MOST {
                 return Err("jail_full".into());
             }
-            self.jail_place(who);
-            self.work_welcome(who);
         }
         self.jail.presses.push_back((by, press));
         if self.jail.presses.len() > 64 {
             self.jail.presses.pop_front();
         }
         let total = crate::ticks(seconds as f64) as u64;
-        self.jail.inside.insert(who, Sentence { until: self.tick + total, total, cut: 0, rung: false });
+        let s = Sentence { until: self.tick + total, total, cut: 0, rung: false };
+        self.jail_serve(who, s);
+        for new in self.jail.back.iter().filter(|b| b.old == who && self.jail.had.contains(&b.new)).map(|b| b.new).collect::<Vec<_>>() {
+            self.jail_serve(new, s);
+        }
         self.jail_news("in", name, seconds, who);
         Ok(())
     }
@@ -195,51 +200,54 @@ impl Room {
         self.players.get_mut(&who).unwrap().mine = true;
     }
     fn jail_leave(&mut self, actor: i32, name: &str) {
-        let back = self.jail.back.iter().position(|b| b.old == actor).map(|i| self.jail.back.remove(i)).filter(|b| self.players.contains_key(&b.new));
-        if let Some(mut s) = self.jail.inside.remove(&actor) {
-            self.work_leave(actor);
-            s.until = s.until.saturating_sub(self.tick);
-            if self.jail.away.len() < 64 && !back.as_ref().is_some_and(|b| b.serves) {
+        self.jail.had.remove(&actor);
+        let new = self.jail.back.iter().filter(|b| b.old == actor && self.jail_heir(b.new)).map(|b| b.new).next_back();
+        self.jail.back.retain(|b| b.old != actor && b.new != actor);
+        let Some(mut s) = self.jail.inside.remove(&actor) else { return };
+        self.work_leave(actor);
+        match new {
+            Some(new) if self.jail.had.contains(&new) => {}
+            Some(new) => self.jail_serve(new, s),
+            None if self.jail.away.len() < 64 => {
+                s.until = s.until.saturating_sub(self.tick);
                 self.jail.away.insert(kick_key(name), s);
             }
+            None => {}
         }
-        if let Some(b) = back.filter(|b| !b.serves) {
-            self.jail_rejoin(b.new);
-        }
+    }
+    fn jail_heir(&self, new: i32) -> bool {
+        self.players.get(&new).is_some_and(|p| p.role.kind != StageRole::Host)
     }
     fn jail_rejoin(&mut self, actor: i32) {
         let key = kick_key(&self.players[&actor].name);
-        let old = self.jail.inside.keys().copied().filter(|a| kick_key(&self.players[a].name) == key).min_by_key(|a| self.players[a].input_tick);
-        let away = self.jail.away.remove(&key);
-        if let Some(old) = old {
-            self.jail.back.push(Back { old, new: actor, since: self.tick, serves: away.is_some() });
+        for old in self.jail.inside.keys().copied().filter(|a| kick_key(&self.players[a].name) == key).collect::<Vec<_>>() {
+            self.jail.back.push(Back { old, new: actor, since: self.tick });
         }
-        if let Some(mut s) = away {
+        if let Some(mut s) = self.jail.away.remove(&key) {
             s.until += self.tick;
             self.jail_serve(actor, s);
         }
     }
     fn jail_serve(&mut self, who: i32, s: Sentence) {
-        self.jail_place(who);
-        self.work_welcome(who);
+        if !self.is_jailed(who) {
+            self.jail_place(who);
+            self.work_welcome(who);
+        }
         self.jail.inside.insert(who, s);
+        self.jail.had.insert(who);
+        self.revision += 1;
     }
     /// After a crash the old connection is kept for half a minute. If nothing more comes over it, the newcomer of that name
     /// is the prisoner and serves on; if it does, they only share a name. The old one stays shut in either way.
     fn jail_back(&mut self) {
-        for mut b in std::mem::take(&mut self.jail.back) {
-            let alive = self.players.get(&b.old).is_none_or(|p| p.input_tick > b.since + span(0.5));
-            let host = self.players.get(&b.new).is_none_or(|p| p.role.kind == StageRole::Host);
-            let Some(s) = self.jail.inside.get(&b.old).filter(|_| !alive && !host).copied() else { continue };
-            if !b.serves && self.tick >= b.since + span(3.) {
-                b.serves = true;
-                if !self.is_jailed(b.new) {
-                    self.jail_serve(b.new, s);
-                    self.revision += 1;
-                }
+        let mut back = std::mem::take(&mut self.jail.back);
+        back.retain(|b| self.is_jailed(b.old) && self.jail_heir(b.new) && self.players.get(&b.old).is_some_and(|p| p.input_tick <= b.since + span(0.5)));
+        for b in &back {
+            if self.tick >= b.since + span(3.) && !self.jail.had.contains(&b.new) {
+                self.jail_serve(b.new, self.jail.inside[&b.old]);
             }
-            self.jail.back.push(b);
         }
+        self.jail.back = back;
     }
     /// Work done takes time off for everybody inside, down to half of what the host set.
     fn jail_cut(&mut self, seconds: u32) {

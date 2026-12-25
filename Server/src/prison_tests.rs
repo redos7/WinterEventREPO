@@ -299,6 +299,80 @@ mod prison_tests {
         assert!(r.is_jailed(3) && r.jail.away.is_empty(), "{:?}", r.jail.away.keys());
     }
     #[test]
+    fn of_two_sentences_under_one_name_the_hosts_last_is_served() {
+        // The host sends the newcomer (2) or the old connection (1) down again, before the sentence is handed over or after.
+        for (first, last) in [(60, 600), (600, 60)] {
+            for (whom, wait) in [(2, 1.), (1, 1.), (2, 5.), (1, 5.)] {
+                let mut r = evening(1);
+                jail(&mut r, 1, first).unwrap();
+                run(&mut r, 1.);
+                r.join(2, "guest1".into()).unwrap();
+                run(&mut r, wait);
+                jail(&mut r, whom, last).unwrap();
+                run(&mut r, 0.2);
+                r.leave(1).unwrap();
+                run(&mut r, 0.2);
+                assert!(r.is_jailed(2) && (last as f64 - left(&r, 2)).abs() < 1., "{first} then {last}, {whom} after {wait} s: {} left", left(&r, 2));
+                assert!(r.jail.away.is_empty() && r.jail.back.is_empty());
+            }
+        }
+    }
+    #[test]
+    fn two_old_connections_leave_no_sentence_behind() {
+        for gone in [[1, 2], [2, 1]] {
+            let mut r = evening(1);
+            jail(&mut r, 1, 600).unwrap();
+            run(&mut r, 1.);
+            for actor in [2, 3] {
+                r.join(actor, "guest1".into()).unwrap();
+                run(&mut r, 5.);
+            }
+            assert!(r.is_jailed(3));
+            for actor in gone {
+                r.leave(actor).unwrap();
+                run(&mut r, 1.);
+            }
+            assert!(r.is_jailed(3) && r.jail.away.is_empty(), "{gone:?}");
+        }
+    }
+    #[test]
+    fn whoever_the_host_lets_out_stays_out_when_the_old_connection_goes() {
+        let mut r = evening(1);
+        jail(&mut r, 1, 600).unwrap();
+        run(&mut r, 1.);
+        r.join(2, "guest1".into()).unwrap();
+        run(&mut r, 5.);
+        r.quest_command(HOST, QuestCommand::JailFree { actor: 2 }).unwrap();
+        r.leave(1).unwrap();
+        run(&mut r, 1.);
+        assert!(!r.is_jailed(2) && r.jail.away.is_empty());
+    }
+    #[test]
+    fn a_host_does_not_inherit_a_sentence() {
+        let mut r = evening(1);
+        jail(&mut r, 1, 600).unwrap();
+        run(&mut r, 1.);
+        r.join(2, "guest1".into()).unwrap();
+        r.set_role(2, StageRole::Host).unwrap();
+        r.leave(1).unwrap();
+        run(&mut r, 0.2);
+        assert!(!r.is_jailed(2));
+    }
+    #[test]
+    fn a_connection_left_behind_takes_no_place_among_the_twelve() {
+        let mut r = evening(12);
+        for actor in 1..=11 {
+            jail(&mut r, actor, 600).unwrap();
+        }
+        run(&mut r, 1.);
+        r.join(20, "guest1".into()).unwrap();
+        run(&mut r, 5.);
+        assert!(r.is_jailed(1) && r.is_jailed(20));
+        jail(&mut r, 12, 600).unwrap();
+        r.join(21, "guest21".into()).unwrap();
+        assert_eq!(refused(jail(&mut r, 21, 600)), "jail_full");
+    }
+    #[test]
     fn a_namesake_of_a_prisoner_stays_free() {
         let mut r = evening(1);
         jail(&mut r, 1, 600).unwrap();
