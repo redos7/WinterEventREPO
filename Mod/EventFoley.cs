@@ -172,6 +172,7 @@ namespace StarlightCabaret
                     if(samples.Length==0 || size%2!=0)throw new InvalidDataException(label);
                     float gain=EffectLevels.ClipGain(label);
                     for(int i=0;i<samples.Length;i++)samples[i]=r.ReadInt16()*(gain/32768f);
+                    if(gain>1)EffectLevels.Limit(samples,rate);
                     return (rate,samples);
                 }
                 r.BaseStream.Position=next;
