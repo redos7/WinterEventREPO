@@ -7,7 +7,7 @@
 an estate with a cabaret stage, quest rooms, a train, a rink, a shop, films on the hall screen, a DJ and karaoke. English
 summary at the end.*
 
-https://github.com/user-attachments/assets/dc58810b-60b7-49d8-814f-05acd7a8f1a0
+https://github.com/user-attachments/assets/aeaeffd8-0600-4ff9-9601-787a0abe5bc3
 
 [Видео по-русски](docs/DEMO.md#по-русски) · [About the video](docs/DEMO.md)
 
