@@ -18,6 +18,7 @@ namespace StarlightCabaret
         readonly GameObject layer;
         int next;
         float last;
+        Vector3 lie=Vector3.up;
 
         internal StallCatTracks(Transform floor,Shader shader,List<Object> owned)
         {
@@ -42,6 +43,10 @@ namespace StarlightCabaret
             }
             mesh.MarkDynamic();
             mesh.vertices=vertices; mesh.uv=uv; mesh.colors32=colours; mesh.triangles=triangles;
+            // The quads move, their bounds do not follow by themselves. Left
+            // at a point by the stall they took every shadow and print away
+            // whenever the stall was out of the picture, and the cat floated.
+            mesh.bounds=new Bounds(Vector3.zero,Vector3.one*60);
             layer.AddComponent<MeshFilter>().sharedMesh=mesh;
             var renderer=layer.AddComponent<MeshRenderer>();
             renderer.sharedMaterial=mat;
@@ -70,7 +75,8 @@ namespace StarlightCabaret
                 ink.a=.43f*Mathf.Clamp01((1.45f-d)*1.8f);
                 tex.SetPixel(i,j,ink);
                 float falloff=Mathf.Clamp01(1-x*x-y*y);
-                tex.SetPixel(i+size,j,new Color(.065f,.095f,.18f,falloff*falloff*falloff));
+                // Wide enough to show around the pad or the flank that casts it.
+                tex.SetPixel(i+size,j,new Color(.065f,.095f,.18f,falloff*Mathf.Sqrt(falloff)));
             }
             tex.Apply(true,true);
             return tex;
@@ -78,9 +84,10 @@ namespace StarlightCabaret
 
         void Quad(int i, Vector3 at,Vector3 forward,float width,float length)
         {
-            // Stay just clear of the snow, in the stall's axes.
-            at.y+=.002f;
-            var across=Vector3.Cross(Vector3.up,forward)*width;
+            // Lie along the snow and stay just clear of it, in the stall's axes.
+            forward=Vector3.ProjectOnPlane(forward,lie).normalized;
+            at+=lie*.004f;
+            var across=Vector3.Cross(lie,forward)*width;
             var along=forward*length;
             int j=i*4;
             vertices[j]=at-across-along; vertices[j+1]=at-across+along;
@@ -108,15 +115,24 @@ namespace StarlightCabaret
             last=t;
             if (cues.OnSnow)
             {
-                var centre=floor.InverseTransformPoint(rig.Ground);
+                lie=floor.InverseTransformDirection(rig.Root.parent.TransformDirection(rig.Lie));
+                Vector3 Onto(Vector3 world,out float height)
+                {
+                    float snow=rig.Snow(world);
+                    height=world.y-snow;
+                    world.y=snow;
+                    return floor.InverseTransformPoint(world);
+                }
+                // A cat on its back shades the snow with its whole length.
+                float laid=rig.Tipped;
+                var centre=Onto(Vector3.Lerp(rig.Ground,.5f*(rig.RestAt(1)+rig.RestAt(2)),laid),out _);
                 var forward=floor.InverseTransformDirection(rig.Root.forward);
-                Quad(Capacity,centre,forward,.20f,.32f);
-                Opacity(Capacity,.36f);
+                Quad(Capacity,centre,forward,.20f,.32f+.04f*laid);
+                Opacity(Capacity,.30f+.28f*laid);
                 for (int i=0;i<4;i++)
                 {
-                    var at=floor.InverseTransformPoint(rig.PawAt(i));
-                    float lift=Mathf.Max(0,at.y-centre.y-.026f*StallCatRig.Scale);
-                    at.y=centre.y;
+                    var at=Onto(rig.PawAt(i),out float height);
+                    float lift=Mathf.Max(0,height-.026f*StallCatRig.Scale);
                     var toe=floor.InverseTransformDirection(rig.PawForward(i));
                     toe.y=0;
                     toe.Normalize();
@@ -127,12 +143,16 @@ namespace StarlightCabaret
                         expires[next]=t+Life;
                         next=(next+1)%Capacity;
                     }
-                    Quad(Capacity+1+i,at,toe,.067f+lift,.078f+lift);
-                    Opacity(Capacity+1+i,.6f/(1+lift*90));
+                    // Off its feet, the skull, the shoulders, the rump and
+                    // the tail touch the snow instead.
+                    var rest=Onto(rig.RestAt(i),out _);
+                    float broad=i==0 ? .135f : i==3 ? .07f : .125f;
+                    Quad(Capacity+1+i,Vector3.Lerp(at,rest,laid),laid<.5f ? toe : forward,
+                        Mathf.Lerp(.074f+lift,broad,laid),Mathf.Lerp(.086f+lift,broad,laid));
+                    Opacity(Capacity+1+i,Mathf.Lerp(.72f/(1+lift*90),.7f,laid));
                 }
-                var ball=floor.InverseTransformPoint(rig.YarnAt);
-                float gap=Mathf.Max(0,ball.y-centre.y-.042f*StallCatRig.Scale);
-                ball.y=centre.y;
+                var ball=Onto(rig.YarnAt,out float above);
+                float gap=Mathf.Max(0,above-.042f*StallCatRig.Scale);
                 float spread=.072f+.5f*gap;
                 Quad(Capacity+5,ball,forward,spread,spread);
                 Opacity(Capacity+5,.64f*rig.YarnSize/(1+gap*36));

@@ -2,6 +2,19 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.91
+
+- Рыночный кот мягко перекатывается на спину: шея и шарф держат форму, он лежит на снегу, а тень и следы лап остаются под ним.
+- Караоке: убираете песню из списка, и её видео уходит из очереди экрана сцены, а полная очередь сама освобождает место для новой песни. Видео, которое вы поставили сами, остаётся.
+- На странице ведущего «Сцена» есть кнопка «Очистить всё» для очереди видео. То, что сейчас на экране, и видео песен из списка караоке остаются. Нужен обновлённый сервер.
+- Если очередь экрана заполнена, страница караоке так и говорит и подсказывает, где освободить место.
+- Приземление на край спинки стула гораздо реже дёргает вас в сторону.
+- The market cat rolls over softly: his neck and scarf keep their shape, he lies on the snow, and his shadow and paw prints stay under him.
+- Karaoke: a song taken off the list also takes its video off the stage screen's queue, and a full queue makes room for a new song by itself. A video you queued yourself stays.
+- The host's Stage page has a "Clear all" button for the video queue. What is on the screen now and the videos of listed karaoke songs stay. It needs an updated Event Server.
+- When the screen's queue is full, the karaoke page now says so, and where to make room.
+- Landing on the edge of a chair's back jerks you to the side far less often.
+
 ## 2.34.90
 
 - Четыре новых костюма для ведущего, в гардеробе: Ангел, Демон, Король и Леди. Они не нарисованы на роботе: ткань, волосы, крылья и мех висят, качаются и ложатся, когда вы идёте, бежите, поворачиваетесь, прыгаете и садитесь.

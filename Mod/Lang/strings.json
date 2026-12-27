@@ -2620,6 +2620,10 @@
    "ru": "нет такого",
    "en": "no such film"
   },
+  "deskstage.c083ba3c": {
+   "ru": "убрать всю очередь, кроме видео на экране и песен караоке",
+   "en": "empty the queue, except the video on the screen and the karaoke songs"
+  },
   "deskstage.c662c669": {
    "ru": "ФИЛЬМЫ PLEX · ",
    "en": "PLEX FILMS · "
@@ -2627,6 +2631,10 @@
   "deskstage.c7c59923": {
    "ru": " · готово у ",
    "en": " · ready for "
+  },
+  "deskstage.d7e1770b": {
+   "ru": "Очистить всё",
+   "en": "Clear all"
   },
   "deskstage.dd10ea5b": {
    "ru": "ОЧЕРЕДЬ · ",
@@ -5250,7 +5258,7 @@
   },
   "karaoke.bbe42739": {
    "ru": "Ещё раз",
-   "en": "Try again"
+   "en": "Once more"
   },
   "karaoke.bbe5e9b8": {
    "ru": "Этот сервер ещё не умеет караоке",
@@ -5363,6 +5371,10 @@
   "karaoke.e8766297": {
    "ru": "Папка нот: BepInEx/config/StarlightCabaret/Karaoke",
    "en": "Notes folder: BepInEx/config/StarlightCabaret/Karaoke"
+  },
+  "karaoke.e97237c1": {
+   "ru": "На экране уже 20 видео. Уберите лишние: вкладка «Сцена»",
+   "en": "The screen already holds 20 videos. Remove some on the Stage tab."
   },
   "karaoke.edd363a6": {
    "ru": "ведущий пустил",

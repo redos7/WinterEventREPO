@@ -1278,24 +1278,46 @@ mod foot_stride_edges {
     use serde_json::{json, Value};
     use std::sync::Arc;
 
-    #[test]
-    fn a_chair_back_edge_never_throws_a_body_faster_than_its_legs() {
+    /// «Third chair back 46», the board the flood test came down on: 0.48 x 0.42 x 0.105 m, turned 61°.
+    struct Back { centre: Vector, top: f32, along: Vector, across: Vector }
+    fn room() -> (Room, Back) {
         let mut map: Value = serde_json::from_slice(include_bytes!("../data/cabaret.json")).unwrap();
         map["arrivals"][0] = json!([3.0, 0.55, -6.84]);
         let map = Map::read(&serde_json::to_vec(&map).unwrap()).unwrap();
-        // «Third chair back 46», the board the flood test came down on: 0.48 x 0.42 x 0.105 m, turned 61°.
         let back = map.colliders.iter().find(|c| c.name == "Third chair back 46").expect("chair back 46").clone();
         let centre = map.point(back.center);
-        let top = centre.y + back.size[1] / 2.;
         let (sin, cos) = back.yaw.to_radians().sin_cos();
-        let (along, across) = (Vector::new(cos, 0., -sin), Vector::new(sin, 0., cos));
         let mut r = Room::new("edges".into(), Arc::new(map), 1).unwrap();
         r.open = true;
         r.join(1, "p".into()).unwrap();
         for _ in 0..crate::ticks(0.5) {
             r.step();
         }
-        let limit = FOOT_SPEED / TICK_HZ as f32;
+        (r, Back { centre, top: centre.y + back.size[1] / 2., along: Vector::new(cos, 0., -sin), across: Vector::new(sin, 0., cos) })
+    }
+    impl Back {
+        /// The body `a` along the board and `c` across it from its middle, its soles `sink` under the top, coming down
+        /// slowly: its fastest step over the ground in this many.
+        fn drop(&self, r: &mut Room, a: f32, c: f32, sink: f32, going: Vector, steps: u64) -> f32 {
+            let body = r.players[&1].body;
+            let start = self.centre + self.along * a + self.across * c;
+            let mut last = Vector::new(start.x, self.top + r.players[&1].half() - sink, start.z);
+            r.physics.bodies[body].set_translation(last, true);
+            r.physics.bodies[body].set_linvel(going, true);
+            let mut worst = 0f32;
+            for _ in 0..steps {
+                r.step();
+                let now = r.physics.bodies[body].translation();
+                worst = worst.max(Vector::new(now.x - last.x, 0., now.z - last.z).length() * TICK_HZ as f32);
+                last = now;
+            }
+            worst
+        }
+    }
+
+    #[test]
+    fn a_chair_back_edge_never_throws_a_body_faster_than_its_legs() {
+        let (mut r, back) = room();
         let (mut worst, mut drops, mut pushed) = (0f32, 0, 0);
         // Down on the top of the board, and down past either end of it with the end in the capsule's rounded foot (where
         // the flood test's body was: 0.44 m out along the board from its middle, its soles 15 cm under the top).
@@ -1313,32 +1335,50 @@ mod foot_stride_edges {
             }
         }
         for (a, c, sink) in starts {
-                    let body = r.players[&1].body;
-                    let half = r.players[&1].half();
-                    let start = centre + along * a + across * c;
-                    let start = Vector::new(start.x, top + half - sink, start.z);
-                    r.physics.bodies[body].set_translation(start, true);
-                    r.physics.bodies[body].set_linvel(Vector::new(0.03, -0.9, 0.25), true);
-                    let clamps = r.foot_clamps;
-                    let mut last = start;
-                    for _ in 0..crate::ticks(1.) {
-                        r.step();
-                        let now = r.physics.bodies[body].translation();
-                        worst = worst.max(Vector::new(now.x - last.x, 0., now.z - last.z).length() * TICK_HZ as f32);
-                        last = now;
-                    }
-                    drops += 1;
-                    pushed += usize::from(r.foot_clamps > clamps);
-                    // Out of the board by then: standing on it, beside it or on the floor, not inside it.
-                    let inside = r.physics.intersect_shape(
-                        crate::physics::Pose::from_translation(last),
-                        &SharedShape::ball(0.05),
-                        QueryFilter::default().exclude_collider(r.players[&1].collider).exclude_sensors(),
-                    ).count();
-                    assert_eq!(inside, 0, "the body's middle ended inside something ({a}, {c}, {sink})");
+            let clamps = r.foot_clamps;
+            worst = worst.max(back.drop(&mut r, a, c, sink, Vector::new(0.03, -0.9, 0.25), crate::ticks(1.)));
+            drops += 1;
+            pushed += usize::from(r.foot_clamps > clamps);
+            // Out of the board by then: standing on it, beside it or on the floor, not inside it.
+            let inside = r.physics.intersect_shape(
+                crate::physics::Pose::from_translation(r.physics.bodies[r.players[&1].body].translation()),
+                &SharedShape::ball(0.05),
+                QueryFilter::default().exclude_collider(r.players[&1].collider).exclude_sensors(),
+            ).count();
+            assert_eq!(inside, 0, "the body's middle ended inside something ({a}, {c}, {sink})");
         }
         println!("MEASURE chair-back edge: {drops} drops, {pushed} pushed out over several steps, fastest step {worst:.2} m/s");
-        assert!(worst <= FOOT_SPEED * 1.001, "a step at {worst:.2} m/s (limit {:.2})", limit * TICK_HZ as f32);
+        assert!(worst <= FOOT_SPEED * 1.001, "a step at {worst:.2} m/s (limit {FOOT_SPEED:.2})");
+        assert_eq!(r.envelope_trips, [0; 2]);
+    }
+    /// (2.34.91) The drops above meet the push on x86_64 only; these do on arm64 too. With the table's bottles in reach and
+    /// another guest beside, standing or running past: none of them touches the body, so none lets it go faster.
+    #[test]
+    fn a_push_out_of_the_board_keeps_the_legs_pace_whatever_is_near() {
+        let (mut r, back) = room();
+        let near = r.physics.intersect_shape(crate::physics::Pose::from_translation(back.centre), &SharedShape::ball(1.25), QueryFilter::default().exclude_collider(r.players[&1].collider));
+        assert!(near.into_iter().any(|(_, c)| c.parent().is_some_and(|b| r.physics.bodies[b].is_dynamic())), "a table with something on it");
+        r.join(2, "q".into()).unwrap();
+        for pace in [0f32, 5.] {
+            let (mut worst, mut drops, mut pushed) = (0f32, 0, 0);
+            for a in -8..=8 {
+                for c in -6..=6 {
+                    for sink in [0.04f32, 0.1, 0.16, 0.2, 0.22, 0.24] {
+                        let other = r.players[&2].body;
+                        let beside = back.centre + back.across * 0.95 - back.along * (pace * 0.06);
+                        r.physics.bodies[other].set_translation(Vector::new(beside.x, back.top + 0.85, beside.z), true);
+                        r.physics.bodies[other].set_linvel(back.along * pace, true);
+                        let clamps = r.foot_clamps;
+                        worst = worst.max(back.drop(&mut r, a as f32 * 0.06, c as f32 * 0.04, sink, Vector::new(0.03, -0.9, 0.25), 6));
+                        drops += 1;
+                        pushed += usize::from(r.foot_clamps > clamps);
+                    }
+                }
+            }
+            println!("MEASURE chair-back edge, a guest beside at {pace} m/s: {drops} drops, {pushed} pushed out over several steps, fastest step {worst:.2} m/s");
+            assert!(worst <= FOOT_SPEED * 1.001, "a step at {worst:.2} m/s (limit {FOOT_SPEED:.2}), a guest beside at {pace} m/s");
+            assert!(pushed >= 20, "only {pushed} of {drops} drops were pushed: the table no longer tests anything");
+        }
         assert_eq!(r.envelope_trips, [0; 2]);
     }
 }

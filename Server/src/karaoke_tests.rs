@@ -661,3 +661,102 @@ fn karaoke_waits_for_the_singer_until_the_host_forces_it() {
         assert_eq!(k.snap()["screen_play"]["waiting"], false);
     }
 }
+
+/// (2.34.91) A karaoke song and its video in the screen's queue (owner, 25 Dec: «пишет что очередь заполнена»).
+impl K {
+    /// The n-th link of our own: eleven characters, all different.
+    fn link(n: usize) -> String { format!("https://youtu.be/song{n:07}") }
+    fn add(&mut self, n: usize) -> Result<()> { self.k(1, json!({"op": "song_add", "link": Self::link(n)})) }
+    fn remove(&mut self, n: usize) {
+        let item = self.r.screen.queue.iter().find(|i| Self::link(n).ends_with(&i.id)).unwrap().item;
+        let song = self.r.karaoke.songs.iter().find(|s| s.screen_item == item).unwrap().id;
+        self.k(1, json!({"op": "song_remove", "song": song})).unwrap();
+    }
+    fn screen(&mut self, actor: i32, command: Value) -> Result<()> {
+        self.r.action(actor, serde_json::from_value(json!({"action": "screen", "command": command})).unwrap())
+    }
+    /// The numbers of the links in the screen's queue.
+    fn queue(&self) -> Vec<usize> { self.r.screen.queue.iter().map(|i| i.id[4..].parse().unwrap()).collect() }
+}
+
+#[test]
+fn karaoke_song_takes_its_video_off_the_screens_queue() {
+    let mut k = K::new();
+    // Two evenings' worth: songs come and go, and nothing of them stays behind.
+    for n in 0..40 { k.add(n).unwrap(); k.remove(n); }
+    assert_eq!(k.queue(), Vec::<usize>::new());
+    // The host's own video stays, though a song used it.
+    k.screen(1, json!({"do": "add", "link": K::link(1)})).unwrap();
+    k.add(1).unwrap();
+    k.add(2).unwrap();
+    k.remove(1);
+    k.remove(2);
+    assert_eq!(k.queue(), vec![1]);
+    // Another song's video is not touched.
+    k.add(3).unwrap();
+    k.add(4).unwrap();
+    k.remove(3);
+    assert_eq!(k.queue(), vec![1, 4]);
+    assert_eq!(k.snap()["karaoke"]["songs"][0]["state"], "preparing", "song 4 has its video");
+}
+
+#[test]
+fn karaoke_video_on_the_screen_stays_until_room_is_needed() {
+    let mut k = K::new();
+    k.add(1).unwrap();
+    let item = k.r.screen.queue[0].item;
+    k.screen(1, json!({"do": "show", "item": item})).unwrap();
+    k.remove(1);
+    assert_eq!(k.queue(), vec![1], "it is on the screen");
+    for n in 2..=16 { k.add(n).unwrap(); }
+    for n in 17..=20 { k.screen(1, json!({"do": "add", "link": K::link(n)})).unwrap(); }
+    assert_eq!(k.err(1, json!({"op": "song_add", "link": K::link(21)})), "screen_full", "nothing left over but what is on the screen");
+    assert_eq!(k.queue().len(), SCREEN_QUEUE);
+    k.screen(1, json!({"do": "stop"})).unwrap();
+    k.add(21).unwrap();
+    assert_eq!(k.queue(), (2..=21).collect::<Vec<_>>(), "the song that has gone made room, and only that");
+    // The karaoke's own list is full now, and says so itself.
+    assert_eq!(k.err(1, json!({"op": "song_add", "link": K::link(22)})), "list_full");
+}
+
+#[test]
+fn karaoke_add_drops_the_oldest_leftover_first() {
+    let mut k = K::new();
+    for n in 1..=20 { k.screen(1, json!({"do": "add", "link": K::link(n)})).unwrap(); }
+    assert_eq!(k.err(1, json!({"op": "song_add", "link": K::link(30)})), "screen_full", "the host's own videos are not dropped");
+    // A video already in the queue needs no room.
+    k.add(5).unwrap();
+    for i in [3, 7] { k.r.screen.queue[i].karaoke = true; }
+    k.add(31).unwrap();
+    assert!(!k.queue().contains(&4) && k.queue().contains(&8), "the older of the two leftovers went");
+    assert_eq!(k.err(1, json!({"op": "song_add", "link": "https://example.com/x"})), "invalid_link");
+    assert!(k.queue().contains(&8), "a link refused costs nobody a place");
+    k.add(32).unwrap();
+    assert!(!k.queue().contains(&8));
+    assert_eq!(k.err(1, json!({"op": "song_add", "link": K::link(33)})), "screen_full");
+}
+
+#[test]
+fn clear_empties_the_queue_but_for_the_screen_and_the_songs() {
+    let mut k = K::new();
+    assert!(k.snap()["implemented"].as_array().unwrap().contains(&json!("screen_clear")));
+    for n in 1..=4 { k.screen(1, json!({"do": "add", "link": K::link(n)})).unwrap(); }
+    k.add(5).unwrap();
+    k.add(3).unwrap();
+    let item = k.r.screen.queue[1].item;
+    k.screen(1, json!({"do": "show", "item": item})).unwrap();
+    for (actor, role) in [(2, None), (3, Some(StageRole::Operator)), (4, Some(StageRole::Jury))] {
+        if let Some(role) = role { k.r.set_role(actor, role).unwrap(); }
+        assert_eq!(k.screen(actor, json!({"do": "clear"})).unwrap_err(), "host_required");
+    }
+    assert_eq!(k.queue(), vec![1, 2, 3, 4, 5]);
+    let before = k.r.revision;
+    k.screen(1, json!({"do": "clear"})).unwrap();
+    assert!(k.r.revision > before);
+    assert_eq!(k.queue(), vec![2, 3, 5], "on the screen, the song's, the song's");
+    assert_eq!(k.r.screen_position().unwrap().0, item, "what plays plays on");
+    // Nothing to clear: no news for anybody.
+    let before = k.r.revision;
+    k.screen(1, json!({"do": "clear"})).unwrap();
+    assert_eq!((k.queue(), k.r.revision), (vec![2, 3, 5], before));
+}

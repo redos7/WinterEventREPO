@@ -417,7 +417,16 @@ impl Room {
                 let id = youtube_id(&link).or_else(|| if self.screen.vk { vk_id(&link) } else { None }).ok_or("invalid_link")?;
                 let item = match self.screen.queue.iter().find(|i| i.id == id) {
                     Some(i) => i.item,
-                    None => { self.screen_command(actor, ScreenCommand::Add { link })?; self.screen.serial }
+                    None => {
+                        // The screen is full: the video of a song long gone makes room.
+                        if self.screen.queue.len() >= SCREEN_QUEUE {
+                            let old = self.screen_leftover().ok_or("screen_full")?;
+                            self.screen.queue.retain(|i| i.item != old);
+                        }
+                        self.screen_command(actor, ScreenCommand::Add { link })?;
+                        self.screen.queue.last_mut().ok_or("unknown_item")?.karaoke = true;
+                        self.screen.serial
+                    }
                 };
                 if self.karaoke.songs.iter().any(|s| s.screen_item == item) { return Err("already_listed".into()); }
                 self.karaoke.song_serial += 1;
@@ -434,8 +443,11 @@ impl Room {
             KaraokeCommand::SongRemove { song } => {
                 let i = self.karaoke_song(song)?;
                 if self.karaoke.run.as_ref().is_some_and(|r| r.song == song && r.phase != KaraokePhase::Result) { return Err("song_on".into()); }
-                self.karaoke.songs.remove(i);
+                let item = self.karaoke.songs.remove(i).screen_item;
                 self.karaoke.asks.retain(|a| a.song != song);
+                // Its video goes too, if it came in with the song: not one the host had queued, nor the one on the screen.
+                let on = self.screen.current.is_some_and(|c| c.item == item) || self.karaoke.songs.iter().any(|s| s.screen_item == item);
+                self.screen.queue.retain(|i| i.item != item || !i.karaoke || on);
             }
             KaraokeCommand::SongNotes { song, part, parts, text } => {
                 let i = self.karaoke_song(song)?;

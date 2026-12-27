@@ -17,12 +17,14 @@ namespace StarlightCabaret
         internal Vector3 PawForward(int i) => paws[i].forward;
         internal Vector3 YarnAt => yarn.position;
         internal float YarnSize => yarn.localScale.x;
-        readonly Transform rump, loin, chest, charm, scarf, hem, fringe, jaw, mouth, tongue, yarn, biscuit;
+        readonly Transform rump, loin, chest, collar, charm, scarf, hem, fringe, jaw, mouth, tongue, yarn, biscuit;
         readonly SkinnedMeshRenderer draw;
         readonly Quaternion[] tailBind;
         readonly Vector3[] shoulder, knee, heel, foot;
         readonly float lowerSpine, upperSpine, neckLength;
         readonly StallCatEyes eyes;
+        readonly Halfway throat, dock;
+        readonly Halfway[] sockets, bends;
         StallCatGesture gesture;
         readonly Transform[] ears, whiskers, tail, thighs, shins, hocks, paws;
         float look, lift, alert, affection, jolt, bellResponse, strokingTime, saleWave, reachBell, sitLag;
@@ -65,6 +67,36 @@ namespace StarlightCabaret
         internal const float Scale = .84f;
         const float Tau = 2 * Mathf.PI;
 
+        // Turns half as far as the joint below it, about a point both agree
+        // on. The skin around a neck, a hip or an elbow blends through it,
+        // so a sharp bend keeps its girth.
+        sealed class Halfway
+        {
+            readonly Transform part, above, below;
+            readonly Vector3 fromAbove, fromBelow;
+            Quaternion turn=Quaternion.identity;
+
+            // Call in the bind pose.
+            internal Halfway(Transform part,Transform above,Transform below)
+            {
+                this.part=part; this.above=above; this.below=below;
+                fromAbove=above.InverseTransformPoint(part.position);
+                fromBelow=below.InverseTransformPoint(part.position);
+            }
+
+            internal void Place(bool snap)
+            {
+                var q=Quaternion.Inverse(above.rotation)*below.rotation;
+                // Past half a turn the short way round changes sides. Stay on
+                // the side the limb came from.
+                if (Quaternion.Dot(q,snap ? Quaternion.identity : turn)<0) q=new Quaternion(-q.x,-q.y,-q.z,-q.w);
+                if (q.w<-.5f) q=new Quaternion(-q.x,-q.y,-q.z,-q.w);
+                turn=q;
+                part.SetPositionAndRotation(.5f*(above.TransformPoint(fromAbove)+below.TransformPoint(fromBelow)),
+                    above.rotation*new Quaternion(q.x,q.y,q.z,q.w+1).normalized);
+            }
+        }
+
         internal StallCatRig(Transform parent, List<Object> owned)
         {
             var src = new StaticGltf("Grounds.StallCat.glb");
@@ -94,7 +126,7 @@ namespace StarlightCabaret
                 for (int i = 0; i < count; i++) parts[i] = names[name + i];
                 return parts;
             }
-            rump = names["Rump"]; loin = names["Loin"]; chest = names["Chest"]; Head = names["Head"]; charm = names["Charm"];
+            rump = names["Rump"]; loin = names["Loin"]; chest = names["Chest"]; collar = names["Neck"]; Head = names["Head"]; charm = names["Charm"];
             lowerSpine=loin.localPosition.magnitude;
             upperSpine=(chest.localPosition-loin.localPosition).magnitude;
             neckLength=Head.localPosition.magnitude;
@@ -111,6 +143,10 @@ namespace StarlightCabaret
             thighs = Group("Thigh", 4); shins = Group("Shin", 4); paws = Group("Paw", 4);
 
             hocks = new[] { names["Hock2"], names["Hock3"] };
+            throat = new Halfway(collar,chest,Head);
+            dock = new Halfway(names["TailRoot"],rump,tail[0]);
+            sockets = System.Array.ConvertAll(new[]{0,1,2,3},i => new Halfway(names["Hip"+i],i<2 ? chest : rump,thighs[i]));
+            bends = System.Array.ConvertAll(new[]{0,1,2,3},i => new Halfway(names["Knee"+i],thighs[i],shins[i]));
             Vector3[] BindPoints(Transform[] chain) =>
                 System.Array.ConvertAll(chain, b => Root.InverseTransformPoint(b.position));
             shoulder = BindPoints(thighs); knee = BindPoints(shins); heel = BindPoints(hocks); foot = BindPoints(paws);
@@ -120,6 +156,24 @@ namespace StarlightCabaret
             var primitive = doc["meshes"][0]["primitives"][0];
             mesh.boneWeights = src.SkinWeights(primitive["attributes"]);
             src.AddBlink(mesh, primitive);
+            List<Vector3> ribs=new List<Vector3>(), haunch=new List<Vector3>(), skull=new List<Vector3>(), ring=new List<Vector3>();
+            var drawn=mesh.vertices;
+            var held=mesh.boneWeights;
+            Vector3 atChest=Root.InverseTransformPoint(chest.position), atRump=Root.InverseTransformPoint(rump.position),
+                atHead=Root.InverseTransformPoint(Head.position), atCollar=Root.InverseTransformPoint(collar.position);
+            for (int i=0;i<drawn.Length;i++)
+            {
+                var bone=bones[held[i].boneIndex0];
+                if (bone==Head && held[i].weight0>.5f) skull.Add(drawn[i]-atHead);
+                else if (bone==collar && held[i].weight0>.99f) ring.Add(drawn[i]-atCollar);
+                // By place, not by weight. The flanks are shared by several joints.
+                else if (drawn[i].y>.165f && drawn[i].y<.3f && !bone.IsChildOf(Head) && !bone.IsChildOf(tail[0]) && !bone.IsChildOf(collar))
+                {
+                    if (drawn[i].z>.035f && drawn[i].z<.13f) ribs.Add(drawn[i]-atChest);
+                    else if (drawn[i].z<-.035f) haunch.Add(drawn[i]-atRump);
+                }
+            }
+            ribShell=Shell(ribs); rumpShell=Shell(haunch); skullShell=Shell(skull); ringShell=Shell(ring);
             var coat = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Tabby coat", filterMode = FilterMode.Trilinear };
             owned.Add(coat);
             if (!WorkerTexture.Load(coat, src, doc["images"][0], "cat", true))
@@ -203,10 +257,25 @@ namespace StarlightCabaret
         }
         Habit washing, loaf, limber, dig, scratch, shakeOff, flicking, swat, stalking;
         Habit watching, dozing, sneezing, grooming, rolling, spinning, rising, offering, chilly;
+        // Shoulders and hips turn over one after the other.
+        float foreTwist, foreTwistSpeed, hindTwist, hindTwistSpeed;
+        Vector3 loll, lollSpeed;
+        readonly Vector3[] ribShell, rumpShell, skullShell, ringShell;
         float flop, flopSpeed, lifted, fluff, exertion, bedding, dizzy, carried, gathering;
         // The snow under the cat. Root leaves it when the cat rolls over.
         internal Vector3 Ground;
         internal float Tipped;
+        // Which way the snow under the cat faces, in the stall's axes.
+        internal Vector3 Lie=Vector3.up;
+        float leaning;
+        // What a cat on its side or its back lies on, for the shadows.
+        internal Vector3 RestAt(int i) => (i==0 ? Head : i==1 ? chest : i==2 ? rump : tail[4]).position;
+        // The snow beneath a point of the world.
+        internal float Snow(Vector3 at)
+        {
+            var n=Root.parent.TransformDirection(Vector3.Slerp(Vector3.up,Lie,leaning));
+            return Ground.y-((at.x-Ground.x)*n.x+(at.z-Ground.z)*n.z)/n.y;
+        }
         Vector3 up=Vector3.up; // World up, in the frame of a cat that may lie on its back.
         float ground;
         Vector3 offered;
@@ -215,17 +284,18 @@ namespace StarlightCabaret
         const float Girth=.083f;
 
         // Fold an ear or a tassel flat where its tip would sink into the snow.
-        void Bend(int i, Transform part, Vector3 tip, float floor, float dt)
+        void Bend(int i, Transform part, Vector3 tip, float floor, float dt, Vector3 lean=default)
         {
             Vector3 along=part.TransformVector(tip);
             float length=along.magnitude, wanted=Mathf.Clamp((floor-part.position.y)/length,-1,.9f);
             var bent=Quaternion.identity;
             if (along.y<wanted*length)
             {
-                var flat=Vector3.ProjectOnPlane(along,Vector3.up).normalized;
+                var flat=Vector3.ProjectOnPlane(along+.5f*length*lean,Vector3.up).normalized;
                 bent=Quaternion.FromToRotation(along,wanted*Vector3.up+Mathf.Sqrt(1-wanted*wanted)*flat);
             }
-            // One that hangs straight down has no side of its own to fold to.
+            // One that hangs straight down has no side of its own to fold
+            // to. An ear then folds outwards.
             fold[i]=Quaternion.Slerp(fold[i],bent,1-Mathf.Exp(-30*dt));
             folded|=Quaternion.Angle(fold[i],Quaternion.identity)>.05f;
             part.rotation=fold[i]*part.rotation;
@@ -236,6 +306,39 @@ namespace StarlightCabaret
         // Lift a point of the body until it clears the ground by a radius.
         Vector3 Above(Vector3 v,float radius) =>
             v+up*Mathf.Max(0,radius-ground-Vector3.Dot(up,v));
+
+        // The outermost points of a part of the coat, from its joint. A
+        // cat on its back or its side rests on them.
+        static Vector3[] Shell(List<Vector3> part)
+        {
+            var shell=new List<Vector3>();
+            const int count=96;
+            for (int i=0;i<count;i++)
+            {
+                float y=1-(2*i+1f)/count, r=Mathf.Sqrt(1-y*y);
+                var way=new Vector3(r*Mathf.Cos(2.39996f*i),y,r*Mathf.Sin(2.39996f*i));
+                Vector3 best=default;
+                float most=float.NegativeInfinity;
+                foreach (var point in part)
+                {
+                    float far=Vector3.Dot(point,way);
+                    if (far>most) { most=far; best=point; }
+                }
+                if (!shell.Contains(best)) shell.Add(best);
+            }
+            return shell.ToArray();
+        }
+
+        // How high its joint has to be for a part to lie on the snow.
+        float Rests(Vector3[] shell,Quaternion turned)
+        {
+            var down=-(Quaternion.Inverse(turned)*up);
+            float depth=0;
+            foreach (var point in shell) depth=Mathf.Max(depth,Vector3.Dot(point,down));
+            return depth;
+        }
+        // Fur and fresh snow both give a little.
+        const float Bedded=.007f;
         Temper mood;
 
         // An exponential ease never arrives. Close the last few percent at
@@ -302,18 +405,29 @@ namespace StarlightCabaret
             float tipped=Ease((Mathf.Abs(Mathf.DeltaAngle(0,flop))-20)/45);
             rolling.Step(p.Act==Activity.Roll,p,p.Rest*(playing ? 0 : 1)*(1-affection*(1-tipped)),dt,!posed || moved,7);
             float flat=rolling.Weight*Ease(rolling.Time/.62f)*Ease((rolling.Left-.12f)/.5f);
+            // It goes down on a shoulder first. The haunches follow.
+            float foreFlat=Mathf.Lerp(flat,rolling.Weight*Ease(rolling.Time/.44f)*Ease((rolling.Left-.12f)/.5f),.7f);
             if (Mathf.Abs(flop)>180 && (p.Act!=Activity.Roll || playing || rolling.Weight<.02f)) flop=Mathf.DeltaAngle(0,flop);
-            float tumbled=Tumble(t);
-            if (!posed || moved) { flop=tumbled; flopSpeed=0; }
-            else flop=Mathf.SmoothDamp(flop,tumbled,ref flopSpeed,.085f,620,dt);
+            float foreTumble=Tumble(t,.05f), hindTumble=Tumble(t,-.13f), tumbled=.5f*(foreTumble+hindTumble);
+            float wrung=Mathf.Clamp(.5f*(foreTumble-hindTumble),-15,15);
+            if (!posed || moved) { flop=tumbled; flopSpeed=0; foreTwist=wrung; hindTwist=-wrung; foreTwistSpeed=hindTwistSpeed=0; }
+            else
+            {
+                flop=Mathf.SmoothDamp(flop,tumbled,ref flopSpeed,.085f,620,dt);
+                foreTwist=Mathf.SmoothDamp(foreTwist,wrung,ref foreTwistSpeed,.085f,300,dt);
+                hindTwist=Mathf.SmoothDamp(hindTwist,-wrung,ref hindTwistSpeed,.1f,300,dt);
+            }
             Tipped=tipped=Ease((Mathf.Abs(Mathf.DeltaAngle(0,flop))-20)/45);
+            float onBack=Ease((Mathf.Abs(Mathf.DeltaAngle(0,flop))-92)/52);
             // Tip the whole frame over the flank it lies on. The limbs are
             // solved in that frame, so they come along.
             var tumble=Quaternion.AngleAxis(flop,Vector3.forward);
             up=Quaternion.Inverse(tumble)*Vector3.up;
-            float spineHeight=.209f-(.118f-.058f*tipped)*flat;
+            float spineHeight=.209f-(.118f-.084f*tipped)*flat;
             float lying=Mathf.Lerp(spineHeight,Girth+.012f*Mathf.Abs(Mathf.Sin(flop*Mathf.Deg2Rad)),Ease(Mathf.Abs(Mathf.DeltaAngle(0,flop))/55));
-            var facing=Quaternion.Euler(p.Pitch, p.Yaw, 0);
+            // All four paws and later the whole back lie along the snow.
+            leaning=!posed || moved ? (p.Jumping ? 0 : 1) : Mathf.MoveTowards(leaning,p.Jumping ? 0 : 1,6*dt);
+            var facing=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(Vector3.up,Lie),leaning)*Quaternion.Euler(p.Pitch, p.Yaw, 0);
             var shift0=new Vector3(.026f*rolling.Side*(1-Mathf.Cos(flop*Mathf.Deg2Rad)),lying,0)-tumble*new Vector3(0,spineHeight,0);
             ground=flop==0 ? 0 : shift0.y;
             Root.localRotation = facing*tumble;
@@ -731,7 +845,7 @@ namespace StarlightCabaret
                 hips.z+=.034f*Ease((.78f-p.Remaining)/.43f)*(1-Ease(p.Flight/.24f));
             hips += new Vector3(.026f*wiggle,.012f*load-.018f*shy,-.023f*load-.034f*shy+.019f*pin);
             hips += new Vector3(.021f*sway-.012f*scratch.Side*itch+.006f*shakeHips,
-                bounce-.118f*tuckLoaf+.016f*creep+.021f*hunch+.006f*itch-.012f*cock,.012f*creep-.012f*mood.Wary-.01f*loafing);
+                bounce-.1155f*tuckLoaf+.016f*creep+.021f*hunch+.006f*itch-.012f*cock,.012f*creep-.012f*mood.Wary-.01f*loafing);
             shoulders += new Vector3(-.015f*sway-.013f*scratch.Side*itch-.005f*shakeHips,
                 bounce-.108f*tuckLoaf-.027f*creep-.021f*digging+.006f*hunch-.032f*itch-.008f*mood.Weary*(1-loafing)*(1-sleep)+.017f*cock,
                 -.004f*creep+.012f*digging-.022f*hunch-.024f*itch-.006f*mood.Wary);
@@ -745,13 +859,13 @@ namespace StarlightCabaret
             shoulders+=gesture.Chest;
             shoulders.z+=Mathf.Min(reachSnow,.081f)/Scale;
             shoulders.y+=raiseSnow*.28f;
-            hips+=new Vector3(.006f*teeter+.012f*dazed,-.05f*tall-.02f*brace-(.118f-.058f*tipped)*flat+.014f*invite,-.014f*tall-.01f*brace);
+            hips+=new Vector3(.006f*teeter+.012f*dazed,-.05f*tall-.02f*brace-(.078f-.044f*tipped)*flat+.014f*invite,-.014f*tall-.01f*brace);
             shoulders+=new Vector3(.011f*teeter+.009f*dazed+.012f*grooming.Side*reachRound+.012f*bedding*Mathf.Sin(5.2f*t),
-                .126f*tall-.012f*brace-(.113f-.052f*tipped)*flat-.008f*drowsy-.012f*nodding+.012f*inhale-.026f*sneeze-.03f*drop-.012f*bedding,
+                .126f*tall-.012f*brace-(.113f-.079f*tipped)*foreFlat-.008f*drowsy-.012f*nodding+.012f*inhale-.026f*sneeze-.03f*drop-.012f*bedding,
                 -.108f*tall+.008f*inhale-.014f*sneeze+.012f*drop);
-            float wriggle=Ease((tipped-.5f)/.5f)*rolling.Weight*(rolling.Beat<.3f ? .25f+.75f*Ease(affection/.8f) : 1)*(Mathf.Sin(5.3f*t)+.4f*Mathf.Sin(8.1f*t+.6f));
-            hips.x+=.010f*wriggle;
-            shoulders.x-=.011f*wriggle;
+            float wriggle=Ease((tipped-.5f)/.5f)*rolling.Weight*(rolling.Beat<.3f ? .45f+.55f*Ease(affection/.8f) : 1)*(Mathf.Sin(5.3f*t)+.4f*Mathf.Sin(8.1f*t+.6f));
+            hips.x+=.013f*wriggle;
+            shoulders.x-=.014f*wriggle;
             // Spring off all four paws, aside or on the spot.
             float leapt=p.Act==Activity.Hop ? 4*p.Progress*(1-p.Progress) : 0;
             float fright=surprise>0 ? Accent((1-surprise)*.52f,.02f,.13f,.33f)*poise*(1-sleep)*(1-loafing)*(1-flat)*(1-.6f*sit)*(p.OnCounter ? .4f : 1) : 0;
@@ -798,6 +912,24 @@ namespace StarlightCabaret
             float priorNeck=neckRise;
             neckRise=Mathf.Lerp(neckRise,.5f*(previousRise+chestRise),1-Mathf.Exp(-18*dt));
             noseRise=Mathf.Lerp(noseRise,.5f*(priorNeck+neckRise),1-Mathf.Exp(-20*dt));
+            var pelvis = Quaternion.Euler(-3*hind-3*flex+5*p.Gather-34*sit-24*tuckLoaf-36*tall-8*brace-12*flat*(1-tipped)-11*onBack,5*hipLead-9*trail+13*wriggle+7*bedding*Mathf.Sin(5.2f*t)+11*wiggle+9*sway-28*sleep-12*scratch.Side*itch,
+                6*hind-5*bank-9*sleep+13*shakeHips+15*scratch.Side*itch+4*teeter-7*spinning.Weight*lead+hindTwist);
+            var ribcage = Quaternion.Euler(-50*tall-5*inhale+11*sneeze+7*drop+9*stretch-9*hunch-12*sit+7*load+9*pin+5*stalk+10*sniff-7*p.Push+6*p.Land+3*p.Crouch+2*flex-4*thrust+15*onBack,
+                20*grooming.Side*reachRound-14*wriggle+16*spinning.Weight*lead+5*shoulderLead+9*rub+11*rubWeight+38*sleep+12*lead-7*washSide*wash+6*shakeChest-7*sway,
+                6*fore-8*sleep+4*rub-5*balance-8*bank+4*shakeChest+6*scratch.Side*itch-9*grooming.Side*reachRound+5*teeter-6*wriggle+foreTwist);
+            float sunk=Ease((Mathf.Abs(Mathf.DeltaAngle(0,flop))-2)/16);
+            if (sunk>0)
+            {
+                // Shoulders and hips each lie on the snow, whichever way
+                // up they are and however far the back is bent.
+                Vector3 Settled(Vector3 at,Vector3[] shell,Quaternion turned)
+                {
+                    float rise=Rests(shell,turned)-Bedded-ground-Vector3.Dot(up,at);
+                    return at+up*(rise*(rise>0 ? sunk : tipped));
+                }
+                hips=Settled(hips,rumpShell,pelvis);
+                shoulders=Settled(shoulders,ribShell,ribcage);
+            }
             // The trunk travels further over the supporting foot while low.
             // Counter the forward arc of the neck as the withers rise.
             var transferOffset=walking*new Vector3(0,.39f*neckRise,-.31f*chestRise-.55f*(chestRise-neckRise));
@@ -808,7 +940,7 @@ namespace StarlightCabaret
             Vector3 axis=(shoulders-hips).normalized;
             Vector3 bow=Vector3.ProjectOnPlane(new Vector3(
                 -.011f*trail-.005f*(hind+fore)-.039f*sleep,
-                .007f*flex+.003f*travel+.003f*run-hipRise*.28f+.008f*sit+.019f*arch+.013f*crouch+.034f*hunch+.012f*tuckLoaf+.03f*hopped+.013f*flat+.01f*sneeze
+                .007f*flex+.003f*travel+.003f*run-hipRise*.28f+.008f*sit+.019f*arch+.013f*crouch+.034f*hunch+.012f*tuckLoaf+.03f*hopped+.013f*flat*(1-tipped)+.01f*sneeze
                 +.022f*cheek-.012f*p.Hop-.018f*stretch+.003f*breath,0),axis);
             bow=Vector3.ClampMagnitude(bow,.45f*Mathf.Min(lowerSpine,upperSpine));
             float back=Mathf.Sqrt(lowerSpine*lowerSpine-bow.sqrMagnitude);
@@ -816,18 +948,17 @@ namespace StarlightCabaret
             hips=centre-axis*(.5f*(back+front));
             shoulders=centre+axis*(.5f*(back+front));
             Vector3 mid=hips+axis*back+bow;
-            var pelvis = Quaternion.Euler(-3*hind-3*flex+5*p.Gather-34*sit-24*tuckLoaf-36*tall-8*brace-12*flat*(1-tipped),5*hipLead-9*trail+13*wriggle+7*bedding*Mathf.Sin(5.2f*t)+11*wiggle+9*sway-28*sleep-12*scratch.Side*itch,
-                6*hind-5*bank-9*sleep+13*shakeHips+15*scratch.Side*itch+4*teeter-7*spinning.Weight*lead);
-            var ribcage = Quaternion.Euler(-50*tall-5*inhale+11*sneeze+7*drop+9*stretch-9*hunch-12*sit+7*load+9*pin+5*stalk+10*sniff-7*p.Push+6*p.Land+3*p.Crouch+2*flex-4*thrust,
-                20*grooming.Side*reachRound-14*wriggle+16*spinning.Weight*lead+5*shoulderLead+9*rub+11*rubWeight+38*sleep+12*lead-7*washSide*wash+6*shakeChest-7*sway,
-                6*fore-8*sleep+4*rub-5*balance-8*bank+4*shakeChest+6*scratch.Side*itch-9*grooming.Side*reachRound+5*teeter-6*wriggle);
             rump.localPosition = hips;
             rump.localRotation = pelvis;
             chest.localPosition = Quaternion.Inverse(pelvis)*(shoulders-hips);
             chest.localRotation = Quaternion.Inverse(pelvis)*ribcage;
             loin.localPosition = Quaternion.Inverse(pelvis)*(mid-hips);
             float slope = Mathf.Atan2(hips.y-shoulders.y,shoulders.z-hips.z)*Mathf.Rad2Deg;
-            loin.localRotation = Quaternion.Inverse(pelvis)*Quaternion.Euler(.65f*slope,6*strideRoll+4*lead-5*sleep,2*hind);
+            var waist = Quaternion.Euler(.65f*slope,6*strideRoll+4*lead-5*sleep,2*hind);
+            // Shoulders and hips turn over one after the other. The waist
+            // is wrung half-way between them.
+            if (tipped>0) waist=Quaternion.Slerp(waist,Quaternion.Slerp(pelvis,ribcage,.5f),tipped);
+            loin.localRotation = Quaternion.Inverse(pelvis)*waist;
             // Head leads the turn. Stabilise the horizon in flight and keep the
             // muzzle over the lifting paw during the lick and the cheek wipe.
             Vector3 gaze = interest.HasValue ? Root.InverseTransformPoint(interest.Value)-new Vector3(0,.32f,.14f) : Vector3.forward;
@@ -902,7 +1033,6 @@ namespace StarlightCabaret
             // Aim in body space so breathing lifts the ribs without lifting the chin.
             var pillow=new Vector3(.064f,.114f,.097f);
             desiredNeck=Vector3.Lerp(desiredNeck,pillow,tuckHead);
-            if (tipped>0) desiredNeck=Vector3.Lerp(desiredNeck,Above(desiredNeck,.12f+.026f*Ease((Mathf.Abs(Mathf.DeltaAngle(0,flop))-100)/50)),tipped);
             if (moved || !posed || p.Gait==null)
             {
                 neck=desiredNeck;
@@ -913,7 +1043,7 @@ namespace StarlightCabaret
                 neck=Vector3.SmoothDamp(neck,desiredNeck,ref neckVelocity,.063f,1.4f,dt);
             }
             float nodDelay=walking*(chestRise-neckRise)*595;
-            var neckAxis=Quaternion.Euler(nodDelay,0,0)*(neck-neckBase).normalized;
+            Vector3 neckAxis=Quaternion.Euler(nodDelay,0,0)*(neck-neckBase).normalized;
             Head.localPosition=Quaternion.Inverse(ribcage)*neckAxis*neckLength;
             float droop=mood.Weary*(1-.8f*alert);
             Head.localRotation = Quaternion.Euler(47*tall+31*nodding-8*caught-15*inhale+37*sneeze+(33-13*lap)*reachRound+30*drop-17*invite+9*nudge+6*droop+8*creep+13*hunch+5*itch+7*digging+7*extension+4*explore-12*cheek+9*catchSnow+21*scent-18*recoil+13*shy+6*load+6*stalk-6*peer-8*headBump+11*handSniff+29*wash*(1-held)+9*lick-10*wipe+34*sniff+6*nose
@@ -937,7 +1067,36 @@ namespace StarlightCabaret
                 biscuit.localRotation = Quaternion.Euler(52+8*nibble,-10,8);
                 biscuit.localScale = Vector3.one * (remaining * Ease(age/.15f));
             }
-            if (tipped>0) Head.localRotation*=Quaternion.Euler(-16*tipped,-10*rolling.Side*tipped,14*rolling.Side*tipped*(1-Ease((Mathf.Abs(Mathf.DeltaAngle(0,flop))-100)/40)));
+            if (sunk>0)
+            {
+                // Lying down, the back of the skull rests on the snow and
+                // the neck bends as far as the skull does. It turns the
+                // face towards whoever is there, as far as a neck goes.
+                float nodded=Mathf.Lerp(9,41,onBack);
+                var ahead=Quaternion.Euler(nodded,0,0);
+                var turnedTo=new Vector3(3*Mathf.Sin(1.1f*t),-9*rolling.Side+7*Mathf.Sin(.9f*t),6*rolling.Side);
+                if (interest.HasValue)
+                {
+                    var towards=Quaternion.Inverse(ribcage)*(Root.InverseTransformPoint(interest.Value)-shoulders);
+                    var away=Quaternion.FromToRotation(ahead*Vector3.forward,towards);
+                    away.ToAngleAxis(out float angle,out Vector3 about);
+                    // Somebody right behind it can be on either side. Do not choose.
+                    turnedTo=about*(30*Mathf.Clamp01(angle/45)*Ease((178-angle)/42));
+                }
+                turnedTo+=wriggle*new Vector3(0,8,-6);
+                loll=!posed || moved ? turnedTo : Vector3.SmoothDamp(loll,turnedTo,ref lollSpeed,.16f,260,dt);
+                Quaternion Lolled(float share) => Quaternion.AngleAxis(share*loll.magnitude,loll);
+                Head.localRotation=Quaternion.Slerp(Head.localRotation,Lolled(1)*ahead,tipped);
+                var along=ribcage*(Lolled(.6f)*Quaternion.Euler(Mathf.Lerp(16,62,onBack),0,0)*new Vector3(0,.98f,.21f));
+                float height=Rests(skullShell,ribcage*Head.localRotation)-Bedded-ground-Vector3.Dot(up,shoulders);
+                float free=Vector3.Dot(up,neckAxis)*neckLength;
+                float most=Mathf.Max(.96f*neckLength,Mathf.Abs(free));
+                height=Mathf.Clamp(Mathf.Lerp(free,height,height>free ? sunk : tipped),-most,most);
+                var level=Vector3.ProjectOnPlane(Vector3.Slerp(neckAxis,along,tipped),up).normalized;
+                neckAxis=(up*height+level*Mathf.Sqrt(Mathf.Max(0,neckLength*neckLength-height*height)))/neckLength;
+                Head.localPosition=Quaternion.Inverse(ribcage)*neckAxis*neckLength;
+            }
+            else { loll=lollSpeed=Vector3.zero; }
             if (tuckHead>0)
                 Head.localRotation=Quaternion.Slerp(Head.localRotation,
                     Quaternion.Inverse(ribcage)*Quaternion.Euler(26,72+1.4f*breath,-18),tuckHead);
@@ -947,9 +1106,20 @@ namespace StarlightCabaret
             if (posed && !moved && (p.Gait!=null || p.Act==Activity.Blanket && !p.Jumping))
                 Head.rotation=Quaternion.RotateTowards(headOrientation,Head.rotation,(365+900*wring+700*Mathf.Max(tipped,Mathf.Max(hopped,sneeze)))*Mathf.Min(dt,.04f));
             headOrientation=Head.rotation;
+            throat.Place(reset || !posed);
+            if (sunk>0)
+            {
+                // Half-way between the two, the scarf would sink into the
+                // snow when the face turns far to one side.
+                float rise=Rests(ringShell,Quaternion.Inverse(Root.rotation)*collar.rotation)-2*Bedded-ground
+                    -Vector3.Dot(up,Root.InverseTransformPoint(collar.position));
+                if (rise>0) collar.position+=Root.TransformVector(up)*(rise*sunk);
+            }
             Yarn(p,dt,response,ball,roll,size,nudge);
             float drooped=Mathf.Max(drowsy*(.5f+.5f*nodding-.45f*caught),Mathf.Max(Ease(sneeze*2.2f),.6f*reachRound*(1-held)));
-            drooped=Mathf.Max(drooped,.38f*tipped*rolling.Weight);
+            // On its back it shuts its eyes, and peeps out now and then.
+            float bliss=onBack*rolling.Weight*Mathf.Lerp(1-.8f*Accent(Mathf.Repeat(t,3.7f),0,.35f,1.1f),1,affection);
+            drooped=Mathf.Max(drooped,Mathf.Max(.38f*tipped*rolling.Weight,bliss));
             Face(t,Mathf.Max(Mathf.Max(call,nibble),Mathf.Max(chatter,Mathf.Max(.62f*sneeze,.46f*carried))),sleep,yawn,Mathf.Max(lick,lap),wipe,curious,shakeEars,Mathf.Max(Mathf.Max(cold,wring),Mathf.Max(drooped,Accent(dry,0,.14f,.56f)*calm)),
                 p,blinkBack,Mathf.Max(shy,Mathf.Max(hopped,.7f*sneeze)),handSniff,Mathf.Max(hunt,.5f*watching.Weight),dt,cheek,rub,-washSide,itch,loafing,Mathf.Max(held,watching.Weight));
 
@@ -967,7 +1137,8 @@ namespace StarlightCabaret
                 {
                     float seated=Ease((sit-(i==2 ? 0 : .28f))/.72f);
                     float bed=Ease((napWeight-(i==2 ? 0 : .23f))/.24f);
-                    float under=Ease((Mathf.Max(loafing,flat*(1-lifted))-(i==2 ? .04f : .3f))/.42f);
+                    // The rump stays up while it goes down on a shoulder.
+                    float under=Mathf.Max(Ease((loafing-(i==2 ? .04f : .3f))/.42f),.45f*flat*(1-lifted));
                     float fold=Mathf.Max(seated,Mathf.Max(bed,under));
                     offset.y += .021f*4*fold*(1-fold);
                     // Finish sliding each hind foot underneath while it's
@@ -1069,10 +1240,16 @@ namespace StarlightCabaret
                     // long lazy stretch.
                     float yawnOut=(rolling.Beat<.3f ? 1 : 0)*rolling.Weight*Accent(rolling.Time,1.5f,2.2f,3.1f)*(1-affection);
                     float paddle=tipped*rolling.Weight*Mathf.Sin(5.3f*t+1.9f*i+(rear ? .8f : 0));
-                    var loose=foot[i]+(rear ? new Vector3(.018f*side,.052f,.026f) : new Vector3(-.006f*side,.075f,.006f));
-                    loose+=rear ? new Vector3(0,.013f*paddle-.05f*yawnOut,.012f*paddle-.09f*yawnOut) : new Vector3(0,.015f*paddle-.05f*yawnOut,-.013f*paddle+.075f*yawnOut);
+                    var loose=foot[i]+(rear ? new Vector3(.03f*side,.05f,.03f) : new Vector3(.004f*side,.068f,.018f));
+                    loose+=rear ? new Vector3(0,.014f*paddle-.05f*yawnOut,.013f*paddle-.09f*yawnOut) : new Vector3(0,.021f*paddle-.05f*yawnOut,-.015f*paddle+.065f*yawnOut);
+                    // The legs it lies on slide out in front of it instead
+                    // of folding up underneath.
+                    float beneath=Ease(-side*up.x/.6f)*(1-onBack);
+                    loose=Vector3.Lerp(loose,foot[i]+(rear ? new Vector3(0,.028f,.092f) : new Vector3(0,.088f,.086f)),beneath);
+                    var trunk=rear ? hips : shoulders;
+                    loose=trunk+Quaternion.AngleAxis(rear ? hindTwist : foreTwist,Vector3.forward)*(loose-trunk);
                     target=Vector3.Lerp(target,loose+(rear ? Vector3.zero : new Vector3(0,.03f,.012f)*Mathf.Max(0,side*Mathf.Sin(knead))*affection),lifted);
-                    toe=Mathf.Lerp(toe,(rear ? 24 : 58)-70*yawnOut+14*paddle,lifted);
+                    toe=Mathf.Lerp(toe,(rear ? 24 : 58)-70*yawnOut+(rear ? 14 : 24)*paddle,lifted);
                     twist*=1-lifted;
                     target=Above(target,Mathf.Lerp(foot[i].y,.034f,lifted));
                 }
@@ -1230,18 +1407,20 @@ namespace StarlightCabaret
                     peeled[i]=0;
                 }
                 grounded[i]=down;
-                Leg(i,anchor,target,toe,twist,travel,rear && side==scratch.Side ? Ease(2.2f*itch) : 0,dt,reset || !posed);
+                Leg(i,anchor,rear ? pelvis : ribcage,target,toe,twist,travel,rear && side==scratch.Side ? Ease(2.2f*itch) : 0,dt,reset || !posed);
+                sockets[i].Place(reset || !posed);
+                bends[i].Place(reset || !posed);
             }
             Accessories(p,dt,walk,cycle,fore,breath,stretch,rub,turn,thrust,shakeChest,impact,moved);
             if (tipped>0 || folded)
             {
                 folded=tipped>0;
-                float snow=p.At.y+.022f-.15f*(1-tipped);
-                Bend(0,ears[0],new Vector3(-.041f,.084f,.015f),snow,dt);
-                Bend(1,ears[1],new Vector3(.039f,.084f,.011f),snow,dt);
-                Bend(2,scarf,new Vector3(0,-.02f,0),snow,dt);
-                Bend(3,hem,new Vector3(0,-.02f,0),snow,dt);
-                Bend(4,fringe,new Vector3(0,-.048f,0),snow,dt);
+                float Snowed(Transform part) => Snow(part.position)+.022f-.07f*(1-tipped);
+                Bend(0,ears[0],new Vector3(-.041f,.084f,.015f),Snowed(ears[0]),dt,Head.TransformDirection(new Vector3(-.8f,0,-.6f)));
+                Bend(1,ears[1],new Vector3(.039f,.084f,.011f),Snowed(ears[1]),dt,Head.TransformDirection(new Vector3(.8f,0,-.6f)));
+                Bend(2,scarf,new Vector3(0,-.02f,0),Snowed(scarf),dt);
+                Bend(3,hem,new Vector3(0,-.02f,0),Snowed(hem),dt);
+                Bend(4,fringe,new Vector3(0,-.048f,0),Snowed(fringe),dt);
             }
             Tail(p,t,dt,walk,fore,Mathf.Max(sleep,tuckLoaf),sit,rub,
                 Mathf.Clamp01(.51f*load+stalk+play*.85f+.82f*huntWeight+.55f*catchSnow+.5f*mood.Wary+.3f*watching.Weight+.6f*spinning.Weight),wiggle+.6f*sway+1.5f*shakeTail+.5f*nudge+.62f*invite*Mathf.Sin(12*offering.Time),
@@ -1260,15 +1439,18 @@ namespace StarlightCabaret
 
         // How far over the cat should lie. Down on one flank, then on its
         // back to wriggle, back the way it came or right over.
-        float Tumble(float t)
+        // The part that leads is a moment ahead both on the way over and back.
+        float Tumble(float t,float lead)
         {
             bool wild=rolling.Beat>.74f, lazy=rolling.Beat<.3f;
-            float time=rolling.Time, left=rolling.Left, turned=flop*-rolling.Side;
-            float side=Ease((time-.55f)/.46f), back=lazy ? 0 : Ease((time-1.15f)/.5f);
+            float time=rolling.Time+lead, left=rolling.Left-lead, turned=flop*-rolling.Side;
+            // Lean over the shoulder, drop, and give as the flank lands.
+            float side=Ease((time-.38f)/.66f)+.07f*Accent(time,.96f,1.12f,1.4f), back=lazy ? 0 : Ease((time-1.32f)/.78f);
             float rub=affection*Ease((Mathf.Abs(turned)-40)/50);
-            float angle=92*side+(66+10*Mathf.Sin(2.3f*t))*Mathf.Max(back*(wild ? 1 : Ease((left-1.25f)/.55f)),rub);
-            if (wild && turned>120) angle=Mathf.Lerp(angle,360,Ease((1.35f-left)/.95f));
-            else angle*=Mathf.Max(rub,Ease((left-.52f)/.6f));
+            float sway=9*Mathf.Sin(2.3f*t)+5*Mathf.Sin(3.7f*t+1);
+            float angle=90*side+(66+sway)*Mathf.Max(back*(wild ? 1 : Ease((left-1.2f)/.7f)),rub);
+            if (wild && turned>120) angle=Mathf.Lerp(angle,360,Ease((1.4f-left)/1.02f));
+            else angle*=Mathf.Max(rub,Ease((left-.46f)/.72f));
             float whole=angle>180 ? 360 : 0;
             return -rolling.Side*Mathf.Lerp(whole,angle,Ease(rolling.Weight/.7f));
         }
@@ -1432,14 +1614,14 @@ namespace StarlightCabaret
             pendant = Mathf.SmoothDamp(pendant,swing,ref pendantSpeed,.072f,520,dt);
             charm.localRotation = Quaternion.Euler(pendant,0,12*sway+4*breath+17*(turn-trail));
 
-            // Gravity in the ribcage frame, with a little lift as the
+            // Gravity in the collar's frame, with a little lift as the
             // right foreleg comes forward. Never fold back through the bib.
-            Vector3 down=chest.InverseTransformDirection(Vector3.down);
-            Vector3 elbow=chest.InverseTransformPoint(shins[1].position)-scarf.localPosition;
+            Vector3 down=collar.InverseTransformDirection(Vector3.down);
+            Vector3 elbow=collar.InverseTransformPoint(shins[1].position)-scarf.localPosition;
             float clearance=Ease((Vector3.Dot(elbow,Outward)+.055f)/.065f);
             // Sweep the tassels over the outside of the wrist as the cat
             // tucks its paws underneath or raises one to bat at a toy.
-            Vector3 wrist=chest.InverseTransformPoint(paws[1].position)-scarf.localPosition;
+            Vector3 wrist=collar.InverseTransformPoint(paws[1].position)-scarf.localPosition;
             float fold=Mathf.Max(Ease((napWeight-.09f)/.42f),Ease((wrist.y+.17f)/.058f));
             float lift=34*Vector3.Dot(down,Outward)+12*clearance+3.5f*breath
                 +walk*(11+21*Mathf.Sin(cycle-.65f))-13*thrust+19*p.Hop+23*p.Land+16*impact+9*shake;
@@ -1457,7 +1639,7 @@ namespace StarlightCabaret
             fringe.localRotation=Drape(tipSwing-hemSwing+new Vector2(-8+2*breath,3*rub));
         }
 
-        void Leg(int i, Vector3 anchor, Vector3 target, float toe, float twist, float travel, float splay, float dt, bool snap)
+        void Leg(int i, Vector3 anchor, Quaternion trunk, Vector3 target, float toe, float twist, float travel, float splay, float dt, bool snap)
         {
             void Place(Transform part, Vector3 point, Quaternion rotation) =>
                 part.SetPositionAndRotation(Root.TransformPoint(point),Root.rotation*rotation);
@@ -1491,6 +1673,16 @@ namespace StarlightCabaret
                 var folded=Vector3.Slerp(desired,toHip.normalized,open);
                 end+=Vector3.Slerp(folded,Quaternion.Euler(roll,0,0)*Vector3.up,travel)*ankle;
             }
+            if (rear && lifted>0)
+            {
+                // Rolling over, a hock can pass right by its own hip, where
+                // the leg has no direction. Keep it out in front.
+                float near=(end-anchor).magnitude;
+                var astride=trunk*new Vector3(i==2 ? -.35f : .35f,0,.94f)*(.05f*Ease(1.35f-near/.06f)*Ease(lifted/.25f));
+                astride=Above(target+astride,Mathf.Lerp(foot[i].y,.034f,lifted))-target;
+                end+=astride;
+                target+=astride;
+            }
             var line = end-anchor;
             float length = line.magnitude;
             var axis=length>.0001f ? line/length : Vector3.down;
@@ -1516,16 +1708,26 @@ namespace StarlightCabaret
             float bend=Mathf.Sqrt(Mathf.Max(0,upper*upper-along*along));
             var aside=Vector3.ProjectOnPlane(pole,axis).normalized;
             var held=Vector3.ProjectOnPlane(kneeSide[i],axis).normalized;
-            var high=Vector3.ProjectOnPlane(up,axis);
-            float upright=Ease((high.magnitude-.12f)/.3f);
-            if (lifted>0 && upright>0)
+            if (lifted>0)
             {
-                // Tip the knee up as far as it takes to clear the snow.
-                float clear=Mathf.Lerp(-.1f,.036f,Ease(lifted/.3f))-ground-Vector3.Dot(up,anchor+axis*along);
-                float most=Mathf.Acos(Mathf.Clamp(clear/Mathf.Max(.001f,bend*high.magnitude),-1,1))*Mathf.Rad2Deg;
-                float tip=Vector3.SignedAngle(high,aside,axis), was=Vector3.SignedAngle(high,held,axis);
-                if (tip*was<0 && Mathf.Abs(tip)+Mathf.Abs(was)>180) tip-=360*Mathf.Sign(tip);
-                aside=Quaternion.AngleAxis(Mathf.Lerp(tip,Mathf.Clamp(tip,-most,most),upright),axis)*high.normalized;
+                // Off its feet a stifle still points forwards and up, and an
+                // elbow back and down, both a little outwards. Straight back
+                // would run along a leg that reaches out in front. Tip them up only as far as
+                // it takes to clear the snow, never over to the wrong side.
+                float outwards=(i%2==0 ? -1 : 1)*(rear ? .42f : .3f);
+                outwards*=1-Ease(-Mathf.Sign(outwards)*up.x/.5f);
+                var bodily=Vector3.ProjectOnPlane(trunk*(rear ? new Vector3(outwards,.45f,.9f) : new Vector3(outwards,-.7f,-.7f)),axis).normalized;
+                aside=Vector3.Slerp(aside,bodily,Ease(lifted/.6f)).normalized;
+                var high=Vector3.ProjectOnPlane(up,axis);
+                float upright=Ease((high.magnitude-.12f)/.3f);
+                if (upright>0)
+                {
+                    float clear=.032f-ground-Vector3.Dot(up,anchor+axis*along);
+                    float most=Mathf.Acos(Mathf.Clamp(clear/Mathf.Max(.001f,bend*high.magnitude),-1,1))*Mathf.Rad2Deg;
+                    float tip=Vector3.SignedAngle(high,aside,axis);
+                    float over=Mathf.Clamp(Mathf.Abs(tip)-most,0,58)*upright*Ease(lifted/.4f);
+                    aside=Quaternion.AngleAxis(-Mathf.Sign(tip)*over,axis)*aside;
+                }
             }
             if (!snap && held!=Vector3.zero)
             {
@@ -1533,7 +1735,7 @@ namespace StarlightCabaret
                 // in the air. Let the knee swing round, not change sides.
                 float swing=Vector3.SignedAngle(held,aside,axis);
                 if (lifted>0) swing*=1-Mathf.Exp(-15*dt/lifted);
-                aside=Quaternion.AngleAxis(Mathf.Clamp(swing,-600*dt,600*dt),axis)*held;
+                aside=Quaternion.AngleAxis(Mathf.Clamp(swing,-(600-230*lifted)*dt,(600-230*lifted)*dt),axis)*held;
             }
             kneeSide[i]=aside;
             Vector3 joint=anchor+axis*along+aside*bend;
@@ -1567,9 +1769,27 @@ namespace StarlightCabaret
                 above=Quaternion.FromToRotation(above*bind,now)*above;
                 return Quaternion.Slerp(alone,above,splay);
             }
-            Place(thighs[i],anchor,above);
-            Place(shins[i],joint,Bend((rear?heel[i-2]:foot[i])-knee[i],end-joint));
-            if (rear) Place(hocks[i-2],end,Bend(foot[i]-heel[i-2],target-end));
+            Vector3 shank=(rear ? heel[i-2] : foot[i])-knee[i];
+            var haunch=above;
+            var fold=Bend(shank,end-joint);
+            var cannon=rear ? Bend(foot[i]-heel[i-2],target-end) : fold;
+            if (lifted>0)
+            {
+                // Off the ground both halves of a leg turn about one hinge.
+                // Turned separately from the bind pose, the shin winds up
+                // against the thigh and wrings the skin at the knee.
+                var hinge=Vector3.Cross(axis,aside)*(rear ? -1 : 1);
+                float free=Ease(lifted/.5f)*(1-splay);
+                Quaternion Hinged(Vector3 bind,Vector3 now) =>
+                    Quaternion.LookRotation(now,hinge)*Quaternion.Inverse(Quaternion.LookRotation(bind,Vector3.right));
+                haunch=Quaternion.Slerp(haunch,Hinged(knee[i]-shoulder[i],joint-anchor),free);
+                var shin=Hinged(shank,end-joint);
+                fold=Quaternion.Slerp(fold,shin,free);
+                if (rear) cannon=Quaternion.Slerp(cannon,Quaternion.FromToRotation(shin*(foot[i]-heel[i-2]),target-end)*shin,free);
+            }
+            Place(thighs[i],anchor,haunch);
+            Place(shins[i],joint,fold);
+            if (rear) Place(hocks[i-2],end,cannon);
             Place(paws[i],target,Quaternion.Euler(toe,twist,0));
         }
 
@@ -1623,7 +1843,9 @@ namespace StarlightCabaret
                 down=Mathf.Lerp(down,i<9 ? down : 1,sleep);
                 around=Mathf.Lerp(around,i<5 ? -67-15*i : -147-7*(i-5)+4*tip,sleep);
                 // Lying down or up on its haunches it trails straight back.
-                around=Mathf.Lerp(around,-layTurn*(5+3.4f*i)-24*k*k*wave-8*k*tip,lay);
+                // Now and then it sweeps the snow from side to side.
+                float swish=19*k*rolling.Weight*Mathf.Sin(2.6f*t-.33f*i)*(.55f+.45f*Mathf.Sin(.8f*t+1));
+                around=Mathf.Lerp(around,-layTurn*(5+3.4f*i)-24*k*k*wave-8*k*tip+swish,lay);
                 float yaw = ((19-8*p.Run)*wave+9*sway+11*rub+(15+19*k)*trail+29*k*k*tip)*(1-.82f*tight);
                 yaw+=rubWeight*(16+44*k*k);
                 tilt+=3.1f*Mathf.Abs(rubWeight)*(i<5?1:-1);
@@ -1660,6 +1882,7 @@ namespace StarlightCabaret
                 tail[i].rotation = level*Quaternion.AngleAxis(tailRoll[i]+(1-along)*twisted,Vector3.forward)
                     *Quaternion.Euler(tailPitch[i],tailYaw[i],0)*Quaternion.AngleAxis(along*twisted,Vector3.forward)*tailBind[i];
             }
+            dock.Place(!posed);
         }
     }
 }

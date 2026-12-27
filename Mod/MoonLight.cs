@@ -47,7 +47,8 @@ namespace StarlightCabaret
         {
             var fill = transform.Find("Moonlit room fill"); key = fill ? fill.GetComponent<Light>() : null; if (!key) return;
             key.color = NightLevels.MoonColour; key.intensity = Power; key.shadows = LightShadows.Soft; key.shadowStrength = NightLevels.MoonShadow;
-            key.shadowBias = .06f; key.shadowNormalBias = .5f; key.shadowNearPlane = .3f;
+            // At .06 every shadow began a hand's breadth away from the boots and paws that cast it.
+            key.shadowBias = .02f; key.shadowNormalBias = .4f; key.shadowNearPlane = .3f;
             key.transform.localRotation = Quaternion.LookRotation(-VenueSky.MoonDirection);
             // The old pools of "moonlight" pointed elsewhere: two moons would cast two sets of shadows.
             foreach (var light in GetComponentsInChildren<Light>(true)) if (light.name.StartsWith("Moon shaft ", StringComparison.Ordinal)) { light.intensity = 0; light.shadows = LightShadows.None; spots.Add(light); }

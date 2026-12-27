@@ -288,6 +288,8 @@
 > This song is no longer on the list
 = Очередь заполнена. Попробуйте позже.
 > The queue is full. Try again later.
+= На экране уже 20 видео. Уберите лишние: вкладка «Сцена»
+> The screen already holds 20 videos. Remove some on the Stage tab.
 = Заявки уже нет в очереди
 > This request is no longer in the queue
 = Голосование окончено

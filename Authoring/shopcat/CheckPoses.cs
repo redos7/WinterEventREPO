@@ -32,6 +32,8 @@ namespace StarlightCabaret
                 Try("legs stay in their sockets through a sprint",()=>CheckSprint(scene.transform,owned));
                 foreach (var act in new[]{Activity.Greet,Activity.Wash,Activity.Scratch,Activity.Loaf})
                     Try($"{act} rests its rump and tail on the snow",()=>CheckSeat(scene.transform,owned,act));
+                Try("a cat on its back lies on the snow with its neck whole",()=>CheckRollOver(scene.transform,owned));
+                Try("the stall may face any way",()=>CheckAnyWay(scene.transform,owned));
                 Try("a scratching leg reaches the neck around the outside",()=>CheckScratchReach(scene.transform,owned));
                 Try("a swat stays in the air",()=>CheckSwatHeight(scene.transform,owned));
                 Try("a tail curves up from the rump on the counter and the blanket",()=>CheckCounterTail(scene.transform,owned));
@@ -498,6 +500,92 @@ namespace StarlightCabaret
                 seen=$"side {side}, rump {rumpLow*1000:F0} to {rumpHigh*1000:F0} mm and tail {tailLow*1000:F0} to {tailHigh*1000:F0} mm from the snow";
                 if (rumpHigh<0 && rumpLow>0 || !(rumpLow>-.008f && rumpHigh<.008f && tailLow>-.008f && tailHigh<.008f)) throw new Exception(seen);
             }
+            return seen;
+        }
+
+        // The stall stands turned in the yard and on snow that slopes. The
+        // same cat has to come out of both, seen from the stall.
+        static string CheckAnyWay(Transform scene,List<Object> owned)
+        {
+            var turned=new GameObject("Turned stall").transform;
+            turned.SetParent(scene,false);
+            turned.localPosition=new Vector3(20.5f,-.3f,-93);
+            turned.localRotation=Quaternion.Euler(0,90,0);
+            var rigs=new[]{new StallCatRig(scene,owned),new StallCatRig(turned,owned)};
+            var roams=new[]{new StallCatRoam(),new StallCatRoam()};
+            var poses=new Pose[2];
+            var bones=Array.ConvertAll(rigs,r=>r.Root.GetComponent<SkinnedMeshRenderer>().bones);
+            float worst=0;
+            foreach (var act in new[]{Activity.Roll,Activity.Wash,Activity.Loaf})
+            {
+                var plan=Habit(act,0,.3f,Vector2.zero,30,0,1,.5f);
+                for (int f=0;f<(int)plan["span"]*60/50;f++)
+                {
+                    float t=f/60f;
+                    var guest=new Vector3(.5f,.5f,.4f);
+                    for (int k=0;k<2;k++)
+                    {
+                        rigs[k].Lie=new Vector3(.08f,1,-.05f).normalized;
+                        poses[k]=roams[k].Sample(plan,t,1/60f,poses[k],f>0);
+                        rigs[k].Animate(poses[k],t,1/60f,k==0 ? guest : turned.TransformPoint(guest),0,0,true);
+                    }
+                    for (int i=0;i<bones[0].Length;i++)
+                        worst=Mathf.Max(worst,Vector3.Distance(bones[0][i].position,turned.InverseTransformPoint(bones[1][i].position)));
+                }
+            }
+            if (worst>.0005f) throw new Exception($"A joint is {worst*1000:F1} mm off in a stall that is turned");
+            return $"joints within {worst*1000:F2} mm";
+        }
+
+        // It used to tip its skull against the ribs without bending the neck,
+        // which pulled the scarf open, and to bend a stifle over backwards.
+        static string CheckRollOver(Transform scene,List<Object> owned)
+        {
+            const int hz=60;
+            float backHigh=-1, backLow=1, skullHigh=-1, skullLow=1, neck=0, wrung=0, folded=0;
+            string when="";
+            foreach (float side in new[]{-1f,1f})
+                foreach (float beat in new[]{.15f,.5f,.85f})
+                    foreach (float across in new[]{0f,-.55f,.55f})
+                    {
+                        var rig=new StallCatRig(scene,owned);
+                        var coat=new Coat(rig,owned);
+                        var joints=Named(rig,"Chest","Head","Neck","Rump","Thigh2","Thigh3","Shin2","Shin3");
+                        var roam=new StallCatRoam();
+                        Pose p=default;
+                        var plan=Habit(Activity.Roll,0,.4f,Vector2.zero,0,0,side,beat);
+                        int end=(int)plan["span"];
+                        for (int f=0;f<end*hz/50;f++)
+                        {
+                            float t=f/(float)hz;
+                            p=roam.Sample(plan,t,1f/hz,p,f>0);
+                            rig.Animate(p,t,1f/hz,across==0 ? (Vector3?)null : new Vector3(across,.55f,.3f),0,0,true);
+                            if (rig.Tipped<.98f) continue;
+                            // The skin follows two joints that each take half.
+                            float turn=Quaternion.Angle(joints[0].rotation,joints[1].rotation);
+                            float half=Quaternion.Angle(joints[0].rotation,joints[2].rotation);
+                            if (turn>neck) { neck=turn; when=$"side {side}, beat {beat}, {t:F2} s"; }
+                            if (Mathf.Abs(half-.5f*turn)>1) throw new Exception($"The scarf turns {half:F0} of {turn:F0} degrees");
+                            for (int i=0;i<2;i++)
+                            {
+                                folded=Mathf.Max(folded,Quaternion.Angle(joints[3].rotation,joints[4+i].rotation));
+                                // Both halves of a leg share one hinge.
+                                var bend=Quaternion.Inverse(joints[4+i].rotation)*joints[6+i].rotation;
+                                wrung=Mathf.Max(wrung,2*Mathf.Asin(Mathf.Min(1,Mathf.Sqrt(bend.y*bend.y+bend.z*bend.z)))*Mathf.Rad2Deg);
+                            }
+                            if (f%6!=0) continue;
+                            coat.Bake();
+                            float ground=p.At.y-rig.Root.position.y;
+                            float back=Mathf.Min(coat.Lowest("Chest"),Mathf.Min(coat.Lowest("Rump"),coat.Lowest("TailRoot")))-ground;
+                            float skull=coat.Lowest("Head")-ground;
+                            backLow=Mathf.Min(backLow,back); backHigh=Mathf.Max(backHigh,back);
+                            skullLow=Mathf.Min(skullLow,skull); skullHigh=Mathf.Max(skullHigh,skull);
+                        }
+                        Object.DestroyImmediate(rig.Root.gameObject);
+                    }
+            string seen=$"back {backLow*1000:F0} to {backHigh*1000:F0} mm and skull {skullLow*1000:F0} to {skullHigh*1000:F0} mm from the snow, "+
+                $"neck turned {neck:F0} degrees at most ({when}), thighs {folded:F0}, shins wrung {wrung:F0}";
+            if (!(backLow>-.03f && backHigh<.004f && skullLow>-.03f && skullHigh<.012f && neck<72 && folded<115 && wrung<8)) throw new Exception(seen);
             return seen;
         }
 

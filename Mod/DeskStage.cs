@@ -13,7 +13,7 @@ namespace StarlightCabaret
         // ======== «Сцена»: what is on the stage screen and what comes next (YouTube links and Plex films in one queue),
         // the film library as posters, and the hall's light
         TextMeshProUGUI nowTitle,nowState,queueCaption,filmCaption,filmPage;DeskFader timeline,volume,brightness;DeskRows queueRows;DeskField filmSearch;
-        MenuButton backTen,pause,forwardTen,toTime,next,takeOff,paste,filmPrev,filmNext,auto,forceStart,waitAll;TextMeshProUGUI nowLate;RectTransform nowArea;readonly List<(MenuButton button,Image back,string id)> scenes=new List<(MenuButton,Image,string)>();
+        MenuButton backTen,pause,forwardTen,toTime,next,takeOff,paste,clearQueue,filmPrev,filmNext,auto,forceStart,waitAll;TextMeshProUGUI nowLate;RectTransform nowArea;readonly List<(MenuButton button,Image back,string id)> scenes=new List<(MenuButton,Image,string)>();
         sealed class Tile{internal RectTransform Rect;internal Image Edge;internal RawImage Poster;internal TextMeshProUGUI Title;internal string Id;internal float Flash;}
         readonly List<Tile> tiles=new List<Tile>();static string filmFilter="";static int filmAt;RectTransform tileArea;
         const float LeftW=338,FilmX=12+LeftW+12,FilmW=W-12-FilmX,TileGap=6;const int TileCols=6,TileRows=2;
@@ -41,6 +41,7 @@ namespace StarlightCabaret
             paste=kit.Button(root,L.T("Вставить ссылку YouTube"),ScreenConsole.Paste,.46f);kit.Place(paste,12+LeftW-CabaretPauseMenu.Fit(paste,kit.Type)*.46f-2,Main+124);
             waitAll=kit.Button(root,L.T("Ждать всех: да"),()=>ScreenStatus.Wait(Wanted.Not("screen wait",ScreenStatus.Waits)),.42f);
             queueRows=new DeskRows(kit,root,"Queue",12,Main+132,LeftW,5,17,11,.44f,78){Changed=Wire};
+            clearQueue=kit.Button(root,L.T("Очистить всё"),()=>Confirmed("qclear",L.T("убрать всю очередь, кроме видео на экране и песен караоке"),()=>ScreenDo(new JObject{{"do","clear"}})),.42f);
             // The films: a search typed in place, a page of posters; a press puts the film in the queue.
             filmCaption=kit.Text("Film caption",root,FilmX+2,Main+9,FilmW-4,11,10.5f,DeskKit.Dim);
             filmSearch=new DeskField(kit,root,"Film search",L.T("Название фильма…"),FilmX,Main+16,180,18,100,s=>{filmFilter=s;filmAt=0;Refresh(true);});filmSearch.Set(filmFilter);
@@ -188,6 +189,9 @@ namespace StarlightCabaret
             queueRows.Empty=screen!=null&&(bool?)screen["fetcher"]!=true?L.T("Сервер видео не отвечает — ссылки подождут его"):ScreenConsole.TakesVk?L.T("Очередь пуста — ссылка YouTube, VK Video или постер справа"):L.T("Очередь пуста — ссылка YouTube или постер справа");
             queueRows.Set(items);
             DeskKit.Say(queueCaption,L.T("ОЧЕРЕДЬ · ")+(queue?.Count??0));
+            // Only where there is something it would take: the video on the screen and the karaoke's songs stay.
+            DeskKit.Enable(clearQueue,own&&NativeCabaretClient.Implements("screen_clear")&&queue?.Any(q=>(int)q["item"]!=current&&!Karaoke.Uses((int)q["item"]))==true);
+            DeskKit.Relabel(clearQueue,Sure("qclear",L.T("Очистить всё")));kit.Place(clearQueue,92+CabaretPauseMenu.Fit(waitAll,kit.Type)*.42f+12,Main+124);
             var films=Films();int pages=Math.Max(1,(films.Length+TileCols*TileRows-1)/(TileCols*TileRows));filmAt=Mathf.Clamp(filmAt,0,pages-1);
             var all=screen?["films"] as JObject;
             DeskKit.Say(filmCaption,L.T("ФИЛЬМЫ PLEX · ")+(all==null||!all.HasValues?L.T("медиатека недоступна"):filmFilter.Length>0?films.Length+L.T(" из ")+all.Count:all.Count+L.T(" · не выше 1080p")));

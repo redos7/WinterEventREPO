@@ -900,6 +900,8 @@ const ENVELOPE_RISE: f32 = 3.0;
 /// for a moment. A body on foot that touched only the still world in a step covers no more ground than
 /// this, or than its own velocity carries it (going into the step or coming out of it).
 pub(crate) const FOOT_SPEED: f32 = 5.5;
+/// How near a thing that moves is to the body it pushes, after the step (metres).
+const FOOT_TOUCH: f32 = 0.1;
 /// The ground one step on foot covers when nothing that moves touched the body (see FOOT_SPEED). The solver
 /// also moves a body without giving it any velocity, to push it out of what it has gone into: a capsule
 /// coming down on the 10 cm edge of a chair back was put 13 cm sideways in one step (6.4 m/s) on x86_64,
@@ -2608,8 +2610,8 @@ impl Room {
                         tripped = Some("speed");
                     }
                     let half = p.half();
-                    // On foot, not thrown down, not on the express, and nothing that moves (a player, a prop, a
-                    // carriage, the gate) anywhere near: the legs' pace (foot_stride).
+                    // On foot, not thrown down, not on the express: the legs' pace (foot_stride), and beside something
+                    // that moves the legs' pace on top of its own.
                     let mut clamped = self.quest.party.blocked(*actor);
                     if clamped {
                         kept.x = before.x;
@@ -2624,17 +2626,27 @@ impl Room {
                         // twice the legs' pace for a step or two. In the library, which is stairs from top to bottom, a landing
                         // keeps the pace it was made with, as the client foresees it there (NativeMotionPrediction.FloorContact).
                         let shoved = library && along > pace.max(FOOT_SPEED);
-                        let (foot, over) = foot_stride(before, flat_after, if shoved { pace } else { along.max(pace) });
-                        if over || shoved {
-                            let reach = SharedShape::ball(half + 0.4);
+                        let own = if shoved { pace } else { along.max(pace) };
+                        if shoved || foot_stride(before, flat_after, own).1 {
+                            // (2.34.91) What touches the body and moves (a player, a prop, a carriage, the gate) takes it
+                            // along at its own speed. Only that: a bottle standing on the table a metre away used to lift
+                            // the limit altogether, and every table has bottles.
+                            let turn = *self.physics.bodies[p.body].rotation();
+                            let skin = SharedShape::capsule_y((half - PLAYER_RADIUS).max(0.), PLAYER_RADIUS + FOOT_TOUCH);
                             let filter = player_query(&self.physics, p.collider);
-                            let bodies = &self.physics.bodies;
-                            let moving = [before, after].into_iter().any(|at| {
-                                self.physics
-                                    .intersect_shape(Pose::from_translation(at), &reach, filter)
-                                    .any(|(_, c)| c.parent().is_some_and(|b| !bodies[b].is_fixed()))
-                            });
-                            if !moving {
+                            let push = [before, after]
+                                .into_iter()
+                                .flat_map(|at| self.physics.intersect_shape(Pose::from_parts(at, turn), &skin, filter))
+                                .filter_map(|(_, c)| c.parent())
+                                .map(|b| {
+                                    let v = old.local(self.physics.bodies[b].velocity_at_point(after));
+                                    Vector::new(v.x, 0., v.z).length()
+                                })
+                                .fold(0f32, f32::max);
+                            let most = own.max(FOOT_SPEED + push);
+                            let (foot, over) = foot_stride(before, flat_after, most);
+                            let shoved = shoved && along > most;
+                            if over || shoved {
                                 kept = foot;
                                 clamped = true;
                                 self.foot_clamps += 1;
@@ -2643,7 +2655,7 @@ impl Room {
                                 }
                                 if shoved {
                                     let rb = &mut self.physics.bodies[p.body];
-                                    rb.set_linvel(rb.linvel() * (pace.max(FOOT_SPEED) / along), true);
+                                    rb.set_linvel(rb.linvel() * (most / along), true);
                                 }
                             }
                         }
@@ -2964,7 +2976,7 @@ impl Room {
         state["sparks"] = Value::Array(self.festive.sparks());
         state["mod"] = json!(WORLD_MOD.as_str());
         state["mod_old"] = json!({"ru": old_mod()["ru"], "en": old_mod()["en"]});
-        state["implemented"].as_array_mut().unwrap().extend([json!("quest_time"), json!("free_sparklers"), json!("host_suits")]);
+        state["implemented"].as_array_mut().unwrap().extend([json!("quest_time"), json!("free_sparklers"), json!("host_suits"), json!("screen_clear")]);
         if self.library_door.is_some() {
             state["implemented"].as_array_mut().unwrap().extend([json!("clock_gravity"), json!("clock_tunnel")]);
         }

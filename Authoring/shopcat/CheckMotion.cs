@@ -1091,8 +1091,12 @@ namespace StarlightCabaret
             for (int i=0;i<120;i++) Step(12.5+i/60.0);
             var print=mesh.vertices[0];
             byte alpha=mesh.colors32[0].a;
-            if (!layer.activeSelf || alpha==0 || Mathf.Abs(print.y-.018f)>.0001f)
+            if (!layer.activeSelf || alpha==0 || Mathf.Abs(print.y-.020f)>.0001f)
                 throw new Exception("Missing track on the apron");
+            // The renderer skips a mesh whose bounds are out of the picture.
+            foreach (var corner in mesh.vertices)
+                if (Mathf.Abs(corner.x-mesh.bounds.center.x)>.5f*mesh.bounds.size.x || Mathf.Abs(corner.z-mesh.bounds.center.z)>.5f*mesh.bounds.size.z)
+                    throw new Exception($"A shadow at {corner} lies outside the bounds of its mesh");
             for (int i=0;i<60;i++) Step(14.5+i/60.0);
             if (mesh.vertices[0]!=print || mesh.colors32[0].a>=alpha)
                 throw new Exception("A print followed the cat or failed to fade");

@@ -21,7 +21,7 @@
   },
   "output": {
     "format": "glb",
-    "sha256": "8c64c22c93ce6acd204c08ced47cf64aeea89a1e935dc72c1275dba8f84f26e4",
+    "sha256": "200be41e440ef1fa1bc0847a87b5df5bd03eb59c447328b9a8437f2d0d1b0a9b",
     "generationId": "01a27ad8-21f3-7af6-abf6-dcb8a811475b"
   },
   "edits": [
@@ -62,6 +62,28 @@
       "kind": "custom-rig",
       "at": "2026-12-19T16:10:47.227838+00:00",
       "detail": "Corrected the winding of both yarn wraps so the outer surface of each strand faces out after export.",
+      "from": [
+        {
+          "file": "Kitten.glb",
+          "sha256": "642fabd3a83137017aa176298531f2e8ee6ce9d008a10e984a1b9cc47dc106b4"
+        }
+      ]
+    },
+    {
+      "kind": "custom-rig",
+      "at": "2026-12-26T22:12:31.754531+00:00",
+      "detail": "56 joints: half joints at the neck, hips, shoulders, elbows, stifles and tail root, the whole scarf on the neck joint, tail root blended into the rump. Mesh, coat and eyelids unchanged.",
+      "from": [
+        {
+          "file": "Kitten.glb",
+          "sha256": "642fabd3a83137017aa176298531f2e8ee6ce9d008a10e984a1b9cc47dc106b4"
+        }
+      ]
+    },
+    {
+      "kind": "custom-rig",
+      "at": "2026-12-27T00:12:52.560388+00:00",
+      "detail": "Weights of the trunk and the legs refined against 302 poses of the rig. Mesh, coat, joints and eyelids unchanged.",
       "from": [
         {
           "file": "Kitten.glb",

@@ -88,3 +88,7 @@
 > Queue empty — a YouTube or VK Video link, or a poster on the right
 = Вставить ссылку YouTube / VK
 > Paste a YouTube / VK link
+= Очистить всё
+> Clear all
+= убрать всю очередь, кроме видео на экране и песен караоке
+> empty the queue, except the video on the screen and the karaoke songs

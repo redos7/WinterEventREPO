@@ -41,6 +41,8 @@ namespace StarlightCabaret
         internal static JObject Song(int id)=>State?["songs"]?.FirstOrDefault(s=>(int?)s["id"]==id) as JObject;
         internal static JObject RunSong=>Song((int?)Run?["song"]??0);
         internal static string Title(JObject song){if(song==null)return "";string t=(string)song["title"];if(string.IsNullOrEmpty(t))t=(string)song["video"];return string.IsNullOrEmpty(t)?L.T("песня ")+(int?)song["id"]:t;}
+        /// A song on the list has this item of the screen's queue as its video.
+        internal static bool Uses(int item)=>State?["songs"]?.Any(s=>(int?)s["item"]==item)==true;
         internal static bool Ready(JObject song)=>(string)song?["state"]=="ready";
         internal static string PhaseLabel(string phase)=>phase=="called"?L.T("идёт к микрофону"):phase=="singing"?L.T("поёт"):
             phase=="voting"?L.T("голосование"):phase=="result"?L.T("итог"):L.T("сейчас никто не поёт");
@@ -59,7 +61,9 @@ namespace StarlightCabaret
             switch(code)
             {
                 case "unknown_song":return L.T("Этой песни больше нет в списке");
-                case "queue_full":return L.T("Очередь заполнена. Попробуйте позже.");
+                // (A world before 2.34.91 says queue_full for the screen too; its own queue holds 40.)
+                case "queue_full" when (State?["asks"] as JArray)?.Count>=40:return L.T("Очередь заполнена. Попробуйте позже.");
+                case "screen_full":case "queue_full":return L.T("На экране уже 20 видео. Уберите лишние: вкладка «Сцена»");
                 case "not_asked":return L.T("Заявки уже нет в очереди");
                 case "vote_closed":return L.T("Голосование окончено");
                 case "jury_required":case "jury_marks":return L.T("Оценки от 1 до 10 ставит только жюри");

@@ -277,6 +277,29 @@ namespace StarlightCabaret
             return watch ? guest : null;
         }
 
+        // The drifts are not level. Look at one of four points around the paws
+        // each frame, so that he and his shadows lie along the snow.
+        readonly float[] around = new float[4];
+        Vector2 slope;
+        Vector3 felt;
+        int feel;
+        void FeelSlope(Vector3 at, float top)
+        {
+            const float reach = .17f;
+            bool fresh = (at-felt).sqrMagnitude > .3f*.3f;
+            for (int i = fresh ? 0 : feel; i < (fresh ? 4 : feel+1); i++)
+            {
+                var side = new Vector3(i == 0 ? reach : i == 1 ? -reach : 0, 0, i == 2 ? reach : i == 3 ? -reach : 0);
+                Grounds.SnowTop(at+side, out float there);
+                around[i] = Mathf.Abs(there-top) < .5f*reach ? there-top : 0;
+            }
+            feel = (feel+1)&3;
+            if (fresh || feel == 0) felt = at;
+            var world = new Vector3(around[0]-around[1], 0, around[2]-around[3])/(2*reach);
+            var local = Root.parent.InverseTransformDirection(world);
+            slope = Vector2.ClampMagnitude(new Vector2(local.x, local.z), .22f);
+        }
+
         static double Clock => NativeCabaretClient.Active ? NativeCabaretClient.FestiveTick / (double)NativeCabaretClient.TickHz : Time.timeAsDouble;
 
         internal void Receive(JObject snapshot, ulong tick)
@@ -389,12 +412,20 @@ namespace StarlightCabaret
             // The route is measured from the shop slab. Follow the snow at
             // ground level without feeding the adjustment back into the route.
             var draw = pose;
+            bool drift = false;
             if (draw.At.y < .25f)
             {
                 var at = Root.parent.TransformPoint(draw.At);
-                if (Grounds.SnowTop(at, out float top) && top > at.y && top-at.y < .25f)
+                Grounds.SnowTop(at, out float top);
+                // Boards inside the hut lie well above the snow outside.
+                if (top > at.y-.04f && top-at.y < .25f)
+                {
                     draw.At.y = Root.parent.InverseTransformPoint(new Vector3(at.x, top, at.z)).y;
+                    drift = !pose.Inside && !pose.Jumping;
+                    if (drift) FeelSlope(at, top);
+                }
             }
+            rig.Lie = Vector3.Slerp(rig.Lie, drift ? new Vector3(-slope.x,1,-slope.y).normalized : Vector3.up, ready ? 1-Mathf.Exp(-9*dt) : 1);
             rig.Animate(draw,animationTime,dt,target,stroke ? 1 : 0,surprise,bellHome,hello,call,Response);
             Effects?.Emit(rig,Cues);
             bool uneasy=Response.Event==Reaction.Rush || Response.Event==Reaction.Snow ||

@@ -10,6 +10,9 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
+
+from fit_skin import fit_skin
 
 HERE = Path(__file__).resolve().parent
 X, Y, Z = np.eye(3)
@@ -151,7 +154,44 @@ def separate_scarf(p, n, uv, tris):
     return p[index], n[index], np.vstack((back_uv,front_uv)), np.vstack((back,front+len(coat))), len(coat)
 
 
-def fit(p, tris, scarf_start):
+def wrap_of(rest, uv, tris, image, scarf_start):
+    # The knitted ring itself, by its dye. A few stray red texels elsewhere
+    # do not touch it.
+    texels = np.array(image.convert('RGB'), float)
+    h, w = texels.shape[:2]
+    r, g, b = texels[np.clip((uv[:,1]*h).astype(int),0,h-1), np.clip((uv[:,0]*w).astype(int),0,w-1)].T
+    ring = (r > 90) & (g < .42*r) & (b < .5*r) & (abs(rest[:,1]-.27) < .05) & (rest[:,2] > .02) & (rest[:,2] < .2)
+    ring[scarf_start:] = False
+    unique, ids = np.unique(rest.round(5), axis=0, return_inverse=True)
+    a, b, c = ids[tris].T
+    links = coo_matrix((np.ones(3*len(a)), (np.r_[a,b,c], np.r_[b,c,a])), shape=(len(unique),)*2).tocsr()
+    links = ((links+links.T) > 0).astype(float)
+    dyed = np.zeros(len(unique), bool)
+    dyed[ids[ring]] = True
+    _, groups = connected_components(links[dyed,:][:,dyed], directed=False)
+    dyed[dyed] = groups == np.argmax(np.bincount(groups))
+    # Close pinholes and frayed edges in the dye, without growing the ring.
+    share = np.asarray(links.sum(1)).ravel()
+    soft = dyed.astype(float)
+    for _ in range(3):
+        soft = .5*soft+.5*(links @ soft)/np.maximum(1, share)
+    ring = soft[ids] > .5
+    assert 500 < ring.sum() < 2500, 'The scarf ring has moved'
+    return ring
+
+
+def halve(w, parent, half, child):
+    # A joint that turns half as far as its child takes over the middle of
+    # the blend. Two blends of half the angle keep the girth of a limb that
+    # a single one pinches.
+    total = w[parent]+w[child]
+    t = np.divide(w[child], total, out=np.zeros_like(total), where=total > 1e-9)
+    w[half] = w[half]+total*(1-abs(2*t-1))
+    w[parent] = total*np.maximum(0, 1-2*t)
+    w[child] = total*np.maximum(0, 2*t-1)
+
+
+def fit(p, tris, scarf_start, uv, image):
     x, y, z = p.T
     tail = tail_mask(p, tris)
     # Square the stance. The generated body stands at a slight angle to the face.
@@ -181,8 +221,10 @@ def fit(p, tris, scarf_start):
     bone('Loin', (0,.213,0), 'Rump')
     bone('Chest', (0,.216,.094), 'Rump')
     bone('Head', (0,.314,.115), 'Chest')
-    bone('Charm', (.003,.244,.177), 'Chest')
-    bone('Scarf', (.052,.234,.149), 'Chest')
+    # The collar turns half as far as the skull and carries the whole scarf.
+    bone('Neck', (0,.264,.112), 'Chest')
+    bone('Charm', (.003,.244,.177), 'Neck')
+    bone('Scarf', (.052,.234,.149), 'Neck')
     bone('ScarfHem', (.061,.210,.162), 'Scarf')
     bone('Fringe', (.066,.190,.171), 'ScarfHem')
     for i, side in enumerate([-1, 1]):
@@ -197,7 +239,9 @@ def fit(p, tris, scarf_start):
         rear = i >= 2
         side = 1 if i%2 else -1
         sx = side*.056
+        bone('Hip'+str(i), (sx,.199,-.091 if rear else .092), 'Rump' if rear else 'Chest')
         top = bone('Thigh'+str(i), (sx,.199,-.091 if rear else .092), 'Rump' if rear else 'Chest')
+        bone('Knee'+str(i), (sx,.14,-.064) if rear else (sx,.103,.078), top)
         if rear:
             knee = bone('Shin'+str(i), (sx,.14,-.064), top)
             mid = bone('Hock'+str(i), (sx,.082,-.115), knee)
@@ -211,7 +255,10 @@ def fit(p, tris, scarf_start):
         tx = -.145 + i*.091
         ty = np.interp(tx, [-.145,.22,.48,.7,.86], [.043,.045,.05,.084,.131])
         tz = np.interp(tx, [-.145,.06,.3,.5,.7,.86], [-.505,-.563,-.555,-.522,-.456,-.395])
-        parent = bone('Tail'+str(i), (.275*(tx+.28), .253*(ty+.891), .282*(tz+.052)), parent)
+        at = .275*(tx+.28), .253*(ty+.891), .282*(tz+.052)
+        if i == 0:
+            bone('TailRoot', at, 'Rump')
+        parent = bone('Tail'+str(i), at, parent)
     bone('Yarn', (0,.208,0), 'Rump')
     w = {key:np.zeros(len(p)) for key in bones}
 
@@ -255,7 +302,10 @@ def fit(p, tris, scarf_start):
             j = str(i + (2 if rear else 0))
             amount = leg*side_weight*(1-front if rear else front)
             paw = ramp(y,-.66,-.771)
-            thigh = ramp(y,-.47,-.227) if rear else ramp(y,-.592,-.404)
+            # The back of the thigh lies well behind the stifle. On the shin it
+            # swung out as a corner under the rump whenever the leg folded.
+            ham = .085*ramp(rest[:,2],-.085,-.125) if rear else 0
+            thigh = ramp(y,-.47-ham,-.227-1.2*ham) if rear else ramp(y,-.592,-.404)
             heel = ramp(y,-.442,-.641) if rear else 0
             lower = (1-paw-thigh)*amount
             w['Paw'+j] = paw*amount
@@ -266,6 +316,34 @@ def fit(p, tris, scarf_start):
     along = np.clip((x+.145)/.091,0,11)
     for i in range(12):
         w['Tail'+str(i)] = np.maximum(0,1-abs(along-i))*tail
+    for i in range(4):
+        halve(w, 'Thigh'+str(i), 'Knee'+str(i), 'Shin'+str(i))
+        halve(w, 'Rump' if i >= 2 else 'Chest', 'Hip'+str(i), 'Thigh'+str(i))
+    halve(w, 'Chest', 'Neck', 'Head')
+    # The tail was cut straight off the rump. Let the two run into each other.
+    croup = cKDTree(rest[tail]).query(rest)[0]
+    dock = np.where(tail, 0, .5*ramp(croup,.034,.002)*ramp(rest[:,2],-.075,-.105))
+    w['TailRoot'] += w['Rump']*2*dock
+    w['Rump'] = w['Rump']*(1-2*dock)
+    dock = np.where(tail, ramp(cKDTree(rest[~tail & (rest[:,2] < -.05)]).query(rest)[0],.026,.002), 0)
+    w['TailRoot'] += w['Tail0']*dock
+    w['Tail0'] = w['Tail0']*(1-dock)
+    # The ring is one piece of cloth. The ruff below follows it over five
+    # centimetres. The fur of the cheeks gives a little where it rests on it.
+    ring = wrap_of(rest, uv, tris, image, scarf_start)
+    near = cKDTree(rest[ring]).query(rest)[0]
+    # The nape stretches furthest when the skull tips back, so it spreads
+    # that over the whole of the withers.
+    withers = ramp(rest[:,1],.235,.275)*ramp(rest[:,2],.10,.04)
+    ruff = ramp(near,.052+.044*withers,.004)
+    w['Neck'] += w['Chest']*ruff
+    w['Chest'] = w['Chest']*(1-ruff)
+    cheek = .55*ramp(near,.020,.002)*ramp(rest[:,2],.165,.135)
+    w['Neck'] += w['Head']*cheek
+    w['Head'] = w['Head']*(1-cheek)
+    for key in w:
+        w[key] = np.where(ring, 0, w[key])
+    w['Neck'] = np.where(ring, 1, w['Neck'])
     weights = np.stack(list(w.values()), axis=1)
     # Ease out from under the wrap, then drape straight down. Only the
     # scarf chain influences this island, including the backs of the knots.
@@ -279,8 +357,12 @@ def fit(p, tris, scarf_start):
     for name,amount in [('Scarf',root),('ScarfHem',1-root-fringe),('Fringe',fringe)]:
         weights[scarf_start:,list(bones).index(name)] = amount
     assert np.allclose(weights.sum(axis=1), 1, atol=1e-4) and weights.min() >= -1e-6
+    coat = tris[(tris < scarf_start).all(axis=1)]
+    weights[:scarf_start] = fit_skin(rest[:scarf_start], coat, weights[:scarf_start], list(bones))
     joints = np.argsort(-weights, axis=1)[:,:4]
     weights = np.take_along_axis(weights, joints, axis=1)
+    lost = 1-weights.sum(axis=1)
+    print('fifth influence: at most %.3f, above 0.05 on %d vertices' % (lost.max(), (lost > .05).sum()))
     weights /= weights.sum(axis=1, keepdims=True)
     joints[weights == 0] = 0
 
@@ -564,7 +646,7 @@ if __name__ == '__main__':
     positions, normals, uv, triangles, source = load()
     positions, normals, uv, triangles = refine(positions, normals, uv, triangles)
     positions, normals, uv, triangles, scarf_start = separate_scarf(positions, normals, uv, triangles)
-    rest, indices, values, closure = fit(positions, triangles, scarf_start)
+    rest, indices, values, closure = fit(positions, triangles, scarf_start, uv, source)
     atlas = Image.new('RGB', (2048, 2048))
     atlas.paste(source.resize((2048,2016), Image.Resampling.LANCZOS))
     embroidery(atlas, uv, rest, triangles[triangles[:,0]>=scarf_start])

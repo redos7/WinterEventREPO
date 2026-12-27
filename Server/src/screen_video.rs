@@ -67,6 +67,8 @@ pub enum ScreenCommand {
     Next,
     /// Take a video out of the queue (off the screen too, if it is there).
     Remove { item: u32 },
+    /// (2.34.91) Host: empty the queue, but for the video on the screen and those of the karaoke's songs.
+    Clear,
     /// Take the video off the screen; it stays in the queue.
     Stop,
     /// How loud the hall's loudspeakers play the video, 0 to 100.
@@ -190,6 +192,8 @@ struct ScreenItem {
     small: bool,
     again: u32,
     again_at: Option<u64>,
+    /// It came in with a karaoke song, and goes with it.
+    karaoke: bool,
 }
 impl ScreenItem {
     fn segments(&self) -> u32 { if self.seg > 0. && self.duration > 0. { (self.duration / self.seg).ceil() as u32 } else { 0 } }
@@ -456,7 +460,7 @@ impl Room {
                 if self.screen.queue.iter().any(|i| i.id == id) { return Err("already_queued".into()); }
                 if self.screen.queue.len() >= SCREEN_QUEUE { return Err("queue_full".into()); }
                 self.screen.serial += 1;
-                self.screen.queue.push(ScreenItem { item: self.screen.serial, source, id, title: String::new(), duration: 0., state: ScreenState::Preparing, error: String::new(), key: String::new(), seg: 0., have: Vec::new(), ready: Default::default(), failed: Default::default(), work: Value::Null, small: false, again: 0, again_at: None });
+                self.screen.queue.push(ScreenItem { item: self.screen.serial, source, id, title: String::new(), duration: 0., state: ScreenState::Preparing, error: String::new(), key: String::new(), seg: 0., have: Vec::new(), ready: Default::default(), failed: Default::default(), work: Value::Null, small: false, again: 0, again_at: None, karaoke: false });
             }
             ScreenCommand::Show { item } => {
                 let index = self.screen_item(item)?;
@@ -504,6 +508,13 @@ impl Room {
                 self.screen.queue.remove(index);
                 if self.screen.current.is_some_and(|c| c.item == item) { self.screen.current = None; }
             }
+            ScreenCommand::Clear => {
+                let before = self.screen.queue.len();
+                let songs = &self.karaoke.songs;
+                let on = self.screen.current.map(|c| c.item);
+                self.screen.queue.retain(|i| Some(i.item) == on || songs.iter().any(|s| s.screen_item == i.item));
+                if self.screen.queue.len() == before { return Ok(()); }
+            }
             ScreenCommand::Stop => {
                 self.screen.current.take().ok_or("no_video")?;
             }
@@ -514,6 +525,11 @@ impl Room {
         }
         self.revision += 1;
         Ok(())
+    }
+    /// The oldest video that came in with a karaoke song no longer listed, and is not on the screen: nobody asked for it.
+    fn screen_leftover(&self) -> Option<u32> {
+        let on = self.screen.current.map(|c| c.item);
+        self.screen.queue.iter().find(|i| i.karaoke && Some(i.item) != on && !self.karaoke.songs.iter().any(|s| s.screen_item == i.item)).map(|i| i.item)
     }
     /// Hold everybody when the playhead would pass what is made; go on when enough is made ahead. Changes `revision`
     /// only when it changes something.
