@@ -205,6 +205,47 @@ mod replace_regression {
     }
 
     #[test]
+    fn whatever_stops_at_the_belts_end_can_still_be_read_and_taken() {
+        // Left alone, a letter does not tip into the return bin: it lies across the belt's end. It is not lost there:
+        // its tag is in the lamp's light and a hand reaches it (what comes behind it waits on the belt meanwhile).
+        for kind in 0..PARCEL_KINDS.len() as u8 {
+            let (mut r, i) = room_at(3, Difficulty::Normal, "mailrush");
+            let map = r.map.clone();
+            let PuzzleDef::Mailrush { chute, lamp, .. } = def(&r, i).puzzle else { unreachable!() };
+            let mut m = mail(&r, i);
+            let n = m.parcels.iter().position(|p| p.kind == kind).unwrap();
+            m.queue.retain(|q| *q != n);
+            m.queue.push_front(n);
+            m.next_drop = r.tick;
+            let prop = m.parcels[n].prop;
+            r.quest.runs[i].as_mut().unwrap().state = PuzzleState::Mailrush(Box::new(m));
+            steps(&mut r, 0.1);
+            let mut back = false;
+            for _ in 0..crate::ticks(25.) {
+                r.step();
+                back = mail(&r, i).parcels[n].status == 0;
+                if back {
+                    break;
+                }
+            }
+            if back {
+                continue;
+            }
+            let at = r.physics.bodies[r.props[prop].body].translation();
+            assert!(lamp.contains(&map, at), "{} lies at {at:?}, out of the light", PARCEL_KINDS[kind as usize]);
+            let place = map.point([chute[0] + 4.5, 0.9, chute[2] + 1.2]);
+            stand_at(&mut r, 2, place);
+            let (dx, dy, dz) = (at.x - place.x, at.y - place.y - 0.7, at.z - place.z);
+            let (yaw, pitch) = (dx.atan2(dz).to_degrees(), -dy.atan2(dx.hypot(dz)).to_degrees());
+            let mut seq = 1000;
+            for _ in 0..crate::ticks(0.3) {
+                drive(&mut r, &mut seq, &[(2, Input { yaw, pitch, ..Default::default() })]);
+            }
+            r.action(2, Action::PropGrab { prop, point: None }).unwrap_or_else(|e| panic!("{} cannot be taken: {e}", PARCEL_KINDS[kind as usize]));
+        }
+    }
+
+    #[test]
     fn the_last_postal_worker_can_lift_the_sack_without_their_missing_partner() {
         for level in [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard] {
             let (mut r, i) = room_at(2, level, "mailrush");
@@ -381,7 +422,8 @@ mod replace_regression {
     fn play_mail(level: Difficulty, players: i32, read: bool) -> (Outcome, u32, u32, u32) {
         let (mut r, i) = room_at(players, level, "mailrush");
         let map = r.map.clone();
-        let (_, belt, _, boxes, wagon, pad, buttons) = mail_parts(&r, i);
+        let (_, _, _, boxes, wagon, pad, buttons) = mail_parts(&r, i);
+        let PuzzleDef::Mailrush { lamp, .. } = def(&r, i).puzzle else { unreachable!() };
         let limit = r.quest.runs[i].as_ref().unwrap().limit;
         let hz = TICK_HZ as u64;
         // Actor 1 reads at the belt; the others carry; the reader lends a hand with a sack.
@@ -448,12 +490,14 @@ mod replace_regression {
                 let at = if place == 4 { mid(&wagon, &map) } else { mid(&boxes[place as usize], &map) } + Vector::Y * 0.3;
                 put(&mut r, p.prop, at);
             }
-            // The reader takes the next tag under the lamp and calls it; whoever is free goes for it.
+            // The reader takes the next tag under the lamp and calls it; whoever is free goes for it. (All that lies in its
+            // light, as a tag is read there: a letter that has run to the belt's end stops a hand's breadth past it, a
+            // sack now and then too, and looking at the belt alone left it there for good: one draw in fifteen.)
             let reader_free = free[&1] <= tick;
             if reader_free {
                 if let Some(n) = (0..m.parcels.len()).find(|n| {
                     let p = &m.parcels[*n];
-                    p.status == 1 && !taken.contains(n) && belt.contains(&map, r.physics.bodies[r.props[p.prop].body].translation())
+                    p.status == 1 && !taken.contains(n) && lamp.contains(&map, r.physics.bodies[r.props[p.prop].body].translation())
                 }) {
                     let p = &m.parcels[n];
                     let hands = if p.kind == KIND_SACK { 2 } else { 1 };

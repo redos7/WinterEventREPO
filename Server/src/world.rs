@@ -671,6 +671,8 @@ pub(crate) struct Player {
     // The floor's pace at the feet the step before (in the air the body keeps its pace over the floor: it is given what
     // the floor's pace changed by, as one in a carriage that turns or slows is).
     deck_carry: Vector,
+    /// How fast the body goes into the step's solver, all told (its velocity and what its legs give it).
+    brought: f32,
     // (2.25 b) The tick just taken sent its keys and view relative to the express's body `deck_view - 1` (0: the world's).
     // They are turned into the world's terms once this step's targets are set: with the body where the step leaves it,
     // the frame the client foresaw the tick in.
@@ -1393,6 +1395,7 @@ impl Room {
                 footing: None,
                 deck: None,
                 deck_carry: Vector::ZERO,
+                brought: f32::INFINITY,
                 deck_view: 0,
                 envelope_logged: 0,
                 gain: 100,
@@ -2206,6 +2209,7 @@ impl Room {
             let knocked = p.knocked.take().filter(|_| p.tumble.is_none());
             p.tumble_lock = (p.tumble_lock - dt).max(0.);
             p.stride = Some((self.physics.bodies[p.body].translation(), p.warp));
+            p.brought = f32::INFINITY;
             let frame = p.walk_frame(self.library_door, self.physics.bodies[p.body].translation());
             let up = frame.up();
             // ---- lying where they fell
@@ -2506,6 +2510,7 @@ impl Room {
                 impulse = frame.rotation * impulse + frame.gravity_impulse(GRAVITY);
             }
             Self::road_legs(&self.road, self.map.origin, p, p.aloft(self.library_door, at), at, velocity, &mut impulse);
+            p.brought = (self.physics.bodies[p.body].linvel() + impulse / BODY_MASS).length() + GRAVITY * crate::physics::STEP;
             // (Nothing given, nothing woken: a body at rest is let go to sleep.)
             if impulse != Vector::ZERO {
                 self.physics.bodies[p.body].apply_impulse(impulse, true);
@@ -2540,9 +2545,10 @@ impl Room {
         // be added (foot_stride).
         let paces: Vec<(i32, f32)> = self
             .players
-            .iter()
+            .iter_mut()
             .map(|(actor, p)| {
                 let rb = &self.physics.bodies[p.body];
+                p.brought = p.brought.max(rb.linvel().length());
                 let v = p.walk_frame(self.library_door, rb.translation()).local(rb.linvel());
                 let legs = Vector::new(p.motor.state[4], 0., p.motor.state[5]).length();
                 (*actor, Vector::new(v.x, 0., v.z).length().max(legs))
@@ -2618,7 +2624,7 @@ impl Room {
                         kept.z = before.z;
                     }
                     let library = library_door.is_some() && p.in_doorway() && !p.aloft(library_door, before);
-                    if !clamped && (!fast || library) && p.tumble.is_none() && p.deck.is_none() && p.deck_carry == Vector::ZERO {
+                    if !clamped && p.tumble.is_none() && p.deck.is_none() && p.deck_carry == Vector::ZERO {
                         let v = old.local(self.physics.bodies[p.body].linvel());
                         let pace = paces.iter().find(|(a, _)| a == actor).map_or(0., |(_, pace)| *pace);
                         let along = Vector::new(v.x, 0., v.z).length();
@@ -2626,34 +2632,45 @@ impl Room {
                         // twice the legs' pace for a step or two. In the library, which is stairs from top to bottom, a landing
                         // keeps the pace it was made with, as the client foresees it there (NativeMotionPrediction.FloorContact).
                         let shoved = library && along > pace.max(FOOT_SPEED);
-                        let own = if shoved { pace } else { along.max(pace) };
-                        if shoved || foot_stride(before, flat_after, own).1 {
+                        // (After 2.34.91) Coming down on a chair, a body now and then (one landing in 40 000) leaves the solver at twice the
+                        // speed it came down with. A still thing gives back no more than it was brought.
+                        let thrown = !shoved && along > p.brought.max(pace).max(FOOT_SPEED);
+                        let own = if shoved { pace } else if thrown { p.brought.max(pace) } else { along.max(pace) };
+                        if shoved || thrown || foot_stride(before, kept, own).1 {
                             // (2.34.91) What touches the body and moves (a player, a prop, a carriage, the gate) takes it
                             // along at its own speed. Only that: a bottle standing on the table a metre away used to lift
                             // the limit altogether, and every table has bottles.
                             let turn = *self.physics.bodies[p.body].rotation();
                             let skin = SharedShape::capsule_y((half - PLAYER_RADIUS).max(0.), PLAYER_RADIUS + FOOT_TOUCH);
                             let filter = player_query(&self.physics, p.collider);
-                            let push = [before, after]
+                            let touched: Vec<RigidBodyHandle> = [before, after]
                                 .into_iter()
                                 .flat_map(|at| self.physics.intersect_shape(Pose::from_parts(at, turn), &skin, filter))
                                 .filter_map(|(_, c)| c.parent())
+                                .filter(|b| !self.physics.bodies[*b].is_fixed())
+                                .collect();
+                            // (Struck by something that is not still, the speed it has now is its own.)
+                            let (thrown, own) = if thrown && !touched.is_empty() { (false, along) } else { (thrown, own) };
+                            let push = touched
+                                .iter()
                                 .map(|b| {
-                                    let v = old.local(self.physics.bodies[b].velocity_at_point(after));
+                                    let v = old.local(self.physics.bodies[*b].velocity_at_point(after));
                                     Vector::new(v.x, 0., v.z).length()
                                 })
                                 .fold(0f32, f32::max);
                             let most = own.max(FOOT_SPEED + push);
-                            let (foot, over) = foot_stride(before, flat_after, most);
-                            let shoved = shoved && along > most;
-                            if over || shoved {
+                            // (`kept` has been through the envelope: a body with a pace of its own beyond that stays its
+                            // business. A push is ours at any length: it was let through at the envelope's 10 m/s up to 2.34.91.)
+                            let (foot, over) = foot_stride(before, kept, most);
+                            let slowed = (shoved || thrown) && along > most;
+                            if over || slowed {
                                 kept = foot;
                                 clamped = true;
                                 self.foot_clamps += 1;
                                 if fast {
                                     tripped = None; // dealt with here: nothing for the envelope to stop
                                 }
-                                if shoved {
+                                if slowed {
                                     let rb = &mut self.physics.bodies[p.body];
                                     rb.set_linvel(rb.linvel() * (most / along), true);
                                 }

@@ -1381,4 +1381,100 @@ mod foot_stride_edges {
         }
         assert_eq!(r.envelope_trips, [0; 2]);
     }
+    /// (After 2.34.91) Every chair of the hall, at its ends and over its top, falling and steering as a jumper does: some of
+    /// these pushes are past the envelope's own 10 m/s, and were let through at that.
+    fn every_chair(starts: usize) -> (usize, usize, f32, Vec<String>, Room) {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let backs: Vec<_> = map.colliders.iter().filter(|c| c.name.contains("hair back") && !c.name.contains("Grounds")).cloned().collect();
+        assert_eq!(backs.len(), 36);
+        let mut r = Room::new("chairs".into(), map.clone(), 1).unwrap();
+        r.open = true;
+        r.join(1, "p".into()).unwrap();
+        for _ in 0..crate::ticks(0.5) {
+            r.step();
+        }
+        let floor = r.map.origin[1];
+        let mut seed = 0x9e3779b97f4a7c15u64;
+        let mut draw = |a: f32, b: f32| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            a + (b - a) * ((seed >> 40) as f32 / (1u64 << 24) as f32)
+        };
+        let flat = |v: Vector| Vector::new(v.x, 0., v.z).length();
+        let (mut seq, mut over, mut thrown, mut worst, mut said) = (0, 0, 0, 0f32, vec![]);
+        for i in 0..starts {
+            let b = &backs[i % backs.len()];
+            let (sin, cos) = b.yaw.to_radians().sin_cos();
+            let end = if i % 2 == 0 { 1. } else { -1. };
+            let c = map.point(b.center) + Vector::new(cos, 0., -sin) * (end * draw(0., 0.5)) + Vector::new(sin, 0., cos) * draw(-0.28, 0.28);
+            let body = r.players[&1].body;
+            let start = Vector::new(c.x, floor + draw(0.30, 0.92) + 0.85, c.z);
+            let (way, pace) = (draw(0., std::f32::consts::TAU), draw(0., 5.));
+            r.physics.bodies[body].set_translation(start, true);
+            r.physics.bodies[body].set_linvel(Vector::new(way.cos() * pace, draw(-5., -0.5), way.sin() * pace), true);
+            for _ in 0..3 {
+                seq += 1;
+                r.input(1, Input { seq, direction: [way.cos(), way.sin()], ..Default::default() }).unwrap();
+                let (before, had) = (r.physics.bodies[body].translation(), flat(r.physics.bodies[body].linvel()));
+                r.step();
+                let went = flat(r.physics.bodies[body].translation() - before) * TICK_HZ as f32;
+                let own = had.max(flat(r.physics.bodies[body].linvel()));
+                if went > FOOT_SPEED * 1.001 {
+                    over += 1;
+                    said.push(format!("{} feet {:.2} up: {went:.2} m/s, its own pace {had:.2} before, {own:.2} at most", b.name, before.y - floor - 0.85));
+                }
+                if went > FOOT_SPEED.max(own) * 1.001 {
+                    thrown += 1;
+                    worst = worst.max(went);
+                }
+            }
+        }
+        (over, thrown, worst, said, r)
+    }
+    /// Two landings of the 80 000 below that the solver sent off at 8 and at 11 m/s from 2.4 and 1.8, with nothing near that
+    /// moves; and a little round them, as another platform's last bits are others.
+    #[test]
+    fn a_still_chair_gives_back_no_more_speed_than_it_was_brought() {
+        let (mut r, _) = room();
+        let (origin, body) = (Vector::from_array(r.map.origin), r.players[&1].body);
+        let flat = |v: Vector| Vector::new(v.x, 0., v.z).length();
+        let (mut seq, mut went, mut left) = (0, 0f32, 0f32);
+        for (at, v, way) in [
+            (Vector::new(2.798263, 1.5845021, 2.679222), Vector::new(-1.4013827, -4.0935106, 3.702116), 1.9326631f32),
+            (Vector::new(2.7976034, 1.4954194, -4.105957), Vector::new(1.7610528, -2.9129004, -0.17638375), 6.18336),
+        ] {
+            for n in 0..343 {
+                let off = Vector::new((n % 7) as f32 - 3., (n / 7 % 7) as f32 - 3., (n / 49) as f32 - 3.) * 0.0005;
+                r.physics.bodies[body].set_translation(origin + at + off, true);
+                r.physics.bodies[body].set_linvel(v, true);
+                for _ in 0..3 {
+                    seq += 1;
+                    r.input(1, Input { seq, direction: [way.cos(), way.sin()], ..Default::default() }).unwrap();
+                    let before = r.physics.bodies[body].translation();
+                    r.step();
+                    went = went.max(flat(r.physics.bodies[body].translation() - before) * TICK_HZ as f32);
+                    left = left.max(flat(r.physics.bodies[body].linvel()));
+                }
+            }
+        }
+        println!("MEASURE two landings, 686 starts: fastest step {went:.2} m/s, fastest pace after {left:.2} m/s");
+        // (What it came down with, 5.6 m/s all told, may turn into a run.)
+        assert!(went <= 5.9 && left <= 5.9, "went at {went:.2} m/s, left with {left:.2}");
+        assert_eq!(r.envelope_trips, [0; 2]);
+    }
+    #[test]
+    fn no_chair_throws_a_jumper() {
+        let (over, _, _, said, r) = every_chair(12_000);
+        assert!(over == 0, "{over} steps faster than the legs: {:?}", &said[..said.len().min(6)]);
+        assert!(r.foot_clamps > 300, "only {} pushes: the drops no longer test anything", r.foot_clamps);
+        assert_eq!(r.envelope_trips, [0; 2]);
+    }
+    #[test]
+    #[ignore = "a measurement: run with --ignored --nocapture"]
+    fn measure_every_chair() {
+        let (over, thrown, worst, said, r) = every_chair(80_000);
+        println!("MEASURE 240000 steps at 36 chairs: {over} over {FOOT_SPEED}, {thrown} of them not the body's own pace (up to {worst:.2} m/s), {} pushes held, envelope {:?}", r.foot_clamps, r.envelope_trips);
+        for s in said.iter().take(20) { println!("MEASURE over: {s}"); }
+    }
 }
