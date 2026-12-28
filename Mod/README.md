@@ -2,6 +2,11 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.92
+
+- Snow from a mouth hit stays on the lower jaw as the player talks, even with headphones or other headwear.
+- Если снежок попал в рот, снег остаётся на нижней челюсти при разговоре даже в костюмах с наушниками или головным убором.
+
 ## 2.34.91
 
 - Рыночный кот мягко перекатывается на спину: шея и шарф держат форму, он лежит на снегу, а тень и следы лап остаются под ним.

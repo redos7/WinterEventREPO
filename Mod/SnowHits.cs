@@ -314,11 +314,15 @@ namespace StarlightCabaret
             // The top half swings up when talking. A hit in the mouth gap
             // should stay on the round lower rim when it opens or closes.
             bool lip = false;
-            if (jaw && (best == jaw || best.name == "mesh_head_top"))
+            if (jaw)
             {
                 var b = jaw.localBounds;
                 var p = jaw.transform.InverseTransformPoint(at) - b.center;
-                if (p.z > 0 && p.y >= b.extents.y - .045f &&
+                // A costume can span both sides of the face. Its bounds
+                // include the empty space between headphones or hair.
+                bool mouth = Mathf.Abs(p.x) <= b.extents.x && p.z <= b.extents.z + size + .12f;
+                if ((mouth || best == jaw || best.name == "mesh_head_top") &&
+                    p.z > 0 && p.y >= b.extents.y - .045f &&
                     (best == jaw || p.y <= b.extents.y + .04f))
                 {
                     on = at;
