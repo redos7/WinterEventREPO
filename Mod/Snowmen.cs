@@ -614,7 +614,7 @@ namespace StarlightCabaret
         void Wear(Lump lump, int coal)
         {
             Mesh mesh = null; Material material = null;
-            int look = coal >= 0 && Prison.Dressed(coal, out mesh, out material) ? Prison.IsNut(coal) ? 2 : 1 : 0;
+            int look = coal >= 0 && Prison.Dressed(coal, out mesh, out material) ? Prison.LookOf(coal) : 0;
             if (look == lump.Look) return;
             lump.Look = look;
             var drawn = lump.Model.GetComponent<MeshRenderer>();

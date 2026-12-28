@@ -26,7 +26,7 @@ namespace StarlightCabaret
         PrisonGuard guard;
         PrisonMouse mouse;
         bool loading, ready, failed;
-        float seenAt = -9;
+        float seenAt = -9, seenSince = -9;
 
         internal static bool Known => NativeCabaretClient.Implements("jail");
         internal static JObject State => Known ? NativeCabaretClient.World?["jail"] as JObject : null;
@@ -63,6 +63,7 @@ namespace StarlightCabaret
                 place.SetParent(transform, false);
                 place.localPosition = Centre;
                 BuildWalls();
+                BuildRail();
                 Camera.onPreCull += Cull;
             }
             catch (Exception e) { failed = true; Debug.LogWarning("[Starlight Cabaret] Prison unavailable: " + e); }
@@ -70,17 +71,25 @@ namespace StarlightCabaret
         void OnDestroy()
         {
             Camera.onPreCull -= Cull;
+            foreach (var pair in fars) if (pair.Key && pair.Key.farClipPlane == Farthest) pair.Key.farClipPlane = pair.Value;
             if (instance == this) instance = null;
             foreach (var o in owned) if (o) Destroy(o);
             owned.Clear();
         }
+        const float Farthest = 46;
+        readonly Dictionary<Camera, float> fars = new Dictionary<Camera, float>();
         void Cull(Camera cam)
         {
             if (!room || !cam) return;
             // Other cameras (the HUD's, the avatar's) stand elsewhere and draw every frame: they must not put the room out.
-            if (Contains(cam.transform.position)) seenAt = Time.unscaledTime;
+            bool here = Contains(cam.transform.position);
+            if (here) seenAt = Time.unscaledTime;
+            // The whole estate lies behind the rock, 278 m off, and was drawn whenever one looked that way: from in here one sees
+            // as far as the mine goes.
+            if (here && !cam.orthographic && cam.farClipPlane > Farthest) { fars[cam] = cam.farClipPlane; cam.farClipPlane = Farthest; }
+            else if (!here && fars.TryGetValue(cam, out float far)) { fars.Remove(cam); if (cam.farClipPlane == Farthest) cam.farClipPlane = far; }
             bool wanted = Time.unscaledTime - seenAt < .5f;
-            if (room.gameObject.activeSelf != wanted) room.gameObject.SetActive(wanted);
+            if (room.gameObject.activeSelf != wanted) { room.gameObject.SetActive(wanted); if (wanted) seenSince = Time.time; }
         }
 
         static Vector3 V(JToken t) => new Vector3((float)t[0], (float)t[1], (float)t[2]);
@@ -107,15 +116,20 @@ namespace StarlightCabaret
         // ---- loading: read and unpacked on workers, put up a piece a frame
         sealed class Ahead
         {
-            internal StaticGltf Model;
-            internal readonly Dictionary<int, WorkerTexture.Prepared> Pictures = new Dictionary<int, WorkerTexture.Prepared>();
+            internal readonly List<(StaticGltf model, Dictionary<int, WorkerTexture.Prepared> pictures)> Files = new List<(StaticGltf, Dictionary<int, WorkerTexture.Prepared>)>();
             internal PrisonFigure.Read Guard, Mouse;
+        }
+        static (StaticGltf, Dictionary<int, WorkerTexture.Prepared>) Read(string file)
+        {
+            var model = new StaticGltf(file); var pictures = new Dictionary<int, WorkerTexture.Prepared>();
+            var images = (JArray)model.Document["images"];
+            for (int i = 0; i < images.Count; i++) pictures[i] = WorkerTexture.Prepare(model.ImageBytes(images[i]), (w, h) => true, true);
+            return (model, pictures);
         }
         static Ahead Fetch()
         {
-            var a = new Ahead { Model = new StaticGltf("Prison.glb"), Guard = PrisonFigure.Parse("Prison.guard"), Mouse = PrisonFigure.Parse("Prison.mouse") };
-            var images = (JArray)a.Model.Document["images"];
-            for (int i = 0; i < images.Count; i++) a.Pictures[i] = WorkerTexture.Prepare(a.Model.ImageBytes(images[i]), (w, h) => true, true);
+            var a = new Ahead { Guard = PrisonFigure.Parse("Prison.guard"), Mouse = PrisonFigure.Parse("Prison.mouse") };
+            a.Files.Add(Read("Prison.glb")); a.Files.Add(Read("PrisonMine.glb"));
             return a;
         }
         IEnumerator Guarded()
@@ -143,10 +157,46 @@ namespace StarlightCabaret
             var reading = HallWork.Run(9, Fetch);
             while (!reading.IsCompleted) yield return null;
             var ahead = reading.Result;
-            var g = ahead.Model;
             room = new GameObject("Mine room").transform;
             room.SetParent(place, false);
             room.gameObject.SetActive(false);
+            foreach (var (model, pictures) in ahead.Files) foreach (var step in PutUp(model, pictures)) yield return step;
+            BuildLights();
+            yield return null;
+            BuildFx();
+            yield return null;
+            BuildWork();
+            BuildDig();
+            BuildCart();
+            BuildFinds(); BuildEvents(); BuildCollapse(); BuildHeart();
+            yield return null;
+            guard = new PrisonGuard(new PrisonFigure("Nutcracker", ahead.Guard, room, .26f, owned)) { Heard = GuardHeard };
+            guard.Figure.Root.localPosition = V2(plan["guard"]["door"]);
+            HangLamp();
+            yield return null;
+            mouse = new PrisonMouse(new PrisonFigure("Mouse King", ahead.Mouse, room, .32f, owned)) { Heard = (what, loud) => Play(what, MouseAt + Vector3.up * .4f, loud) };
+            mouse.Figure.Root.localPosition = MouseAt;
+            GiveMug();
+            BuildBubble();
+            yield return null;
+            foreach (var step in LoadSounds()) yield return step;
+            Debug.Log("[Starlight Cabaret] Prison ready: " + parts.Count + " parts, " + props.Count + " props in " + (Time.realtimeSinceStartup - began).ToString("F1") + " s");
+        }
+        /// The first mine's sheet of coal stood right behind the wall, where now one looks through at the heart: it goes.
+        static void Unveil(Mesh rest)
+        {
+            var at = rest.vertices; var tris = rest.triangles; var keep = new List<int>(tris.Length);
+            for (int i = 0; i < tris.Length; i += 3)
+            {
+                Vector3 a = at[tris[i]], b = at[tris[i + 1]], c = at[tris[i + 2]];
+                bool sheet = a.z > 6.45f && b.z > 6.45f && c.z > 6.45f && Mathf.Max(a.y, Mathf.Max(b.y, c.y)) > .40f && Mathf.Abs(a.x) < 8.6f && Mathf.Abs(b.x) < 8.6f && Mathf.Abs(c.x) < 8.6f;
+                if (!sheet) { keep.Add(tris[i]); keep.Add(tris[i + 1]); keep.Add(tris[i + 2]); }
+            }
+            rest.SetTriangles(keep, 0);
+        }
+        /// One file of the mine: its pictures, its parts in their places, and the shapes that are carried about.
+        IEnumerable PutUp(StaticGltf g, Dictionary<int, WorkerTexture.Prepared> pictures)
+        {
             var paints = new Dictionary<int, Material>(); Material drift = null;
             var materials = (JArray)g.Document["materials"];
             for (int m = 0; m < materials.Count; m++)
@@ -158,8 +208,8 @@ namespace StarlightCabaret
                     int image = (int)g.Document["textures"][(int)used["index"]]["source"];
                     var picture = new Texture2D(2, 2, TextureFormat.RGB24, true) { name = name, filterMode = FilterMode.Trilinear, anisoLevel = 6, wrapMode = TextureWrapMode.Clamp };
                     owned.Add(picture);
-                    if (ahead.Pictures[image] != null) WorkerTexture.Fill(picture, ahead.Pictures[image]); else HallPictures.Load(picture, g.ImageBytes(g.Document["images"][image]), true);
-                    paints[m] = Baked(name, picture, name == "PrisonProps" ? Color.white * .55f : Warmed);
+                    if (pictures[image] != null) WorkerTexture.Fill(picture, pictures[image]); else HallPictures.Load(picture, g.ImageBytes(g.Document["images"][image]), true);
+                    paints[m] = Baked(name, picture, Lit(name));
                     if (name == "PrisonRock") drift = Baked("PrisonSnow", picture, new Color(.70f, .76f, .87f));
                     yield return null;
                 }
@@ -177,7 +227,9 @@ namespace StarlightCabaret
                 var shape = new Mesh { name = name };
                 owned.Add(shape);
                 g.FillMesh(shape, mesh, false);
-                shape.UploadMeshData(name != "Prop.Lump0");
+                if (name == "Rest") Unveil(shape);
+                Survey(name, shape);
+                shape.UploadMeshData(name != "Prop.Lump0" && !name.StartsWith("Prop.Pick", StringComparison.Ordinal));
                 var paint = name == "Snow" ? drift : paints[(int)g.Document["meshes"][mesh]["primitives"][0]["material"]];
                 if (name.StartsWith("Prop.", StringComparison.Ordinal)) props[name.Substring(5)] = (shape, paint);
                 else
@@ -190,23 +242,6 @@ namespace StarlightCabaret
                 }
                 if (++put % 6 == 0) yield return null;
             }
-            BuildLights();
-            yield return null;
-            BuildFx();
-            yield return null;
-            BuildWork();
-            yield return null;
-            guard = new PrisonGuard(new PrisonFigure("Nutcracker", ahead.Guard, room, .26f, owned)) { Heard = GuardHeard };
-            guard.Figure.Root.localPosition = V2(plan["guard"]["door"]);
-            HangLamp();
-            yield return null;
-            mouse = new PrisonMouse(new PrisonFigure("Mouse King", ahead.Mouse, room, .32f, owned)) { Heard = (what, loud) => Play(what, MouseAt + Vector3.up * .4f, loud) };
-            mouse.Figure.Root.localPosition = MouseAt;
-            GiveMug();
-            BuildBubble();
-            yield return null;
-            foreach (var step in LoadSounds()) yield return step;
-            Debug.Log("[Starlight Cabaret] Prison ready: " + parts.Count + " parts, " + props.Count + " props in " + (Time.realtimeSinceStartup - began).ToString("F1") + " s");
         }
         static Vector3 V2(JToken t) => new Vector3((float)t[0], 0, (float)t[1]);
         Vector3 MouseAt => V(plan["mouse"]) - Vector3.up * .02f;
@@ -224,10 +259,13 @@ namespace StarlightCabaret
         // As the quest rooms' baked shells: the lit shader glowing with its own picture, and a dim copy for the lamps that move.
         // The game grades its picture darker and cooler than the bake is.
         static readonly Color Warmed = new Color(1.22f, 1.13f, 1);
+        /// How much of its own picture a thing glows with: what is carried about lives in the lamps' light, what stands was baked in it.
+        static Color Lit(string name) => name switch { "PrisonProps" => Color.white * .55f, "PrisonMineFinds" => Color.white * .95f, "PrisonMineThings" => new Color(.80f, .75f, .68f), "PrisonWall0" => new Color(.90f, .94f, 1.06f), "PrisonWall2" => new Color(.98f, .96f, .94f), "PrisonWall3" => new Color(.88f, .73f, .56f), _ => Warmed };
+        readonly List<(Material paint, Color glow)> baked = new List<(Material, Color)>();
         Material Baked(string name, Texture2D picture, Color glow)
         {
             var m = new Material(WardrobeModels.LitShader()) { name = name };
-            owned.Add(m);
+            owned.Add(m); baked.Add((m, glow));
             void Set(string key, float value) { if (m.HasProperty(key)) m.SetFloat(key, value); }
             Set("_Glossiness", 0); Set("_Smoothness", 0); Set("_Metallic", 0);
             Set("_SpecularHighlights", 0); m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
@@ -276,6 +314,7 @@ namespace StarlightCabaret
             }
             Told();
             bool watched = Time.unscaledTime - seenAt < .3f;
+            if (watched && !deeperAsked && Deep) StartCoroutine(FetchDeeper());
             if (!watched) { Hush(); return; }
             double now = Now;
             float hz = NativeCabaretClient.TickHz, dt = Mathf.Min(Time.deltaTime, .1f);
@@ -310,7 +349,7 @@ namespace StarlightCabaret
                 if (int.TryParse(row.Key, out int actor) && Eyes(actor) is Vector3 at && (at - from).magnitude < least) { least = (at - from).magnitude; best = at; }
             return best;
         }
-        readonly List<(uint serial, string kind, Vector3 at, int actor)> fresh = new List<(uint, string, Vector3, int)>();
+        readonly List<(uint serial, string kind, Vector3 at, int actor, int row)> fresh = new List<(uint, string, Vector3, int, int)>();
         void Told()
         {
             if (!(jail["events"] is JArray told) || serials.Old(told.Count, told.Count > 0 ? (uint)told[told.Count - 1][0] : 0)) return;
@@ -319,9 +358,9 @@ namespace StarlightCabaret
             foreach (uint serial in few)
             {
                 var e = told.First(x => (uint)x[0] == serial);
-                fresh.Add((serial, (string)e[2], new Vector3((float)e[3], (float)e[4], (float)e[5]), (int)e[6]));
+                fresh.Add((serial, (string)e[2], new Vector3((float)e[3], (float)e[4], (float)e[5]), (int)e[6], e.Count() > 7 ? (int)e[7] : 0));
             }
-            if (Time.unscaledTime - seenAt < .3f) foreach (var e in fresh) Happened(e.kind, e.at, e.actor);
+            if (Time.unscaledTime - seenAt < .3f) foreach (var e in fresh) Happened(e.kind, e.at, e.actor, e.row);
         }
     }
 }

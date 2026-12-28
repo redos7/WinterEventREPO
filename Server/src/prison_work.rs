@@ -6,9 +6,18 @@ const COAL_SIZES: [f32; 2] = [0.13, 0.20];
 const COAL_SPLITS: f32 = 0.15;
 const COAL_BREAK_PACE: f32 = 6.;
 const NUT_SIZE: f32 = 0.11;
-const FACE_POINTS: u8 = 5;
+/// How much a piece of the wall takes before it comes down, and how many places of blows on it are kept for its cracks.
+const FACE_POINTS: u8 = 14;
+const CUTS_MOST: usize = 9;
+/// The glint shown after a blow is good for so long, and only on the same place.
+const GLINT_LASTS: f64 = 6.;
+const TOGETHER: f64 = 0.22;
+/// From the blow that did it to the piece lying on the floor.
+const PIECE_FALLS: f64 = 0.52;
 const HOPPER_FULL: u8 = 6;
 const MOUSE_LINES: i32 = 12;
+/// After his own lines come one for each crown and one for all six.
+const CROWNS_HOME: i32 = 6;
 const TALLY_MOST: usize = 60;
 const TUNE_NOTE: f64 = 0.6;
 const GUARD_PACE: f32 = 0.9;
@@ -28,8 +37,12 @@ fn span(seconds: f64) -> u64 {
 pub enum JailWork {
     /// Take a pick off the rack, or put it back.
     Pick { on: bool },
-    /// `face`: which digging place, or none for a blow on stone or iron. `full`: raised all the way.
-    Strike { #[serde(default)] face: Option<usize>, full: bool },
+    /// `face`: which digging place, or none for a blow on stone or iron. `full`: raised all the way. `clean`: let go right at
+    /// the top. `glint`: it hit the glint the last blow left. `at`: where on that place, metres from its middle.
+    Strike {
+        #[serde(default)] face: Option<usize>, full: bool,
+        #[serde(default)] clean: bool, #[serde(default)] glint: bool, #[serde(default)] at: [f32; 2],
+    },
     Lever,
     Pipe { pipe: usize },
     Rattle,
@@ -90,11 +103,27 @@ impl Tune {
     }
 }
 
+/// What was in a piece.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Dug { Coal(u8), Nut, Find(u8) }
+/// It is on the floor (or out of the wall) at `at`.
+#[derive(Clone, Copy, Debug)]
+struct Falls { at: u64, face: usize, r: f32, what: Dug, by: i32 }
 #[derive(Default)]
 struct Work {
     here: bool,
     seed: u64,
     faces: [u8; 8],
+    /// Where the blows on the piece now standing went in, centimetres from the middle of the place.
+    cuts: [Vec<[i16; 2]>; 8],
+    /// The last blow of each: on which place, when, and how many glints in a row.
+    rows: BTreeMap<i32, (usize, u64, u32)>,
+    /// How many blows on the piece now standing two people struck as one.
+    joint: [u8; 8],
+    /// Pieces on their way down.
+    falling: Vec<Falls>,
+    /// Of which depth each lump lying about is, and since when it lies there.
+    of: BTreeMap<usize, (u8, u64)>,
     picks: std::collections::BTreeSet<i32>,
     struck: BTreeMap<i32, u64>,
     did: BTreeMap<i32, u64>,
@@ -103,6 +132,13 @@ struct Work {
     /// One lump in this many is the nut (0: none).
     nut_odds: usize,
     hopper: u8,
+    /// When the full hopper opens by itself (0: it does not).
+    opens: u64,
+    event: Event,
+    slides: Slides,
+    cart: Cart,
+    /// Where the cart goes back to: beside the place last dug at.
+    home: f32,
     /// The nut lies on the guard's side of the hatch, not cracked yet.
     shelf: bool,
     tune: Tune,
@@ -112,7 +148,8 @@ struct Work {
     worked: u64,
     tally: std::collections::VecDeque<[f32; 2]>,
     serial: u32,
-    events: std::collections::VecDeque<(u32, u64, &'static str, Vector, i32)>,
+    /// Serial, tick, kind, place, who, and for a blow the glints in a row it makes (0: none).
+    events: std::collections::VecDeque<(u32, u64, &'static str, Vector, i32, u32)>,
 }
 
 impl Work {
@@ -120,8 +157,11 @@ impl Work {
         xorshift(&mut self.seed, below)
     }
     fn tell(&mut self, tick: u64, kind: &'static str, at: Vector, actor: i32) {
+        self.tell_row(tick, kind, at, actor, 0);
+    }
+    fn tell_row(&mut self, tick: u64, kind: &'static str, at: Vector, actor: i32, row: u32) {
         self.serial += 1;
-        self.events.push_back((self.serial, tick, kind, at, actor));
+        self.events.push_back((self.serial, tick, kind, at, actor, row));
         if self.events.len() > 64 {
             self.events.pop_front();
         }
@@ -206,9 +246,11 @@ impl Room {
         (0..self.snow.lumps.len()).filter(|i| self.snow.lumps[*i].state == LumpState::Coal).collect()
     }
     fn coal_home(&mut self, lump: usize) {
+        self.find_floats(lump, false);
         self.snow_stock(lump);
         let w = &mut self.jail.work;
         w.flew.remove(&lump);
+        w.of.remove(&lump);
         if w.nut == Some(lump) {
             w.nut = None;
         }
@@ -226,6 +268,19 @@ impl Room {
             }
             w.here = true;
             w.nut_odds = 10;
+            w.home = Cart::default().s;
+            // Somebody has been digging here before: no place is quite whole.
+            for face in 0..8 {
+                w.faces[face] = w.random(6) as u8;
+            }
+            self.jail.finds.due = tick + span(FIND_FIRST);
+            if let Some(depth) = mine_check("depth") {
+                (self.jail.finds.steps, self.jail.finds.walls) = (depth as u32, [depth.min(DEPTHS - 1); 8]);
+            }
+            if let Some(full) = mine_check("shelf") {
+                self.jail.finds.shelf = (0..WONDERS).filter(|k| full == 1 || *k != THINGS).map(|k| (k, "Кирилл".into())).collect();
+            }
+            w.event.due = tick + span(if mine_check("event").is_some() { 8. } else { EVENT_FIRST });
             w.worked = tick;
             w.guard = GuardNow::default();
             w.mouse = MouseNow::default();
@@ -234,6 +289,11 @@ impl Room {
             w.guard_do(tick, Guard::Door, who);
         } else {
             w.guard_job(tick, Guard::Door, who, Some(plan.guard.door));
+        }
+        // The guard puts a pick into the hands of whoever comes in.
+        w.picks.insert(who);
+        if self.jail.finds.steps >= HEART_STEPS {
+            w.slides.charged.insert(who);
         }
         w.tell(tick, "in", Vector::from_array(plan.door), who);
     }
@@ -249,6 +309,8 @@ impl Room {
         let w = &mut self.jail.work;
         w.picks.remove(&who);
         w.struck.remove(&who);
+        w.rows.remove(&who);
+        w.slides.charged.remove(&who);
         w.did.remove(&who);
     }
     /// Nobody is inside any more: the lumps are snow again and the mine is as it was, but for the marks on the wall.
@@ -256,7 +318,13 @@ impl Room {
         if !self.jail.work.here {
             return;
         }
+        // Nothing found is lost: what nobody carried there goes on the shelf by itself.
+        for (_, (kind, who, _)) in std::mem::take(&mut self.jail.finds.out) {
+            self.shelve(kind, who, 0);
+        }
+        self.jail.finds.hearts = [None; 8];
         for lump in self.coal_lumps() {
+            self.find_floats(lump, false);
             self.snow_stock(lump);
         }
         let old = std::mem::take(&mut self.jail.work);
@@ -274,6 +342,7 @@ impl Room {
             return Err("not_jailed".into());
         }
         let (tick, plan) = (self.tick, prison_plan());
+        let needed = self.glints_needed(actor);
         let centre = self.map.point(PRISON_AT);
         let eye = self.eye(p) - centre;
         let yaw = p.input.as_ref().map_or(0., |i| i.yaw).to_radians();
@@ -296,7 +365,7 @@ impl Room {
                     w.picks.remove(&actor);
                 }
             }
-            JailWork::Strike { face, full } => {
+            JailWork::Strike { face, full, clean, glint, at: hit } => {
                 if !w.picks.contains(&actor) {
                     return Err("no_pick".into());
                 }
@@ -310,6 +379,7 @@ impl Room {
                 let full = full && since >= span(0.9);
                 let Some(face) = face else {
                     w.struck.insert(actor, tick);
+                    w.rows.remove(&actor);
                     w.tell(tick, "ring", eye + Vector::new(yaw.sin(), -0.2, yaw.cos()) * 1.1, actor);
                     w.noise(tick);
                     self.revision += 1;
@@ -319,13 +389,54 @@ impl Room {
                 if (at - eye).length() > 2.6 {
                     return Err("out_of_reach".into());
                 }
+                if !(hit[0].abs() <= 1. && hit[1].abs() <= 1.2) {
+                    return Err("invalid_place".into());
+                }
+                let clean = clean && full;
+                let row = match w.rows.get(&actor) {
+                    Some((on, when, row)) if glint && *on == face && tick <= when + span(GLINT_LASTS) => row + 1,
+                    _ => 0,
+                };
+                // Two at the same moment on the same place: one great blow, and what comes down is the bigger for it.
+                let together = w.rows.iter().any(|(a, (on, when, _))| *a != actor && *on == face && tick <= when + span(TOGETHER));
+                w.rows.insert(actor, (face, tick, row));
+                let falls = full && w.slides.charged.contains(&actor);
                 w.struck.insert(actor, tick);
                 w.worked = tick;
-                w.tell(tick, if full { "blow" } else { "hit" }, at, actor);
+                w.home = (at.x - plan.rail[0].at(0.).0[0]).clamp(0., plan.rail[0].length());
+                let place = at + Vector::new(hit[0], hit[1], 0.);
+                w.tell_row(tick, if clean { "clean" } else if full { "blow" } else { "hit" }, place, actor, row);
                 if full {
                     w.noise(tick);
                 }
-                w.faces[face] += if full { 2 } else { 1 };
+                if falls {
+                    if self.heart_ripe() {
+                        self.heart_opens(place, actor);
+                    } else {
+                        self.collapse(face, place, actor);
+                        self.pick_grows(actor, 3, place);
+                    }
+                    self.revision += 1;
+                    return Ok(());
+                }
+                // The whole scale: the pick is charged, and stays so until it is used.
+                if row >= needed && w.slides.charged.insert(actor) {
+                    w.tell(tick, "charged", place, actor);
+                }
+                let worth = (if clean { 3 } else if full { 2 } else { 1 }) + (if row > 0 { 2 } else { 0 }) + (row >= 4) as u8;
+                if together {
+                    w.joint[face] = w.joint[face].saturating_add(1);
+                    w.tell_row(tick, "together", place, actor, row);
+                }
+                let worth = worth + 2 * together as u8;
+                let worth = if w.event.what == Happening::Vein(face) { worth * 2 } else { worth };
+                w.faces[face] = w.faces[face].saturating_add(worth);
+                if w.cuts[face].len() < CUTS_MOST {
+                    w.cuts[face].push([(hit[0] * 100.).round() as i16, (hit[1] * 100.).round() as i16]);
+                }
+                if full {
+                    self.pick_spreads(actor, face);
+                }
                 self.work_dug(face, at, actor);
             }
             JailWork::Lever => {
@@ -333,12 +444,8 @@ impl Room {
                 if w.hopper < HOPPER_FULL {
                     return Err("hopper_not_full".into());
                 }
-                w.hopper = 0;
-                w.worked = tick;
-                w.tell(tick, "lever", Vector::from_array(plan.hopper.at), actor);
-                w.noise(tick);
-                w.mouse_do(tick, Mouse::Hide, 0, 4.);
-                self.jail_cut(15);
+                w.opens = 0;
+                self.hopper_opens(actor);
             }
             JailWork::Pipe { pipe } => {
                 let at = *plan.pipes.get(pipe).ok_or("invalid_pipe")?;
@@ -401,6 +508,13 @@ impl Room {
                 near(plan.mouse, 2.6)?;
                 rested(w, 0.8)?;
                 w.did.insert(actor, tick);
+                if let Happening::Thief(depth) = w.event.what {
+                    w.event.what = Happening::Nothing;
+                    w.mouse_do(tick, Mouse::Talk, MOUSE_LINES + CROWNS_HOME + 2, 4.);
+                    self.thief_gives(depth, actor);
+                    self.event_over();
+                    return Ok(());
+                }
                 if w.unsaid.is_empty() {
                     w.unsaid = (0..MOUSE_LINES).collect();
                 }
@@ -415,31 +529,41 @@ impl Room {
     /// Enough points and room for one more lump: it comes off the face, now and then with the nut in it.
     fn work_dug(&mut self, face: usize, at: Vector, actor: i32) {
         let tick = self.tick;
-        let out = self.coal_lumps().len();
+        let mut out = self.coal_lumps().len() + self.jail.work.falling.len();
+        if out >= COAL_MOST && self.jail.work.faces[face] >= FACE_POINTS && self.coal_tidied() {
+            out -= 1;
+        }
         let w = &mut self.jail.work;
         if w.faces[face] < FACE_POINTS || out >= COAL_MOST {
             w.faces[face] = w.faces[face].min(FACE_POINTS - 1);
-            if w.faces[face] == FACE_POINTS - 1 {
+            if w.faces[face] >= FACE_POINTS - 3 {
                 w.mouse_do(tick, Mouse::Point, face as i32, 3.);
             }
             return;
         }
-        let golden = w.nut.is_none() && !w.shelf && w.nut_odds > 0 && w.random(w.nut_odds) == 0;
+        let heart = self.jail.finds.hearts[face];
+        let golden = heart.is_none() && w.nut.is_none() && !w.falling.iter().any(|f| f.what == Dug::Nut) && !w.shelf && w.nut_odds > 0 && w.random(w.nut_odds) == 0;
         let r = if golden { NUT_SIZE } else { COAL_SIZES[0] + (COAL_SIZES[1] - COAL_SIZES[0]) * w.random(100) as f32 / 99. };
-        let side = w.random(100) as f32 / 99. - 0.5;
-        let from = self.map.point(PRISON_AT) + at + Vector::new(side * 0.3, 0., -0.3);
-        let lump = self.coal_take(r, from, Vector::new(side * 1.2, 1.4, -1.3));
-        let w = &mut self.jail.work;
-        if lump.is_none() {
-            w.faces[face] = FACE_POINTS - 1;
-            return;
+        let what = match heart {
+            Some(kind) => Dug::Find(kind),
+            None if golden => Dug::Nut,
+            None => Dug::Coal(self.jail.finds.walls[face]),
+        };
+        // A find comes out of the hollow while the piece is still falling.
+        let after = if heart.is_some() { 0.24 } else { PIECE_FALLS };
+        w.falling.push(Falls { at: tick + span(after), face, r, what, by: actor });
+        // A rich place gives another lump behind the first, and so does one two people broke together.
+        let more = w.event.what == Happening::Vein(face) || w.joint[face] >= 2;
+        w.joint[face] = 0;
+        if more && out + 1 < COAL_MOST {
+            w.falling.push(Falls { at: tick + span(after + 0.22), face, r: COAL_SIZES[0], what: Dug::Coal(self.jail.finds.walls[face]), by: actor });
         }
         w.faces[face] = 0;
-        if golden {
-            w.nut = lump;
-        }
-        w.tell(tick, if golden { "nut" } else { "lump" }, at, actor);
+        w.cuts[face].clear();
+        w.tell_row(tick, match what { Dug::Nut => "nut", Dug::Find(_) => "find", Dug::Coal(_) => "lump" }, at, actor, heart.unwrap_or(0) as u32);
         w.mouse_do(tick, Mouse::Clap, face as i32, 2.);
+        self.heart_next(face);
+        self.pick_grows(actor, 1, at);
     }
 
     fn work_step(&mut self) {
@@ -449,9 +573,68 @@ impl Room {
         if self.jail.work.events.len() != events {
             self.revision += 1;
         }
+        self.work_cart();
+        self.work_falls();
+        self.slides_step();
+        self.heart_step();
         self.work_coal();
         self.work_guard();
         self.work_mouse();
+        self.event_step();
+    }
+    /// The wall never stops giving because the floor is full: the lump that has lain there longest makes room. It goes into the
+    /// cart, or if that is full or up in the hoist it falls to dust.
+    fn coal_tidied(&mut self) -> bool {
+        let oldest = self.coal_lumps().into_iter()
+            .filter(|l| self.jail.work.nut != Some(*l) && !self.jail.finds.out.contains_key(l) && self.prop_holders(self.snow.lumps[*l].prop).next().is_none())
+            .min_by_key(|l| self.jail.work.of.get(l).map_or(0, |o| o.1));
+        let Some(lump) = oldest else { return false };
+        let depth = self.jail.work.of.get(&lump).map_or(0, |o| o.0);
+        let body = self.snow_body(lump);
+        let at = self.physics.bodies[body].translation() - self.map.point(PRISON_AT);
+        let tick = self.tick;
+        self.coal_home(lump);
+        if self.jail.work.cart.load.len() < CART_HOLDS && self.jail.work.cart.ride != Ride::Tip {
+            self.cart_takes(depth, 0);
+        }
+        self.jail.work.tell(tick, "swept", at, 0);
+        true
+    }
+    /// A piece is on the floor: what was in it rolls out of the dust.
+    fn work_falls(&mut self) {
+        let tick = self.tick;
+        while let Some(i) = self.jail.work.falling.iter().position(|f| tick >= f.at) {
+            let Falls { face, r, what, by, .. } = self.jail.work.falling.remove(i);
+            if let Dug::Coal(depth) = what {
+                if self.jail.work.cart.load.len() < CART_HOLDS && self.cart_catches(face) {
+                    self.cart_takes(depth, by);
+                    continue;
+                }
+            }
+            let side = self.jail.work.random(100) as f32 / 99. - 0.5;
+            let at = Vector::from_array(prison_plan().faces[face].at);
+            let centre = self.map.point(PRISON_AT);
+            let lump = if let Dug::Find(kind) = what {
+                // Over the cart, if it stands there, to the feet of whoever dug it out.
+                self.coal_take(Self::find_size(kind), centre + Vector::new(at.x, at.y + 0.1, at.z - 0.3), Vector::new(side * 0.4, 0.5, -1.2))
+            } else {
+                self.coal_take(r, centre + Vector::new(at.x + side * 0.3, r + 0.12, at.z - 0.42), Vector::new(side * 1.6, 0.9, -1.2))
+            };
+            let name = self.players.get(&by).map_or(String::new(), |p| p.name.clone());
+            match (what, lump) {
+                (Dug::Nut, _) => self.jail.work.nut = lump,
+                (Dug::Coal(depth), Some(lump)) => { self.jail.work.of.insert(lump, (depth, tick)); }
+                (Dug::Find(kind), Some(lump)) => {
+                    self.find_floats(lump, true);
+                    // To the left of the digger's eyes: on the right the pick is in the way.
+                    let eye = self.players.get(&by).map_or(at, |p| self.eye(p) - centre);
+                    self.jail.finds.hover.insert(lump, Vector::new((eye.x - 0.44).clamp(at.x - 0.62, at.x + 0.5), (eye.y - 0.12).clamp(1.2, 1.55), (eye.z + 1.05).clamp(5.2, 5.75)));
+                    self.jail.finds.out.insert(lump, (kind, name, tick));
+                }
+                (Dug::Find(kind), None) => self.shelve(kind, name, by),
+                _ => {}
+            }
+        }
     }
     fn work_coal(&mut self) {
         let (tick, plan) = (self.tick, prison_plan());
@@ -461,8 +644,15 @@ impl Room {
         for lump in self.coal_lumps() {
             let body = self.snow_body(lump);
             let (at, v) = (self.physics.bodies[body].translation() - centre, self.physics.bodies[body].linvel());
+            if self.find_kept(lump, at, !in_cell(at)) {
+                continue;
+            }
             if !in_cell(at) {
                 self.coal_home(lump);
+                continue;
+            }
+            let held = self.prop_holders(self.snow.lumps[lump].prop).next().is_some();
+            if self.cart_scoops(lump, at, held) {
                 continue;
             }
             let nut = self.jail.work.nut == Some(lump);
@@ -480,7 +670,7 @@ impl Room {
             let within = |by: f32| off.x.abs() < plan.hopper.size[0] / 2. + by && off.z.abs() < plan.hopper.size[2] / 2. + by;
             let (inside, r) = (within(-0.06), self.snow.lumps[lump].radius);
             let full = self.jail.work.hopper;
-            let refuses = nut || full >= HOPPER_FULL;
+            let refuses = nut || full >= HOPPER_FULL || self.jail.finds.out.contains_key(&lump);
             let held: Vec<i32> = self.prop_holders(self.snow.lumps[lump].prop).collect();
             if !held.is_empty() {
                 self.jail.work.flew.remove(&lump);
@@ -505,7 +695,7 @@ impl Room {
                 w.tell(tick, "hopper", at, 0);
                 continue;
             }
-            if let Some(last) = last.filter(|l| !nut && r >= COAL_SPLITS && l.length() > COAL_BREAK_PACE && (v - *l).length() > 2.5) {
+            if let Some(last) = last.filter(|l| !nut && !self.jail.finds.out.contains_key(&lump) && r >= COAL_SPLITS && l.length() > COAL_BREAK_PACE && (v - *l).length() > 2.5) {
                 self.coal_split(lump, at, last, v);
             }
         }
@@ -518,8 +708,9 @@ impl Room {
         let side = Vector::new(came.z, 0., -came.x).normalize_or(Vector::X);
         let goes = goes * 0.5 + Vector::Y;
         let centre = self.map.point(PRISON_AT);
-        if self.coal_take(r, centre + at + side * r * 1.05, goes + side * 1.2).is_none() {
-            return;
+        let Some(half) = self.coal_take(r, centre + at + side * r * 1.05, goes + side * 1.2) else { return };
+        if let Some(depth) = self.jail.work.of.get(&lump).copied() {
+            self.jail.work.of.insert(half, depth);
         }
         self.snow_size(lump, r);
         self.coal_weigh(lump);
@@ -625,14 +816,17 @@ impl Room {
         let w = &self.jail.work;
         let (g, m) = (&w.guard, &w.mouse);
         block["faces"] = json!(w.faces);
+        block["tough"] = json!(FACE_POINTS);
+        block["cuts"] = json!(w.cuts);
         block["picks"] = json!(w.picks);
         block["nut"] = json!(w.nut.map_or(-1, |n| n as i32));
         block["hopper"] = json!(w.hopper);
+        self.cart_put(block);
         block["shelf"] = json!(w.shelf);
         block["tune"] = json!({"notes": w.tune.notes, "from": w.tune.from, "got": w.tune.got, "by": w.tune.by});
         block["guard"] = json!([g.state, g.from, g.until, g.target, g.at[0], g.at[1], g.to[0], g.to[1]]);
         block["mouse"] = json!([m.state, m.from, m.until, m.arg]);
         block["tally"] = json!(w.tally);
-        block["events"] = w.events.iter().map(|(n, t, kind, at, who)| json!([n, t, kind, at.x, at.y, at.z, who])).collect();
+        block["events"] = w.events.iter().map(|(n, t, kind, at, who, row)| json!([n, t, kind, at.x, at.y, at.z, who, row])).collect();
     }
 }

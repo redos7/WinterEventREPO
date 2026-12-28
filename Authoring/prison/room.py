@@ -2,6 +2,7 @@
 
 Reads Authoring/prison/layout.json. --look renders pictures, --bake writes Map/Prison.glb. Blender axes: X = map x, Y = map z,
 Z = map y; everything is relative to the mine's centre. --low builds the lighter meshes the bake uses.
+--dig mine|deep builds the cart, rails, shelf and finds or the four walls into this room (dig.py) and bakes them into files of their own.
 """
 import bmesh, bpy, json, math, pathlib, random, sys
 from mathutils import Matrix, Vector, noise
@@ -14,7 +15,7 @@ def arg(name, default=None):
 L = json.loads((ROOT / 'Authoring/prison/layout.json').read_text())
 X, Z = L['half']; H = L['height']
 rnd = random.Random(7)
-LOW = '--bake' in argv or '--low' in argv
+LOW = '--bake' in argv or '--low' in argv or '--dig' in argv
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -474,6 +475,8 @@ if '--look' in argv:
     for name in arg('--shots', ','.join(SHOTS)).split(','):
         at, to, lens = SHOTS[name]; cam.location = P(at); cam.rotation_euler = (P(to) - P(at)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; cam.data.clip_start = .03
         r.filepath = str(out / (name + '.png')); bpy.ops.render.render(write_still=True); print('LOOK', name)
+if '--dig' in argv:
+    extra = ROOT / 'Authoring/prison/dig.py'; exec(compile(extra.read_text(), str(extra), 'exec'))
 if '--bake' in argv:
     extra = ROOT / 'Authoring/prison/bake.py'; exec(compile(extra.read_text(), str(extra), 'exec'))
 tris = sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == 'MESH' for p in o.data.polygons)

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a2bb15-a379-7bb7-8df8-60f211e6972e",
+  "assetId": "01a2bb15-c2b0-70d4-8fa3-671518d08dd4",
+  "approval": "ticket",
+  "prompt": "Six separate short dribbles of small coal crumbs falling from a wall onto stone floor, one every two seconds with full silence between: a few light dry grains and pebbles, quiet, gentle. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Six separate short dribbles of small coal crumbs falling from a wall onto stone floor, one every two seconds with full silence between: a few light dry grains and pebbles, quiet, gentle. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+    "duration": 10,
+    "output_format": "wav_mono",
+    "prompt_influence": 0.55
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2bb15-a379-7bb7-8df8-60f211e6972e",
+    "format": "wav",
+    "sha256": "c0f5045fc6e618189187595378eba92cdfea87179054eeb0599c04f3fe7e6ad7"
+  },
+  "pointsCost": 5,
+  "createdAt": "2026-12-28T05:18:17.6561700+00:00"
+}

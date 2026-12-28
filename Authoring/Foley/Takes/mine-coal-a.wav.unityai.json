@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a2bb0f-63da-75f9-9e93-4a10fc3acfd9",
+  "assetId": "01a2bb0f-80dc-73f5-9998-bfbd8107bf59",
+  "approval": "ticket",
+  "prompt": "Six separate single blows of a miner's steel pickaxe into a wall of coal, one every one and a half seconds with silence between: a satisfying deep crunchy crack, brittle coal breaking, short steel bite, little crumbs falling after each. Every blow a bit different. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Six separate single blows of a miner's steel pickaxe into a wall of coal, one every one and a half seconds with silence between: a satisfying deep crunchy crack, brittle coal breaking, short steel bite, little crumbs falling after each. Every blow a bit different. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+    "duration": 10,
+    "output_format": "wav_mono",
+    "prompt_influence": 0.55
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2bb0f-63da-75f9-9e93-4a10fc3acfd9",
+    "format": "wav",
+    "sha256": "bbb3c66aab6f14eb69526d40abec2fb814708e5eb52990e245940413879d271f"
+  },
+  "pointsCost": 5,
+  "createdAt": "2026-12-28T05:11:28.0759430+00:00"
+}

@@ -110,9 +110,18 @@ mod prison_work_tests {
         let [x, _, z] = prison_plan().faces[face].at;
         stand(r, actor, x, z - 1.2);
     }
+    fn blow(face: usize, full: bool) -> JailWork {
+        JailWork::Strike { face: Some(face), full, clean: false, glint: false, at: [0., 0.] }
+    }
     fn strike(r: &mut Room, actor: i32, face: usize, full: bool) -> Result<()> {
         run(r, 1.);
-        work(r, actor, JailWork::Strike { face: Some(face), full })
+        work(r, actor, blow(face, full))
+    }
+    /// The mine as if nobody had touched the coal yet.
+    fn whole(r: &mut Room) {
+        r.jail.work.faces = [0; 8];
+        // The cart out of the way, at the left end.
+        r.jail.work.cart = Cart { s: 0., ..Default::default() };
     }
     fn coal(r: &Room) -> Vec<usize> {
         (0..r.snow.lumps.len()).filter(|i| r.snow.lumps[*i].state == LumpState::Coal).collect()
@@ -140,59 +149,168 @@ mod prison_work_tests {
         }
         run(&mut r, 0.5);
         r.jail.work.nut_odds = 0;
+        whole(&mut r);
         r
     }
 
     #[test]
-    fn five_points_give_one_lump_and_two_people_share_a_place() {
+    fn fourteen_points_bring_a_piece_down_and_two_people_share_a_place() {
         let mut r = two();
         digger(&mut r, 1, 3);
         digger(&mut r, 2, 3);
-        strike(&mut r, 1, 3, true).unwrap();
-        strike(&mut r, 2, 3, true).unwrap();
-        assert_eq!((r.jail.work.faces[3], coal(&r).len()), (4, 0));
+        for i in 0..6 {
+            strike(&mut r, 1 + i % 2, 3, true).unwrap();
+        }
         strike(&mut r, 1, 3, false).unwrap();
-        assert_eq!((r.jail.work.faces[3], coal(&r).len()), (0, 1));
+        assert_eq!((r.jail.work.faces[3], r.jail.work.cuts[3].len(), coal(&r).len()), (13, 7, 0));
+        strike(&mut r, 2, 3, false).unwrap();
+        assert_eq!((r.jail.work.faces[3], r.jail.work.cuts[3].len(), coal(&r).len()), (0, 0, 0), "on its way down");
+        run(&mut r, PIECE_FALLS + 0.1);
+        assert_eq!(coal(&r).len(), 1);
         run(&mut r, 2.);
         let at = lies(&r, coal(&r)[0]) - spot(&r, 0., 0., 0.);
         assert!(in_cell(at) && at.y < 0.3, "it lies before the coal: {at:?}");
     }
+    /// The glint is hit again and again: the row grows and each blow is worth more; a miss ends it and costs nothing.
+    #[test]
+    fn glints_in_a_row_are_worth_more_and_a_miss_only_ends_the_row() {
+        let mut r = two();
+        digger(&mut r, 1, 3);
+        let mut hit = |r: &mut Room, face: usize, clean: bool, glint: bool| {
+            run(r, 1.);
+            r.jail.work.faces = [0; 8];
+            work(r, 1, JailWork::Strike { face: Some(face), full: true, clean, glint, at: [0.3, -0.2] }).unwrap();
+            (r.jail.work.faces[face], r.jail.work.events.back().unwrap().5)
+        };
+        assert_eq!(hit(&mut r, 3, false, true), (2, 0), "no blow before it, so no glint");
+        assert_eq!(hit(&mut r, 3, false, true), (4, 1));
+        assert_eq!(hit(&mut r, 3, true, true), (5, 2));
+        assert_eq!(hit(&mut r, 3, false, true), (4, 3));
+        assert_eq!(hit(&mut r, 3, true, true), (6, 4));
+        assert_eq!(hit(&mut r, 3, true, false), (3, 0), "missed: a blow like any other");
+        assert_eq!(hit(&mut r, 3, false, true), (4, 1));
+        run(&mut r, GLINT_LASTS);
+        assert_eq!(hit(&mut r, 3, false, true), (2, 0), "it had gone out");
+        assert_eq!(r.jail.work.events.back().unwrap().2, "blow");
+    }
+    /// Two on one place at the same moment: worth more, and what comes down after two such blows is two lumps.
+    #[test]
+    fn two_who_strike_as_one_bring_down_a_bigger_piece() {
+        for apart in [0.1, 0.5] {
+            let mut r = two();
+            digger(&mut r, 1, 3);
+            digger(&mut r, 2, 3);
+            for _ in 0..2 {
+                run(&mut r, 1.);
+                work(&mut r, 1, blow(3, true)).unwrap();
+                run(&mut r, apart);
+                work(&mut r, 2, blow(3, true)).unwrap();
+            }
+            let joined = kinds(&r).iter().filter(|k| *k == "together").count();
+            assert_eq!((joined > 0, r.jail.work.faces[3]), (apart < 0.2, if apart < 0.2 { 12 } else { 8 }), "{apart} s apart");
+            r.jail.work.faces[3] = FACE_POINTS - 1;
+            strike(&mut r, 1, 3, false).unwrap();
+            run(&mut r, 1.);
+            assert_eq!(coal(&r).len(), if apart < 0.2 { 2 } else { 1 }, "{apart} s apart");
+        }
+    }
+    #[test]
+    fn a_blow_is_told_and_kept_where_it_went_in() {
+        let mut r = two();
+        digger(&mut r, 1, 3);
+        run(&mut r, 1.);
+        work(&mut r, 1, JailWork::Strike { face: Some(3), full: true, clean: true, glint: false, at: [0.31, -0.42] }).unwrap();
+        assert_eq!(r.snapshot()["jail"]["cuts"][3], json!([[31, -42]]));
+        let (_, _, kind, at, _, _) = *r.jail.work.events.back().unwrap();
+        assert_eq!(kind, "clean");
+        assert!((at - Vector::new(-0.95 + 0.31, 1.25 - 0.42, 6.4)).length() < 1e-4, "{at:?}");
+        run(&mut r, 1.);
+        let off = JailWork::Strike { face: Some(3), full: true, clean: false, glint: false, at: [1.4, 0.] };
+        assert_eq!(refused(work(&mut r, 1, off)), "invalid_place");
+        for _ in 0..12 {
+            strike(&mut r, 1, 3, false).unwrap();
+            assert!(r.jail.work.cuts[3].len() <= CUTS_MOST);
+        }
+    }
+    /// Quick taps are allowed and dig, but slower than a calm full swing.
+    #[test]
+    fn fast_clicking_never_beats_a_calm_swing() {
+        let dug = |gap: f64, full: bool| {
+            let mut r = two();
+            digger(&mut r, 1, 3);
+            run(&mut r, 2.);
+            let (mut points, mut from) = (0, 0);
+            for _ in 0..(12. / gap) as usize {
+                run(&mut r, gap);
+                work(&mut r, 1, blow(3, full)).unwrap();
+                let now = r.jail.work.faces[3];
+                points += if now >= from { now - from } else { FACE_POINTS - from };
+                from = now;
+            }
+            points
+        };
+        let (taps, calm, held) = (dug(0.62, false), dug(0.96, true), dug(1.2, true));
+        assert!(taps < held && held < calm, "{taps} {held} {calm}");
+    }
+    #[test]
+    fn whoever_comes_in_has_a_pick_and_the_wall_is_already_cracked() {
+        let mut r = prison_tests::evening(1);
+        prison_tests::jail(&mut r, 1, 60).unwrap();
+        run(&mut r, 0.1);
+        assert!(r.jail.work.picks.contains(&1));
+        assert!(r.jail.work.faces.iter().all(|f| *f < 6) && r.jail.work.faces.iter().any(|f| *f > 0));
+    }
     #[test]
     fn a_swing_too_soon_too_far_or_without_a_pick_counts_nothing() {
         let mut r = two();
+        work(&mut r, 2, JailWork::Pick { on: false }).unwrap();
         assert_eq!(refused(strike(&mut r, 2, 3, true)), "no_pick");
         assert_eq!(refused(work(&mut r, 2, JailWork::Pick { on: true })), "out_of_reach");
         digger(&mut r, 1, 3);
         strike(&mut r, 1, 3, true).unwrap();
         run(&mut r, 0.4);
-        assert_eq!(refused(work(&mut r, 1, JailWork::Strike { face: Some(3), full: false })), "too_soon");
+        assert_eq!(refused(work(&mut r, 1, blow(3, false))), "too_soon");
         run(&mut r, 0.2);
-        work(&mut r, 1, JailWork::Strike { face: Some(3), full: true }).unwrap();
+        work(&mut r, 1, blow(3, true)).unwrap();
         assert_eq!(r.jail.work.faces[3], 3, "no time to raise it fully: a short swing");
         assert_eq!(refused(strike(&mut r, 1, 6, true)), "out_of_reach");
         assert_eq!(refused(strike(&mut r, 1, 8, true)), "invalid_face");
         assert_eq!(r.jail.work.faces, [0, 0, 0, 3, 0, 0, 0, 0]);
         strike(&mut r, 1, 3, false).unwrap();
         run(&mut r, 1.);
-        work(&mut r, 1, JailWork::Strike { face: None, full: true }).unwrap();
+        work(&mut r, 1, JailWork::Strike { face: None, full: true, clean: false, glint: false, at: [0., 0.] }).unwrap();
         assert!(kinds(&r).contains(&"ring".to_string()));
     }
     #[test]
-    fn with_eight_lumps_out_a_place_cracks_but_holds() {
+    fn with_eight_lumps_out_the_oldest_makes_room_for_the_next() {
         let mut r = two();
         digger(&mut r, 1, 3);
-        for i in 0..8 {
-            let at = spot(&r, -6. + i as f32, 0.3, 0.);
-            r.coal_take(0.15, at, Vector::ZERO).unwrap();
+        let mut lay = |r: &mut Room, i: usize| {
+            let at = spot(r, -5. + i as f32, 0.3, 0.);
+            let lump = r.coal_take(0.15, at, Vector::ZERO).unwrap();
+            let tick = r.tick;
+            r.jail.work.of.insert(lump, (1, tick));
+            run(r, 0.1);
+            lump
+        };
+        let lumps: Vec<usize> = (0..8).map(|i| lay(&mut r, i)).collect();
+        for n in 0..8 {
+            r.jail.work.faces[3] = FACE_POINTS - 1;
+            strike(&mut r, 1, 3, false).unwrap();
+            assert_eq!(r.jail.work.faces[3], 0, "piece {n}");
+            run(&mut r, 1.);
+            assert!(coal(&r).len() <= 8);
         }
-        for _ in 0..4 {
-            strike(&mut r, 1, 3, true).unwrap();
+        // Six of the old ones lie in the cart, then it is full and the last two are dust.
+        assert_eq!(r.jail.work.cart.load, vec![1; 6]);
+        assert!(lumps.iter().filter(|l| r.jail.work.of.get(l).is_some_and(|o| o.0 == 1)).count() == 0);
+        // The nut and a find never make room.
+        let left = coal(&r);
+        r.jail.work.nut = Some(left[0]);
+        for l in &left[1..] {
+            r.jail.finds.out.insert(*l, (1, String::new(), u64::MAX / 2));
         }
-        assert_eq!((r.jail.work.faces[3], coal(&r).len()), (4, 8));
-        let one = coal(&r)[0];
-        r.snow_stock(one);
-        strike(&mut r, 1, 3, false).unwrap();
-        assert_eq!((r.jail.work.faces[3], coal(&r).len()), (0, 8));
+        assert!(!r.coal_tidied());
     }
     #[test]
     fn six_lumps_and_the_lever_empty_the_hopper_and_take_fifteen_seconds_off() {
@@ -331,22 +449,21 @@ mod prison_work_tests {
         digger(&mut r, 1, 3);
         let (mut lumps, mut nuts) = (0, 0);
         for _ in 0..600 {
-            r.jail.work.faces[3] = 4;
+            r.jail.work.faces[3] = FACE_POINTS - 1;
             r.jail.work.struck.clear();
-            work(&mut r, 1, JailWork::Strike { face: Some(3), full: false }).unwrap();
+            work(&mut r, 1, blow(3, false)).unwrap();
             lumps += 1;
-            nuts += r.jail.work.nut.is_some() as i32;
-            for l in coal(&r) { r.snow_stock(l); }
-            r.jail.work.nut = None;
+            nuts += (r.jail.work.falling.pop().unwrap().what == Dug::Nut) as i32;
         }
         assert_eq!(lumps, 600);
         assert!((36..=88).contains(&nuts), "{nuts} of 600");
         r.jail.work.nut_odds = 1;
         for _ in 0..3 {
-            r.jail.work.faces[3] = 4;
+            r.jail.work.faces[3] = FACE_POINTS - 1;
             r.jail.work.struck.clear();
-            work(&mut r, 1, JailWork::Strike { face: Some(3), full: false }).unwrap();
+            work(&mut r, 1, blow(3, false)).unwrap();
         }
+        run(&mut r, 1.);
         assert_eq!(coal(&r).len(), 3);
         assert_eq!(r.jail.work.nut, Some(coal(&r)[0]), "the first one only");
     }
@@ -432,7 +549,7 @@ mod prison_work_tests {
         r.jail.inside.get_mut(&1).unwrap().until = r.tick + 1;
         run(&mut r, 0.1);
         assert!(!r.jail.work.picks.contains(&1) && !r.players[&1].mine);
-        assert_eq!(refused(work(&mut r, 1, JailWork::Strike { face: Some(3), full: true })), "not_jailed");
+        assert_eq!(refused(work(&mut r, 1, blow(3, true))), "not_jailed");
         assert_eq!(r.jail.work.faces[3], 2, "the other one goes on where they were");
     }
     #[test]
@@ -454,7 +571,7 @@ mod prison_work_tests {
                 run(&mut r, 1.);
                 raps += (r.jail.work.guard.state == Guard::Rap && last != Guard::Rap) as i32;
                 if digging && second % 20 == 0 {
-                    work(&mut r, 1, JailWork::Strike { face: Some(3), full: false }).unwrap();
+                    work(&mut r, 1, blow(3, false)).unwrap();
                 }
             }
             raps
@@ -511,8 +628,9 @@ mod prison_work_tests {
         r.jail.work.tune.again = u64::MAX;
         run(&mut r, 6.);
         digger(&mut r, 1, 5);
-        strike(&mut r, 1, 5, true).unwrap();
-        strike(&mut r, 1, 5, true).unwrap();
+        for _ in 0..6 {
+            strike(&mut r, 1, 5, true).unwrap();
+        }
         assert_eq!((r.jail.work.mouse.state, r.jail.work.mouse.arg), (Mouse::Point, 5));
         strike(&mut r, 1, 5, true).unwrap();
         assert_eq!(r.jail.work.mouse.state, Mouse::Clap);
@@ -550,8 +668,9 @@ mod prison_work_tests {
     #[test]
     fn the_commands_read_as_the_mod_sends_them() {
         for (text, want) in [
-            (r#"{"action":"quest","command":{"do":"jail_work","k":{"op":"strike","face":3,"full":true}}}"#, JailWork::Strike { face: Some(3), full: true }),
-            (r#"{"action":"quest","command":{"do":"jail_work","k":{"op":"strike","full":false}}}"#, JailWork::Strike { face: None, full: false }),
+            (r#"{"action":"quest","command":{"do":"jail_work","k":{"op":"strike","face":3,"full":true}}}"#, JailWork::Strike { face: Some(3), full: true, clean: false, glint: false, at: [0., 0.] }),
+            (r#"{"action":"quest","command":{"do":"jail_work","k":{"op":"strike","full":false}}}"#, JailWork::Strike { face: None, full: false, clean: false, glint: false, at: [0., 0.] }),
+            (r#"{"action":"quest","command":{"do":"jail_work","k":{"op":"strike","face":2,"full":true,"clean":true,"glint":true,"at":[0.25,-0.5]}}}"#, JailWork::Strike { face: Some(2), full: true, clean: true, glint: true, at: [0.25, -0.5] }),
             (r#"{"action":"quest","command":{"do":"jail_work","k":{"op":"pick","on":true}}}"#, JailWork::Pick { on: true }),
             (r#"{"action":"quest","command":{"do":"jail_work","k":{"op":"tally","at":[0.5,0.1]}}}"#, JailWork::Tally { at: [0.5, 0.1] }),
         ] {

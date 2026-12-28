@@ -72,6 +72,9 @@ pub struct SavedLedger {
     /// Stars and the poll of the evening (evening.rs).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evening: Option<SavedTab>,
+    /// The prison mine's shelf and depth (prison_finds.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mine: Option<SavedMine>,
 }
 /// The side file: one ledger a room.
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -99,6 +102,7 @@ pub struct Ledger {
     /// Only in a checkpoint's copy.
     pub(crate) titles: Option<Vec<SavedTitle>>,
     pub(crate) evening: Option<SavedTab>,
+    pub(crate) mine: Option<SavedMine>,
 }
 impl Ledger {
     pub fn seq(&self) -> u64 {
@@ -111,14 +115,14 @@ impl Ledger {
         self.entries.iter().map(Arc::as_ref)
     }
     pub(crate) fn checkpoint(&self) -> Self {
-        Self { seq: self.seq, entries: self.entries.clone(), page: None, titles: None, evening: None }
+        Self { seq: self.seq, entries: self.entries.clone(), page: None, titles: None, evening: None, mine: None }
     }
     fn last_total(&self, name: &str) -> Option<i32> {
         // (2.34) A coin line's total is the wallet, not points (host_coins.rs).
         self.entries.iter().rev().find(|e| e.name == name && !matches!(e.kind.as_str(), "coins" | "title")).map(|e| e.total)
     }
     pub fn saved(&self) -> SavedLedger {
-        SavedLedger { seq: self.seq, entries: self.entries().cloned().collect(), titles: self.titles.clone(), evening: self.evening.clone() }
+        SavedLedger { seq: self.seq, entries: self.entries().cloned().collect(), titles: self.titles.clone(), evening: self.evening.clone(), mine: self.mine.clone() }
     }
 }
 /// RED_LEDGER_TRACE=1: every booked line in the world's log (stand checks read it).
@@ -218,9 +222,11 @@ impl Room {
     pub(crate) fn ledger_restore(&mut self, saved: Option<SavedLedger>) {
         let mut titles = None;
         let mut evening = None;
+        let mut mine = None;
         if let Some(saved) = saved {
             titles = saved.titles;
             evening = saved.evening;
+            mine = saved.mine;
             let mut entries: Vec<LedgerEntry> = saved.entries;
             entries.sort_by_key(|e| e.seq);
             entries.dedup_by_key(|e| e.seq);
@@ -230,6 +236,7 @@ impl Room {
         }
         self.titles_restore(titles);
         self.tab_restore(evening);
+        self.mine_restore(mine);
         let now = self.ledger_points_now();
         let mut names: Vec<String> = now.keys().cloned().collect();
         for e in &self.ledger.entries {

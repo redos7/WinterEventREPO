@@ -102,3 +102,64 @@
 > When you get out, tell them upstairs: my throne, my cheese, I will be back.
 = минута|минуты|минут
 > minute|minutes
+
+= звонкий уголёк
+> a ringing coal
+= янтарь с мушкой
+> amber with a fly in it
+= розовый кристалл
+> a rose crystal
+= ледяной кристалл
+> an ice crystal
+= зелёный кристалл
+> a green crystal
+= ёлочный шар
+> a Christmas bauble
+= оловянный солдатик
+> a tin soldier
+= колокольчик
+> a little bell
+= варежка
+> a mitten
+= пряничный человечек
+> a gingerbread man
+= подкова
+> a horseshoe
+= конёк
+> an ice skate
+= ложка Мышиного короля
+> the Mouse King's spoon
+= банка шпрот
+> a tin of sprats
+= ключ неизвестно от чего
+> a key to who knows what
+= звезда с ёлки
+> a star off a Christmas tree
+= корона Мышиного короля
+> a crown of the Mouse King's
+= Находка — на полку слева от угля
+> A find: the shelf left of the coal
+= найдено: {0}
+> found by {0}
+= кто-то давно
+> somebody, long ago
+= Моя! Третья слева. Она была умная, но невесёлая.
+> Mine! Third from the left. A clever head, but no fun.
+= Эту голову я потерял в карты. Корона, видишь, вернулась.
+> I lost that head at cards. The crown came back, see.
+= Осторожно! Эту я носил только по субботам.
+> Careful! That one was for Saturdays only.
+= Нашлась! А голова говорила: «Подержи, я сейчас»…
+> Found it! And that head said: “Hold this, I'll be right back”…
+= Эта жала. Зато какая походка была!
+> That one pinched. But what a walk it gave me!
+= Самая первая! Ещё с маминым кусочком сыра внутри.
+> My very first! Mum's bit of cheese is still inside.
+= Все шесть! Двести лет ждал. Деревянный, ЧЕСТЬ отдай!
+> All six! Two hundred years I waited. Woodenhead, SALUTE!
+= Этот уголёк теперь мой. Попроси вежливо.
+> This lump is mine now. Ask nicely.
+= Ладно, забирай. Я всё равно ем только сыр.
+> Fine, take it. I only eat cheese anyway.
+=    Попросить уголёк назад
+>    Ask for the lump back

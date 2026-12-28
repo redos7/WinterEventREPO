@@ -11,11 +11,14 @@ namespace StarlightCabaret
     internal sealed partial class Prison
     {
         static readonly Color CrackGlow = new Color(.34f, .42f, .54f);
-        static readonly Color Warm = new Color(1, .62f, .30f), Coal = new Color(.10f, .10f, .115f), Haze = new Color(.33f, .30f, .28f), Gold = new Color(1, .78f, .26f);
+        static readonly Color Warm = new Color(1, .62f, .30f), Coal = new Color(.10f, .10f, .115f), Haze = new Color(.33f, .30f, .28f), Powder = new Color(.56f, .50f, .44f), Gold = new Color(1, .78f, .26f);
         readonly Dictionary<string, (Material paint, Color glow)> glows = new Dictionary<string, (Material, Color)>();
         readonly List<(float due, Action what)> later = new List<(float, Action)>();
-        ParticleSystem sparks, dust, chips, snow, motes;
-        Light lantern, stove, candle, lamp, nutLight, flash;
+        ParticleSystem sparks, dust, snow, motes;
+        /// Crumbs of each wall are of what it is made of.
+        readonly ParticleSystem[] crumbs = new ParticleSystem[Depths]; int chipDepth;
+        ParticleSystem chips => crumbs[chipDepth] ? crumbs[chipDepth] : crumbs[0];
+        Light lantern, stove, candle, lamp, nutLight, flash, struck;
         Transform swinging, beam;
         Vector2 swing, swings;
         float flashed = -9;
@@ -24,12 +27,15 @@ namespace StarlightCabaret
         void Soon(float seconds, Action what) => later.Add((Time.time + seconds, what));
 
         // ---- lights
+        /// A lamp that is out is off altogether: it costs nothing then.
+        readonly List<Light> lamps = new List<Light>();
+        void Lamps() { foreach (var l in lamps) if (l) { bool on = l.intensity > .004f; if (l.enabled != on) l.enabled = on; } }
         Light Shine(string name, Transform parent, Vector3 at, Color colour, float power, float range, LightShadows shadows = LightShadows.None)
         {
             var l = new GameObject(name).AddComponent<Light>();
             l.transform.SetParent(parent, false);
             l.transform.localPosition = at;
-            l.type = LightType.Point; l.color = colour; l.intensity = power; l.range = range; l.shadows = shadows; l.shadowStrength = .75f; l.shadowBias = .04f;
+            l.type = LightType.Point; l.color = colour; l.intensity = power; l.range = range; l.shadows = shadows; l.shadowStrength = .75f; l.shadowBias = .04f; lamps.Add(l);
             return l;
         }
         void BuildLights()
@@ -41,6 +47,7 @@ namespace StarlightCabaret
             candle = Shine("Candle light", room, V(plan["mouse"]) + new Vector3(.25f, .55f, .55f), new Color(1, .66f, .34f), .75f, 3.4f);
             nutLight = Shine("Nut glow", room, Vector3.zero, Gold, 0, 2.6f);
             flash = Shine("Flash", room, Vector3.zero, Gold, 0, 9);
+            struck = Shine("Blow light", room, Vector3.zero, Gold, 0, 2.2f);
             var moon = Shine("Moonlight", room, V(plan["shaft"]) + Vector3.up * 1.5f, new Color(.56f, .72f, 1), .5f, 9);
             moon.type = LightType.Spot; moon.spotAngle = 40; moon.transform.localRotation = Quaternion.Euler(88, 0, 0);
         }
@@ -98,22 +105,26 @@ namespace StarlightCabaret
                 var fade = s.colorOverLifetime; fade.enabled = true; fade.color = Fade((0, 1), (.6f, .9f), (1, 0));
                 var hit = s.collision; hit.enabled = true; hit.type = ParticleSystemCollisionType.World; hit.bounce = .45f; hit.dampen = .35f; hit.quality = ParticleSystemCollisionQuality.Medium; hit.collidesWith = 1;
             });
-            dust = Cloud("Coal dust", 400, paint, .012f, (s, r) =>
+            dust = Cloud("Coal dust", 700, paint, .012f, (s, r) =>
             {
                 var fade = s.colorOverLifetime; fade.enabled = true; fade.color = Fade((0, 0), (.08f, 1), (.45f, .55f), (1, 0));
                 var grow = s.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.EaseInOut(0, .45f, 1, 1.9f));
                 var slow = s.limitVelocityOverLifetime; slow.enabled = true; slow.drag = 2.4f; slow.limit = 20;
                 var turn = s.rotationOverLifetime; turn.enabled = true; turn.z = new ParticleSystem.MinMaxCurve(-.4f, .4f);
             });
-            chips = Cloud("Coal chips", 260, props["Lump0"].paint, 1.3f, (s, r) =>
+            for (int d = 0; d < Depths; d++)
             {
-                r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = props["Lump0"].mesh; r.alignment = ParticleSystemRenderSpace.World; r.receiveShadows = true;
+                bool own = props.TryGetValue("Chip.d" + d, out var bit); if (!own) { if (d > 0) continue; bit = props["Lump0"]; }
+                crumbs[d] = Cloud("Chips " + d, d == 0 ? 520 : 420, own ? LumpPaint(d) : bit.paint, 1.3f, (s, r) =>
+            {
+                r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = bit.mesh; r.alignment = ParticleSystemRenderSpace.World; r.receiveShadows = true;
                 var main = s.main; main.startRotation3D = true;
                 var hit = s.collision; hit.enabled = true; hit.type = ParticleSystemCollisionType.World; hit.bounce = new ParticleSystem.MinMaxCurve(.2f, .5f); hit.dampen = .32f; hit.quality = ParticleSystemCollisionQuality.High; hit.collidesWith = 1; hit.radiusScale = .8f;
                 var turn = s.rotationBySpeed; turn.enabled = true; turn.separateAxes = true; turn.range = new Vector2(0, 5);
                 turn.x = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0, 1, 11)); turn.y = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0, 1, 6)); turn.z = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0, 1, 9));
                 var small = s.sizeOverLifetime; small.enabled = true; small.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 1), new Keyframe(.85f, 1), new Keyframe(1, 0)));
             });
+            }
             snow = Cloud("Snow down the shaft", 260, paint, 0, (s, r) =>
             {
                 s.transform.localPosition = V(plan["shaft"]) + Vector3.up * .5f;
@@ -126,7 +137,7 @@ namespace StarlightCabaret
                 var fade = s.colorOverLifetime; fade.enabled = true; fade.color = Fade((0, 0), (.1f, 1), (.86f, 1), (1, 0));
                 var hit = s.collision; hit.enabled = true; hit.type = ParticleSystemCollisionType.World; hit.bounce = 0; hit.dampen = 1; hit.lifetimeLoss = .4f; hit.quality = ParticleSystemCollisionQuality.Medium; hit.collidesWith = 1;
             });
-            motes = Cloud("Motes in the lamplight", 200, paint, 0, (s, r) =>
+            motes = Cloud("Motes in the lamplight", 520, paint, 0, (s, r) =>
             {
                 s.transform.localPosition = new Vector3(1, 2.1f, 1.2f);
                 var main = s.main; main.prewarm = true; main.startLifetime = new ParticleSystem.MinMaxCurve(7, 13); main.startSize = new ParticleSystem.MinMaxCurve(.006f, .015f); main.startColor = new Color(1, .80f, .55f, .38f);
@@ -198,6 +209,9 @@ namespace StarlightCabaret
             swings += new Vector2(off.x, off.z).normalized * strength;
         }
         void Flash(Vector3 at, Color colour, float power) { flash.transform.localPosition = at; flash.color = colour; flash.intensity = power; flashed = Time.time; }
+        /// A soft light on the coal where a good blow went in: it swells and dies, never a flash.
+        void Glow(Vector3 at, Color colour, float power) { struck.transform.localPosition = at; struck.color = colour; struckTo = Mathf.Max(struckTo * .5f, power); }
+        float struckTo;
         static void Kick(float amount, float seconds = .1f)
         {
             try { if (GameDirector.instance && GameDirector.instance.CameraImpact) GameDirector.instance.CameraImpact.Shake(amount, seconds); } catch (Exception) { }
@@ -222,9 +236,10 @@ namespace StarlightCabaret
             glass.localRotation = swinging.localRotation;
             glass.localPosition = swinging.localPosition - swinging.localRotation * swinging.localPosition;
             float gutter = .93f + .10f * Mathf.PerlinNoise(t * 5.3f, .3f), fire = .72f + .5f * Mathf.PerlinNoise(t * 6.1f, 7.7f), wick = .8f + .35f * Mathf.PerlinNoise(t * 7.7f, 3.1f);
-            lantern.intensity = 1.35f * gutter; stove.intensity = .9f * fire; candle.intensity = .75f * wick; if (lamp) lamp.intensity = 1.1f * (.94f + .1f * Mathf.PerlinNoise(t * 4.7f, 5.5f));
-            Tint("lantern", gutter); Tint("ember", fire); Tint("flame", wick);
+            lantern.intensity = 1.35f * gutter * (1 - dark) * (1 - .55f * dip); stove.intensity = .9f * fire; candle.intensity = .75f * wick; if (lamp) lamp.intensity = 1.1f * (.94f + .1f * Mathf.PerlinNoise(t * 4.7f, 5.5f));
+            Tint("lantern", gutter * (1 - .97f * dark)); Tint("ember", fire); Tint("flame", wick);
             for (int i = 0; i < Bulbs.Length; i++) Tint(Bulbs[i], .62f + .38f * Mathf.Sin(t * 1.9f + i * Mathf.PI / 2));
+            struckTo = Mathf.MoveTowards(struckTo, 0, dt * 2.6f); struck.intensity = Mathf.Lerp(struck.intensity, struckTo, 1 - Mathf.Exp(-dt * 22));
             flash.intensity = Mathf.MoveTowards(flash.intensity, 0, dt * 14 * Mathf.Max(.4f, flash.intensity));
 
             int nut = (int?)jail["nut"] ?? -1;
@@ -235,7 +250,7 @@ namespace StarlightCabaret
 
             var eye = Camera.main;
             if (eye) { var to = beam.position - eye.transform.position; to.y = 0; if (to.sqrMagnitude > .01f) beam.rotation = Quaternion.LookRotation(to); }
-            Airs();
+            Airs(); Lamps();
         }
         static readonly string[] Bulbs = { "red", "green", "gold", "blue" };
         void Tint(string name, float by) { if (glows.TryGetValue(name, out var g)) g.paint.SetColor("_EmissionColor", g.glow * by); }
@@ -243,12 +258,23 @@ namespace StarlightCabaret
         // ---- what is heard
         static readonly string[] Recorded = { "coal", "heavy", "stone", "break", "hopper", "chute", "keys", "step", "jaw", "squeak", "pipe", "mug", "drip" };
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
-        readonly AudioSource[] voices = new AudioSource[12];
+        readonly AudioSource[] voices = new AudioSource[18];
         AudioSource air, oven;
         float dripAt;
         IEnumerable LoadSounds()
         {
             foreach (string name in Recorded) { clips[name] = Recording("prison-" + name); yield return null; }
+            foreach (var (kind, file, most) in Families)
+            {
+                var of = new List<AudioClip>();
+                for (int n = 1; n <= most; n++) { string one = most == 1 ? file : file + "-" + n; if (Have(one)) { of.Add(Recording(one)); yield return null; } }
+                if (of.Count > 0) takes[kind] = of.ToArray();
+            }
+            for (int n = 1; n <= 8; n++) if (Have("prison-step-" + n)) { clips["step" + n] = Recording("prison-step-" + n); yield return null; }
+            if (Have("prison-hum")) { hum = Voice("Charged pick", place, 6, 0); hum.loop = true; hum.clip = Recording("prison-hum"); yield return null; }
+            if (Have("prison-tremble")) { tremble = Voice("The wall before the heart", place, 14, 0); tremble.loop = true; tremble.clip = Recording("prison-tremble"); tremble.transform.localPosition = new Vector3(0, 2, 6); yield return null; }
+            if (Have("prison-roll")) { rolling = Voice("Cart wheels", place, 18, 0); rolling.loop = true; rolling.clip = Recording("prison-roll"); yield return null; }
+            if (Have("prison-glint-find")) { shimmer = Voice("Something behind the coal", place, 7, 0); shimmer.loop = true; shimmer.clip = Recording("prison-glint-find"); yield return null; }
             for (int i = 0; i < voices.Length; i++) voices[i] = Voice("Mine voice", place, 22, 0);
             air = Voice("Air of the mine", place, 60, .5f); air.spatialBlend = 0; air.loop = true; air.clip = Recording("prison-air"); yield return null;
             oven = Voice("Stove", place, 9, .5f); oven.loop = true; oven.clip = FireKit.Clip("fire_stove_loop");
@@ -265,14 +291,37 @@ namespace StarlightCabaret
             s.spatialBlend = 1; s.dopplerLevel = 0; s.minDistance = 1.8f; s.maxDistance = far; s.rolloffMode = AudioRolloffMode.Linear; s.volume = loud;
             return s;
         }
-        void Play(string what, Vector3 at, float loud, float pitch = 1)
+        // Sounds with several takes, never the same one twice running; what the art has not brought yet is played by something near it.
+        readonly Dictionary<string, AudioClip[]> takes = new Dictionary<string, AudioClip[]>();
+        readonly Dictionary<string, int> took = new Dictionary<string, int>();
+        static readonly (string kind, string file, int most)[] Families = { ("heavy", "prison-blow0", 8), ("coal", "prison-tap0", 8), ("fall", "prison-fall0", 4), ("crumbs", "prison-crumbs", 4), ("clean", "prison-clean", 6), ("load", "prison-load", 6), ("tip", "prison-tip", 1), ("stop", "prison-stop", 1), ("collapse", "prison-collapse", 4), ("charged", "prison-charged", 1), ("heart", "prison-heart", 1), ("pick1", "prison-pick-1", 1), ("pick2", "prison-pick-2", 1), ("pick3", "prison-pick-3", 1) };
+        static bool Have(string name) => typeof(EventFoley).Assembly.GetManifestResourceInfo("CabaretAudio.foley-" + name + ".wav") != null;
+        AudioClip Take(string what)
         {
-            AudioClip clip = what switch
+            if (!takes.TryGetValue(what, out var of)) return null;
+            int last = took.TryGetValue(what, out int was) ? was : -1, n = UnityEngine.Random.Range(0, of.Length);
+            if (n == last) n = (n + 1) % of.Length;
+            took[what] = n; return of[n];
+        }
+        static readonly float[] Scale = { 1, 9 / 8f, 5 / 4f, 3 / 2f, 5 / 3f, 2, 9 / 4f, 5 / 2f };
+        bool Play(string what, Vector3 at, float loud, float pitch = 1, bool exact = false, float wait = 0)
+        {
+            var take = Take(what);
+            if (!take && what.StartsWith("step", StringComparison.Ordinal)) { if (!clips.TryGetValue(what, out take)) { pitch *= Scale[what[4] - '1'] * 1.0f; take = QuestReplaceKit.Ding; } }
+            if (!take) switch (what)
+            {
+                case "fall": case "collapse": case "charged": case "heart": case "pick1": case "pick2": case "pick3": return false;
+                case "crumbs": what = "coal"; pitch *= 1.7f; loud *= .5f; break;
+                case "clean": what = "stone"; pitch *= 1.55f; loud *= .6f; break;
+                case "glimmer": return Play("step6", at, loud * .5f, 2, true) && Play("step8", at, loud * .35f, 2, true);
+                case "ready": what = "stone"; pitch *= 2.4f; break;
+            }
+            AudioClip clip = take ? take : what switch
             {
                 "bars" => QuestReplaceKit.Clang, "creak" => QuestReplaceKit.Creak, "slam" => QuestReplaceKit.Slam, "bell" => QuestReplaceKit.Ding, "thud" => QuestReplaceKit.Thud,
                 "rumble" => QuestReplaceKit.Rumble, "chalk" => QuestReplaceKit.Paper, "clack" or "clap" => clips["jaw"], "stomp" => clips["step"], _ => clips.TryGetValue(what, out var own) ? own : null
             };
-            if (!clip) return;
+            if (!clip) return false;
             if (what == "clap") pitch *= 1.7f; else if (what == "clack") pitch *= 1.12f; else if (what == "stomp") pitch *= .78f;
             AudioSource free = null; float oldest = float.MinValue;
             foreach (var v in voices)
@@ -280,7 +329,8 @@ namespace StarlightCabaret
                 if (!v.isPlaying) { free = v; break; }
                 if (v.time > oldest) { oldest = v.time; free = v; }
             }
-            free.transform.localPosition = at; free.clip = clip; free.volume = Mathf.Clamp01(loud); free.pitch = pitch * UnityEngine.Random.Range(.96f, 1.04f); free.Play();
+            free.transform.localPosition = at; free.clip = clip; free.volume = Mathf.Clamp01(loud); free.pitch = exact ? pitch : pitch * UnityEngine.Random.Range(.95f, 1.05f); if (wait > 0) free.PlayDelayed(wait); else free.Play();
+            return true;
         }
         void Airs()
         {
@@ -295,7 +345,8 @@ namespace StarlightCabaret
         void Hush()
         {
             if (air && air.isPlaying) { air.Stop(); oven.Stop(); }
-            later.Clear();
+            later.Clear(); if (playing >= 0) { lively = 0; Silence(); } if (rolling) rolling.Stop(); if (shimmer) shimmer.Stop(); if (hum) hum.Stop(); if (tremble) tremble.Stop();
+            foreach (var p in loose) if (p != null) p.Coming = false;
         }
         void GuardHeard(string what, Vector3 at, float loud)
         {

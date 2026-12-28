@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using StarlightCabaret;
 
 int failed = 0;
@@ -49,6 +50,54 @@ Same("a longer time is no reward", 0, PrisonRules.Cut(9000, 12000, 4, 4, hz));
     Same("a full swing", PrisonRules.Blow.Full, swing.Step(false, 1.82));
     Near("down again", 0, swing.Raised);
 }
+// Let go right at the top: a clean blow. A little early still is, too late is a full one, too early a short one.
+foreach (var (at, want) in new[] { (1.55, PrisonRules.Blow.Short), (1.60, PrisonRules.Blow.Clean), (1.64, PrisonRules.Blow.Clean), (1.80, PrisonRules.Blow.Clean), (1.83, PrisonRules.Blow.Full) })
+{
+    var swing = new PrisonRules.Swing();
+    for (double t = 1; t < at - .005; t += .01) Same("held", PrisonRules.Blow.None, swing.Step(true, t));
+    Same("let go at " + at, want, swing.Step(false, at));
+}
+// The key held on: it falls by itself every 1.2 s, never clean, and letting go in between is one more short blow at most.
+{
+    var swing = new PrisonRules.Swing();
+    var at = new List<double>();
+    for (double t = 1; t < 13; t += 1 / 100.0) { var blow = swing.Step(true, t); if (blow != PrisonRules.Blow.None) { at.Add(t); Same("by itself", PrisonRules.Blow.Full, blow); } }
+    Same("a blow every two beats", 10, at.Count);
+    for (int i = 1; i < at.Count; i++) Near("steady", 1.2, at[i] - at[i - 1], .011);
+}
+// The cart's line and its going: the same numbers as in Server/src/prison_cart_tests.rs.
+{
+    var rail = new PrisonRules.Rail();
+    rail.Line(-6.85f, 5.3f, 3.45f, 5.3f); rail.Arc(3.45f, 4.15f, 1.15f, 90, 0); rail.Line(4.6f, 4.15f, 4.6f, 3.6f);
+    rail.Arc(2.225f, 3.6f, 2.375f, 0, -53.130102f); rail.Arc(5.075f, -.2f, 2.375f, 126.869898f, 180); rail.Line(2.7f, -.2f, 2.7f, -1.9f);
+    foreach (var (s, x, z, tx, tz) in new[] { (0f, -6.85, 5.3, 1.0, 0.0), (11f, 4.1077, 5.0934, .8203, -.5719), (13.5f, 4.4517, 2.774, -.3478, -.9376), (16f, 2.9331, .8261, -.4321, -.9018), (99f, 2.7, -1.9, 0.0, -1.0) })
+    {
+        rail.At(s, out var at, out var way);
+        Near("the rail, x at " + s, x, at.x, .002); Near("the rail, z at " + s, z, at.z, .002); Near("its way, x at " + s, tx, way.x, .002); Near("its way, z at " + s, tz, way.z, .002);
+    }
+    PrisonRules.Ride Roll(float v, float to) => new PrisonRules.Ride { From = 1000, S = 2, V = v, To = to };
+    foreach (var (ride, tick, s, v) in new[] { (Roll(0, 2), 1025, 2.325, 1.3), (Roll(0, 2), 1100, 5.231, 2.0), (Roll(2, 0), 1050, 3.6, 1.2), (Roll(2, 0), 1500, 4.5, 0.0),
+        (Roll(-2, 2), 1050, 1.3, .6), (new PrisonRules.Ride { Kind = 1, From = 1000, S = 18, To = 6, Until = 1300 }, 1075, 16.125, -2.25) })
+    {
+        var (a, b) = ride.At(tick, hz);
+        Near("the cart at " + tick, s, a, .002); Near("its pace at " + tick, v, b, .002);
+    }
+}
+// Glints: on the coal in reach of a small turn of the head, never where the last one was.
+{
+    var dice = new Random(11);
+    float x = 0, y = 0;
+    for (int i = 0; i < 5000; i++)
+    {
+        var (a, b) = PrisonRules.Glint(x, y, dice.NextDouble);
+        double far = Math.Sqrt((a - x) * (a - x) + (b - y) * (b - y));
+        if (far < .19 || far > 1.25 || Math.Abs(a) > .61 || Math.Abs(b) > .55) Same("a glint", "in its place", $"{x:F2},{y:F2} -> {a:F2},{b:F2}");
+        (x, y) = i % 50 == 0 ? ((float)dice.NextDouble() * 1.6f - .8f, (float)dice.NextDouble() * 1.8f - .9f) : (a, b);
+    }
+}
+Same("the scale", "0,1,2,3,4,5,6,7", string.Join(",", System.Linq.Enumerable.Range(1, 8).Select(PrisonRules.Step)));
+for (int row = 9; row < 60; row++) if (PrisonRules.Step(row) is < 4 or > 7) Same("the top of the scale", "4..7", row + ": " + PrisonRules.Step(row));
+
 // However the key is worked, the server's two rules hold: .55 s between blows, .9 s before a full one.
 {
     var dice = new Random(5);
@@ -62,10 +111,11 @@ Same("a longer time is no reward", 0, PrisonRules.Cut(9000, 12000, 4, 4, hz));
         if (blow == PrisonRules.Blow.None) continue;
         double since = t - last; last = t; blows++;
         if (since < .58) Same("too soon", ">= .58", since.ToString("F3"));
+        if (blow == PrisonRules.Blow.Clean) { full++; if (since < .905) Same("clean too soon", ">= .905", since.ToString("F3")); }
         if (blow == PrisonRules.Blow.Full) { full++; if (since < .93) Same("full too soon", ">= .93", since.ToString("F3")); }
     }
     Same("many blows", true, blows > 300);
-    Same("some of them full", true, full > 5);
+    Same("some of them full or clean", true, full > 5);
 }
 // Taps faster than the pick can follow are not lost: one is kept.
 {

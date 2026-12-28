@@ -5258,7 +5258,7 @@
   },
   "karaoke.bbe42739": {
    "ru": "Ещё раз",
-   "en": "Once more"
+   "en": "Try again"
   },
   "karaoke.bbe5e9b8": {
    "ru": "Этот сервер ещё не умеет караоке",
@@ -6680,9 +6680,21 @@
    "ru": "Тише! Он сейчас уснёт у печки, и я покажу ему язык.",
    "en": "Hush! He is about to doze off by the stove, and I will stick out my tongue at him."
   },
+  "prison.0335bebf": {
+   "ru": "подкова",
+   "en": "a horseshoe"
+  },
+  "prison.0ffcce21": {
+   "ru": "пряничный человечек",
+   "en": "a gingerbread man"
+  },
   "prison.152fd0d3": {
    "ru": "В бункере угля: ",
    "en": "Coal in the hopper: "
+  },
+  "prison.1779bc05": {
+   "ru": "Ладно, забирай. Я всё равно ем только сыр.",
+   "en": "Fine, take it. I only eat cheese anyway."
   },
   "prison.17b00ff8": {
    "ru": "выпустили раньше срока",
@@ -6704,6 +6716,10 @@
    "ru": "минута|минуты|минут",
    "en": "minute|minutes"
   },
+  "prison.2ed025ec": {
+   "ru": "Находка — на полку слева от угля",
+   "en": "A find: the shelf left of the coal"
+  },
   "prison.32404d5b": {
    "ru": "Свобода!",
    "en": "Freedom!"
@@ -6712,9 +6728,21 @@
    "ru": "   Стукнуть по трубе",
    "en": "   Knock on the pipe"
   },
+  "prison.3fc4eb8d": {
+   "ru": "варежка",
+   "en": "a mitten"
+  },
+  "prison.426b3ecd": {
+   "ru": "Этот уголёк теперь мой. Попроси вежливо.",
+   "en": "This lump is mine now. Ask nicely."
+  },
   "prison.429a6346": {
    "ru": "   Держать — замах, отпустить — удар",
    "en": "   Hold to raise, let go to strike"
+  },
+  "prison.444e4601": {
+   "ru": "   Попросить уголёк назад",
+   "en": "   Ask for the lump back"
   },
   "prison.49613048": {
    "ru": "   Повесить кирку",
@@ -6724,9 +6752,21 @@
    "ru": "   Дёрнуть рычаг",
    "en": "   Pull the lever"
   },
+  "prison.4a63eda0": {
+   "ru": "Осторожно! Эту я носил только по субботам.",
+   "en": "Careful! That one was for Saturdays only."
+  },
+  "prison.4ef91122": {
+   "ru": "звонкий уголёк",
+   "en": "a ringing coal"
+  },
   "prison.500d32fa": {
    "ru": "в тюрьме",
    "en": "in prison"
+  },
+  "prison.5574ca7d": {
+   "ru": "янтарь с мушкой",
+   "en": "amber with a fly in it"
   },
   "prison.5d32f745": {
    "ru": "Этот игрок уже не в тюрьме",
@@ -6740,9 +6780,25 @@
    "ru": "Игрок сейчас в тюрьме",
    "en": "The player is in prison now"
   },
+  "prison.613f3a48": {
+   "ru": "Эта жала. Зато какая походка была!",
+   "en": "That one pinched. But what a walk it gave me!"
+  },
+  "prison.63ae6ca9": {
+   "ru": "банка шпрот",
+   "en": "a tin of sprats"
+  },
+  "prison.66713c25": {
+   "ru": "розовый кристалл",
+   "en": "a rose crystal"
+  },
   "prison.6b6a41a5": {
    "ru": "Вас выпустили!",
    "en": "You have been let out!"
+  },
+  "prison.6d6da3b9": {
+   "ru": "найдено: {0}",
+   "en": "found by {0}"
   },
   "prison.75c53a47": {
    "ru": "Нужна кирка: они висят слева от угля",
@@ -6760,6 +6816,10 @@
    "ru": "Тюрьма",
    "en": "Prison"
   },
+  "prison.8566cf72": {
+   "ru": "зелёный кристалл",
+   "en": "a green crystal"
+  },
   "prison.8a0ff1c6": {
    "ru": "Выпустить",
    "en": "Let out"
@@ -6771,6 +6831,10 @@
   "prison.96238e34": {
    "ru": "Я тут не сижу. Я тут царствую.",
    "en": "I am not locked up here. I reign here."
+  },
+  "prison.9745c7a0": {
+   "ru": "кто-то давно",
+   "en": "somebody, long ago"
   },
   "prison.978bc157": {
    "ru": "Копай, копай. Я двести лет копаю. Ложкой.",
@@ -6788,6 +6852,14 @@
    "ru": "песенка на трубах",
    "en": "the tune on the pipes"
   },
+  "prison.a25cee31": {
+   "ru": "оловянный солдатик",
+   "en": "a tin soldier"
+  },
+  "prison.a40db37e": {
+   "ru": "ёлочный шар",
+   "en": "a Christmas bauble"
+  },
   "prison.ac91c769": {
    "ru": "Бункер ещё не полон",
    "en": "The hopper is not full yet"
@@ -6799,6 +6871,10 @@
   "prison.b8111463": {
    "ru": "Уголь на Рождество? Поздравляю, ты в списке плохих.",
    "en": "Coal for Christmas? Congratulations, you are on the naughty list."
+  },
+  "prison.ba02784f": {
+   "ru": "Моя! Третья слева. Она была умная, но невесёлая.",
+   "en": "Mine! Third from the left. A clever head, but no fun."
   },
   "prison.bcf331aa": {
    "ru": "на сколько?",
@@ -6832,6 +6908,22 @@
    "ru": "{0} — на свободе",
    "en": "{0} is free"
   },
+  "prison.c80bff71": {
+   "ru": "звезда с ёлки",
+   "en": "a star off a Christmas tree"
+  },
+  "prison.c8964cea": {
+   "ru": "Нашлась! А голова говорила: «Подержи, я сейчас»…",
+   "en": "Found it! And that head said: “Hold this, I'll be right back”…"
+  },
+  "prison.c9966ce5": {
+   "ru": "Самая первая! Ещё с маминым кусочком сыра внутри.",
+   "en": "My very first! Mum's bit of cheese is still inside."
+  },
+  "prison.ca4d2e59": {
+   "ru": "ледяной кристалл",
+   "en": "an ice crystal"
+  },
   "prison.cbfad825": {
    "ru": "Семь голов у меня было. Осталась самая умная.",
    "en": "I had seven heads once. The cleverest one stayed."
@@ -6840,25 +6932,53 @@
    "ru": "За что я здесь? За сыр. За ОЧЕНЬ большой сыр.",
    "en": "What am I in for? Cheese. A VERY big cheese."
   },
+  "prison.d6dde727": {
+   "ru": "Все шесть! Двести лет ждал. Деревянный, ЧЕСТЬ отдай!",
+   "en": "All six! Two hundred years I waited. Woodenhead, SALUTE!"
+  },
   "prison.d7d0bcc3": {
    "ru": "золотой орех",
    "en": "the golden nut"
+  },
+  "prison.d7eed7d8": {
+   "ru": "колокольчик",
+   "en": "a little bell"
   },
   "prison.db8ee130": {
    "ru": "Такого срока нет",
    "en": "There is no such sentence"
   },
+  "prison.e1e07060": {
+   "ru": "корона Мышиного короля",
+   "en": "a crown of the Mouse King's"
+  },
   "prison.e309948e": {
    "ru": "   Взять кирку",
    "en": "   Take a pickaxe"
+  },
+  "prison.e30b4e4d": {
+   "ru": "конёк",
+   "en": "an ice skate"
   },
   "prison.e8b776a9": {
    "ru": "Корона настоящая. Из-под шпрот.",
    "en": "The crown is real. It came off a tin of sprats."
   },
+  "prison.e8e34ca6": {
+   "ru": "ложка Мышиного короля",
+   "en": "the Mouse King's spoon"
+  },
   "prison.eeb0a97f": {
    "ru": "Выйдешь — передай наверху: трон мой, сыр мой, я вернусь.",
    "en": "When you get out, tell them upstairs: my throne, my cheese, I will be back."
+  },
+  "prison.f1a53e42": {
+   "ru": "ключ неизвестно от чего",
+   "en": "a key to who knows what"
+  },
+  "prison.f2f5008d": {
+   "ru": "Эту голову я потерял в карты. Корона, видишь, вернулась.",
+   "en": "I lost that head at cards. The crown came back, see."
   },
   "prison.f3d11e1b": {
    "ru": "{0} — в тюрьме",

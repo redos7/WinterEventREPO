@@ -979,6 +979,7 @@ pub struct Room {
     evening: Evening,
     /// Who is in the prison mine and for how long (prison.rs); not checkpointed.
     jail: Jail,
+    cart_body: Option<CartBodies>,
     dj_track: Option<DjTrack>,
     /// The tick of the last title or crossfader the hall was shown (the rate limit outlives a stop).
     dj_track_at: Option<u64>,
@@ -1142,6 +1143,7 @@ impl Room {
         let fires = Self::fires_new(&map);
         let seats = vec![0; map.seats.len()];
         install_prison(&mut physics, &map);
+        let cart_body = install_cart(&mut physics, &map);
         let mut made = Self {
             room,
             open: false,
@@ -1186,6 +1188,7 @@ impl Room {
             titles: Titles::default(),
             evening: Evening::default(),
             jail: Jail::default(),
+            cart_body,
             dj_track: None,
             dj_track_at: None,
             hall: HallLightState::default(),
@@ -4037,6 +4040,16 @@ include!("snow.rs");
 include!("prison.rs");
 include!("prison_tests.rs");
 include!("prison_work.rs");
+include!("prison_cart.rs");
+include!("prison_finds.rs");
+include!("prison_finds_tests.rs");
+include!("prison_events.rs");
+include!("prison_events_tests.rs");
+include!("prison_collapse.rs");
+include!("prison_collapse_tests.rs");
+include!("prison_heart.rs");
+include!("prison_heart_tests.rs");
+include!("prison_cart_tests.rs");
 include!("prison_work_tests.rs");
 include!("snow_dive_tests.rs");
 include!("route_tests.rs");

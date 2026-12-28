@@ -1,0 +1,173 @@
+{
+ "Soldier": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb11-1aea-71eb-8c6a-a39c16225195",
+  "refine_task": "01a2bb11-a8c3-758d-a7a8-8c600b318857",
+  "polycount": 1200,
+  "prompt": "Small old tin toy soldier standing at attention on a small round tin base, tall black shako hat, red coat with cream crossed belts, blue trousers, short thick legs, musket at his shoulder close to the body, big head. Hand-made antique toy look, chunky simple readable shapes, worn paint, warm colours, single object, no base plate text, game prop.",
+  "texture_prompt": "Old hand painted tin toy: worn red coat, navy trousers, cream belts, black shako with brass badge, rosy cheeks, paint chipped to grey tin at the edges, matte, no text"
+ },
+ "CrownForks": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb11-2665-77e9-9528-08fc5c126451",
+  "refine_task": "01a2bb11-b3c2-774d-a238-f8beb129d090",
+  "polycount": 1200,
+  "prompt": "A funny small crown made by a mouse from old silver dessert forks bent into a ring, tines up as the points of the crown, tied round with thick brass wire and a red ribbon, one red glass button in front. Empty inside, open ring. Hand-made antique toy look, chunky simple readable shapes, worn paint, warm colours, single object, no base plate text, game prop.",
+  "texture_prompt": "Old tarnished silver forks, brass wire, faded red ribbon, red glass button, warm, worn, matte, no text"
+ },
+ "Mitten": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb14-c867-718b-a67f-458b61ca0f46",
+  "refine_task": "01a2bb16-0379-700d-af20-78cd23b798af",
+  "polycount": 800,
+  "prompt": "One old knitted red woollen mitten with a white snowflake pattern and a thick cream ribbed cuff, lying slightly puffed up as if a hand were in it. Hand-made antique Christmas toy look, chunky simple readable shape, thick parts, worn, warm colours, single object, no base, no text, game prop.",
+  "texture_prompt": "Thick red wool knit, cream snowflake, cream ribbed cuff, one brown patch darned on the thumb, matte, soft worn hand painted look"
+ },
+ "Gingerbread": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb14-d2d8-707f-b7af-7f4ae7270e42",
+  "refine_task": "01a2bb16-0e28-7665-a052-99c14e7d8195",
+  "polycount": 700,
+  "prompt": "One thick gingerbread man cookie, standing, rounded edges, white icing outline, icing smile, three candy buttons, one small bite missing from his foot. Hand-made antique Christmas toy look, chunky simple readable shape, thick parts, worn, warm colours, single object, no base, no text, game prop.",
+  "texture_prompt": "Warm brown baked gingerbread, white sugar icing lines, red and green candy buttons, matte, soft worn hand painted look"
+ },
+ "Bell": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb14-e070-7512-b132-f5bcafd6f213",
+  "refine_task": "01a2bb16-214f-72b3-83b4-7a28195699ff",
+  "polycount": 800,
+  "prompt": "One old brass hand bell with a turned dark wooden handle and a small red ribbon bow tied at the neck, thick rim. Hand-made antique Christmas toy look, chunky simple readable shape, thick parts, worn, warm colours, single object, no base, no text, game prop.",
+  "texture_prompt": "Old polished brass with dark patina in the grooves, dark wood handle, faded red ribbon, matte, soft worn hand painted look"
+ },
+ "Bauble": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb14-ec52-716a-99cd-8c7848faeda4",
+  "refine_task": "01a2bb16-2b65-74b2-be7d-492f4bbef21b",
+  "polycount": 700,
+  "prompt": "One big round old glass Christmas bauble with a brass cap and thick ring on top, a wide band of painted stars around its middle. Hand-made antique Christmas toy look, chunky simple readable shape, thick parts, worn, warm colours, single object, no base, no text, game prop.",
+  "texture_prompt": "Deep red mercury glass with golden star band, small worn silvery spots, brass cap, matte, soft worn hand painted look"
+ },
+ "Horseshoe": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb14-f931-7515-9236-9638c84da025",
+  "refine_task": "01a2bb16-395c-734a-b785-5826ccd79a73",
+  "polycount": 600,
+  "prompt": "One big thick old iron horseshoe with square nail holes, standing upright with open ends up, a sprig of holly with red berries tied to it with red ribbon. Hand-made antique Christmas toy look, chunky simple readable shape, thick parts, worn, warm colours, single object, no base, no text, game prop.",
+  "texture_prompt": "Rusty dark iron with bright worn edges, green holly leaves, red berries, red ribbon, matte, soft worn hand painted look"
+ },
+ "Skate": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb15-031d-76fd-946b-2bda36f25bbe",
+  "refine_task": "01a2bb16-4480-7371-a46e-9a670451fb80",
+  "polycount": 1000,
+  "prompt": "One old brown leather lace-up ice skate boot with a curled steel blade, thick cream laces, chunky toy proportions. Hand-made antique Christmas toy look, chunky simple readable shape, thick parts, worn, warm colours, single object, no base, no text, game prop.",
+  "texture_prompt": "Worn brown leather, cream laces, bright steel blade with a little rust, matte, soft worn hand painted look"
+ },
+ "Spoon": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb15-134f-7473-a447-78f86db3066a",
+  "refine_task": "01a2bb16-4fdf-7619-83d0-45a61904dcaf",
+  "polycount": 600,
+  "prompt": "One big old silver soup spoon with a thick handle, bowl worn down and bent at the tip from digging, a rag wrapped around the handle as a grip, standing upright. Hand-made antique Christmas toy look, chunky simple readable shape, thick parts, worn, warm colours, single object, no base, no text, game prop.",
+  "texture_prompt": "Tarnished silver, scratched dented bowl with coal dust, dirty red rag wrapped round the handle, matte, soft worn hand painted look"
+ },
+ "Sprats": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb15-1d52-76d7-96c1-039544eaa95e",
+  "refine_task": "01a2bb16-8bbb-7633-9def-80ecf6c4bf04",
+  "polycount": 800,
+  "prompt": "One old oval tin can of sprats, lid half rolled back with a key, three little smoked fish looking out, thick simple shapes. Hand-made antique Christmas toy look, chunky simple readable shape, thick parts, worn, warm colours, single object, no base, no text, game prop.",
+  "texture_prompt": "Old golden tin with a painted blue fish label, brown golden smoked fish, no letters, matte, soft worn hand painted look"
+ },
+ "Key": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb15-2f15-7450-84c2-d4e26a4e5838",
+  "refine_task": "01a2bb16-9a4c-768d-b6fd-1daf3dc391ff",
+  "polycount": 600,
+  "prompt": "One big ornate old brass key with a heart shaped handle and two simple thick teeth, chunky. Hand-made antique Christmas toy look, chunky simple readable shape, thick parts, worn, warm colours, single object, no base, no text, game prop.",
+  "texture_prompt": "Old brass with dark patina in the grooves and bright worn edges, matte, soft worn hand painted look"
+ },
+ "Star": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb15-3ff3-7229-92c8-da8167957760",
+  "refine_task": "01a2bb16-a58c-7499-bf6f-2df1b2facf24",
+  "polycount": 700,
+  "prompt": "One big five pointed Christmas tree topper star, thick faceted points, small round mirror in the middle, short brass tube at the bottom. Hand-made antique Christmas toy look, chunky simple readable shape, thick parts, worn, warm colours, single object, no base, no text, game prop.",
+  "texture_prompt": "Old gold leaf over wood, warm, worn at the edges, small round mirror, matte, soft worn hand painted look"
+ },
+ "Amber": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb15-4a1a-7148-926c-334fad934702",
+  "refine_task": "01a2bb16-b644-75ef-9687-2e3f8fd2f815",
+  "polycount": 700,
+  "prompt": "One big polished smooth piece of golden amber, egg shaped with a flat bottom, with a small dark fly clearly visible inside in the middle. Hand-made antique Christmas toy look, chunky simple readable shape, thick parts, worn, warm colours, single object, no base, no text, game prop.",
+  "texture_prompt": "Glowing translucent honey amber, lighter at the edges, one small dark fly with two wings in the middle, tiny bubbles, matte, soft worn hand painted look"
+ },
+ "Crown1": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb15-539c-757b-ab37-d918db751dd2",
+  "refine_task": "01a2bb16-c0a1-7469-b326-1f670c854d26",
+  "polycount": 900,
+  "prompt": "Crown cut out of an old sardine tin, wide shiny tin band with seven jagged triangular points curling outwards, a small embossed fish in front. Small comic crown made by a mouse king out of junk, thick closed ring, open and empty inside, big readable points, slightly crooked, single object, no head, no base, no text, game prop.",
+  "texture_prompt": "Old golden and silver tin plate, faded blue print, a little rust, no letters, matte, soft worn hand painted look"
+ },
+ "Crown2": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb15-621b-7635-8633-abaeb67dac44",
+  "refine_task": "01a2bb16-cc02-7366-9d81-8b476e6991d1",
+  "polycount": 1000,
+  "prompt": "Crown of thick twisted brass wire with seven round bottle caps standing on it as points. Small comic crown made by a mouse king out of junk, thick closed ring, open and empty inside, big readable points, slightly crooked, single object, no head, no base, no text, game prop.",
+  "texture_prompt": "Old brass wire, painted bottle caps in red, green, cream and blue with crimped edges, no letters, matte, soft worn hand painted look"
+ },
+ "Crown3": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb15-6c26-7447-a847-cc96edd18e5d",
+  "refine_task": "01a2bb16-da80-73a1-a9dd-68c6dd9ea8d6",
+  "polycount": 1000,
+  "prompt": "Crown of brass clockwork gears: a wide brass ring with six big toothed gear wheels standing on it as points, a small round clock face in front. Small comic crown made by a mouse king out of junk, thick closed ring, open and empty inside, big readable points, slightly crooked, single object, no head, no base, no text, game prop.",
+  "texture_prompt": "Old brass and copper gears, dark patina, white enamel clock face, matte, soft worn hand painted look"
+ },
+ "Crown4": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb15-7ba4-778e-a88c-72fa5d70af90",
+  "refine_task": "01a2bb16-e56e-74b3-bff1-cc5e1e893245",
+  "polycount": 900,
+  "prompt": "Crown of Christmas candy: a wide gingerbread ring with six thick red and white striped candy canes standing on it as points, white icing dripping. Small comic crown made by a mouse king out of junk, thick closed ring, open and empty inside, big readable points, slightly crooked, single object, no head, no base, no text, game prop.",
+  "texture_prompt": "Brown gingerbread, red and white striped candy, white sugar icing, matte, soft worn hand painted look"
+ },
+ "Crown5": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb15-b663-720d-9980-628b2ba02ac3",
+  "refine_task": "01a2bb16-ef70-74dd-aa23-4e3ddeaf511a",
+  "polycount": 1000,
+  "prompt": "Crown of the forest: a thick ring of twisted brown twigs with six half walnut shells and big green holly leaves standing on it as points, red berries between them. Small comic crown made by a mouse king out of junk, thick closed ring, open and empty inside, big readable points, slightly crooked, single object, no head, no base, no text, game prop.",
+  "texture_prompt": "Brown twigs, walnut shells, green holly, red berries, a little snow, matte, soft worn hand painted look"
+ },
+ "Crown6": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "preview_task": "01a2bb15-bc65-7727-82cd-f7369e890c78",
+  "refine_task": "01a2bb17-02d5-725a-b827-07c4b3bbda91",
+  "polycount": 1000,
+  "prompt": "Grand old royal gold crown, bent on one side, five wide points with balls, red velvet cap inside, and a wedge of yellow cheese with holes on the very top instead of the cross. Small comic crown made by a mouse king out of junk, thick closed ring, open and empty inside, big readable points, slightly crooked, single object, no head, no base, no text, game prop.",
+  "texture_prompt": "Old gold with dark patina, red velvet, coloured glass stones, yellow cheese, matte, soft worn hand painted look"
+ }
+}

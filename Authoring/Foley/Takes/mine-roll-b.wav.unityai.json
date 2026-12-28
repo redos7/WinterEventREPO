@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a2bb16-cde4-7b2f-b0ec-63324c42bc5a",
+  "assetId": "01a2bb16-ecbc-7e10-8650-8ca9d356a5bb",
+  "approval": "ticket",
+  "prompt": "Small loaded mine cart pushed by hand along iron rails, steady warm low rumble of iron wheels, soft clicking, even speed, seamless loop, comfortable to listen to for long. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Small loaded mine cart pushed by hand along iron rails, steady warm low rumble of iron wheels, soft clicking, even speed, seamless loop, comfortable to listen to for long. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+    "duration": 6,
+    "output_format": "wav_mono",
+    "prompt_influence": 0.6,
+    "loop": true
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2bb16-cde4-7b2f-b0ec-63324c42bc5a",
+    "format": "wav",
+    "sha256": "31aa4a215772e3eebfa9031d3cbcd043d001f5e0c35fb97b7ea0d7d06a475dde"
+  },
+  "pointsCost": 4,
+  "createdAt": "2026-12-28T05:19:33.9007350+00:00"
+}

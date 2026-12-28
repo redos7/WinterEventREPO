@@ -2,6 +2,27 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.93
+
+- The prison's coal mine is new. Cracks run from where your pick strikes, blocks break out whole, and whoever digs with care is answered in kind.
+- A mine cart runs on rails along the coal. What you dig falls into it; push it to the hoist, which lifts it and pours it out.
+- With every few carts the wall goes deeper: coal, crystals, blue ice with lights in it, gold. Something large glows far behind.
+- Old things are hidden in the coal, and six lost crowns. Finds stand on a shelf with the finder's name and stay there from one evening to the next.
+- Your pick grows with the blocks you bring down, until the host resets the evening. Two or more on the same spot get more out of it.
+- A quiet work tune grows for as long as somebody digs, and now and then something happens down there.
+- As before, at most half of a sentence can be worked off, and nothing from the mine is worth coins.
+- Looking around in the mine no longer slows the game down.
+- Everybody needs this version, and so does the Event Server: on an older server the mine stays as it was.
+- Угольная шахта тюрьмы теперь другая. Трещины бегут оттуда, куда ударила кирка, глыбы выламываются целиком, а кто копает с толком, тому шахта отвечает.
+- Вдоль угля по рельсам ходит вагонетка. Добытое падает в неё; толкайте её к подъёмнику, он поднимет её и высыплет уголь.
+- С каждыми несколькими вагонетками стена уходит глубже: уголь, кристаллы, голубой лёд с огоньками внутри, золото. А далеко за ней светится что-то большое.
+- В угле спрятаны старые вещи и шесть потерянных корон. Находки стоят на полке с именем того, кто нашёл, и остаются там от вечера к вечеру.
+- Кирка растёт вместе с выбитыми глыбами, пока ведущий не сбросит вечер. Вдвоём и втроём на одном месте добывается больше.
+- Пока кто-то копает, понемногу складывается тихая рабочая мелодия, а иногда внизу что-нибудь случается.
+- Как и раньше, отработать можно не больше половины срока, и монет за шахту не дают.
+- В шахте игра больше не замедляется, когда вы осматриваетесь.
+- Обновиться нужно всем, и серверу тоже: на старом сервере шахта остаётся прежней.
+
 ## 2.34.92
 
 - Snow from a mouth hit stays on the lower jaw as the player talks, even with headphones or other headwear.

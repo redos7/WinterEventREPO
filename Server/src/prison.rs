@@ -23,11 +23,16 @@ struct PrisonPlan {
     pipes: Vec<[f32; 3]>,
     hopper: PrisonHopper,
     lever: [f32; 3],
+    /// The cart's line, one leg after the other.
+    rail: Vec<RailLeg>,
+    /// The foot of the shelf for what is found.
+    shelf: [f32; 3],
     hatch: [f32; 3],
     tally: [f32; 3],
     door: [f32; 3],
     guard: PrisonPost,
     mouse: [f32; 3],
+    lantern: [f32; 3],
 }
 #[derive(Deserialize)]
 struct PrisonFace {
@@ -75,6 +80,7 @@ pub(crate) struct Jail {
     serial: u32,
     news: std::collections::VecDeque<(u32, &'static str, String, u32, i32)>,
     work: Work,
+    finds: Finds,
 }
 
 fn install_prison(physics: &mut PhysicsWorld, map: &Map) {
@@ -169,6 +175,11 @@ impl Room {
     fn jail_release_all(&mut self) {
         self.jail.away.clear();
         self.jail.work.tally.clear();
+        // A new evening begins at the coal again; what is on the shelf stays.
+        let f = &mut self.jail.finds;
+        (f.steps, f.loads, f.walls, f.rounds, f.opened) = (0, 0, [0; 8], 0, None);
+        f.blocks.clear();
+        f.edits += 1;
         for who in self.jail.inside.keys().copied().collect::<Vec<_>>() {
             self.jail_release(who, "freed");
         }
@@ -322,10 +333,17 @@ impl Room {
         if self.map.quest.is_none() {
             return;
         }
-        state["implemented"].as_array_mut().unwrap().push(json!("jail"));
+        let known = state["implemented"].as_array_mut().unwrap();
+        known.push(json!("jail"));
+        // The mine of 2.34.92: glints, clean blows, cracks where one struck.
+        known.push(json!("mine2"));
         let inside: serde_json::Map<String, Value> = self.jail.inside.iter().map(|(a, s)| (a.to_string(), json!([s.until, s.total]))).collect();
         let mut block = json!({"inside": inside, "news": self.jail.news});
         self.work_put(&mut block);
+        self.finds_put(&mut block);
+        self.event_put(&mut block);
+        self.slides_put(&mut block);
+        self.heart_put(&mut block);
         state["jail"] = block;
     }
 }

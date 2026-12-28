@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a2bb14-0251-74e3-9b2a-bd12434abd07",
+  "assetId": "01a2bb14-20bc-79f7-938a-f9f0cc599b50",
+  "approval": "ticket",
+  "prompt": "Three separate events, three seconds apart with silence between: a big heavy slab of coal breaks loose from the wall, drops and lands on the ground with a deep satisfying thud, breaks up, lumps roll out and settle. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Three separate events, three seconds apart with silence between: a big heavy slab of coal breaks loose from the wall, drops and lands on the ground with a deep satisfying thud, breaks up, lumps roll out and settle. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+    "duration": 10,
+    "output_format": "wav_mono",
+    "prompt_influence": 0.55
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2bb14-0251-74e3-9b2a-bd12434abd07",
+    "format": "wav",
+    "sha256": "02e43baf0189ba2ceec89f1356ddbf65964dc164794a0c98c3032caf80b5e23e"
+  },
+  "pointsCost": 5,
+  "createdAt": "2026-12-28T05:16:30.8203980+00:00"
+}

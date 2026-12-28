@@ -43,17 +43,29 @@ The Nutcracker and the Mouse King (`Mod/Prison/*.bin`) are 3D models made with T
 Unity AI (`gpt-image-2-6-flare`); `Authoring/prison/characters.py` cuts and rigs them. `Authoring/prison/sounds.py` cuts the
 14 `Audio/foley-prison-*.wav` from Unity AI takes. The records are in `Authoring/prison/sources/` and `Authoring/Foley/Takes/`.
 
+The digging in it (`Map/PrisonMine.glb`, `Map/PrisonDeep.glb`) is built, lit and baked by `Authoring/prison/dig*.py` in Blender: rails,
+cart, hoist, shelf, the four walls, the heart of the mountain, lumps, crystals, shining coal, the three better picks, key, spoon, sprats
+and four of the Mouse King's crowns are modelled there by hand. Eleven finds come from 3D models made with Meshy (text to 3D,
+`meshy-t2.5`), baked again into the mine's own sheet: amber, bauble, tin soldier, bell, mitten, gingerbread, horseshoe, skate (its blade is
+made by hand), star and two crowns (forks, forest). Their reduced sources, task ids and prompts are in `Authoring/prison/sources/finds/`
+(`tasks.json` also lists the eight Meshy models that are not used).
+The sounds of the digging (`Audio/foley-prison-blow*`, `tap`, `fall`, `crumbs`, `load`, `roll`, `stop`, `tip`, `collapse`, `tremble`) are cut and laid
+together by `Authoring/prison/dig_sounds.py` and `dig_more.py` from ElevenLabs Sound Effects V3 takes made through Unity AI
+(`Authoring/Foley/Takes/mine-*.wav`, a record beside each) and the project's older takes. `step-1` to `step-8`, `clean`, `glint-find`, `hum`,
+`charged` and the notes in `collapse`, `pick-1` to `pick-3` and `heart` are synthesised there.
+The work tune (`Audio/foley-prison-tune*.wav`) was composed for the mod and is synthesised by `Authoring/prison/dig_tune.py`, with no samples.
+
 ## What the repository's own records show
 
 The repository keeps provenance records for part of the assets. They cover fewer files than the statement above, so the
 numbers here are what the records cover, not more:
 
-- Models: 90 model files (GLB) are embedded in the DLL. `Authoring/README.md` lists 17 Tripo task ids (plus one study),
+- Models: 92 model files (GLB) are embedded in the DLL. `Authoring/README.md` lists 17 Tripo task ids (plus one study),
   and `Tripo/` holds 22 original Tripo exports. One model (the shop cat) has a Unity AI record that names Meshy
   (`Mod/Grounds/StallCat.glb.unityai.json`, model `model3d-meshy-7-5-text-to-3d`). The venue, the estate, the quest
   wings and the costumes are put together by the repository's own Blender/Python scripts (`Authoring/`) around those
   generated props.
-- Sounds: The mod embeds 257 WAV files from `Audio/` and a joining sound from `Mod/JoinArt/`. 7 have a Unity AI record next to them (`Audio/*.unityai.json`), and
+- Sounds: The mod embeds 365 WAV files from `Audio/` and a joining sound from `Mod/JoinArt/`. 7 have a Unity AI record next to them (`Audio/*.unityai.json`), and
   79 more Unity AI source takes live under `Authoring/*/`. Unity AI made them with ElevenLabs sound and music models
   (`elevenlabs-sound-effects-v3`, `elevenlabs-music-v2-5`). Other sounds, including footsteps and some effects, have
   no per-file record.
