@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.34.92
+
+- Snow from a mouth hit stays on the lower jaw as the player talks, even with headphones or other headwear.
+- Если снежок попал в рот, снег остаётся на нижней челюсти при разговоре даже в костюмах с наушниками или головным убором.
+
 ## 2.34.91
 
 - The market cat rolls over softly: his neck and scarf keep their shape, he lies on the snow, and his shadow and paw prints stay under him.
