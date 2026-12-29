@@ -132,10 +132,11 @@ mod prison_tests {
     #[test]
     fn seconds_outside_the_list_are_refused() {
         let mut r = evening(1);
-        for seconds in [0, 61, 3600] {
+        for seconds in [0, 61, 1801, 3600] {
             assert_eq!(refused(jail(&mut r, 1, seconds)), "invalid_seconds");
         }
-        for seconds in [60, 180, 300, 600] {
+        assert!(r.snapshot()["implemented"].as_array().unwrap().contains(&serde_json::json!("jail_long")));
+        for seconds in [60, 180, 300, 600, 1200, 1800] {
             jail(&mut r, 1, seconds).unwrap();
             r.step();
             assert!((left(&r, 1) - seconds as f64).abs() < 0.1);

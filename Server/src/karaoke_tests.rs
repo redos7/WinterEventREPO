@@ -760,3 +760,28 @@ fn clear_empties_the_queue_but_for_the_screen_and_the_songs() {
     k.screen(1, json!({"do": "clear"})).unwrap();
     assert_eq!((k.queue(), k.r.revision), (vec![2, 3, 5], before));
 }
+
+/// Lost connections (come_back.rs): a singer cut off for a quarter of a minute sings on, for the world only misses their steps;
+/// one who is gone for longer ends the song as when they leave; and a song asked for is still asked for on coming back.
+#[test]
+fn karaoke_goes_on_over_a_lost_connection() {
+    let mut k = K::new();
+    let run = k.singing();
+    k.k(3, json!({"op": "ask", "song": 2})).unwrap();
+    k.k(1, json!({"op": "admit", "actor": 3, "yes": true})).unwrap();
+    k.ticks(crate::ticks(15.));
+    let r = k.r.karaoke.run.as_ref().unwrap();
+    assert!(k.r.karaoke_singing() && r.n == run && r.actor == 2 && k.r.screen.current.is_some());
+    for a in [2, 3] { k.r.players.get_mut(&a).unwrap().back = format!("{a:032}"); }
+    k.r.leave_lost(3).unwrap();
+    assert!(k.r.karaoke.asks.iter().all(|a| a.actor != 3) && k.r.karaoke_singing(), "somebody else's line does not touch the song");
+    assert!(k.r.join_back(3, "p3".into(), Some(format!("{:032}", 33)), Some(format!("{:032}", 3))).unwrap());
+    let ask = k.r.karaoke.asks.iter().find(|a| a.actor == 3).unwrap();
+    assert_eq!((ask.song, ask.admitted), (2, true));
+    k.r.leave_lost(2).unwrap();
+    assert!(!k.r.karaoke_singing());
+    // The hall votes on what it has heard; then the host calls the next one.
+    k.ticks(KARAOKE_VOTE_TICKS + 2);
+    k.k(1, json!({"op": "call"})).unwrap();
+    assert_eq!(k.r.karaoke.run.as_ref().map(|r| r.actor), Some(3), "the evening goes on");
+}

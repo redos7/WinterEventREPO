@@ -9,7 +9,9 @@ namespace StarlightCabaret
     // time left, «Выпустить» and a look in.
     internal sealed partial class QuestConsole
     {
-        static readonly int[] JailMinutes = { 1, 3, 5, 10 };
+        static readonly int[] JailMinutes = { 1, 3, 5, 10, 20, 30 };
+        // A world before 2.34.95 takes ten minutes at most.
+        static bool JailTakes(int minutes) => minutes <= 10 || NativeCabaretClient.Implements("jail_long");
         MenuButton pickJail, pickFree, pickLook, jailBack, escape;
         readonly List<MenuButton> jailFor = new List<MenuButton>();
         TextMeshProUGUI jailLine;
@@ -50,7 +52,7 @@ namespace StarlightCabaret
             bool send = can && !sits && (string)me["role"]?["kind"] != "host", asks = send && jailAsked == picked;
             if (!asks) jailAsked = 0;
             DeskKit.Enable(pickJail, send && !asks); DeskKit.Enable(pickFree, sits); DeskKit.Enable(pickLook, sits); DeskKit.Enable(jailBack, asks);
-            foreach (var b in jailFor) DeskKit.Enable(b, asks);
+            for (int i = 0; i < jailFor.Count; i++) DeskKit.Enable(jailFor[i], asks && JailTakes(JailMinutes[i]));
             DeskKit.Show(jailLine, sits || asks);
             if (sits || asks) { DeskKit.Enable(pickHome, false); DeskKit.Show(pickGift, false); }
             if (asks) DeskKit.Enable(pickRemove, false);

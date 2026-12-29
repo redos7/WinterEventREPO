@@ -2525,7 +2525,10 @@ impl Room {
                 }
                 continue;
             }
-            // Everybody left: nothing to wait for.
+            // Everybody left: nothing to wait for, but for those whose connection was lost a moment ago.
+            if empty && self.lost_awaited(index) {
+                continue;
+            }
             if empty {
                 self.quest_finish(index, Outcome::Skipped);
                 continue;
@@ -3077,7 +3080,7 @@ impl Room {
             }
             if solved {
                 self.quest_finish(index, Outcome::Solved);
-            } else if stranded {
+            } else if stranded && !self.lost_awaited(index) {
                 self.quest_finish(index, Outcome::Skipped);
             } else if over || out_of_time {
                 self.quest_finish(index, Outcome::Timeout);

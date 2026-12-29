@@ -1,7 +1,17 @@
 = Подключение к серверу…
 > Connecting to the server…
-= Связь с сервером прервалась — ждём (
-> Lost the connection to the server — waiting (
+= Связь прервалась. Возвращаемся… (
+> The connection was lost. Coming back… (
+= Связь с сервером снова и снова рвётся сразу после входа. Похоже, её обрывает сеть или провайдер: попробуйте другую сеть и зайдите ещё раз.
+> The connection to the server keeps breaking right after you come in. It seems your network or provider cuts it: try another network and join again.
+= Связь с сервером пропала, вернуться не получилось. Проверьте интернет и зайдите ещё раз.
+> The connection to the server is gone, and coming back did not work. Check your internet connection and join again.
+= Пароль комнаты сменили, пока связи не было. Зайдите ещё раз из меню.
+> The room's password was changed while you were away. Join again from the menu.
+= Пока связи не было, все места в зале заняли.
+> While you were away, every place in the hall was taken.
+= Пока связи не было, ведущий закрыл вход в зал.
+> While you were away, the host closed the door to the hall.
 =  с)
 >  s)
 = Сервер не знает такого действия

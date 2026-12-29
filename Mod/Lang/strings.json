@@ -1914,7 +1914,7 @@
   },
   "deskpeople.fe4b5839": {
    "ru": "ВСЕ СРАЗУ",
-   "en": "EVERYONE AT ONCE"
+   "en": "ALL"
   },
   "deskrooms.00b927ca": {
    "ru": "КТО ИДЁТ · ",
@@ -5728,9 +5728,17 @@
    "ru": "Вход в комнату…",
    "en": "Entering the room…"
   },
+  "nativecabaretclient.3541e082": {
+   "ru": "Связь с сервером снова и снова рвётся сразу после входа. Похоже, её обрывает сеть или провайдер: попробуйте другую сеть и зайдите ещё раз.",
+   "en": "The connection to the server keeps breaking right after you come in. It seems your network or provider cuts it: try another network and join again."
+  },
   "nativecabaretclient.3ade66e0": {
    "ru": "Подключение к серверу…",
    "en": "Connecting to the server…"
+  },
+  "nativecabaretclient.4c6cf0e1": {
+   "ru": "Пока связи не было, все места в зале заняли.",
+   "en": "While you were away, every place in the hall was taken."
   },
   "nativecabaretclient.631e9669": {
    "ru": "Все места в зале заняты.",
@@ -5743,6 +5751,14 @@
   "nativecabaretclient.676530e8": {
    "ru": "Загрузка мира…",
    "en": "Loading the world…"
+  },
+  "nativecabaretclient.69783ff6": {
+   "ru": "Пароль комнаты сменили, пока связи не было. Зайдите ещё раз из меню.",
+   "en": "The room's password was changed while you were away. Join again from the menu."
+  },
+  "nativecabaretclient.79ed24b5": {
+   "ru": "Пока связи не было, ведущий закрыл вход в зал.",
+   "en": "While you were away, the host closed the door to the hall."
   },
   "nativecabaretclient.7cf8ad91": {
    "ru": "Сервер не отвечает",
@@ -5768,6 +5784,10 @@
    "ru": "Пароль комнаты…",
    "en": "Room password…"
   },
+  "nativecabaretclient.b80e7f3b": {
+   "ru": "Связь с сервером пропала, вернуться не получилось. Проверьте интернет и зайдите ещё раз.",
+   "en": "The connection to the server is gone, and coming back did not work. Check your internet connection and join again."
+  },
   "nativecabaretclient.c78c6cf8": {
    "ru": "СЕРВЕР СОБЫТИЙ",
    "en": "EVENT SERVER"
@@ -5775,6 +5795,10 @@
   "nativecabaretclient.cf27c8e7": {
    "ru": "Связь с сервером прервалась — ждём (",
    "en": "Lost the connection to the server — waiting ("
+  },
+  "nativecabaretclient.fb84e0b6": {
+   "ru": "Связь прервалась. Возвращаемся… (",
+   "en": "The connection was lost. Coming back… ("
   },
   "owldelivery.01e4705e": {
    "ru": "   Поставить совиную печать",

@@ -95,7 +95,7 @@ mod prison_escape_tests {
         put(r, actor, [-12.2 - (n % 4.) * 0.5, 0.25, -1.7 + (n % 3.) * 0.7]);
     }
     /// Everybody of `who` outside, the burst a step behind them.
-    fn out(guests: i32, who: &[i32], seconds: u32) -> Room {
+    pub(super) fn out(guests: i32, who: &[i32], seconds: u32) -> Room {
         let mut r = dug(guests, who, seconds);
         for a in who {
             crawl(&mut r, *a, [0., 0.], 0.1);

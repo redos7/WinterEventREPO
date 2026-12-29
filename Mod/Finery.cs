@@ -98,6 +98,8 @@ namespace StarlightCabaret
         }
         internal static void Take() { if (Time.unscaledTime < asked) return; asked = Time.unscaledTime + .6f; NativeCabaretClient.AskProperty(Key, 1); }
 
+        /// To the world one is a newcomer (NativeComeback.cs): it is asked once more.
+        internal static void Again() => hello = null;
         /// Several times a second, wherever one is.
         internal static void Tick()
         {

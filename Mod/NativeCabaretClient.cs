@@ -22,7 +22,7 @@ namespace StarlightCabaret
     // The Rust backend, not this local viewing scene, owns every world decision.
     // Publish the predicted pose before the stock camera Update chain samples it.
     [DefaultExecutionOrder(-10000)]
-    internal sealed class NativeCabaretClient : MonoBehaviour, IConnectionCallbacks, IMatchmakingCallbacks, IOnEventCallback, ILobbyCallbacks
+    internal sealed partial class NativeCabaretClient : MonoBehaviour, IConnectionCallbacks, IMatchmakingCallbacks, IOnEventCallback, ILobbyCallbacks
     {
         internal static NativeCabaretClient Instance;
         ulong lastMotorTick;
@@ -224,6 +224,10 @@ namespace StarlightCabaret
             const string serverMapHash="2e0ff1548ec50fe5c9f37847436ee185481b8458abecb6069d05b29e9154f487";
             return hash == visualMapHash || hash == charredFirewoodMapHash || hash == valleyRoofMapHash || hash == noelExpressMapHash ? serverMapHash : hash;
         }
+        /// Photon gives a silent path up by itself in two ways, and the second one was forgotten: after DisconnectTimeout, and after
+        /// so many resends of one command (15, at most 0.8 s apart). Ten seconds without network ended the evening, whatever the
+        /// timeout said. Now the server decides (30 s for a player, a minute and more for a game that loads) and QuietGiveUp here.
+        internal static void Patient(LoadBalancingPeer peer){peer.DisconnectTimeout=60000;peer.SentCountAllowance=100;}
         void Begin(CabaretJoinButton button)=>BeginJoin(button,false);
         /// again: the join window's Retry (the button is still under the closing pop-up, so it is not asked whether it is interactable).
         void BeginJoin(CabaretJoinButton button,bool again)
@@ -232,7 +236,7 @@ namespace StarlightCabaret
             lastButton=button;failure=null;
             var chosen=CabaretServerConfig.Resolve(out var problem);
             if(chosen==null){CabaretServerConfig.Explain(problem);return;}
-            server=chosen;var host=chosen.Host;
+            server=chosen;client=null;
             var menu=Object.FindFirstObjectByType<MenuPageMain>();if(menu){foreach(var b in menu.GetComponentsInChildren<Button>(false))if(b.interactable){blockedButtons.Add(b);b.interactable=false;}foreach(var e in menu.GetComponentsInChildren<MenuSelectableElement>(false))if(e.interactable){blockedOptions.Add(e);e.interactable=false;}}
             button.PlayChime();
             checkingButton = button;
@@ -243,19 +247,26 @@ namespace StarlightCabaret
             // (2.34.19) The models the hall reads start parsing on worker threads now, while the connection is made.
             StartCoroutine(PrepareHall(generation));
             _=MapHash;
-            client=new LoadBalancingClient(ConnectionProtocol.Udp);client.AddCallbackTarget(this);
             previousBackground=Application.runInBackground;backgroundOwned=true;Application.runInBackground=true;
-            client.LoadBalancingPeer.DisconnectTimeout=30000;
-            keepAlive=gameObject.AddComponent<ConnectionHandler>();keepAlive.Client=client;keepAlive.KeepAliveInBackground=60000;keepAlive.StartFallbackSendAckThread();
+            status=L.T("Подключение к серверу…");ComebackReset();
+            client=Dial(this,out keepAlive);
+            if(client==null)Fail("Could not start native connection");
+        }
+        /// A connection to the chosen server, on its way (the first one, and any that is to take its place: NativeComeback.cs).
+        EveningClient Dial(object target,out ConnectionHandler keep)
+        {
+            var made=new EveningClient();made.AddCallbackTarget(target);string host=server.Host;
+            Patient(made.LoadBalancingPeer);
+            keep=gameObject.AddComponent<ConnectionHandler>();keep.Client=made;keep.KeepAliveInBackground=60000;keep.StartFallbackSendAckThread();
             var platform=PlatformManager.instance;
-            client.NickName=platform&&platform.IsInitialised()?platform.GetUsername():Environment.MachineName;
-            client.AuthValues=new AuthenticationValues();
-            client.AddressRewriter=(address,kind)=>kind==ServerConnection.NameServer?address:host+address.Substring(address.LastIndexOf(':'));
+            made.NickName=client!=null?client.NickName:platform&&platform.IsInitialised()?platform.GetUsername():Environment.MachineName;
+            made.AuthValues=new AuthenticationValues();
+            made.AddressRewriter=(address,kind)=>kind==ServerConnection.NameServer?address:host+address.Substring(address.LastIndexOf(':'));
             var app=PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
-            app.Server=host;app.Port=chosen.Port;app.UseNameServer=true;app.FixedRegion="europe";app.Protocol=ConnectionProtocol.Udp;app.AuthMode=AuthModeOption.Auth;app.EnableProtocolFallback=false;app.ProxyServer=null;
+            app.Server=host;app.Port=server.Port;app.UseNameServer=true;app.FixedRegion="europe";app.Protocol=ConnectionProtocol.Udp;app.AuthMode=AuthModeOption.Auth;app.EnableProtocolFallback=false;app.ProxyServer=null;
             app.AppVersion=DataDirector.instance.PhotonVersionGet()+".native1";
-            status=L.T("Подключение к серверу…");
-            if(!client.ConnectUsingSettings(app))Fail("Could not start native connection");
+            if(made.ConnectUsingSettings(app))return made;
+            keep.StopFallbackSendAckThread();keep.Client=null;Object.Destroy(keep);keep=null;return null;
         }
         void Update()
         {
@@ -268,14 +279,16 @@ namespace StarlightCabaret
             }
             if(client!=null)PlayerList.Tick(client.LoadBalancingPeer.RoundTripTime);
             using(LoadTrace.Mark("client join window"))JoinWindow();
+            // (Lost between the door and the first picture: nothing to come back to yet.)
+            if(requested&&!active&&!returning&&Evening?.Lost is StatusCode ended){Fail(PlayerList.KickMessage(true)??"Native transport disconnected: "+ended);return;}
             if(requested&&!active&&!PasswordPending&&Time.unscaledTime>deadline){Fail(CabaretServerConfig.NoAnswer(server),L.T("Сервер не отвечает"));return;}
             if(!Active)return;
             float quiet=Time.unscaledTime-received;
-            if(quiet>QuietGiveUp){Fail("Native world state stopped arriving");return;}
+            if(ComebackTick()||client==null)return;
             if(quiet>QuietNotice)
             {
                 if(quietSince<0){quietSince=received;quietSpells++;Debug.LogWarning("[Native Cabaret] the world has gone quiet ("+quiet.ToString("F1")+" s); waiting, not leaving");}
-                if(Time.unscaledTime>=nextQuietNote){nextQuietNote=Time.unscaledTime+1;try{SemiFunc.UIFocusText(L.T("Связь с сервером прервалась — ждём (")+Mathf.FloorToInt(quiet)+L.T(" с)"),Color.white,new Color(1f,.72f,.3f),1.2f);}catch(Exception){}}
+                if(Time.unscaledTime>=nextQuietNote){nextQuietNote=Time.unscaledTime+1;try{SemiFunc.UIFocusText(L.T("Связь прервалась. Возвращаемся… (")+Mathf.FloorToInt(quiet)+L.T(" с)"),Color.white,new Color(1f,.72f,.3f),1.2f);}catch(Exception){}}
             }
             else if(quietSince>=0){Debug.Log("[Native Cabaret] the world is back after "+(received-quietSince).ToString("F1")+" s quiet (spell "+quietSpells+")");quietSince=-1;}
             if(!viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated||!PlayerController.instance||!PlayerController.instance.rb)return;
@@ -370,6 +383,12 @@ namespace StarlightCabaret
                 }
             }
         }
+        /// Nothing at all has come over this connection for two and a half seconds, not even an acknowledgement: the path is dead (a
+        /// slow world still answers). An adapter without Luxon patch 0003 takes no movement ever again once 256 in a row were lost, five
+        /// seconds of them: there they go twice a second meanwhile. (A voice goes in another mode, which has no such window.)
+        bool Hushed=>!windowMoves&&client.LoadBalancingPeer.ConnectionTime-client.LoadBalancingPeer.TimestampOfLastSocketReceive>2500;
+        bool windowMoves;
+        float nextHushed;
         void FlushFrame()
         {
             if(inputFrame!=Time.frameCount){ResetFrame();return;}
@@ -378,8 +397,10 @@ namespace StarlightCabaret
             bool due=Time.unscaledTime>=nextInput;
             // (By the tick, a tick goes as soon as it has begun: the world waits for it, not for the next packet.)
             var ticks=prediction.Commands;bool newTick=prediction.Ticked&&ticks.Count>0&&ticks[ticks.Count-1].Index!=sentCommand;
+            bool hushed=Hushed;if(hushed&&Time.unscaledTime<nextHushed)due=newTick=false;
             if(due||handEdge||newTick)
             {
+                if(hushed)nextHushed=Time.unscaledTime+.5f;
                 // Permit one immediate edge, but never build a burst after a slow frame or send
                 // at render frequency when the player alternates grab and release rapidly.
                 if(inputCredit<1-1e-6){inputFrame=-1;return;}
@@ -773,7 +794,7 @@ namespace StarlightCabaret
         }
         IEnumerator Boot(int token)
         {
-            protectSaves=true;oldSave=(string)AccessTools.Field(typeof(StatsManager),"saveFileCurrent").GetValue(StatsManager.instance);
+            if(!protectSaves)oldSave=(string)AccessTools.Field(typeof(StatsManager),"saveFileCurrent").GetValue(StatsManager.instance);protectSaves=true;
             PhotonNetwork.Disconnect();float until=Time.unscaledTime+5;
             while(PhotonNetwork.NetworkClientState!=ClientState.Disconnected&&PhotonNetwork.NetworkClientState!=ClientState.PeerCreated){if(token!=generation)yield break;if(Time.unscaledTime>until){Fail("Could not leave the previous PUN session");yield break;}yield return null;}
             if(token!=generation)yield break;
@@ -800,7 +821,7 @@ namespace StarlightCabaret
             // The client is let go of now and closed a frame later. A refusal (a full room) arrives inside Photon's walk over
             // its callback targets; servicing the client from there (the Disconnect below dispatches) applied the queued
             // removal of this target to the list being walked: InvalidOperationException in MatchMakingCallbacksContainer.
-            var closing=client;client=null;
+            ComebackReset();var closing=client;client=null;if(closing is EveningClient letting)letting.Letting=true;
             foreach(var guest in guests.Values)if(guest)Object.Destroy(guest.gameObject);guests.Clear();ReleaseBody();state=null;ResetFrame();
             playersByActor.Clear();direct=false;Array.Clear(recentActions,0,recentActions.Length);
             ScoreLedger.Pull();
@@ -954,7 +975,7 @@ namespace StarlightCabaret
             PacketLoss.Reset();
             client.LocalPlayer.CustomProperties.Remove(RoomPasswords.Key);
             if(joinPassword!=null){if(joinKeep)RoomPasswords.Remember(ServerKey,joinRoom,joinPassword);else RoomPasswords.Forget(ServerKey,joinRoom);}
-            joinPassword=null;
+            if(joinPassword!=null)roomPassword=joinPassword;joinPassword=null;
             NativePresence.Clear();
             var p=client.CurrentRoom.CustomProperties;
             if(!(p["native_protocol"] is int protocol)||protocol!=1||(p["native_map_sha256"] as string)!=mapHash){Fail("Native protocol/map mismatch; no fallback to client-hosted play");return;}
@@ -975,7 +996,8 @@ namespace StarlightCabaret
             compactMotion=p["native_motion"] is int motionVersion&&motionVersion>=3;if(compactMotion)hello["motion"]=3;
             patched=p["native_patch"] is bool patches&&patches;
             if(patched){hello["patch"]=true;hello["sparse"]=true;}
-            direct=patched&&p["native_direct"] is bool supportedDirect&&supportedDirect;
+            direct=patched&&p["native_direct"] is bool supportedDirect&&supportedDirect;windowMoves=p["native_window"] is int;
+            hello["back"]=true;
             Send(hello);
         }
         public void OnEvent(EventData data)
@@ -984,6 +1006,7 @@ namespace StarlightCabaret
             if(data.Code==191){if(active&&data.CustomData is string presence)NativePresence.Observe(presence,client.LocalPlayer.ActorNumber);return;}
             if((data.Code==183||data.Code==185)&&data.CustomData is byte[] motion){ApplyMotion(motion);return;}
             if(data.Code==184&&active&&data.CustomData is string capability){try{var grant=JObject.Parse(capability);if((int)grant["actor"]!=client.LocalPlayer.ActorNumber||(string)grant["room"]!=client.CurrentRoom.Name+"_voice_")return;if(voice)voice.Close();voice=NativeCabaretVoice.Connect(gameObject,server.Host,server.Port,(string)grant["room"],(string)grant["ticket"]);}catch(Exception e){Debug.LogWarning("[Native Cabaret] Voice setup failed: "+e.GetType().Name);}return;}
+            if(data.Code==192){if(data.CustomData is string secret)ComebackSecret(secret);return;}
             if(data.Code==188){if(active&&data.CustomData is byte[] props)NativeProps.Observe(props,epoch);return;}
             if((data.Code==189||data.Code==190)&&data.CustomData is byte[] packed)
             {
@@ -1100,6 +1123,8 @@ namespace StarlightCabaret
                 if(nextEpoch!=epoch)
                 {
                     PacketLoss.Reset();
+                    // The server was started anew while we were away: another world, and the hall is built for it, without the menu.
+                    if(active&&wholeBy>0){Rebuild(text);return;}
                     if(active)throw new InvalidOperationException("Native world epoch changed; reconnect required");
                 }
                 if(active&&tick<lastFullTick)return;
@@ -1133,8 +1158,18 @@ namespace StarlightCabaret
                     StartCoroutine(Boot(generation));
                 }
                 if(state["ledger"]!=null)ScoreLedger.Pull();
+                if(wholeBy>0)ComebackDone((string)next["returned"]);
             }
             catch(Exception e){Fail(e.Message);}
+        }
+        void Rebuild(string text)
+        {
+            ComebackDone("rebuilt");
+            foreach(var guest in guests.Values)if(guest)Object.Destroy(guest.gameObject);guests.Clear();ReleaseBody();ResetFrame();
+            playersByActor.Clear();state=null;active=false;arrivedAt=-1;epoch=serverTick=lastFullTick=0;motionTick=0;lastMotorTick=0;hitsKnown=false;hitsSeen=0;
+            sprintPresentationUntil=0;crouchToggle=sprintToggle=false;Array.Clear(recentActions,0,recentActions.Length);NativePresence.Clear();if(voice){voice.Close();voice=null;}
+            generation++;LoadTrace.Begin("rebuild");LoadGc.Begin();StartCoroutine(PrepareHall(generation));
+            ApplyWhole(text);
         }
         // What changed in the room since the last patch or whole snapshot (event 189). Every value is the new value
         // itself, so a patch that repeats what a whole snapshot already said does no harm. Positions, velocity and yaw

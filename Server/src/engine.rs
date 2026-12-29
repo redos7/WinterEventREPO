@@ -42,10 +42,18 @@ pub enum Command {
         room: String,
         actor: i32,
         name: String,
+        /// (come_back.rs) The secret this game is given, and the one it had before its connection was lost.
+        #[serde(default)]
+        back: Option<String>,
+        #[serde(default)]
+        was: Option<String>,
     },
     Leave {
         room: String,
         actor: i32,
+        /// The connection was lost; nobody said goodbye.
+        #[serde(default)]
+        lost: bool,
     },
     /// Private transport notification. A silent passenger can still reconnect
     /// to the same session after the express has reclaimed their place.
@@ -136,7 +144,7 @@ impl Engine {
         if state.schema != 1 || state.map_sha256 != self.map.glb_sha256 || state.rooms.len() > 16 {
             return Err("state_map_incompatible".into());
         }
-        let mut estates = read_estate(&estate_path(path)).rooms;
+        let EstateFile { rooms: mut estates, back: mut lost, mut jail, .. } = read_estate(&estate_path(path));
         for saved in state.rooms {
             if self.rooms.contains_key(&saved.room) {
                 return Err("duplicate_saved_room".into());
@@ -155,6 +163,8 @@ impl Engine {
                 None => Room::restore(saved, self.map.clone(), self.epoch)?,
             };
             room.photos.writer = self.photos.clone();
+            room.lost_load(lost.remove(&room.room).unwrap_or_default());
+            room.jail_load(jail.remove(&room.room).unwrap_or_default());
             self.rooms.insert(room.room.clone(), room);
         }
         // (2.31) The score ledger lives beside the checkpoint (an older world never reads it); a missing or unreadable
@@ -171,7 +181,7 @@ impl Engine {
         for room in self.rooms.values_mut() {
             let s = room.snapshot();
             for p in s["players"].as_array().unwrap() {
-                let _ = room.leave(p["actor"].as_i64().unwrap() as i32);
+                let _ = room.leave_lost(p["actor"].as_i64().unwrap() as i32);
             }
         }
         self.dirty = true;
@@ -310,6 +320,8 @@ impl Engine {
                 // The world's rate (ticks a second): clients count the ticks they are told of by it.
                 s["tick_hz"] = json!(crate::TICK_HZ);
                 s["bridge_delta"] = json!(1);
+                // Knows `back`, `was` and `lost` (come_back.rs).
+                s["back"] = json!(1);
                 self.dirty = true;
                 Ok(s)
             }
@@ -336,16 +348,20 @@ impl Engine {
                 self.dirty = true;
                 Ok(json!({"deleted":true}))
             }
-            Command::Join { room, actor, name } => {
+            Command::Join { room, actor, name, back, was } => {
                 let r = self.room(&room)?;
-                r.join(actor, name)?;
-                let s = r.snapshot();
+                let asked = was.is_some();
+                let returned = r.join_back(actor, name, back, was)?;
+                let mut s = r.snapshot();
+                if asked {
+                    s["returned"] = json!(if returned { "restored" } else { "new" });
+                }
                 self.dirty = true;
                 Ok(s)
             }
-            Command::Leave { room, actor } => {
+            Command::Leave { room, actor, lost } => {
                 let r = self.room(&room)?;
-                r.leave(actor)?;
+                if lost { r.leave_lost(actor)? } else { r.leave(actor)? }
                 let ack = json!({"left":actor,"tick":r.tick,"revision":r.revision});
                 self.dirty = true;
                 Ok(ack)
@@ -442,6 +458,12 @@ pub struct EstateFile {
     pub schema: u16,
     #[serde(default)]
     pub rooms: BTreeMap<String, crate::activities::EstateSave>,
+    /// Who is here, for the case that the server goes down now, and who was lost (come_back.rs). An older world passes over it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub back: BTreeMap<String, Vec<crate::world::Lost>>,
+    /// Who still has to serve in the prison (come_back.rs).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub jail: BTreeMap<String, crate::world::SavedJail>,
 }
 pub fn read_estate(path: &Path) -> EstateFile {
     let read = || -> Result<EstateFile> {

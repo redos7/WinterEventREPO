@@ -106,6 +106,7 @@ namespace StarlightCabaret
             asked = Time.unscaledTime + .4f; NativeCabaretClient.AskProperty(Key, 10 * (preset - First + 1) + (on ? 3 : 0));
         }
         internal static void Take(int kind) { if (Time.unscaledTime < asked) return; asked = Time.unscaledTime + .6f; NativeCabaretClient.AskProperty(Key, 10 * (kind + 1) + 1); }
+        internal static void Again() => hello = null;
         /// Several times a second. Once a visit: if one was on when they left, on again.
         internal static void Tick()
         {

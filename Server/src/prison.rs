@@ -8,7 +8,7 @@ const PRISON_AT: [f32; 3] = [278., 0., 12.];
 const PRISON_HALF: [f32; 2] = [8., 7.];
 /// What `visit` calls it.
 const PRISON_ROOM: &str = "prison";
-const PRISON_SECONDS: [u32; 4] = [60, 180, 300, 600];
+const PRISON_SECONDS: [u32; 6] = [60, 180, 300, 600, 1200, 1800];
 const PRISON_MOST: usize = 12;
 const PRISON_NEWS: usize = 8;
 
@@ -58,7 +58,7 @@ fn prison_plan() -> &'static PrisonPlan {
     PLAN.get_or_init(|| serde_json::from_str(include_str!("../data/prison.json")).expect("invalid prison"))
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 struct Sentence {
     until: u64,
     /// As the host set it, and how much work has taken off (at most half).
@@ -338,6 +338,8 @@ impl Room {
         }
         let known = state["implemented"].as_array_mut().unwrap();
         known.push(json!("jail"));
+        // Twenty and thirty minutes.
+        known.push(json!("jail_long"));
         // The mine of 2.34.92: glints, clean blows, cracks where one struck.
         known.push(json!("mine2"));
         known.push(json!("escape"));

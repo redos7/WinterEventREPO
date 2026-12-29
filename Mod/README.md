@@ -2,6 +2,31 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.95
+
+- If your connection breaks off, you stay in the hall and come back by yourself. The game keeps trying for two minutes; nobody has to go through the menu any more. To stop it, leave by the pause menu as always.
+- You come back as who you were: at your place, with your costume, title, coins, team and role, as host too, into your quest room, and into the prison with the time you still had to serve. A lost connection is no way out of it.
+- Up to about half a minute the others do not even notice: you simply stand still for a moment. After that you are gone from the hall until you are back.
+- If the server is restarted, the hall is built anew and you stand in it again, without the menu.
+- About ten seconds without internet used to end the evening. And after five to ten seconds some could look but no longer move. Both are gone.
+- Joining fails less often on a bad line: one single lost packet was enough to be refused, or to wait twenty seconds for nothing.
+- Whoever comes back after a short break is heard at once. Before, the others sometimes heard nothing for the first two seconds.
+- A sentence in the prison may now be twenty or thirty minutes. It waits for whoever leaves, and a restart of the server no longer lets anybody out.
+- If your line breaks three times shortly after coming in, the game stops trying and says so.
+- The host's desk in English: "Escape: not allowed" no longer lies over the caption beside it.
+- Everybody needs this version, and so does the Event Server.
+- Если связь оборвалась, вы остаётесь в зале и возвращаетесь сами. Игра пробует две минуты, заходить заново через меню больше не нужно. Передумали — выйдите через меню паузы, как обычно.
+- Вы возвращаетесь тем же, кем были: на своё место, со своим костюмом, титулом, монетами, командой и ролью, ведущий тоже; в свою комнату квеста и в тюрьму с тем сроком, что оставался. Сбежать из неё обрывом связи не выйдет.
+- Примерно до полуминуты остальные ничего не заметят: вы просто ненадолго замрёте. Потом вас в зале не видно, пока не вернётесь.
+- Если перезапустился сервер, зал соберётся заново, и вы снова в нём, без меню.
+- Раньше около десяти секунд без интернета заканчивали вечер. А после пяти–десяти секунд кто-то мог только смотреть, но уже не ходить. Больше такого нет.
+- На плохом интернете реже срывается вход: раньше хватало одного потерянного пакета, чтобы вас не пустили или чтобы двадцать секунд ждать впустую.
+- Кто вернулся после короткого обрыва, того слышно сразу. Раньше первые две секунды его иногда не слышали.
+- В тюрьму теперь можно отправить и на двадцать, и на тридцать минут. Срок ждёт того, кто вышел, и перезапуск сервера больше никого не выпускает.
+- Если связь рвётся три раза подряд сразу после входа, игра перестаёт пробовать и говорит об этом.
+- Английский пульт ведущего: надпись «Escape: not allowed» больше не ложится на соседнюю.
+- Эта версия нужна всем, и серверу вечера тоже.
+
 ## 2.34.94
 
 - Whoever is sent to the prison wears a striped robe for the sentence, with a number of their own on chest and back and a glass bauble on a chain at the ankle. Afterwards their own costume is back exactly as it was.

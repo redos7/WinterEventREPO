@@ -681,6 +681,8 @@ pub(crate) struct Player {
     // Set by the host (see QuestCommand::Gain and ::Remove): how loud everybody hears this player, and
     // whether the adapter is to close their connection.
     gain: u8,
+    /// The secret this player's game was given (come_back.rs). Never in a snapshot.
+    back: String,
     removed: bool,
     /// (2.30, players_kick.rs) The host's reason, said to the one removed; the smoothed ping they report and when.
     removed_reason: String,
@@ -967,6 +969,8 @@ pub struct Room {
     host_hall: HostHall,
     /// (2.30, players_kick.rs) Names the host removed, and the tick until which they may not come back; not checkpointed.
     kicked: BTreeMap<String, u64>,
+    /// Those whose connection was lost, under the secret of their game (come_back.rs); kept in the estate's side file.
+    lost: Vec<Lost>,
     /// (2.31) The karaoke evening (karaoke.rs); not checkpointed.
     karaoke: Karaoke,
     /// (2.31) Every change of points and where it came from (score_ledger.rs); kept in a side file next to the checkpoint.
@@ -1182,6 +1186,7 @@ impl Room {
             fireworks_seconds: default_fireworks_seconds(),
             host_hall: HostHall::default(),
             kicked: BTreeMap::new(),
+            lost: Vec::new(),
             karaoke: Karaoke::default(),
             ledger: Ledger::default(),
             host_coins: HostCoins::default(),
@@ -1402,6 +1407,7 @@ impl Room {
                 deck_view: 0,
                 envelope_logged: 0,
                 gain: 100,
+                back: String::new(),
                 removed: false,
                 removed_reason: String::new(),
                 ping: None,
@@ -4025,6 +4031,8 @@ include!("glade_owl.rs");
 include!("hall_lights.rs");
 include!("host_hall.rs");
 include!("players_kick.rs");
+include!("come_back.rs");
+include!("come_back_tests.rs");
 include!("mod_version.rs");
 include!("props.rs");
 include!("hinge.rs");

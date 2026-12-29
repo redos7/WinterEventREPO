@@ -69,7 +69,7 @@ namespace StarlightCabaret
             var voice=go.AddComponent<NativeCabaretVoice>();go.transform.SetParent(owner.transform,false);voice.room=room;Current=voice;
             voice.Client.AuthValues=new AuthenticationValues(ticket);
             voice.Client.AddressRewriter=(address,server)=>host+address.Substring(address.LastIndexOf(':'));
-            voice.Client.LoadBalancingPeer.DisconnectTimeout=30000;
+            NativeCabaretClient.Patient(voice.Client.LoadBalancingPeer);
             var settings=PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
             settings.Server=host;settings.Port=namePort+1;settings.UseNameServer=false;settings.AppVersion=DataDirector.instance.PhotonVersionGet()+".native1";settings.Protocol=ExitGames.Client.Photon.ConnectionProtocol.Udp;settings.AuthMode=AuthModeOption.Auth;settings.EnableProtocolFallback=false;settings.ProxyServer=null;
             if(!voice.ConnectUsingSettings(settings))Debug.LogWarning("[Native Cabaret] Voice connection could not start");
@@ -120,6 +120,7 @@ namespace StarlightCabaret
                 // only while the DJ's track plays). Speech, the host's included, does not move them.
                 if(!source.mute&&StageRoles.Amplified(actor))HallMusic.Hear(pa.Beat,2);
             }
+            Settle();
             if(!recorder&&Time.unscaledTime>=nextDeviceCheck){nextDeviceCheck=Time.unscaledTime+2;
                 if(!Environment.GetCommandLineArgs().Contains("--red-native-view-probe")&&Microphone.devices.Length>0)MakeRecorder();}
             // The DJ's desk: at it, what goes out is the desk's mix (the decks and the microphone over them, DjMixer)
@@ -217,6 +218,27 @@ namespace StarlightCabaret
         }
         static readonly System.Reflection.FieldInfo RemoteVoices=AccessTools.Field(typeof(VoiceClient),"remoteVoices");
         static System.Reflection.FieldInfo voiceStarted;
+        /// Whoever's connection was cut goes on numbering their frames while these are lost, and those numbers are one byte: after the
+        /// cut half of all listeners took the new frames for old ones and heard nothing for up to two and a half seconds. A voice that
+        /// has brought nothing for a second (a pause in speaking too) begins afresh with its next frame.
+        readonly Dictionary<object,(byte at,float since)> resting=new Dictionary<object,(byte,float)>();float nextSettle;System.Reflection.FieldInfo voiceAt;
+        void Settle()
+        {
+            float now=Time.unscaledTime;if(now<nextSettle)return;nextSettle=now+.25f;
+            try
+            {
+                if(!(RemoteVoices?.GetValue(VoiceClient) is System.Collections.IDictionary all))return;
+                if(resting.Count>400)resting.Clear();
+                foreach(var player in all.Values)if(player is System.Collections.IDictionary voices)foreach(var voice in voices.Values)
+                {
+                    voiceAt=voiceAt??AccessTools.Field(voice.GetType(),"frameWritePos");voiceStarted=voiceStarted??AccessTools.Field(voice.GetType(),"started");
+                    if(voiceAt==null||voiceStarted==null)return;byte at=(byte)voiceAt.GetValue(voice);
+                    if(!resting.TryGetValue(voice,out var was)||was.at!=at)resting[voice]=(at,now);
+                    else if(now-was.since>1){voiceStarted.SetValue(voice,false);resting[voice]=(at,float.PositiveInfinity);}
+                }
+            }
+            catch(Exception){}
+        }
         // The voice library keeps each remote voice's frames in a ring of 256 and takes a frame numbered far from the
         // last one it had for an old one. After a silence of unknown length that verdict is a coin toss, and the
         // voice may stay mute until its counter comes round. Told that the voice has not started, the library takes
