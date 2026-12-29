@@ -1333,6 +1333,22 @@ namespace StarlightCabaret
         /// Where the mouth is: under the eyes, on the front of the head, whichever way that is held.
         internal Vector3 Mouth{get{var f=Quaternion.Euler(Mathf.Clamp(shownPitch*.8f,-75,60),viewYaw,0)*Vector3.forward;return pose.Head-transform.up*.10f+f*.15f;}}
         internal void Talk(float level){talkLevel=level;talkUntil=Time.unscaledTime+.25f;}
+        // A remote speaker can report zero between packets. Keep a small
+        // opening through brief gaps without extending the speaking indicator.
+        float jawRelease;
+        internal void RemoteSpeech(float level,bool muted)
+        {
+            Talk(muted?0:level);
+            if(muted)jawRelease=0;
+            else if(level>.005f)
+                jawRelease=Mathf.Max(jawRelease,Time.unscaledTime+.32f*Mathf.Clamp01(level/.08f));
+        }
+        float JawLevel()
+        {
+            float now=Time.unscaledTime;
+            float tail=Mathf.Min(.08f,Mathf.Max(0,jawRelease-now)*.32f);
+            return Mathf.Max(tail,now<talkUntil?talkLevel:0);
+        }
         // What a guest is drawn from: the game's own avatar as it ships (Resources "PlayerAvatar"), not this player's own
         // avatar as it is now. The own one carries whatever has been done to it here: the stock game draws it for
         // shadows only on a layer of its own, cosmetics scale parts of it to nothing, other mods hide its meshes; a
@@ -1604,7 +1620,7 @@ namespace StarlightCabaret
         }
         void LateUpdate()
         {
-            expression?.Apply();if(talkHead)NativeVoicePresentation.Animate(talkHead,talkAngle,Mathf.Max(Time.unscaledTime<talkUntil?talkLevel:0,Time.unscaledTime<gapeUntil?.085f:0));
+            expression?.Apply();if(talkHead)NativeVoicePresentation.Animate(talkHead,talkAngle,Mathf.Max(JawLevel(),Time.unscaledTime<gapeUntil?.085f:0));
             float dt=Time.unscaledDeltaTime;
             MoveRoot(dt);
             if(actor<=0)return; // Static portraits have no player or attention targets.
