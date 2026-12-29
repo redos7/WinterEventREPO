@@ -33,8 +33,14 @@ namespace StarlightCabaret
         /// The wall in three pieces round the hole, the first of them in its old place in the list.
         static JArray HoleIn(JArray solids)
         {
+            // The cleft behind the shelf is a hole of the same kind.
+            var mouth = V(WayOut["shelf"]["mouth"]);
+            return HoleIn(HoleIn(solids, Hole.x, Hole.z, HoleWide, HoleHigh), mouth.x, mouth.z, (float)WayOut["shelf"]["wide"], (float)WayOut["shelf"]["high"]);
+        }
+        static JArray HoleIn(JArray solids, float hx, float pz, float wide, float high)
+        {
             var cut = new JArray(); var more = new List<JArray>();
-            float px = Hole.x - .25f, pz = Hole.z, wide = HoleWide, high = HoleHigh;
+            float px = hx - .25f;
             foreach (var row in solids)
             {
                 float x = (float)row[0], y = (float)row[1], z = (float)row[2], w = (float)row[3], h = (float)row[4], d = (float)row[5];
@@ -49,6 +55,7 @@ namespace StarlightCabaret
         }
         void BuildPassage(Transform walls)
         {
+            // (Said of itself, for the walls of the cellar are built with it too.)
             BoxCollider Box(string name, Vector3 at, Vector3 size, global::Materials.Type kind)
             {
                 var part = new GameObject(name); part.transform.SetParent(walls, false); part.transform.localPosition = at;
@@ -58,6 +65,7 @@ namespace StarlightCabaret
             }
             var rows = (JArray)WayOut["solids"];
             for (int i = 0; i < rows.Count; i++) Box("Passage box " + i, V(rows[i]), new Vector3((float)rows[i][3], (float)rows[i][4], (float)rows[i][5]), global::Materials.Type.Gravel);
+            BuildCellar(Box);
             plug = Box("Mine box plug", new Vector3(Hole.x - .25f, HoleHigh / 2, Hole.z), new Vector3(.5f, HoleHigh, HoleWide), global::Materials.Type.Gravel);
         }
         /// The rock's own picture goes where the hole is; the rim of the hole covers the ragged edge.
@@ -66,10 +74,13 @@ namespace StarlightCabaret
             if (!NativeCabaretClient.Implements("escape")) return;
             var at = rock.vertices; var tris = rock.triangles; var keep = new List<int>(tris.Length);
             var low = new Vector3(-99, .06f, Hole.z - .45f); var high = new Vector3(-7.9f, .78f, Hole.z + .45f);
+            bool cleft = NativeCabaretClient.Implements("ways");
             for (int i = 0; i < tris.Length; i += 3)
             {
                 Vector3 a = at[tris[i]], b = at[tris[i + 1]], c = at[tris[i + 2]], least = Vector3.Min(a, Vector3.Min(b, c)), most = Vector3.Max(a, Vector3.Max(b, c));
-                bool touches = least.x < high.x && most.y > low.y && least.y < high.y && most.z > low.z && least.z < high.z;
+                bool Touches(Vector3 from, Vector3 to) => least.x < to.x && most.y > from.y && least.y < to.y && most.z > from.z && least.z < to.z;
+                // (Behind the shelf only what lies wholly in the rock: a loose stone stands in front of it.)
+                bool touches = Touches(low, high) || cleft && most.x < -8 && most.z > 3.95f && least.z < 4.55f && least.y < 1.8f && most.y > .06f;
                 if (!touches) { keep.Add(tris[i]); keep.Add(tris[i + 1]); keep.Add(tris[i + 2]); }
             }
             rock.SetTriangles(keep, 0);
@@ -314,7 +325,7 @@ namespace StarlightCabaret
         readonly Dictionary<int, (float at, Vector3 place, Transform spoon, Transform full)> spooners = new Dictionary<int, (float, Vector3, Transform, Transform)>();
         void EscapeHappened(string kind, Vector3 at, int actor, int streak)
         {
-            if (!wayBuilt) return;
+            if (!wayBuilt || WaysHappened(kind, at, actor, streak)) return;
             bool mine = actor == CabaretNetwork.Actor;
             switch (kind)
             {
@@ -328,7 +339,7 @@ namespace StarlightCabaret
                     s.at = Time.time; s.place = at; spooners[actor] = s;
                     Play("scoop", at, .4f); Dent(new Vector2(at.z - Hole.z, at.y - Hole.y), kind == "scoop"); Crumble(at, 6, 1); Soon(.3f, () => Play("toss", at + Vector3.right * .5f, .3f));
                     break;
-                case "board": case "gone": Nailed(); break;
+                case "board": case "gone": if (kind == "board" || at.z < 2 && at.x < -7) Nailed(); break;
                 // Two knuckles on the iron.
                 case "call": calledAt = streak == 1 ? Time.time : Time.time - 4.5f; Play("bars", at + new Vector3(0, -.25f, .4f), .45f, 1.7f); Soon(.17f, () => Play("bars", at + new Vector3(0, -.25f, .4f), .5f, 1.75f)); break;
                 case "daylight":
@@ -360,19 +371,19 @@ namespace StarlightCabaret
         void Escaping(double now, float hz, float t, float dt)
         {
             if (!wayBuilt || !(jail["escape"] is JObject way)) return;
-            wayOn = (bool?)way["on"] == true && (bool?)way["used"] != true;
+            wayOn = (bool?)way["on"] == true && (bool?)way["used"] != true && (way["way"] == null || (int)way["way"] == 0);
             bool open = (bool?)way["open"] == true, shut = (ulong?)way["board"] > now;
             tugged = (int?)way["tugs"] ?? 0;
             if (plug.enabled == open) plug.enabled = !open;
             wayOpen = open;
-            bool over = shut && wayOn || (bool?)way["used"] == true;
+            bool stoneWay = way["way"] == null || (int)way["way"] == 0, over = shut && wayOn || (bool?)way["used"] == true && stoneWay;
             // Put on while nobody looked: they are simply there.
             if (over && !boarded && t - boardAt > 1.5f) boardAt = t - 9;
             boarded = over;
             Boarding(t);
 
             // The stone: in its place, moved a finger's breadth with every tug, then on the floor.
-            bool lies = tugged >= Tugs && (wayOn || (bool?)way["used"] == true);
+            bool lies = tugged >= Tugs && (wayOn || (bool?)way["used"] == true && stoneWay);
             if (lies && stoneAt < 0) stoneAt = t - 9;
             if (!lies) stoneAt = -99;
             float shake = Mathf.Exp(-(t - tuggedAt) * 6) * Mathf.Sin((t - tuggedAt) * 38), outBy = wayOn ? tugged * .022f : 0, falls = lies ? Mathf.Clamp01((t - stoneAt) / StoneFalls) : 0, slid = Mathf.SmoothStep(0, 1, falls * 2), dropped = Mathf.Clamp01(falls * 2 - 1);
@@ -403,7 +414,7 @@ namespace StarlightCabaret
             // What little light there is by the bunks: enough to see one's hands by, and a pale seam round the stone before that.
             handLight.intensity = Mathf.MoveTowards(handLight.intensity, !wayOn || boarded ? 0 : lies ? .95f : .26f + .05f * Mathf.Sin(t * 1.7f), dt * 1.2f);
             handLight.color = lies ? new Color(1, .74f, .48f) : new Color(.62f, .78f, 1);
-            Under((ulong?)way["gather"] ?? 0, open, now, hz, t, dt);
+            Under(open ? (ulong?)way["gather"] ?? 0 : 0, open, now, hz, t, dt);
         }
         Vector3? stoneHome, boardHome;
         void Boarding(float t)
@@ -449,7 +460,7 @@ namespace StarlightCabaret
         // ---- the spoon in people's hands
         /// In the passage nobody carries a pick before them.
         bool Crawls(int actor) => (actor == CabaretNetwork.Actor ? Camera.main ? Camera.main.transform.position : (Vector3?)null : NativeCabaretClient.FindGuest(actor)?.position) is Vector3 at && at.x - Middle.x < (wayOpen && Mathf.Abs(at.z - Middle.z - Hole.z) < .6f ? -7.25f : -8.1f) && at.x - Middle.x > -15.6f;
-        bool Spooning(int actor) => wayBuilt && (Crawls(actor) || (actor == CabaretNetwork.Actor ? Time.time - spoonAt < .15f : spooners.TryGetValue(actor, out var s) && Time.time - s.at < 2.4f));
+        bool Spooning(int actor) => wayBuilt && (Crawls(actor) || Nailing(actor) || Stowed(actor) || (actor == CabaretNetwork.Actor ? Time.time - spoonAt < .15f : spooners.TryGetValue(actor, out var s) && Time.time - s.at < 2.4f));
         void Spoons(float t)
         {
             if (!wayBuilt) return;
@@ -505,7 +516,9 @@ namespace StarlightCabaret
         static readonly (string kind, string file, int most, string like, float pitch, float loud)[] EscapeFamilies =
         {
             ("scoop", "prison-scoop", 6, "crumbs", .8f, 1.4f), ("toss", "prison-toss", 4, "crumbs", 1.1f, 1), ("tug", "prison-tug", 3, "chute", 1.9f, .5f), ("stoneout", "prison-stoneout", 1, "stop", .8f, .8f),
-            ("board", "prison-board", 1, "thud", 1.2f, .8f), ("through", "prison-through", 1, "break", .7f, 1)
+            ("board", "prison-board", 1, "thud", 1.2f, .8f), ("through", "prison-through", 1, "break", .7f, 1),
+            ("latch", "prison-shelf-latch", 1, "stone", 1.7f, .7f), ("swing", "prison-shelf-swing", 1, "stop", .55f, .8f), ("nailout", "prison-nail-out", 4, "stone", 2.2f, .6f), ("nailfloor", "prison-nail-floor", 1, "stone", 2.4f, .5f), ("boardoff", "prison-board-off", 3, "break", 1.3f, .7f),
+            ("ridein", "prison-ride-in", 2, "crumbs", .7f, 1.2f), ("ridedrop", "prison-ride-drop", 1, "chute", .8f, 1), ("bump", "prison-truck-bump", 1, "stop", .7f, 1), ("hoiststop", "prison-hoist-stop", 1, "stop", .9f, .9f)
         };
         IEnumerable EscapeSounds()
         {

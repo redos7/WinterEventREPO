@@ -471,9 +471,10 @@ namespace StarlightCabaret
             {
                 var b = pair.Value;
                 float fa = now - b.flashAt;
-                if (b.renderers != null && fa < .6f)
+                if (b.renderers != null && b.flashAt >= 0)
                 {
-                    float amount = fa >= .6f ? 0 : fa < .12f ? .95f : Curve((fa - .12f) / .48f) * .95f;
+                    // (Not the game's impact curve: that one begins at nothing, so the white was gone for one frame and came back.)
+                    float amount = fa >= .6f ? 0 : fa < .12f ? .95f : .95f * (1 - (fa - .12f) / .48f) * (1 - (fa - .12f) / .48f);
                     foreach (var r in b.renderers)
                     {
                         if (!r) continue; r.GetPropertyBlock(flashBlock);
@@ -507,11 +508,6 @@ namespace StarlightCabaret
         static readonly System.Reflection.FieldInfo Animation = AccessTools.Field(typeof(GameplayManager), "cameraAnimation");
         /// The player's own setting for how much the camera moves (the stock camera's moves are all scaled by it).
         static float CameraAnimation() { try { return GameplayManager.instance && Animation != null ? Convert.ToSingle(Animation.GetValue(GameplayManager.instance)) : 1; } catch (Exception) { return 1; } }
-        static float Curve(float t)
-        {
-            try { var c = AssetManager.instance ? AssetManager.instance.animationCurveImpact : null; if (c != null) return Mathf.Clamp01(c.Evaluate(t)); } catch (Exception) { }
-            return 1 - t;
-        }
 
         // ---- made here
         /// A splat of snow seen from inside: lumpy, thick in the middle, thin and broken at the edge, flecks about it.

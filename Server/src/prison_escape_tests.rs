@@ -3,34 +3,36 @@ mod prison_escape_tests {
     use super::prison_tests::{HOST, evening, jail, run};
     use super::*;
 
+    /// (The stone: which way it is the world picks, prison_ways_tests.rs.)
     fn allow(r: &mut Room, on: bool) -> Result<()> {
+        r.jail.escape.ways.forced = Some(Way::Stone);
         r.quest_command(HOST, QuestCommand::JailEscape { on })
     }
-    fn local(r: &Room, actor: i32) -> Vector {
+    pub(super) fn local(r: &Room, actor: i32) -> Vector {
         r.physics.bodies[r.players[&actor].body].translation() - r.map.point(PRISON_AT)
     }
-    fn on_estate(r: &Room, actor: i32) -> Vector {
+    pub(super) fn on_estate(r: &Room, actor: i32) -> Vector {
         r.physics.bodies[r.players[&actor].body].translation() - r.map.point([0., 0., 0.])
     }
-    fn in_mine(r: &Room, actor: i32) -> bool {
+    pub(super) fn in_mine(r: &Room, actor: i32) -> bool {
         r.players[&actor].mine && r.is_jailed(actor) && in_cell(local(r, actor))
     }
-    fn left(r: &Room, actor: i32) -> f64 {
+    pub(super) fn left(r: &Room, actor: i32) -> f64 {
         (r.jail.inside[&actor].until - r.tick) as f64 / crate::ticks(1.) as f64
     }
-    fn news(r: &Room) -> Vec<String> {
+    pub(super) fn news(r: &Room) -> Vec<String> {
         r.jail.news.iter().map(|n| format!("{} {}", n.1, n.2)).collect()
     }
-    fn told(r: &Room, kind: &str) -> bool {
+    pub(super) fn told(r: &Room, kind: &str) -> bool {
         r.jail.work.events.iter().any(|e| e.2 == kind)
     }
-    fn put(r: &mut Room, actor: i32, at: [f32; 3]) {
+    pub(super) fn put(r: &mut Room, actor: i32, at: [f32; 3]) {
         let to = r.map.point(PRISON_AT) + Vector::from_array(at);
         let body = r.players[&actor].body;
         r.physics.bodies[body].set_translation(to, true);
         r.physics.bodies[body].set_linvel(Vector::ZERO, true);
     }
-    fn place(r: &mut Room, actor: i32, at: Vector) {
+    pub(super) fn place(r: &mut Room, actor: i32, at: Vector) {
         let to = r.map.point([0., 0., 0.]) + at;
         let body = r.players[&actor].body;
         r.physics.bodies[body].set_translation(to, true);
@@ -40,11 +42,11 @@ mod prison_escape_tests {
         put(r, actor, [-7.0, 0.9, -0.75]);
     }
     /// The guard asleep for as long as the test needs him to be.
-    fn asleep(r: &mut Room) {
+    pub(super) fn asleep(r: &mut Room) {
         r.jail.work.guard_do(r.tick, Guard::Nod, 0);
         r.jail.work.guard.until = r.tick + span(9999.);
     }
-    fn work(r: &mut Room, actor: i32, k: JailWork) -> Result<()> {
+    pub(super) fn work(r: &mut Room, actor: i32, k: JailWork) -> Result<()> {
         r.quest_command(actor, QuestCommand::JailWork { k })
     }
     fn scoop(r: &mut Room, actor: i32, at: [f32; 2]) -> Result<()> {
@@ -83,7 +85,7 @@ mod prison_escape_tests {
         r
     }
     /// On their own legs: crouched, along `way`, for so long.
-    fn crawl(r: &mut Room, actor: i32, way: [f32; 2], seconds: f64) {
+    pub(super) fn crawl(r: &mut Room, actor: i32, way: [f32; 2], seconds: f64) {
         for _ in 0..crate::ticks(seconds) {
             let seq = r.players[&actor].last_seq + 1;
             r.input(actor, Input { seq, direction: way, crouch: true, crawl: true, ..Default::default() }).unwrap();
@@ -111,7 +113,7 @@ mod prison_escape_tests {
         r
     }
     /// So many seconds with everybody's client still there.
-    fn alive(r: &mut Room, who: &[i32], seconds: f64) {
+    pub(super) fn alive(r: &mut Room, who: &[i32], seconds: f64) {
         for _ in 0..crate::ticks(seconds) {
             for a in who {
                 if let Some(p) = r.players.get(a) {
@@ -467,7 +469,8 @@ mod prison_escape_tests {
         assert!((on_estate(&r, 1) - at).length() < 3.2 && !r.players[&1].mine, "in the snow, and no further");
         run(&mut r, 0.8);
         assert!(in_mine(&r, 1));
-        assert!((left(&r, 1) - rest).abs() < 0.6, "{} of {rest}", left(&r, 1));
+        // (And three minutes for being caught, prison_ways_tests.rs.)
+        assert!((left(&r, 1) - rest - CAUGHT_YARD).abs() < 0.6, "{} of {rest}", left(&r, 1));
         assert_eq!(news(&r).last().unwrap(), "caught guest1");
         assert!(r.jail.escape.run.is_none() && r.jail.work.picks.contains(&1));
         // Nothing comes of it a second time.
@@ -801,7 +804,7 @@ mod prison_escape_tests {
             r.join(5, "Guest1".into()).unwrap();
             run(&mut r, 0.3);
             assert!(in_mine(&r, 5));
-            assert!((left(&r, 5) - rest).abs() < 0.6, "{} of {rest}", left(&r, 5));
+            assert!((left(&r, 5) - rest - CAUGHT_YARD).abs() < 0.6, "{} of {rest}", left(&r, 5));
         }
         // From under the snow too.
         let mut r = dug(2, &[1, 2], 600);

@@ -1,0 +1,42 @@
+{
+ "HorseA": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "used": false,
+  "preview_task": "01a2c179-6bf1-75ab-9112-681ef19dcaeb",
+  "refine_task": "01a2c17a-149d-7554-b225-4211fea874f1",
+  "polycount": 3200,
+  "prompt": "Old carved wooden rocking-horse body without rockers: a sturdy toy horse standing on four straight legs spread a little fore and aft, arched neck, friendly big head, thick carved wavy mane, short thick tail, red saddle with a cream blanket under it, simple bridle. Hand-made antique Christmas toy look, chunky simple readable shapes, thick parts, worn paint, warm colours, single object, no base, no rockers, no wheels, no text, game prop.",
+  "texture_prompt": "Hand painted old wood: dapple cream-grey horse, dark brown mane and tail, faded red saddle and bridle with small brass studs, cream blanket with a red edge, paint worn to bare wood at the edges, matte, no text"
+ },
+ "HorseB": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "used": false,
+  "preview_task": "01a2c179-7e5a-76cc-9d61-192fc48fcd34",
+  "refine_task": "01a2c17a-2386-7656-a99e-b43c76a60104",
+  "polycount": 3200,
+  "prompt": "A Christmas toy horse carved from one block of wood, standing, front legs reaching forward and hind legs reaching back as if at a gallop, short strong neck, big kind eyes, thick rope mane and rope tail, red saddle. No rockers, no base, no wheels. Hand-made antique toy look, chunky simple readable shapes, thick parts, worn paint, warm colours, single object, no text, game prop.",
+  "texture_prompt": "Hand painted old wood: warm chestnut-red horse with cream dapples and cream socks, rope mane in pale straw colour, dark red saddle with brass studs, worn to bare wood at the edges, matte, no text"
+ },
+ "Skaters": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "used": true,
+  "preview_task": "01a2c179-8c23-703c-81ce-ec8cb15b17dd",
+  "refine_task": "01a2c17a-31ab-75d1-bead-d272b587491c",
+  "polycount": 1400,
+  "prompt": "Two tiny carved wooden figures skating as a couple, holding both hands, a girl in a red coat with a white fur hem and a boy in a dark green coat and a red scarf, round heads, simple smiling faces, standing close together on one small round disc. Hand-made antique music box figures, chunky very simple readable shapes, thick parts, worn paint, warm colours, single object, no text, game prop.",
+  "texture_prompt": "Hand painted old wood: red coat, dark green coat, cream fur, rosy cheeks, small black eyes, pale blue disc like ice, matte, no text"
+ },
+ "HorseC": {
+  "service": "Meshy text-to-3d, meshy-t2.5 smart-topology, refine 2k",
+  "credits": 15,
+  "used": true,
+  "preview_task": "01a2c17d-c132-7642-9952-5341e4a530a7",
+  "refine_task": "01a2c17e-452c-72f9-95d4-a67eed178ba6",
+  "polycount": 2600,
+  "prompt": "Chubby antique nursery toy horse carved from a few thick blocks of wood: barrel body, four short stubby cylinder legs, oversized rounded head on a short thick arched neck, small peg ears, round painted button eyes, mane and tail cut from thick saw-tooth wooden plates, simple red saddle block on its back. Stylised, not realistic, no muscles, no anatomy. Folk art Christmas toy, very chunky simple readable shapes, single object, no base, no rockers, no wheels, no text, game prop.",
+  "texture_prompt": "Hand painted folk art wood: cream white horse with big soft grey apple dapples, dark brown mane and tail, bright red saddle with a gold star, red bridle painted on, black round eyes, rosy cheek, visible wood grain, paint worn at the edges, matte, no text"
+ }
+}

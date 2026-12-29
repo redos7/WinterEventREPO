@@ -35,6 +35,9 @@ pub struct SavedMine {
     /// Blocks brought down this evening, by name.
     #[serde(default)]
     pub blocks: BTreeMap<String, u32>,
+    /// Which way out it was last (0: none yet, else one more than its number): the next evening it is another.
+    #[serde(default)]
+    pub way: u8,
 }
 #[derive(Default)]
 struct Finds {
@@ -190,10 +193,11 @@ impl Room {
         for (kind, who, _) in f.out.values() {
             shelf.entry(*kind).or_insert_with(|| who.clone());
         }
-        SavedMine { shelf: shelf.into_iter().collect(), crowned: f.crowned, steps: f.steps, walls: if f.walls == [0; 8] { Vec::new() } else { f.walls.to_vec() }, rounds: f.rounds, blocks: f.blocks.clone() }
+        SavedMine { shelf: shelf.into_iter().collect(), crowned: f.crowned, steps: f.steps, walls: if f.walls == [0; 8] { Vec::new() } else { f.walls.to_vec() }, rounds: f.rounds, blocks: f.blocks.clone(), way: Way::told(self.jail.way().or(self.jail.escape.ways.last)) }
     }
     pub(crate) fn mine_restore(&mut self, saved: Option<SavedMine>) {
         let Some(s) = saved else { return };
+        self.jail.escape.ways.last = Way::of(s.way);
         let f = &mut self.jail.finds;
         f.shelf = s.shelf.into_iter().filter(|(k, _)| *k < WONDERS).map(|(k, who)| (k, who.chars().take(64).collect())).collect();
         f.crowned = s.crowned;

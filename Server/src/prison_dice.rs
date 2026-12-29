@@ -63,7 +63,7 @@ impl Room {
             return (w.nut != Some(lump) && !self.jail.finds.out.contains_key(&lump) && self.prop_holders(held).count() == 1).then_some(Some(lump));
         }
         let cart = &self.jail.work.cart;
-        (!cart.load.is_empty() && cart.ride != Ride::Tip).then_some(None)
+        (!cart.load.is_empty() && !cart.up()).then_some(None)
     }
     fn dice_begin(&mut self, actor: i32) -> Result<()> {
         let tick = self.tick;

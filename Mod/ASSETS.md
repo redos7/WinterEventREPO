@@ -66,6 +66,18 @@ same script: `Authoring/Foley/Takes/escape-*.wav` (Unity AI, ElevenLabs Sound Ef
 Its models (`Map/PrisonEscape.glb`, `Map/PrisonDrift.glb`) are made by `Authoring/prison/escape.py` and `drift.py` in Blender, the picture of frozen earth by
 `Authoring/prison/earth.py` (NumPy); no outside models or pictures.
 
+Two more ways out (`Map/PrisonWays.glb`, `Map/PrisonYard.glb`): the shelf that swings, boards, nail, cleft, cellar, coal cover, truck, tunnel, cellar door
+and siding are modelled, lit and baked by `Authoring/prison/ways.py` and `yard.py` in Blender, with no outside models or pictures.
+The grain of the chalk strokes (`Mod/Prison/ChalkGrain.png`) is computed by `Authoring/prison/chalk_grain.py` (NumPy).
+The block for two, its wedge, slate, chalk and rag and the big finds behind the block (`Map/PrisonDuo.glb`) are made the same way by `Authoring/prison/duo.py`.
+Two parts of them come from 3D models made with Meshy (text to 3D, `meshy-t2.5`), baked again into the file's own sheet: the rocking horse (its runners are
+made by hand) and the skating pair of the music box. Reduced sources, task ids and prompts: `Authoring/prison/sources/big/` (`tasks.json` also lists the
+two horses that are not used).
+Their sounds (`Audio/foley-prison-shelf-*`, `nail-*`, `board-off-*`, `cleft`, `hatch-bang`, `ride-*`, `hoist-stop`, `truck-bump`, `wedge-*`, `dzing-*`, `grind`,
+`blockcrack-*`, `blockfall`, `box-wind`, `horse`, `shipbell`, `chalk-*`, `rag`) are cut and laid together by `Authoring/prison/ways_sounds.py` from ElevenLabs
+Sound Effects V3 takes made through Unity AI (`Authoring/Foley/Takes/ways-*.wav`, `ride-*.wav`, `duo-*.wav`, a record beside each) and older takes of the
+project, with synthesis. `box-tune` (the work tune's own melody), `box-end`, `bigfind`, `star-switch`, `horn-1` to `horn-3` and `chalk-end` are synthesised alone.
+
 The prisoner's robe (`Mod/HostSuits/suit5.bin`, `tex-5`, `digits.png`, `Map/PrisonBauble.glb`) is sculpted, painted and rigged by
 `Authoring/ChristmasWardrobe/prisoner.py` after a drawing made with an image model; the drawing itself is not in the mod. The digits are set in
 PT Sans Narrow Bold (SIL Open Font License, `Mod/FestiveFonts`), rounded and distressed.

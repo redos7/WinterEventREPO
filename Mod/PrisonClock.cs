@@ -61,7 +61,7 @@ namespace StarlightCabaret
             var jail = Prison.State;
             var director = GameDirector.instance;
             bool loading = director && (director.currentState == GameDirector.gameState.Load || director.currentState == GameDirector.gameState.Start);
-            if (jail == null || loading) { news.Forget(); told = 0; sitting = false; if (root) Drop(); return; }
+            if (jail == null || loading) { news.Forget(); told = 0; sitting = false; rest = addAt = -1; if (root) Drop(); return; }
             Tell(jail);
             bool now = Prison.Sentence(CabaretNetwork.Actor, out ulong end, out _) && !PrisonEscape.Runs(CabaretNetwork.Actor);
             float hz = NativeCabaretClient.TickHz;
@@ -73,12 +73,16 @@ namespace StarlightCabaret
                 shown = PrisonRules.Left(end, Prison.Now, hz);
                 told = Sent(jail);
                 Sound(QuestReplaceKit.Slam, .5f);
+                // Back from outside: what stood there when one flew out, and then what being caught has cost.
+                int cost = rest >= 0 && restTold == told ? Mathf.RoundToInt(shown - rest) : 0; if (cost > 1) { addBy = cost; addAt = Time.unscaledTime + Arrives + .25f; }
             }
             else if (now)
             {
+                if (addAt > 0 && Time.unscaledTime >= addAt) { addAt = -1; Adds(addBy); }
                 uint tells = Sent(jail);
                 int cut = PrisonRules.Cut(until, end, told, tells, hz);
                 if (cut > 0) Took(cut, jail);
+                int more = PrisonRules.Added(until, end, told, tells, hz); if (more > 0) Adds(more);
                 told = tells; until = end;
             }
             else if (sitting)
@@ -87,6 +91,10 @@ namespace StarlightCabaret
                 Note(null, PrisonEscape.Runs(CabaretNetwork.Actor) ? L.T("Побег!") : sentHome == "freed" ? L.T("Вас выпустили!") : L.T("Свобода!"));
                 Sound(EventFoley.Effect("whistle", owned), .4f);
             }
+            // Outside it stands still: what is left of it when the minute is over.
+            if (jail["escape"]?["run"] is JObject run && PrisonEscape.Runs(CabaretNetwork.Actor) && Prison.Sentence(CabaretNetwork.Actor, out ulong stands, out _)) { rest = (stands - (double)(ulong)run["until"] is var ticks && ticks > 0) ? (float)(ticks / hz) : 0; restTold = Sent(jail); }
+            else if (sitting && addAt < 0) rest = -1;
+            if (!sitting) addAt = -1;
             if (root) Draw(hz);
         }
         /// The serial of the news of one's own being sent here, as long as it is told.
@@ -122,17 +130,33 @@ namespace StarlightCabaret
             if (jail["events"] is JArray rows) foreach (var e in rows)
                 why = (string)e[2] switch { "lever" => L.T("полный бункер"), "tune" => L.T("песенка на трубах"), "crack" => L.T("золотой орех"), _ => why };
             wasAt = shown; rolled = Time.unscaledTime;
-            Note("−" + seconds + L.T(" с"), why);
+            // (He who is found in the cart fills the bunker with its coal: what that takes off is not said over what being found has cost.)
+            if (costs && Time.unscaledTime < noteAt + noteFor) late = ("−" + seconds + L.T(" с"), why); else Note("−" + seconds + L.T(" с"), why);
             Sound(QuestReplaceKit.Ding, .55f);
         }
-        void Note(string much, string text)
+        /// Caught in the act: the clock jumps up, and says by how much.
+        void Adds(int seconds)
         {
-            noteAt = Time.unscaledTime;
+            wasAt = shown; rolled = Time.unscaledTime;
+            Note("+" + PrisonRules.Clock(seconds), "", true);
+            Sound(QuestReplaceKit.Clang, .5f, .8f);
+        }
+        float noteFor = 4.5f, rest = -1, addAt = -1; int addBy; uint restTold;
+        /// What it costs is nearly twice as large as what is taken off, white on red, and stands for three seconds.
+        const float Large = 1.8f, Stands = 3, Fades = .4f, Pops = .15f;
+        static readonly Color Cost = new Color32(0xd3, 0x1c, 0x12, 0xff);
+        bool costs; (string much, string why)? late;
+        void Note(string much, string text, bool cost = false)
+        {
+            noteAt = Time.unscaledTime; costs = cost; late = null; noteFor = cost ? Stands + Fades : 4.5f;
+            slip.GetComponent<Image>().color = cost ? Cost : Color.white; taken.color = cost ? Color.white : Dark; taken.fontSize = cost ? 33 * Large : 33;
             taken.text = much ?? ""; said.text = text;
             // A label that has never been on measures nothing.
             note.gameObject.SetActive(true); slip.gameObject.SetActive(true);
-            float a = much == null ? 0 : taken.GetPreferredValues(taken.text, 999, 0).x + 20, b = said.GetPreferredValues(text, 999, 0).x + 4, gap = much == null ? 0 : 9, left = (Wide - a - gap - b) / 2;
-            At(slip, left, 0, a, 38); At(said.rectTransform, left + a + gap, 0, b, 38);
+            float a = much == null ? 0 : taken.GetPreferredValues(taken.text, 999, 0).x + (cost ? 20 * Large : 20), b = said.GetPreferredValues(text, 999, 0).x + 4, gap = much == null ? 0 : 9, left = (Wide - a - gap - b) / 2;
+            At(slip, left, 0, a, cost ? 38 * Large : 38); At(said.rectTransform, left + a + gap, 0, b, 38);
+            // (It grows from its middle.)
+            if (cost) { slip.pivot = new Vector2(.5f, .5f); slip.anchoredPosition = new Vector2(left + a / 2, -19 * Large); }
             slip.gameObject.SetActive(much != null);
         }
 
@@ -142,6 +166,7 @@ namespace StarlightCabaret
             float t = Time.unscaledTime, dt = Time.unscaledDeltaTime, age = t - began, gone = ended < 0 ? 0 : t - ended;
             if (gone > Leaves + .4f) { Drop(); return; }
             float left = sitting ? PrisonRules.Left(until, Prison.Now, hz) : sentHome == null && PrisonEscape.Runs(CabaretNetwork.Actor) ? shown : 0;
+            if (addAt > 0) left = Mathf.Max(0, left - addBy);
             shown = t - rolled < .8f ? Mathf.Lerp(wasAt, left, Mathf.SmoothStep(0, 1, (t - rolled) / .8f)) : left;
             string clock = PrisonRules.Clock(shown);
             int colon = clock.IndexOf(':');
@@ -167,11 +192,14 @@ namespace StarlightCabaret
             Puff(t, dt, Mathf.Abs(x - was) / Mathf.Max(dt, .001f));
             Eyes(t, dt, second);
 
-            float word = t - noteAt, flies = 1 - Mathf.Pow(1 - Mathf.Clamp01(word / .32f), 3);
-            bool stays = ended >= 0 || word < 4.5f;
+            if (late is var (much, why) && t >= noteAt + noteFor) Note(much, why);
+            float word = t - noteAt, flies = costs ? 1 : 1 - Mathf.Pow(1 - Mathf.Clamp01(word / .32f), 3), small = 1 - Mathf.Clamp01(word / Pops);
+            bool stays = ended >= 0 || word < noteFor;
             note.gameObject.SetActive(stays);
-            note.anchoredPosition = new Vector2(0, -299 - 46 * (1 - flies));
-            note.GetComponent<CanvasGroup>().alpha = Mathf.Clamp01(word / .18f) * (ended >= 0 ? 1 : Mathf.Clamp01((4.5f - word) / .4f));
+            note.anchoredPosition = new Vector2(0, -(costs ? 305 : 299) - 46 * (1 - flies));
+            // It comes large and is at rest in no time: nothing swings after that.
+            slip.localScale = Vector3.one * (costs ? 1 + .4f * small * small : 1);
+            note.GetComponent<CanvasGroup>().alpha = Mathf.Clamp01(word / (costs ? .05f : .18f)) * (ended >= 0 ? 1 : Mathf.Clamp01((noteFor - word) / Fades));
             group.alpha = (QuestConsole.DeskOpen ? 0 : 1) * Mathf.Clamp01(age / .4f) * Mathf.Clamp01((Leaves + .3f - gone) / .5f);
         }
         void Puff(float t, float dt, float pace)
@@ -248,7 +276,7 @@ namespace StarlightCabaret
             Blob(post, round, Color.white, 22, 22).anchoredPosition = new Vector2(791, -133);
             lamp = Blob(post, round, Red, 15, 15).GetComponent<Graphic>(); lamp.rectTransform.anchoredPosition = new Vector2(791, -133);
 
-            note = Node("Note", panel); note.gameObject.AddComponent<CanvasGroup>(); At(note, 0, 299, Wide, 38); note.gameObject.SetActive(false); noteAt = -99;
+            note = Node("Note", panel); note.gameObject.AddComponent<CanvasGroup>(); At(note, 0, 299, Wide, 38); note.gameObject.SetActive(false); noteAt = -99; costs = false; late = null;
             slip = Node("Taken off", note); slip.gameObject.AddComponent<Image>().raycastTarget = false; slip.gameObject.SetActive(false);
             taken = Label("Seconds", slip, 33, Dark, 1, ""); taken.rectTransform.anchorMin = Vector2.zero; taken.rectTransform.anchorMax = Vector2.one; taken.rectTransform.sizeDelta = taken.rectTransform.anchoredPosition = Vector2.zero;
             said = Label("For what", note, 36, Color.white, 1, "");

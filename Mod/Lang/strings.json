@@ -6760,6 +6760,10 @@
    "ru": "   Потрясти дверь",
    "en": "   Rattle the door"
   },
+  "prison.2202708a": {
+   "ru": "у железной дороги, за рынком • ловите касанием",
+   "en": "by the railway, beyond the market • catch by touching"
+  },
   "prison.25d17734": {
    "ru": "Орех — Щелкунчику в окошко",
    "en": "Take the nut to the Nutcracker's hatch"
@@ -6876,6 +6880,10 @@
    "ru": "Стучишь фальшиво. У меня во дворце за это… тоже стучали.",
    "en": "You are off key. At my palace, for that… they knocked too."
   },
+  "prison.5e474e90": {
+   "ru": "   Лечь в тележку",
+   "en": "   Lie down in the cart"
+  },
   "prison.610e7e45": {
    "ru": "Игрок сейчас в тюрьме",
    "en": "The player is in prison now"
@@ -6883,6 +6891,10 @@
   "prison.613f3a48": {
    "ru": "Эта жала. Зато какая походка была!",
    "en": "That one pinched. But what a walk it gave me!"
+  },
+  "prison.63380099": {
+   "ru": "за залом, у стеклянной стены • ловите касанием",
+   "en": "behind the hall, at the glass wall • catch by touching"
   },
   "prison.63ae6ca9": {
    "ru": "банка шпрот",
@@ -6956,6 +6968,10 @@
    "ru": "Идём к решётке: ",
    "en": "To the bars: "
   },
+  "prison.950090b6": {
+   "ru": "   Вылезти",
+   "en": "   Climb out"
+  },
   "prison.96238e34": {
    "ru": "Я тут не сижу. Я тут царствую.",
    "en": "I am not locked up here. I reign here."
@@ -6999,6 +7015,10 @@
   "prison.a62b34c4": {
    "ru": "ведущий закрыл лаз",
    "en": "the host has closed the way out"
+  },
+  "prison.a65af69f": {
+   "ru": " • +{0} мин",
+   "en": " • +{0} min"
   },
   "prison.a93e3386": {
    "ru": "беглец|беглеца|беглецов",

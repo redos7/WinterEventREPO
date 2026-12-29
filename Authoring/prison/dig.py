@@ -3,7 +3,7 @@ painted into sheets of their own beside today's Prison.glb, which stays as it is
 mine: Map/PrisonMine.glb: Rails, Tip.stand, Tip.arms, Tip.tower, Tip.cradle, Tip.wheel, Shelf (lit where they stand), Cart2.*, Prop.* (lit by a soft light of their own).
       and the coal wall, Seam<face>.<0|1|2|back>.d0.
 deep: Map/PrisonDeep.glb: Seam<face>.<0|1|2|back|glow>.d<1-3>, a sheet for each depth.
-life, escape, drift: Map/PrisonLife.glb, Map/PrisonEscape.glb, Map/PrisonDrift.glb, described in life.py, escape.py and drift.py.
+life, escape, drift, ways, yard, duo: Map/PrisonLife.glb, PrisonEscape.glb, PrisonDrift.glb, PrisonWays.glb, PrisonYard.glb, PrisonDuo.glb, described in the script of that name.
 --only Finds bakes one sheet of `mine` by itself (then dig_merge.py). --show renders the unbaked models instead (see SHOW)."""
 import numpy as np
 WHAT = arg('--dig'); SIZE, SPP = int(arg('--size', '2048')), int(arg('--samples', '192'))
@@ -88,10 +88,11 @@ def apart(ob, m):
         bm = whole.copy(); l = bm.faces.layers.int['node']; bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[l] != i], context='FACES'); p = PARTS[names[i]]
         me = bpy.data.meshes.new(names[i]); bm.to_mesh(me); bm.free(); me.materials.clear(); me.materials.append(m); me.polygons.foreach_set('material_index', [0] * len(me.polygons)); me.transform(Matrix.Scale(p.get('grow', 1.), 4) @ Matrix.Translation(-p['pivot']))
         for u in [u.name for u in me.uv_layers if u.name != 'Sheet']: me.uv_layers.remove(me.uv_layers[u])
-        for a in [a.name for a in me.attributes if a.name in ('fine', 'node', 'heat', 'rim', 'bulb', 'hue')]: me.attributes.remove(me.attributes[a])
+        for a in [a.name for a in me.attributes if a.name in ('fine', 'node', 'heat', 'rim', 'bulb', 'hue', 'local')]: me.attributes.remove(me.attributes[a])
         o = bpy.data.objects.new(names[i], me); scene.collection.objects.link(o); o.location = p['put']; out.append(o)
     whole.free(); bpy.data.objects.remove(ob, do_unlink=True); return out
 def export(final, target):
+    odd = [o.name for o in final if o.name[-4:-3] == '.' and o.name[-3:].isdigit()]; assert not odd, ('these names were taken', odd)
     pick_only(final)
     bpy.ops.export_scene.gltf(filepath=str(target), export_format='GLB', use_selection=True, export_yup=True, export_apply=False, export_image_format='JPEG', export_jpeg_quality=int(arg('--jpeg', '86')),
                               export_texcoords=True, export_normals=True, export_materials='EXPORT', export_cameras=False, export_lights=False, export_extras=False)
@@ -124,7 +125,7 @@ if WHAT == 'mine':
     if '--no-finds' not in argv: finds()
     if '--no-wall' not in argv and '--only' not in argv: include('dig_wall.py'); walls([0])
 if WHAT == 'deep': include('dig_wall.py'); walls([int(d) for d in arg('--depths', '123')])
-if WHAT in ('life', 'escape', 'drift'): crown_paints(); include(WHAT + '.py')
+if WHAT in ('life', 'escape', 'drift', 'ways', 'yard', 'duo'): crown_paints(); include(WHAT + '.py')
 
 
 scene.cycles.samples = SPP; scene.cycles.use_adaptive_sampling = False; scene.cycles.max_bounces = 6; scene.cycles.use_denoising = True
@@ -175,5 +176,5 @@ else:
             obs = [o for n in groups[sheet_] for o in PARTS[n]['obs']]; size = globals().get('SIZES', {}).get(sheet_, SIZE // 2 if sheet_.endswith('Things') else SIZE)
             ob = one(obs, 'Sheet' + sheet_); ob.hide_render = False; unwrap(ob, size); image = raw(sheet_, size); cook(ob, image); print('BAKED', sheet_, size, flush=True); final += apart(ob, painted(pre + sheet_, developed(pixels(image), pre + sheet_))) 
             for n in groups[sheet_]: PARTS[n]['obs'] = []
-        final += globals().get('GLOWING', lambda: [])(); export(final, ROOT / arg('--out', dict(mine='Map/PrisonMine.glb', life='Map/PrisonLife.glb', escape='Map/PrisonEscape.glb', drift='Map/PrisonDrift.glb')[WHAT]))
+        final += globals().get('GLOWING', lambda: [])(); export(final, ROOT / arg('--out', dict(mine='Map/PrisonMine.glb', life='Map/PrisonLife.glb', escape='Map/PrisonEscape.glb', drift='Map/PrisonDrift.glb', ways='Map/PrisonWays.glb', yard='Map/PrisonYard.glb', duo='Map/PrisonDuo.glb')[WHAT]))
     else: export(bake_walls(), ROOT / arg('--out', 'Map/PrisonDeep.glb'))

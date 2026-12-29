@@ -1400,6 +1400,26 @@ namespace StarlightCabaret
                     if (Melted(m)) { c.Rate[i] = 0; c.Live--; c.V[q + 1] = c.V[q + 2] = c.V[q + 3] = c.V[q]; c.Dirty = true; }
                 }
         }
+        /// The first print of an evening costs a moment: the snow's shape is read, a sheet for prints is made, its paint is drawn
+        /// for the first time. For whoever is about to be thrown out into the snow it is done beforehand (PrisonYard.cs): the
+        /// marks of a landing at `at`, gone again (Unwarm) before anybody comes down there.
+        internal static bool Warm(Vector3 at)
+        {
+            var p = Instance; if (!p || p.Under(at, out var point, out var normal) != Ground.Snow) return false;
+            p.Stamp(Kind.Splash, point, normal, Vector3.forward, 1, 1); p.Stamp(Kind.Land, point, normal, Vector3.forward, FootWidth, FootLength);
+            return true;
+        }
+        internal static void Unwarm(Vector3 centre, float radius)
+        {
+            var p = Instance; if (!p) return;
+            foreach (var c in p.all)
+                for (int i = 0; i < PerChunk; i++)
+                {
+                    if (c.Rate[i] <= 0) continue;
+                    int q = i * 4; var m = (c.V[q] + c.V[q + 2]) * .5f;
+                    if ((m - centre).sqrMagnitude < radius * radius) { c.Rate[i] = 0; c.Live--; c.V[q + 1] = c.V[q + 2] = c.V[q + 3] = c.V[q]; c.Dirty = true; }
+                }
+        }
         static bool Melted(Vector3 p)
         {
             foreach (var m in melts) { float dx = p.x - m.x, dz = p.z - m.z; if (dx * dx + dz * dz < m.w * m.w && Mathf.Abs(p.y - m.y) < 2) return true; }

@@ -79,6 +79,8 @@ enum Ride {
     Glide { to: f32, until: u64 },
     /// In the arms.
     Tip,
+    /// Lifted with somebody under the coal (prison_ways.rs): it hangs there until it tips on at `over` (0: not yet).
+    Hoist { over: u64 },
 }
 #[derive(Clone, Debug)]
 struct Cart {
@@ -118,7 +120,7 @@ impl Cart {
                 let k = (t / whole).min(1.);
                 (self.s + (to - self.s) * k * k * (3. - 2. * k), (to - self.s) * 6. * k * (1. - k) / whole)
             }
-            Ride::Tip => (self.s, 0.),
+            Ride::Tip | Ride::Hoist { .. } => (self.s, 0.),
         }
     }
     fn set(&mut self, tick: u64, s: f32, ride: Ride) {
@@ -154,7 +156,7 @@ impl Room {
     fn cart_catches(&self, face: usize) -> bool {
         let cart = &self.jail.work.cart;
         let ([x, _], way) = rail_at(cart.at(self.tick).0);
-        cart.ride != Ride::Tip && way[1] == 0. && (x - prison_plan().faces[face].at[0]).abs() <= CART_CATCHES
+        !cart.up() && way[1] == 0. && (x - prison_plan().faces[face].at[0]).abs() <= CART_CATCHES
     }
     fn cart_takes(&mut self, depth: u8, by: i32) {
         let (tick, s) = (self.tick, self.jail.work.cart.at(self.tick).0);
@@ -175,7 +177,7 @@ impl Room {
         let (mut push, mut hands, mut run, mut on) = (0i32, 0, false, false);
         let mut near: Vec<(i32, f32)> = Vec::new();
         for (actor, p) in &self.players {
-            if !p.mine {
+            if !p.mine || self.jail.stows(*actor) {
                 continue;
             }
             let off = self.physics.bodies[p.body].translation() - centre;
@@ -204,11 +206,14 @@ impl Room {
         if push != 0 {
             w.cart.pushed = tick;
         }
+        // With somebody in it, it goes up as if it were full, and once he is through it waits there for the next.
+        let laden = !w.cart.load.is_empty() || self.jail.escape.ways.lies.is_some();
+        let waits = self.jail.escape.line_open();
         // Drawn in by the chain or up in the hoist.
-        let mut held = false;
+        let mut held = cart.up();
         match cart.ride {
+            Ride::Hoist { .. } => {}
             Ride::Tip => {
-                held = true;
                 let age = tick - cart.from;
                 if age >= span(TIP_POURS) && !cart.poured {
                     let load = std::mem::take(&mut w.cart.load);
@@ -222,7 +227,7 @@ impl Room {
                     }
                     self.revision += 1;
                 } else if age >= span(TIP_DONE) {
-                    w.cart.homing = true;
+                    w.cart.homing = !waits;
                     w.cart.set(tick, s, Ride::Roll { v: 0., to: 0. });
                     self.revision += 1;
                 }
@@ -275,12 +280,12 @@ impl Room {
                     w.cart.homing = false;
                 }
                 // Empty and forgotten it comes by itself to whoever digs.
-                if !w.cart.homing && w.cart.load.is_empty() && push == 0 && v == 0. && (home - s).abs() > CART_CATCHES
+                if !w.cart.homing && !laden && !waits && push == 0 && v == 0. && (home - s).abs() > CART_CATCHES
                     && tick >= cart.pushed + span(CART_FORGOTTEN) && tick <= w.worked + span(3.)
                 {
                     w.cart.homing = true;
                 }
-                if !gliding && !on && !met && push > 0 && v > 0. && s >= end - CART_CAUGHT && s < end && !w.cart.load.is_empty() {
+                if !gliding && !on && !met && push > 0 && v > 0. && s >= end - CART_CAUGHT && s < end && laden {
                     w.cart.set(tick, s, Ride::Glide { to: end, until: tick + span(CAUGHT_LASTS) });
                     w.cart.caught = true;
                     w.tell(tick, "caught", Vector::new(at[0], 0.4, at[1]), 0);
@@ -295,8 +300,9 @@ impl Room {
                         self.revision += 1;
                     }
                 }
-                if s >= end && !on && !w.cart.load.is_empty() {
-                    w.cart.set(tick, end, Ride::Tip);
+                let lone = waits && self.jail.escape.ways.lies.is_some();
+                if s >= end && !on && laden && !lone {
+                    w.cart.set(tick, end, if self.jail.escape.ways.lies.is_some() { Ride::Hoist { over: 0 } } else { Ride::Tip });
                     w.cart.poured = false;
                     w.cart.caught = false;
                     w.tell(tick, "tip", Vector::new(at[0], 0.8, at[1]), 0);
@@ -326,7 +332,7 @@ impl Room {
     /// Loose coal under the rim goes in; a full cart shoves what lies on the rails aside.
     fn cart_scoops(&mut self, lump: usize, at: Vector, held: bool) -> bool {
         let cart = &self.jail.work.cart;
-        if cart.ride == Ride::Tip {
+        if cart.up() {
             return false;
         }
         let (s, v) = cart.at(self.tick);
@@ -370,11 +376,15 @@ impl Room {
             Ride::Roll { v, to } => (v, to, 0, 0),
             Ride::Glide { to, until } => (0., to, until, if c.caught { 3 } else { 1 }),
             Ride::Tip => (0., 0., 0, 2),
+            Ride::Hoist { over } => (0., 0., over, 4),
         };
         block["cart"] = json!([kind, c.from, c.s, v, to, until, c.load]);
     }
 }
 impl Cart {
+    fn up(&self) -> bool {
+        matches!(self.ride, Ride::Tip | Ride::Hoist { .. })
+    }
     fn until(&self) -> u64 {
         if let Ride::Glide { until, .. } = self.ride { until } else { 0 }
     }

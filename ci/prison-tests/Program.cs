@@ -33,6 +33,10 @@ Same("the nut", 30, PrisonRules.Cut(9000, 7500, 4, 4, hz));
 Same("the same time told again", 0, PrisonRules.Cut(9000, 9000, 4, 4, hz));
 Same("a new sentence is no reward", 0, PrisonRules.Cut(9000, 6000, 4, 5, hz));
 Same("a longer time is no reward", 0, PrisonRules.Cut(9000, 12000, 4, 4, hz));
+Same("a minute more", 60, PrisonRules.Added(9000, 12000, 4, 4, hz));
+Same("reads as", "+1:00", "+" + PrisonRules.Clock(PrisonRules.Added(9000, 12000, 4, 4, hz)));
+Same("time off is nothing more", 0, PrisonRules.Added(9000, 8250, 4, 4, hz));
+Same("a new sentence is no more either", 0, PrisonRules.Added(9000, 12000, 4, 5, hz));
 
 // A short tap: one weak blow at once.
 {
@@ -163,6 +167,32 @@ Near("no length", 1, PrisonRules.Way(1000, 1000, 1000));
     Same("an emptied list", true, seen.Old(0, 0));
     Same("one more", false, seen.Old(2, 2));
     Same("the world began again", false, new PrisonRules.Serials().Old(0, 0));
+}
+
+// The way under the hill, at the same moments as the world's own sums (Server/src/prison_ways_tests.rs).
+{
+    var (x, y, z) = PrisonRules.Under.Fall(.2f); Near("over the lip x", 2.7, x); Near("over the lip y", 1.093, y); Near("over the lip z", -2.95, z);
+    (x, y, z) = PrisonRules.Under.Fall(.6f); Near("through the hopper y", .723, y); Near("through the hopper z", -3.622, z);
+    (x, y, z) = PrisonRules.Under.Fall(3); Near("off on the truck", 4.373, x);
+    Near("in the dark", 5.61, PrisonRules.Under.Far(5, 0)); Near("the fourth", 27.896, PrisonRules.Under.Far(7.5f, 3)); Near("the twelfth stands", 28.35, PrisonRules.Under.Far(12, 11));
+    Same("not in it yet", true, PrisonRules.Under.Far(3.8f, 0) < 0);
+}
+// A nail: a hand that needs a quarter of a second gets it out quietly, one that only pulls never does.
+for (int nail = 0; nail < 6; nail++)
+{
+    foreach (bool careful in new[] { true, false })
+    {
+        var n = new PrisonRules.Nail(); double t = 0; bool held = false, wants = false, cried = false; double wantedAt = 0;
+        while (n.Out < 1 && !cried && t < 60)
+        {
+            float near = PrisonRules.Nail.Near(n.Pull, nail, n.Out); bool now = !careful || (held ? near < .3f : near < .05f);
+            if (now != wants) { wants = now; wantedAt = t; }
+            if (t - wantedAt >= .25) held = wants;
+            cried = n.Step(held, 1 / 60f, nail, 0); t += 1 / 60.0;
+        }
+        Same((careful ? "a careful hand, nail " : "a rough hand, nail ") + nail, !careful, cried);
+        if (careful) Same("in good time", true, t > 2 && t < 10);
+    }
 }
 
 Console.WriteLine(failed == 0 ? "Prison rules: all as expected" : $"{failed} failed");

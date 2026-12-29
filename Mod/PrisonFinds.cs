@@ -142,7 +142,7 @@ namespace StarlightCabaret
                 bool there = told != null && told[i.ToString()] != null;
                 if (there && !kept[i] && props.TryGetValue(Finds[i], out var found))
                 {
-                    kept[i] = Thing(Finds[i], room); keptAt[i] = Time.time - seenSince > 1 ? t : -99;
+                    kept[i] = Thing(Finds[i], ShelfRoom); keptAt[i] = Time.time - seenSince > 1 ? t : -99;
                     float size = i >= FirstCrown ? .115f : .125f; kept[i].localScale = Vector3.one * size; kept[i].localRotation = Quaternion.Euler(0, 90 + (i * 37 % 25 - 12), 0);
                 }
                 if (kept[i] && kept[i].gameObject.activeSelf != there) kept[i].gameObject.SetActive(there);

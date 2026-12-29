@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a2c182-4205-77de-aeae-1ef51698edbf",
+  "assetId": "01a2c182-5f3c-7636-98b9-41da018f5de5",
+  "approval": "limits",
+  "limitsGrantedVia": "agent",
+  "prompt": "A heavy iron chain hoist lifting a load stops with a jolt: chain running, then one hard catch of a ratchet, the load swinging and creaking gently. Twice with silence between. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "A heavy iron chain hoist lifting a load stops with a jolt: chain running, then one hard catch of a ratchet, the load swinging and creaking gently. Twice with silence between. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+    "duration": 5,
+    "output_format": "wav_mono",
+    "prompt_influence": 0.55
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2c182-4205-77de-aeae-1ef51698edbf",
+    "format": "wav",
+    "sha256": "ab67c58bd8cbd23bfd1e8c1af580dedf85e7d21f957c521331669153c5413d4f"
+  },
+  "pointsCost": 3,
+  "createdAt": "2026-12-29T11:14:39.4656970+00:00"
+}

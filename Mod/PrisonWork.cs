@@ -101,7 +101,7 @@ namespace StarlightCabaret
             var eye = Camera.main.transform;
             Vector3 from = eye.position - Middle, way = eye.forward;
             bool pick = HasPick(CabaretNetwork.Actor);
-            if (AtHole(from, way, down, pressed, key, out hint)) { arm.Drop(); spent = down; return true; }
+            if (AtHole(from, way, down, pressed, key, out hint) || AtWays(from, way, down, pressed, key, out hint)) { arm.Drop(); spent = down; return true; }
             var aim = Look(from, way, out int which, out var mark);
             int face = pick && aim == Aim.None ? Face(from, way, out _) : -1;
 
@@ -385,7 +385,7 @@ namespace StarlightCabaret
             if (note >= 0 && note != noted) { noted = note; if (into < .25f) Rings((int)notes[note], .85f); }
             Vector3? toward = null;
             if (state == "knock" && note >= 0) toward = V(plan["pipes"][(int)notes[note]]);
-            else if (state == "point" || state == "clap") toward = arg == 8 ? Hole : V(plan["faces"][Mathf.Clamp(arg, 0, 7)]["at"]);
+            else if (state == "point" || state == "clap") toward = arg == 8 ? Hole : arg == 9 ? Latch : arg == 10 ? CartNose : V(plan["faces"][Mathf.Clamp(arg, 0, 7)]["at"]);
             else if (state == "tease") toward = guard.Figure.Root.localPosition;
             else if (state != "sleep") { var eye = Camera.main; if (eye && (eye.transform.position - Middle - MouseAt).magnitude < 5) toward = eye.transform.position - Middle; }
             if (lifeUp && MouseDice(state, arg, (ulong)q[1], now, hz, ref toward, ref into)) note = 0;

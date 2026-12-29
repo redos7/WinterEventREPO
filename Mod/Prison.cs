@@ -34,7 +34,7 @@ namespace StarlightCabaret
         internal static bool Contains(Vector3 world)
         {
             var p = world - Middle;
-            return p.x > -15.6f && p.x < 9.5f && Mathf.Abs(p.z) < 8.5f && p.y > -3 && p.y < 9;
+            return p.x > -15.6f && p.x < 9.5f && Mathf.Abs(p.z) < 8.5f && p.y > -3 && p.y < 9 || p.y <= -3 && p.y > -20 && p.x > -24 && p.x < 28 && Mathf.Abs(p.z) < 8.5f;
         }
         /// For the checks: what is loaded and drawn.
         internal static bool Ready => instance && instance.ready;
@@ -128,11 +128,11 @@ namespace StarlightCabaret
             for (int i = 0; i < images.Count; i++) pictures[i] = WorkerTexture.Prepare(model.ImageBytes(images[i]), (w, h) => true, true);
             return (model, pictures);
         }
-        static Ahead Fetch(bool life, bool way)
+        static Ahead Fetch(bool life, bool way, bool ways)
         {
             var a = new Ahead { Guard = PrisonFigure.Parse("Prison.guard"), Mouse = PrisonFigure.Parse("Prison.mouse") };
             a.Files.Add(Read("Prison.glb")); a.Files.Add(Read("PrisonMine.glb")); if (life) a.Files.Add(Read("PrisonLife.glb"));
-            if (way) a.Files.Add(Read("PrisonEscape.glb"));
+            if (way) a.Files.Add(Read("PrisonEscape.glb")); if (ways) a.Files.Add(Read("PrisonWays.glb"));
             return a;
         }
         IEnumerator Guarded()
@@ -157,8 +157,8 @@ namespace StarlightCabaret
         IEnumerator Load()
         {
             float began = Time.realtimeSinceStartup;
-            bool life = Life, way = NativeCabaretClient.Implements("escape") && Packed.Has("PrisonEscape.glb");
-            var reading = HallWork.Run(9, () => Fetch(life, way));
+            bool life = Life, way = NativeCabaretClient.Implements("escape") && Packed.Has("PrisonEscape.glb"), ways = NativeCabaretClient.Implements("ways") && Packed.Has("PrisonWays.glb");
+            var reading = HallWork.Run(9, () => Fetch(life, way, ways));
             while (!reading.IsCompleted) yield return null;
             var ahead = reading.Result;
             room = new GameObject("Mine room").transform;
@@ -172,7 +172,7 @@ namespace StarlightCabaret
             BuildWork();
             BuildDig();
             BuildCart();
-            BuildFinds(); BuildEvents(); BuildCollapse(); BuildHeart(); BuildEscape();
+            BuildFinds(); BuildEvents(); BuildCollapse(); BuildHeart(); BuildEscape(); BuildWays();
             yield return null;
             guard = new PrisonGuard(new PrisonFigure("Nutcracker", ahead.Guard, room, .26f, owned)) { Heard = GuardHeard };
             guard.Figure.Root.localPosition = V2(plan["guard"]["door"]);
@@ -234,7 +234,7 @@ namespace StarlightCabaret
                 g.FillMesh(shape, mesh, false);
                 if (name == "Rest") Unveil(shape); else if (name == "Rock") Pierce(shape);
                 Survey(name, shape);
-                shape.UploadMeshData(name != "Prop.Lump0" && !name.StartsWith("Prop.Pick", StringComparison.Ordinal));
+                shape.UploadMeshData(name != "Prop.Lump0" && name != "Ride.tunnel" && !name.StartsWith("Prop.Pick", StringComparison.Ordinal));
                 var paint = name == "Snow" ? drift : paints[(int)g.Document["meshes"][mesh]["primitives"][0]["material"]];
                 if (name.StartsWith("Prop.", StringComparison.Ordinal)) props[name.Substring(5)] = (shape, paint);
                 else
@@ -335,13 +335,13 @@ namespace StarlightCabaret
                 {
                     State = (string)k[0], From = (ulong)k[1], Until = (ulong)k[2],
                     At = new Vector3((float)k[4], 0, (float)k[5]), To = new Vector3((float)k[6], 0, (float)k[7])
-                }, now, hz, target == Hatch ? L3("shelf") + Vector3.up * .05f : target != 0 ? Eyes(target) : Nearest((string)k[0]), dt);
+                }, now, hz, target == Hatch ? L3("shelf") + Vector3.up * .05f : target == LooksIn ? CartNose : target == Listens ? ShelfMouth : target == LooksRound ? Round(now, (ulong)k[1], (ulong)k[2]) : target != 0 ? Eyes(target) : Nearest((string)k[0]), dt);
                 Open((string)k[0] == "door" ? (float)((now - (ulong)k[1]) / hz) : -1);
             }
             if (jail["mouse"] is JArray q && q.Count >= 4) Mousing(q, now, hz, dt);
             if (lifeUp) Lively(Time.time, dt);
             Working(now, hz, dt);
-            Escaping(now, hz, Time.time, dt);
+            Escaping(now, hz, Time.time, dt); Waying(now, hz, Time.time, dt);
             Effects(now, dt);
         }
         /// Somebody's eyes, in the mine; null when they are not in it.

@@ -80,7 +80,7 @@ namespace StarlightCabaret
         {
             if(PartyGame.Concealed((int?)row?["actor"]??0))return "";
             if(row==null)return "";string room=RoomTitle(row["wing"]);if(room!=null)return L.Open+Short(room,16)+L.Close;
-            if((bool?)row["riding"]==true)return L.T("поезд");
+            if((bool?)row["riding"]==true)return PrisonEscape.Runs((int?)row["actor"]??0)?"":L.T("поезд");
             var at=row["position"] as JArray;if(at==null||at.Count<3)return "";
             var o=NativeCabaretClient.World?["map"]?["origin"] as JArray;float ox=o!=null&&o.Count>=3?(float)o[0]:0,oz=o!=null&&o.Count>=3?(float)o[2]:0;
             return Mathf.Abs((float)at[0]-ox)<=7.5f&&Mathf.Abs((float)at[2]-oz)<=7.5f?L.T("зал"):L.T("вне зала");

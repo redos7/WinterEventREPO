@@ -13,6 +13,24 @@ const EARTH_DEEP: u8 = 6;
 /// The guard has to turn his head first: what he sees he sees so long after he began to look.
 const ESCAPE_TURN: f64 = 0.9;
 const ESCAPE_BOARD: f64 = 20.;
+/// Every time he notices something he is stricter for the rest of the evening, with everybody and at all three ways: from the
+/// second time on the first of these steps, from the third the second. (Alarms are counted in halves: a screech is one.)
+const ALARM_SEEN: u8 = 2;
+const ALARM_HEARD: u8 = 1;
+/// Whom he catches in the act (at the hole, at the crown, in the cart) sits so much longer, by the step he is on then. Not for a
+/// screech: he has seen nobody. And so much for whom a guest catches in the yard, or who leaves the game by his own will in that
+/// minute; not for whose connection is lost (come_back.rs, leave_lost), nor for whom a host sends away or takes back.
+const CAUGHT_ACT: [f64; 3] = [60., 120., 180.];
+const CAUGHT_YARD: f64 = 180.;
+/// So many times as long nobody can go on.
+const STERN_PAUSE: [f64; 3] = [1., 2., 3.];
+/// So much of the time his round and his nap take.
+const STERN_ROUND: [f64; 3] = [1., 0.85, 0.7];
+/// How long the Mouse King keeps his head down; and how long the guard looks round the whole mine in the end.
+const STERN_MOUSE: [f64; 3] = [2.5, 4., 6.];
+const STERN_ROUND_LOOK: f64 = 4.5;
+/// What he looks at then: everything, one after the other (-1 is the hatch, -2 and -3 are in prison_ways.rs).
+const LOOKS_ROUND: i32 = -4;
 /// From the first one in the chamber until the snow goes; sooner if nobody else is in the mine.
 const ESCAPE_GATHER: f64 = 15.;
 const ESCAPE_ALL_IN: f64 = 3.;
@@ -59,20 +77,23 @@ struct EscapePlan {
     drift: [f32; 3],
     drift_ball: f32,
     drift_sunk: f32,
+    /// The two other ways (prison_ways.rs).
+    shelf: ShelfPlan,
+    cart: CartPlan,
 }
 fn escape_plan() -> &'static EscapePlan {
     static PLAN: std::sync::OnceLock<EscapePlan> = std::sync::OnceLock::new();
     PLAN.get_or_init(|| serde_json::from_str(include_str!("../data/prison_escape.json")).expect("invalid prison escape"))
 }
-/// The hole as a box, [x, y, z, w, h, d], through a wall half a metre thick.
-fn escape_plug() -> [f32; 6] {
+/// The hole behind the stone and the cleft behind the shelf as boxes, [x, y, z, w, h, d], through a wall half a metre thick.
+fn escape_plugs() -> [[f32; 6]; 2] {
     let e = escape_plan();
-    [e.hole[0] - 0.25, e.high / 2., e.hole[2], 0.5, e.high, e.wide]
+    let s = &e.shelf;
+    [[e.hole[0] - 0.25, e.high / 2., e.hole[2], 0.5, e.high, e.wide], [s.mouth[0] - 0.25, s.high / 2., s.mouth[2], 0.5, s.high, s.wide]]
 }
-/// A box of the mine without what the hole takes out of it (Mod/PrisonHole.cs, HoleIn).
-fn escape_cut(solid: [f32; 6]) -> Vec<[f32; 6]> {
+/// A box of the mine without what a hole takes out of it (Mod/PrisonHole.cs, HoleIn).
+fn escape_cut(solid: [f32; 6], plug: [f32; 6]) -> Vec<[f32; 6]> {
     let [x, y, z, w, h, d] = solid;
-    let plug = escape_plug();
     if (x - plug[0]).abs() > 0.01 || w > 0.51 || (z - plug[2]).abs() > (d - plug[5]) / 2. {
         return vec![solid];
     }
@@ -89,7 +110,11 @@ fn escape_cut(solid: [f32; 6]) -> Vec<[f32; 6]> {
 /// One of those outside: where they last stood on the estate's own ground, what is left of the sentence, how long a snowball
 /// slows them, and since when they are caught.
 #[derive(Clone, Debug, Default)]
-struct Runner { good: Vector, left: u64, slow: [u64; 2], caught: Option<(u64, i32)>, was: std::collections::VecDeque<Vector> }
+struct Runner {
+    good: Vector, left: u64, slow: [u64; 2], caught: Option<(u64, i32)>, was: std::collections::VecDeque<Vector>,
+    /// Not out yet: when, where and how fast he comes out, and whether on a truck; since when he rolls on it.
+    waits: Option<(u64, Vector, Vector, bool)>, rolls: Option<u64>,
+}
 #[derive(Debug)]
 struct Breakout { from: u64, until: u64, who: BTreeMap<i32, Runner> }
 
@@ -119,18 +144,28 @@ struct Escape {
     stopped: u64,
     plug: Option<ColliderHandle>,
     drift: Option<ColliderHandle>,
+    ways: Ways,
+    /// How often he has noticed this evening, in halves (jail_saved keeps it over a restart).
+    alarm: u8,
 }
 impl Escape {
-    fn new(plug: Option<ColliderHandle>) -> Self {
-        Escape { earth: [EARTH_DEEP; EARTH_WIDE * EARTH_TALL], plug, ..Default::default() }
+    fn level(&self) -> usize {
+        (self.alarm as usize / 2).saturating_sub(1).min(2)
+    }
+    /// `plugs`: what shuts the hole and the cleft.
+    fn new(plugs: Option<[ColliderHandle; 2]>, last: Option<Way>) -> Self {
+        Escape { earth: [EARTH_DEEP; EARTH_WIDE * EARTH_TALL], plug: plugs.map(|p| p[0]), ways: Ways::new(plugs.map(|p| p[1]), last), ..Default::default() }
     }
     /// Dug through, and nothing over it.
     fn open(&self, tick: u64) -> bool {
-        self.allowed && !self.used && self.tugs >= ESCAPE_TUGS && tick >= self.board && self.earth == [0; EARTH_WIDE * EARTH_TALL]
+        self.allowed && !self.used && self.ways.way == Some(Way::Stone) && self.tugs >= ESCAPE_TUGS && tick >= self.board && self.earth == [0; EARTH_WIDE * EARTH_TALL]
     }
     /// Within the passage or the chamber (`at` from the mine's middle).
     fn passes(&self, tick: u64, at: Vector) -> bool {
         let e = escape_plan();
+        if self.cellar_passes(tick, at) {
+            return true;
+        }
         self.open(tick) && at.x > -e.west && at.x <= -7.9 && (-0.5..1.5).contains(&at.y) && (at.z - e.hole[2]).abs() < if at.x < e.chamber { 1.5 } else { 0.5 }
     }
     fn runs(&self, actor: i32) -> bool {
@@ -140,7 +175,8 @@ impl Escape {
 impl Jail {
     /// How far west somebody in the mine may stand.
     fn west(&self, tick: u64) -> f32 {
-        if self.escape.open(tick) { escape_plan().west } else { PRISON_HALF[0] }
+        let waits = self.way() == Some(Way::Shelf) && self.escape.run.as_ref().is_some_and(|r| r.who.values().any(|r| r.waits.is_some()));
+        if self.escape.open(tick) { escape_plan().west } else if waits || self.escape.cellar_open(tick) { escape_plan().shelf.west } else { PRISON_HALF[0] }
     }
     fn caught(&self, actor: i32) -> bool {
         self.escape.run.as_ref().and_then(|r| r.who.get(&actor)).is_some_and(|r| r.caught.is_some())
@@ -174,6 +210,12 @@ impl Room {
         }
         self.jail.escape.allowed = on;
         self.jail.escape.sign = self.tick + span(4.);
+        if let (true, Some(halves)) = (on, mine_check("alarm")) {
+            self.jail.escape.alarm = halves;
+        }
+        if on && self.jail.escape.ways.way.is_none() && self.jail.escape.ways.forced.is_some() {
+            self.way_choose(0);
+        }
         if let (true, Some(left)) = (on, mine_check("dug")) {
             // A stand that is there for the minute outside, not for the digging.
             self.jail.escape.tugs = ESCAPE_TUGS;
@@ -193,21 +235,34 @@ impl Room {
         for who in self.escape_runners() {
             self.escape_return(who);
         }
+        if let Some(l) = self.jail.escape.ways.lies {
+            self.cart_out(l.who, false);
+        }
+        for who in self.jail.escape.ways.rides.keys().copied().collect::<Vec<_>>() {
+            self.unstow(who);
+            self.jail_place(who);
+        }
         let e = &mut self.jail.escape;
         e.run = None;
         e.gather = 0;
     }
     /// A new evening: the stone sits in its place, and nobody has allowed anything.
     fn escape_forget(&mut self) {
+        for who in self.jail.inside.keys().copied().collect::<Vec<_>>() {
+            self.unstow(who);
+        }
+        self.jail.work.acts.clear();
         let old = std::mem::take(&mut self.jail.escape);
-        self.jail.escape = Escape { drift: old.drift, ..Escape::new(old.plug) };
+        let mut ways = Ways::new(old.ways.boards, old.ways.way.or(old.ways.last));
+        (ways.ajar, ways.yard, ways.forced) = (old.ways.ajar, old.ways.yard, old.ways.forced);
+        self.jail.escape = Escape { drift: old.drift, plug: old.plug, ways, ..Escape::new(None, None) };
     }
     fn escape_runners(&self) -> Vec<i32> {
         self.jail.escape.run.as_ref().map_or(vec![], |r| r.who.keys().copied().collect())
     }
     /// Somebody is on the way out or outside: no game is started now.
     fn escape_busy(&self) -> bool {
-        self.jail.escape.gather != 0 || self.jail.escape.run.is_some()
+        self.jail.escape.ways.lies.is_some() || self.jail.escape.gather != 0 || self.jail.escape.run.is_some()
     }
     /// A fugitive no longer: what was left of the sentence runs again. False for whoever was none.
     fn escape_ends(&mut self, who: i32) -> bool {
@@ -237,7 +292,7 @@ impl Room {
         let g = &self.jail.work.guard;
         match g.state {
             Guard::Look | Guard::Rap => g.target == actor,
-            Guard::Walk => g.next.is_none() && g.to[0] < g.at[0] - 0.05 && self.tick < g.until,
+            Guard::Walk => self.jail.way() == Some(Way::Stone) && g.next.is_none() && g.to[0] < g.at[0] - 0.05 && self.tick < g.until,
             _ => false,
         }
     }
@@ -289,7 +344,7 @@ impl Room {
             return Err("not_jailed".into());
         }
         let (tick, plan) = (self.tick, escape_plan());
-        if !self.jail.escape.allowed || self.jail.escape.used {
+        if !self.jail.escape.allowed || self.jail.escape.used || self.jail.way() != Some(Way::Stone) {
             return Err("escape_off".into());
         }
         if p.grab.is_some() {
@@ -325,11 +380,8 @@ impl Room {
         self.jail.escape.did.insert(actor, tick);
         self.revision += 1;
         if self.escape_seen(actor) {
-            self.jail.escape.board = tick + span(ESCAPE_BOARD);
-            let w = &mut self.jail.work;
-            w.tell(tick, "board", hole, actor);
-            w.guard_job(tick, Guard::Stamp, actor, None);
-            self.escape_mouse(Mouse::Hide, 0, 2.5);
+            self.jail.work.tell(tick, "board", hole, actor);
+            self.escape_noticed(ALARM_SEEN, actor, ESCAPE_BOARD);
             return Ok(());
         }
         if let JailWork::Scoop { full, at } = k {
@@ -351,6 +403,35 @@ impl Room {
         Ok(())
     }
 
+    /// He has noticed: nobody goes on for a while, longer each time; and everybody sees how angry he is by now. He stamps once,
+    /// twice, three times, and the third time he looks slowly round the whole mine. Whom he has seen sits longer. What has been
+    /// done for the way stays done.
+    fn escape_noticed(&mut self, halves: u8, actor: i32, pause: f64) {
+        let tick = self.tick;
+        self.jail.escape.alarm = self.jail.escape.alarm.saturating_add(halves).min(40);
+        let level = self.jail.escape.level();
+        self.jail.escape.board = tick + span(pause * STERN_PAUSE[level]);
+        if halves == ALARM_SEEN {
+            self.jail_adds(actor, CAUGHT_ACT[level]);
+        }
+        let w = &mut self.jail.work;
+        w.stern = level;
+        w.acts.clear();
+        // (He has something better to do than to rap at whoever is idle.)
+        w.worked = tick;
+        // Whom he has seen he stamps at; whom he has only heard he looks for first.
+        let more = if halves == ALARM_SEEN {
+            w.guard_job(tick, Guard::Stamp, actor, None);
+            level
+        } else if level > 0 { level + 1 } else { 0 };
+        w.acts.extend(std::iter::repeat_n((Guard::Stamp, if halves == ALARM_SEEN { actor } else { 0 }, Guard::Stamp.seconds()), more));
+        if level == 2 {
+            w.acts.push_back((Guard::Look, LOOKS_ROUND, STERN_ROUND_LOOK));
+        }
+        self.escape_mouse(Mouse::Hide, 0, STERN_MOUSE[level]);
+        self.revision += 1;
+    }
+
     /// The Mouse King has a part in it too, but never in the middle of a throw of dice.
     fn escape_mouse(&mut self, state: Mouse, arg: i32, seconds: f64) {
         if self.jail.work.dice.is_none() {
@@ -359,7 +440,12 @@ impl Room {
     }
     fn escape_step(&mut self) {
         let tick = self.tick;
+        self.jail.work.stern = self.jail.escape.level();
+        self.way_step();
         self.escape_drift();
+        self.yard_step();
+        self.cart_step();
+        self.shelf_step();
         self.escape_run();
         if let Some((who, _)) = self.jail.escape.turns.filter(|t| tick >= t.1) {
             self.jail.escape.turns = None;
@@ -371,10 +457,10 @@ impl Room {
         let playing = self.quest.party.running() && self.quest.party.phase() != "signup";
         let e = &mut self.jail.escape;
         // While people hide from one another or play tag the boards stay on.
-        if playing && e.allowed && !e.used && e.board <= tick + span(ESCAPE_BOARD) {
+        if playing && e.allowed && !e.used && e.board <= tick + span(ESCAPE_BOARD * STERN_PAUSE[2]) {
             e.board = tick + span(36000.);
             self.revision += 1;
-        } else if !playing && e.board > tick + span(ESCAPE_BOARD) {
+        } else if !playing && e.board > tick + span(ESCAPE_BOARD * STERN_PAUSE[2]) {
             e.board = tick;
             self.revision += 1;
         }
@@ -398,17 +484,26 @@ impl Room {
                 self.revision += 1;
             }
         }
-        if open {
+        let clear = self.jail.escape.cellar_open(tick);
+        if open || clear {
             self.escape_under();
-        } else if self.jail.escape.gather != 0 {
+        } else if self.jail.escape.gather != 0 && self.jail.way() != Some(Way::Cart) {
             self.jail.escape.gather = 0;
             self.revision += 1;
         }
-        if self.jail.work.here && self.jail.work.dice.is_none() && tick >= self.jail.escape.sign.max(self.jail.escape.board) && !open
+        let Some(way) = self.jail.way() else { return };
+        // The cart he shows as one lies in it: he plays dead.
+        if self.jail.escape.ways.mimes != 0 && tick >= self.jail.escape.ways.mimes {
+            self.jail.escape.ways.mimes = 0;
+            self.escape_mouse(Mouse::Sleep, 0, 2.6);
+            self.revision += 1;
+        }
+        if self.jail.work.here && self.jail.work.dice.is_none() && tick >= self.jail.escape.sign.max(self.jail.escape.board) && !open && !clear
             && matches!(self.jail.work.mouse.state, Mouse::Sit | Mouse::Sleep | Mouse::Tease) && self.escape_unwatched()
         {
-            self.jail.work.mouse_do(tick, Mouse::Point, MOUSE_STONE, 2.6);
-            self.jail.escape.sign = tick + span(if self.jail.escape.tugs == 0 { 9. } else { 40. });
+            self.jail.work.mouse_do(tick, Mouse::Point, MOUSE_STONE + way as i32, 2.6);
+            self.jail.escape.sign = tick + span(if !self.way_begun() { 9. } else { 40. });
+            self.jail.escape.ways.mimes = if way == Way::Cart { tick + span(2.6) } else { 0 };
             self.revision += 1;
         }
     }
@@ -419,14 +514,15 @@ impl Room {
     }
     /// In the passage or the chamber: the sentence does not end there.
     fn escape_crawls(&self, who: i32) -> bool {
-        self.escape_at(who).is_some_and(|at| at.x < -8.3 && self.jail.escape.passes(self.tick, at))
+        self.jail.escape.ways.rides.contains_key(&who) || self.jail.escape.ways.lying(who) && matches!(self.jail.work.cart.ride, Ride::Hoist { .. }) || self.escape_at(who).is_some_and(|at| at.x < -8.3 && self.jail.escape.passes(self.tick, at))
     }
     fn escape_under(&mut self) {
         let tick = self.tick;
+        let from = if self.jail.way() == Some(Way::Shelf) { escape_plan().shelf.cellar } else { escape_plan().chamber };
         let (mut under, mut still) = (0, 0);
         for who in self.jail.inside.keys() {
             match self.escape_at(*who) {
-                Some(at) if at.x < escape_plan().chamber => under += 1,
+                Some(at) if at.x < from => under += 1,
                 Some(_) => still += 1,
                 None => {}
             }
@@ -459,6 +555,9 @@ impl Room {
             self.physics.remove_collider(drift);
         }
         let until = tick + span(ESCAPE_RUN);
+        if self.jail.way() != Some(Way::Stone) {
+            return self.ways_burst(out, until);
+        }
         let centre = self.map.point(escape_plan().drift);
         let ring = if out.len() > 1 { (out.len() as f32 * 0.5 / std::f32::consts::TAU).max(0.3) } else { 0. };
         let mut who = BTreeMap::new();
@@ -477,7 +576,7 @@ impl Room {
             who.insert(actor, Runner { good: at, left, ..Default::default() });
         }
         let e = &mut self.jail.escape;
-        (e.used, e.gather, e.run) = (true, 0, Some(Breakout { from: tick, until, who }));
+        (e.used, e.gather, e.run, e.alarm) = (true, 0, Some(Breakout { from: tick, until, who }), 0);
         // Whoever stayed sees him find out.
         let w = &mut self.jail.work;
         w.tell(tick, "gone", Vector::from_array(escape_plan().hole), 0);
@@ -501,9 +600,14 @@ impl Room {
         };
         for who in self.escape_runners() {
             let r = self.jail.escape.run.as_ref().unwrap().who[&who].clone();
+            if (r.waits.is_some() || r.rolls.is_some()) && self.is_jailed(who) && self.players.contains_key(&who) {
+                self.way_out(who, r);
+                continue;
+            }
             if let Some((since, _)) = r.caught {
                 if tick >= since + span(ESCAPE_HELD) {
                     self.escape_return(who);
+                    self.jail_adds(who, CAUGHT_YARD);
                     if let Some(name) = self.players.get(&who).map(|p| p.name.clone()) {
                         self.escape_fate("caught", name, who);
                     }
@@ -627,10 +731,11 @@ impl Room {
     fn escape_put(&self, block: &mut Value) {
         let e = &self.jail.escape;
         let run = e.run.as_ref().map(|r| {
-            let who: serde_json::Map<String, Value> = r.who.iter().map(|(a, r)| (a.to_string(), json!([r.slow[0], r.slow[1], r.caught.map_or(0, |c| c.0), r.caught.map_or(0, |c| c.1)]))).collect();
+            let who: serde_json::Map<String, Value> = r.who.iter().map(|(a, r)| (a.to_string(), json!([r.slow[0], r.slow[1], r.caught.map_or(0, |c| c.0), r.caught.map_or(0, |c| c.1), r.waits.is_some() as u8, r.rolls.unwrap_or(0)]))).collect();
             json!({"from": r.from, "until": r.until, "start": r.from + span(ESCAPE_START), "who": who})
         });
-        block["escape"] = json!({"on": e.allowed, "used": e.used, "tugs": e.tugs, "earth": e.earth, "board": e.board, "gather": e.gather, "drift": e.drift.is_some(), "open": e.open(self.tick), "run": run, "fates": e.fates, "stopped": e.stopped});
+        block["escape"] = json!({"on": e.allowed, "used": e.used, "tugs": e.tugs, "earth": e.earth, "board": e.board, "gather": e.gather, "drift": e.drift.is_some(), "open": e.open(self.tick), "run": run, "fates": e.fates, "stopped": e.stopped, "alarm": e.level(), "adds": CAUGHT_YARD as u32});
+        self.ways_put(block);
     }
 }
 /// A spoonful out of the earth round `at` (metres from the hole's middle, along and up): the nearest place that still has some

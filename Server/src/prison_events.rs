@@ -56,7 +56,7 @@ impl Room {
         if tick < e.due || tick > self.jail.work.worked + span(12.) || self.jail.inside.is_empty() {
             return;
         }
-        let taken = self.jail.work.cart.load.last().copied().filter(|_| self.jail.work.cart.ride != Ride::Tip);
+        let taken = self.jail.work.cart.load.last().copied().filter(|_| !self.jail.work.cart.up());
         let w = &mut self.jail.work;
         // Never the same twice running.
         let mut pick = 1 + w.random(3) as u8;

@@ -11,7 +11,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.95")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.96")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -384,7 +384,7 @@ namespace StarlightCabaret
         /// (2.30) Where one seated on seat `seat` is drawn sitting (NativeGuestView.Seat): over the seat, a little forward
         /// towards the backrest's clearance, facing the way the seat faces, and the height of what one sits on.
         internal bool SeatPose(int seat,out Vector3 at,out Quaternion facing,out float surface){at=default;facing=default;surface=0;return hall!=null&&hall.SeatPose(seat,out at,out facing,out surface);}
-        internal bool NativeRiderCenter(int actor,out Vector3 center){return Places.NightCenter(actor,out center) || train!=null&&train.NativeRiderCenter(actor,out center);}
+        internal bool NativeRiderCenter(int actor,out Vector3 center){return Prison.Rides(actor,out center) || Places.NightCenter(actor,out center) || train!=null&&train.NativeRiderCenter(actor,out center);}
         void FixedUpdate(){if(HallStaging.Waits(typeof(CabaretPlugin)))return;train?.FixedStep();if(inside)Places.CarrySpecial();}
         void Tick()
         {

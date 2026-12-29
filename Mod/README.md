@@ -2,6 +2,23 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.96
+
+- The escape from prison is no longer always the same one: there are several ways out now, every evening another one is open, and it comes out at another place of the estate. Which one it is today only the Mouse King knows.
+- There is no place to lie in wait for the fugitives any more: nobody can tell beforehand where they will come out.
+- The Nutcracker remembers. Every time he notices something he gets stricter: he keeps watch longer and looks longer, until the end of the evening.
+- Whomever he catches in the act sits longer, by one, two or three minutes, and the clock shows it at once. Caught in the yard, one sits out the rest and three minutes more; leaving by the menu in the middle of an escape counts as caught. A lost connection costs nothing, and it is never more than thirty minutes.
+- If the server was restarted in the middle of an escape, that minute was added to the sentence, and a fresh one of thirty minutes was forgotten. Neither happens any more.
+- When a snowball hits you in the face, the white fades evenly. It used to vanish for a single frame.
+- Everybody needs this version, and so does the Event Server.
+- Побег из тюрьмы больше не один и тот же: путей теперь несколько, каждый вечер открыт другой, и выводит он в другое место двора. Какой открыт сегодня, знает только Мышиный король.
+- Беглецов теперь ждать негде: где они появятся, заранее не видно никому.
+- Щелкунчик всё помнит. С каждым разом, когда он что-то заметит, он становится строже: дольше сторожит и дольше приглядывается, и так до конца вечера.
+- Кого он застал за делом, тот сидит дольше: на минуту, две или три, и на часах это сразу видно. Пойманный во дворе досиживает остаток срока и ещё три минуты; выход в меню посреди побега считается поимкой. За оборвавшуюся связь ничего не добавляют, а больше тридцати минут впереди не бывает никогда.
+- Если сервер перезапускали посреди побега, эта минута прибавлялась к сроку, а свежий срок в тридцать минут забывался. Больше такого нет.
+- Когда снежок попадает в лицо, белое тает ровно. Раньше оно на один кадр пропадало.
+- Эта версия нужна всем, и серверу вечера тоже.
+
 ## 2.34.95
 
 - If your connection breaks off, you stay in the hall and come back by yourself. The game keeps trying for two minutes; nobody has to go through the menu any more. To stop it, leave by the pause menu as always.

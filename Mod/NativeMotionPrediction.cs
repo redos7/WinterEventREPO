@@ -220,7 +220,7 @@ namespace StarlightCabaret
             bool ice=grounded&&Ice!=null&&!(InLibrary&&Places.UnderIce(Position))&&Ice(Position-Up*feet);bool wasSliding=walk.Sliding;
             walk.S[4]=Velocity.x;walk.S[5]=Velocity.z;
             // Keep the wire input normalized. Only the active chaser gets the server's extra pace.
-            walk.Tick(keys*PartyGame.Pace,yaw,Crouched,sprint,grounded,ice);
+            walk.Tick(keys*PartyGame.Pace*Prison.Squeeze(Position),yaw,Crouched,sprint,grounded,ice);
             if(live&&walk.Sliding&&!wasSliding)SlideBegan=true;
             // Asked to go somewhere (or on ice), the body is given just that; asked nothing, it is given nothing and its
             // Idle material's grip stops it on the ground within the step.

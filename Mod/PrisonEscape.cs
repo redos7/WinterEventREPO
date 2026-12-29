@@ -10,7 +10,7 @@ namespace StarlightCabaret
 {
     // The escape as the estate sees it: a snowdrift in the courtyard that stirs, bursts and lets people out, the bell, and the
     // minute in which they are caught or not. Server/src/prison_escape.rs decides all of it; the hole itself is in PrisonHole.cs.
-    internal sealed class PrisonEscape : MonoBehaviour
+    internal sealed partial class PrisonEscape : MonoBehaviour
     {
         const float Start = 6, Snowed = .55f, Heavy = .96f;
         static PrisonEscape instance;
@@ -44,12 +44,14 @@ namespace StarlightCabaret
         internal static bool Known => Way != null;
         internal static bool Running => Run != null;
         internal static void Allow(bool on) => NativeCabaretClient.QuestAction(new JObject { { "action", "quest" }, { "command", new JObject { { "do", "jail_escape" }, { "on", on } } } });
+        /// What it costs to be caught out there, for everybody to read (a world that adds nothing says nothing).
+        static string Failed => L.T("побег не удался") + (((int?)Way?["adds"] ?? 0) >= 60 ? L.F(" • +{0} мин", (int)Way["adds"] / 60) : "");
         /// The news of an escape's end; false for any other.
         internal static bool Told(string kind, string name)
         {
             if (Way?["fates"] != null && (kind == "fled" || kind == "caught")) return true;   // (told together, Fates)
             if (kind == "fled") NoticeCards.Show(NoticeIcon.Arrive, L.F("{0} — на свободе", name), L.T("побег удался"));
-            else if (kind == "caught") NoticeCards.Show(NoticeIcon.Barred, L.F("{0} — снова в тюрьме", name), L.T("побег не удался"));
+            else if (kind == "caught") NoticeCards.Show(NoticeIcon.Barred, L.F("{0} — снова в тюрьме", name), Failed);
             else return false;
             return true;
         }
@@ -80,7 +82,7 @@ namespace StarlightCabaret
                 var who = fates.FindAll(f => f.how == how).ConvertAll(f => f.name); if (who.Count == 0) continue;
                 string list = string.Join(", ", who.GetRange(0, Mathf.Min(who.Count, 4))) + (who.Count > 4 ? " …" : "");
                 if (how == "fled") NoticeCards.Show(NoticeIcon.Arrive, who.Count == 1 ? L.F("{0} — на свободе", who[0]) : L.F("На свободе: {0}", L.N(who.Count, L.T("беглец|беглеца|беглецов"))), who.Count == 1 ? L.T("побег удался") : list);
-                else NoticeCards.Show(NoticeIcon.Barred, who.Count == 1 ? L.F("{0} — снова в тюрьме", who[0]) : L.F("Снова в тюрьме: {0}", L.N(who.Count, L.T("беглец|беглеца|беглецов"))), who.Count == 1 ? L.T("побег не удался") : list);
+                else NoticeCards.Show(NoticeIcon.Barred, who.Count == 1 ? L.F("{0} — снова в тюрьме", who[0]) : L.F("Снова в тюрьме: {0}", L.N(who.Count, L.T("беглец|беглеца|беглецов"))), who.Count == 1 ? Failed : list);
             }
             fates.Clear();
         }
@@ -113,7 +115,7 @@ namespace StarlightCabaret
             }
             QuestReplaceKit.Block(opened, PrimitiveType.Cylinder, new Vector3(0, .035f, 0), new Vector3(1.1f, .02f, 1.1f), Quaternion.identity, QuestReplaceKit.Lit(new Color(.06f, .045f, .035f), 0, 0, Color.black, owned));
             whole.gameObject.SetActive(false); opened.gameObject.SetActive(false);
-            BuildPlume(paint);
+            BuildPlume(paint); BuildYard(paint);
             StartCoroutine(Ready());
             if (Packed.Has("PrisonDrift.glb")) StartCoroutine(Sculpted());
             boom = Voice("Escape burst", 6, 95); bell = Voice("Escape bell", 30, 400); bell.spatialBlend = .35f;
@@ -126,6 +128,8 @@ namespace StarlightCabaret
             Clip("prison-burst", () => QuestReplaceKit.Rumble); yield return null;
             Clip("prison-alarm", Whistle); yield return null;
             Clip("prison-whistle-1", Whistle); yield return null;
+            Clip("prison-hatch-bang", () => QuestReplaceKit.Slam); yield return null;
+            Clip("prison-ride-crash", () => QuestReplaceKit.Rumble); yield return null;
             if (!root) Screen();
         }
         /// The drift as the art has made it, in place of the grey one: its sheet is the shade of its hollows, its colour the yard's own snow.
@@ -275,9 +279,9 @@ namespace StarlightCabaret
             if (!drift.gameObject.activeSelf) drift.gameObject.SetActive(true);
             if (solid.enabled != lies) solid.enabled = lies;
             if (whole.gameObject.activeSelf != lies) whole.gameObject.SetActive(lies);
-            if (opened.gameObject.activeSelf != burst) opened.gameObject.SetActive(burst);
+            bool stone = Prison.WayNow <= 0; if (opened.gameObject.activeSelf != (burst && stone)) opened.gameObject.SetActive(burst && stone);
             double now = Prison.Now; float hz = NativeCabaretClient.TickHz, t = Time.time;
-            Stirs((ulong?)way["gather"] ?? 0, now, hz, t);
+            Stirs(stone ? (ulong?)way["gather"] ?? 0 : 0, now, hz, t); Yard(way, burst, now, hz, t);
 
             var run = way["run"] as JObject; ulong from = (ulong?)run?["from"] ?? 0;
             if (from != 0 && from != ranFrom)
@@ -292,6 +296,9 @@ namespace StarlightCabaret
             if (run?["who"] is JObject who) foreach (var pair in who) if (int.TryParse(pair.Key, out int actor) && pair.Value is JArray r) { Runners(actor, r, now); if ((ulong)r[2] == 0) Betrays(actor, (float)((now - from) / hz), t); }
             if (wasMine && !mine && !Prison.Sentence(CabaretNetwork.Actor, out _, out _) && from != 0 | ranFrom != 0) { Say(L.T("СВОБОДА!"), 2.6f); Call("whistle", Whistle, Me(), .5f, 1.2f); }
             wasMine = mine;
+            // By the two other ways one is still in the dark when the bell goes: the snow is before one's eyes when one is out.
+            bool still = mine && Runner(CabaretNetwork.Actor) is JArray own && own.Count > 4 && (int)own[4] != 0; if (outYet && mine && !still) ComesOut(); outYet = still;
+            if (titleAt > 0 && Time.unscaledTime >= titleAt) { titleAt = 0; Say(L.T("ПОБЕГ!"), 2.6f); }
             Minute(run, now, hz);
             // Snow comes off whoever has just flown out of it.
             float since = Time.unscaledTime - whiteAt;
@@ -312,6 +319,8 @@ namespace StarlightCabaret
         }
         void Bursts(bool mine, JObject who)
         {
+            // (By the cart the trucks run at the doors first: the word comes when these fly open.)
+            if (Prison.WayNow > 0) { Opens(); titleAt = Time.unscaledTime + (Prison.WayNow == 2 ? PrisonRules.Under.Doors : 0); return; }
             var at = Drift + Vector3.up * .5f;
             Plume(at, Vector3.up, 150, 13, .85f, 2.9f, .85f); Plume(at, Vector3.up * .6f, 90, 7, 1.1f, 3.6f, .7f);
             for (int i = 0; i < 48; i++) { float a = i / 48f * Mathf.PI * 2; Plume(at + new Vector3(Mathf.Sin(a), -.2f, Mathf.Cos(a)) * 1.1f, new Vector3(Mathf.Sin(a), .28f, Mathf.Cos(a)), 2, 6.5f, .8f, 2.2f, .6f); }
@@ -443,7 +452,7 @@ namespace StarlightCabaret
             if (!shown) return;
             // Where to and what for, for as long as it takes to reach the door.
             float told = (float)((now - (ulong)run["from"]) / hz), tone = mine ? 0 : Mathf.Clamp01((told - .8f) / .4f) * Mathf.Clamp01((10 - told) / .8f); var pale = new Color(.93f, .95f, 1, tone);
-            if (tone > 0 && string.IsNullOrEmpty(where.text)) where.text = L.T("во дворе, под часами • ловите касанием"); where.color = pale; if (where.enabled != tone > 0) where.enabled = tone > 0;
+            if (tone > 0 && where.text != Whither) where.text = Whither; where.color = pale; if (where.enabled != tone > 0) where.enabled = tone > 0;
             float left = Mathf.Max(0, (float)(((ulong)run["until"] - now) / hz)); int second = Mathf.CeilToInt(left), out_ = (run["who"] as JObject)?.Count ?? 0;
             string text = PrisonRules.Clock(left) + (Runs(CabaretNetwork.Actor) ? "" : "   " + L.N(out_, L.T("беглец|беглеца|беглецов")));
             if (text != shownText) { shownText = text; clock.text = text; }

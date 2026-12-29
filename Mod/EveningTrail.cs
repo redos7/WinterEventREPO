@@ -34,7 +34,7 @@ namespace StarlightCabaret
         {
             string wing = PlayerList.RoomName(row?["wing"]);
             if (wing != null) return wing;
-            if ((bool?)row?["riding"] == true) return L.T("поезд");
+            if ((bool?)row?["riding"] == true && !PrisonEscape.Runs((int?)row["actor"] ?? 0)) return L.T("поезд");
             if (!Public(row)) return L.T("на улице");
             return Of(Local(row));
         }

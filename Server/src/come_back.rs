@@ -18,10 +18,13 @@ pub struct SavedJail {
     /// When it was written, in seconds of the world outside; `until` is the time still to serve.
     at: u64,
     who: BTreeMap<String, Sentence>,
+    /// How strict the guard has become this evening (prison_escape.rs, Escape::alarm).
+    #[serde(default)]
+    alarm: u8,
 }
 impl SavedJail {
     pub(crate) fn is_empty(&self) -> bool {
-        self.who.is_empty()
+        self.who.is_empty() && self.alarm == 0
     }
 }
 fn unix_now() -> u64 {
@@ -100,6 +103,11 @@ impl Room {
     /// Their connection is gone, and they did not say goodbye.
     pub fn leave_lost(&mut self, actor: i32) -> Result<()> {
         let record = self.lost_record(actor);
+        // In the minute of an escape he is caught, but nobody sits longer for a bad line: unless somebody had him already.
+        let touched = self.jail.caught(actor);
+        if self.escape_ends(actor) && touched {
+            self.jail_adds(actor, CAUGHT_YARD);
+        }
         self.leave(actor)?;
         self.lost.retain(|l| self.tick < l.at + crate::ticks(LOST_KEPT) as u64);
         if let Some(record) = record {
@@ -202,20 +210,23 @@ impl Room {
         let mut who = self.jail.away.clone();
         for (actor, s) in &self.jail.inside {
             let Some(p) = self.players.get(actor) else { continue };
-            let left = Sentence { until: s.until.saturating_sub(self.tick), ..*s };
+            // (Outside, in the minute of an escape, it stands still: what is left of it is with the escape.)
+            let until = self.jail.escape.run.as_ref().and_then(|r| r.who.get(actor)).map_or(s.until.saturating_sub(self.tick), |r| r.left);
+            let left = Sentence { until, ..*s };
             let longest = who.entry(kick_key(&p.name)).or_insert(left);
             if longest.until < left.until {
                 *longest = left;
             }
         }
-        SavedJail { at: unix_now(), who }
+        SavedJail { at: unix_now(), who, alarm: self.jail.escape.alarm }
     }
     pub(crate) fn jail_load(&mut self, saved: SavedJail) {
         // An evening's save opens the next evening too: nobody comes to prison for last week's sentence.
         if saved.at.abs_diff(unix_now()) > JAIL_KEPT {
             return;
         }
-        let most = crate::ticks(*PRISON_SECONDS.iter().max().unwrap() as f64) as u64;
+        self.jail.escape.alarm = saved.alarm.min(40);
+        let most = longest_sentence();
         self.jail.away = saved.who.into_iter().filter(|(name, s)| name.len() <= 192 && s.until > 0 && s.until <= most && s.total <= most && s.cut <= s.total).take(64).collect();
     }
     pub(crate) fn lost_load(&mut self, saved: Vec<Lost>) {

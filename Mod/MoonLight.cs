@@ -105,6 +105,17 @@ namespace StarlightCabaret
             if (QualitySettings.shadowCascades < 2) QualitySettings.shadowCascades = 2;
             if (QualitySettings.shadowResolution < ShadowResolution.High) QualitySettings.shadowResolution = ShadowResolution.High;
         }
+        /// Out of doors in the next picture: the shadows widen now and not at the next look, a second later.
+        internal static void Now() { if (instance) instance.nextCheck = 0; }
+        /// A picture of out of doors for somebody who is still under the ground (PrisonYard.cs): under the moon, with the
+        /// shadows as wide as they will be there.
+        internal static void Ahead(System.Action picture)
+        {
+            if (!instance || !instance.key) { picture(); return; }
+            bool lit = instance.key.enabled, wide = instance.widened;
+            try { instance.key.enabled = true; instance.Widen(); picture(); }
+            finally { instance.key.enabled = lit; if (!wide) instance.Narrow(); }
+        }
         void Narrow()
         {
             if (!widened) return; widened = false;

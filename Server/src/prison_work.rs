@@ -55,6 +55,13 @@ pub enum JailWork {
     Scoop { full: bool, at: [f32; 2] },
     /// From the guard's side of the bars: a visitor calls him over (prison_escape.rs).
     Call,
+    /// The shelf (prison_ways.rs): its latch; so much of a nail drawn out quietly; and one that screeched.
+    Latch,
+    Pull { nail: usize, by: u8 },
+    Screech { nail: usize },
+    /// The cart: in or out of it; and whoever lies there has moved or was heard.
+    Lie { on: bool },
+    Stir,
     /// Outside: a free guest has touched that fugitive on their own screen.
     Catch { who: i32 },
     /// A round of dice with the Mouse King (prison_dice.rs).
@@ -154,6 +161,9 @@ struct Work {
     shelf: bool,
     tune: Tune,
     guard: GuardNow,
+    /// What he does next, one after the other: which job, at whom, how long; and how strict he is by now (prison_escape.rs).
+    acts: std::collections::VecDeque<(Guard, i32, f64)>,
+    stern: usize,
     mouse: MouseNow,
     dice: Option<Dice>,
     thrown: u32,
@@ -200,11 +210,11 @@ impl Work {
     }
     fn guard_do(&mut self, tick: u64, state: Guard, target: i32) {
         let at = self.guard_at(tick);
-        self.guard = GuardNow { state, from: tick, until: tick + span(state.seconds()), target, at, to: at, next: None };
+        self.guard = GuardNow { state, from: tick, until: tick + span(state.seconds() * if state == Guard::Nod { STERN_ROUND[self.stern] } else { 1. }), target, at, to: at, next: None };
     }
     fn guard_walk(&mut self, tick: u64, to: [f32; 2], next: Option<(Guard, i32)>) {
         let at = self.guard_at(tick);
-        let pace = if next.is_some() { GUARD_HURRY } else { GUARD_PACE };
+        let pace = if next.is_some() { GUARD_HURRY } else { GUARD_PACE / STERN_ROUND[self.stern] as f32 };
         let way = (to[0] - at[0]).hypot(to[1] - at[1]);
         self.guard = GuardNow { state: Guard::Walk, from: tick, until: tick + span((way / pace) as f64).max(1), target: next.map_or(0, |n| n.1), at, to, next };
     }
@@ -324,6 +334,7 @@ impl Room {
         self.revision += 1;
     }
     fn work_leave(&mut self, who: i32) {
+        self.unstow(who);
         let w = &mut self.jail.work;
         w.picks.remove(&who);
         w.struck.remove(&who);
@@ -359,8 +370,20 @@ impl Room {
         if matches!(k, JailWork::Tug | JailWork::Scoop { .. }) {
             return self.escape_work(actor, k);
         }
-        if k == JailWork::Call {
-            return self.escape_call(actor);
+        match k {
+            JailWork::Call => return self.escape_call(actor),
+            JailWork::Latch | JailWork::Pull { .. } | JailWork::Screech { .. } => return self.shelf_work(actor, k),
+            JailWork::Stir => return self.cart_stirs(actor),
+            JailWork::Lever if self.jail.stows(actor) => return self.cart_goes(actor),
+            _ if self.is_jailed(actor) => {
+                if let JailWork::Lie { on } = k {
+                    return self.cart_lie(actor, on);
+                }
+                if self.jail.stows(actor) {
+                    return Err("in_the_cart".into());
+                }
+            }
+            _ => {}
         }
         if let JailWork::Catch { who } = k {
             return self.escape_claim(actor, who);
@@ -561,6 +584,7 @@ impl Room {
             }
             JailWork::Tug | JailWork::Scoop { .. } => unreachable!("handled above"),
             JailWork::Dice | JailWork::Bite | JailWork::Call | JailWork::Catch { .. } => {}
+            JailWork::Latch | JailWork::Pull { .. } | JailWork::Screech { .. } | JailWork::Lie { .. } | JailWork::Stir => {}
         }
         self.revision += 1;
         Ok(())
@@ -613,6 +637,7 @@ impl Room {
             self.revision += 1;
         }
         self.work_cart();
+        self.hoist_step();
         self.work_falls();
         self.slides_step();
         self.heart_step();
@@ -634,7 +659,7 @@ impl Room {
         let at = self.physics.bodies[body].translation() - self.map.point(PRISON_AT);
         let tick = self.tick;
         self.coal_home(lump);
-        if self.jail.work.cart.load.len() < CART_HOLDS && self.jail.work.cart.ride != Ride::Tip {
+        if self.jail.work.cart.load.len() < CART_HOLDS && !self.jail.work.cart.up() {
             self.cart_takes(depth, 0);
         }
         self.jail.work.tell(tick, "swept", at, 0);
@@ -815,6 +840,11 @@ impl Room {
                 }
                 return;
             }
+        }
+        if let Some((job, who, seconds)) = w.acts.pop_front() {
+            w.guard_do(tick, job, who);
+            w.guard.until = tick + span(seconds);
+            return;
         }
         let stove = plan.guard.stove;
         if w.shelf {

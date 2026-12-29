@@ -255,3 +255,13 @@
 > Got away: {0}
 = Снова в тюрьме: {0}
 > Back in prison: {0}
+= за залом, у стеклянной стены • ловите касанием
+> behind the hall, at the glass wall • catch by touching
+= у железной дороги, за рынком • ловите касанием
+> by the railway, beyond the market • catch by touching
+=    Лечь в тележку
+>    Lie down in the cart
+=    Вылезти
+>    Climb out
+=  • +{0} мин
+>  • +{0} min

@@ -115,7 +115,9 @@ namespace StarlightCabaret
             foreach (var w in wheels) w.localRotation = Quaternion.Euler(0, 0, -s / WheelRadius * Mathf.Rad2Deg);
             // The hoist: up to the eyes, over, a shake to the last crumb, and down again.
             float age = ride.Kind == 2 ? (float)((now - ride.From) / NativeCabaretClient.TickHz) : 99;
-            float up = age > 90 ? 0 : Mathf.SmoothStep(0, 1, (age - .04f) / .46f) * (1 - Mathf.SmoothStep(0, 1, (age - 2.05f) / .6f));
+            // With somebody under the coal it hangs before the guard's eyes until he has looked; then it goes on as ever.
+            float lifted = 1; if (ride.Kind == 4) { lifted = Mathf.SmoothStep(0, 1, (float)((now - ride.From) / NativeCabaretClient.TickHz) / .5f); age = ride.Until == 0 || now < ride.Until ? .34f : .34f + (float)((now - ride.Until) / NativeCabaretClient.TickHz); }
+            float up = ride.Kind == 4 ? lifted * (1 - Mathf.SmoothStep(0, 1, (age - 2.05f) / .6f)) : age > 90 ? 0 : Mathf.SmoothStep(0, 1, (age - .04f) / .46f) * (1 - Mathf.SmoothStep(0, 1, (age - 2.05f) / .6f));
             float over = age > 90 ? 0 : Mathf.SmoothStep(0, 1, (age - .34f) / .46f) * (1 - Mathf.SmoothStep(0, 1, (age - 1.75f) / .5f));
             over += age > .8f && age < 1.7f ? .022f * Mathf.Sin(age * 52) * Mathf.Clamp01((1.7f - age) * 2) : 0;
             var swing = Quaternion.Euler(-TipOver * over, 0, 0); var lip = Lip + Vector3.up * (Lift * up);

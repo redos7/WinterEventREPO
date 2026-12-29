@@ -526,7 +526,8 @@ namespace StarlightCabaret
         void Draw(NativeGuestView guest,int actor,JObject player,Vector3 pos,Vector3 velocity,bool riding,bool anchored,Vector3 riderCenter)
         {
             bool fallen=(bool?)player["tumbling"]==true;
-            if(fallen)guest.Turned(player["spin"] as JArray,player["whirl"] as JArray,state["tumble_hits"]!=null);
+            if(!fallen&&riding&&Prison.Rests(actor,out var rest)){fallen=true;guest.Turned(rest,null,false);}
+            else if(fallen)guest.Turned(player["spin"] as JArray,player["whirl"] as JArray,state["tumble_hits"]!=null);
             // (2.25) Crouched, the world's middle is 0.50 over the feet, not the standing 0.85 the body offset is: drawn
             // 0.35 m higher (they were drawn sunk into the ground), and crawling where they have no room to stand.
             bool seated=player["seat"].Type!=JTokenType.Null||riding;
@@ -543,6 +544,7 @@ namespace StarlightCabaret
             guest.Afoot(!fallen&&!seated&&(bool?)player["role"]?["flying"]!=true,Sole(V(player["position"])),velocity,motionTick);
             guest.Costume(Finery.Shown(player));guest.Colours((string)player["colors"]);
             guest.Expression(player["expressions"] as JArray);
+            guest.transform.localScale=Vector3.one*(riding?Prison.Curled(actor):1);
             guest.gameObject.SetActive((bool?)player["role"]?["hidden"]!=true);
         }
         readonly HashSet<int> viewFailures=new HashSet<int>();

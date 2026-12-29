@@ -19,6 +19,9 @@ namespace StarlightCabaret
         /// Seconds of the sentence just worked off. `told` and `tells`: the serial of the news of being sent here, before and now.
         internal static int Cut(ulong before, ulong after, uint told, uint tells, float hz)
             => told != tells || after >= before ? 0 : (int)Math.Round((before - after) / hz);
+        /// Seconds the guard has just added for being caught in the act.
+        internal static int Added(ulong before, ulong after, uint told, uint tells, float hz)
+            => told != tells || after <= before ? 0 : (int)Math.Round((after - before) / hz);
         /// Which knock of a tune sounds now (-1: none) and for how long it has.
         internal static int Note(double now, ulong from, int notes, float hz, out float into)
         {
@@ -73,6 +76,59 @@ namespace StarlightCabaret
                 float whole = Math.Max(1, Until - From) / hz, k = Math.Min(t / whole, 1);
                 return (S + (To - S) * k * k * (3 - 2 * k), (To - S) * 6 * k * (1 - k) / whole);
             }
+        }
+
+        /// The way under the hill (Server/src/prison_ways.rs, ride_at): where the `nth` of them is so long after the hoist let him
+        /// go, metres from the mine's middle. `Far`: how far into the tunnel, -1 before it.
+        internal static class Under
+        {
+            internal const float Lip = .35f, Lands = .9f, Goes = 1.9f, Dark = 3.9f, Long = 41, Next = 1.15f, Pace = 7.3f, Doors = .8f, Rolls = .95f;
+            internal static float Lasts(int nth) => Dark + (Long - Next * nth) / Pace;
+            internal static float Way(float u) => .4f * u + 1.75f * u * u - 1.15f * u * u * u;
+            internal static float Far(float t, int nth)
+            {
+                if (t < Dark) return -1;
+                float whole = Long - Next * nth;
+                return whole * Way(Math.Min(1, (t - Dark) * Pace / whole));
+            }
+            /// How fast he goes there, metres a second.
+            internal static float Speed(float t, int nth)
+            {
+                float u = (t - Dark) * Pace / (Long - Next * nth);
+                return u < 0 || u >= 1 ? 0 : Pace * (.4f + 3.5f * u - 3.45f * u * u);
+            }
+            static float Ease(float k) { k = Math.Clamp(k, 0, 1); return k * k * (3 - 2 * k); }
+            internal static (float x, float y, float z) Fall(float t)
+            {
+                if (t < Lip) { float k = Math.Max(0, t / Lip); return (2.7f, 1.55f - .8f * k, -2.55f - .7f * k); }
+                if (t < Lands) { float k = (t - Lip) / (Lands - Lip); k *= k; return (2.7f, .75f - .13f * k, -3.25f - 1.8f * k); }
+                return (2.7f + 7.5f * Ease((t - Goes) / 3.6f), .62f, -5.05f);
+            }
+        }
+
+        /// A nail in old wood. Held, the pull grows and it creeps out, quicker the harder one pulls; let go, the wood eases.
+        /// Over what the rust bears it screeches. The best is to feather it just under that: there it creaks.
+        internal sealed class Nail
+        {
+            /// It grows slowly enough, and warns early enough, for a hand that needs a quarter of a second.
+            internal const float Grows = .75f, Eases = 1.3f, Creeps = 1.05f, Warns = .42f;
+            /// 0..1 of what the hand can do; and how much has come out that has not been told yet, 0..1 of the nail.
+            internal float Pull { get; private set; }
+            internal float Out;
+            /// What the rust bears so far out: each nail has its own hard places.
+            internal static float Bears(int nail, float gone) => .86f + .07f * MathF.Sin(nail * 2.3f + gone * 7.1f) - (gone < .12f ? .04f : 0);
+            /// True: it has screeched.
+            internal bool Step(bool held, float dt, int nail, float gone)
+            {
+                Pull = Math.Clamp(Pull + (held ? Grows * (1.25f - .5f * Pull) : -Eases) * dt, 0, 1);
+                if (Pull > .12f) Out += Creeps * Pull * MathF.Sqrt(Pull) * dt;
+                if (Pull <= Bears(nail, gone + Out)) return false;
+                Pull = 0;
+                return true;
+            }
+            /// How near it is to that, 0..1: what one hears and sees.
+            internal static float Near(float pull, int nail, float gone) => Math.Clamp((pull - Bears(nail, gone) + Warns) / Warns, 0, 1);
+            internal void Drop() { Pull = 0; Out = 0; }
         }
 
         /// The use key as a pick: held it rises, let go it falls; held on past the top it falls by itself and rises again, a blow

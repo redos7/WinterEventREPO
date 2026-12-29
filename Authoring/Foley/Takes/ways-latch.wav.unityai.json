@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a2c181-d64f-770c-abe8-8498576ca858",
+  "assetId": "01a2c181-f4e8-75e9-83c6-1bf702719abf",
+  "approval": "limits",
+  "limitsGrantedVia": "agent",
+  "prompt": "A carved wooden knob is turned on an old cupboard and an iron hook inside lifts and drops: small wooden twist, then one clear heavy iron clack. Twice with silence between. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "A carved wooden knob is turned on an old cupboard and an iron hook inside lifts and drops: small wooden twist, then one clear heavy iron clack. Twice with silence between. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+    "duration": 5,
+    "output_format": "wav_mono",
+    "prompt_influence": 0.55
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2c181-d64f-770c-abe8-8498576ca858",
+    "format": "wav",
+    "sha256": "b7fa44fe9eb4a6f8e10ff579c4466dcea2b1a91d3edeb0ecacc9612e30e8bc31"
+  },
+  "pointsCost": 3,
+  "createdAt": "2026-12-29T11:14:11.6619220+00:00"
+}

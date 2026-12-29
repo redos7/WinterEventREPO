@@ -53,6 +53,9 @@ struct PrisonPost {
     hatch: [f32; 2],
     door: [f32; 2],
 }
+fn longest_sentence() -> u64 {
+    span(*PRISON_SECONDS.iter().max().unwrap() as f64)
+}
 fn prison_plan() -> &'static PrisonPlan {
     static PLAN: std::sync::OnceLock<PrisonPlan> = std::sync::OnceLock::new();
     PLAN.get_or_init(|| serde_json::from_str(include_str!("../data/prison.json")).expect("invalid prison"))
@@ -87,15 +90,16 @@ pub(crate) struct Jail {
     life: Life,
 }
 
-/// The mine's boxes; what is told is the stone in the way out (prison_escape.rs).
-fn install_prison(physics: &mut PhysicsWorld, map: &Map) -> Option<ColliderHandle> {
+/// The mine's boxes; what is told is what shuts the ways out behind the stone and the shelf (prison_escape.rs, prison_ways.rs).
+fn install_prison(physics: &mut PhysicsWorld, map: &Map) -> Option<[ColliderHandle; 2]> {
     map.quest.as_ref()?;
     let centre = map.point(PRISON_AT);
     let (plan, way) = (prison_plan(), escape_plan());
-    let walls = plan.solids.iter().chain(&plan.life.solids).flat_map(|s| escape_cut(*s));
-    let mut last = None;
-    for [x, y, z, w, h, d] in walls.chain(way.solids.iter().copied()).chain([escape_plug()]) {
-        last = Some(physics.colliders.insert(
+    let [hole, cleft] = escape_plugs();
+    let walls = plan.solids.iter().chain(&plan.life.solids).flat_map(|s| escape_cut(*s, hole)).flat_map(|s| escape_cut(s, cleft));
+    let mut last = Vec::new();
+    for [x, y, z, w, h, d] in walls.chain(way.solids.iter().chain(&way.shelf.solids).copied()).chain([hole, cleft]) {
+        last.push(physics.colliders.insert(
             ColliderBuilder::cuboid(w * 0.5, h * 0.5, d * 0.5)
                 .translation(centre + Vector::new(x, y, z))
                 .collision_groups(door_groups(false))
@@ -103,7 +107,7 @@ fn install_prison(physics: &mut PhysicsWorld, map: &Map) -> Option<ColliderHandl
                 .build(),
         ));
     }
-    last
+    last.last_chunk().copied()
 }
 /// Within the part of the mine a prisoner may stand in (`at` from its centre).
 fn in_cell(at: Vector) -> bool {
@@ -219,11 +223,15 @@ impl Room {
         self.warp(who, at, None);
         self.players.get_mut(&who).unwrap().mine = true;
     }
-    fn jail_leave(&mut self, actor: i32, name: &str) {
+    /// `sent`: a host has sent them away.
+    fn jail_leave(&mut self, actor: i32, name: &str, sent: bool) {
         self.jail.had.remove(&actor);
         let new = self.jail.back.iter().filter(|b| b.old == actor && self.jail_heir(b.new)).map(|b| b.new).next_back();
         self.jail.back.retain(|b| b.old != actor && b.new != actor);
-        self.escape_ends(actor);
+        // In the minute outside: as if he had been caught, or it would be the cheaper way.
+        if self.escape_ends(actor) && !sent {
+            self.jail_adds(actor, CAUGHT_YARD);
+        }
         let Some(mut s) = self.jail.inside.remove(&actor) else { return };
         self.work_leave(actor);
         match new {
@@ -281,6 +289,17 @@ impl Room {
         }
         self.revision += 1;
     }
+    /// Caught in the act he has so much more to serve; but what is left never goes over the longest sentence there is.
+    fn jail_adds(&mut self, who: i32, seconds: f64) {
+        let tick = self.tick;
+        let Some(s) = self.jail.inside.get_mut(&who) else { return };
+        let until = (s.until.max(tick) + span(seconds)).min((tick + longest_sentence()).max(s.until));
+        if until != s.until {
+            s.until = until;
+            s.rung = false;
+            self.revision += 1;
+        }
+    }
     fn jail_step(&mut self) {
         self.jail_back();
         self.escape_step();
@@ -299,7 +318,7 @@ impl Room {
             }
             let Some(p) = self.players.get(&who) else { continue };
             let at = self.physics.bodies[p.body].translation() - centre;
-            if !p.mine || p.wing.is_some() || p.seat.is_some() || p.role.flying || p.in_doorway() || self.activities.riding(&who) || !(in_cell(at) || self.jail.escape.passes(self.tick, at)) {
+            if !p.mine || p.wing.is_some() || p.seat.is_some() || p.role.flying || p.in_doorway() || self.activities.riding(&who) || !(in_cell(at) || self.jail.stows(who) || self.jail.escape.passes(self.tick, at)) {
                 self.jail_place(who);
             }
         }
@@ -313,7 +332,8 @@ impl Room {
     }
     /// What a prisoner may not do: everything that is not named here.
     fn jail_refuses(&self, actor: i32, action: &Action) -> bool {
-        self.is_jailed(actor)
+        // (Lying in the cart one has no hands.)
+        self.is_jailed(actor) && self.jail.stows(actor) && matches!(action, Action::PropGrab { .. }) || self.is_jailed(actor)
             && !matches!(action, Action::PropGrab { .. } | Action::PropRelease | Action::PropThrow { .. } | Action::PropDistance { .. }
                 | Action::FestiveUse { .. } | Action::DrinkSip { .. } | Action::DrinkSplash { .. } | Action::Expression { .. } | Action::Costume { .. }
                 | Action::Colors { .. } | Action::Screen { .. }
@@ -343,6 +363,8 @@ impl Room {
         // The mine of 2.34.92: glints, clean blows, cracks where one struck.
         known.push(json!("mine2"));
         known.push(json!("escape"));
+        // Two more ways out of it (prison_ways.rs).
+        known.push(json!("ways"));
         // The robe, friends at the bars, parcels, dice (prison_life.rs, prison_dice.rs).
         known.push(json!("jail_life"));
         let inside: serde_json::Map<String, Value> = self.jail.inside.iter().map(|(a, s)| (a.to_string(), json!([s.until, s.total]))).collect();
