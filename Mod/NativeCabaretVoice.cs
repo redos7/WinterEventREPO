@@ -115,7 +115,7 @@ namespace StarlightCabaret
                 // The server sends a voice only to its zone. Somebody who becomes audible again after a silence (walked into
                 // my room, or their room went on the stage screen) would otherwise be mute for up to 2.5 s: see Resync.
                 bool audible=Audible(actor);if(audible&&(!heard.TryGetValue(entry.Value,out bool was)||!was))Resync(entry.Value);heard[entry.Value]=audible;
-                if(guest){guest.MusicBeat=pa.Beat;guest.Talk(source.mute?0:entry.Key.CurrentAvgAmp*source.volume);}
+                if(guest){guest.MusicBeat=pa.Beat;guest.RemoteSpeech(entry.Key.CurrentAvgAmp*source.volume,source.mute||source.volume<=0);}
                 // The DJ's music on the hall's speakers drives the hall's lights by its beat (HallMusic, 2.30; pa.Beat is there
                 // only while the DJ's track plays). Speech, the host's included, does not move them.
                 if(!source.mute&&StageRoles.Amplified(actor))HallMusic.Hear(pa.Beat,2);
