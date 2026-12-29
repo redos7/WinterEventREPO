@@ -25,6 +25,7 @@ namespace StarlightCabaret
         readonly RectTransform[] eyes = new RectTransform[2], pupils = new RectTransform[2];
         GameObject root;
         CanvasGroup group;
+        float risen;
         RectTransform panel, train, arm, note, slip;
         Graphic lamp, glow;
         TextMeshProUGUI time, head, said, taken;
@@ -62,7 +63,7 @@ namespace StarlightCabaret
             bool loading = director && (director.currentState == GameDirector.gameState.Load || director.currentState == GameDirector.gameState.Start);
             if (jail == null || loading) { news.Forget(); told = 0; sitting = false; if (root) Drop(); return; }
             Tell(jail);
-            bool now = Prison.Sentence(CabaretNetwork.Actor, out ulong end, out _);
+            bool now = Prison.Sentence(CabaretNetwork.Actor, out ulong end, out _) && !PrisonEscape.Runs(CabaretNetwork.Actor);
             float hz = NativeCabaretClient.TickHz;
             if (now && !sitting)
             {
@@ -82,8 +83,8 @@ namespace StarlightCabaret
             }
             else if (sitting)
             {
-                sitting = false; ended = Time.unscaledTime; shown = 0;
-                Note(null, sentHome == "freed" ? L.T("Вас выпустили!") : L.T("Свобода!"));
+                sitting = false; ended = Time.unscaledTime; if (!PrisonEscape.Runs(CabaretNetwork.Actor)) shown = 0;
+                Note(null, PrisonEscape.Runs(CabaretNetwork.Actor) ? L.T("Побег!") : sentHome == "freed" ? L.T("Вас выпустили!") : L.T("Свобода!"));
                 Sound(EventFoley.Effect("whistle", owned), .4f);
             }
             if (root) Draw(hz);
@@ -106,6 +107,7 @@ namespace StarlightCabaret
                 var r = rows.First(x => (uint)x[0] == serial);
                 string kind = (string)r[1], name = (string)r[2];
                 if (Mine(r)) { sentHome = kind; continue; }
+                if (PrisonEscape.Told(kind, name)) continue;
                 if (kind == "in") NoticeCards.Show(NoticeIcon.Barred, L.F("{0} — в тюрьме", name), L.T("срок: ") + Span((int)r[3]));
                 else NoticeCards.Show(NoticeIcon.Arrive, L.F("{0} — на свободе", name), kind == "freed" ? L.T("выпустили раньше срока") : L.T("срок вышел"));
             }
@@ -139,7 +141,7 @@ namespace StarlightCabaret
         {
             float t = Time.unscaledTime, dt = Time.unscaledDeltaTime, age = t - began, gone = ended < 0 ? 0 : t - ended;
             if (gone > Leaves + .4f) { Drop(); return; }
-            float left = sitting ? PrisonRules.Left(until, Prison.Now, hz) : 0;
+            float left = sitting ? PrisonRules.Left(until, Prison.Now, hz) : sentHome == null && PrisonEscape.Runs(CabaretNetwork.Actor) ? shown : 0;
             shown = t - rolled < .8f ? Mathf.Lerp(wasAt, left, Mathf.SmoothStep(0, 1, (t - rolled) / .8f)) : left;
             string clock = PrisonRules.Clock(shown);
             int colon = clock.IndexOf(':');
@@ -153,6 +155,9 @@ namespace StarlightCabaret
             float come = Mathf.Clamp01(age / Arrives), pull = Mathf.Max(0, gone - .75f), x = Home - 760 * (1 - come) * (1 - come) + 165 * pull * pull, was = train.anchoredPosition.x;
             float jolt = come >= 1 ? 4 * Mathf.Exp(-(age - Arrives) * 7) * Mathf.Sin((age - Arrives) * 26) : 0;
             train.anchoredPosition = new Vector2(x + jolt, -84);
+            // At the dice it would stand before the Mouse King's face: it is drawn up for as long as they roll (not in the last seconds).
+            risen = Mathf.MoveTowards(risen, sitting && left > 11 && Prison.AtTable ? 1 : 0, Time.deltaTime * 2.6f);
+            panel.anchoredPosition = new Vector2(0, -FromTop + (FromTop + 290 * Scale) * risen * risen * (3 - 2 * risen));
             foreach (var w in wheels) w.turn.localRotation = Quaternion.Euler(0, 0, -(x - Home) / w.across * Mathf.Rad2Deg);
             float raise = Mathf.Clamp01((gone - .15f) / .3f);
             arm.localRotation = Quaternion.Euler(0, 0, ended < 0 ? 0 : -38 * (raise + .18f * Mathf.Sin(raise * Mathf.PI) * (raise < 1 ? 1 : 0)));
@@ -243,8 +248,8 @@ namespace StarlightCabaret
             Blob(post, round, Color.white, 22, 22).anchoredPosition = new Vector2(791, -133);
             lamp = Blob(post, round, Red, 15, 15).GetComponent<Graphic>(); lamp.rectTransform.anchoredPosition = new Vector2(791, -133);
 
-            note = Node("Note", panel); note.gameObject.AddComponent<CanvasGroup>(); At(note, 0, 299, Wide, 38); note.gameObject.SetActive(false);
-            slip = Node("Taken off", note); slip.gameObject.AddComponent<Image>().raycastTarget = false;
+            note = Node("Note", panel); note.gameObject.AddComponent<CanvasGroup>(); At(note, 0, 299, Wide, 38); note.gameObject.SetActive(false); noteAt = -99;
+            slip = Node("Taken off", note); slip.gameObject.AddComponent<Image>().raycastTarget = false; slip.gameObject.SetActive(false);
             taken = Label("Seconds", slip, 33, Dark, 1, ""); taken.rectTransform.anchorMin = Vector2.zero; taken.rectTransform.anchorMax = Vector2.one; taken.rectTransform.sizeDelta = taken.rectTransform.anchoredPosition = Vector2.zero;
             said = Label("For what", note, 36, Color.white, 1, "");
         }

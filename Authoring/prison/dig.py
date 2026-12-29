@@ -3,6 +3,7 @@ painted into sheets of their own beside today's Prison.glb, which stays as it is
 mine: Map/PrisonMine.glb: Rails, Tip.stand, Tip.arms, Tip.tower, Tip.cradle, Tip.wheel, Shelf (lit where they stand), Cart2.*, Prop.* (lit by a soft light of their own).
       and the coal wall, Seam<face>.<0|1|2|back>.d0.
 deep: Map/PrisonDeep.glb: Seam<face>.<0|1|2|back|glow>.d<1-3>, a sheet for each depth.
+life, escape, drift: Map/PrisonLife.glb, Map/PrisonEscape.glb, Map/PrisonDrift.glb, described in life.py, escape.py and drift.py.
 --only Finds bakes one sheet of `mine` by itself (then dig_merge.py). --show renders the unbaked models instead (see SHOW)."""
 import numpy as np
 WHAT = arg('--dig'); SIZE, SPP = int(arg('--size', '2048')), int(arg('--samples', '192'))
@@ -32,7 +33,7 @@ def part(name, sheet, make, at=(0, 0, 0), away=None, fine=1.):
     """What `make` builds is one node. `at`: its pivot on the map; `away`: built about the origin and lit out there."""
     before = set(bpy.data.objects); make(); new = [o for o in bpy.data.objects if o not in before and o.type == 'MESH']
     pivot = P(at) if away is None else AWAY + P(away)
-    if WHAT == 'mine' and sheet != 'Wall0':
+    if WHAT != 'deep' and sheet != 'Wall0':
         turned = sum(outward(o) for o in new)
         if turned: print('TURNED', name, turned)
     for o in new:
@@ -123,12 +124,14 @@ if WHAT == 'mine':
     if '--no-finds' not in argv: finds()
     if '--no-wall' not in argv and '--only' not in argv: include('dig_wall.py'); walls([0])
 if WHAT == 'deep': include('dig_wall.py'); walls([int(d) for d in arg('--depths', '123')])
+if WHAT in ('life', 'escape', 'drift'): crown_paints(); include(WHAT + '.py')
 
 
 scene.cycles.samples = SPP; scene.cycles.use_adaptive_sampling = False; scene.cycles.max_bounces = 6; scene.cycles.use_denoising = True
 scene.render.bake.margin = 8; scene.render.bake.margin_type = 'EXTEND'; scene.cycles.sample_clamp_indirect = 4.
 SHOW = dict(cart=((-1.9, 1.35, -1.9), (0, .45, 0), 34), rail=((-3.6, 1.7, 2.4), (3.2, .3, 4.6), 20), tip=((.7, 1.6, -.2), (2.75, .8, -2.5), 24), shelf=((-5.6, 1.6, 3.9), (-7.95, 1.25, 4.75), 26),
             wall=((-.95, 1.5, 3.6), (-.95, 1.35, 6.4), 20), room=((-6.2, 2.0, -3.4), (2.0, 1.5, 3.0), 18), heart=((0, 1.75, .6), (0, 2.45, 6.4), 21), gate=((-.5, 1.65, 3.2), (0, 2.8, 6.6), 22), tally=((1.35, 1.62, 4.75), (1.88, 1.76, 5.9), 30), near=((-.95, 1.55, 5.2), (-.95, 1.25, 6.4), 24), finds=((0, 2.6, .6), (0, 0, 5.1), 40), hand=((0, .45, -1.9), (0, 0, 0), 41), picks=((-1.5, .5, -2.6), (0, .02, 0), 44))
+SHOW.update(globals().get('VIEWS', {}))
 if '--show' in argv:
     r = scene.render; r.resolution_x, r.resolution_y, r.resolution_percentage = 1920, 1080, int(arg('--percent', '40')); scene.view_settings.exposure = .6; scene.cycles.samples = int(arg('--samples', '48'))
     cam = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); scene.collection.objects.link(cam); scene.camera = cam; out = pathlib.Path(arg('--to', '/tmp/dig'))
@@ -152,7 +155,7 @@ if '--show' in argv:
             for o in PARTS[n]['obs']: v = PARTS[n]['pivot']; o.matrix_world = Matrix.Translation(v) @ Matrix.Rotation(math.radians(s_ * float(arg('--gate'))), 4, 'Z') @ Matrix.Translation(-v) @ o.matrix_world
         bpy.data.objects['Face'].hide_render = True
     for name in arg('--show').split(','):
-        if name in ('cart', 'finds', 'hand', 'picks'):
+        if name in ('cart', 'finds', 'hand', 'picks', 'props'):
             for o in bpy.data.objects: o.hide_render = o.hide_render or o.type == 'LIGHT'
             world((.55, .47, .39), .52); own_light(); scene.view_settings.exposure = .3
         at, to, lens = SHOW[name]
@@ -164,12 +167,13 @@ if '--show' in argv:
         cam.location = P(at); cam.rotation_euler = (P(to) - P(at)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; cam.data.clip_start = .03; r.filepath = str(out / (name + '.png')); bpy.ops.render.render(write_still=True); print('SHOW', name, flush=True)
     for n, p in (PARTS.items() if '--count' in argv else []): print('PART', n, sum(len(f.vertices) - 2 for o in p['obs'] for f in o.data.polygons), 'triangles')
 else:
-    if WHAT == 'mine':
-        final = bake_walls(); groups = {s: [n for n, p in PARTS.items() if p['sheet'] == s] for s in dict.fromkeys(p['sheet'] for p in PARTS.values()) if not s.startswith('Wall') and s in arg('--only', s)}
+    if WHAT != 'deep':
+        final = bake_walls() if WHAT == 'mine' else []; pre = 'Mine' if WHAT == 'mine' else ''; groups = {s: [n for n, p in PARTS.items() if p['sheet'] == s] for s in dict.fromkeys(p['sheet'] for p in PARTS.values()) if not s.startswith('Wall') and s in arg('--only', s)}
         for sheet_ in groups:
-            if sheet_ != 'Track': alone(groups[sheet_])
-            obs = [o for n in groups[sheet_] for o in PARTS[n]['obs']]; size = SIZE // 2 if sheet_ == 'Things' else SIZE
-            ob = one(obs, 'Sheet' + sheet_); ob.hide_render = False; unwrap(ob, size); image = raw(sheet_, size); cook(ob, image); print('BAKED', sheet_, size, flush=True); final += apart(ob, painted('Mine' + sheet_, developed(pixels(image), 'Mine' + sheet_))) 
+            if 'BEFORE' in globals(): BEFORE(sheet_, final)                            # what stands in this sheet's light and what does not
+            elif sheet_ not in ('Track', 'LifeRoom'): alone(groups[sheet_])
+            obs = [o for n in groups[sheet_] for o in PARTS[n]['obs']]; size = globals().get('SIZES', {}).get(sheet_, SIZE // 2 if sheet_.endswith('Things') else SIZE)
+            ob = one(obs, 'Sheet' + sheet_); ob.hide_render = False; unwrap(ob, size); image = raw(sheet_, size); cook(ob, image); print('BAKED', sheet_, size, flush=True); final += apart(ob, painted(pre + sheet_, developed(pixels(image), pre + sheet_))) 
             for n in groups[sheet_]: PARTS[n]['obs'] = []
-        export(final, ROOT / arg('--out', 'Map/PrisonMine.glb'))
+        final += globals().get('GLOWING', lambda: [])(); export(final, ROOT / arg('--out', dict(mine='Map/PrisonMine.glb', life='Map/PrisonLife.glb', escape='Map/PrisonEscape.glb', drift='Map/PrisonDrift.glb')[WHAT]))
     else: export(bake_walls(), ROOT / arg('--out', 'Map/PrisonDeep.glb'))

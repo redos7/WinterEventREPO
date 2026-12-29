@@ -6684,9 +6684,29 @@
    "ru": "подкова",
    "en": "a horseshoe"
   },
+  "prison.063f51ea": {
+   "ru": "побег не удался",
+   "en": "the escape failed"
+  },
+  "prison.0802632a": {
+   "ru": "   Вернуться в усадьбу",
+   "en": "   Back to the estate"
+  },
+  "prison.0b869d0c": {
+   "ru": "Гостинец: возьмите пряник и протяните в окошко",
+   "en": "A little gift: take a gingerbread man and hold it out to the hatch"
+  },
+  "prison.0e43b78a": {
+   "ru": "Побег сегодня уже был",
+   "en": "There has been an escape this evening"
+  },
   "prison.0ffcce21": {
    "ru": "пряничный человечек",
    "en": "a gingerbread man"
+  },
+  "prison.1115a38c": {
+   "ru": " ждёт у решётки",
+   "en": " is waiting at the bars"
   },
   "prison.152fd0d3": {
    "ru": "В бункере угля: ",
@@ -6700,9 +6720,17 @@
    "ru": "выпустили раньше срока",
    "en": "let out early"
   },
+  "prison.19ba3e55": {
+   "ru": "побег удался",
+   "en": "the escape worked"
+  },
   "prison.1c3f9880": {
    "ru": "   Поговорить с Мышиным королём",
    "en": "   Talk to the Mouse King"
+  },
+  "prison.1e3adc2b": {
+   "ru": "   Откусить",
+   "en": "   Take a bite"
   },
   "prison.20280d7c": {
    "ru": "   Потрясти дверь",
@@ -6716,9 +6744,21 @@
    "ru": "минута|минуты|минут",
    "en": "minute|minutes"
   },
+  "prison.284b6087": {
+   "ru": "ПОЙМАН!",
+   "en": "CAUGHT!"
+  },
+  "prison.28549dc8": {
+   "ru": "Беглеца ищите сами",
+   "en": "You have to find the fugitive yourself"
+  },
   "prison.2ed025ec": {
    "ru": "Находка — на полку слева от угля",
    "en": "A find: the shelf left of the coal"
+  },
+  "prison.3071dd16": {
+   "ru": "СВОБОДА!",
+   "en": "FREE!"
   },
   "prison.32404d5b": {
    "ru": "Свобода!",
@@ -6727,6 +6767,14 @@
   "prison.35d1a8f8": {
    "ru": "   Стукнуть по трубе",
    "en": "   Knock on the pipe"
+  },
+  "prison.3f4dc242": {
+   "ru": "Кости мои, честные. Сам грыз.",
+   "en": "My dice are honest. I gnawed them myself."
+  },
+  "prison.3fb9ee45": {
+   "ru": "Побег!",
+   "en": "Escape!"
   },
   "prison.3fc4eb8d": {
    "ru": "варежка",
@@ -6739,6 +6787,18 @@
   "prison.429a6346": {
    "ru": "   Держать — замах, отпустить — удар",
    "en": "   Hold to raise, let go to strike"
+  },
+  "prison.42c94fa9": {
+   "ru": "Никому! Деревянный боится белок.",
+   "en": "Not a word! The wooden one is afraid of squirrels."
+  },
+  "prison.42ed4691": {
+   "ru": "Побег: нельзя",
+   "en": "Escape: not allowed"
+  },
+  "prison.432b93bd": {
+   "ru": "{0} — снова в тюрьме",
+   "en": "{0} is back in prison"
   },
   "prison.444e4601": {
    "ru": "   Попросить уголёк назад",
@@ -6756,6 +6816,10 @@
    "ru": "Осторожно! Эту я носил только по субботам.",
    "en": "Careful! That one was for Saturdays only."
   },
+  "prison.4def1da6": {
+   "ru": "навестить",
+   "en": "visit"
+  },
   "prison.4ef91122": {
    "ru": "звонкий уголёк",
    "en": "a ringing coal"
@@ -6764,9 +6828,21 @@
    "ru": "в тюрьме",
    "en": "in prison"
   },
+  "prison.5561d4fa": {
+   "ru": "во дворе, под часами • ловите касанием",
+   "en": "in the courtyard, under the clock • catch by touching"
+  },
   "prison.5574ca7d": {
    "ru": "янтарь с мушкой",
    "en": "amber with a fly in it"
+  },
+  "prison.56899fc4": {
+   "ru": "Кости: ставка — уголёк, из рук или из тележки",
+   "en": "Dice: the stake is a lump of coal, from your hands or the cart"
+  },
+  "prison.57c6cff5": {
+   "ru": "   Поставить уголёк в кости",
+   "en": "   Stake this lump on the dice"
   },
   "prison.5d32f745": {
    "ru": "Этот игрок уже не в тюрьме",
@@ -6792,6 +6868,10 @@
    "ru": "розовый кристалл",
    "en": "a rose crystal"
   },
+  "prison.69965e81": {
+   "ru": "вернуться",
+   "en": "go back"
+  },
   "prison.6b6a41a5": {
    "ru": "Вас выпустили!",
    "en": "You have been let out!"
@@ -6812,6 +6892,14 @@
    "ru": "полный бункер",
    "en": "a full hopper"
   },
+  "prison.826e3fb0": {
+   "ru": "Сначала закончите то, чем заняты",
+   "en": "Finish what you are doing first"
+  },
+  "prison.83ad81d1": {
+   "ru": "Остановить побег",
+   "en": "Stop the escape"
+  },
   "prison.84a98ba8": {
    "ru": "Тюрьма",
    "en": "Prison"
@@ -6820,13 +6908,29 @@
    "ru": "зелёный кристалл",
    "en": "a green crystal"
   },
+  "prison.889b7437": {
+   "ru": "По секрету: по пятницам я добрый. Только никому, а то придут.",
+   "en": "A secret: on Fridays I am kind. Tell no one, or they will come."
+  },
   "prison.8a0ff1c6": {
    "ru": "Выпустить",
    "en": "Let out"
   },
+  "prison.8a14a08a": {
+   "ru": "   Сыграть в кости на уголёк",
+   "en": "   Play dice for a lump of coal"
+  },
   "prison.8ec462c3": {
    "ru": "срок: ",
    "en": "sentence: "
+  },
+  "prison.8f9c75e3": {
+   "ru": "Я однажды выиграл в кости дворец. Вот этот. С решёткой.",
+   "en": "I once won a palace at dice. This one. Bars included."
+  },
+  "prison.91baed90": {
+   "ru": "Идём к решётке: ",
+   "en": "To the bars: "
   },
   "prison.96238e34": {
    "ru": "Я тут не сижу. Я тут царствую.",
@@ -6844,6 +6948,10 @@
    "ru": "Ведущего в тюрьму не посадить",
    "en": "A host cannot be sent to prison"
   },
+  "prison.9e90c566": {
+   "ru": "Побег уже был",
+   "en": "Escape: used up"
+  },
   "prison.a0b875ce": {
    "ru": "Заглянуть",
    "en": "Look in"
@@ -6860,9 +6968,29 @@
    "ru": "ёлочный шар",
    "en": "a Christmas bauble"
   },
+  "prison.a60a22fc": {
+   "ru": "Побег: можно",
+   "en": "Escape: allowed"
+  },
+  "prison.a62b34c4": {
+   "ru": "ведущий закрыл лаз",
+   "en": "the host has closed the way out"
+  },
+  "prison.a93e3386": {
+   "ru": "беглец|беглеца|беглецов",
+   "en": "fugitive|fugitives"
+  },
   "prison.ac91c769": {
    "ru": "Бункер ещё не полон",
    "en": "The hopper is not full yet"
+  },
+  "prison.ae707de5": {
+   "ru": "(шепчет что-то на ухо)",
+   "en": "(whispers something in an ear)"
+  },
+  "prison.b6c57ec3": {
+   "ru": "   Позвать Щелкунчика",
+   "en": "   Call the Nutcracker over"
   },
   "prison.b6d1c8e3": {
    "ru": "Полный бункер — и срок короче. Арифметика!",
@@ -6871,6 +6999,18 @@
   "prison.b8111463": {
    "ru": "Уголь на Рождество? Поздравляю, ты в списке плохих.",
    "en": "Coal for Christmas? Congratulations, you are on the naughty list."
+  },
+  "prison.b87b5751": {
+   "ru": "Он уже на свободе",
+   "en": "They are free already"
+  },
+  "prison.b8c3c23b": {
+   "ru": "Между нами: сыр кончился ещё в октябре. Царствую на запахе.",
+   "en": "Between us: the cheese ran out in October. I reign on the smell."
+  },
+  "prison.b8df04ae": {
+   "ru": "Сейчас побег: подождите минуту",
+   "en": "An escape is on: wait a minute"
   },
   "prison.ba02784f": {
    "ru": "Моя! Третья слева. Она была умная, но невесёлая.",
@@ -6920,13 +7060,29 @@
    "ru": "Самая первая! Ещё с маминым кусочком сыра внутри.",
    "en": "My very first! Mum's bit of cheese is still inside."
   },
+  "prison.c9ec1abe": {
+   "ru": "На свободе: {0}",
+   "en": "Got away: {0}"
+  },
+  "prison.ca162a00": {
+   "ru": "К вам пришли",
+   "en": "You have a visitor"
+  },
   "prison.ca4d2e59": {
    "ru": "ледяной кристалл",
    "en": "an ice crystal"
   },
+  "prison.cbf5660a": {
+   "ru": "Побег остановлен",
+   "en": "The escape has been stopped"
+  },
   "prison.cbfad825": {
    "ru": "Семь голов у меня было. Осталась самая умная.",
    "en": "I had seven heads once. The cleverest one stayed."
+  },
+  "prison.d0c45848": {
+   "ru": "Возвращаемся",
+   "en": "Going back"
   },
   "prison.d3e922ad": {
    "ru": "За что я здесь? За сыр. За ОЧЕНЬ большой сыр.",
@@ -6944,13 +7100,25 @@
    "ru": "колокольчик",
    "en": "a little bell"
   },
+  "prison.d9aabe6c": {
+   "ru": "У решётки уже тесно: четверо гостей",
+   "en": "It is crowded at the bars: four visitors already"
+  },
   "prison.db8ee130": {
    "ru": "Такого срока нет",
    "en": "There is no such sentence"
   },
+  "prison.dedc753a": {
+   "ru": "в бегах",
+   "en": "on the run"
+  },
   "prison.e1e07060": {
    "ru": "корона Мышиного короля",
    "en": "a crown of the Mouse King's"
+  },
+  "prison.e2603c99": {
+   "ru": "Снова в тюрьме: {0}",
+   "en": "Back in prison: {0}"
   },
   "prison.e309948e": {
    "ru": "   Взять кирку",
@@ -6976,6 +7144,10 @@
    "ru": "ключ неизвестно от чего",
    "en": "a key to who knows what"
   },
+  "prison.f1db3161": {
+   "ru": "Тс-с. Ночью он поёт. Фальшиво. Про лес.",
+   "en": "Shh. He sings at night. Off key. About the forest."
+  },
   "prison.f2f5008d": {
    "ru": "Эту голову я потерял в карты. Корона, видишь, вернулась.",
    "en": "I lost that head at cards. The crown came back, see."
@@ -6983,6 +7155,10 @@
   "prison.f3d11e1b": {
    "ru": "{0} — в тюрьме",
    "en": "{0} is in prison"
+  },
+  "prison.f45cf958": {
+   "ru": "У решётки сейчас негде встать",
+   "en": "There is no room at the bars right now"
   },
   "prison.f5125b5f": {
    "ru": "1 мин",
@@ -7003,6 +7179,10 @@
   "prison.fd139e1f": {
    "ru": "ВЫ В ТЮРЬМЕ",
    "en": "YOU ARE IN PRISON"
+  },
+  "prison.fe5ff4cf": {
+   "ru": "ПОБЕГ!",
+   "en": "ESCAPE!"
   },
   "questconsole.0656d6b8": {
    "ru": "Поиск уже изменился",

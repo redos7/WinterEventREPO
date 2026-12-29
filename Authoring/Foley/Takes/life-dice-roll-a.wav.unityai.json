@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a2be04-de85-7934-aab7-75876206a98c",
+  "assetId": "01a2be05-0109-72c2-b4a3-51241e878b24",
+  "approval": "ticket",
+  "prompt": "Four separate throws of two big chunky wooden dice from a cup onto a wooden crate lined with thin cloth, three seconds apart with silence between: solid first knock, quick lively tumbling clatter, last slow clicks and stop. Every throw different. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Four separate throws of two big chunky wooden dice from a cup onto a wooden crate lined with thin cloth, three seconds apart with silence between: solid first knock, quick lively tumbling clatter, last slow clicks and stop. Every throw different. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+    "duration": 10,
+    "output_format": "wav_mono",
+    "prompt_influence": 0.55
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2be04-de85-7934-aab7-75876206a98c",
+    "format": "wav",
+    "sha256": "c80b5c596e99ce6dc7d1de91c3b58ed7bc878f53e778a887e01e66b4ecf0b133"
+  },
+  "pointsCost": 5,
+  "createdAt": "2026-12-28T18:58:51.1519110+00:00"
+}

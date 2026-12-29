@@ -651,7 +651,7 @@ namespace StarlightCabaret
             if(!self||index<0||index>=self.items.Length||!grabber||!eye||grabber.grabbed||!grabber.playerAvatar||!grabber.playerAvatar.localCamera)return false;
             var item=self.items[index];
             // (A festive good, or a host's gift cup just taken out of a slot: FestiveGifts.cs.)
-            if(!(item.Festive||item.Kind.StartsWith("drink_",StringComparison.Ordinal))||!item.Placed||!item.Root.activeInHierarchy||item.Holders>=4||
+            if(!(item.Festive||item.Kind.StartsWith("drink_",StringComparison.Ordinal)||item.Kind=="snow_lump"&&Prison.TreatBites(index-((int?)NativeCabaretClient.World?["snow"]?["first"]??0))>=0)||!item.Placed||!item.Root.activeInHierarchy||item.Holders>=4||
                 (item.Root.transform.position-eye.transform.position).sqrMagnitude>3f*3f)return false;
             grabber.OverrideGrab(item.Grab,.25f);return true;
         }

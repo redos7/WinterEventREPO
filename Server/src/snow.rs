@@ -748,6 +748,7 @@ impl Room {
         for (actor, by, pace, mass) in caught {
             if by != 0 && by != actor {
                 *self.snow.marks.entry(by).or_default() += 1;
+                self.escape_snowed(actor);
             }
             if knocked.iter().any(|(a, _)| *a == actor)
                 || self.activities.riding(&actor)

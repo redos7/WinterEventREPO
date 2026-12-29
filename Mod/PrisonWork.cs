@@ -10,7 +10,7 @@ namespace StarlightCabaret
     // What there is to do in the mine: what the use key means where one looks, and how the work shows.
     internal sealed partial class Prison
     {
-        enum Aim { None, Rack, Lever, Pipe, Door, Tally, Mouse, Bars }
+        enum Aim { None, Rack, Lever, Pipe, Door, Tally, Mouse, Bars, Dice }
 
         const float Lands = .11f;
         /// Of each place: the piece that works loose, the ring round it, the rest, the hollow behind, what glows.
@@ -78,7 +78,7 @@ namespace StarlightCabaret
         internal static bool Use(bool input, KeyCode key, out string hint)
         {
             hint = "";
-            return instance && instance.ready && instance.jail != null && Camera.main && Contains(Camera.main.transform.position) && instance.UseHere(input, key, out hint);
+            return instance && instance.ready && instance.jail != null && Camera.main && Contains(Camera.main.transform.position) && (instance.lifeUp && AtTheBars ? instance.GuestUse(input && !WorldKeys.Typing && instance.Pressed(key), key, out hint) : instance.UseHere(input, key, out hint));
         }
         /// Said beside the prompt of what one carries: where it belongs.
         internal static string Belongs()
@@ -88,9 +88,11 @@ namespace StarlightCabaret
             if (BelongsTo(held - first) is string shelf) return shelf;
             return held - first == ((int?)instance.jail["nut"] ?? -1) ? L.T("Орех — Щелкунчику в окошко") : L.T("Уголь — в бункер");
         }
+        bool guestDown = true;
+        bool Pressed(KeyCode key) { bool down = Down(key), pressed = down && !guestDown; guestDown = down; return pressed; }
         bool UseHere(bool input, KeyCode key, out string hint)
         {
-            hint = "";
+            hint = ""; guestDown = true;
             if (!Sentence(CabaretNetwork.Actor, out _, out _)) return false;
             bool down = input && !WorldKeys.Typing && Down(key), pressed = down && !wasDown;
             if (Time.frameCount - askedFrame > 1) { arm.Drop(); pressed = false; spent = down; }
@@ -99,6 +101,7 @@ namespace StarlightCabaret
             var eye = Camera.main.transform;
             Vector3 from = eye.position - Middle, way = eye.forward;
             bool pick = HasPick(CabaretNetwork.Actor);
+            if (AtHole(from, way, down, pressed, key, out hint)) { arm.Drop(); spent = down; return true; }
             var aim = Look(from, way, out int which, out var mark);
             int face = pick && aim == Aim.None ? Face(from, way, out _) : -1;
 
@@ -111,9 +114,11 @@ namespace StarlightCabaret
                 Aim.Tally => L.T("   Нацарапать чёрточку"),
                 Aim.Mouse => happens == 3 ? L.T("   Попросить уголёк назад") : L.T("   Поговорить с Мышиным королём"),
                 Aim.Bars => L.T("   Провести кружкой по решётке"),
+                Aim.Dice => CartStake ? L.T("   Сыграть в кости на уголёк") : "",
                 _ => ""
             };
             if (aim == Aim.Lever && say.Length == 0) hint = L.T("В бункере угля: ") + Mathf.Max(0, hopper) + L.T(" из 6");
+            else if (aim == Aim.Dice && say.Length == 0) hint = L.T("Кости: ставка — уголёк, из рук или из тележки");
             else if (say.Length > 0) hint = key + say;
             else if (face >= 0 && struckSoFar < 4) hint = key + L.T("   Держать — замах, отпустить — удар");
             else if (!pick && Face(from, way, out _) >= 0) hint = L.T("Нужна кирка: они висят слева от угля");
@@ -143,6 +148,7 @@ namespace StarlightCabaret
                 case Aim.Tally: Send(new JObject { { "op", "tally" }, { "at", new JArray(mark.x, mark.y) } }); break;
                 case Aim.Mouse: Send(new JObject { { "op", "talk" } }); break;
                 case Aim.Bars: Send(new JObject { { "op", "rattle" } }); break;
+                case Aim.Dice: if (CartStake) Send(new JObject { { "op", "dice" } }); break;
             }
         }
         float struckPipe = -9;
@@ -170,6 +176,7 @@ namespace StarlightCabaret
             if (On(from, way, V(plan["lever"]), 1.9f, .28f, .5f, ref best)) aim = Aim.Lever;
             if (On(from, way, V(plan["door"]) + Vector3.up * 1.2f, 1.8f, .62f, 1.05f, ref best)) aim = Aim.Door;
             if (On(from, way, V(plan["mouse"]) + Vector3.up * .25f, 2.5f, .55f, .5f, ref best)) aim = Aim.Mouse;
+            if (lifeUp && dice == null && happens != 3 && On(from, way, table + Vector3.up * .06f, 2.0f, .46f, .36f, ref best)) aim = Aim.Dice;
             var tubes = (JArray)plan["pipes"];
             for (int i = 0; i < tubes.Count; i++) if (On(from, way, V(tubes[i]), 2.1f, .2f, .95f, ref best)) { aim = Aim.Pipe; which = i; }
             var slate = V(plan["tally"]);
@@ -271,6 +278,7 @@ namespace StarlightCabaret
         void Happened(string kind, Vector3 at, int actor, int streak)
         {
             bool mine = actor == CabaretNetwork.Actor;
+            if (lifeUp && LifeHappened(kind, at, actor, streak)) return;
             switch (kind)
             {
                 case "in": Play("slam", at + Vector3.up, .8f); Dust(at, Vector3.up * .3f, 8, .35f, .3f); break;
@@ -335,6 +343,7 @@ namespace StarlightCabaret
                 case "given": Play("keys", at, .7f); Spark(at, Vector3.up, 14, 1.6f, Gold); break;
                 case "crack": Bang(); break;
                 case "break": Play("break", at, .9f); Dust(at, Vector3.up * .4f, 9, .3f, .42f); Chip(at, Vector3.up, 12, .03f, 2.6f); break;
+                default: EscapeHappened(kind, at, actor, streak); break;
             }
         }
         /// The digging place nearest to a point.
@@ -376,9 +385,10 @@ namespace StarlightCabaret
             if (note >= 0 && note != noted) { noted = note; if (into < .25f) Rings((int)notes[note], .85f); }
             Vector3? toward = null;
             if (state == "knock" && note >= 0) toward = V(plan["pipes"][(int)notes[note]]);
-            else if (state == "point" || state == "clap") toward = V(plan["faces"][Mathf.Clamp(arg, 0, 7)]["at"]);
+            else if (state == "point" || state == "clap") toward = arg == 8 ? Hole : V(plan["faces"][Mathf.Clamp(arg, 0, 7)]["at"]);
             else if (state == "tease") toward = guard.Figure.Root.localPosition;
             else if (state != "sleep") { var eye = Camera.main; if (eye && (eye.transform.position - Middle - MouseAt).magnitude < 5) toward = eye.transform.position - Middle; }
+            if (lifeUp && MouseDice(state, arg, (ulong)q[1], now, hz, ref toward, ref into)) note = 0;
             mouse.Tick(new PrisonMouse.Now { State = state, From = (ulong)q[1], Until = (ulong)q[2], Arg = arg }, now, hz, MouseAt, toward, note >= 0 ? into : -1, dt);
             Speak(state == "talk" ? arg : -1, (float)((now - (ulong)q[1]) / hz));
         }
@@ -470,7 +480,7 @@ namespace StarlightCabaret
                 var s = Swings(actor);
                 if (!s.Pick) { s.Pick = Thing("Pick", room); if (actor == CabaretNetwork.Actor) OwnShadow.Carry(s.Pick.gameObject); }
                 s.Seen = Time.frameCount; Fit(s, TierOf(actor));
-                bool shown = actor == CabaretNetwork.Actor ? OwnPick(s, t) : GuestPick(actor, s, t);
+                bool shown = !Spooning(actor) && (actor == CabaretNetwork.Actor ? OwnPick(s, t) : GuestPick(actor, s, t));
                 if (s.Pick.gameObject.activeSelf != shown) s.Pick.gameObject.SetActive(shown);
                 if (shown) HeatEdge(s, Time.deltaTime, Charged(actor));
                 if (!shown && actor == CabaretNetwork.Actor && tip.Drawn.gameObject.activeSelf) tip.Drawn.gameObject.SetActive(false);
@@ -478,7 +488,7 @@ namespace StarlightCabaret
             List<int> gone = null;
             foreach (var pair in swingers) if (pair.Value.Pick && pair.Value.Seen != Time.frameCount) (gone ??= new List<int>()).Add(pair.Key);
             if (gone != null) foreach (int actor in gone) { Destroy(swingers[actor].Pick.gameObject); swingers.Remove(actor); }
-            Mugs(t);
+            Mugs(t); Spoons(t);
         }
         /// How far down the pick is: up to `raised` before the blow, 1 when it lands, for as long as it sticks, back to 0 after it.
         static float Down(float age, float stuck) => age < 0 ? 0 : age < Lands ? Mathf.Pow(age / Lands, 2.4f) : age < Lands + stuck ? 1 : Mathf.Pow(Mathf.Clamp01(1 - (age - Lands - stuck) / .34f), 2);
@@ -487,7 +497,7 @@ namespace StarlightCabaret
             var eye = Camera.main;
             if (!eye || SemiFunc.IsSpectating()) return false;
             float raised = arm.Raised, up = 1 - (1 - raised) * (1 - raised), age = t - s.At, down = Down(age, s.Stuck), sway = Mathf.Sin(t * 1.7f);
-            bool slung = NativeProps.InHand >= 0;
+            bool slung = NativeProps.InHand >= 0 || dice != null && (int)dice[1] == CabaretNetwork.Actor;
             var at = Vector3.Lerp(new Vector3(.27f, -.34f + .006f * sway, .56f), new Vector3(.27f, -.22f, .54f), up);
             // At the top the point of the pick stays in the corner of the eye: that is where one sees when to let go.
             var turn = Quaternion.Slerp(Quaternion.Euler(24, -14, -16), Quaternion.Euler(-34, -14, -9), up);
@@ -607,7 +617,13 @@ namespace StarlightCabaret
             bool shown = line >= 0 && age < 4;
             if (words.gameObject.activeSelf != shown) words.gameObject.SetActive(shown);
             if (!shown) { saying = -1; return; }
-            if (line != saying) { saying = line; words.text = Line(line); }
+            if (line != saying)
+            {
+                saying = line;
+                // What he tells at the box is read over the box: one's eyes are there, and higher up the time left is in the way.
+                words.transform.localPosition = V(plan["mouse"]) + (line < Secrets ? new Vector3(-1.2f, .85f, 0) : new Vector3(-1.14f, .22f, 0));
+                words.text = line < Secrets ? Line(line) : secretFor == CabaretNetwork.Actor ? Secret(line) : L.T("(шепчет что-то на ухо)");
+            }
             words.alpha = Mathf.Clamp01(age * 5) * Mathf.Clamp01((4 - age) * 3);
             var eye = Camera.main;
             if (!eye) return;

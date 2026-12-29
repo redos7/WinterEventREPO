@@ -502,8 +502,12 @@ pub enum QuestCommand {
     /// The prison (prison.rs): 60, 180, 300 or 600 `seconds` in the mine; `press` as for gifts.
     Jail { actor: i32, seconds: u32, press: u32 },
     JailFree { actor: i32 },
+    /// Whether there is a way out of it this evening (prison_escape.rs).
+    JailEscape { on: bool },
     /// A prisoner's own: what they do in the mine (prison_work.rs).
     JailWork { k: JailWork },
+    /// Anybody's: to the bars before a prisoner, and back with 0 (prison_life.rs).
+    JailVisit { actor: i32 },
     /// Have a player's connection closed. They may come back; this is for the one who will not stop.
     Remove {
         actor: i32,
@@ -1249,6 +1253,9 @@ impl Room {
         if let QuestCommand::JailWork { k } = command {
             return self.jail_work(actor, k);
         }
+        if let QuestCommand::JailVisit { actor: whom } = command {
+            return self.jail_call(actor, whom);
+        }
         if let QuestCommand::Ping { ms, loss, r#mod } = command {
             if !self.mod_heard(actor, r#mod.as_deref()) { return Ok(()); }
             return self.ping_report(actor, ms, loss);
@@ -1574,7 +1581,7 @@ impl Room {
                         let at = self.physics.bodies[p.body].translation() - hall;
                         // Guests only: the host, the DJ and the operator are where their part of the evening has
                         // them, landed or not; one of them is sent with `Home` when that is meant.
-                        p.role.kind.plays() && p.wing.is_none() && !p.mine && !p.role.flying && !self.activities.riding(who) && (at.x.abs() > 7.5 || at.z.abs() > 7.5)
+                        p.role.kind.plays() && p.wing.is_none() && !p.mine && !self.is_jailed(**who) && !p.role.flying && !self.activities.riding(who) && (at.x.abs() > 7.5 || at.z.abs() > 7.5)
                     })
                     .map(|(who, _)| *who)
                     .collect();
@@ -1584,8 +1591,10 @@ impl Room {
             }
             QuestCommand::Jail { actor: who, seconds, press } => return self.jail(actor, who, seconds, press),
             QuestCommand::JailFree { actor: who } => return self.jail_free(actor, who),
+            QuestCommand::JailEscape { on } => return self.escape_allow(actor, on),
             QuestCommand::Remove { actor: who, reason } => self.kick(actor, who, &reason)?,
             QuestCommand::JailWork { k } => return self.jail_work(actor, k),
+            QuestCommand::JailVisit { actor: who } => return self.jail_call(actor, who),
             QuestCommand::Ping { ms, loss, .. } => return self.ping_report(actor, ms, loss),
             QuestCommand::Ledger { before, name } => return self.ledger_request(actor, before, name),
             QuestCommand::Difficulty { level } => {

@@ -29,10 +29,11 @@ namespace StarlightCabaret
         };
         static int KindOf(int lump) => (int?)State?["kinds"]?[lump.ToString()] ?? 0;
         /// A number for every look a lump of the mine can have, never 0.
-        internal static int LookOf(int lump) => IsNut(lump) ? 2 : 100 + KindOf(lump);
+        internal static int LookOf(int lump) => IsNut(lump) ? 2 : TreatBites(lump) is >= 0 and var bites ? 10 + bites : 100 + KindOf(lump);
         bool ShapeOf(int lump, out Mesh shape, out Material paint)
         {
             int kind = KindOf(lump);
+            if (TreatBites(lump) is >= 0 and var bites) { var treat = props.TryGetValue(bites == 0 ? "Treat" : "Treat" + bites, out var baked) ? baked : props["Gingerbread"]; shape = treat.mesh; paint = treat.paint; return true; }
             string name = IsNut(lump) ? "Nut" : kind >= Wonder && kind - Wonder < Finds.Length ? Finds[kind - Wonder] : "Lump" + lump % 3 + ".d" + kind;
             if (!props.TryGetValue(name, out var found)) found = props["Lump" + lump % 3];
             shape = found.mesh; paint = name.StartsWith("Lump", StringComparison.Ordinal) ? LumpPaint(Mathf.Min(kind, Depths - 1)) : found.paint;
@@ -112,7 +113,7 @@ namespace StarlightCabaret
             var away = (at - eye.transform.position).normalized; go.transform.position = at + away * .05f; go.transform.rotation = eye.transform.rotation * Quaternion.Euler(0, 0, t * 11);
             go.transform.localScale = Vector3.one * (.50f + .04f * Mathf.Sin(t * 2.6f)); halo.Paint.color = new Color(light.r, light.g, light.b, .55f);
         }
-        internal static string BelongsTo(int lump) => KindOf(lump) >= Wonder ? L.T("Находка — на полку слева от угля") : null;
+        internal static string BelongsTo(int lump) => TreatBites(lump) >= 0 ? "" : KindOf(lump) >= Wonder ? L.T("Находка — на полку слева от угля") : null;
 
         // ---- the shelf
         readonly Transform[] kept = new Transform[Finds.Length]; readonly float[] keptAt = new float[Finds.Length];
@@ -221,7 +222,10 @@ namespace StarlightCabaret
             while (!reading.IsCompleted) yield return null;
             if (reading.IsFaulted) { Debug.LogWarning("[Starlight Cabaret] Deeper mine unavailable: " + reading.Exception); yield break; }
             var (model, pictures) = reading.Result;
-            foreach (var step in PutUp(model, pictures)) yield return step;
+            // Put up unseen, or for a moment one looks through the coal at all that lies behind it.
+            var before = new HashSet<string>(parts.Keys);
+            foreach (var step in PutUp(model, pictures, false)) yield return step;
+            foreach (var part in parts) if (!before.Contains(part.Key) && !part.Key.StartsWith("Heart.", StringComparison.Ordinal)) part.Value.gameObject.SetActive(true);
             Sort(); Glows();
             for (int d = 1; d < Depths; d++) foreach (var (kind, file, most) in new[] { ("heavy", "prison-blow", 6), ("coal", "prison-tap", 5), ("fall", "prison-fall", 3) })
             {

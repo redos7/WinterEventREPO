@@ -97,7 +97,8 @@ namespace StarlightCabaret
         int Chosen => Allowed(Selected) ? Selected : HostSuits.Is(Selected) && !HostSuits.Known && Allowed(HostSuits.Cover(Selected)) ? HostSuits.Cover(Selected) : 1;
         /// Which of the single ones is on, or 0.
         static int Fine => Finery.On && Finery.Ready ? Finery.Preset : FineryKin.Worn;
-        int Effective => Fine is > 0 and var fine ? fine : HostSuits.Drawn(Chosen);
+        /// In prison the robe is drawn over the choice, which stays (PrisonRobe.cs).
+        int Effective => NativeCabaretClient.Active && PrisonRobe.On(NativeCabaretClient.PlayerRow(CabaretNetwork.Actor)) is > 0 and var robe ? robe : Fine is > 0 and var fine ? fine : HostSuits.Drawn(Chosen);
         /// What is on, for the picker.
         internal int Worn => Fine is > 0 and var fine ? fine : Selected;
 
@@ -191,7 +192,7 @@ namespace StarlightCabaret
         internal GameObject[] AttachPreview(int preset, Transform rig) => models.Attach(preset, rig);
         internal GameObject[] AttachGuest(int preset, Transform rig)
         {
-            if(!Exists(preset)&&!FineryKin.Any(preset)&&!HostSuits.Is(preset)||(!NativeCabaretClient.Active&&(!GameplayManager.instance||!CosmeticsVisible(GameplayManager.instance))))return Array.Empty<GameObject>();
+            if(!Exists(preset)&&!FineryKin.Any(preset)&&!HostSuits.Is(preset)&&!PrisonRobe.Is(preset)||(!NativeCabaretClient.Active&&(!GameplayManager.instance||!CosmeticsVisible(GameplayManager.instance))))return Array.Empty<GameObject>();
             try{return models.Attach(preset,rig);}
             catch(Exception ex){if(reported.Add(preset))log.LogError($"Could not equip remote {preset}: {ex}");return Array.Empty<GameObject>();}
         }
@@ -200,7 +201,7 @@ namespace StarlightCabaret
         internal float Hip(int preset) => models.Hip(preset);
         void Gear(PlayerCosmetics target, int preset)
         {
-            bool has = NativeCabaretClient.Active && (bool?)NativeCabaretClient.PlayerRow(CabaretNetwork.Actor)?["brass_gear"] == true;
+            bool has = NativeCabaretClient.Active && (bool?)NativeCabaretClient.PlayerRow(CabaretNetwork.Actor)?["brass_gear"] == true && !PrisonRobe.Is(preset);
             HourGear.Wear(target.cosmeticParents.FirstOrDefault(p => p.parent && p.parent.name == HourGear.Socket)?.parent, has, Hip(preset), true);
         }
 
@@ -244,7 +245,7 @@ namespace StarlightCabaret
         public void Dispose()
         {
             foreach (var target in new List<PlayerCosmetics>(outfits.Keys)) RemoveOutfit(target, true);
-            models.Dispose();previews.Clear();Finery.Dispose();FineryKin.Dispose();HostSuits.Dispose();
+            models.Dispose();previews.Clear();Finery.Dispose();FineryKin.Dispose();HostSuits.Dispose();PrisonRobe.Dispose();
         }
     }
 }

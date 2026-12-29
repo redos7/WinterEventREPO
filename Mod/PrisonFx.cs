@@ -294,7 +294,7 @@ namespace StarlightCabaret
         // Sounds with several takes, never the same one twice running; what the art has not brought yet is played by something near it.
         readonly Dictionary<string, AudioClip[]> takes = new Dictionary<string, AudioClip[]>();
         readonly Dictionary<string, int> took = new Dictionary<string, int>();
-        static readonly (string kind, string file, int most)[] Families = { ("heavy", "prison-blow0", 8), ("coal", "prison-tap0", 8), ("fall", "prison-fall0", 4), ("crumbs", "prison-crumbs", 4), ("clean", "prison-clean", 6), ("load", "prison-load", 6), ("tip", "prison-tip", 1), ("stop", "prison-stop", 1), ("collapse", "prison-collapse", 4), ("charged", "prison-charged", 1), ("heart", "prison-heart", 1), ("pick1", "prison-pick-1", 1), ("pick2", "prison-pick-2", 1), ("pick3", "prison-pick-3", 1) };
+        static readonly (string kind, string file, int most)[] Families = { ("dice", "prison-dice", 6), ("dicesoft", "prison-dice-soft", 3), ("dicecup", "prison-dice-cup", 1), ("hatch", "prison-hatch", 2), ("tea", "prison-hatch-tea", 3), ("bite", "prison-bite", 3), ("robe", "prison-robe", 2), ("visitdoor", "prison-visit-door", 1), ("heavy", "prison-blow0", 8), ("coal", "prison-tap0", 8), ("fall", "prison-fall0", 4), ("crumbs", "prison-crumbs", 4), ("clean", "prison-clean", 6), ("load", "prison-load", 6), ("tip", "prison-tip", 1), ("stop", "prison-stop", 1), ("collapse", "prison-collapse", 4), ("charged", "prison-charged", 1), ("heart", "prison-heart", 1), ("pick1", "prison-pick-1", 1), ("pick2", "prison-pick-2", 1), ("pick3", "prison-pick-3", 1) };
         static bool Have(string name) => typeof(EventFoley).Assembly.GetManifestResourceInfo("CabaretAudio.foley-" + name + ".wav") != null;
         AudioClip Take(string what)
         {
@@ -307,6 +307,7 @@ namespace StarlightCabaret
         bool Play(string what, Vector3 at, float loud, float pitch = 1, bool exact = false, float wait = 0)
         {
             var take = Take(what);
+            if (!take && Likened(ref what, ref pitch, ref loud)) take = Take(what);
             if (!take && what.StartsWith("step", StringComparison.Ordinal)) { if (!clips.TryGetValue(what, out take)) { pitch *= Scale[what[4] - '1'] * 1.0f; take = QuestReplaceKit.Ding; } }
             if (!take) switch (what)
             {

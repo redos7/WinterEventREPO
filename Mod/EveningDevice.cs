@@ -37,7 +37,7 @@ namespace StarlightCabaret
         /// An operator is behind the camera, whether seen or not, so that the words cannot tell which it is.
         internal static bool Behind(JObject row) => RoleOf(row) == "operator" || (bool?)row?["role"]?["hidden"] == true || (bool?)row?["role"]?["flying"] == true;
         internal static bool Findable(JObject row) => !PartyGame.Running && !Behind(row) && EveningPlaces.Public(row) && (row["wing"] == null || row["wing"].Type == JTokenType.Null);
-        internal static string PlaceOf(JObject row) => PartyGame.Running ? "" : Behind(row) ? L.T("за камерой") : EveningPlaces.Word(row);
+        internal static string PlaceOf(JObject row) => PartyGame.Running ? "" : PrisonEscape.Secret((int)row["actor"]) ? L.T("в бегах") : Behind(row) ? L.T("за камерой") : EveningPlaces.Word(row);
 
         // ---- keys
         static readonly List<InputKey> Off = new() { InputKey.Interact, InputKey.Tumble, InputKey.Inventory1, InputKey.Inventory2, InputKey.Inventory3, InputKey.PushPull, InputKey.Push, InputKey.Pull, InputKey.Rotate, InputKey.ExpressionWheel };
@@ -51,6 +51,7 @@ namespace StarlightCabaret
         {
             bool open = Open; if (Here) EveningAsk.Tick(open);
             if (open && EveningAsk.Refused() is string why) Say(why);
+            if (open && Prison.VisitRefused() is string shut) Say(shut);
             if (open) InputManager.instance.DisableControlsSpecific(.1f, Pad.On ? OffPad : Off);
             if (open && !wasOpen)
             {
@@ -101,9 +102,12 @@ namespace StarlightCabaret
             switch (act)
             {
                 case 1:
+                    if (Prison.AtTheBars) { Prison.Visit(0); Say(L.T("Возвращаемся")); break; }
                     if (EveningTrail.On) { EveningTrail.Stop(""); Say(L.T("След погас")); break; }
                     if (Picked == 0) Say(L.T("Сначала выберите гостя")); else if (Picked == CabaretNetwork.Actor) Say(L.T("Это вы"));
                     else if (PartyGame.Running) Say(L.T("Пока идёт игра, никого не ищут"));
+                    else if (Prison.Visitable(Picked)) { Prison.Visit(Picked); Say(L.T("Идём к решётке: ") + name); }
+                    else if (PrisonEscape.Secret(Picked)) Say(L.T("Беглеца ищите сами"));
                     else { EveningTrail.To(Picked); saidAt = -100; painted = -1; }
                     break;
                 case 2:
@@ -322,7 +326,8 @@ namespace StarlightCabaret
                 else
                 {
                     bool led = EveningTrail.On && EveningTrail.Goal == Picked, quiet = PartyGame.Running;
-                    Act(1, led ? L.T("погасить след") : L.T("найти"), 0, py + 35, half, 0, quiet);
+                    bool atBars = Prison.AtTheBars, shut = Prison.Visitable(Picked);
+                    Act(1, atBars ? L.T("вернуться") : led ? L.T("погасить след") : shut ? L.T("навестить") : L.T("найти"), 0, py + 35, half, 0, quiet && !atBars);
                     if (EveningAsk.Supported)
                     {
                         Act(2, L.T("позвать"), half, py + 35, half, EveningAsk.CallWait(Picked), quiet);

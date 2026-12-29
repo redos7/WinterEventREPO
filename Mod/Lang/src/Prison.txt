@@ -163,3 +163,95 @@
 > Fine, take it. I only eat cheese anyway.
 =    Попросить уголёк назад
 >    Ask for the lump back
+= Побег: нельзя
+> Escape: not allowed
+= Побег: можно
+> Escape: allowed
+= Остановить побег
+> Stop the escape
+= Побег уже был
+> Escape: used up
+= Побег сегодня уже был
+> There has been an escape this evening
+= Сейчас побег: подождите минуту
+> An escape is on: wait a minute
+= в бегах
+> on the run
+= побег удался
+> the escape worked
+= побег не удался
+> the escape failed
+= {0} — снова в тюрьме
+> {0} is back in prison
+= Побег!
+> Escape!
+= ПОБЕГ!
+> ESCAPE!
+= СВОБОДА!
+> FREE!
+= ПОЙМАН!
+> CAUGHT!
+= ЕСТЬ!
+> GOT ONE!
+= беглец|беглеца|беглецов
+> fugitive|fugitives
+= Гостинец: возьмите пряник и протяните в окошко
+> A little gift: take a gingerbread man and hold it out to the hatch
+=    Вернуться в усадьбу
+>    Back to the estate
+=    Откусить
+>    Take a bite
+=    Поставить уголёк в кости
+>    Stake this lump on the dice
+=    Сыграть в кости на уголёк
+>    Play dice for a lump of coal
+= Кости: ставка — уголёк, из рук или из тележки
+> Dice: the stake is a lump of coal, from your hands or the cart
+= У решётки уже тесно: четверо гостей
+> It is crowded at the bars: four visitors already
+= Сначала закончите то, чем заняты
+> Finish what you are doing first
+= У решётки сейчас негде встать
+> There is no room at the bars right now
+= Он уже на свободе
+> They are free already
+= (шепчет что-то на ухо)
+> (whispers something in an ear)
+= Никому! Деревянный боится белок.
+> Not a word! The wooden one is afraid of squirrels.
+= Между нами: сыр кончился ещё в октябре. Царствую на запахе.
+> Between us: the cheese ran out in October. I reign on the smell.
+= Тс-с. Ночью он поёт. Фальшиво. Про лес.
+> Shh. He sings at night. Off key. About the forest.
+= Я однажды выиграл в кости дворец. Вот этот. С решёткой.
+> I once won a palace at dice. This one. Bars included.
+= Кости мои, честные. Сам грыз.
+> My dice are honest. I gnawed them myself.
+= По секрету: по пятницам я добрый. Только никому, а то придут.
+> A secret: on Fridays I am kind. Tell no one, or they will come.
+= Возвращаемся
+> Going back
+= Идём к решётке: 
+> To the bars: 
+= вернуться
+> go back
+= навестить
+> visit
+= К вам пришли
+> You have a visitor
+=  ждёт у решётки
+>  is waiting at the bars
+=    Позвать Щелкунчика
+>    Call the Nutcracker over
+= во дворе, под часами • ловите касанием
+> in the courtyard, under the clock • catch by touching
+= Беглеца ищите сами
+> You have to find the fugitive yourself
+= Побег остановлен
+> The escape has been stopped
+= ведущий закрыл лаз
+> the host has closed the way out
+= На свободе: {0}
+> Got away: {0}
+= Снова в тюрьме: {0}
+> Back in prison: {0}

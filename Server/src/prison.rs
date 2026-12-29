@@ -27,6 +27,8 @@ struct PrisonPlan {
     rail: Vec<RailLeg>,
     /// The foot of the shelf for what is found.
     shelf: [f32; 3],
+    /// What came after 2.34.93 (prison_life.rs, prison_dice.rs).
+    life: PrisonLife,
     hatch: [f32; 3],
     tally: [f32; 3],
     door: [f32; 3],
@@ -81,22 +83,27 @@ pub(crate) struct Jail {
     news: std::collections::VecDeque<(u32, &'static str, String, u32, i32)>,
     work: Work,
     finds: Finds,
+    escape: Escape,
+    life: Life,
 }
 
-fn install_prison(physics: &mut PhysicsWorld, map: &Map) {
-    if map.quest.is_none() {
-        return;
-    }
+/// The mine's boxes; what is told is the stone in the way out (prison_escape.rs).
+fn install_prison(physics: &mut PhysicsWorld, map: &Map) -> Option<ColliderHandle> {
+    map.quest.as_ref()?;
     let centre = map.point(PRISON_AT);
-    for &[x, y, z, w, h, d] in &prison_plan().solids {
-        physics.colliders.insert(
+    let (plan, way) = (prison_plan(), escape_plan());
+    let walls = plan.solids.iter().chain(&plan.life.solids).flat_map(|s| escape_cut(*s));
+    let mut last = None;
+    for [x, y, z, w, h, d] in walls.chain(way.solids.iter().copied()).chain([escape_plug()]) {
+        last = Some(physics.colliders.insert(
             ColliderBuilder::cuboid(w * 0.5, h * 0.5, d * 0.5)
                 .translation(centre + Vector::new(x, y, z))
                 .collision_groups(door_groups(false))
                 .friction(0.7)
                 .build(),
-        );
+        ));
     }
+    last
 }
 /// Within the part of the mine a prisoner may stand in (`at` from its centre).
 fn in_cell(at: Vector) -> bool {
@@ -143,6 +150,7 @@ impl Room {
         if self.jail.presses.len() > 64 {
             self.jail.presses.pop_front();
         }
+        self.escape_return(who);
         let total = crate::ticks(seconds as f64) as u64;
         let s = Sentence { until: self.tick + total, total, cut: 0, rung: false };
         self.jail_serve(who, s);
@@ -175,6 +183,7 @@ impl Room {
     fn jail_release_all(&mut self) {
         self.jail.away.clear();
         self.jail.work.tally.clear();
+        self.escape_forget();
         // A new evening begins at the coal again; what is on the shelf stays.
         let f = &mut self.jail.finds;
         (f.steps, f.loads, f.walls, f.rounds, f.opened) = (0, 0, [0; 8], 0, None);
@@ -214,6 +223,7 @@ impl Room {
         self.jail.had.remove(&actor);
         let new = self.jail.back.iter().filter(|b| b.old == actor && self.jail_heir(b.new)).map(|b| b.new).next_back();
         self.jail.back.retain(|b| b.old != actor && b.new != actor);
+        self.escape_ends(actor);
         let Some(mut s) = self.jail.inside.remove(&actor) else { return };
         self.work_leave(actor);
         match new {
@@ -255,6 +265,7 @@ impl Room {
         back.retain(|b| self.is_jailed(b.old) && self.jail_heir(b.new) && self.players.get(&b.old).is_some_and(|p| p.input_tick <= b.since + span(0.5)));
         for b in &back {
             if self.tick >= b.since + span(3.) && !self.jail.had.contains(&b.new) {
+                self.escape_return(b.old);
                 self.jail_serve(b.new, self.jail.inside[&b.old]);
             }
         }
@@ -262,7 +273,8 @@ impl Room {
     }
     /// Work done takes time off for everybody inside, down to half of what the host set.
     fn jail_cut(&mut self, seconds: u32) {
-        for s in self.jail.inside.values_mut() {
+        let outside = self.escape_runners();
+        for (_, s) in self.jail.inside.iter_mut().filter(|(who, _)| !outside.contains(who)) {
             let off = (crate::ticks(seconds as f64) as u64).min((s.total / 2).saturating_sub(s.cut));
             s.cut += off;
             s.until = s.until.saturating_sub(off);
@@ -271,25 +283,30 @@ impl Room {
     }
     fn jail_step(&mut self) {
         self.jail_back();
+        self.escape_step();
         let centre = self.map.point(PRISON_AT);
         for (who, s) in self.jail.inside.clone() {
-            if self.tick >= s.until {
+            if self.jail.escape.runs(who) {
+                continue;
+            }
+            if self.tick >= s.until && !self.escape_crawls(who) {
                 self.jail_release(who, "out");
                 continue;
             }
-            if !s.rung && s.until - self.tick <= span(4.) {
+            if !s.rung && s.until.saturating_sub(self.tick) <= span(4.) {
                 self.jail.inside.get_mut(&who).unwrap().rung = true;
                 self.work_bell(who);
             }
             let Some(p) = self.players.get(&who) else { continue };
             let at = self.physics.bodies[p.body].translation() - centre;
-            if !p.mine || p.wing.is_some() || p.seat.is_some() || p.role.flying || p.in_doorway() || self.activities.riding(&who) || !in_cell(at) {
+            if !p.mine || p.wing.is_some() || p.seat.is_some() || p.role.flying || p.in_doorway() || self.activities.riding(&who) || !(in_cell(at) || self.jail.escape.passes(self.tick, at)) {
                 self.jail_place(who);
             }
         }
         if self.jail.inside.is_empty() {
             self.work_empty();
         }
+        self.life_step();
         if self.players.values().any(|p| p.mine) {
             self.work_step();
         }
@@ -311,21 +328,7 @@ impl Room {
         if p.role.visit == Some(index) {
             return Ok(());
         }
-        let back = match p.role.visit {
-            Some(_) => p.role.return_position,
-            None => (p.seat.is_none() && !self.activities.riding(&actor)).then(|| self.physics.bodies[p.body].translation()),
-        };
-        let guard = self.jail.work.guard_at(self.tick);
-        let at = prison_plan().look.iter().map(|s| self.map.point(PRISON_AT) + Vector::from_array(*s) + Vector::Y * 0.9)
-            .find(|at| {
-                let off = *at - self.map.point(PRISON_AT);
-                (off.x - guard[0]).hypot(off.z - guard[1]) > 0.9 && self.role_clear(actor, *at)
-            }).ok_or("visit_no_room")?;
-        self.warp(actor, at, None);
-        let p = self.players.get_mut(&actor).unwrap();
-        p.mine = true;
-        p.role.visit = Some(index);
-        p.role.return_position = back;
+        self.bars_place(actor)?;
         self.jail.work.guard_job(self.tick, Guard::Salute, actor, None);
         Ok(())
     }
@@ -337,6 +340,9 @@ impl Room {
         known.push(json!("jail"));
         // The mine of 2.34.92: glints, clean blows, cracks where one struck.
         known.push(json!("mine2"));
+        known.push(json!("escape"));
+        // The robe, friends at the bars, parcels, dice (prison_life.rs, prison_dice.rs).
+        known.push(json!("jail_life"));
         let inside: serde_json::Map<String, Value> = self.jail.inside.iter().map(|(a, s)| (a.to_string(), json!([s.until, s.total]))).collect();
         let mut block = json!({"inside": inside, "news": self.jail.news});
         self.work_put(&mut block);
@@ -344,6 +350,9 @@ impl Room {
         self.event_put(&mut block);
         self.slides_put(&mut block);
         self.heart_put(&mut block);
+        self.escape_put(&mut block);
+        self.life_put(&mut block);
+        self.dice_put(&mut block);
         state["jail"] = block;
     }
 }

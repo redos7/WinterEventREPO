@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a2be11-b23d-7b15-9642-10e1e13ddd72",
+  "assetId": "01a2be11-d0e1-7015-9e90-e47fac525390",
+  "approval": "ticket",
+  "prompt": "Six separate single scoops of a big wooden spoon into soft cold crumbly earth, one every one and a half seconds with silence between: gentle round crunchy push into soil, small lift, a few crumbs. Quiet, satisfying, no metal scraping. Every one different. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Six separate single scoops of a big wooden spoon into soft cold crumbly earth, one every one and a half seconds with silence between: gentle round crunchy push into soil, small lift, a few crumbs. Quiet, satisfying, no metal scraping. Every one different. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+    "duration": 10,
+    "output_format": "wav_mono",
+    "prompt_influence": 0.55
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2be11-b23d-7b15-9642-10e1e13ddd72",
+    "format": "wav",
+    "sha256": "9050f1929cd91862e945312e7984fc2f4029220c72de9cc37027c48d34bacf20"
+  },
+  "pointsCost": 5,
+  "createdAt": "2026-12-28T19:12:50.8761020+00:00"
+}

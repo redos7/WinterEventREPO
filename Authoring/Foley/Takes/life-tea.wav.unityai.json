@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a2be06-8c2e-7e70-95f9-d6527c62fcc0",
+  "assetId": "01a2be06-acd9-71d6-92d2-4c44b69c91d9",
+  "approval": "ticket",
+  "prompt": "Four separate events, two and a half seconds apart with silence between: a full tin mug of hot tea is set down on a thick wooden shelf, soft tin and wood knock, tea sloshing gently inside, a small spoon clinks once. Every one different. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Four separate events, two and a half seconds apart with silence between: a full tin mug of hot tea is set down on a thick wooden shelf, soft tin and wood knock, tea sloshing gently inside, a small spoon clinks once. Every one different. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+    "duration": 10,
+    "output_format": "wav_mono",
+    "prompt_influence": 0.55
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2be06-8c2e-7e70-95f9-d6527c62fcc0",
+    "format": "wav",
+    "sha256": "2a4910074906a9a16d350003dcdf8221033ec3b6d77ab079450a64f63cf7340a"
+  },
+  "pointsCost": 5,
+  "createdAt": "2026-12-28T19:00:40.9407420+00:00"
+}

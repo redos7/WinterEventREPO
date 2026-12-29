@@ -156,7 +156,7 @@ namespace StarlightCabaret
         }
         void OnDisable() => ReleaseBody();
         internal static string NameFor(int actor)=>Active?(string)Instance.PlayerFor(actor)?["name"]:null;
-        internal static int CostumeFor(int actor)=>Active?Finery.Shown(Instance.PlayerFor(actor)):0;
+        internal static int CostumeFor(int actor)=>Active?Finery.Chosen(Instance.PlayerFor(actor)):0;
         Vector3 bodyOffset;
         Rigidbody controlled;
         readonly Dictionary<int,NativeGuestView> guests = new Dictionary<int,NativeGuestView>();
@@ -444,7 +444,7 @@ namespace StarlightCabaret
                     pc.rb.position=final;pc.transform.position=final;pc.Velocity=pc.transform.InverseTransformDirection(velocity);pc.VelocityRelative=pc.Velocity;pc.moving=pc.Velocity.x*pc.Velocity.x+pc.Velocity.z*pc.Velocity.z>.02f;
                     // Fallen, the stock controller counts as crouched and crawling: that is what brings the camera down to
                     // the floor with the body (its crouch camera and its crawl camera read these two).
-                    bool crawling=predictionSupported&&prediction.Crawling&&crouched&&!seated;pc.Crouching=crouched||tumbleShown;pc.Crawling=tumbleShown||crawling;pc.sprinting=prediction.Stock2?prediction.Sprinting&&!predictionFrozen:inputSprint&&!crouched&&!predictionFrozen;pc.Sliding=prediction.Sliding&&!predictionFrozen;
+                    bool crawling=predictionSupported&&(prediction.Crawling||Prison.Ducks)&&crouched&&!seated;pc.Crouching=crouched||tumbleShown;pc.Crawling=tumbleShown||crawling;pc.sprinting=prediction.Stock2?prediction.Sprinting&&!predictionFrozen:inputSprint&&!crouched&&!predictionFrozen;pc.Sliding=prediction.Sliding&&!predictionFrozen;
                     // The controller's own jump is the prediction's here (see Update): its own never fires.
                     if(prediction.Stock2)JumpImpulse(pc)=true;
                     // Stock camera bob/zoom consume controller state, not motor velocity.
@@ -1493,7 +1493,7 @@ namespace StarlightCabaret
             flying=(bool?)row["role"]?["flying"]==true;
             viewPitch=Mathf.Clamp(NativeCabaretClient.LookOf(row),-90,90);
             prop=(int?)row["grab"]??-1;
-            Gear((bool?)row["brass_gear"]==true);
+            Gear((bool?)row["brass_gear"]==true&&PrisonRobe.On(row)==0);
             pose.Hop((ulong?)row["crawl_impulse"]??0,tick);
         }
         bool geared;int gearedOver=-2;Transform hip;

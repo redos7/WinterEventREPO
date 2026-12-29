@@ -1142,7 +1142,7 @@ impl Room {
         let snow = Self::snow_new(&map);
         let fires = Self::fires_new(&map);
         let seats = vec![0; map.seats.len()];
-        install_prison(&mut physics, &map);
+        let stone = install_prison(&mut physics, &map);
         let cart_body = install_cart(&mut physics, &map);
         let mut made = Self {
             room,
@@ -1187,7 +1187,7 @@ impl Room {
             host_coins: HostCoins::default(),
             titles: Titles::default(),
             evening: Evening::default(),
-            jail: Jail::default(),
+            jail: Jail { escape: Escape::new(stone), ..Default::default() },
             cart_body,
             dj_track: None,
             dj_track_at: None,
@@ -1941,7 +1941,7 @@ impl Room {
             // while walking). Not in the air, sliding, on ice, seated, riding, flying, down, about to jump, or
             // brushing anything (a wall, a step, another player).
             let stride = p.commands.merge_candidate().and_then(|m| {
-                if self.quest.party.blocked(*actor) { return None; }
+                if self.quest.party.blocked(*actor) || self.jail.holds(*actor, p) { return None; }
                 let body = &self.physics.bodies[p.body];
                 let (v, at) = (body.linvel(), body.translation());
                 // The stair and threshold require a contact step on every tick.
@@ -1973,7 +1973,8 @@ impl Room {
                 let mut motor = p.motor.clone();
                 let (sin, cos) = m.yaw.to_radians().sin_cos();
                 let keys = [m.direction[0] * cos - m.direction[1] * sin, m.direction[0] * sin + m.direction[1] * cos];
-                let keys = if self.quest.party.boost(*actor) { keys.map(|v| v * 1.08) } else { keys };
+                let pace = if self.quest.party.boost(*actor) { 1.08 } else { self.jail.pace(*actor, self.tick) };
+                let keys = keys.map(|v| v * pace);
                 motor.state[4] = v.x;
                 motor.state[5] = v.z;
                 motor.advance(crate::motor::Drive { keys, yaw: m.yaw, crouch: p.crouched, sprint: m.sprint, grounded: true, ice: false }, dt);
@@ -2032,7 +2033,7 @@ impl Room {
                 }
             }
             // Keep consuming numbered commands, including yaw, while frozen. Never queue a jump for the thaw.
-            if self.quest.party.blocked(*actor) {
+            if self.quest.party.blocked(*actor) || self.jail.holds(*actor, p) {
                 if let Some(input) = p.input.as_mut() {
                     input.direction = [0.; 2];
                     input.sprint = false;
@@ -2419,7 +2420,8 @@ impl Room {
             // The client sends where it wants to go in the world; the motor wants the keys.
             let (sin, cos) = yaw.to_radians().sin_cos();
             let keys = [direction[0] * cos - direction[1] * sin, direction[0] * sin + direction[1] * cos];
-            let keys = if self.quest.party.boost(*actor) { keys.map(|v| v * 1.08) } else { keys };
+            let pace = if self.quest.party.boost(*actor) { 1.08 } else { self.jail.pace(*actor, self.tick) };
+            let keys = keys.map(|v| v * pace);
             let velocity = frame.local(self.physics.bodies[p.body].linvel());
             // Preserve a normal jump's ascent across a slow strip boundary
             // if changing gravity now would carry it through the axle.
@@ -2621,7 +2623,7 @@ impl Room {
                     let half = p.half();
                     // On foot, not thrown down, not on the express: the legs' pace (foot_stride), and beside something
                     // that moves the legs' pace on top of its own.
-                    let mut clamped = self.quest.party.blocked(*actor);
+                    let mut clamped = self.quest.party.blocked(*actor) || self.jail.holds(*actor, p);
                     if clamped {
                         kept.x = before.x;
                         kept.z = before.z;
@@ -2846,7 +2848,7 @@ impl Room {
                 pos.z = pos.z.clamp(centre.z - south, centre.z + north);
             } else if p.mine {
                 let centre = self.map.point(PRISON_AT);
-                pos.x = pos.x.clamp(centre.x - PRISON_HALF[0] + 0.3, centre.x + PRISON_HALF[0] - 0.3);
+                pos.x = pos.x.clamp(centre.x - self.jail.west(self.tick) + 0.3, centre.x + PRISON_HALF[0] - 0.3);
                 pos.z = pos.z.clamp(centre.z - PRISON_HALF[1] + 0.3, centre.z + PRISON_HALF[1] - 0.3);
             } else {
                 let bounds = wing.map_or(self.map.bounds, |(quest, _)| quest.bounds);
@@ -2922,6 +2924,7 @@ impl Room {
         let players = self.players.iter().map(|(actor,p)| {
             let mut row = json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"look":p.look,"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":(self.physics.bodies[p.body].translation() + self.physics.bodies[p.body].rotation() * Vector::Y * p.lift()).to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.riding(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":if p.mine {self.map.quest.as_ref().map(|q|q.rooms.len())} else {p.wing},"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat});
             Self::host_suit_row(p, &mut row);
+            self.robe_row(*actor, p, &mut row);
             if let Some(clock) = self.floor_clock(*actor, p) {
                 row["role"]["floor_clock"] = clock;
             }
@@ -4050,7 +4053,13 @@ include!("prison_collapse_tests.rs");
 include!("prison_heart.rs");
 include!("prison_heart_tests.rs");
 include!("prison_cart_tests.rs");
+include!("prison_life.rs");
+include!("prison_life_tests.rs");
+include!("prison_dice.rs");
+include!("prison_dice_tests.rs");
 include!("prison_work_tests.rs");
+include!("prison_escape.rs");
+include!("prison_escape_tests.rs");
 include!("snow_dive_tests.rs");
 include!("route_tests.rs");
 include!("route_world.rs");

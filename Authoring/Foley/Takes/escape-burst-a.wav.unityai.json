@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a2be15-86c5-7ca5-8e29-57997ceaca40",
+  "assetId": "01a2be15-a63b-7980-8c87-83366dad1282",
+  "approval": "ticket",
+  "prompt": "A huge snowdrift bursts open from inside: one deep soft powerful whoomp, big masses of snow thrown up into the air, then clumps and powder snow pattering down all around on snow. Joyful, no explosion, no fire. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "A huge snowdrift bursts open from inside: one deep soft powerful whoomp, big masses of snow thrown up into the air, then clumps and powder snow pattering down all around on snow. Joyful, no explosion, no fire. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+    "duration": 6,
+    "output_format": "wav_mono",
+    "prompt_influence": 0.55
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2be15-86c5-7ca5-8e29-57997ceaca40",
+    "format": "wav",
+    "sha256": "199e9f8ff2d979c32b3fa1ae9d3a2fa0480d2a9fd4dc7d1a046e1b54c7d38e02"
+  },
+  "pointsCost": 4,
+  "createdAt": "2026-12-28T19:17:02.5789200+00:00"
+}

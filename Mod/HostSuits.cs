@@ -16,8 +16,10 @@ namespace StarlightCabaret
     internal static class HostSuits
     {
         internal const int First = 54, Count = 4, Angel = 0, Demon = 1, King = 2, Lady = 3;
+        /// The prison's robe is made and moves as they do, but is nobody's to choose (PrisonRobe.cs).
+        internal const int Robe = 4;
         sealed class Suit { internal FineryModel Model; internal HostChains.Plan Chains; internal Texture2D Portrait; internal readonly List<Texture2D> Pictures = new(); internal bool Failed, Coming; internal FineryModel Making; internal AssetBundleCreateRequest Opening; }
-        static readonly Suit[] suits = { new(), new(), new(), new() };
+        static readonly Suit[] suits = { new(), new(), new(), new(), new() };
         /// What an older client, or an older server, has instead (HOST_SUIT_COVERS).
         static readonly int[] covers = { 19, 18, 25, 28 };
         static bool shaders;
@@ -106,6 +108,8 @@ namespace StarlightCabaret
             var lit = model.Lit;
             foreach (var t in suit.Pictures) { var n = t.name; lit.SetTexture(n.EndsWith("_albedo") ? "_Albedo" : n.EndsWith("_normal") ? "_Bump" : n.EndsWith("_mask") ? "_Mask" : "_Glow", t); }
             lit.SetVector("_GlowGain", Vector4.one * (kind == Angel ? HostAngel.Gain : 1.6f)); lit.SetColor("_SheenTint", Color.white); lit.SetColor("_ThroughTint", kind == Angel ? new Color(.50f, .38f, .10f) : Color.black);
+            // Wool and soot: nothing of the robe glows.
+            if (kind == Robe) lit.SetTexture("_Glow", Texture2D.blackTexture);
         }
 
         internal static GameObject[] Attach(int preset, Func<string, Transform> mountFor, Transform body, bool own)
@@ -141,7 +145,7 @@ namespace StarlightCabaret
         static readonly int ClockId = Shader.PropertyToID("_Clock"), SwayId = Shader.PropertyToID("_Sway"), HemId = Shader.PropertyToID("_Hem"), FloorId = Shader.PropertyToID("_Floor"),
             TuckId = Shader.PropertyToID("_Tuck"), LiveId = Shader.PropertyToID("_Live"), FillId = Shader.PropertyToID("_Fill");
         /// How heavy the cloth of each is: how far it trails, and how far it opens in the air.
-        static readonly float[] trail = { 1.05f, 1.15f, .62f, .90f }, billow = { 1f, 1f, .55f, .80f };
+        static readonly float[] trail = { 1.05f, 1.15f, .62f, .90f, .95f }, billow = { 1f, 1f, .55f, .80f, .85f };
         List<Renderer> near, far;
         MaterialPropertyBlock block; HostSuitPart part; HostChains chains;
         bool sampled, looked, hidden; float asked, tuck, lag, lagging, bell, belling, rush, seed;
@@ -178,7 +182,7 @@ namespace StarlightCabaret
             Shown = GetComponentInParent<CabaretFittingPreview>();
             clear = HostSuits.Model(kind).Clear; Levels();
             chains = HostChains.Make(HostSuits.Chains(kind), wearer, transform);
-            part = kind == HostSuits.Angel ? (HostSuitPart)new HostAngel() : kind == HostSuits.Demon ? new HostDemon(kind) : kind == HostSuits.King ? new HostKing() : new HostGowns(kind);
+            part = kind == HostSuits.Angel ? (HostSuitPart)new HostAngel() : kind == HostSuits.Demon ? new HostDemon(kind) : kind == HostSuits.King ? new HostKing() : kind == HostSuits.Robe ? new PrisonRobePart() : new HostGowns(kind);
         }
         Material clear;
         /// The coarse mesh throws the shadow of the fine one too: nobody can tell, and it is a tenth of the work. (One's own is
@@ -201,6 +205,9 @@ namespace StarlightCabaret
         {
             if (!Body || block == null) return;
             float dt = Time.unscaledDeltaTime;
+            // Twelve in robes stand round the coal: whose cloth is not right before one's eyes swings at every second frame.
+            if (Kind == HostSuits.Robe && !Own && sampled && Away > 3.2f) { if ((Time.frameCount + GetInstanceID() & 1) != 0) { owed = Mathf.Min(owed + dt, .1f); return; } dt += owed; }
+            owed = 0;
             var at = Body.position; var step = at - last; last = at; var facing = transform.forward;
             Fresh = !sampled || dt <= 0 || dt > .25f || step.magnitude > Mathf.Max(.8f, 14 * dt);
             if (Fresh) { sampled = true; Velocity = default; ahead = facing; dt = Mathf.Clamp(dt, 0, .05f); }
@@ -224,7 +231,7 @@ namespace StarlightCabaret
             tuck = Fresh ? Gathered ? 1 : 0 : Mathf.MoveTowards(tuck, Gathered ? 1 : 0, dt * 4);
 
             var eye = Camera.main; Away = eye ? Vector3.Distance(eye.transform.position, transform.position) : 0;
-            bool now = !Own && Away > FarAt + (Distant ? -1 : 1);
+            bool now = !Own && Away > (Kind == HostSuits.Robe ? 5.2f : FarAt) + (Distant ? -1 : 1);
             if (now != Distant) { Distant = now; Levels(); }
             if (Time.frameCount % 5 == 0 || Fresh) unseen = !Own && !Seen();
 
@@ -243,7 +250,7 @@ namespace StarlightCabaret
             // The fitting room has framed its picture by now: open wings and flying hems may have their room.
             if (worn >= 0 && (worn += dt) > 1) { worn = -1; foreach (var list in new[] { near, far }) foreach (var r in list) if (r && r.transform.IsChildOf(transform)) { var b = r.localBounds; b.Expand(.8f); r.localBounds = b; } }
         }
-        float worn; bool unseen;
+        float worn, owed; bool unseen;
         bool Low()
         {
             if (!looked) { looked = true; Guest = GetComponentInParent<NativeGuestView>(); }

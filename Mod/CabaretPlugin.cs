@@ -11,7 +11,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.93")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.94")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -536,6 +536,8 @@ namespace StarlightCabaret
         }
         void UseInWing(PlayerController pc,bool input,bool pressed)
         {
+            // A mug that came in through the prison's hatch is drunk as at the tables (PrisonLife.cs).
+            if(Prison.Life&&drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out var cupHint)){hint=cupHint;return;}
             // A held item keeps priority over packing. SnowAt includes the yard,
             // excludes the raised gallery and ice, and uses the same map as the server.
             if(festivities&&festivities.Use(input,pressed,use.Value,out var festiveHint))hint=festiveHint;

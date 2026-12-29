@@ -76,9 +76,11 @@ namespace StarlightCabaret
         internal static bool Use(bool input, KeyCode key, out string hint)
         {
             hint = ""; if (!instance) return false;
-            var gesture = Hand(input, key, 0);
+            // In the mine a tap may mean something else: a bite of gingerbread, a lump laid on the box for the dice.
+            string tap = Prison.TapInHand(); var gesture = Hand(input, key, tap != null ? .25f : 0);
+            if (gesture == Gesture.Tap && tap != null) Prison.Tap();
             if (!input || NativeProps.InHand < 0 || !Available) return false;
-            hint = gesture == Gesture.Gathering ? Gathering(key) : L.T("Держать ") + key + L.T("   Бросить");
+            hint = gesture == Gesture.Gathering ? Gathering(key) : (tap != null ? key + tap + "   •   " : "") + L.T("Держать ") + key + L.T("   Бросить");
             return true;
         }
         internal static string Gathering(KeyCode key) => L.T("Отпустите ") + key + "   " + (instance && instance.full ? L.T("Бросить изо всех сил") : L.T("Бросить"));

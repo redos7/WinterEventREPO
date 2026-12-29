@@ -34,7 +34,7 @@ namespace StarlightCabaret
         internal static bool Contains(Vector3 world)
         {
             var p = world - Middle;
-            return Mathf.Abs(p.x) < 9.5f && Mathf.Abs(p.z) < 8.5f && p.y > -3 && p.y < 9;
+            return p.x > -15.6f && p.x < 9.5f && Mathf.Abs(p.z) < 8.5f && p.y > -3 && p.y < 9;
         }
         /// For the checks: what is loaded and drawn.
         internal static bool Ready => instance && instance.ready;
@@ -64,6 +64,7 @@ namespace StarlightCabaret
                 place.localPosition = Centre;
                 BuildWalls();
                 BuildRail();
+                gameObject.AddComponent<PrisonEscape>();
                 Camera.onPreCull += Cull;
             }
             catch (Exception e) { failed = true; Debug.LogWarning("[Starlight Cabaret] Prison unavailable: " + e); }
@@ -98,7 +99,8 @@ namespace StarlightCabaret
         {
             var walls = new GameObject("Mine walls").transform;
             walls.SetParent(place, false);
-            var rows = (JArray)plan["solids"];
+            var rows = HoleIn((JArray)plan["solids"]);
+            BuildPassage(walls);
             for (int i = 0; i < rows.Count; i++)
             {
                 var row = rows[i];
@@ -119,17 +121,18 @@ namespace StarlightCabaret
             internal readonly List<(StaticGltf model, Dictionary<int, WorkerTexture.Prepared> pictures)> Files = new List<(StaticGltf, Dictionary<int, WorkerTexture.Prepared>)>();
             internal PrisonFigure.Read Guard, Mouse;
         }
-        static (StaticGltf, Dictionary<int, WorkerTexture.Prepared>) Read(string file)
+        internal static (StaticGltf, Dictionary<int, WorkerTexture.Prepared>) Read(string file)
         {
             var model = new StaticGltf(file); var pictures = new Dictionary<int, WorkerTexture.Prepared>();
             var images = (JArray)model.Document["images"];
             for (int i = 0; i < images.Count; i++) pictures[i] = WorkerTexture.Prepare(model.ImageBytes(images[i]), (w, h) => true, true);
             return (model, pictures);
         }
-        static Ahead Fetch()
+        static Ahead Fetch(bool life, bool way)
         {
             var a = new Ahead { Guard = PrisonFigure.Parse("Prison.guard"), Mouse = PrisonFigure.Parse("Prison.mouse") };
-            a.Files.Add(Read("Prison.glb")); a.Files.Add(Read("PrisonMine.glb"));
+            a.Files.Add(Read("Prison.glb")); a.Files.Add(Read("PrisonMine.glb")); if (life) a.Files.Add(Read("PrisonLife.glb"));
+            if (way) a.Files.Add(Read("PrisonEscape.glb"));
             return a;
         }
         IEnumerator Guarded()
@@ -154,7 +157,8 @@ namespace StarlightCabaret
         IEnumerator Load()
         {
             float began = Time.realtimeSinceStartup;
-            var reading = HallWork.Run(9, Fetch);
+            bool life = Life, way = NativeCabaretClient.Implements("escape") && Packed.Has("PrisonEscape.glb");
+            var reading = HallWork.Run(9, () => Fetch(life, way));
             while (!reading.IsCompleted) yield return null;
             var ahead = reading.Result;
             room = new GameObject("Mine room").transform;
@@ -168,7 +172,7 @@ namespace StarlightCabaret
             BuildWork();
             BuildDig();
             BuildCart();
-            BuildFinds(); BuildEvents(); BuildCollapse(); BuildHeart();
+            BuildFinds(); BuildEvents(); BuildCollapse(); BuildHeart(); BuildEscape();
             yield return null;
             guard = new PrisonGuard(new PrisonFigure("Nutcracker", ahead.Guard, room, .26f, owned)) { Heard = GuardHeard };
             guard.Figure.Root.localPosition = V2(plan["guard"]["door"]);
@@ -180,6 +184,7 @@ namespace StarlightCabaret
             BuildBubble();
             yield return null;
             foreach (var step in LoadSounds()) yield return step;
+            foreach (var step in EscapeSounds()) yield return step;
             Debug.Log("[Starlight Cabaret] Prison ready: " + parts.Count + " parts, " + props.Count + " props in " + (Time.realtimeSinceStartup - began).ToString("F1") + " s");
         }
         /// The first mine's sheet of coal stood right behind the wall, where now one looks through at the heart: it goes.
@@ -195,7 +200,7 @@ namespace StarlightCabaret
             rest.SetTriangles(keep, 0);
         }
         /// One file of the mine: its pictures, its parts in their places, and the shapes that are carried about.
-        IEnumerable PutUp(StaticGltf g, Dictionary<int, WorkerTexture.Prepared> pictures)
+        IEnumerable PutUp(StaticGltf g, Dictionary<int, WorkerTexture.Prepared> pictures, bool seen = true)
         {
             var paints = new Dictionary<int, Material>(); Material drift = null;
             var materials = (JArray)g.Document["materials"];
@@ -227,7 +232,7 @@ namespace StarlightCabaret
                 var shape = new Mesh { name = name };
                 owned.Add(shape);
                 g.FillMesh(shape, mesh, false);
-                if (name == "Rest") Unveil(shape);
+                if (name == "Rest") Unveil(shape); else if (name == "Rock") Pierce(shape);
                 Survey(name, shape);
                 shape.UploadMeshData(name != "Prop.Lump0" && !name.StartsWith("Prop.Pick", StringComparison.Ordinal));
                 var paint = name == "Snow" ? drift : paints[(int)g.Document["meshes"][mesh]["primitives"][0]["material"]];
@@ -238,6 +243,7 @@ namespace StarlightCabaret
                     part.SetParent(room, false);
                     if (nodes[n]["translation"] is JArray t) part.localPosition = new Vector3((float)t[0], (float)t[1], -(float)t[2]);
                     Show(part.gameObject, shape, paint);
+                    if (!seen) part.gameObject.SetActive(false);
                     parts[name] = part;
                 }
                 if (++put % 6 == 0) yield return null;
@@ -260,7 +266,7 @@ namespace StarlightCabaret
         // The game grades its picture darker and cooler than the bake is.
         static readonly Color Warmed = new Color(1.22f, 1.13f, 1);
         /// How much of its own picture a thing glows with: what is carried about lives in the lamps' light, what stands was baked in it.
-        static Color Lit(string name) => name switch { "PrisonProps" => Color.white * .55f, "PrisonMineFinds" => Color.white * .95f, "PrisonMineThings" => new Color(.80f, .75f, .68f), "PrisonWall0" => new Color(.90f, .94f, 1.06f), "PrisonWall2" => new Color(.98f, .96f, .94f), "PrisonWall3" => new Color(.88f, .73f, .56f), _ => Warmed };
+        static Color Lit(string name) => name switch { "PrisonProps" => Color.white * .55f, "PrisonMineFinds" => Color.white * .95f, "PrisonMineThings" => new Color(.80f, .75f, .68f), "PrisonLifeThings" => new Color(.92f, .84f, .74f), "PrisonWall0" => new Color(.90f, .94f, 1.06f), "PrisonWall2" => new Color(.98f, .96f, .94f), "PrisonWall3" => new Color(.88f, .73f, .56f), _ => Warmed };
         readonly List<(Material paint, Color glow)> baked = new List<(Material, Color)>();
         Material Baked(string name, Texture2D picture, Color glow)
         {
@@ -281,6 +287,8 @@ namespace StarlightCabaret
         }
         Material Glowing(string name)
         {
+            // One flame's paint for all the files: they flicker as one.
+            if (name.StartsWith("Glow.", StringComparison.Ordinal) && glows.TryGetValue(name.Substring(5), out var had)) return had.paint;
             var glow = name switch
             {
                 "Glow.lantern" or "Glow.wall" => new Color(1.25f, .86f, .46f), "Glow.flame" => new Color(1.35f, .92f, .42f), "Glow.ember" => new Color(1.2f, .36f, .07f),
@@ -305,8 +313,9 @@ namespace StarlightCabaret
         JObject jail;
         void Update()
         {
-            jail = State;
+            jail = State; PrisonRobe.Tick(); if (jail != null && Life) Handed();
             if (jail == null) { serials.Forget(); return; }
+            LifeWalls();
             if (!ready)
             {
                 if (!loading && !failed && QuestWing.Instance && QuestWing.Instance.Ready) StartCoroutine(Guarded());
@@ -316,6 +325,7 @@ namespace StarlightCabaret
             bool watched = Time.unscaledTime - seenAt < .3f;
             if (watched && !deeperAsked && Deep) StartCoroutine(FetchDeeper());
             if (!watched) { Hush(); return; }
+            if (Life && !lifeUp) BuildLife();
             double now = Now;
             float hz = NativeCabaretClient.TickHz, dt = Mathf.Min(Time.deltaTime, .1f);
             if (jail["guard"] is JArray k && k.Count >= 8)
@@ -325,11 +335,13 @@ namespace StarlightCabaret
                 {
                     State = (string)k[0], From = (ulong)k[1], Until = (ulong)k[2],
                     At = new Vector3((float)k[4], 0, (float)k[5]), To = new Vector3((float)k[6], 0, (float)k[7])
-                }, now, hz, target != 0 ? Eyes(target) : Nearest((string)k[0]), dt);
+                }, now, hz, target == Hatch ? L3("shelf") + Vector3.up * .05f : target != 0 ? Eyes(target) : Nearest((string)k[0]), dt);
                 Open((string)k[0] == "door" ? (float)((now - (ulong)k[1]) / hz) : -1);
             }
             if (jail["mouse"] is JArray q && q.Count >= 4) Mousing(q, now, hz, dt);
+            if (lifeUp) Lively(Time.time, dt);
             Working(now, hz, dt);
+            Escaping(now, hz, Time.time, dt);
             Effects(now, dt);
         }
         /// Somebody's eyes, in the mine; null when they are not in it.

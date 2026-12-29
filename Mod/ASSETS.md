@@ -55,12 +55,27 @@ together by `Authoring/prison/dig_sounds.py` and `dig_more.py` from ElevenLabs S
 `charged` and the notes in `collapse`, `pick-1` to `pick-3` and `heart` are synthesised there.
 The work tune (`Audio/foley-prison-tune*.wav`) was composed for the mod and is synthesised by `Authoring/prison/dig_tune.py`, with no samples.
 
+Visits and dice (`Map/PrisonLife.glb`): dice box, dice, cup, hatch shelf, the guests' door, the biscuit tin and the gingerbread men are modelled, lit
+and baked by `Authoring/prison/life.py` in Blender, with no outside models or pictures. Their sounds (`Audio/foley-prison-dice-*`, `hatch-*`, `bite-*`,
+`robe-*`, `cloth-*`, `visit-door`) are cut and laid together by `Authoring/prison/life_sounds.py` from ElevenLabs Sound Effects V3 takes made through
+Unity AI (`Authoring/Foley/Takes/life-*.wav`, a record beside each) and the project's older take `bite.wav`; box, tin, thumps and dust are synthesised there.
+
+The way out (`Audio/foley-prison-scoop-*`, `toss-*`, `tug-*`, `stoneout`, `board`, `through`, `draught`, `under`, `burst`, `alarm`, `whistle-*`) comes from the
+same script: `Authoring/Foley/Takes/escape-*.wav` (Unity AI, ElevenLabs Sound Effects V3, a record beside each), the older takes `bronze.wav` and
+`mine-coal-c.wav`, and synthesis; `bauble-*` is synthesised alone.
+Its models (`Map/PrisonEscape.glb`, `Map/PrisonDrift.glb`) are made by `Authoring/prison/escape.py` and `drift.py` in Blender, the picture of frozen earth by
+`Authoring/prison/earth.py` (NumPy); no outside models or pictures.
+
+The prisoner's robe (`Mod/HostSuits/suit5.bin`, `tex-5`, `digits.png`, `Map/PrisonBauble.glb`) is sculpted, painted and rigged by
+`Authoring/ChristmasWardrobe/prisoner.py` after a drawing made with an image model; the drawing itself is not in the mod. The digits are set in
+PT Sans Narrow Bold (SIL Open Font License, `Mod/FestiveFonts`), rounded and distressed.
+
 ## What the repository's own records show
 
 The repository keeps provenance records for part of the assets. They cover fewer files than the statement above, so the
 numbers here are what the records cover, not more:
 
-- Models: 92 model files (GLB) are embedded in the DLL. `Authoring/README.md` lists 17 Tripo task ids (plus one study),
+- Models: 94 model files (GLB) are embedded in the DLL. `Authoring/README.md` lists 17 Tripo task ids (plus one study),
   and `Tripo/` holds 22 original Tripo exports. One model (the shop cat) has a Unity AI record that names Meshy
   (`Mod/Grounds/StallCat.glb.unityai.json`, model `model3d-meshy-7-5-text-to-3d`). The venue, the estate, the quest
   wings and the costumes are put together by the repository's own Blender/Python scripts (`Authoring/`) around those

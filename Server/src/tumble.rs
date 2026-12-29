@@ -114,7 +114,8 @@ impl Room {
         let fast: Vec<(i32, Vector, Vector)> = self
             .players
             .iter()
-            .filter(|(_, p)| p.tumble.is_some() && p.freeze.is_none() && p.hurt_pause <= 0.)
+            // (A fugitive who has just been caught goes down before the catcher and takes nobody with him, prison_escape.rs.)
+            .filter(|(a, p)| p.tumble.is_some() && p.freeze.is_none() && p.hurt_pause <= 0. && !self.jail.caught(**a))
             .map(|(actor, p)| (*actor, self.physics.bodies[p.body].translation(), self.physics.bodies[p.body].linvel()))
             .filter(|(_, _, v)| v.length() > TUMBLE_HURT_SPEED)
             .collect();

@@ -50,6 +50,17 @@ pub enum JailWork {
     /// Along the wall and up from the middle of the marks, metres.
     Tally { at: [f32; 2] },
     Talk,
+    /// The way out (prison_escape.rs): the loose stone, and a spoonful of the earth behind it, `at` metres from the hole's middle.
+    Tug,
+    Scoop { full: bool, at: [f32; 2] },
+    /// From the guard's side of the bars: a visitor calls him over (prison_escape.rs).
+    Call,
+    /// Outside: a free guest has touched that fugitive on their own screen.
+    Catch { who: i32 },
+    /// A round of dice with the Mouse King (prison_dice.rs).
+    Dice,
+    /// A bite of the gingerbread in the hand (prison_life.rs).
+    Bite,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -144,6 +155,9 @@ struct Work {
     tune: Tune,
     guard: GuardNow,
     mouse: MouseNow,
+    dice: Option<Dice>,
+    thrown: u32,
+    paid: Pays,
     unsaid: Vec<i32>,
     worked: u64,
     tally: std::collections::VecDeque<[f32; 2]>,
@@ -243,11 +257,12 @@ impl Room {
         self.physics.colliders[self.props[prop].collider].set_mass(coal_mass(r));
     }
     fn coal_lumps(&self) -> Vec<usize> {
-        (0..self.snow.lumps.len()).filter(|i| self.snow.lumps[*i].state == LumpState::Coal).collect()
+        (0..self.snow.lumps.len()).filter(|i| self.snow.lumps[*i].state == LumpState::Coal && !self.jail.life.treats.contains_key(i)).collect()
     }
     fn coal_home(&mut self, lump: usize) {
         self.find_floats(lump, false);
         self.snow_stock(lump);
+        self.jail.life.treats.remove(&lump);
         let w = &mut self.jail.work;
         w.flew.remove(&lump);
         w.of.remove(&lump);
@@ -274,6 +289,9 @@ impl Room {
                 w.faces[face] = w.random(6) as u8;
             }
             self.jail.finds.due = tick + span(FIND_FIRST);
+            if let Some(coal) = mine_check("coal") {
+                w.cart.load = vec![0; coal as usize];
+            }
             if let Some(depth) = mine_check("depth") {
                 (self.jail.finds.steps, self.jail.finds.walls) = (depth as u32, [depth.min(DEPTHS - 1); 8]);
             }
@@ -318,6 +336,7 @@ impl Room {
         if !self.jail.work.here {
             return;
         }
+        self.life_empty();
         // Nothing found is lost: what nobody carried there goes on the shelf by itself.
         for (_, (kind, who, _)) in std::mem::take(&mut self.jail.finds.out) {
             self.shelve(kind, who, 0);
@@ -331,15 +350,30 @@ impl Room {
         self.jail.work = Work {
             seed: old.seed, serial: old.serial, events: old.events, tally: old.tally, unsaid: old.unsaid,
             // A host may still be looking in.
-            guard: old.guard, mouse: old.mouse, tune: old.tune, worked: old.worked, ..Default::default()
+            guard: old.guard, mouse: old.mouse, tune: old.tune, worked: old.worked, thrown: old.thrown, paid: old.paid, ..Default::default()
         };
         self.revision += 1;
     }
 
     fn jail_work(&mut self, actor: i32, k: JailWork) -> Result<()> {
+        if matches!(k, JailWork::Tug | JailWork::Scoop { .. }) {
+            return self.escape_work(actor, k);
+        }
+        if k == JailWork::Call {
+            return self.escape_call(actor);
+        }
+        if let JailWork::Catch { who } = k {
+            return self.escape_claim(actor, who);
+        }
+        if k == JailWork::Bite {
+            return self.treat_bite(actor);
+        }
         let p = self.players.get(&actor).ok_or("not_joined")?;
         if !self.is_jailed(actor) {
             return Err("not_jailed".into());
+        }
+        if k == JailWork::Dice {
+            return self.dice_begin(actor);
         }
         let (tick, plan) = (self.tick, prison_plan());
         let needed = self.glints_needed(actor);
@@ -347,6 +381,7 @@ impl Room {
         let eye = self.eye(p) - centre;
         let yaw = p.input.as_ref().map_or(0., |i| i.yaw).to_radians();
         let busy = p.grab.is_some();
+        let beside = self.guard_beside([eye.x.clamp(plan.guard.route[0][0], 1.2), plan.guard.door[1]]);
         let near = |at: [f32; 3], reach: f32| -> Result<()> {
             if (at[0] - eye.x).hypot(at[2] - eye.z) > reach { Err("out_of_reach".into()) } else { Ok(()) }
         };
@@ -454,6 +489,8 @@ impl Room {
                 w.did.insert(actor, tick);
                 w.worked = tick;
                 w.tell(tick, "knock", Vector::from_array(at), actor);
+                self.escape_draws(Guard::Look, actor, None);
+                let w = &mut self.jail.work;
                 if w.tune.from == 0 || tick < w.tune.over() {
                     self.revision += 1;
                     return Ok(());
@@ -481,8 +518,7 @@ impl Room {
                 w.did.insert(actor, tick);
                 w.tell(tick, "rattle", Vector::new(eye.x, 1.2, -4.2), actor);
                 w.noise(tick);
-                let x = eye.x.clamp(plan.guard.route[0][0], 1.2);
-                w.guard_job(tick, Guard::Stamp, actor, Some([x, plan.guard.door[1]]));
+                w.guard_job(tick, Guard::Stamp, actor, Some(beside));
             }
             JailWork::Shake => {
                 near(plan.door, 1.9)?;
@@ -490,6 +526,7 @@ impl Room {
                 w.did.insert(actor, tick);
                 w.tell(tick, "shake", Vector::from_array(plan.door), actor);
                 w.noise(tick);
+                self.escape_draws(Guard::Stamp, actor, Some(plan.guard.door));
             }
             JailWork::Tally { at } => {
                 near(plan.tally, 2.)?;
@@ -522,6 +559,8 @@ impl Room {
                 let line = w.unsaid.swap_remove(pick);
                 w.mouse_do(tick, Mouse::Talk, line, 4.);
             }
+            JailWork::Tug | JailWork::Scoop { .. } => unreachable!("handled above"),
+            JailWork::Dice | JailWork::Bite | JailWork::Call | JailWork::Catch { .. } => {}
         }
         self.revision += 1;
         Ok(())
@@ -577,6 +616,7 @@ impl Room {
         self.work_falls();
         self.slides_step();
         self.heart_step();
+        self.dice_step();
         self.work_coal();
         self.work_guard();
         self.work_mouse();
@@ -586,7 +626,7 @@ impl Room {
     /// cart, or if that is full or up in the hoist it falls to dust.
     fn coal_tidied(&mut self) -> bool {
         let oldest = self.coal_lumps().into_iter()
-            .filter(|l| self.jail.work.nut != Some(*l) && !self.jail.finds.out.contains_key(l) && self.prop_holders(self.snow.lumps[*l].prop).next().is_none())
+            .filter(|l| self.jail.work.nut != Some(*l) && !self.jail.finds.out.contains_key(l) && self.prop_holders(self.snow.lumps[*l].prop).next().is_none() && !self.staked(self.snow.lumps[*l].prop))
             .min_by_key(|l| self.jail.work.of.get(l).map_or(0, |o| o.1));
         let Some(lump) = oldest else { return false };
         let depth = self.jail.work.of.get(&lump).map_or(0, |o| o.0);
@@ -642,6 +682,9 @@ impl Room {
         let hopper = Vector::from_array(plan.hopper.at);
         let hatch = Vector::from_array(plan.hatch);
         for lump in self.coal_lumps() {
+            if self.staked(self.snow.lumps[lump].prop) {
+                continue;
+            }
             let body = self.snow_body(lump);
             let (at, v) = (self.physics.bodies[body].translation() - centre, self.physics.bodies[body].linvel());
             if self.find_kept(lump, at, !in_cell(at)) {
@@ -743,11 +786,14 @@ impl Room {
             }).min_by(|a, b| a.2.total_cmp(&b.2))
         };
         let near = nearest(self.jail.work.guard_at(tick));
-        let guest = self.players.iter().find(|(a, p)| p.mine && !p.role.flying && !self.is_jailed(**a)).map(|(a, _)| *a);
+        let beside = near.map(|(_, x, _)| self.guard_beside([x.clamp(plan.guard.route[0][0], 1.2), plan.guard.door[1]]));
+        // A host he never takes his eyes off. Friends stay for minutes: he goes on with his rounds and looks at one now and then.
+        let guest = self.players.iter().find(|(a, p)| p.mine && !p.role.flying && !self.is_jailed(**a) && !self.jail.life.guests.contains_key(a)).map(|(a, _)| *a);
+        let friends: Vec<i32> = self.jail.life.guests.keys().copied().collect();
         let w = &mut self.jail.work;
         if tick >= w.worked + span(GUARD_IDLE) && !rapping(&w.guard) && w.guard.state != Guard::Nod {
-            if let Some((who, x, _)) = near {
-                w.guard_job(tick, Guard::Rap, who, Some([x.clamp(plan.guard.route[0][0], 1.2), plan.guard.door[1]]));
+            if let Some((who, _, _)) = near {
+                w.guard_job(tick, Guard::Rap, who, beside);
                 if rapping(&w.guard) {
                     w.worked = tick;
                     self.revision += 1;
@@ -780,7 +826,8 @@ impl Room {
         } else if w.guard.state == Guard::Walk && w.guard.at == stove {
             w.guard_do(tick, Guard::Nod, 0);
         } else if w.guard.state == Guard::Walk && w.random(2) == 0 {
-            w.guard_do(tick, Guard::Look, near.map_or(0, |n| n.0));
+            let friend = if friends.is_empty() || w.random(2) == 0 { None } else { Some(friends[w.random(friends.len())]) };
+            w.guard_do(tick, Guard::Look, friend.or(near.map(|n| n.0)).unwrap_or(0));
         } else if w.random(6) == 0 && tick < w.worked + span(20.) {
             w.guard_walk(tick, stove, None);
         } else {

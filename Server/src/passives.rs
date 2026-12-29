@@ -68,7 +68,7 @@ impl Room {
         if p.finery_on == 0 || p.wing.is_some() || p.role.flying || p.removed
             || self.quest.party.active(actor)
             || self.quest_playing(actor)
-            || self.is_jailed(actor)
+            || self.robed(actor)
             || self.karaoke_on_stage(actor)
         {
             return 0;

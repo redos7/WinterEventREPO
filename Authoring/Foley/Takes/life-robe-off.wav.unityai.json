@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a2be07-c99f-7c74-8035-d73cb2f18123",
+  "assetId": "01a2be07-ea79-760d-90a8-bc4280be6ca6",
+  "approval": "ticket",
+  "prompt": "Two separate events, three seconds apart with silence between: a heavy coarse woollen coat is quickly pulled off and flung away through the air, thick cloth whoosh, flap, soft landing. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Two separate events, three seconds apart with silence between: a heavy coarse woollen coat is quickly pulled off and flung away through the air, thick cloth whoosh, flap, soft landing. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+    "duration": 6,
+    "output_format": "wav_mono",
+    "prompt_influence": 0.55
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2be07-c99f-7c74-8035-d73cb2f18123",
+    "format": "wav",
+    "sha256": "55052452253cdcf150942b7c1393d8d40a5205f9c5be00cd647cf1c9aa8930ec"
+  },
+  "pointsCost": 4,
+  "createdAt": "2026-12-28T19:02:02.1850180+00:00"
+}

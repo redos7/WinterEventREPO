@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.34.94
+
+- Whoever is sent to the prison wears a striped robe for the sentence, with a number of their own on chest and back and a glass bauble on a chain at the ankle. Afterwards their own costume is back exactly as it was.
+- You can visit a prisoner: hold Tab, choose them, "visit". You stand at the bars, four friends at a time, and hear each other as if side by side. Back by the same key or by the door.
+- What you hold comes along. Hold a mug out to the hatch, or a gingerbread man from the tin by the door: the Nutcracker sniffs at it, then it goes in.
+- The Mouse King plays dice, on the box before his cell. The stake is one lump of coal. If he wins he keeps it; if he loses he pays in his own way.
+- None of this shortens a sentence or brings coins.
+- The deeper walls no longer flash through the coal when you first come into the mine.
+- There can be an escape from the prison, once an evening, and only if a host has allowed it: «Escape» on the desk's People page. It is off at the start of every evening, and a host can stop it at any moment.
+- Nobody tells you how. Watch the Mouse King when the Nutcracker is not looking.
+- The Nutcracker sees what he looks at. If he catches somebody digging, boards go over the hole for 20 seconds, but what is dug stays dug. A mug on the bars, a shaken door or a friend at the bars keeps him busy; a friend can also call him over.
+- Whoever comes out into the courtyard has one minute. Free guests catch by touching, but not in the first six seconds; a snowball slows a fugitive for a moment.
+- No name stands over a fugitive and the Tab device will not lead to him. His striped robe, his breath in the cold and the bauble at his ankle give him away, more and more towards the end.
+- Caught, one sits out the rest of the sentence, and nothing is added. Not caught, one is free. Leaving the game counts as caught.
+- No escape while hide and seek or tag is being played, and nobody is pulled out of a quest, a ride or a song for it.
+- Players' mouths keep moving through short gaps in their voice, and close at once when they are muted.
+- Everybody needs this version, and so does the Event Server: on an older server the prison stays as it was.
+- Кого отправили в тюрьму, тот на весь срок в полосатой робе: на груди и на спине свой номер, на щиколотке ёлочный шар на цепочке. Потом собственный костюм возвращается точно таким, каким был.
+- Заключённого можно навестить: держите Tab, выберите его, «навестить». Вы окажетесь у решётки, места хватит четверым, и слышно друг друга так, будто вы стоите рядом. Обратно той же клавишей или через дверь.
+- То, что у вас в руках, приедет с вами. Протяните в окошко кружку или пряник из жестянки у двери: Щелкунчик понюхает, и передача пройдёт внутрь.
+- Мышиный король играет в кости, на ящике перед своей камерой. Ставка — уголёк. Выиграет он — заберёт, проиграет — расплатится по-своему.
+- Срок от всего этого не короче, и монет за это не дают.
+- Глубокие стены больше не вспыхивают сквозь уголь, когда вы впервые попадаете в шахту.
+- Из тюрьмы теперь можно сбежать: один раз за вечер и только если ведущий разрешил, кнопкой «Побег» на странице «Люди». В начале каждого вечера побег запрещён, а остановить его ведущий может в любую минуту.
+- Как бежать, никто не подскажет. Следите за Мышиным королём, когда Щелкунчик не смотрит.
+- Щелкунчик видит то, на что смотрит. Заметит, что копают, — забьёт дыру досками на 20 секунд, но выкопанное останется выкопанным. Отвлекают его кружка о решётку, дёрганье двери или друг у решётки; друг может и подозвать его к себе.
+- У того, кто выбрался во двор, есть одна минута. Свободные гости ловят касанием, но не в первые шесть секунд; снежок ненадолго замедляет беглеца.
+- Имени над беглецом не видно, и планшет к нему не приведёт. Выдают его полосатая роба, пар изо рта и шарик на ноге, и чем ближе к концу, тем чаще.
+- Пойманный досиживает остаток срока, сверху ничего не добавляют. Не поймали — свободен. Вышел из игры — считается пойманным.
+- Во время пряток и салок побега не бывает, и никого не выдёргивают ради него из квеста, с поезда или с песни.
+- Рты у игроков больше не замирают на коротких провалах голоса, а при выключенном звуке закрываются сразу.
+- Эта версия нужна всем, и серверу вечера тоже: на старом сервере тюрьма останется прежней.
+
 ## 2.34.93
 
 - The prison's coal mine is new. Cracks run from where your pick strikes, blocks break out whole, and whoever digs with care is answered in kind.

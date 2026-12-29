@@ -28,12 +28,13 @@ namespace StarlightCabaret
         internal static bool Running => Live(State);
         internal static bool Playing => Live(State) && Has(State,"players",Me);
         internal static bool AtPond => Playing && (string)State["mode"]!="hide";
-        internal static bool Concealed(int actor) => HideLocations && Has(State,"players",actor);
+        internal static bool Concealed(int actor) => PrisonEscape.Secret(actor) || HideLocations && Has(State,"players",actor);
         internal static bool Blind => (string)State?["phase"]=="hiding" && Has(State,"chasers",Me);
         // Remote bodies that the server holds in place cannot be pushed
         // aside by prediction, just like riders anchored to a seat.
         internal static bool Held(int actor)
         {
+            if(PrisonEscape.Stands(actor))return true;
             var p=State;
             return (string)p?["phase"] switch
             {
@@ -43,8 +44,10 @@ namespace StarlightCabaret
                 _=>false
             };
         }
-        internal static bool Blocked => State!=null && Held(Me);
+        internal static bool Blocked => Held(Me);
         internal static bool Boost => (string)State?["phase"]=="play" && (string)State["mode"]!="hide" && Has(State,"chasers",Me);
+        /// What the legs are worth just now, for the prediction as for the server.
+        internal static float Pace => Boost?1.08f:PrisonEscape.Pace;
         internal static bool HideLocations => Live(State) && (string)State["mode"]=="hide";
 
         internal static string Title(string mode) => mode=="hide" ? L.T("Прятки") : mode=="freeze" ? L.T("Заморозки") : L.T("Салки");

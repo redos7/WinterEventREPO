@@ -24,6 +24,10 @@ const VISIT_STAND: f32 = 0.9;
 impl Room {
     /// The actions a visitor's hands may not do in the room they look in on.
     pub(crate) fn visit_refuses(&self, actor: i32, action: &Action) -> bool {
+        // At the prison's bars a mug may be held and handed in (prison_life.rs).
+        if self.at_the_bars(actor) {
+            return self.bars_refuse(actor, action);
+        }
         self.players.get(&actor).is_some_and(|p| p.role.visit.is_some())
             && matches!(action, Action::QuestPress { .. } | Action::PropGrab { .. } | Action::PropThrow { .. } | Action::SnowMake { .. })
     }
@@ -116,6 +120,10 @@ impl Room {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         if p.role.visit.is_none() {
             return Err("not_visiting".into());
+        }
+        if self.at_the_bars(actor) {
+            self.guest_home(actor);
+            return Ok(());
         }
         let pos = self.role_return_point(actor).unwrap_or_else(|_| self.hall_point(actor));
         self.warp(actor, pos, None);

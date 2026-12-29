@@ -357,7 +357,7 @@ impl Room {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let target = self.props.get(prop).ok_or("invalid_prop")?;
         // (2.25: a balance pan is moved by its room; nobody takes hold of it.)
-        if self.map.props[prop].kind == SCALE_PAN {
+        if self.map.props[prop].kind == SCALE_PAN || self.staked(prop) {
             return Err("fixed_prop".into());
         }
         let festive = self.festive.items.get(&prop);

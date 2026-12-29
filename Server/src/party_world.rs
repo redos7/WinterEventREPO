@@ -17,7 +17,7 @@ impl Room {
     }
 
     fn party_eligible(&self, actor: i32) -> bool {
-        self.players.get(&actor).is_some_and(|p| {
+        !self.is_jailed(actor) && self.players.get(&actor).is_some_and(|p| {
             p.role.kind.plays()
                 && !p.removed
                 && !p.role.flying
@@ -38,6 +38,9 @@ impl Room {
     }
 
     fn party_start(&mut self, actors: Vec<i32>) -> Result<()> {
+        if self.escape_busy() {
+            return Err("escape_running".into());
+        }
         // Validate the entire roster before moving anybody. A sign-up is only a suggestion for the host.
         if actors.iter().any(|a| !self.party_eligible(*a)) {
             return Err("party_ineligible".into());

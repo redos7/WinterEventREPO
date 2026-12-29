@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a2be14-c1d7-72b4-9eee-fac3f95ed8b8",
+  "assetId": "01a2be14-e290-7186-816c-9275cef9e420",
+  "approval": "ticket",
+  "prompt": "The last thin crust of frozen earth and snow at the end of a tunnel breaks and falls in, soft crumbling collapse, clumps of snow dropping, then a gust of cold wind rushes in. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "The last thin crust of frozen earth and snow at the end of a tunnel breaks and falls in, soft crumbling collapse, clumps of snow dropping, then a gust of cold wind rushes in. Isolated high fidelity game sound effect, dry, close, no music, no speech, no reverb.",
+    "duration": 6,
+    "output_format": "wav_mono",
+    "prompt_influence": 0.55
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a2be14-c1d7-72b4-9eee-fac3f95ed8b8",
+    "format": "wav",
+    "sha256": "0054b20f05c7c7683ce6c2c7953009ad579ed8a77a655788d21470cb66de0357"
+  },
+  "pointsCost": 4,
+  "createdAt": "2026-12-28T19:16:11.2937500+00:00"
+}
