@@ -11,7 +11,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.98")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.99")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -68,7 +68,7 @@ namespace StarlightCabaret
             L.Bind(Config);
             Active=this;gameObject.AddComponent<Pad>();gameObject.AddComponent<EveningDevice>();gameObject.AddComponent<PadMenu>();NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");LoadTrace.Install(gameObject,patches);HallStaging.Install(gameObject,patches);patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
             patches.PatchAll(typeof(SnowPrints));
-            patches.PatchAll(typeof(LibraryGravity));
+            patches.PatchAll(typeof(LibraryGravity));Prison.CalmThumb(patches);
             patches.PatchAll(typeof(StockLibraryGravity));patches.PatchAll(typeof(EveningLevelCaption));
             if(L.Debug)patches.PatchAll(typeof(LocTextWatch));
             patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(NativePropImpacts));patches.PatchAll(typeof(FestiveStockSlots));patches.PatchAll(typeof(CabaretSocialMode));

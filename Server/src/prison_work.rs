@@ -68,6 +68,14 @@ pub enum JailWork {
     Dice,
     /// A bite of the gingerbread in the hand (prison_life.rs).
     Bite,
+    /// The slate (prison_chalk.rs): what is new on it since `have` (`who`: the host asks for names), points of a stroke, a wipe.
+    Slate { #[serde(default)] have: u32, #[serde(default)] who: bool },
+    Chalk { stroke: u32, colour: u8, at: String },
+    Rag { at: String },
+    /// The piece for two (prison_wedge.rs): the wedge set to the joint or let go, a shoulder against the block; one of the big things.
+    Wedge { on: bool },
+    Lean { on: bool },
+    Toy { which: u8 },
     /// With the Mouse King through his bars (prison_king.rs): a high five; a scratch behind the ear while the key is held; stone,
     /// scissors, paper (0, 1, 2).
     Paw,
@@ -182,6 +190,11 @@ struct Work {
     thrown: u32,
     paid: Pays,
     unsaid: Vec<i32>,
+    /// The block that stands out for two, and when there may be another.
+    pair: Pair,
+    pair_due: u64,
+    /// Which of the big things is at it, from when until when.
+    toys: BTreeMap<u8, (u64, u64)>,
     worked: u64,
     /// When the guard last rapped because nobody worked: that is no work, and nothing happens for it.
     rapped: u64,
@@ -333,6 +346,9 @@ impl Room {
             if let Some(full) = mine_check("shelf") {
                 self.jail.finds.shelf = (0..WONDERS).filter(|k| full == 1 || *k != THINGS).map(|k| (k, "Кирилл".into())).collect();
             }
+            if let Some(big) = mine_check("big") {
+                self.jail.finds.big = (0..big.min(BIGS)).map(|k| (k, vec!["Кирилл".into(), "Марта".into()])).collect();
+            }
             w.event.due = tick + span(if mine_check("event").is_some() { 8. } else { EVENT_FIRST });
             w.worked = tick;
             w.guard = GuardNow::default();
@@ -356,6 +372,7 @@ impl Room {
         let w = &mut self.jail.work;
         w.tell(tick, "bell", Vector::from_array(plan.door), who);
         w.guard_job(tick, Guard::Door, who, Some(plan.guard.door));
+        self.toy_sounds(SHIPBELL, 0);
         self.revision += 1;
     }
     fn work_leave(&mut self, who: i32) {
@@ -388,7 +405,7 @@ impl Room {
         self.jail.work = Work {
             seed: old.seed, serial: old.serial, events: old.events, tally: old.tally, unsaid: old.unsaid,
             // A host may still be looking in.
-            guard: old.guard, mouse: old.mouse, tune: old.tune, worked: old.worked, rapped: old.rapped, thrown: old.thrown, paid: old.paid, ..Default::default()
+            guard: old.guard, mouse: old.mouse, tune: old.tune, worked: old.worked, rapped: old.rapped, thrown: old.thrown, paid: old.paid, pair_due: old.pair_due, ..Default::default()
         };
         self.revision += 1;
     }
@@ -417,6 +434,12 @@ impl Room {
         }
         if k == JailWork::Bite {
             return self.treat_bite(actor);
+        }
+        if matches!(k, JailWork::Slate { .. } | JailWork::Chalk { .. } | JailWork::Rag { .. }) {
+            return self.slate_work(actor, k);
+        }
+        if matches!(k, JailWork::Wedge { .. } | JailWork::Lean { .. } | JailWork::Toy { .. }) {
+            return self.wedge_work(actor, k);
         }
         if !self.players.contains_key(&actor) {
             return Err("not_joined".into());
@@ -487,6 +510,12 @@ impl Room {
                     return Err("invalid_place".into());
                 }
                 let clean = clean && full;
+                if w.event.what == Happening::Block(face) {
+                    w.struck.insert(actor, tick);
+                    w.rows.remove(&actor);
+                    self.wedge_struck(actor, full, clean, at + Vector::new(hit[0], hit[1], 0.));
+                    return Ok(());
+                }
                 let row = match w.rows.get(&actor) {
                     Some((on, when, row)) if glint && *on == face && tick <= when + span(GLINT_LASTS) => row + 1,
                     _ => 0,
@@ -619,8 +648,10 @@ impl Room {
                 w.mouse_do(tick, Mouse::Talk, line, 4.);
             }
             JailWork::Tug | JailWork::Scoop { .. } => unreachable!("handled above"),
-            JailWork::Dice | JailWork::Bite | JailWork::Call | JailWork::Catch { .. } | JailWork::Paw | JailWork::Ear { .. } | JailWork::Hand { .. } | JailWork::Voice { .. } => {}
-            JailWork::Latch | JailWork::Pull { .. } | JailWork::Screech { .. } | JailWork::Lie { .. } | JailWork::Stir => {}
+            JailWork::Dice | JailWork::Bite | JailWork::Call | JailWork::Catch { .. } | JailWork::Slate { .. } | JailWork::Chalk { .. } | JailWork::Rag { .. }
+            | JailWork::Wedge { .. } | JailWork::Lean { .. } | JailWork::Toy { .. }
+            | JailWork::Latch | JailWork::Pull { .. } | JailWork::Screech { .. } | JailWork::Lie { .. } | JailWork::Stir
+            | JailWork::Paw | JailWork::Ear { .. } | JailWork::Hand { .. } | JailWork::Voice { .. } => {}
         }
         self.revision += 1;
         Ok(())
@@ -681,6 +712,7 @@ impl Room {
         self.work_coal();
         self.work_guard();
         self.work_mouse();
+        self.pair_step();
         self.king_live();
         self.event_step();
     }

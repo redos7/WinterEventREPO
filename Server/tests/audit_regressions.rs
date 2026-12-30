@@ -294,7 +294,8 @@ fn server(tag: &str) -> (Server, UnixStream) {
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
         if let Ok(stream) = UnixStream::connect(&socket) {
-            stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            // One answer may take seconds on a busy machine (sixteen full rooms, load above 100): a slow one is not a lost one.
+            stream.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
             return (guard, stream);
         }
         assert!(Instant::now() < deadline, "server did not open its socket");

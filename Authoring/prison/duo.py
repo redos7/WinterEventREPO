@@ -1,15 +1,18 @@
 """Run by dig.py --dig duo: the piece only two can bring down, the five big finds behind it, slate and chalk, into Map/PrisonDuo.glb. Names,
 pivots and sizes are H's (progress.md and parts.md in the notes of this work).
 DuoSlate: Slate, DuoNiche: Wedge.niche (lit where they stand). DuoBlock: Wedge.block, Wedge.block.0-4 (the same body in five). DuoBig: Big.*.
-DuoThings: Prop.Wedge, Prop.Chalk, Prop.Rag, Big.Plate. A light by itself: Wedge.joint (paint Glow.joint).
+DuoRim: Wedge.joint, the seam round the block: broken stones and the gold deep between them, baked with its own light on them.
+DuoThings: Prop.Wedge, Prop.Chalk, Prop.Rag, Big.Plate. The shape of block, pieces and seam: block_shape.py.
 The horse without its runners and the skating pair are Meshy's (sources/big, tasks.json beside them); all else is made here."""
 import ast
 def borrow(file, *names):
     """Single functions out of a script that would build its own parts if it were run."""
     for n in ast.parse((ROOT / 'Authoring/prison' / file).read_text()).body:
         if isinstance(n, ast.FunctionDef) and n.name in names: exec(compile(ast.Module([n], []), file, 'exec'), globals())
-borrow('escape.py', 'boulder', 'facing', 'chalk', 'nail'); metals()
-SLATE_ = (-5.00, 0, 1.40); PLACE = (2.85, 1.25, 6.40); BLOCK_ = (0, 1.25, 6.40); BW, BH, BF, BB = 1.10, 1.15, -.10, .40
+borrow('escape.py', 'boulder', 'facing', 'chalk', 'nail'); borrow('dig_wall.py', 'attribute', 'sums', 'shining', 'rims', 'quiet_coal'); metals()
+import importlib.util
+_spec = importlib.util.spec_from_file_location('block_shape', str(ROOT / 'Authoring/prison/block_shape.py')); SHAPE = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(SHAPE)
+SLATE_ = (-4.70, 0, -.60); PLACE = (2.85, 1.25, 6.40); BLOCK_ = (0, 1.25, 6.40); BW, BH, BF, BB = 1.10, 1.15, -.10, .40
 M['nailhead'] = iron('NailHead', (.20, .20, .21), (.24, .10, .04), .05); M['chalkline'] = Mat('ChalkLine').done((.56, .55, .50), .95); M['hollow'] = flat('Hollow', (.006, .005, .005), 1.)
 
 
@@ -58,67 +61,24 @@ class OwnMat(Mat):
     """A paint that lies on the thing itself (layer 'local', metres about the block's pivot), wherever it is baked: whole and pieces show the same stone."""
     def at(self, scale=(1, 1, 1)): n = self.nt.nodes.new('ShaderNodeAttribute'); n.attribute_name = 'local'; return self.node('ShaderNodeMapping', Vector=n.outputs['Vector'], Scale=scale).outputs[0]
 def hardest():
-    """Darker and harder than any wall here: blue-black, frost along every edge."""
-    m = OwnMat('Hardest'); a = m.noise(2.2, 7, .6); f = m.noise(20, 7, .7); xyz = m.node('ShaderNodeSeparateXYZ', Vector=m.at()); c0 = Vector((0, (BF + BB) / 2, 0)); near = []
-    def op(kind, *v):
-        n = m.node('ShaderNodeMath'); n.operation = kind
-        for i, x in enumerate(v): m.nt.links.new(x, n.inputs[i]) if hasattr(x, 'node') else setattr(n.inputs[i], 'default_value', x)
-        return n.outputs[0]
-    for i, half in enumerate((BW / 2, (BB - BF) / 2, BH / 2)): near.append(op('SUBTRACT', half - .012, op('ABSOLUTE', op('SUBTRACT', xyz.outputs[i], c0[i]))))           # how far from each pair of faces
-    second = op('MAXIMUM', op('MINIMUM', near[0], near[1]), op('MINIMUM', op('MAXIMUM', near[0], near[1]), near[2])); rim_ = op('ADD', second, op('MULTIPLY', op('SUBTRACT', m.noise(11, 8, .8), .5), .11)); c = m.mix(m.ramp(a, [(.34, (.012, .014, .020)), (.66, (.036, .042, .056))]), m.ramp(f, [(.35, (.7,) * 3), (.66, (1.4,) * 3)]), .7, 'MULTIPLY')
-    edge = m.node('ShaderNodeMapRange', Value=rim_, From_Min=.115, From_Max=.035).outputs[0]; k = m.node('ShaderNodeMath', Value=edge); k.operation = 'MULTIPLY'; m.nt.links.new(edge, k.inputs[0]); m.nt.links.new(m.ramp(m.noise(30, 6, .8), [(.34, (.35,) * 3), (.60, (1,) * 3)]), k.inputs[1])
-    return m.done(m.mix(c, (.30, .41, .58), k.outputs[0]), m.ramp(f, [(.35, (.30,) * 3), (.7, (.65,) * 3)]), .05, f, .35, .012, .25)
-M['hardest'] = hardest(); m = OwnMat('Broken'); n_ = m.noise(13, 8, .72); M['broken'] = m.done(m.ramp(n_, [(.34, (.010, .012, .017)), (.56, (.028, .032, .043)), (.74, (.070, .080, .105))]), .55, 0, n_, .7, .02)
-def body():
-    """One block of map metres about the pivot: broad faces, worn corners; the same body for the whole and for the pieces."""
-    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=2.); bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=8, use_grid_fill=True); hx_, hy_, hz_ = BW / 2, (BB - BF) / 2, BH / 2; mid = Vector((0, (BF + BB) / 2, 0))
-    chips = [Vector((-.55, -.25, .57)), Vector((.55, -.25, -.20)), Vector((.20, -.25, .575)), Vector((-.55, -.25, -.45))]
-    for v in bm.verts:
-        s_ = Vector((hx_, hy_, hz_)); p = Vector([v.co[i] * s_[i] for i in range(3)]); r = .030; core = Vector([max(-(s_[i] - r), min(s_[i] - r, p[i])) for i in range(3)]); d = p - core
-        if d.length > 1e-6: p = core + d.normalized() * min(r, d.length)
-        facet = noise.voronoi(Vector((p.x, p.z, p.y * .6)) * 2.1 + Vector((3.1, 1.7, 0)))[1][0]; lean = noise.noise_vector(facet * 5.1); p -= p.normalized() * (.010 + .075 * abs(lean.dot((p * 2.1 - facet) * .8)) + .012 * abs(noise.noise(p * 7)))
-        for c in chips: k = max(0, 1 - (p - c).length / .20); p -= c.normalized() * k * .085
-        v.co = p + mid
-    return bm
-def bodied(bm, name, mats):
-    me = bpy.data.meshes.new(name); bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4]); bm.to_mesh(me); bm.free(); ob = bpy.data.objects.new(name, me); scene.collection.objects.link(ob); local = me.attributes.new('local', 'FLOAT_VECTOR', 'POINT'); local.data.foreach_set('vector', [c for v in me.vertices for c in v.co])
+    """Darker and harder than any wall here: blue-black, big planes, every edge worn pale, the shallow ridges only here and there."""
+    m = OwnMat('Hardest'); a = m.noise(2.2, 7, .6); f = m.noise(20, 7, .7); c = m.mix(m.ramp(a, [(.34, (.0165, .0185, .0235)), (.66, (.031, .035, .043))]), m.ramp(f, [(.35, (.78,) * 3), (.66, (1.28,) * 3)]), .7, 'MULTIPLY')
+    line = m.node('ShaderNodeMapRange', Value=attribute(m, 'away'), From_Min=.0125, From_Max=.002).outputs[0]; here = m.ramp(m.noise(6, 6, .7), [(.40, (0,) * 3), (.62, (1,) * 3)]); e = sums(m, 'MAXIMUM', sums(m, 'MULTIPLY', rims(m, .014), .85), sums(m, 'MULTIPLY', sums(m, 'MULTIPLY', line, here), .50))
+    return m.done(m.mix(c, (.135, .160, .200), e), m.ramp(f, [(.35, (.42,) * 3), (.7, (.70,) * 3)]), 0, f, .30, .012)
+M['hardest'] = hardest(); m = OwnMat('Broken'); n_ = m.noise(13, 8, .72); M['broken'] = m.done(m.mix(m.ramp(n_, [(.34, (.013, .015, .020)), (.56, (.032, .037, .048)), (.74, (.072, .083, .105))]), (.15, .175, .22), sums(m, 'MULTIPLY', rims(m, .014), .7)), .62, 0, n_, .7, .02)
+def stone_mesh(name, tris, mats, at=(0, 0, 0)):
+    """Triangles of block_shape.py as an object; flat planes; 'away': how far a point of an outer plane is from the plane's edge."""
+    index, verts, faces, away = {}, [], [], []
+    for (a, b, c), kind in tris:
+        for p in (a, b, c):
+            if p not in index: index[p] = len(verts); verts.append(P(tuple(u + v for u, v in zip(p, at))))
+        faces.append((index[b], index[a], index[c])); e = SHAPE.sub(b, a); h = SHAPE.norm(SHAPE.cross(e, SHAPE.sub(c, a))) / (SHAPE.norm(e) or 1); away += [0., 0., h] if kind == 0 else [1., 1., 1.]                   # x, y, z to Blender's x, z, y turns every triangle over
+    me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces); me.polygons.foreach_set('material_index', [k for _, k in tris]); ob = bpy.data.objects.new(name, me); scene.collection.objects.link(ob)
     for k in mats: me.materials.append(M[k])
-    me.shade_smooth(); me.set_sharp_from_angle(angle=.45); return ob
-def placed(ob, at): ob.data.transform(Matrix.Translation(P(at))); return ob
-SEEDS = [Vector(v) for v in ((-.30, .13, .27), (.26, .17, .31), (.02, .12, -.05), (-.31, .16, -.33), (.33, .14, -.27))]
-def piece(k):
-    """The part of the body nearer to its seed than to the others; every broken side is the neighbour's, turned round."""
-    bm = body(); s_ = SEEDS[k]; edge_verts = {}
-    for j, o in enumerate(SEEDS):
-        if j == k: continue
-        n = (o - s_).normalized(); c = (o + s_) / 2; out = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=c, plane_no=n, clear_outer=True, dist=1e-6); rim = [e for e in out['geom_cut'] if isinstance(e, bmesh.types.BMEdge) and len(e.link_faces) == 1]
-        if len(rim) < 3: continue
-        loop, left = [rim[0].verts[0], rim[0].verts[1]], set(rim[1:])                           # the cut's rim in order
-        while left:
-            nxt = next((e for e in left if loop[-1] in e.verts), None)
-            if not nxt: break
-            left.discard(nxt); w = nxt.other_vert(loop[-1])
-            if w is loop[0]: break
-            loop.append(w)
-        u = n.orthogonal().normalized(); w = n.cross(u); two = [Vector(((v.co - c).dot(u), (v.co - c).dot(w))) for v in loop]; poly = [tuple(p) for p in two]; pts = list(two); lo = Vector((min(p.x for p in two), min(p.y for p in two))); hi = Vector((max(p.x for p in two), max(p.y for p in two))); g = .085; qx = lo.x + g / 2
-        while qx < hi.x:
-            qy = lo.y + g / 2
-            while qy < hi.y:
-                p = Vector((qx, qy))
-                if within(p, poly) and min((p - t).length for t in two) > g * .55: pts.append(p)
-                qy += g
-            qx += g
-        co, _, tris, orig, *_ = delaunay_2d_cdt(pts, [(i, (i + 1) % len(two)) for i in range(len(two))], [], 1, 1e-6); sign = 1 if k < j else -1; vs = []
-        for i, p in enumerate(co):
-            src = [a for a in orig[i] if a < len(two)]
-            if src: vs.append(loop[src[0]]); continue
-            at = c + u * p.x + w * p.y; near = min((p - t).length for t in two); r = min(1, near / .10) * (.034 * noise.noise(at * 5.3) + .020 * noise.noise(at * 13)); vs.append(bm.verts.new(at + n * sign * r))
-        for t in tris:
-            if len({vs[i] for i in t}) == 3:
-                try: f = bm.faces.new([vs[i] for i in t]); f.material_index = 1; f.smooth = False
-                except ValueError: pass
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return bm
-def middle(bm): lo, hi = [Vector([fn(v.co[i] for v in bm.verts) for i in range(3)]) for fn in (min, max)]; return (lo + hi) / 2
+    me.attributes.new('away', 'FLOAT', 'CORNER').data.foreach_set('value', away); me.attributes.new('local', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', [c for v in verts for c in (v - P(at))]); me.shade_flat(); return ob
+M['rimcoal'] = quiet_coal('RimCoal', (.0076, .0080, .0098), (.016, .0165, .0195), (.225, .200, .178))                 # the wall's own coal, a quarter darker: the game lights this sheet that much more
+m = Mat('VeinGold'); n_ = m.noise(7, 6, .7); m.done((.004, .003, .002), .9); M['veingold'] = shining(m, m.ramp(n_, [(.30, (.50, .14, .014)), (.50, (.92, .36, .050)), (.72, (1.12, .56, .12))]), 1., 2.6)
+def seam(): stone_mesh('Shards', SHAPE.shards(), ['rimcoal', 'veingold'], PLACE); stone_mesh('Vein', SHAPE.vein(), ['rimcoal', 'veingold'], PLACE)
 def niche():
     """The hollow behind: dark at its mouth, a golden pocket within, a flat stone for the find to stand on."""
     q = random.Random(77); n = 28; x0, y0, z0 = PLACE; rows = []; ask = ((-.02, 1.34, .10), (-.075, 1.13, .11), (.02, .99, .05), (.18, .95, .05), (.42, .92, .06), (.68, .82, .06), (.86, .56, .04), (.95, .04, .0))
@@ -298,8 +258,10 @@ bpy.data.objects['Slate'].name = 'TallySlate'                                   
 part('Slate', 'DuoSlate', slate_, SLATE_)
 part('Wedge.niche', 'DuoNiche', niche, PLACE); PARTS['Wedge.niche']['put'] = P(BLOCK_)
 def free(name, make, slot, c): part(name, 'DuoBlock', make, away=(slot * 3 - 6, 0, 24)); PARTS[name]['pivot'] = PARTS[name]['pivot'] + P(c); PARTS[name]['put'] = P(tuple(a + b for a, b in zip(BLOCK_, c)))      # each by itself: at one place they would shade each other black
-free('Wedge.block', lambda: bodied(body(), 'Block', ['hardest', 'broken']), 0, (0, 0, 0))
-for k_ in range(5): bm_ = piece(k_); c_ = middle(bm_); free(f'Wedge.block.{k_}', lambda: bodied(bm_, 'Piece', ['hardest', 'broken']), k_ + 1, (c_.x, c_.z, c_.y))
+free('Wedge.block', lambda: stone_mesh('Block', SHAPE.whole(), ['hardest', 'broken']), 0, (0, 0, 0))
+for k_ in range(5): tris_ = SHAPE.piece(k_); free(f'Wedge.block.{k_}', lambda: stone_mesh('Piece', tris_, ['hardest', 'broken']), k_ + 1, SHAPE.middle(tris_))
+part('Wedge.joint', 'DuoRim', seam, PLACE); PARTS['Wedge.joint']['put'] = P(BLOCK_)
+STANDIN = stone_mesh('StandIn', SHAPE.whole(), ['hardest', 'broken'], (PLACE[0], PLACE[1], PLACE[2] - .16)); STANDIN.hide_render = True      # the block as it stands while the seam shines on it
 BIG = {}                                                                                            # node: where it stands in its whole, for pictures and for parts.md
 def big(name, make, at, whole, fine=1., sheet_='DuoBig'): k = len(BIG); part(name, sheet_, make, away=((k % 6) * 1.6 - 4, 0, (k // 6) * 1.8), fine=fine); BIG[name] = (whole, at); PARTS[name]['put'] = P(at)                    # in the file each part stands where it belongs in its whole
 big('Big.Box', box_, (0, 0, 0), 0, 1.2); big('Big.Box.drum', drum_, (0, .100, -.086), 0, 1.3); big('Big.Box.lid', lid_, (0, .237, .158), 0, 1.1); big('Big.Box.crank', crank_, (.226, .100, -.086), 0, 1.2)
@@ -310,29 +272,21 @@ if (ROOT / f'Authoring/prison/sources/big/{HORSE["file"]}.glb').exists(): big('B
 big('Big.Bell.frame', bell_frame, (0, 0, 0), 4); big('Big.Bell', ship_bell, BELL_AT, 4); big('Big.Bell.clapper', clapper_, BELL_AT, 4)
 for i_, (n_, mk, f_) in enumerate((('Prop.Wedge', wedge, 1.4), ('Prop.Chalk', chalk_piece, 2.2), ('Prop.Rag', rag_, 1.5), ('Big.Plate', plate_name, 1.))): part(n_, 'DuoThings', mk, away=(i_ * .8, 0, 6), fine=f_)
 for p_ in PANES: p_.centre.default_value = PARTS['Big.Star.glass']['pivot'] + P((0, SY, 0))
-SIZES = dict(DuoSlate=1024, DuoNiche=1024, DuoBlock=2048, DuoBig=2048, DuoThings=512); NICHE_LAMP = [lamp('POINT', (PLACE[0] - .16, PLACE[1] + .26, PLACE[2] + .40), (1., .66, .26), 30, .10), lamp('POINT', (PLACE[0] + .20, PLACE[1] - .20, PLACE[2] + .30), (1., .62, .22), 12, .10)]
+SIZES = dict(DuoSlate=1024, DuoNiche=1024, DuoRim=1024, DuoBlock=2048, DuoBig=2048, DuoThings=512); NICHE_LAMP = [lamp('POINT', (PLACE[0] - .16, PLACE[1] + .26, PLACE[2] + .40), (1., .66, .26), 30, .10), lamp('POINT', (PLACE[0] + .20, PLACE[1] - .20, PLACE[2] + .30), (1., .62, .22), 12, .10)]
 for i_ in (int(PLACE[0] > -5.7) + int(PLACE[0] > -3.8) + int(PLACE[0] > -1.9) + int(PLACE[0] > 0) + int(PLACE[0] > 1.9) + int(PLACE[0] > 3.8) + int(PLACE[0] > 5.7),): SEAMS = [o for o in bpy.data.objects if o.name.startswith(f'Seam{i_}_')]
 def BEFORE(sheet_, final):
     """The slate as it stands, the hollow in its wall, all else in a light of its own."""
-    for o in SEAMS: o.hide_render = sheet_ == 'DuoNiche'
+    for o in SEAMS: o.hide_render = sheet_ in ('DuoNiche', 'DuoRim')
+    STANDIN.hide_render = sheet_ != 'DuoRim'
     for l in NICHE_LAMP: l.hide_render = sheet_ != 'DuoNiche'
     for n, p in PARTS.items():
         for o in p['obs']: o.hide_render = p['sheet'] != sheet_
     for o in final: o.hide_render = True
     if sheet_ in ('DuoBig', 'DuoThings', 'DuoBlock'): alone([n for n, p in PARTS.items() if p['sheet'] == sheet_])
-def joint_():
-    """A thin uneven ring of light round the block, at the wall's front."""
-    n = 40; x0, y0, z0 = BLOCK_; q = random.Random(9); rows = []
-    for k in (0, 1):
-        row = []
-        for i in range(n): t = math.tau * i / n; c, s = math.cos(t), math.sin(t); e = .30; g = (BW / 2 - .010, BH / 2 - .010) if k == 0 else (BW / 2 + .016 + .012 * noise.noise(Vector((c * 3, s * 3, 1))), BH / 2 + .016 + .012 * noise.noise(Vector((c * 3, s * 3, 4)))); row.append((x0 + math.copysign(abs(c) ** e, c) * g[0], y0 + math.copysign(abs(s) ** e, s) * g[1], z0 - .150))
-        rows.append(row)
-    skin('Joint', rows, 'flame', True, False, (0, 0, -1))
-def GLOWING():
-    before = set(bpy.data.objects); joint_(); o = [o for o in bpy.data.objects if o not in before][0]; o.name = o.data.name = 'Wedge.joint'; o.data.transform(o.matrix_world); o.matrix_world = Matrix.Translation(P(BLOCK_)); o.data.transform(Matrix.Translation(-P(BLOCK_)))
-    m = bpy.data.materials.new('Glow.joint'); m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (1., .70, .30, 1); o.data.materials.clear(); o.data.materials.append(m); return [o]
-
-
+    if sheet_ == 'DuoBlock':                                                                       # low light from the left: it tells the facets apart; the same for the whole and for the pieces
+        for o in bpy.data.objects: o.hide_render = o.hide_render or o.type == 'LIGHT'
+        world((.75, .70, .66), .19)
+        for way, colour, power in (((1.5, -1.65, 1.25), (1., .82, .62), 4.9), ((-1.7, .5, 1.0), (.50, .66, 1.), 1.2), ((.3, 1., .4), (.9, .7, .5), .2), ((-.2, -.5, -1.), (.70, .74, .90), 1.3)): d = bpy.data.lights.new('Low', 'SUN'); d.color = colour; d.energy = power; d.angle = math.radians(12); o = bpy.data.objects.new('Low', d); scene.collection.objects.link(o); o.rotation_euler = P(way).to_track_quat('-Z', 'Y').to_euler()
 # ---- pictures: --out DIST pushes the block out, --broken shows the pieces apart and the hollow behind them, --openlid DEGREES
 C_ = AWAY + P((0, 0, 40))
 if '--show' in argv:
@@ -340,13 +294,13 @@ if '--show' in argv:
     for o in SEAMS: o.hide_render = True
     for n, p in PARTS.items():
         if n.startswith('Wedge.'):
-            hide = n == 'Wedge.block' if broken_ else n.startswith('Wedge.block.')
+            hide = n in ('Wedge.block', 'Wedge.joint') if broken_ else n.startswith('Wedge.block.')
+            if n == 'Wedge.joint': [setattr(o, 'hide_render', hide) for o in p['obs']]; continue
             if n != 'Wedge.niche': [setattr(o, 'matrix_world', Matrix.Translation(P(PLACE) - P(BLOCK_) + PARTS[n]['put'] - PARTS[n]['pivot']) @ o.matrix_world) for o in p['obs']]
             for o in p['obs']:
                 o.hide_render = hide
                 if not hide and n != 'Wedge.niche': k_ = int(n[-1]) if n[-1].isdigit() else 0; away_ = P((0, 0, -out_)) if not broken_ else P(((-.75, .85, .1, -.55, .6)[k_], (-.72, -.66, -.80, -.45, -.50)[k_], (-.75, -.85, -1.15, -.60, -.70)[k_])); o.matrix_world = Matrix.Translation(away_) @ o.matrix_world
     for l in NICHE_LAMP: l.hide_render = not broken_
-    if not broken_: before = set(bpy.data.objects); joint_(); [o.data.transform(Matrix.Translation(P(PLACE) - P(BLOCK_))) for o in bpy.data.objects if o not in before]
     lid_open = float(arg('--openlid', '105'))
     for n, (whole, at_) in BIG.items():                                                             # the five side by side as wholes
         turn = Matrix.Rotation(math.radians(-lid_open), 4, 'X') if n == 'Big.Box.lid' else Matrix.Identity(4); base = ((-1.75, .30, 0), (-.95, 1.02, 0), (-.18, 0, 0), (.72, 0, .05), (1.62, .85, .25))[whole]; yaw = Matrix.Rotation(math.radians(-68 if whole == 3 else 14 if whole in (0, 2) else 0), 4, 'Z')

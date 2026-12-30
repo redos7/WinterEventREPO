@@ -62,7 +62,7 @@ namespace StarlightCabaret
             glass = new Material(lit) { name = "Prison bauble glass", enableInstancing = true }; owned.Add(glass); glass.SetTexture("_Albedo", picture); glass.SetTexture("_Glow", Texture2D.blackTexture);
             glass.SetTexture("_Bump", Flat("Bauble, smooth", 1, _ => new Color32(128, 128, 255, 255)));
             // Metal, rough, occlusion, give: the last sixteenth of its picture is the gold cap.
-            glass.SetTexture("_Mask", Flat("Bauble, polished", 16, x => x < 15 ? new Color32(56, 30, 255, 0) : new Color32(255, 70, 255, 0)));
+            glass.SetTexture("_Mask", Flat("Bauble, polished", 16, x => x < 15 ? new Color32(30, 40, 255, 0) : new Color32(255, 70, 255, 0)));
             var uv = ball.uv; var n = ball.normals; int count = n.Length; var tangent = new Vector4[count]; var at = new Vector4[count]; var none = new Vector4[count]; var up = new Vector4[count]; var tone = new Color32[count];
             for (int i = 0; i < count; i++)
             {

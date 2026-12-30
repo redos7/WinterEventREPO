@@ -1,0 +1,62 @@
+= Стереть рисунки
+> Wipe the drawings
+= рисовал: {0}
+> drawn by: {0}
+=    Взять тряпку
+>    Take the rag
+=    Взять белый мел
+>    Take the white chalk
+=    Взять красный мел
+>    Take the red chalk
+=    Взять синий мел
+>    Take the blue chalk
+= Тряпка у вас в руке
+> The rag is in your hand
+= Этот мел у вас в руке
+> This chalk is in your hand
+= Мел кончился: сотрите что-нибудь тряпкой
+> Out of chalk: wipe something off with the rag
+=    Стирать, ещё раз — убрать тряпку
+>    Wipe, press again to lift the rag
+=    Держать — стирать
+>    Hold to wipe
+=    Рисовать, ещё раз — поднять мел
+>    Draw, press again to lift the chalk
+=    Держать — рисовать
+>    Hold to draw
+= Держите: сейчас ударят
+> Hold on: here comes the blow
+=    Поставить клин ещё раз
+>    Set the wedge again
+=    Держать клин
+>    Hold the wedge
+=    Навалиться на глыбу
+>    Lean on the block
+= Один не сдвинет: пусть кто-то держит клин
+> Too much for one: somebody has to hold the wedge
+= Клин стоит — бейте!
+> The wedge is set: strike!
+= Ждите, пока клин поставят
+> Wait until the wedge is set
+= музыкальная шкатулка
+> music box
+= звёздный фонарь
+> star lantern
+= граммофонная труба
+> gramophone horn
+= лошадка-качалка
+> rocking horse
+= корабельная рында
+> ship's bell
+=    Завести шкатулку
+>    Wind up the music box
+=    Зажечь или погасить звезду
+>    Light the star or put it out
+=    Дунуть в трубу
+>    Blow the horn
+=    Качнуть лошадку
+>    Rock the horse
+=    Ударить в рынду
+>    Ring the bell
+= нашли: {0}
+> found by: {0}

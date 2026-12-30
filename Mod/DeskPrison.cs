@@ -12,9 +12,9 @@ namespace StarlightCabaret
         static readonly int[] JailMinutes = { 1, 3, 5, 10, 20, 30 };
         // A world before 2.34.95 takes ten minutes at most.
         static bool JailTakes(int minutes) => minutes <= 10 || NativeCabaretClient.Implements("jail_long");
-        MenuButton pickJail, pickFree, pickLook, jailBack, escape;
+        MenuButton pickJail, pickFree, pickLook, jailBack, escape, wipe;
         readonly List<MenuButton> jailFor = new List<MenuButton>();
-        TextMeshProUGUI jailLine;
+        TextMeshProUGUI jailLine, drawnBy;
         int jailAsked;
         // The world serves a press's number once, as with coins.
         static uint jailPress = (uint)UnityEngine.Random.Range(1, int.MaxValue / 2);
@@ -43,6 +43,8 @@ namespace StarlightCabaret
             }
             // For the whole evening, so it stands with what is for everybody.
             escape = kit.Button(root, L.T("Побег: нельзя"), () => { if (!PrisonEscape.Used || PrisonEscape.Allowed) PrisonEscape.Allow(!PrisonEscape.Allowed); }, .5f);
+            wipe = kit.Button(root, L.T("Стереть рисунки"), () => { Prison.WipeSlate(); Refresh(true); }, .5f);
+            drawnBy = kit.Text("Drawn by", root, 0, Main + 176, 200, 11, 10, DeskKit.Dim);
             jailLine = kit.Text("Jail line", root, 0, Main + 176, 90, 12, 11, DeskKit.Gold);
         }
         /// After the row's other buttons have been set for whoever is picked.
@@ -72,13 +74,25 @@ namespace StarlightCabaret
                 if (me == null) kit.Place(escape, W - 12 - call - wide, Main + 9); else kit.Place(escape, px + pw - 8 - call - wide, Main + 202);
             }
 
+            // Only while something is drawn: a wipe, and who it was (nobody but a host is told).
+            if (host) Prison.AskNames();
+            bool drawn = host && Prison.SlateDrawn; DeskKit.Enable(wipe, drawn); DeskKit.Show(drawnBy, drawn);
+            if (drawn)
+            {
+                if (wipe.transform.parent != home) { wipe.transform.SetParent(home, false); drawnBy.transform.SetParent(home, false); jailLaid = ""; }
+                // Under the row that is full already: beside the list's caption, or over «Все сразу».
+                float right = me == null ? W - 12 : px + pw - 8, half = CabaretPauseMenu.Fit(wipe, kit.Type) * .5f, high = Main + (me == null ? 29 : 189);
+                kit.Place(wipe, right - half, high); DeskKit.Put(drawnBy.rectTransform, right - half * 2 - 8 - 170, high - 9, 170, 18); drawnBy.alignment = TextAlignmentOptions.Right;
+                DeskKit.Say(drawnBy, L.F("рисовал: {0}", Prison.SlateBy));
+            }
+
             float x = px + 8, y = Main + 176;
             void Next(MenuButton b, float gap) { if (!b || !b.gameObject.activeSelf) return; kit.Place(b, x, y); x += CabaretPauseMenu.Fit(b, kit.Type) * .5f + gap; }
             if (sits || asks) { DeskKit.Put(jailLine.rectTransform, x, y - 9, asks ? 62 : 34, 18); x += asks ? 66 : 38; }
             Next(pickHome, 14); Next(pickGift, 14); Next(pickJail, 14);
             foreach (var b in jailFor) Next(b, 12);
             Next(jailBack, 0); Next(pickFree, 14); Next(pickLook, 0);
-            string laid = picked + "|" + send + asks + sits + ways + pickRemove.gameObject.activeSelf + DeskKit.Label(pickLook);
+            string laid = picked + "|" + send + asks + sits + ways + drawn + pickRemove.gameObject.activeSelf + DeskKit.Label(pickLook);
             if (laid != jailLaid) { jailLaid = laid; Wire(); }
         }
         void FrameJail()

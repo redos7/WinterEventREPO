@@ -127,8 +127,8 @@ namespace StarlightCabaret
         /// Whoever plays leans in: the game's own zoom, so that the dice and his face are both in the picture (right at the box that
         /// is a little back), and as little as the player's own setting for the camera's moves says.
         static readonly HarmonyLib.AccessTools.FieldRef<GameplayManager, float> Moves = HarmonyLib.AccessTools.FieldRefAccess<GameplayManager, float>("cameraAnimation");
-        /// I am the one who throws, and I am looking there.
-        internal static bool AtTable => instance && instance.dice != null && Time.unscaledTime - instance.leanAt < .35f;
+        /// I am the one who throws, and I am looking there; or I stand before the slate.
+        internal static bool AtTable => instance && (instance.Chalky || instance.dice != null && Time.unscaledTime - instance.leanAt < .35f);
         float leanAt = -9;
         void Lean()
         {

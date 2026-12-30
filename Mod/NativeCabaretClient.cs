@@ -1240,7 +1240,7 @@ namespace StarlightCabaret
                 return;
             }
             if(!(data.CustomData is string text)||text.Length>262144)return;
-            if(data.Code==181){try{var reply=JObject.Parse(text);Confirm(reply);status=(string)reply["error"];LastError=status;LastErrorAt=Time.unscaledTime;PlayerList.Refused(status);}catch{}return;}
+            if(data.Code==181){try{var reply=JObject.Parse(text);Confirm(reply);if(Prison.SlateTold((string)reply["error"]))return;status=(string)reply["error"];LastError=status;LastErrorAt=Time.unscaledTime;PlayerList.Refused(status);}catch{}return;}
             if(data.Code==186&&active&&(prediction.StockMotor||prediction.Stock2)){
                 try{var packet=JObject.Parse(text);ulong tick=(ulong)packet["tick"];var own=packet["player"];
                     if((ulong)packet["epoch"]!=epoch||(int)own["actor"]!=client.LocalPlayer.ActorNumber)return;

@@ -7420,6 +7420,130 @@
    "ru": "ПОБЕГ!",
    "en": "ESCAPE!"
   },
+  "prison_duo.0daa4300": {
+   "ru": "Мел кончился: сотрите что-нибудь тряпкой",
+   "en": "Out of chalk: wipe something off with the rag"
+  },
+  "prison_duo.22f05c22": {
+   "ru": "   Взять красный мел",
+   "en": "   Take the red chalk"
+  },
+  "prison_duo.26730f07": {
+   "ru": "   Взять синий мел",
+   "en": "   Take the blue chalk"
+  },
+  "prison_duo.2b999974": {
+   "ru": "   Держать — рисовать",
+   "en": "   Hold to draw"
+  },
+  "prison_duo.2e587d10": {
+   "ru": "   Держать — стирать",
+   "en": "   Hold to wipe"
+  },
+  "prison_duo.4472066a": {
+   "ru": "Стереть рисунки",
+   "en": "Wipe the drawings"
+  },
+  "prison_duo.4a2b3258": {
+   "ru": "Ждите, пока клин поставят",
+   "en": "Wait until the wedge is set"
+  },
+  "prison_duo.4ec8f471": {
+   "ru": "корабельная рында",
+   "en": "ship's bell"
+  },
+  "prison_duo.4f59b86b": {
+   "ru": "Один не сдвинет: пусть кто-то держит клин",
+   "en": "Too much for one: somebody has to hold the wedge"
+  },
+  "prison_duo.500ae13a": {
+   "ru": "   Зажечь или погасить звезду",
+   "en": "   Light the star or put it out"
+  },
+  "prison_duo.507262e3": {
+   "ru": "граммофонная труба",
+   "en": "gramophone horn"
+  },
+  "prison_duo.56956557": {
+   "ru": "нашли: {0}",
+   "en": "found by: {0}"
+  },
+  "prison_duo.75300289": {
+   "ru": "   Ударить в рынду",
+   "en": "   Ring the bell"
+  },
+  "prison_duo.8179045a": {
+   "ru": "Клин стоит — бейте!",
+   "en": "The wedge is set: strike!"
+  },
+  "prison_duo.82aa0b71": {
+   "ru": "   Стирать, ещё раз — убрать тряпку",
+   "en": "   Wipe, press again to lift the rag"
+  },
+  "prison_duo.8ea78ca5": {
+   "ru": "музыкальная шкатулка",
+   "en": "music box"
+  },
+  "prison_duo.91827f94": {
+   "ru": "   Качнуть лошадку",
+   "en": "   Rock the horse"
+  },
+  "prison_duo.a26d9688": {
+   "ru": "   Рисовать, ещё раз — поднять мел",
+   "en": "   Draw, press again to lift the chalk"
+  },
+  "prison_duo.be198a2a": {
+   "ru": "   Завести шкатулку",
+   "en": "   Wind up the music box"
+  },
+  "prison_duo.c1fc7371": {
+   "ru": "   Взять белый мел",
+   "en": "   Take the white chalk"
+  },
+  "prison_duo.c8bff21b": {
+   "ru": "Тряпка у вас в руке",
+   "en": "The rag is in your hand"
+  },
+  "prison_duo.ca493348": {
+   "ru": "звёздный фонарь",
+   "en": "star lantern"
+  },
+  "prison_duo.ccacc33f": {
+   "ru": "   Навалиться на глыбу",
+   "en": "   Lean on the block"
+  },
+  "prison_duo.d3f4a678": {
+   "ru": "   Держать клин",
+   "en": "   Hold the wedge"
+  },
+  "prison_duo.d6dcd3b4": {
+   "ru": "Держите: сейчас ударят",
+   "en": "Hold on: here comes the blow"
+  },
+  "prison_duo.e438f3c4": {
+   "ru": "лошадка-качалка",
+   "en": "rocking horse"
+  },
+  "prison_duo.e47b5553": {
+   "ru": "   Поставить клин ещё раз",
+   "en": "   Set the wedge again"
+  },
+  "prison_duo.ea1d6d0f": {
+   "ru": "   Дунуть в трубу",
+   "en": "   Blow the horn"
+  },
+  "prison_duo.f31e54a1": {
+   "ru": "Этот мел у вас в руке",
+   "en": "This chalk is in your hand"
+  },
+  "prison_duo.f4b00123": {
+   "ru": "   Взять тряпку",
+   "en": "   Take the rag"
+  },
+  "prison_duo.fa88a81a": {
+   "ru": "рисовал: {0}",
+   "en": "drawn by: {0}"
+  },
   "questconsole.0656d6b8": {
    "ru": "Поиск уже изменился",
    "en": "The scavenger hunt has changed"

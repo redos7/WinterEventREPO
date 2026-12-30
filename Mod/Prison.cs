@@ -129,12 +129,14 @@ namespace StarlightCabaret
             for (int i = 0; i < images.Count; i++) pictures[i] = WorkerTexture.Prepare(model.ImageBytes(images[i]), (w, h) => true, true);
             return (model, pictures);
         }
-        static Ahead Fetch(bool life, bool way, bool ways)
+        static Ahead Fetch(bool life, bool way, bool two, bool ways)
         {
             var a = new Ahead { Guard = PrisonFigure.Parse("Prison.guard"), Mouse = PrisonFigure.Parse("Prison.mouse"), King = PrisonKing.Parse() };
             try { a.Voice = KingVoice.Read(L.Ru); } catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] The king is mute: " + e.Message); }
             a.Files.Add(Read("Prison.glb")); a.Files.Add(Read("PrisonMine.glb")); if (life) a.Files.Add(Read("PrisonLife.glb"));
-            if (way) a.Files.Add(Read("PrisonEscape.glb")); if (ways) a.Files.Add(Read("PrisonWays.glb"));
+            if (way) a.Files.Add(Read("PrisonEscape.glb"));
+            if (two) a.Files.Add(Read("PrisonDuo.glb"));
+            if (ways) a.Files.Add(Read("PrisonWays.glb"));
             return a;
         }
         IEnumerator Guarded()
@@ -159,8 +161,8 @@ namespace StarlightCabaret
         IEnumerator Load()
         {
             float began = Time.realtimeSinceStartup;
-            bool life = Life, way = NativeCabaretClient.Implements("escape") && Packed.Has("PrisonEscape.glb"), ways = NativeCabaretClient.Implements("ways") && Packed.Has("PrisonWays.glb");
-            var reading = HallWork.Run(9, () => Fetch(life, way, ways));
+            bool life = Life, way = NativeCabaretClient.Implements("escape") && Packed.Has("PrisonEscape.glb"), two = (Chalks || Pairs) && Packed.Has("PrisonDuo.glb"), ways = NativeCabaretClient.Implements("ways") && Packed.Has("PrisonWays.glb");
+            var reading = HallWork.Run(9, () => Fetch(life, way, two, ways));
             while (!reading.IsCompleted) yield return null;
             var ahead = reading.Result;
             room = new GameObject("Mine room").transform;
@@ -174,7 +176,7 @@ namespace StarlightCabaret
             BuildWork();
             BuildDig();
             BuildCart();
-            BuildFinds(); BuildEvents(); BuildCollapse(); BuildHeart(); BuildEscape(); BuildWays();
+            BuildFinds(); BuildEvents(); BuildCollapse(); BuildHeart(); BuildEscape(); BuildWays(); BuildChalk(); BuildPair();
             yield return null;
             guard = new PrisonGuard(new PrisonFigure("Nutcracker", ahead.Guard, room, .26f, owned)) { Heard = GuardHeard };
             guard.Figure.Root.localPosition = V2(plan["guard"]["door"]);
@@ -270,7 +272,7 @@ namespace StarlightCabaret
         // The game grades its picture darker and cooler than the bake is.
         static readonly Color Warmed = new Color(1.22f, 1.13f, 1);
         /// How much of its own picture a thing glows with: what is carried about lives in the lamps' light, what stands was baked in it.
-        static Color Lit(string name) => name switch { "PrisonProps" => Color.white * .55f, "PrisonMineFinds" => Color.white * .95f, "PrisonMineThings" => new Color(.80f, .75f, .68f), "PrisonLifeThings" => new Color(.92f, .84f, .74f), "PrisonWall0" => new Color(.90f, .94f, 1.06f), "PrisonWall2" => new Color(.98f, .96f, .94f), "PrisonWall3" => new Color(.88f, .73f, .56f), _ => Warmed };
+        static Color Lit(string name) => name switch { "PrisonProps" => Color.white * .55f, "PrisonMineFinds" => Color.white * .95f, "PrisonMineThings" => new Color(.80f, .75f, .68f), "PrisonLifeThings" => new Color(.92f, .84f, .74f), "PrisonDuoBlock" => Color.white, "PrisonDuoThings" => new Color(.62f, .58f, .52f), "PrisonDuoBig" => new Color(.92f, .84f, .74f), "PrisonWall0" => new Color(.90f, .94f, 1.06f), "PrisonWall2" => new Color(.98f, .96f, .94f), "PrisonWall3" => new Color(.88f, .73f, .56f), _ => Warmed };
         readonly List<(Material paint, Color glow)> baked = new List<(Material, Color)>();
         Material Baked(string name, Texture2D picture, Color glow)
         {
@@ -298,7 +300,7 @@ namespace StarlightCabaret
                 "Glow.lantern" or "Glow.wall" => new Color(1.25f, .86f, .46f), "Glow.flame" => new Color(1.35f, .92f, .42f), "Glow.ember" => new Color(1.2f, .36f, .07f),
                 "Glow.sky" => new Color(.40f, .54f, .86f), "Glow.ice" => new Color(.34f, .45f, .60f), "Dark" => Color.black,
                 "Glow.red" => new Color(1.3f, .16f, .08f), "Glow.green" => new Color(.14f, 1.1f, .26f), "Glow.gold" => new Color(1.3f, .82f, .22f), "Glow.blue" => new Color(.2f, .5f, 1.35f),
-                "Glow.hay" => new Color(.52f, .37f, .13f), _ => CrackGlow
+                "Glow.joint" => new Color(1.5f, .92f, .30f), "Glow.hay" => new Color(.52f, .37f, .13f), _ => CrackGlow
             };
             var m = QuestReplaceKit.Lit(name == "Glow.hay" ? new Color(.52f, .38f, .15f) : Color.black, 0, 0, glow, owned);
             m.name = name; m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
@@ -319,7 +321,7 @@ namespace StarlightCabaret
         {
             jail = State; PrisonRobe.Tick(); if (jail != null && Life) Handed();
             if (jail == null) { serials.Forget(); return; }
-            LifeWalls();
+            LifeWalls(); SlateSolid();
             if (!ready)
             {
                 if (!loading && !failed && QuestWing.Instance && QuestWing.Instance.Ready) StartCoroutine(Guarded());
@@ -345,6 +347,8 @@ namespace StarlightCabaret
             if (jail["mouse"] is JArray q && q.Count >= 4) Mousing(q, now, hz, dt);
             if (lifeUp) Lively(Time.time, dt);
             Working(now, hz, dt);
+            Slating(Time.time, dt);
+            Pairing(now, hz, Time.time, dt); Belongings(Time.time, dt);
             Escaping(now, hz, Time.time, dt); Waying(now, hz, Time.time, dt);
             Effects(now, dt);
         }

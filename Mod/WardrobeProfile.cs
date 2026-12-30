@@ -21,8 +21,8 @@ namespace StarlightCabaret
                 string root = BepInEx.Paths.ConfigPath;
                 if (string.IsNullOrEmpty(root)) return false;
                 string folder = Path.Combine(root, "StarlightCabaret");
-                return File.Exists(Path.Combine(folder, "wardrobe.key")) ||
-                       File.Exists(Path.Combine(folder, "wardrobe.id"));
+                return Present(Path.Combine(folder, "wardrobe.key")) ||
+                       Present(Path.Combine(folder, "wardrobe.id"));
             }
         }
 
@@ -71,10 +71,10 @@ namespace StarlightCabaret
 
             using (var rsa = new RSACryptoServiceProvider(Bits) { PersistKeyInCsp = false })
             {
-                if (!File.Exists(keyPath))
+                if (!Present(keyPath))
                 {
                     // A surviving ID is evidence of a lost key. Leave it intact.
-                    if (File.Exists(idPath)) throw new FileNotFoundException();
+                    if (Present(idPath)) throw new FileNotFoundException();
                     byte[] secret = rsa.ExportCspBlob(true);
                     try { Publish(keyPath, Protect(secret, true)); }
                     finally { Array.Clear(secret, 0, secret.Length); }
@@ -92,7 +92,7 @@ namespace StarlightCabaret
                     throw new CryptographicException();
                 string id;
                 using (var sha = SHA256.Create()) id = Hex(sha.ComputeHash(pub.Modulus));
-                if (!File.Exists(idPath)) Publish(idPath, Encoding.ASCII.GetBytes(id));
+                if (!Present(idPath)) Publish(idPath, Encoding.ASCII.GetBytes(id));
                 if (new FileInfo(idPath).Length != 64 || File.ReadAllText(idPath) != id)
                     throw new InvalidDataException();
 
@@ -100,6 +100,19 @@ namespace StarlightCabaret
                 if (signature.Length != Bytes) throw new CryptographicException();
                 return new WardrobeReply(pub.Modulus, signature);
             }
+        }
+
+        // Not File.Exists: on a Mac under CrossOver it calls a missing file present on
+        // background threads (Mono reads the last error from gs:[0x68], which is not
+        // Windows' there). Opening the file reports a missing one correctly everywhere.
+        static bool Present(string path)
+        {
+            try
+            {
+                using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) return true;
+            }
+            catch (FileNotFoundException) { return false; }
+            catch (DirectoryNotFoundException) { return false; }
         }
 
         // Publish complete files without replacing an existing identity.
@@ -112,7 +125,7 @@ namespace StarlightCabaret
                 file.Flush(true);
             }
             try { File.Move(temp, path); }
-            catch (IOException) when (File.Exists(path)) { File.Delete(temp); }
+            catch (IOException) when (Present(path)) { File.Delete(temp); }
         }
 
         // Unity's netstandard player does not expose ProtectedData. Use the

@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Mod/PrisonRules.cs" Link="PrisonRules.cs" />
+    <Compile Include="../../Mod/PrisonChalkRules.cs" Link="PrisonChalkRules.cs" />
   </ItemGroup>
 </Project>

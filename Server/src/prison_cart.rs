@@ -307,6 +307,7 @@ impl Room {
                     w.cart.caught = false;
                     w.tell(tick, "tip", Vector::new(at[0], 0.8, at[1]), 0);
                     w.noise(tick);
+                    self.toy_sounds(HORN, 0);
                     self.revision += 1;
                 }
             }

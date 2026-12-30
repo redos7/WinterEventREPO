@@ -35,6 +35,14 @@ pub struct SavedMine {
     /// Blocks brought down this evening, by name.
     #[serde(default)]
     pub blocks: BTreeMap<String, u32>,
+    /// What is drawn on the slate (prison_chalk.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slate: Option<SavedSlate>,
+    /// The big things the pieces for two hid, and who brought them down; whether the star is lit (prison_wedge.rs).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub big: Vec<(u8, Vec<String>)>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub star: bool,
     /// Which way out it was last (0: none yet, else one more than its number): the next evening it is another.
     #[serde(default)]
     pub way: u8,
@@ -59,6 +67,8 @@ struct Finds {
     rounds: u32,
     opened: Option<(u64, u64)>,
     blocks: BTreeMap<String, u32>,
+    big: BTreeMap<u8, Vec<String>>,
+    star: bool,
     edits: u64,
 }
 
@@ -193,7 +203,7 @@ impl Room {
         for (kind, who, _) in f.out.values() {
             shelf.entry(*kind).or_insert_with(|| who.clone());
         }
-        SavedMine { shelf: shelf.into_iter().collect(), crowned: f.crowned, steps: f.steps, walls: if f.walls == [0; 8] { Vec::new() } else { f.walls.to_vec() }, rounds: f.rounds, blocks: f.blocks.clone(), way: Way::told(self.jail.way().or(self.jail.escape.ways.last)) }
+        SavedMine { shelf: shelf.into_iter().collect(), crowned: f.crowned, steps: f.steps, walls: if f.walls == [0; 8] { Vec::new() } else { f.walls.to_vec() }, rounds: f.rounds, blocks: f.blocks.clone(), slate: self.jail.slate.saved(), big: f.big.iter().map(|(k, who)| (*k, who.clone())).collect(), star: f.star, way: Way::told(self.jail.way().or(self.jail.escape.ways.last)) }
     }
     pub(crate) fn mine_restore(&mut self, saved: Option<SavedMine>) {
         let Some(s) = saved else { return };
@@ -203,13 +213,18 @@ impl Room {
         f.crowned = s.crowned;
         f.steps = s.steps.min(HEART_STEPS);
         f.rounds = s.rounds;
+        f.big = s.big.into_iter().filter(|(k, _)| *k < BIGS).map(|(k, who)| (k, who.into_iter().take(4).map(|n| n.chars().take(64).collect()).collect())).collect();
+        f.star = s.star;
         f.blocks = s.blocks.into_iter().take(PICK_NAMES).collect();
         for (i, wall) in s.walls.into_iter().take(8).enumerate() {
             f.walls[i] = wall.min(DEPTHS - 1);
         }
+        if let Some(slate) = s.slate {
+            self.jail.slate.restore(slate);
+        }
     }
     pub(crate) fn mine_edits(&self) -> u64 {
-        self.jail.finds.edits
+        self.jail.finds.edits + self.jail.slate.edits
     }
     fn finds_put(&self, block: &mut Value) {
         let (f, w) = (&self.jail.finds, &self.jail.work);

@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/opening.gif" width="100%" alt="Starlight Cabaret: the train on its round, the lit hall behind it">
+<img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/bf3ad1f077a1656743f7fffc652d55d0604c9b72/docs/gifs/opening.gif" width="100%" alt="Starlight Cabaret: the train on its round, the lit hall behind it">
 
 # Starlight Cabaret
 
@@ -10,28 +10,28 @@
 
 <table>
 <tr>
-<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/stage.gif" width="480" alt="A host on the lit stage"><br><b>Shows on stage</b> with a host, a DJ and light scenes</td>
-<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/karaoke.gif" width="480" alt="Karaoke: the words light up as a guest sings"><br><b>Karaoke and films</b> on the big hall screen</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/bf3ad1f077a1656743f7fffc652d55d0604c9b72/docs/gifs/stage.gif" width="480" alt="A host on the lit stage"><br><b>Shows on stage</b> with a host, a DJ and light scenes</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/bf3ad1f077a1656743f7fffc652d55d0604c9b72/docs/gifs/karaoke.gif" width="480" alt="Karaoke: the words light up as a guest sings"><br><b>Karaoke and films</b> on the big hall screen</td>
 </tr>
 <tr>
-<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/curling.gif" width="480" alt="A guest dives into his own curling team"><br><b>23 quest rooms</b> for teams, with three difficulties</td>
-<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/snowman.gif" width="480" alt="Three friends jump round their snowman"><br><b>Build a snowman</b> together, or fall over trying</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/bf3ad1f077a1656743f7fffc652d55d0604c9b72/docs/gifs/curling.gif" width="480" alt="A guest dives into his own curling team"><br><b>23 quest rooms</b> for teams, with three difficulties</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/bf3ad1f077a1656743f7fffc652d55d0604c9b72/docs/gifs/snowman.gif" width="480" alt="Three friends jump round their snowman"><br><b>Build a snowman</b> together, or fall over trying</td>
 </tr>
 <tr>
-<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/snowball.gif" width="480" alt="A snowball in the face"><br><b>Snowball fights</b>, tag, hide and seek</td>
-<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/fireworks.gif" width="480" alt="Fireworks above friends in the snow"><br><b>Fireworks</b> over the whole estate</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/bf3ad1f077a1656743f7fffc652d55d0604c9b72/docs/gifs/snowball.gif" width="480" alt="A snowball in the face"><br><b>Snowball fights</b>, tag, hide and seek</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/bf3ad1f077a1656743f7fffc652d55d0604c9b72/docs/gifs/fireworks.gif" width="480" alt="Fireworks above friends in the snow"><br><b>Fireworks</b> over the whole estate</td>
 </tr>
 <tr>
-<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/costumes.gif" width="480" alt="Three guests change costumes"><br><b>52 costumes</b>: 30 for every guest, 22 for hosts, DJs and operators</td>
-<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/cat.gif" width="480" alt="The cat rolls on its back"><br><b>A cat</b> lives at the market</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/bf3ad1f077a1656743f7fffc652d55d0604c9b72/docs/gifs/costumes.gif" width="480" alt="Three guests change costumes"><br><b>52 costumes</b>: 30 for every guest, 22 for hosts, DJs and operators</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/bf3ad1f077a1656743f7fffc652d55d0604c9b72/docs/gifs/cat.gif" width="480" alt="The cat rolls on its back"><br><b>A cat</b> lives at the market</td>
 </tr>
 <tr>
-<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/drinks.gif" width="480" alt="Friends drinking at a table"><br><b>Tables and drinks</b> with your friends</td>
-<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/mine.gif" width="480" alt="Prisoners in stripes dig for coal"><br><b>Misbehave and you go to prison</b>: a striped robe, a pickaxe and a cart to fill</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/bf3ad1f077a1656743f7fffc652d55d0604c9b72/docs/gifs/drinks.gif" width="480" alt="Friends drinking at a table"><br><b>Tables and drinks</b> with your friends</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/bf3ad1f077a1656743f7fffc652d55d0604c9b72/docs/gifs/mine.gif" width="480" alt="Prisoners in stripes dig for coal"><br><b>Misbehave and you go to prison</b>: a striped robe, a pickaxe and a cart to fill</td>
 </tr>
 <tr>
-<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/king.gif" width="480" alt="The Mouse King behind his bars"><br><b>The Mouse King</b> sits in the next cell. He plays dice, and he remembers you</td>
-<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/escape.gif" width="480" alt="Prisoners burst out of the snow"><br><b>There is a way out.</b> More than one. Nobody will tell you where</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/bf3ad1f077a1656743f7fffc652d55d0604c9b72/docs/gifs/king.gif" width="480" alt="The Mouse King behind his bars"><br><b>The Mouse King</b> sits in the next cell. He plays dice, and he remembers you</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/bf3ad1f077a1656743f7fffc652d55d0604c9b72/docs/gifs/escape.gif" width="480" alt="Prisoners burst out of the snow"><br><b>There is a way out.</b> More than one. Nobody will tell you where</td>
 </tr>
 </table>
 
@@ -39,7 +39,7 @@ There is also a train ride around the estate, a photo booth, and a few places no
 
 ## The whole evening in a minute
 
-<a href="https://github.com/redos7/WinterEventREPO/blob/main/docs/DEMO.md"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/video.jpg" width="100%" alt="Watch the video: an evening at Starlight Cabaret"></a>
+<a href="https://github.com/redos7/WinterEventREPO/blob/main/docs/DEMO.md"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/bf3ad1f077a1656743f7fffc652d55d0604c9b72/docs/gifs/video.jpg" width="100%" alt="Watch the video: an evening at Starlight Cabaret"></a>
 
 **[▶ Watch the video](https://github.com/redos7/WinterEventREPO/blob/main/docs/DEMO.md)**: a little over a minute, filmed in the game.
 

@@ -88,7 +88,7 @@ def apart(ob, m):
         bm = whole.copy(); l = bm.faces.layers.int['node']; bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[l] != i], context='FACES'); p = PARTS[names[i]]
         me = bpy.data.meshes.new(names[i]); bm.to_mesh(me); bm.free(); me.materials.clear(); me.materials.append(m); me.polygons.foreach_set('material_index', [0] * len(me.polygons)); me.transform(Matrix.Scale(p.get('grow', 1.), 4) @ Matrix.Translation(-p['pivot']))
         for u in [u.name for u in me.uv_layers if u.name != 'Sheet']: me.uv_layers.remove(me.uv_layers[u])
-        for a in [a.name for a in me.attributes if a.name in ('fine', 'node', 'heat', 'rim', 'bulb', 'hue', 'local')]: me.attributes.remove(me.attributes[a])
+        for a in [a.name for a in me.attributes if a.name in ('fine', 'node', 'heat', 'rim', 'bulb', 'hue', 'local', 'away')]: me.attributes.remove(me.attributes[a])
         o = bpy.data.objects.new(names[i], me); scene.collection.objects.link(o); o.location = p['put']; out.append(o)
     whole.free(); bpy.data.objects.remove(ob, do_unlink=True); return out
 def export(final, target):

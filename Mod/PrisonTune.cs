@@ -15,6 +15,10 @@ namespace StarlightCabaret
         static readonly float[] From = { .16f, .34f, .56f, .82f }, Loud = { .50f, .46f, .40f, .30f };
         readonly AudioSource[,] band = new AudioSource[Depths, 4]; readonly float[,] bandAt = new float[Depths, 4];
         readonly bool[] bandAsked = new bool[Depths];
+        /// While a horn or a bell of the mine sounds the whole band steps back, it does not stop.
+        float aside = 1, asideUntil = -9;
+        void StepAside(float seconds) => asideUntil = Mathf.Max(asideUntil, Time.time + seconds);
+        bool TuneAwake => playing >= 0 && lively >= From[0];
         float lively; double downbeat = -1; int playing = -1;
 
         /// A blow was struck, by whoever.
@@ -35,9 +39,9 @@ namespace StarlightCabaret
         {
             // Two minutes of steady work alone keep it all awake; ten seconds of rest let it nod off.
             lively = Mathf.MoveTowards(lively, 0, dt * (.030f + .020f * lively));
-            int want = deep[3];
+            int want = deep[3]; aside = Mathf.MoveTowards(aside, Time.time < asideUntil ? .22f : 1, dt * (Time.time < asideUntil ? 9 : 1.6f));
             // While the heart stands open it alone is heard.
-            if (Time.time < hushed) { lively = 0; for (int d = 0; d < Depths; d++) for (int k = 0; k < 4; k++) if (band[d, k]) band[d, k].volume = bandAt[d, k] = Mathf.MoveTowards(bandAt[d, k], 0, dt * 1.6f); return; }
+            if (Time.time < hushed) { lively = 0; for (int d = 0; d < Depths; d++) for (int k = 0; k < 4; k++) if (band[d, k]) band[d, k].volume = (bandAt[d, k] = Mathf.MoveTowards(bandAt[d, k], 0, dt * 1.6f)) * aside; return; }
             if (lively > .08f && !bandAsked[want]) StartCoroutine(FetchBand(want));
             double now = AudioSettings.dspTime;
             if (band[want, 0] == null) { if (playing < 0) return; want = playing; }
@@ -54,7 +58,7 @@ namespace StarlightCabaret
             {
                 var s = band[d, k]; if (!s) continue;
                 float to = d == playing ? Loud[k] * Mathf.SmoothStep(0, 1, (lively - From[k]) / .14f) : 0;
-                float had = bandAt[d, k]; bandAt[d, k] = had = Mathf.MoveTowards(had, to, dt * (to > had ? .30f : d == playing ? .09f : .35f)); s.volume = had * Dip;
+                float had = bandAt[d, k]; bandAt[d, k] = had = Mathf.MoveTowards(had, to, dt * (to > had ? .30f : d == playing ? .09f : .35f)); s.volume = had * Dip * aside;
                 if (d != playing && had <= 0 && s.isPlaying) s.Stop();
                 any |= had > .002f;
             }

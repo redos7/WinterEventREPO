@@ -2,6 +2,21 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.99
+
+- Prison: a school slate, chalk in three colours and a wet rag. You draw where you look and the line is there at once; the others watch it grow. A drawing stays for the next evening too, until somebody wipes it off.
+- A friend at the bars sees the drawings, and so does the hall when the operator's camera is in the mine. A host can wipe it all with one button (People), and sees there who drew.
+- A block for two: now and then a stone stands out of the wall that nobody moves alone. One holds the wedge, the other strikes, turn by turn. Behind it is something bigger than the usual finds: there are five, and each of them does something.
+- The bauble at the prisoner's ankle is proper red glass now. The game used to draw it and its chain inside out: dark on the floor, pale pink in a jump.
+- Players on a Mac can win, keep and wear the rare costumes again. In 2.34.98 the game there took a missing profile key for one that was there, and came in without a profile.
+- Mouths of other players no longer snap shut when their voice breaks off for a moment.
+- Тюрьма: грифельная доска, три цвета мела и мокрая тряпка. Рисуете взглядом, линия идёт сразу; остальные видят, как она растёт. Рисунок остаётся и на следующий вечер, пока его не сотрут.
+- Рисунки видны другу у решётки и на экране, когда в шахте камера оператора. Ведущий может стереть всё одной кнопкой («Люди»), там же видно, кто рисовал.
+- Глыба для двоих: иногда из стены выходит камень, который одному не сдвинуть. Один держит клин, другой бьёт, и так по очереди. За ней находка побольше обычных: таких пять, и каждая что-то умеет.
+- Шар на щиколотке заключённого теперь и правда из красного стекла. Раньше игра рисовала его и цепочку вывернутыми наизнанку: на полу тёмный, в прыжке бледно-розовый.
+- Игроки на Mac снова могут выиграть, сохранить и надеть редкий костюм. В 2.34.98 игра там принимала отсутствующий ключ профиля за существующий и входила без профиля.
+- Рты других игроков больше не захлопываются, когда голос на мгновение прерывается.
+
 ## 2.34.98
 
 - All five hidden worlds have new details and clearer controller prompts. Each rare costume has a longer quest with clues you can follow alone or with friends.

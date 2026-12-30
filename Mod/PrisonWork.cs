@@ -69,6 +69,12 @@ namespace StarlightCabaret
         int askedFrame;
         float nextAsk;
 
+        // Down and up again within one long frame: "is it down now" never sees that.
+        static bool Tapped(KeyCode key)
+        {
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            return kb != null && Enum.TryParse(key.ToString(), out UnityEngine.InputSystem.Key k) && k != UnityEngine.InputSystem.Key.None && kb[k].wasPressedThisFrame && !kb[k].isPressed;
+        }
         // The key on either of the game's input paths, as PropThrow reads it.
         static bool Down(KeyCode key)
         {
@@ -89,19 +95,19 @@ namespace StarlightCabaret
             return held - first == ((int?)instance.jail["nut"] ?? -1) ? L.T("Орех — Щелкунчику в окошко") : L.T("Уголь — в бункер");
         }
         bool guestDown = true;
-        bool Pressed(KeyCode key) { bool down = Down(key), pressed = down && !guestDown; guestDown = down; return pressed; }
+        bool Pressed(KeyCode key) { bool down = Down(key), pressed = down && !guestDown || Tapped(key); guestDown = down; return pressed; }
         bool UseHere(bool input, KeyCode key, out string hint)
         {
             hint = ""; guestDown = true;
             if (!Sentence(CabaretNetwork.Actor, out _, out _)) return false;
-            bool down = input && !WorldKeys.Typing && Down(key), pressed = down && !wasDown;
+            bool down = input && !WorldKeys.Typing && Down(key), pressed = down && !wasDown || input && !WorldKeys.Typing && Tapped(key);
             if (Time.frameCount - askedFrame > 1) { arm.Drop(); pressed = false; spent = down; }
             askedFrame = Time.frameCount; wasDown = down;
             if (!down) spent = false;
             var eye = Camera.main.transform;
             Vector3 from = eye.position - Middle, way = eye.forward;
             bool pick = HasPick(CabaretNetwork.Actor);
-            if (AtHole(from, way, down, pressed, key, out hint) || AtWays(from, way, down, pressed, key, out hint)) { arm.Drop(); spent = down; return true; }
+            if (AtHole(from, way, down, pressed, key, out hint) || AtWays(from, way, down, pressed, key, out hint) || AtSlate(from, way, down, pressed, key, out hint) || AtWedge(from, way, down, pressed, key, out hint) || AtToy(from, way, pressed, key, out hint)) { arm.Drop(); spent = down; return true; }
             var aim = Look(from, way, out int which, out var mark);
             if (aim != Aim.Mouse) LeaveHim();
             int face = pick && aim == Aim.None ? Face(from, way, out _) : -1;
@@ -125,6 +131,8 @@ namespace StarlightCabaret
             else if (face >= 0 && struckSoFar < 4) hint = key + L.T("   Держать — замах, отпустить — удар");
             else if (!pick && Face(from, way, out _) >= 0) hint = L.T("Нужна кирка: они висят слева от угля");
 
+            if (pairHint.Length > 0 && aim == Aim.None && face == pairFace) hint = pairHint;
+
             if (pressed && !spent && arm.Raised <= 0 && aim != Aim.None)
             {
                 spent = true;
@@ -132,7 +140,7 @@ namespace StarlightCabaret
             }
             if (down && spent && aim == Aim.Bars && Time.time >= nextAsk) Act(aim, which, mark, pick);
 
-            var blow = arm.Step(pick && down && !spent, Time.unscaledTimeAsDouble);
+            var blow = arm.Step(pick && down && !spent, Time.unscaledTimeAsDouble, face >= 0 && BlockAt(face) && AwaitsWedge);
             if (!pick) arm.Drop();
             if (blow != PrisonRules.Blow.None) Strike(from, way, blow);
             return hint.Length > 0 || arm.Raised > 0;
@@ -219,6 +227,7 @@ namespace StarlightCabaret
         {
             bool clean = blow == PrisonRules.Blow.Clean, full = clean || blow == PrisonRules.Blow.Full;
             int face = Face(from, way, out _);
+            if (face >= 0 && BlockAt(face)) { StrikeBlock(from, way, full, clean); return; }
             if (face >= 0)
             {
                 var hit = Struck(face, from, way); bool glinted = Glinted(face, ref hit); int streak = row;
@@ -345,7 +354,7 @@ namespace StarlightCabaret
                 case "given": Play("keys", at, .7f); Spark(at, Vector3.up, 14, 1.6f, Gold); break;
                 case "crack": Bang(); break;
                 case "break": Play("break", at, .9f); Dust(at, Vector3.up * .4f, 9, .3f, .42f); Chip(at, Vector3.up, 12, .03f, 2.6f); break;
-                default: EscapeHappened(kind, at, actor, streak); break;
+                default: if (!PairHappened(kind, at, actor, streak)) EscapeHappened(kind, at, actor, streak); break;
             }
         }
         /// The digging place nearest to a point.
@@ -500,7 +509,7 @@ namespace StarlightCabaret
             var eye = Camera.main;
             if (!eye || SemiFunc.IsSpectating()) return false;
             float raised = arm.Raised, up = 1 - (1 - raised) * (1 - raised), age = t - s.At, down = Down(age, s.Stuck), sway = Mathf.Sin(t * 1.7f);
-            bool slung = NativeProps.InHand >= 0 || dice != null && (int)dice[1] == CabaretNetwork.Actor;
+            bool slung = NativeProps.InHand >= 0 || Chalky || pairUp && pairHolder == CabaretNetwork.Actor || leans || dice != null && (int)dice[1] == CabaretNetwork.Actor;
             var at = Vector3.Lerp(new Vector3(.27f, -.34f + .006f * sway, .56f), new Vector3(.27f, -.22f, .54f), up);
             // At the top the point of the pick stays in the corner of the eye: that is where one sees when to let go.
             var turn = Quaternion.Slerp(Quaternion.Euler(24, -14, -16), Quaternion.Euler(-34, -14, -9), up);
@@ -542,7 +551,7 @@ namespace StarlightCabaret
             var guest = NativeCabaretClient.FindGuest(actor);
             if (!guest || !guest.gameObject.activeInHierarchy) return false;
             var view = guest.GetComponent<NativeGuestView>();
-            if (Carries(actor)) { s.Pick.SetPositionAndRotation(guest.TransformPoint(0, .42f, -.24f), guest.rotation * Quaternion.Euler(0, 90, 38)); return true; }
+            if (Carries(actor) || pairUp && pairHolder == actor) { s.Pick.SetPositionAndRotation(guest.TransformPoint(0, .42f, -.24f), guest.rotation * Quaternion.Euler(0, 90, 38)); return true; }
             float age = t - s.At, up = age > -.12f && age < 0 ? 1 + age / .12f : age < 0 ? 0 : Mathf.Max(0, 1 - age / Lands), down = Down(age, s.Stuck);
             var turn = Quaternion.Slerp(Quaternion.Euler(16, 0, -8), Quaternion.Euler(-62, 0, -6), up);
             turn = Quaternion.Slerp(turn, Quaternion.Euler(94, 0, -4), down);

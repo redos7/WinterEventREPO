@@ -169,6 +169,49 @@ Near("no length", 1, PrisonRules.Way(1000, 1000, 1000));
     Same("the world began again", false, new PrisonRules.Serials().Old(0, 0));
 }
 
+// Before the block for two the pick waits at the top for the wedge.
+{
+    var swing = new PrisonRules.Swing(); var blow = PrisonRules.Blow.None; double t = 0;
+    for (; t < 3; t += .02) { blow = swing.Step(true, t, true); if (blow != PrisonRules.Blow.None) break; }
+    Same("it stays up as long as it waits", PrisonRules.Blow.None, blow); Same("all the way up", 1f, swing.Raised);
+    Same("and falls when there is something to strike", PrisonRules.Blow.Full, swing.Step(true, t += .02));
+    swing = new PrisonRules.Swing(); for (t = 0; t < 2; t += .02) swing.Step(true, t, true);
+    Same("let go after a long wait it is a full blow", PrisonRules.Blow.Full, swing.Step(false, t));
+}
+// ---- the slate
+{
+    var pen = new ChalkRules.Pen(); pen.Begin(100, 100);
+    for (int i = 1; i <= 200; i++) pen.Move(100 + i * 2.5f, 100 + i * .5f);
+    pen.End();
+    Same("a straight stroke keeps few points", true, pen.Points.Count <= 7);
+    Same("and its end", "600,200", pen.Points[^1].ToString());
+    pen.Begin(400, 250); var raw = new List<(float x, float y)>();
+    for (int i = 0; i <= 300; i++) { float a = i * MathF.PI * 2 / 300; raw.Add((400 + 60 * MathF.Sin(a), 190 + 60 * MathF.Cos(a))); pen.Move(raw[^1].x, raw[^1].y); }
+    pen.End();
+    Same("a circle keeps enough", true, pen.Points.Count is > 14 and < 60);
+    var round = new List<(float x, float y)>(); ChalkRules.Round(pen.Points, pen.Points.Count, null, round);
+    float worst = 0; foreach (var r in raw) { float near = 99; for (int i = 1; i < round.Count; i++) near = MathF.Min(near, ChalkRules.Away(r.x, r.y, round[i - 1].x, round[i - 1].y, round[i].x, round[i].y)); worst = MathF.Max(worst, near); }
+    Same("the line drawn is the line meant, to 3 mm", true, worst < 1.5f);
+    pen.Begin(0, 0); pen.Move(850, 525); pen.End();
+    Same("one jump of the eye right across fits the wire", true, pen.Points.Zip(pen.Points.Skip(1), (a, b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y))).Max() <= 127);
+    var back = new ChalkRules.Known();
+    var line = new byte[] { 0, 0, 7, 1, 2, (byte)pen.Points.Count }.Concat(ChalkRules.Bytes(pen.Points)).ToArray();
+    Same("no answer of the slate's", false, back.Take("not_jailed"));
+    Same("an answer", true, back.Take("slate:9:1:2900:1:3:12:" + Convert.ToBase64String(new byte[] { 0, 0, 1, 2, 3, 6, 64, 5 }) + "::" + Convert.ToBase64String(line)));
+    Same("the same line", string.Join(" ", pen.Points), string.Join(" ", back.Lines[7].Points));
+    Same("its look", (1, 2), (back.Lines[7].By, back.Lines[7].Colour));
+    Same("counts", (9u, 2900, 1, 3u, 12u), (back.Count, back.Room, back.Mine, back.Stroke, back.Taken));
+    Same("whose hand is at it", (258, 3, "100,5"), (back.Hands[0].Actor, back.Hands[0].Tool, back.Hands[0].At.ToString()));
+    back.Take("slate:10:0:2900:1:3:12::" + Convert.ToBase64String(new byte[] { 0, 0, 7 }) + ":");
+    Same("gone", (0, 1), (back.Lines.Count, back.Gone.Count));
+    back.Take("slate:11:0:broken"); back.Take("slate:x:0:1:1:1:1:??::");
+    Same("nonsense changes nothing", 10u, back.Count);
+    var row = new List<ChalkRules.Spot> { new(0, 100), new(120, 100), new(240, 100), new(360, 100) };
+    var left = ChalkRules.Wiped(row, new List<ChalkRules.Spot> { new(180, 20), new(180, 120), new(180, 180) });
+    // The same numbers as in the server's test.
+    Same("cut in two", "0,100 120,100 152,100|208,100 240,100 360,100", string.Join("|", left.Select(l => string.Join(" ", l))));
+    Same("not touched", true, ChalkRules.Wiped(row, new List<ChalkRules.Spot> { new(180, 200) }) == null);
+}
 // The way under the hill, at the same moments as the world's own sums (Server/src/prison_ways_tests.rs).
 {
     var (x, y, z) = PrisonRules.Under.Fall(.2f); Near("over the lip x", 2.7, x); Near("over the lip y", 1.093, y); Near("over the lip z", -2.95, z);

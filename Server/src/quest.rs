@@ -504,6 +504,8 @@ pub enum QuestCommand {
     JailFree { actor: i32 },
     /// Whether there is a way out of it this evening (prison_escape.rs).
     JailEscape { on: bool },
+    /// Everything off the slate in the mine (prison_chalk.rs).
+    JailWipe,
     /// A prisoner's own: what they do in the mine (prison_work.rs).
     JailWork { k: JailWork },
     /// Anybody's: to the bars before a prisoner, and back with 0 (prison_life.rs).
@@ -1592,6 +1594,7 @@ impl Room {
             QuestCommand::Jail { actor: who, seconds, press } => return self.jail(actor, who, seconds, press),
             QuestCommand::JailFree { actor: who } => return self.jail_free(actor, who),
             QuestCommand::JailEscape { on } => return self.escape_allow(actor, on),
+            QuestCommand::JailWipe => return self.slate_wipe(actor),
             QuestCommand::Remove { actor: who, reason } => self.kick(actor, who, &reason)?,
             QuestCommand::JailWork { k } => return self.jail_work(actor, k),
             QuestCommand::JailVisit { actor: who } => return self.jail_call(actor, who),

@@ -88,6 +88,7 @@ pub(crate) struct Jail {
     finds: Finds,
     escape: Escape,
     life: Life,
+    slate: Slate,
     king: King,
 }
 
@@ -98,6 +99,7 @@ fn install_prison(physics: &mut PhysicsWorld, map: &Map) -> Option<[ColliderHand
     let (plan, way) = (prison_plan(), escape_plan());
     let [hole, cleft] = escape_plugs();
     let walls = plan.solids.iter().chain(&plan.life.solids).flat_map(|s| escape_cut(*s, hole)).flat_map(|s| escape_cut(s, cleft));
+    physics.colliders.insert(duo_plan().slate.solid(centre));
     let mut last = Vec::new();
     for [x, y, z, w, h, d] in walls.chain(way.solids.iter().chain(&way.shelf.solids).copied()).chain([hole, cleft]) {
         last.push(physics.colliders.insert(
@@ -310,6 +312,7 @@ impl Room {
     fn jail_step(&mut self) {
         self.jail_back();
         self.escape_step();
+        self.slate_step();
         let centre = self.map.point(PRISON_AT);
         for (who, s) in self.jail.inside.clone() {
             if self.jail.escape.runs(who) {
@@ -374,6 +377,8 @@ impl Room {
         known.push(json!("ways"));
         // The robe, friends at the bars, parcels, dice (prison_life.rs, prison_dice.rs).
         known.push(json!("jail_life"));
+        // The piece for two and what is behind it (prison_wedge.rs).
+        known.push(json!("jail_pair"));
         // The Mouse King alive (prison_king.rs).
         known.push(json!("king"));
         let inside: serde_json::Map<String, Value> = self.jail.inside.iter().map(|(a, s)| (a.to_string(), json!([s.until, s.total]))).collect();
@@ -386,7 +391,9 @@ impl Room {
         self.escape_put(&mut block);
         self.life_put(&mut block);
         self.dice_put(&mut block);
+        self.pair_put(&mut block);
         self.king_put(&mut block);
         state["jail"] = block;
+        self.slate_put(state);
     }
 }

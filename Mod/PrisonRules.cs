@@ -141,7 +141,8 @@ namespace StarlightCabaret
             internal float Raised { get; private set; }
             /// How long it has been up at the top (below 0: not yet).
             internal double Top { get; private set; } = -1;
-            internal Blow Step(bool held, double now)
+            /// `waits`: there is nothing to strike yet, it stays up for as long as the key is held.
+            internal Blow Step(bool held, double now, bool waits = false)
             {
                 if (held || since >= 0)
                 {
@@ -153,7 +154,7 @@ namespace StarlightCabaret
                 if (held)
                 {
                     falls = false;
-                    return Top >= Stay ? Fall(Blow.Full, now, now) : Blow.None;
+                    return Top >= Stay && !waits ? Fall(Blow.Full, now, now) : Blow.None;
                 }
                 if (since >= 0) { since = -1; falls = true; }
                 if (!falls || now - last < Gap) return Blow.None;

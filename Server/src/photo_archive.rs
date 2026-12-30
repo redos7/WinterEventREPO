@@ -522,7 +522,7 @@ impl Archive {
 }
 
 // RFC 4648 standard alphabet, canonical padding only on the last quartet.
-fn decode(data: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn decode(data: &[u8]) -> Option<Vec<u8>> {
     fn val(b: u8) -> Option<u8> {
         Some(match b {
             b'A'..=b'Z' => b - b'A',

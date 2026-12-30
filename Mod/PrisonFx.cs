@@ -275,6 +275,9 @@ namespace StarlightCabaret
             if (Have("prison-tremble")) { tremble = Voice("The wall before the heart", place, 14, 0); tremble.loop = true; tremble.clip = Recording("prison-tremble"); tremble.transform.localPosition = new Vector3(0, 2, 6); yield return null; }
             if (Have("prison-roll")) { rolling = Voice("Cart wheels", place, 18, 0); rolling.loop = true; rolling.clip = Recording("prison-roll"); yield return null; }
             if (Have("prison-glint-find")) { shimmer = Voice("Something behind the coal", place, 7, 0); shimmer.loop = true; shimmer.clip = Recording("prison-glint-find"); yield return null; }
+            if (Have("prison-chalk-line")) { scratch = Voice("Chalk on the slate", place, 9, 0); scratch.loop = true; scratch.clip = Recording("prison-chalk-line"); yield return null; }
+            if (Have("prison-rag")) { rubbing = Voice("Rag on the slate", place, 8, 0); rubbing.loop = true; rubbing.clip = Recording("prison-rag"); yield return null; }
+            if (Have("prison-box-tune")) { boxTune = Voice("Music box", place, 12, .9f); boxTune.clip = Recording("prison-box-tune"); boxTune.transform.localPosition = V(Duo["big"][0]); yield return null; }
             for (int i = 0; i < voices.Length; i++) voices[i] = Voice("Mine voice", place, 22, 0);
             air = Voice("Air of the mine", place, 60, .5f); air.spatialBlend = 0; air.loop = true; air.clip = Recording("prison-air"); yield return null;
             oven = Voice("Stove", place, 9, .5f); oven.loop = true; oven.clip = FireKit.Clip("fire_stove_loop");
@@ -294,7 +297,7 @@ namespace StarlightCabaret
         // Sounds with several takes, never the same one twice running; what the art has not brought yet is played by something near it.
         readonly Dictionary<string, AudioClip[]> takes = new Dictionary<string, AudioClip[]>();
         readonly Dictionary<string, int> took = new Dictionary<string, int>();
-        static readonly (string kind, string file, int most)[] Families = { ("dice", "prison-dice", 6), ("dicesoft", "prison-dice-soft", 3), ("dicecup", "prison-dice-cup", 1), ("hatch", "prison-hatch", 2), ("tea", "prison-hatch-tea", 3), ("bite", "prison-bite", 3), ("robe", "prison-robe", 2), ("visitdoor", "prison-visit-door", 1), ("heavy", "prison-blow0", 8), ("coal", "prison-tap0", 8), ("fall", "prison-fall0", 4), ("crumbs", "prison-crumbs", 4), ("clean", "prison-clean", 6), ("load", "prison-load", 6), ("tip", "prison-tip", 1), ("stop", "prison-stop", 1), ("collapse", "prison-collapse", 4), ("charged", "prison-charged", 1), ("heart", "prison-heart", 1), ("pick1", "prison-pick-1", 1), ("pick2", "prison-pick-2", 1), ("pick3", "prison-pick-3", 1) };
+        static readonly (string kind, string file, int most)[] Families = { ("chalktap", "prison-chalk-tap", 3), ("wedgeset", "prison-wedge-set", 3), ("dzing", "prison-dzing", 3), ("grind", "prison-grind", 1), ("blockfall", "prison-blockfall", 1), ("bigfound", "prison-bigfind", 1), ("boxwind", "prison-box-wind", 1), ("boxend", "prison-box-end", 1), ("blockcrack1", "prison-blockcrack-1", 1), ("blockcrack2", "prison-blockcrack-2", 1), ("blockcrack3", "prison-blockcrack-3", 1), ("starswitch", "prison-star-switch", 1), ("horn", "prison-horn", 3), ("horse", "prison-horse", 1), ("shipbell", "prison-shipbell", 1), ("wedgehit1", "prison-wedge-1", 1), ("wedgehit2", "prison-wedge-2", 1), ("wedgehit3", "prison-wedge-3", 1), ("wedgehit4", "prison-wedge-4", 1), ("wedgehit5", "prison-wedge-5", 1), ("wedgehit6", "prison-wedge-6", 1), ("wedgehit7", "prison-wedge-7", 1), ("wedgehit8", "prison-wedge-8", 1), ("chalkend", "prison-chalk-end", 1), ("dice", "prison-dice", 6), ("dicesoft", "prison-dice-soft", 3), ("dicecup", "prison-dice-cup", 1), ("hatch", "prison-hatch", 2), ("tea", "prison-hatch-tea", 3), ("bite", "prison-bite", 3), ("robe", "prison-robe", 2), ("visitdoor", "prison-visit-door", 1), ("heavy", "prison-blow0", 8), ("coal", "prison-tap0", 8), ("fall", "prison-fall0", 4), ("crumbs", "prison-crumbs", 4), ("clean", "prison-clean", 6), ("load", "prison-load", 6), ("tip", "prison-tip", 1), ("stop", "prison-stop", 1), ("collapse", "prison-collapse", 4), ("charged", "prison-charged", 1), ("heart", "prison-heart", 1), ("pick1", "prison-pick-1", 1), ("pick2", "prison-pick-2", 1), ("pick3", "prison-pick-3", 1) };
         static bool Have(string name) => typeof(EventFoley).Assembly.GetManifestResourceInfo("CabaretAudio.foley-" + name + ".wav") != null;
         AudioClip Take(string what)
         {
@@ -316,6 +319,9 @@ namespace StarlightCabaret
                 case "clean": what = "stone"; pitch *= 1.55f; loud *= .6f; break;
                 case "glimmer": return Play("step6", at, loud * .5f, 2, true) && Play("step8", at, loud * .35f, 2, true);
                 case "ready": what = "stone"; pitch *= 2.4f; break;
+                case "chalktap": what = "chalk"; pitch *= 1.6f; loud *= .5f; break;
+                case "chalkend": case "wedgeset": case "dzing": case "grind": case "blockfall": case "bigfound": case "boxwind": case "boxend": case "blockcrack1": case "blockcrack2": case "blockcrack3": case "starswitch": case "horn": case "horse": case "shipbell": return false;
+                case string hit when hit.StartsWith("wedgehit", StringComparison.Ordinal): return false;
             }
             AudioClip clip = take ? take : what switch
             {
@@ -346,7 +352,7 @@ namespace StarlightCabaret
         void Hush()
         {
             if (air && air.isPlaying) { air.Stop(); oven.Stop(); }
-            later.Clear(); if (playing >= 0) { lively = 0; Silence(); } if (rolling) rolling.Stop(); if (shimmer) shimmer.Stop(); if (hum) hum.Stop(); if (tremble) tremble.Stop();
+            later.Clear(); if (playing >= 0) { lively = 0; Silence(); } if (rolling) rolling.Stop(); if (shimmer) shimmer.Stop(); if (hum) hum.Stop(); if (tremble) tremble.Stop(); if (scratch) scratch.Stop(); if (boxTune) boxTune.Stop(); if (rubbing) rubbing.Stop();
             foreach (var p in loose) if (p != null) p.Coming = false;
         }
         void GuardHeard(string what, Vector3 at, float loud)
