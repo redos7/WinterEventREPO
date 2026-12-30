@@ -9,6 +9,10 @@
 
 This is the author's own statement about how the assets were made.
 
+## Package icon
+
+The winter estate illustration in `Mod/icon.png` was generated with OpenAI ImageGen using the project's artwork (`hero-portrait.jpg`) and in-game screenshot (`screen-hall-exterior.jpg`) from `ServerHost/web/assets/art/` as references.
+
 ## Kuzma and Varya’s postcard
 
 `Mod/Places/KuzmaAndVarya.jpg` is an original illustrated winter postcard generated with OpenAI ImageGen. The project’s Alba and Bram costume renders supplied the robot silhouettes. Kuzma wears a railway cap and Varya carries a lantern outside the hut. The loose card and the reading panel use the same image.
