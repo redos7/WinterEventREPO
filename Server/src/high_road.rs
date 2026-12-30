@@ -7,6 +7,8 @@
 // the moon door's: the flag turns on the step that crosses it, in the world and in the client's foresight alike.
 // Down: anywhere. Whoever leaves the road glides (never faster than GLIDE), is steered to the nearest open ground and
 // put back among everybody a couple of metres over it. All of it is worked out from data/sky_road.json on both sides.
+const ROAD_WEAVE: &str = "StarlightCabaret.high.weave";
+const ROAD_SPENT: &str = "StarlightCabaret.high.spent";
 const ROAD_KEY: &str = "StarlightCabaret.high";
 const ROAD_FIGURE: &str = "StarlightCabaret.high.figure";
 const ROAD_READY: &str = "StarlightCabaret.high.ready";
@@ -50,6 +52,11 @@ struct RoadPlan {
 fn road_plan() -> &'static RoadPlan {
     static PLAN: std::sync::OnceLock<RoadPlan> = std::sync::OnceLock::new();
     PLAN.get_or_init(|| serde_json::from_str(include_str!("../data/sky_road.json")).expect("invalid sky road"))
+}
+impl HighRoad {
+    fn joined(&self, a: u8, b: u8) -> bool {
+        self.links.iter().any(|l| (l[0], l[1]) == (a.min(b), a.max(b)))
+    }
 }
 impl RoadPlan {
     /// How much floor there is to the nearest side under feet at `q` (the map's metres; negative: beside it), the way
@@ -362,7 +369,7 @@ impl Room {
         if !self.road.here {
             return;
         }
-        state["implemented"].as_array_mut().unwrap().push(json!("high_road2"));
+        state["implemented"].as_array_mut().unwrap().extend([json!("high_road2"), json!("star_weave")]);
         let clock = |t: u64| if t == 0 { 0 } else { crate::activities::Activities::clock(t) };
         let r = &self.road;
         let flare = self.tick / FLARE_EVERY * FLARE_EVERY;
@@ -371,8 +378,60 @@ impl Room {
         let mut row = vec![clock(r.struck), clock(r.until), clock(flare.max(1)), clock(r.shut), clock(r.linked), clock(r.finale), r.kind, stood];
         row.extend(r.links.iter().map(pack));
         state["properties"][ROAD_KEY] = json!(row);
+        // An aimed line uses only the sender's turn, even if the target
+        // is occupied. The two endpoints alone cannot tell a client this.
+        state["properties"][ROAD_SPENT] = json!(r.on.iter().filter_map(|(a, (_, t))| (*t == u64::MAX).then_some(*a)).collect::<Vec<_>>());
         state["properties"][ROAD_FIGURE] = json!(self.activities.figure.links.iter().map(pack).collect::<Vec<_>>());
     }
+    fn road_star(&self, p: &Player) -> Option<u8> {
+        if p.removed || !p.aloft_now || !p.grounded || p.tumble.is_some() {
+            return None;
+        }
+        let plan = road_plan();
+        let [x, y, z, _] = plan.pads[1];
+        let q = self.physics.bodies[p.body].translation() - self.map.point([x, y, z]);
+        if (q.y - p.half()).abs() > 0.4 {
+            return None;
+        }
+        plan.stars.iter().position(|s| (s[0] - q.x).hypot(s[1] - q.z) < 0.8).map(|k| k as u8)
+    }
+
+    // Claim the same turn as a walking line or a pair. Never accept an
+    // old view of a source star once the player has moved or used it.
+    fn road_weave(&mut self, actor: i32, request: i64) -> Result<()> {
+        let p = self.players.get(&actor).ok_or("not_joined")?;
+        let r = &self.road;
+        let (a, b) = ((request / 12) as u8, (request % 12) as u8);
+        if !r.here || !(0..144).contains(&request) || a == b || r.shut != 0 || r.finale != 0 || r.links.len() >= LINKS
+            || self.quest.party.running() || p.role.flying || r.joined(a, b) || self.road_star(p) != Some(a)
+            || !r.on.get(&actor).is_some_and(|&(k, since)| k == a && self.tick >= since.saturating_add(crate::ticks(0.25)))
+        {
+            return Err("star_unavailable".into());
+        }
+        self.road_link(actor, a, b, None);
+        Ok(())
+    }
+
+    fn road_link(&mut self, actor: i32, a: u8, b: u8, mate: Option<i32>) {
+        let r = &mut self.road;
+        let colour = self.players[&actor].colors.get(..2).and_then(|c| u8::from_str_radix(c, 16).ok()).unwrap_or(0);
+        r.links.push([a.min(b), a.max(b), colour]);
+        r.linked = self.tick;
+        r.kind = r.kind.max(if mate.is_some() { 2 } else { 1 });
+        for who in std::iter::once(actor).chain(mate) {
+            let p = &self.players[&who];
+            if !p.role.flying && !self.quest.party.active(who) {
+                if let Some(person) = p.finery_identity {
+                    *self.finery_quests.high.entry(person).or_default() |= 1 << (r.links.len() - 1);
+                }
+            }
+            let star = r.on.get_mut(&who).unwrap();
+            star.1 = u64::MAX;
+            r.last.insert(who, star.0);
+        }
+        self.revision += 1;
+    }
+
     fn road_tick(&mut self) {
         if !self.road.here {
             return;
@@ -408,27 +467,13 @@ impl Room {
             self.activities.figure = Figure::default();
             self.revision += 1;
         }
-        let origin = self.map.origin;
-        let plan = road_plan();
-        let hall = plan.pads[1];
-        let mut on = std::collections::BTreeMap::new();
-        for (actor, p) in &self.players {
-            if p.removed || !p.aloft_now || !p.grounded || p.tumble.is_some() {
-                continue;
-            }
-            let at = self.physics.bodies[p.body].translation();
-            let q = [at.x - origin[0] - hall[0], at.y - p.half() - origin[1] - hall[1], at.z - origin[2] - hall[2]];
-            if q[1].abs() > 0.4 {
-                continue;
-            }
-            if let Some(k) = plan.stars.iter().position(|s| (s[0] - q[0]).hypot(s[1] - q[2]) < 0.8) {
-                let since = self.road.on.get(actor).filter(|(was, _)| *was == k as u8).map_or(self.tick, |(_, t)| *t);
-                on.insert(*actor, (k as u8, since));
-            }
-        }
+        let on = self.players.iter().filter_map(|(actor, p)| {
+            let k = self.road_star(p)?;
+            let since = self.road.on.get(actor).filter(|(was, _)| *was == k).map_or(self.tick, |(_, t)| *t);
+            Some((*actor, (k, since)))
+        }).collect();
         let (tick, r) = (self.tick, &mut self.road);
-        let stood = |m: &std::collections::BTreeMap<i32, (u8, u64)>| m.values().fold(0u32, |a, (k, _)| a | 1 << k);
-        let mut changed = stood(&r.on) != stood(&on);
+        let mut changed = r.on != on;
         r.on = on;
         r.last.retain(|a, _| self.players.contains_key(a));
         if r.finale != 0 {
@@ -440,14 +485,12 @@ impl Room {
                 changed = true;
             }
         } else if r.links.len() < LINKS {
-            let joined = |links: &[[u8; 3]], a: u8, b: u8| links.iter().any(|l| (l[0], l[1]) == (a.min(b), a.max(b)));
-            let colour = |a: &i32| self.players[a].colors.get(..2).and_then(|c| u8::from_str_radix(c, 16).ok()).unwrap_or(0);
             // A star gives each guest one line: for the next one they go to another star (u64::MAX: given).
             let free: Vec<(i32, u8, u64)> = r.on.iter().filter(|(_, (_, t))| *t != u64::MAX).map(|(a, (k, t))| (*a, *k, *t)).collect();
             let mut line = None;
             'pairs: for (i, a) in free.iter().enumerate() {
                 for b in &free[i + 1..] {
-                    if a.1 != b.1 && tick >= a.2.max(b.2) + LINK_PAIR && !joined(&r.links, a.1, b.1) {
+                    if a.1 != b.1 && tick >= a.2.max(b.2) + LINK_PAIR && !r.joined(a.1, b.1) {
                         line = Some((a.0, a.1, b.1, Some(b.0)));
                         break 'pairs;
                     }
@@ -456,7 +499,7 @@ impl Room {
             if line.is_none() {
                 for (a, k, since) in &free {
                     match r.last.get(a) {
-                        Some(from) if from != k && tick >= since + LINK_ALONE && !joined(&r.links, *from, *k) => {
+                        Some(from) if from != k && tick >= since + LINK_ALONE && !r.joined(*from, *k) => {
                             line = Some((*a, *from, *k, None));
                             break;
                         }
@@ -468,20 +511,7 @@ impl Room {
                 }
             }
             if let Some((actor, a, b, mate)) = line {
-                r.links.push([a.min(b), a.max(b), colour(&actor)]);
-                r.linked = tick;
-                r.kind = r.kind.max(if mate.is_some() { 2 } else { 1 });
-                for who in std::iter::once(actor).chain(mate) {
-                    let p = &self.players[&who];
-                    if !p.role.flying && !self.quest.party.active(who) {
-                        if let Some(person) = p.finery_identity {
-                            *self.finery_quests.high.entry(person).or_default() |= 1 << (r.links.len() - 1);
-                        }
-                    }
-                    let star = r.on.get_mut(&who).unwrap();
-                    star.1 = u64::MAX;
-                    r.last.insert(who, star.0);
-                }
+                self.road_link(actor, a, b, mate);
                 changed = true;
             } else if !r.links.is_empty() && r.on.is_empty() && tick > r.linked + crate::ticks(300.) {
                 r.links.clear();
@@ -731,6 +761,44 @@ mod road_tests {
         for _ in 0..crate::ticks(seconds) {
             r.step();
         }
+    }
+
+    #[test]
+    fn aiming_at_another_guest_does_not_spend_their_turn() {
+        let mut r = room(2);
+        stand(&mut r, 1, 0, 0.7);
+        stand(&mut r, 2, 1, 0.7);
+        r.road_weave(1, 1).unwrap();
+        assert_eq!(r.snapshot()["properties"][ROAD_SPENT], json!([1]));
+        r.road_weave(2, 14).unwrap();
+        assert_eq!(r.snapshot()["properties"][ROAD_SPENT], json!([1, 2]));
+        stand(&mut r, 1, 3, 0.7);
+        assert_eq!(r.snapshot()["properties"][ROAD_SPENT], json!([2]));
+    }
+
+    #[test]
+    fn aiming_picks_a_partner_star_once_per_step_and_raises_the_figure() {
+        let mut r = room(2);
+        let weave = |r: &mut Room, actor, n| r.action(actor, Action::Property { key: ROAD_WEAVE.into(), expected: Value::Null, value: json!(n) });
+        stand(&mut r, 1, 0, 0.15);
+        assert!(weave(&mut r, 1, 1).is_err());
+        stand(&mut r, 1, 0, 0.7);
+        for n in [-1, 0, 15, 144] {
+            assert!(weave(&mut r, 1, n).is_err());
+        }
+        assert!(weave(&mut r, 2, 1).is_err());
+        weave(&mut r, 1, 1).unwrap();
+        assert!(weave(&mut r, 1, 2).is_err());
+        for i in 1..7 {
+            stand(&mut r, 1, i, 0.7);
+            assert!(weave(&mut r, 1, (i * 13 - 1) as i32).is_err());
+            weave(&mut r, 1, (i * 13 + 1) as i32).unwrap();
+        }
+        let person = r.players[&1].finery_identity.unwrap();
+        assert_eq!(r.finery_quests.high[&person], 127);
+        stand(&mut r, 1, 7, 2.);
+        assert!(weave(&mut r, 1, 92).is_err());
+        assert_eq!(r.activities.figure.links.len(), 7);
     }
 
     #[test]

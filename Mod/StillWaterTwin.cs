@@ -19,6 +19,8 @@ namespace StarlightCabaret
             readonly Queue<(float at, Vector3 pos, float yaw, bool low, Vector3 pace)> before = new();
             float still, stoop, mood, dressedAt = -9, comes;
             Vector3 twinWas;
+            int following = -1;
+            float approach;
             bool welcome;
             readonly List<Material> twinPaint = new();
             readonly HashSet<int> painted = new();
@@ -111,19 +113,29 @@ namespace StarlightCabaret
             // Down there, at a lantern with nobody: the winter's own you comes along the ice to stand against your soles.
             void Helper(float dt)
             {
-                int k = RingNear(ownAt); bool on = k >= 0 && Stamp(BegunRow + k) > 0;
+                int k = RingNear(ownAt);
+                if (k < 0) k = NearbyAnswer();
+                float answer = k >= 0 ? Answer(k) : float.PositiveInfinity;
+                bool caught = answer < 1.2f;
+                bool on = k >= 0 && (caught || Stamp(BegunRow + k) > 0);
                 if (twin.gameObject.activeSelf != on) { twin.gameObject.SetActive(on); comes = 0; }
                 if (!on) return;
                 Dress();
-                float age = PostRules.Age(EstateCue.Clock, Stamp(BegunRow + k)), u = Mathf.Clamp01((age - .8f) / 7.4f); u = u * u * (3 - 2 * u);
+                // On a catch the reflection skates in from wherever it really was,
+                // taps the glass with us and waves before it fades from view.
+                float age = Since(BegunRow + k);
+                if (following != k) { following = k; approach = 0; comes = 0; }
+                if (!caught) approach = Smooth(.8f, 8.2f, age);
+                float u = caught ? Mathf.Lerp(approach, 1, Smooth(0, .65f, answer)) : approach;
                 var own = new Vector2(ownAt.x, ownAt.z); var out2 = new Vector2(ringAt[k].x, ringAt[k].z).normalized; var start = own + new Vector2(-out2.y, out2.x) * 4.6f + out2 * .6f; var at2 = Vector2.Lerp(start, own, u);
                 var at = CabaretPlugin.Origin + new Vector3(WaterAt.x + at2.x, IceTop, WaterAt.z - at2.y);
                 var pace = comes > 0 ? (at - twinWas) / Mathf.Max(Time.deltaTime, .001f) : Vector3.zero; pace.y = 0; twinWas = at; comes += dt;
                 var ahead = u < .96f && pace.sqrMagnitude > .01f ? pace : new Vector3(own.x - at2.x + .001f, 0, at2.y - own.y) + new Vector3(0, 0, .01f);
                 float yaw = Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg;
                 twin.Look(CabaretNetwork.Actor, NativeCabaretClient.PlayerRow(CabaretNetwork.Actor), nobody, 0);
-                twin.Set(at, yaw, Vector3.ClampMagnitude(pace, 2.4f), "Reflection", false);
-                arm.Wave = u > .97f ? .6f : 0; arm.LookUp = 0;
+                twin.Set(at, yaw, Vector3.ClampMagnitude(pace, 2.4f), "Reflection", caught && answer < .7f);
+                arm.Wave = caught ? Smooth(.52f, .84f, answer) : u > .97f ? .6f : 0;
+                arm.LookUp = caught ? 1 : 0;
             }
 
             void ClearTwin() { foreach (var m in twinPaint) if (m) Destroy(m); twinPaint.Clear(); painted.Clear(); before.Clear(); twin = null; arm = null; welcome = false; still = stoop = mood = opened = comes = 0; dressedAt = -9; }

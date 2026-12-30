@@ -1,0 +1,18 @@
+= Созвездие {0}/7 • Перейдите на другую звезду
+> Constellation {0}/7 • Move to another star
+= Семь линий • Посмотрите вверх
+> Seven lines • Look up
+= Проводим линию…
+> Drawing a line…
+= Постойте на звёздах вместе
+> Stay on your stars together
+= Эта линия уже есть • Выберите другую звезду
+> Already linked • Choose another star
+= Посмотрите на другую звезду на полу
+> Look at another star on the floor
+= Дождитесь свечения звезды
+> Wait for the star to glow
+=    Соединить звёзды
+>    Connect the stars
+=    Соединить сразу или подождать вдвоём
+>    Connect now or wait together

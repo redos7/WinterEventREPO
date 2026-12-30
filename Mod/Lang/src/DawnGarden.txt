@@ -1,0 +1,44 @@
+= Редкие костюмы • Гостю достанется только один
+> Rare costumes • Only one per guest
+= В комнате по одному костюму каждого вида. Гостю достанется только один.
+> There is one costume of each kind in the room. Each guest may keep only one.
+= Жар-птица • Коснитесь двух разных бутонов сами
+> Firebird • Touch two different buds yourself
+= Ваши бутоны 1/2 • Можно коснуться и раскрытого
+> Your buds 1/2 • Open flowers count too
+= Ваши бутоны 2/2 • Встретьте Жар-птицу на вершине
+> Your buds 2/2 • Meet the Firebird at the top
+= По пути наверх раскройте пять бутонов по очереди. Коснитесь хотя бы двух разных бутонов сами. Если друг уже раскрыл цветок, он всё равно откликнется. На вершине позовите Жар-птицу и дождитесь рассвета у стойки.
+> Open the five buds in order on your climb. Touch at least two different buds yourself. A flower a friend has opened will still answer you. Call the Firebird at the top and wait for dawn by the stand.
+= Ваши бутоны {0}/2
+> Your buds {0}/2
+= В листве что-то шевелится…
+> Something stirs among the leaves…
+= Прыгните • Ветер перенесёт вас через арку
+> Jump to ride the wind over the arch
+= Встаньте в золотой круг и прыгните
+> Step into the golden ring and jump
+= Под лимонным деревом мерцает перо • Присядьте
+> A feather glimmers under the lemon tree • Crouch
+=    Коснуться тёплого пера
+>    Touch the warm feather
+= Сад первого солнца • Идите за огоньками
+> Garden of the First Sun • Follow the lights
+=    Вернуться в оранжерею
+>    Return to the greenhouse
+= Ещё спит бутон {0} • Вернитесь по мостам
+> Bud {0} is still asleep • Head back across the bridges
+=    Позвать Жар-птицу
+>    Call the Firebird
+= Смотрите на гнездо
+> Look at the nest
+= Все пять цветов раскрылись • Поднимитесь к гнезду
+> All five flowers are open • Climb to the nest
+= Сад просыпается • Цветы {0}/5
+> The garden stirs • Flowers {0}/5
+=    Коснуться цветка в прыжке
+>    Touch the flower mid-jump
+=    Присесть и коснуться цветка
+>    Crouch and touch the flower
+=    Коснуться цветка
+>    Touch the flower

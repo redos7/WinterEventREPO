@@ -217,6 +217,8 @@ namespace StarlightCabaret
             // Ice is where the map says it is, for the server and for this alike.
             var turn=Axes;
             Velocity=Quaternion.Inverse(turn)*Velocity;
+            Vector3 incoming=Velocity;
+            bool spring=false;
             bool ice=grounded&&Ice!=null&&!(InLibrary&&Places.UnderIce(Position))&&Ice(Position-Up*feet);bool wasSliding=walk.Sliding;
             walk.S[4]=Velocity.x;walk.S[5]=Velocity.z;
             // Keep the wire input normalized. Only the active chaser gets the server's extra pace.
@@ -241,6 +243,7 @@ namespace StarlightCabaret
                     // A full jump at the inner bend could cross its axis.
                     if(InLibrary&&LibraryGravity.InStudy(Position))speed=Mathf.Min(speed,5.5f);
                     if(clock)speed=Mathf.Min(speed,LibraryGravity.ClockLaunch);
+                    spring=grounded&&!Crawling;
                     Velocity.y=speed;coyote=0;grounded=false;groundHold=0;groundOff=.1f;wings=!Crawling&&Winged?SinkSpan:0;
                 }
                 else if(!grounded&&!clock)Velocity.y-=CustomGravity*Step/BodyMass;
@@ -251,6 +254,7 @@ namespace StarlightCabaret
             SinkGently(before,Step);
             Velocity.y-=(clock&&!grounded ? LibraryGravity.ClockGravity : Gravity)*Step;
             if(OnHigh||gliding)Places.EaseHigh(Position,feet,grounded,OnHigh,ref Velocity);
+            if(InLibrary&&!grounded&&Places.InDawn(Position))Places.GardenWind(Position-Vector3.up*feet,incoming,spring,ref Velocity);
             if(turn.x==0)RiderContact(walk.S[8]>0&&!ice&&grounded);
             FloorContact(walk.S[8]>0&&!ice&&grounded);
             Velocity=turn*Velocity;

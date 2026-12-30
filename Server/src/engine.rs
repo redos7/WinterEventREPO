@@ -233,7 +233,7 @@ impl Engine {
         self.screen = Some(crate::world::ScreenLink::start(dir)?);
         Ok(())
     }
-    /// (2.35) A word from this machine only: `red-native-world finery <state-dir> status|release[1-4]` leaves it in the private
+    /// (2.35) A word from this machine only: `red-native-world finery <state-dir> status|release[1-5]` leaves it in the private
     /// state directory and waits for the answer beside it.
     pub fn attach_desk(&mut self, dir: std::path::PathBuf) {
         self.desk = Some(dir);

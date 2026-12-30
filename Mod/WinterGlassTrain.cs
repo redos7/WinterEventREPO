@@ -92,7 +92,7 @@ namespace StarlightCabaret
                 {
                     var to = cars[i].TransformPoint(new Vector3(0, .09f, 0)) - eye.position;
                     if (to.magnitude > 3.4f || Vector3.Dot(to.normalized, eye.forward) < .55f) continue;
-                    hint = use + L.T("   Войти в вагон");
+                    hint = use + (WatchRunning ? L.T("   Войти в вагон • Часы забудут место") : L.T("   Войти в вагон"));
                     if (pressed) NativeCabaretClient.SendGlass("ride");
                     return true;
                 }

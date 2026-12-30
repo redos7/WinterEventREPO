@@ -20,6 +20,8 @@ const PASSIVE_LIGHTS_DIM: u8 = 5;
 /// The film star's: drawn and heard only. A client from before it takes any number from 4 up for the gentle jump and would
 /// foresee one, so this never goes out as `passive` but as `reel`.
 const PASSIVE_FILM: u8 = 6;
+/// Jump plumage is cosmetic and uses its own flag for the same reason.
+const PASSIVE_FIREBIRD: u8 = 7;
 const SPARKLER_LONG: f32 = 18.;
 /// The most a jump comes down at (m/s; a plain one lands at 8.5), and for how long after the take-off: a jump on the level
 /// and a little over.
@@ -72,6 +74,9 @@ impl Room {
             || self.karaoke_on_stage(actor)
         {
             return 0;
+        }
+        if p.finery_on == 6 {
+            return if self.quest.party.hiding() { 0 } else { PASSIVE_FIREBIRD };
         }
         if p.finery_on == 5 {
             return PASSIVE_FILM;

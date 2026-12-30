@@ -23,11 +23,11 @@
 
 There is also a photo booth, a market with a cat, and a few places nobody will tell you about.
 
-### 52 costumes
+### Costumes and secret places
 
 ![Costumes](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/skins-strip.jpg)
 
-Dress up right from the pause menu: 30 costumes for every guest, the other 22 for hosts, DJs and operators.
+Dress up from the pause menu. There are outfits for guests, hosts, DJs and operators. Each of the six secret places also holds a rare costume. Follow the clues with friends or explore on your own. A guest can claim one rare costume per room.
 
 ## How to join
 

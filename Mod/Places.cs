@@ -100,7 +100,7 @@ namespace StarlightCabaret
             SnowBurst.Struck += Struck;
         }
         System.Collections.IEnumerator BuildSteps() { yield return Build(); Built++; }
-        void OnDestroy() { UnbindDoor(); town?.Dispose(); town = null; water?.Dispose(); water = null; road?.Dispose(); road = null; film?.Dispose(); film = null; kin?.Clear(); kin = null; UnbindFlight(); SnowBurst.Struck -= Struck; if (instance == this) instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (readingPanel) Destroy(readingPanel); }
+        void OnDestroy() { UnbindDoor(); town?.Dispose(); town = null; water?.Dispose(); water = null; road?.Dispose(); road = null; film?.Dispose(); film = null; dawn?.Clear(); dawn = null; kin?.Clear(); kin = null; UnbindFlight(); SnowBurst.Struck -= Struck; if (instance == this) instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (readingPanel) Destroy(readingPanel); }
 
         Material Paint(string name) => palette.TryGetValue(name, out var m) ? m : palette.TryGetValue("Oak", out m) ? m : null;
         static Vector3 V(JToken t) => new Vector3((float)t[0], (float)t[1], (float)t[2]);
@@ -797,11 +797,12 @@ namespace StarlightCabaret
             if (road == null && transform) road = new Road(this);
             road.Tick();
             (film ??= new Film(this)).Tick();
+            (dawn ??= new Dawn(this)).Tick();
             (kin ??= new KinStand(this)).Tick();
             if (estate != null && estate.Visible) gladeOwl?.Fly(WinterNight.Clock, eye);
             bool canRead = eye && estate != null && estate.Visible && (scope == null || !scope.Open) &&
                 (!CabaretPlugin.Inside || (WorldKeys.Live && !EveningDevice.Open));
-            bool onEstate = canRead && !inLibrary && !InWater && !InTown && !Filmed && !OnHigh;
+            bool onEstate = canRead && !inLibrary && !InWater && !InTown && !Filmed && !OnHigh && !InGarden;
             Note looked = null;
             float best = 0;
             foreach (var site in sites)

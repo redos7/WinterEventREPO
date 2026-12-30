@@ -74,6 +74,14 @@ namespace StarlightCabaret
             for (int i = 0; i < d.Length; i++) { float t = i / (float)Rate, v = 0; for (int k = 0; k < 9; k++) { float q = t - .018f - k * (.05f + .006f * k); if (q > 0) v += Mathf.Exp(-q * 300) * Mathf.Exp(-k * .33f); } s = s * 1664525 + 1013904223; a += (((s >> 16) / 32768f - 1) - a) * .4f; d[i] = a * v; }
             return Level(d, .6f);
         }
+        static float[] Splice()
+        {
+            var d = new float[Rate];
+            Strike(d, 0, 72, .38f, .21f, false);
+            Strike(d, .076f, 79, .32f, .25f, false);
+            Strike(d, .163f, 84, .27f, .4f, false);
+            return Level(d, .48f);
+        }
         /// A hall that claps: a few hundred pairs of hands, each in its own time.
         internal static float[] Clapping()
         {
@@ -91,7 +99,7 @@ namespace StarlightCabaret
         internal static AudioClip Clip(string name)
         {
             if (clips.TryGetValue(name, out var c) && c) return c;
-            if (!work.TryGetValue(name, out var t)) work[name] = t = Task.Run(() => name switch { "film" => Film(false), "end" => Film(true), "rag" => Rag(), "reel" => Projector(), "click" => ClickOnce(), _ => Clapping() });
+            if (!work.TryGetValue(name, out var t)) work[name] = t = Task.Run(() => name switch { "film" => Film(false), "end" => Film(true), "rag" => Rag(), "reel" => Projector(), "click" => ClickOnce(), "splice" => Splice(), _ => Clapping() });
             if (!t.IsCompleted || t.IsFaulted) return null;
             c = AudioClip.Create("Silent " + name, t.Result.Length, 1, Rate, false); c.SetData(t.Result, 0); clips[name] = c; work.Remove(name); return c;
         }
@@ -103,7 +111,40 @@ namespace StarlightCabaret
         {
             AudioSource piano, reel, once; bool clapped = true; int clappedFor;
             AudioSource Source(string name, bool around, float reach, MapBus bus) { var s = new GameObject(name).AddMapSound(bus); s.transform.SetParent(room.transform, false); s.playOnAwake = false; s.dopplerLevel = 0; s.spatialBlend = around ? 0 : 1; s.minDistance = 2; s.maxDistance = reach; s.rolloffMode = AudioRolloffMode.Linear; return s; }
-            void BuildMusic() { piano = Source("Pianist", true, 60, MapBus.Music); reel = Source("Projector", true, 60, MapBus.Effects); piano.loop = reel.loop = true; piano.volume = reel.volume = 0; made.Add(piano.gameObject); made.Add(reel.gameObject); SilentPiano.Clip("film"); SilentPiano.Clip("end"); SilentPiano.Clip("reel"); SilentPiano.Clip("clap"); }
+            AudioSource shutter, flourish;
+            int beatLeft;
+            void BuildMusic()
+            {
+                piano = Source("Pianist", true, 60, MapBus.Music);
+                reel = Source("Projector", true, 60, MapBus.Effects);
+                shutter = Source("Projector shutter", true, 60, MapBus.Effects);
+                flourish = Source("Repair flourish", true, 60, MapBus.Music);
+                piano.loop = reel.loop = true;
+                piano.volume = reel.volume = 0;
+                made.Add(piano.gameObject); made.Add(reel.gameObject); made.Add(shutter.gameObject); made.Add(flourish.gameObject);
+                SilentPiano.Clip("film"); SilentPiano.Clip("end"); SilentPiano.Clip("reel"); SilentPiano.Clip("clap");
+                SilentPiano.Clip("click"); SilentPiano.Clip("splice");
+            }
+            // The shutter is heard from every seat. A late arrival joins the current second,
+            // without playing the missed ones or restarting the projector.
+            void Gate(float pitch)
+            {
+                var clip = SilentPiano.Clip("click");
+                if (!clip) return;
+                shutter.pitch = pitch;
+                shutter.PlayOneShot(clip, pitch > 1 ? .19f : .49f);
+            }
+            void Countdown()
+            {
+                int left = Mathf.CeilToInt(holdLeft);
+                if (beatLeft > left) Gate(1.9f - .15f * left);
+                beatLeft = left;
+            }
+            void Mended()
+            {
+                var clip = SilentPiano.Clip("splice");
+                if (clip && flourish) flourish.PlayOneShot(clip, .38f);
+            }
             void Music()
             {
                 if (!piano) return;
@@ -127,7 +168,7 @@ namespace StarlightCabaret
                 if (!once) once = Source("Projector's click", false, 14, MapBus.Effects); once.maxDistance = 22; once.transform.position = CabaretPlugin.Origin + new Vector3(0, 1.6f, 0); once.clip = c; once.volume = .6f; once.Play();
             }
             static bool ScreenFree() => !ScreenVideo.OnScreen && ((int?)NativeCabaretClient.World?["stage_roles"]?["broadcast"] ?? 0) == 0;
-            void ClearMusic() { piano = reel = null; }
+            void ClearMusic() { piano = reel = shutter = flourish = null; beatLeft = 0; }
         }
     }
 }

@@ -19,6 +19,14 @@ const WATER_SINK: u64 = crate::ticks(0.6);
 const WATER_TOUCH: f32 = 1.05;
 const WATER_PAIR: u64 = crate::ticks(1.4);
 const WATER_ALONE: u64 = crate::ticks(9.);
+const WATER_ECHO: &str = "StarlightCabaret.water.echo";
+/// At the lantern, the two ripples meet once every four beats (StillWaterEcho.cs).
+/// The cue runs from 1.6 to 2.1 s. Give a little slack for the water tick and the guest's ping.
+fn water_echo_window(age: u64) -> bool {
+    let first = crate::ticks(1.5);
+    age >= first && (age - first) % crate::ticks(2.5) <= crate::ticks(1.)
+}
+
 /// Unlit again this long after the last one was lit, if the ring was not finished.
 const WATER_FADE: u64 = crate::ticks(300.);
 const WATER_FINALE: u64 = crate::ticks(75.);
@@ -47,6 +55,10 @@ pub(crate) struct StillWater {
     lit: [u64; 7],
     alone: [u64; 7],
     pair: [u64; 7],
+    /// Guests standing upright at an unpaired wick on the preceding sample.
+    upright: std::collections::BTreeMap<i32, usize>,
+    /// Which lanterns answered a crouch. Their lit stamps date the return waves.
+    echoes: u8,
     finale: u64,
     /// Whether the ring was finished with somebody on the ice.
     kind: i32,
@@ -127,6 +139,8 @@ impl Room {
         row.push(clock(w.finale));
         row.push(w.kind);
         state["properties"][WATER_KEY] = json!(row);
+        // Keep the 16 existing fields unchanged. Zero also tells a new client the trick is available.
+        state["properties"][WATER_ECHO] = json!(w.echoes);
         state["properties"][WATER_FLOWERS] =
             json!(self.activities.flowers.iter().map(|l| (l.spot as i32) << 8 | l.colour as i32).collect::<Vec<_>>());
     }
@@ -163,6 +177,7 @@ impl Room {
         }
         let to = self.glass_spot(actor, true, spots);
         self.warp(actor, to, None);
+        self.water.upright.remove(&actor);
         let p = self.players.get_mut(&actor).unwrap();
         p.set_doorway(&mut self.physics, true);
         self.physics.bodies[p.body].set_rotation(water_turn(), true);
@@ -228,6 +243,7 @@ impl Room {
         let (tick, w) = (self.tick, &mut self.water);
         let was = (w.lit, w.alone.map(|t| t != 0), w.pair.map(|t| t != 0));
         let mut changed = false;
+        let mut upright = std::collections::BTreeMap::new();
         for (k, l) in water_plan().lanterns.iter().enumerate() {
             if w.lit[k] != 0 {
                 continue;
@@ -237,7 +253,23 @@ impl Room {
             w.alone[k] = if !here { 0 } else if w.alone[k] == 0 { tick.max(1) } else { w.alone[k] };
             w.pair[k] = if !mate { 0 } else if w.pair[k] == 0 { tick.max(1) } else { w.pair[k] };
             let paired = mate && tick - w.pair[k] >= WATER_PAIR;
-            if paired || here && tick - w.alone[k] >= WATER_ALONE {
+            // Only an upright-to-crouched transition at this very wick counts. A held
+            // dive, walking in low, or a crouch that missed the beat cannot fire later.
+            let mut caught = false;
+            if here && !mate {
+                for (actor, q, half) in &below {
+                    let p = &self.players[actor];
+                    if !near(q, l, *half) || !p.grounded || p.role.flying || p.tumble.is_some() || self.quest.party.active(*actor) {
+                        continue;
+                    }
+                    if !p.crouched {
+                        upright.insert(*actor, k);
+                    } else if w.upright.get(actor) == Some(&k) && water_echo_window(tick - w.alone[k]) {
+                        caught = true;
+                    }
+                }
+            }
+            if caught || paired || here && tick - w.alone[k] >= WATER_ALONE {
                 // Only the divers actually at this lantern when it lights earn its bit.
                 for (actor, q, half) in &below {
                     let p = &self.players[actor];
@@ -247,14 +279,19 @@ impl Room {
                         }
                     }
                 }
+                if caught {
+                    w.echoes |= 1 << k;
+                }
                 w.together |= paired;
                 (w.lit[k], w.alone[k], w.pair[k]) = (tick.max(1), 0, 0);
             }
         }
+        w.upright = upright;
         changed |= was != (w.lit, w.alone.map(|t| t != 0), w.pair.map(|t| t != 0));
         let last = *w.lit.iter().max().unwrap();
         if last != 0 && w.lit.contains(&0) && tick > last + WATER_FADE {
             w.lit = [0; 7];
+            w.echoes = 0;
             self.finery_quests.water.clear();
             w.together = false;
             changed = true;
@@ -497,6 +534,91 @@ mod water_tests {
         wait(&mut r, 76.);
         assert!(r.finery_quests.water.is_empty(), "a new ring starts without credit");
         assert_eq!((r.water.finale, r.water.lit), (0, [0; 7]));
+    }
+
+    fn crouch_for(r: &mut Room, actor: i32, seconds: f64, down: bool) {
+        for _ in 0..crate::ticks(seconds) {
+            press(r, actor, [0., 0.], down, false);
+            r.step();
+        }
+    }
+
+    #[test]
+    fn a_fresh_crouch_catches_the_echo_once_and_credits_only_the_diver_at_the_wick() {
+        let mut r = room(2);
+        dive(&mut r, 1);
+        go(&mut r, 1, &[[1.3, -3.2]]);
+        wait(&mut r, 0.2);
+        let k = 3;
+        let start = r.water.alone[k];
+        assert_ne!(start, 0);
+        while r.tick < start + crate::ticks(1.85) {
+            r.step();
+        }
+        crouch_for(&mut r, 1, 0.2, true);
+        let lit = r.water.lit[k];
+        assert!(lit > start && lit - start < crate::ticks(2.2));
+        assert_eq!(r.snapshot()["properties"][WATER_ECHO], 1 << k);
+        assert_eq!(r.finery_progress(&r.players[&1])[2], 1);
+        assert_eq!(r.finery_progress(&r.players[&2])[2], 0);
+        assert!(!r.water.together);
+        crouch_for(&mut r, 1, 3., true);
+        assert_eq!(r.water.lit[k], lit);
+        assert_eq!(r.water.echoes, 1 << k);
+        // An unfinished ring can expire. No old return wave should play on the next lighting.
+        r.tick += WATER_FADE;
+        wait(&mut r, 0.2);
+        assert_eq!(r.water.lit, [0; 7]);
+        assert_eq!(r.snapshot()["properties"][WATER_ECHO], 0);
+    }
+
+    #[test]
+    fn another_diver_cannot_inherit_a_departing_guests_ready_crouch() {
+        let mut r = room(1);
+        dive(&mut r, 1);
+        go(&mut r, 1, &[[1.3, -3.2]]);
+        wait(&mut r, 0.2);
+        assert_eq!(r.water.upright.get(&1), Some(&3));
+        r.leave(1).unwrap();
+        r.join_fixture(1, "new arrival".into()).unwrap();
+        assert!(!r.water.upright.contains_key(&1));
+    }
+
+    #[test]
+    fn holding_an_early_crouch_misses_the_wave_but_the_next_one_can_be_caught() {
+        let mut r = room(1);
+        dive(&mut r, 1);
+        go(&mut r, 1, &[[1.3, -3.2]]);
+        crouch_for(&mut r, 1, 2.7, true);
+        assert_eq!(r.water.lit, [0; 7]);
+        assert_eq!(r.water.echoes, 0);
+        crouch_for(&mut r, 1, 1., false);
+        let start = r.water.alone[3];
+        assert_ne!(start, 0);
+        while r.tick < start + crate::ticks(4.35) {
+            r.step();
+        }
+        crouch_for(&mut r, 1, 0.2, true);
+        assert_eq!(r.water.echoes, 1 << 3);
+        assert_ne!(r.water.lit[3], 0);
+    }
+
+    #[test]
+    fn a_skater_has_priority_over_the_echo() {
+        let mut r = room(2);
+        dive(&mut r, 1);
+        go(&mut r, 1, &[[1.3, -3.2]]);
+        wait(&mut r, 1.);
+        let [x, z] = water_plan().lanterns[3];
+        on_ice(&mut r, 2, x, z);
+        wait(&mut r, 0.65);
+        assert_ne!(r.water.pair[3], 0);
+        crouch_for(&mut r, 1, 0.2, true);
+        assert_eq!(r.water.lit[3], 0);
+        wait(&mut r, 1.);
+        assert!(r.water.together);
+        assert_ne!(r.water.lit[3], 0);
+        assert_eq!(r.water.echoes, 0);
     }
 
     #[test]

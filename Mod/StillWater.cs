@@ -133,7 +133,7 @@ namespace StarlightCabaret
             {
                 // At the end of the jetty: the one thing nobody should have to guess is the way home.
                 bool edge = Inside && ready && way == Way.None && ownAt.y > .25f && new Vector2(ownAt.x, ownAt.z).magnitude < 3.2f;
-                hint = edge ? L.T("Прыгни в воду") : "";
+                hint = edge ? L.T("Прыгни в воду") : Inside && ready ? EchoHint() : "";
                 return Inside;
             }
 

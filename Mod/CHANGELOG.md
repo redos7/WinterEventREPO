@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.34.99
+
+- A sixth secret place hides in the greenhouse. Follow the lights, ride the wind from flower to flower and call the Firebird at sunrise. Its costume has a moving crest, wings and a fan of tail feathers.
+- Mark a spot in the snow globe and rewind to it. Meet the ripples under the ice with a crouch. Aim at stars to draw a constellation, or join a friend to draw it together.
+- Freeze a faulty scene in the silent film. Everyone can keep moving and fix it before the projector starts again.
+- Update the mod and the native world together. Keep a backup of the world before the first visit.
+- В оранжерее спрятан шестой тайный мир. Идите за огоньками, перелетайте от цветка к цветку и позовите Жар-птицу на рассвете. У её костюма оживают хохолок, крылья и хвост.
+- В снежном шаре можно запомнить место и вернуться к нему по часам. Подо льдом присядьте в такт волнам. В облачном зале соединяйте звёзды взглядом или рисуйте созвездие вдвоём.
+- В немом кино можно остановить кадр. Пока плёнка стоит, игроки могут двигаться и вместе исправить сцену.
+- Обновите мод и игровой сервер вместе. Перед первым запуском сохраните резервную копию мира.
+
 ## 2.34.98
 
 - All five hidden worlds have new details and clearer controller prompts. Each rare costume has a longer quest with clues you can follow alone or with friends.

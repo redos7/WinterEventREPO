@@ -9,6 +9,10 @@
 
 This is the author's own statement about how the assets were made.
 
+## Garden of the First Sun
+
+The tree, bridges, night sky, flowers, animated Firebird and costume are original procedural models. The authoring scripts are `Authoring/dawn.py`, `dawn_bird.py` and `firebird_suit.py`. Blender renders the wardrobe portrait with `firebird_portrait.py`. The garden uses the existing Still Water and High Road shaders. The five bell tones and the bird's music are synthesized in `Mod/DawnSound.cs`.
+
 ## Kuzma and Varya’s postcard
 
 `Mod/Places/KuzmaAndVarya.jpg` is an original illustrated winter postcard generated with OpenAI ImageGen. The project’s Alba and Bram costume renders supplied the robot silhouettes. Kuzma wears a railway cap and Varya carries a lantern outside the hut. The loose card and the reading panel use the same image.

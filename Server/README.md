@@ -152,6 +152,30 @@ The Rust world includes the held or recently released object's pose and velociti
 
 Worlds with the `throw_aim` capability accept a throw with a prop index, an observed server tick, yaw and pitch at release. The world validates the hold and freshness, then computes the launch speed and rotation from its own state. Existing clients can still send a strength-only throw. Use the existing production transport with the 50 Hz PhysX motor profile and support for prop actions. The older C++ adapter in this checkout advertises motor profile 1. It cannot host the current client, which requires profile 3. The world archive does not replace the transport.
 
+## Playing in the secret rooms
+
+The library keeps its shifting gravity. The other rooms offer optional moves alongside their walking and cooperative routes.
+
+* In the snow globe, look down and use the action key on firm ground. Use it again within 30 seconds to return, even from midair. The world checks that the spot is clear. Boarding the train or leaving cancels the mark.
+* At a lantern beneath the ice, crouch when the two rings meet. Stand up to try again on the next beat. A partner skating overhead takes precedence.
+* In the cloud hall, stand on a star and look at another one on the floor. Confirm the gold preview with the action key. Step off before drawing again. All players contribute to the same seven lines.
+* In the silent film, the action key freezes a faulty scene for up to four seconds, once per loop for the whole cast. People can still move and repair the fault. A repair restarts the projector.
+* In the garden, jump from the golden circle of a flower you opened to ride the air over the arch. A hop to open the third flower is a separate jump.
+
+The world advertises `glass_watch`, `star_weave`, `film_hold` and `dawn_wind` in the implemented list. The ice uses the presence of `StarlightCabaret.water.echo`. Keep the client and world together for matching motion prediction.
+
+## The secret garden and the Firebird
+
+Build the client and Rust world from the same `Server/data/dawn.json`. Both embed the plan. The existing main map and Luxon transport from 2.34.98 can stay in place. A client hides the entrance unless the world advertises `dawn`.
+
+The five buds open in order for everyone. Visiting an open bud still counts for the guest who performs its gesture. The world tracks the guest by wardrobe profile and accepts a jump and a touch in either network order. Falling below the garden returns the guest to the first platform. Either return gate works at any time.
+
+Twelve seconds into the flight, the first eligible guest on the summit who has touched at least two distinct flowers earns the room's single Firebird outfit, preset 59. Guests who own another unique outfit can still help. The garden resets after 90 seconds of simulated time with nobody inside. The costume stays with its owner across visits and server restarts.
+
+The fifth entry of `others` in `red-native-world finery <private-state-dir> status` reports the Firebird. The local `release5` command removes its ownership in every running room. Existing release numbers retain their meanings.
+
+Run `cargo test --locked --release --lib dawn_tests` to check the route, delayed input, profile restoration, early exits and shared progress.
+
 ## Guest wardrobe
 
 Update the Rust world and all clients together to 2.27.0. The «Гостьи» tab adds Kitty, Pixie, Ruby, Cleo and Nyx (IDs 39–43). Earlier worlds reject these IDs. Existing costumes 1–38 keep their numbers and permissions.

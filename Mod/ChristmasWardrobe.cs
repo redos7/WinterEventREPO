@@ -43,8 +43,10 @@ namespace StarlightCabaret
             ("Clementine", L.T("Новогодний мандарин"), "Clementine"), ("Bijou", L.T("Ёлочный шар"), "Bijou"),
             ("Dasha", L.T("Матрёшка"), "Dasha"),
             ("", "", ""), ("", "", ""), ("", "", ""), // FineryKin holds these.
-            ("", "", ""), // Kept free: HostSuits.First counts from here.
-            (L.T("Ангел"), L.T("Ведущий · белые крылья"), ""), (L.T("Демон"), L.T("Ведущий · лава и пламя"), ""), (L.T("Король"), L.T("Ведущий · мантия и корона"), ""), (L.T("Леди"), L.T("Ведущая · вечернее платье"), "") // HostSuits.cs
+            ("", "", ""), // Silent film
+            (L.T("Ангел"), L.T("Ведущий · белые крылья"), ""), (L.T("Демон"), L.T("Ведущий · лава и пламя"), ""), (L.T("Король"), L.T("Ведущий · мантия и корона"), ""), (L.T("Леди"), L.T("Ведущая · вечернее платье"), ""), // HostSuits.cs
+            ("", "", ""), // 58 is the prison robe, never on the rack.
+            ("", "", ""), // FineryKin.Firebird
         });
         /// Pictures in the sheet of portraits; the single ones have their own.
         internal const int Pictured = 49;
@@ -71,7 +73,7 @@ namespace StarlightCabaret
             foreach(var preview in UnityEngine.Object.FindObjectsByType<PlayerAvatarMenu>(FindObjectsInactive.Include,FindObjectsSortMode.None))previews.Add(preview);
             choice = config.Bind("Wardrobe", "Selected costume", 1, new ConfigDescription(
                 string.Join(", ", Enumerable.Range(1, Options.Count).Where(p => Exists(p) || HostSuits.Is(p)).Select(preset => $"{preset} {Options[preset - 1].Name}")) + ". Applies at Starlight Cabaret.",
-                new AcceptableValueRange<int>(1, Options.Count)));
+                new AcceptableValueRange<int>(1, HostSuits.First + HostSuits.Count - 1)));
         }
 
         internal int Selected => Exists(choice.Value) || HostSuits.Is(choice.Value) ? choice.Value : 1;
@@ -85,14 +87,21 @@ namespace StarlightCabaret
             14 or 15 or 16 or 22 or 23 or 27 => 3,
             17 or 18 or 19 or 24 or 25 or 28 => 4,
             >= HostSuits.First and < HostSuits.First + HostSuits.Count => 4,
-            Finery.Preset or >= FineryKin.First and < FineryKin.First + FineryKin.Count => 0,
+            _ when FineryKin.Any(preset) => 0,
             _ => throw new ArgumentOutOfRangeException(nameof(preset))
         };
         internal static string RequiredRole(int preset) => Category(preset) switch
         {
             2 => "dj", 3 => "operator", 4 => "host", _ => null
         };
-        internal static bool Allowed(int preset) => preset == Finery.Preset ? Finery.Mine : FineryKin.Is(preset) ? FineryKin.Mine(preset) : HostSuits.Is(preset) && !HostSuits.Known ? false : RequiredRole(preset) == null || NativeCabaretClient.Active && RequiredRole(preset) == (string)StageRoles.Mine?["role"]?["kind"];
+        internal static bool Allowed(int preset)
+        {
+            if (preset == Finery.Preset) return Finery.Mine;
+            if (FineryKin.Is(preset)) return FineryKin.Mine(preset);
+            if (!Exists(preset) && !(HostSuits.Is(preset) && HostSuits.Known)) return false;
+            string role = RequiredRole(preset);
+            return role == null || NativeCabaretClient.Active && role == (string)StageRoles.Mine?["role"]?["kind"];
+        }
         // (A server that has not heard of a host's suit is told its cover.)
         int Chosen => Allowed(Selected) ? Selected : HostSuits.Is(Selected) && !HostSuits.Known && Allowed(HostSuits.Cover(Selected)) ? HostSuits.Cover(Selected) : 1;
         /// Which of the single ones is on, or 0.

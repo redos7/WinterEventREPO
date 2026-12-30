@@ -1010,6 +1010,7 @@ pub struct Room {
     water: StillWater,
     road: HighRoad,
     film: SilentFilm,
+    dawn: DawnGarden,
     owl: GladeOwl,
     star_door: Option<RigidBodyHandle>,
     station_door: Option<RigidBodyHandle>,
@@ -1171,6 +1172,7 @@ impl Room {
             water: StillWater { centre: install_water(&mut physics, &map)?, ..Default::default() },
             road: HighRoad { here: install_road(&mut physics, &map)?, ..Default::default() },
             film: SilentFilm { centre: install_film(&mut physics, &map), ..Default::default() },
+            dawn: DawnGarden { centre: install_dawn(&mut physics, &map), ..Default::default() },
             owl: GladeOwl::default(),
             map,
             physics,
@@ -1477,11 +1479,15 @@ impl Room {
         self.road.ready.remove(&actor);
         self.road.on.remove(&actor);
         self.road.last.remove(&actor);
+        self.glass.watches.remove(&actor);
         self.water.deep.remove(&actor);
+        self.water.upright.remove(&actor);
         self.finery_here.remove(&actor);
         self.hour.walks.remove(&actor);
         self.moon.stood.remove(&actor);
         self.film.cast.retain(|a| *a != actor);
+        self.dawn.leaps.remove(&actor);
+        self.dawn.temporary.remove(&actor);
         self.party_check_host();
         if self.broadcast == actor { self.broadcast = 0; }
         if self.microphone_owner == actor { self.microphone_owner = 0; }
@@ -1628,8 +1634,17 @@ impl Room {
             if key == ROAD_READY {
                 return self.road_ready(actor);
             }
+            if key == ROAD_WEAVE {
+                return self.road_weave(actor, value.as_i64().unwrap_or(-1));
+            }
+            if key == DAWN_USE {
+                return self.dawn_use(actor, value.as_i64().unwrap_or(-1));
+            }
             if key == FILM_ENTER {
                 return self.film_enter(actor);
+            }
+            if key == FILM_HOLD {
+                return self.film_hold(actor, value);
             }
             if key == WATER_ENTER {
                 return self.water_enter(actor);
@@ -1639,6 +1654,9 @@ impl Room {
             }
             if key == GLASS_RIDE {
                 return self.glass_ride(actor, value.as_i64() == Some(1));
+            }
+            if key == GLASS_TIME {
+                return self.glass_time(actor, value.as_i64().unwrap_or(-1));
             }
             if key == GLASS_TURN {
                 return self.glass_turn(actor);
@@ -2499,6 +2517,7 @@ impl Room {
             p.deck_carry = carry;
             p.jump_cooldown = (p.jump_cooldown - dt).max(0.);
             p.coyote = if p.grounded && p.launch { 0.25 } else if p.grounded { 0. } else { (p.coyote - dt).max(0.) };
+            let mut spring = false;
             if fresh && p.jump_buffer > 0. && p.coyote > 0. && p.jump_cooldown <= 0. {
                 let origin = self.physics.bodies[p.body].translation();
                 // The impulse builds on whatever the body is already rising at: running up a ramp
@@ -2520,6 +2539,10 @@ impl Room {
                 p.jump_buffer = 0.;
                 p.jump_cooldown = if p.crawling { 0.3 } else { 0.1 };
                 if !p.crawling || takeoff > 0. {
+                    if p.in_doorway() {
+                        spring = p.grounded && !p.crawling;
+                        self.dawn.launch(*actor, origin - Vector::Y * p.half(), self.tick);
+                    }
                     impulse.y = (takeoff - velocity.y) * BODY_MASS;
                     p.coyote = 0.;
                     p.grounded = false;
@@ -2552,6 +2575,16 @@ impl Room {
                 impulse = frame.rotation * impulse + frame.gravity_impulse(GRAVITY);
             }
             Self::road_legs(&self.road, self.map.origin, p, p.aloft(self.library_door, at), at, velocity, &mut impulse);
+            if !p.grounded && p.in_dawn(self.library_door, at) {
+                let marks = self.dawn.marks(&self.finery_quests, p, *actor).unwrap_or(0);
+                if let Some(wind) = self.dawn.wind(at - Vector::Y * p.half(), velocity, marks, spring) {
+                    // The current supports the feet and gives the pace this step.
+                    // Leave both the stride and the rise checks in force.
+                    p.footing = Some((frame.level - p.half(), p.warp));
+                    (p.motor.state[4], p.motor.state[5]) = (wind.x, wind.z);
+                    impulse = (wind + Vector::Y * (GRAVITY * crate::physics::STEP) - velocity) * BODY_MASS;
+                }
+            }
             p.brought = (self.physics.bodies[p.body].linvel() + impulse / BODY_MASS).length() + GRAVITY * crate::physics::STEP;
             // (Nothing given, nothing woken: a body at rest is let go to sleep.)
             if impulse != Vector::ZERO {
@@ -2574,6 +2607,7 @@ impl Room {
         self.glass_tick();
         self.water_tick();
         self.film_tick();
+        self.dawn_tick();
         self.road_tick();
         self.owl_tick();
         self.props_hold();
@@ -2808,6 +2842,7 @@ impl Room {
                     if let Some(door) = self.library_door
                         && !p.behind_glass(library_door, self.physics.bodies[p.body].translation())
                         && !p.in_film(library_door, self.physics.bodies[p.body].translation())
+                        && !p.in_dawn(library_door, self.physics.bodies[p.body].translation())
                         && !p.under_ice(library_door, self.physics.bodies[p.body].translation())
                         && !p.aloft(library_door, self.physics.bodies[p.body].translation())
                         && p.walk_doorway(&mut self.physics, door, before)
@@ -2836,6 +2871,7 @@ impl Room {
             let mut library = self.library_door.filter(|_| p.in_doorway());
             let town = p.behind_glass(library, pos);
             let film = p.in_film(library, pos);
+            let dawn = p.in_dawn(library, pos);
             let water = p.under_ice(library, pos);
             if p.aloft(library, pos) {
                 // Over the estate and nowhere else; what is under it is the estate's own.
@@ -2846,7 +2882,7 @@ impl Room {
             } else if library.is_none() && wing.is_none() && Self::road_cross(&self.road, origin, !self.quest.party.running() && !p.role.flying && p.tumble.is_none() && p.seat.is_none(), tick, &mut self.physics, p, *actor, self.library_door) {
                 self.revision += 1;
             }
-            let recovery_y = if water { self.map.origin[1] - 20. } else if town || film { self.map.origin[1] + GLASS_AT[1] - 12. } else { library.map_or(origin[1] - 15., |door| door.y + LIBRARY_RECOVERY_Y) };
+            let recovery_y = if water { self.map.origin[1] - 20. } else if town || film || dawn { self.map.origin[1] + GLASS_AT[1] - 12. } else { library.map_or(origin[1] - 15., |door| door.y + LIBRARY_RECOVERY_Y) };
             if !pos.is_finite() || pos.y < recovery_y {
                 if library.take().is_some() {
                     p.set_doorway(&mut self.physics, false);
@@ -2868,6 +2904,10 @@ impl Room {
                 let centre = self.map.point(WATER_AT);
                 pos.x = pos.x.clamp(centre.x - WATER_REACH, centre.x + WATER_REACH);
                 pos.z = pos.z.clamp(centre.z - WATER_REACH, centre.z + WATER_REACH);
+            } else if dawn && library.is_some() {
+                let centre = self.map.point(DAWN_AT);
+                pos.x = pos.x.clamp(centre.x - DAWN_REACH, centre.x + DAWN_REACH);
+                pos.z = pos.z.clamp(centre.z - DAWN_REACH, centre.z + DAWN_REACH);
             } else if film && library.is_some() {
                 let centre = self.map.point(FILM_AT);
                 pos.x = pos.x.clamp(centre.x - FILM_HALF[0] - 1., centre.x + FILM_HALF[0] + 1.);
@@ -2975,7 +3015,7 @@ impl Room {
                     row["moon_light"] = json!(spot);
                 }
                 self.hour_row(*actor, p, &mut row);
-                self.finery_row(p, &mut row);
+                self.finery_row(*actor, p, &mut row);
             }
             // A local contact is constant throughout a hold. Send it once per change,
             // including an explicit null on release for incremental player patches.
@@ -3051,6 +3091,7 @@ impl Room {
         self.water_put(&mut state);
         self.road_put(&mut state);
         self.film_put(&mut state);
+        self.dawn_put(&mut state);
         self.jail_put(&mut state);
         state["players"] = Value::Array(players);
         if let Some(archive) = self.photos.snapshot() {
@@ -4061,6 +4102,7 @@ include!("winter_glass.rs");
 include!("high_road.rs");
 include!("still_water.rs");
 include!("silent_film.rs");
+include!("dawn.rs");
 include!("glade_owl.rs");
 include!("hall_lights.rs");
 include!("host_hall.rs");

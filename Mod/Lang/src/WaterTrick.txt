@@ -1,0 +1,10 @@
+= Присядьте, когда кольца совпадут
+> Crouch when the rings line up
+= Кольца совпали • Присядьте сейчас!
+> Rings aligned • Crouch now!
+= Встаньте, чтобы поймать следующее эхо
+> Stand up to catch the next echo
+= Эхо зажгло фонарь
+> The echo lit the lantern
+= Вас нашли на льду • Останьтесь у фонаря
+> Someone found you on the ice • Stay by the lantern

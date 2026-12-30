@@ -21,6 +21,11 @@ namespace StarlightCabaret
         internal static bool Filmed => instance && instance.film != null && instance.film.Inside;
         /// The curtains open for it as for any film.
         internal static bool FilmWay => instance && instance.film != null && instance.film.Way > .01f;
+        internal static bool UseFilmHold(bool pressed, KeyCode key, out string hint)
+        {
+            hint = "";
+            return Filmed && instance.film.Hold(pressed, key, out hint);
+        }
         /// A silent film: nobody in it is heard, and nobody in it hears. Everybody else as ever.
         internal static float FilmVoice(Vector3 speaker) => Filmed || InFilm(speaker) ? 0 : 1;
 
@@ -55,6 +60,103 @@ namespace StarlightCabaret
             /// Which thing is going wrong just now, or -1.
             int Fault() { if (coloured || ending || Told(3) == 0) return -1; for (int k = 0; k < 4; k++) if (at >= Wrong[k, 0] && at < Wrong[k, 1] && !Right(k)) return k; return -1; }
 
+            // Columns 10–12 are optional. A new guest can reconstruct the same
+            // still from the two server timestamps, without a local stopwatch.
+            float holdLeft, holdSpan, stoppedTime;
+            float heldFor, holdAskedAt = -9, fixedAt = -9;
+            int stillStamp, askedShot;
+            bool stopped;
+            // Snow, smoke and idle movements have a continuous local phase.
+            // Remove only frames actually spent looking at the still.
+            float SetTime => Time.unscaledTime - stoppedTime;
+            void ProjectorClock()
+            {
+                float t = Since(3);
+                holdLeft = 0;
+                holdSpan = NativeCabaretClient.Implements("film_hold") ? Told(12) * .001f : 0;
+                int stamp = Told(10);
+                if (holdSpan > 0 && stamp != 0 && Told(3) != 0)
+                {
+                    // A delayed motion sample can adjust the local estimate backwards.
+                    // Don't restart the pause or count down the same second twice.
+                    heldFor = Mathf.Max(stamp == stillStamp ? heldFor : 0, Since(10));
+                    t = PostRules.Age(stamp, Told(3)) + Mathf.Max(0, heldFor - holdSpan);
+                    holdLeft = Mathf.Max(0, holdSpan - heldFor);
+                }
+                stillStamp = stamp;
+                if (float.IsInfinity(t)) { round = 1; at = 0; }
+                else { round = (int)(t / Round) + 1; at = t % Round; }
+            }
+
+            string RepairCue(int k)
+            {
+                // At the top of its arc the hat can only be reached by jumping. In a still,
+                // help a guest facing the wrong way find the mark before the projector starts.
+                Vector3 spot = RepairAt(k);
+                var eye = Camera.main;
+                if (holdLeft > 0 && eye)
+                {
+                    var delta = Stand(spot) - eye.transform.position;
+                    delta.y = 0;
+                    if (delta.sqrMagnitude > 1.6f)
+                    {
+                        float side = Vector3.Dot(eye.transform.right, delta.normalized);
+                        float front = Vector3.Dot(eye.transform.forward, delta.normalized);
+                        if (front < -.75f) return L.T("Обернитесь к метке");
+                        if (front < .45f && Mathf.Abs(side) > .5f)
+                            return side < 0 ? L.T("Метка слева") : L.T("Метка справа");
+                    }
+                }
+                return k switch
+                {
+                    0 => spot.y > 1.94f ? L.T("Подпрыгните за шляпой") : L.T("Поймайте шляпу"),
+                    1 => L.T("Постойте у фонаря"),
+                    2 => L.T("Постойте у стрелки"),
+                    _ => L.T("Подберите розу")
+                };
+            }
+
+            internal bool Hold(bool pressed, KeyCode key, out string hint)
+            {
+                hint = "";
+                if (!ready || holdSpan <= 0 || PartyGame.Playing || StageRoles.Flying) return false;
+                int k = Fault();
+                if (k < 0)
+                {
+                    if (ending || coloured || Time.unscaledTime - fixedAt > 1.3f) return false;
+                    int count = 0;
+                    for (int i = 0; i < 4; i++) if (Right(i)) count++;
+                    hint = L.F("Сцена спасена • Исправлено {0}/4", count);
+                    return true;
+                }
+                if (holdLeft > 0)
+                {
+                    hint = L.F("Стоп-кадр • {0} с • {1}", Mathf.CeilToInt(holdLeft), RepairCue(k));
+                    return true;
+                }
+                if (Told(11) == round || at < Wrong[k, 0] + 1 || (bool?)NativeCabaretClient.PlayerRow(CabaretNetwork.Actor)?["tumbling"] == true)
+                {
+                    hint = RepairCue(k);
+                    return true;
+                }
+                int start = unchecked(Told(3) + (round - 1) * (int)(Round * 1000) + (int)(Wrong[k, 0] * 1000));
+                if (askedShot == start && Time.unscaledTime - holdAskedAt < 1.15f)
+                {
+                    hint = L.T("Останавливаем плёнку…");
+                    return true;
+                }
+                hint = key + L.F("   Стоп-кадр на {0} с • Один раз за круг", Mathf.RoundToInt(holdSpan));
+                if (pressed)
+                {
+                    // Identify the shot, not the guest. A request still in
+                    // flight when the scene changes must miss the new scene.
+                    askedShot = start;
+                    holdAskedAt = Time.unscaledTime;
+                    NativeCabaretClient.AskProperty(Key + ".hold", start);
+                }
+                return true;
+            }
+
             // The locked projector offers one lead at a time. The four strips belong to
             // the room, so the next lead also advances when another guest finds one.
             bool byProjector;
@@ -87,7 +189,7 @@ namespace StarlightCabaret
                 var body = pc.rb.position;
                 bool inside = NativeCabaretClient.InDoorway && InFilm(body);
                 if (inside != Inside) Go(inside);
-                float t = Since(3); if (float.IsInfinity(t)) { round = 1; at = 0; } else { round = (int)(t / Round) + 1; at = t % Round; }
+                ProjectorClock();
                 end = Since(8); ending = end < Finale + 2; float over = Since(9); coloured = over < 240;
                 var foot = Told(2) == 1 ? OnFloor : OnStage;
                 // The server stops accepting visitors while the final scene is playing.
@@ -115,12 +217,35 @@ namespace StarlightCabaret
                 Applause(body, over);
                 if (Inside && ready)
                 {
+                    if (holdLeft > 0 && stopped) stoppedTime += Time.unscaledDeltaTime;
                     // The splice clicks once when the room confirms a repair, even if another guest made it.
-                    if (lastFault >= 0 && Told(4 + lastFault) == round) Click(Spot(lastFault));
+                    if (lastFault >= 0 && Told(4 + lastFault) == round)
+                    {
+                        fixedAt = Time.unscaledTime;
+                        Click(Spot(lastFault));
+                        if (holdSpan > 0) Mended();
+                    }
                     lastFault = Fault();
                     Play(); HushSome();
                 }
-                Music();
+                bool still = Inside && ready && holdLeft > 0;
+                if (still != stopped)
+                {
+                    stopped = still;
+                    if (still)
+                    {
+                        piano.Pause(); reel.Pause();
+                        beatLeft = 0;
+                        if (heldFor < .6f) Gate(1);
+                    }
+                    else
+                    {
+                        if (piano) piano.UnPause();
+                        if (reel) reel.UnPause();
+                    }
+                }
+                if (still) Countdown();
+                if (!still) Music();
                 Show();
             }
 
@@ -130,7 +255,7 @@ namespace StarlightCabaret
                 float dt = Time.unscaledDeltaTime;
                 was = Mathf.MoveTowards(was, Inside ? 1 : 0, dt * (Inside ? 4 : 1.2f));
                 SilentPicture.Whole = was;
-                float t = Time.unscaledTime;
+                float t = SetTime;
                 // It breathes, it does not flash.
                 SilentPicture.Flicker = Inside ? .022f * Mathf.Sin(t * 9.1f + 1.7f * Mathf.Sin(t * 2.3f)) + .014f * Mathf.Sin(t * 5.3f) : 0;
                 SilentPicture.Grain = .11f;
@@ -156,6 +281,10 @@ namespace StarlightCabaret
             void Go(bool inside)
             {
                 Inside = inside; white = 1; stepped = 0; was = inside ? 1 : 0; lastFault = -1;
+                holdAskedAt = fixedAt = -9;
+                stillStamp = beatLeft = 0;
+                if (shutter) shutter.Stop();
+                if (flourish) flourish.Stop();
                 if (inside) Hush(); else Wake();
             }
 
@@ -209,7 +338,7 @@ namespace StarlightCabaret
             }
             void Clear()
             {
-                Wake(); ready = false; ClearMusic();
+                Wake(); ready = stopped = false; ClearMusic();
                 foreach (var o in made) if (o) Destroy(o);
                 made.Clear(); root = null; ClearTown();
             }
@@ -222,7 +351,7 @@ namespace StarlightCabaret
             void Pieces(Vector3 body)
             {
                 int mask = Told(0), here = -1;
-                if (NativeCabaretClient.InDoorway && !Inside)
+                if (NativeCabaretClient.InDoorway && !Inside && !InDawn(body))
                     here = Aloft(body) ? 3 : FarWest(body) ? 1 : UnderIce(body) ? 2 : 0;
                 if (gone >= 0) { Flutter(); return; }
                 if (here != lyingAt && lying) ClearPieces();
