@@ -43,9 +43,22 @@ pub enum Command {
         actor: i32,
         name: String,
     },
+    /// Private adapter lookup before joining. Neither the invitation nor
+    /// the resulting profile belongs in a snapshot or a log.
+    Admission {
+        room: String,
+        invitation: String,
+        proof: String,
+    },
     Leave {
         room: String,
         actor: i32,
+    },
+    ResolveWardrobe {
+        room: String,
+        actor: i32,
+        previous: i32,
+        retired: bool,
     },
     /// Private transport notification. A silent passenger can still reconnect
     /// to the same session after the express has reclaimed their place.
@@ -65,6 +78,8 @@ pub enum Command {
         /// Negotiated by the local adapter. Old adapters still need pages in snapshots.
         #[serde(default)]
         direct: bool,
+        #[serde(default)]
+        reconnect: bool,
     },
     Role { room: String, actor: i32, role: crate::world::StageRole },
     /// Trusted control only: every prop back to its authored place.
@@ -208,7 +223,7 @@ impl Engine {
         self.screen = Some(crate::world::ScreenLink::start(dir)?);
         Ok(())
     }
-    /// (2.35) A word from this machine only: `red-native-world finery <state-dir> status|release[1-3]` leaves it in the private
+    /// (2.35) A word from this machine only: `red-native-world finery <state-dir> status|release[1-4]` leaves it in the private
     /// state directory and waits for the answer beside it.
     pub fn attach_desk(&mut self, dir: std::path::PathBuf) {
         self.desk = Some(dir);
@@ -310,6 +325,8 @@ impl Engine {
                 // The world's rate (ticks a second): clients count the ticks they are told of by it.
                 s["tick_hz"] = json!(crate::TICK_HZ);
                 s["bridge_delta"] = json!(1);
+                s["bridge_reconnect"] = json!(1);
+                s["bridge_admission"] = json!(1);
                 self.dirty = true;
                 Ok(s)
             }
@@ -336,6 +353,11 @@ impl Engine {
                 self.dirty = true;
                 Ok(json!({"deleted":true}))
             }
+            Command::Admission { room, invitation, proof } => {
+                let r = self.rooms.get(&room).ok_or("room_not_found")?;
+                let profile = r.admission_profile(&invitation, &proof)?;
+                Ok(json!({"profile":format!("{profile:016x}")}))
+            }
             Command::Join { room, actor, name } => {
                 let r = self.room(&room)?;
                 r.join(actor, name)?;
@@ -349,6 +371,11 @@ impl Engine {
                 let ack = json!({"left":actor,"tick":r.tick,"revision":r.revision});
                 self.dirty = true;
                 Ok(ack)
+            }
+            Command::ResolveWardrobe { room, actor, previous, retired } => {
+                let incumbent = self.room(&room)?.resolve_wardrobe(actor, previous, retired)?;
+                self.dirty = true;
+                Ok(json!({"wardrobe_incumbent":incumbent}))
             }
             Command::TrainTimeout { room, actor } => {
                 let released = self.room(&room)?.release_silent_rider(actor);
@@ -365,6 +392,7 @@ impl Engine {
                 actor,
                 action,
                 direct,
+                reconnect,
             } => {
                 let r = self.room(&room)?;
                 let ledger = direct && matches!(&action, Action::Quest {
@@ -380,8 +408,11 @@ impl Engine {
                         _ => None,
                     }
                 } else { None };
-                r.action(actor, action)?;
+                let incumbent = r.bridge_action(actor, action, reconnect)?;
                 let mut ack = json!({"accepted":true,"tick":r.tick,"revision":r.revision,"epoch":r.epoch});
+                if let Some(old) = incumbent {
+                    ack["wardrobe_incumbent"] = json!(old);
+                }
                 if ledger {
                     ack["ledger"] = r.take_private_ledger();
                 }
@@ -488,4 +519,81 @@ pub fn read_ledger(path: &Path) -> LedgerFile {
         eprintln!("ledger_unreadable: {e} (starting with no history)");
         LedgerFile::default()
     })
+}
+
+#[cfg(test)]
+mod admission_tests {
+    use super::*;
+
+    // Disposable RSA-2048 key, OpenSSL dgst -sha256 -sign over the UTF-8
+    // admission domain, room and invitation separated by LF, no trailing LF.
+    const ROOM: &str = "Winter雪";
+    const INVITATION: &str = "AbCdEf0123456789AbCdEf0123456789";
+    const PROOF: &str = concat!(
+        "de0ac1aeb35adbe4ac9d0875f711732277b554af2080995176e306894f2e32bb5c17a01a87096477a3e81e38df022e97",
+        "118fec9187216441f75a17939711ff4c14581433b4d242ed8dce8355d2a407e87d6a2d29de96e5efe2e2a03433b7a045",
+        "cc316d2ac29aecc9a0eb88b252b14e724367030ff12ae73a38b0180e94570bdbf18a9c800204c620eae51c167d6dff29",
+        "e0a258f98d92cd16678e8db90a8858406cc99f5a34f3e63de3f28c107a20d7fb04d27af7d2e2db5fff2a3d2a139ccb26",
+        "22e6bdda48dc597b4605e84bab1d8592e64e3977ff7393739b58184c44f7e0bdd91d13fddd6a53cb9ff8def5d42f22cf",
+        "91dc7f131c2fbeadc0b0e8dda23e98cb6427407a358e498c3952f300f39596c9fa16527cdfb23f31135b6e96ec4ca844",
+        "0a30d5ff524b1c3844c3de07e90d4578f2a1615cc5e1844fc51596b8b1cc94cb276f1849a88e8735418f6f87d7a96cf4",
+        "2cb9dfcc82b923cfabab8c1716f9b3c032d68346445420feefa06962ea817efd993542748e673a7a04cdab342500bf38",
+        "41c2d45c9a09c65692f24e2b0c6a99f48b26a4a118d0b08cb9b7c0f1f9c90781b153fce000327359831c24d13495ed20",
+        "427581906d374d6c3fb26caec22a2d919849608846daa166556dede891ee6bb043808e06a5a45c4c71a0072558ff35eb",
+        "50c9b602fa6c6f515c21dceb44ddaf01eac0bac12cda4c17edace9d32315bf72",
+    );
+
+    fn request(engine: &mut Engine, room: &str, invitation: &str, proof: &str) -> Value {
+        let line = json!({"v":PROTOCOL, "id":24, "command":{
+            "op":"admission", "room":room, "invitation":invitation, "proof":proof
+        }});
+        serde_json::from_slice(&engine.reply(line.to_string().as_bytes(), 256)).unwrap()
+    }
+
+    #[test]
+    fn admission_only_reports_the_room_profile_to_the_private_bridge() {
+        let mut engine = Engine::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        engine.execute(Command::Create { room: ROOM.into() }).unwrap();
+        let opened = engine.execute(Command::Open { room: ROOM.into(), open: true }).unwrap();
+        assert_eq!(opened["bridge_admission"], 1);
+        engine.execute(Command::Join { room: ROOM.into(), actor: 1, name: "Pip".into() }).unwrap();
+        engine.dirty = false;
+        let before = engine.rooms[ROOM].snapshot();
+        assert!(before.get("bridge_admission").is_none());
+        let estate = serde_json::to_vec(&engine.rooms[ROOM].estate()).unwrap();
+        assert_eq!(request(&mut engine, ROOM, INVITATION, PROOF), json!({
+            "v":PROTOCOL, "id":24, "ok":true, "data":{"profile":"e881fd519e984584"}
+        }));
+        assert!(!engine.dirty);
+        assert_eq!(before, engine.rooms[ROOM].snapshot());
+        assert_eq!(estate, serde_json::to_vec(&engine.rooms[ROOM].estate()).unwrap());
+    }
+
+    #[test]
+    fn admission_rejects_other_rooms_invitations_bad_signatures_and_malformed_encodings() {
+        let mut engine = Engine::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        for room in [ROOM, "Winter"] {
+            engine.execute(Command::Create { room: room.into() }).unwrap();
+        }
+        engine.dirty = false;
+        let mut changed = PROOF.to_owned();
+        changed.replace_range(512..513, if &PROOF[512..513] == "0" { "1" } else { "0" });
+        let uppercase = PROOF.to_ascii_uppercase();
+        let unicode = format!("雪{}", &PROOF[3..]);
+        for (room, invitation, proof) in [
+            ("Winter", INVITATION, PROOF),
+            (ROOM, "ZbCdEf0123456789AbCdEf0123456789", PROOF),
+            (ROOM, &INVITATION[1..], PROOF),
+            (ROOM, "_bCdEf0123456789AbCdEf0123456789", PROOF),
+            (ROOM, INVITATION, changed.as_str()),
+            (ROOM, INVITATION, uppercase.as_str()),
+            (ROOM, INVITATION, unicode.as_str()),
+            (ROOM, INVITATION, &PROOF[1..]),
+        ] {
+            assert_eq!(request(&mut engine, room, invitation, proof),
+                json!({"v":PROTOCOL, "id":24, "ok":false, "error":"invalid_admission"}));
+        }
+        assert!(!engine.dirty);
+        assert!(engine.rooms.values().all(|r| r.len() == 0));
+    }
 }

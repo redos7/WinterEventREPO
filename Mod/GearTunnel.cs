@@ -94,9 +94,9 @@ namespace StarlightCabaret
                 Hand(new Vector3(4.5f,-19.17f,18.19f),back,.83f);
                 for (int i=0;i<7;i++)
                     Ring(new Vector3(4.5f,-25,16.4f+i*2.96f),Quaternion.identity,1.05f);
-                for (int i=0;i<15;i++)
+                for (int i=0;i<HourTune.Rings;i++)
                 {
-                    float z=48+i*3.12f;
+                    float z=HourTune.At(i);
                     rings[0,i]=gears.Count;
                     Ring(new Vector3(4.5f,-25,z),Quaternion.identity,1.1f);
                     rings[1,i]=gears.Count;

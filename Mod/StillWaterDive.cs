@@ -30,7 +30,7 @@ namespace StarlightCabaret
             /// Crouching down to the reflection, still: how long, for the reflection to do its part.
             internal float Crouched => crouched;
 
-            void Dive(Vector3 body, Vector3 off, float far)
+            void Dive(float far)
             {
                 float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
                 var pc = PlayerController.instance;
@@ -42,7 +42,7 @@ namespace StarlightCabaret
                 {
                     case Way.None:
                         if (crouched > 1.1f) { way = Way.Down; at = 0; asks = 0; from = OwnPitch; DiveSound(true); }
-                        else if (Inside && Deep(OwnWater(body))) { way = Way.Sink; at = 0; from = OwnPitch; DiveSound(false); }
+                        else if (Inside && Deep(ownAt)) { way = Way.Sink; at = 0; from = OwnPitch; DiveSound(false); }
                         break;
                     case Way.Down:
                         // Standing up again before the water closes is a change of mind.
@@ -59,7 +59,7 @@ namespace StarlightCabaret
                         }
                         break;
                     case Way.Sink:
-                        if (Inside && !Deep(OwnWater(body)) && at > .3f || at > 3) way = Way.None;
+                        if (Inside && !Deep(ownAt) && at > .3f || at > 3) way = Way.None;
                         break;
                     case Way.Rise:
                         // The first frames on another side are long ones: they pass in the dark too.
@@ -72,7 +72,8 @@ namespace StarlightCabaret
                 warm = Mathf.MoveTowards(warm, way == Way.Rise && Inside ? 1 : way == Way.Wait ? .55f : 0, dt * 1.2f);
                 Veil();
             }
-            static bool Deep(Vector3 own) => own.x * own.x + own.z * own.z < 1.0f && own.y < .2f;
+            const float DeepRadius = 1.05f; // WATER_DEEP in still_water.rs
+            static bool Deep(Vector3 own) => own.x * own.x + own.z * own.z < DeepRadius * DeepRadius && own.y < .2f;
 
             /// The world has changed sides: called once, as soon as this client knows.
             void Turned(bool inside)

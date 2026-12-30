@@ -7,7 +7,7 @@
 // Who plays hide and seek or tag at the time lights nothing (it would give a hider away), nor does a flying operator.
 //
 // The tree. A guest beside the tree on the ceiling may touch it, once: a light in the colour of their robot stays on it,
-// for later evenings too (EstateSave.tree). Whose it is is kept as a hash of the name and never sent or logged.
+// for later evenings too (EstateSave.tree). The room stores the verified wardrobe owner, never a display name.
 //
 // Only the state goes out, as two properties of whole numbers, which an older client keeps and never looks at.
 const MOON_ISLES: [[f32; 2]; 8] =
@@ -115,7 +115,7 @@ impl Room {
         let standing: Vec<_> = self
             .players
             .iter()
-            .filter(|(actor, p)| p.in_doorway() && !p.role.flying && p.tumble.is_none() && !self.quest.party.active(**actor))
+            .filter(|(actor, p)| p.in_doorway() && !p.removed && !p.role.flying && p.tumble.is_none() && !self.quest.party.active(**actor))
             .filter_map(|(actor, p)| Some((*actor, MoonThreads::seal(self.physics.bodies[p.body].translation() - well)?)))
             .collect();
         if self.moon.step(self.tick, standing.into_iter()) {
@@ -138,7 +138,7 @@ impl Room {
         if !p.in_doorway() || self.activities.tree.is_empty() {
             return None;
         }
-        let who = crate::activities::TreeLight::person(&self.room, &p.name);
+        let who = p.finery_identity?;
         self.activities.tree.iter().find(|l| l.who == who).map(|l| l.spot)
     }
     /// The guest's own light: one a person, whatever they are connected as.
@@ -151,7 +151,7 @@ impl Room {
         {
             return Err("out_of_reach".into());
         }
-        let who = crate::activities::TreeLight::person(&self.room, &p.name);
+        let who = p.finery_identity.ok_or("out_of_reach")?;
         let colour = p.colors.get(..2).and_then(|c| u8::from_str_radix(c, 16).ok()).unwrap_or(0);
         if crate::activities::TreeLight::add(&mut self.activities.tree, who, colour) {
             self.revision += 1;
@@ -170,7 +170,7 @@ mod moon_tests {
         let mut r = Room::new("moon".into(), map, 1).unwrap();
         r.open = true;
         for a in 1..=guests {
-            r.join(a, format!("guest-{a}")).unwrap();
+            r.join_fixture(a, format!("guest-{a}")).unwrap();
         }
         r
     }
@@ -203,7 +203,7 @@ mod moon_tests {
         }
         assert!(r.moon.finale != 0);
         // A late guest is told all of it.
-        r.join(3, "late".into()).unwrap();
+        r.join_fixture(3, "late".into()).unwrap();
         let told = r.snapshot()["properties"][MOON_KEY].as_array().unwrap().clone();
         assert!(told.len() == 25 && told.iter().all(|v| v.as_i64().unwrap() != 0));
         wait(&mut r, 51.);
@@ -245,6 +245,59 @@ mod moon_tests {
         r.tick = at + MOON_THREAD_KEEP;
         wait(&mut r, 0.5);
         assert_eq!((lit(&r), r.moon.seals), (0, [[0; 8]; 2]));
+    }
+
+    #[test]
+    fn four_guests_resume_the_threads_without_inheriting_standing_time() {
+        let mut r = room(3);
+        put(&mut r, 1, 0, 0);
+        put(&mut r, 2, 1, 0);
+        put(&mut r, 3, 0, 1);
+        wait(&mut r, 1.5);
+        assert_eq!(lit(&r), 1);
+        r.join_fixture(4, "late".into()).unwrap();
+        assert_ne!(r.snapshot()["properties"][MOON_KEY][16], 0);
+        put(&mut r, 4, 1, 1);
+        wait(&mut r, 0.7);
+        r.leave(4).unwrap();
+        r.join_fixture(7, "late".into()).unwrap();
+        put(&mut r, 7, 1, 1);
+        wait(&mut r, 0.6);
+        assert_eq!(lit(&r), 1);
+        wait(&mut r, 0.7);
+        assert_eq!(lit(&r), 2);
+        for isle in [2, 4, 6] {
+            for (actor, side, offset) in [(1, 0, 0), (2, 1, 0), (3, 0, 1), (7, 1, 1)] {
+                put(&mut r, actor, side, isle + offset);
+            }
+            wait(&mut r, 1.5);
+        }
+        assert_ne!(r.moon.finale, 0);
+        assert_eq!(lit(&r), 8);
+    }
+
+    #[test]
+    fn a_departing_guest_cannot_finish_a_seal_or_lend_a_head_start() {
+        let mut r = room(3);
+        r.set_role(3, StageRole::Host).unwrap();
+        put(&mut r, 1, 0, 1);
+        put(&mut r, 2, 1, 1);
+        wait(&mut r, 0.8);
+        r.kick(3, 2, "test").unwrap();
+        wait(&mut r, 0.6); // Still connected while the adapter closes.
+        assert_ne!(r.moon.seals[0][1], 0);
+        assert_eq!(lit(&r), 0);
+        assert!(!r.moon.stood.contains_key(&2));
+
+        put(&mut r, 1, 0, 4);
+        wait(&mut r, 0.8);
+        r.leave(1).unwrap();
+        r.join_fixture(1, "newcomer".into()).unwrap();
+        put(&mut r, 1, 0, 4);
+        wait(&mut r, 0.6);
+        assert_eq!(r.moon.seals[0][4], 0);
+        wait(&mut r, 0.8);
+        assert_ne!(r.moon.seals[0][4], 0);
     }
 
     #[test]
@@ -297,7 +350,7 @@ mod moon_tests {
         assert_eq!(r.activities.tree[0].colour, 7);
         // Gone and back as another connection.
         r.leave(1).unwrap();
-        r.join(5, "guest-1".into()).unwrap();
+        r.join_fixture(5, "guest-1".into()).unwrap();
         by_the_tree(&mut r, 5);
         touch(&mut r, 5).unwrap();
         assert_eq!(r.activities.tree.len(), 1);

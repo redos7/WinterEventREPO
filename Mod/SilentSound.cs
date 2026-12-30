@@ -115,11 +115,11 @@ namespace StarlightCabaret
                 // It follows the picture; a small difference is let be.
                 if (want && !bright && piano.isPlaying && Mathf.Abs(Mathf.DeltaAngle(piano.time * 9, at * 9)) / 9 > .22f) piano.time = Mathf.Min(at, want.length - .05f);
             }
-            void Click(Vector3 where) { var c = SilentPiano.Clip("click"); if (!once) once = Source("Projector's click", false, 14, MapBus.Effects); once.transform.position = where; if (c) { once.clip = c; once.volume = .55f; once.Play(); } }
+            void Click(Vector3 where) { var c = SilentPiano.Clip("click"); if (!once) once = Source("Projector's click", false, 14, MapBus.Effects); once.maxDistance = 14; once.transform.position = where; if (c) { once.clip = c; once.volume = .55f; once.Play(); } }
             /// On the stage and before it, for those who come out and for whoever stands there; not over somebody's film.
             void Applause(Vector3 body, float over)
             {
-                if (lying) SilentPiano.Clip("click");
+                if (lying || Inside) SilentPiano.Clip("click");
                 int stamp = Told(9); if (stamp != clappedFor) { clappedFor = stamp; clapped = stamp == 0 || over > 3; }
                 if (clapped || Inside) return;
                 if (Told(1) == 0 && over > .6f && !ScreenFree()) { clapped = true; return; }

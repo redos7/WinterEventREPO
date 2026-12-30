@@ -97,7 +97,7 @@ namespace StarlightCabaret
             }
             if (scope.Help)
                 scope.Help.text=(pick>=0 ? scope.TraceHelp : L.T("Наведите перекрестие на звезду"))+
-                    L.T("     Esc — отойти");
+                    (Pad.On ? "     "+ScopeExit(KeyCode.Escape) : L.T("     Esc — отойти"));
             return true;
         }
 

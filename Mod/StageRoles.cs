@@ -31,9 +31,9 @@ namespace StarlightCabaret {
    // The old Input and the game's Input System both: whichever is live on this machine.
    var keys=UnityEngine.InputSystem.Keyboard.current;bool Down(KeyCode legacy,UnityEngine.InputSystem.Key key)=>Input.GetKeyDown(legacy)||keys!=null&&keys[key].wasPressedThisFrame;
    bool powers=!PlayerList.Plays(role);if(powers&&Down(KeyCode.F,UnityEngine.InputSystem.Key.F))action="primary";
-   if(role=="operator"&&Down(KeyCode.Q,UnityEngine.InputSystem.Key.Q))action="flight";
+   if(role=="operator"&&!Places.Piloting&&Down(KeyCode.Q,UnityEngine.InputSystem.Key.Q))action="flight";
    if(role=="operator"&&Down(KeyCode.R,UnityEngine.InputSystem.Key.R))action="broadcast";
-   if(powers&&Pad.Down(PadKey.Role))action="primary";else if(role=="operator")action=Pad.Down(PadKey.Leave)?"flight":Pad.Down(PadKey.Air)?"broadcast":action;
+   if(powers&&Pad.Down(PadKey.Role))action="primary";else if(role=="operator")action=!Places.Piloting&&Pad.Down(PadKey.Leave)?"flight":Pad.Down(PadKey.Air)?"broadcast":action;
    if(action!=null){nextKey=Time.unscaledTime+.25f;KeyAt=Time.unscaledTime;Flip(action);}
   }
   /// How one of my role's switches stands: "primary" (the operator unseen, the DJ at the desk, the host holding the

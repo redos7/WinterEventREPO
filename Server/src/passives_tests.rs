@@ -12,7 +12,7 @@ mod passives_tests {
         let mut r = Room::new("passives".into(), Arc::new(Map::read(&serde_json::to_vec(&map).unwrap()).unwrap()), 1).unwrap();
         r.open = true;
         for a in 1..=guests {
-            r.join(a, format!("guest-{a}")).unwrap();
+            r.join_fixture(a, format!("guest-{a}")).unwrap();
         }
         wait(&mut r, 2.);
         r

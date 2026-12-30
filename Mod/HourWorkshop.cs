@@ -31,6 +31,7 @@ namespace StarlightCabaret
             readonly Vector3 lip;
             readonly GearTunnel wheel;
             internal bool Open { get; private set; }
+            internal int WheelLap { get; private set; } = -1;
             int laps, heard = -1; bool inside;
             float struck = -1, entered = -1; // seconds since; below zero: not
             float gate, wheelPace = 1;
@@ -96,7 +97,10 @@ namespace StarlightCabaret
             void Veil(float dt)
             {
                 var pc = PlayerController.instance;
-                inside = pc && pc.rb && room.inLibrary && LibraryGravity.Workshop(room.doorFrame.InverseTransformPoint(pc.rb.position) - lip);
+                bool here = pc && pc.rb && room.inLibrary;
+                var q = here ? room.doorFrame.InverseTransformPoint(pc.rb.position) - lip : default;
+                inside = here && LibraryGravity.Workshop(q);
+                WheelLap = here && entered < 0 && HourLoop.At(q.x, q.y, q.z, out _) ? laps : -1;
                 float want = inside && entered >= 0 && entered < Stay + 1.5f ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Stay - 4, Stay - .5f, entered)) : 0;
                 dark = want > dark ? want : Mathf.MoveTowards(dark, want, dt / 2.4f);
                 if (dark <= 0) { if (veil && veil.gameObject.activeSelf) veil.gameObject.SetActive(false); return; }
@@ -114,7 +118,9 @@ namespace StarlightCabaret
             }
             internal void Leave()
             {
+                WheelLap = -1;
                 Open = false; laps = strokes = 0; heard = -1; struck = entered = -1; gate = wheel.Aside = 0; wheelPace = wheel.Pace = 1; later.Clear();
+                takingGear = false; gearTakenAt = -1;
                 if (room.hourGate) room.hourGate.enabled = true;
                 dark = 0; if (veil) veil.gameObject.SetActive(false);
                 foreach (var r in drawn) r.forceRenderingOff = true;
@@ -124,6 +130,8 @@ namespace StarlightCabaret
             // ---- by hand
             static readonly Vector3 GearAt = new(15.8f, -26.03f, 55.05f), NoteAt = new(15.86f, -26.035f, 55.85f);
             static bool Mine => (bool?)NativeCabaretClient.PlayerRow(CabaretNetwork.Actor)?["brass_gear"] == true;
+            bool takingGear;
+            float gearTakenAt = -1;
             Note note, plate, passed;
             FineryStand fine;
             void Fine(bool visible, Vector3 eye)
@@ -139,18 +147,23 @@ namespace StarlightCabaret
                 if (fine != null && fine.Reads(eye)) return plate ??= new Note { Text = Finery.Plate };
                 if (fine != null && fine.Waits(eye)) return passed ??= new Note { Text = FineryKin.Text(0, "other") };
                 var to = room.doorFrame.TransformPoint(lip + NoteAt) - eye.position;
-                if (to.sqrMagnitude > 2 * 2 || Vector3.Angle(eye.forward, to) > 11) return null;
+                if (to.sqrMagnitude > 2 * 2 || Vector3.Angle(eye.forward, to) > 11)
+                    return fineShown && fine != null && fine.Examined(eye) && !GearInReach(eye) ? room.kin?.Tag(0) : null;
                 return note ??= new Note { Text = L.T("Тому, кто пришёл против стрелок.\n\nДвенадцать часов я собрал для всех: для гостей, для поездов, для снега. Тринадцатый оставил себе. В нём ничего не происходит, и поэтому в нём всё успеваешь.\n\nСова почти готова. Дорогу она уже знает. Не знает только, кому нести письмо.\n\nВозьми шестерёнку, она здесь лишняя. А когда часы пойдут, не пугайся: это значит, что я уже") };
+            }
+            bool GearInReach(Transform eye)
+            {
+                if (!inside || !Open || Mine || built < 4) return false;
+                var to = room.doorFrame.TransformPoint(lip + GearAt) - eye.position;
+                return to.sqrMagnitude <= 2.1f * 2.1f && Vector3.Angle(eye.forward, to) <= 13;
             }
             internal bool Take(Transform eye, bool pressed, KeyCode key, out string hint)
             {
                 hint = "";
                 if (inside && Open && fine != null && fine.Take(eye, pressed, key, out hint)) return true;
-                if (!inside || !Open || Mine || built < 4) return false;
-                var to = room.doorFrame.TransformPoint(lip + GearAt) - eye.position;
-                if (to.sqrMagnitude > 2.1f * 2.1f || Vector3.Angle(eye.forward, to) > 13) return false;
+                if (!GearInReach(eye)) return false;
                 hint = key + L.T("   Взять шестерёнку");
-                if (pressed) NativeCabaretClient.TakeHourGear();
+                if (pressed) { takingGear = true; NativeCabaretClient.TakeHourGear(); }
                 return true;
             }
 
@@ -218,12 +231,21 @@ namespace StarlightCabaret
                 bool visible = gate > .001f && built >= 5;
                 foreach (var r in drawn) r.forceRenderingOff = !visible;
                 Fine(visible, eye);
+                if (!inside || !Open) takingGear = false;
                 if (!visible) return;
                 wheel.Gate.forceRenderingOff |= gate >= 1;
                 gear.forceRenderingOff = Mine;
+                // Wait until the world has actually given the gear to this visitor.
+                if (takingGear && gear.forceRenderingOff)
+                {
+                    takingGear = false;
+                    gearTakenAt = Time.time;
+                    room.libraryAcoustics?.Note(lip + GearAt, 1.25f, .13f, false);
+                }
                 ring.localRotation = Quaternion.Euler(0, 90, 0) * Quaternion.Euler(0, 0, 100 * open);
                 ring.localScale = Vector3.one * (.8f * Mathf.SmoothStep(.02f, 1, gate * 1.4f));
-                if (entered >= Still - 1 && eye.x > 6) Hands();
+                // Once the hour has ended, return the hands to 12:59 for the next visit.
+                if (entered >= Still ? eye.x > 6 : ticked >= 0) Hands();
                 // Awake for the last quarter of a minute only, and in no hurry.
                 float awake = entered < 0 ? 0 : Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Still + 3, Still + 8, entered));
                 var to = eye - OwlNeck;
@@ -240,7 +262,18 @@ namespace StarlightCabaret
                 pen.Flat(lip + new Vector3(5.2f, -26.97f, 55.8f), 1.5f, warm, .22f * g, 0, 0);
                 pen.Glow(lip + Lamp, .85f, warm, .5f * g * breath, false);
                 pen.Glow(lip + Hanging + Vector3.down * .1f, 1.3f, warm, .42f * g * breath, false);
-                if (!Mine) pen.Glow(lip + GearAt + Vector3.up * .05f, .2f, new Color(1, .84f, .5f), .3f + .12f * Mathf.Sin(time * 1.1f), true);
+                if (!gear.forceRenderingOff) pen.Glow(lip + GearAt + Vector3.up * .05f, .2f, new Color(1, .84f, .5f), .3f + .12f * Mathf.Sin(time * 1.1f), true);
+                else if (gearTakenAt >= 0 && time - gearTakenAt < .7f)
+                {
+                    // Nine teeth of light spring from the bench.
+                    float t = (time - gearTakenAt) / .7f, radius = .075f + .14f * t;
+                    for (int i = 0; i < 9; i++)
+                    {
+                        float a = i * (2 * Mathf.PI / 9) + t;
+                        var offset = new Vector3(radius * Mathf.Cos(a), .04f + .24f * t, radius * Mathf.Sin(a));
+                        pen.Glow(lip + GearAt + offset, .085f, warm, .85f * (1 - t * t), true);
+                    }
+                }
                 float awake = entered < 0 ? 0 : Mathf.InverseLerp(Still + 3, Still + 6, entered);
                 if (awake > 0)
                     for (int s = -1; s <= 1; s += 2)

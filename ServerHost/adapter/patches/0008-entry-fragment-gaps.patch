@@ -1,0 +1,69 @@
+diff --git a/src/enet/enet_peer_core.cpp b/src/enet/enet_peer_core.cpp
+--- a/src/enet/enet_peer_core.cpp
++++ b/src/enet/enet_peer_core.cpp
+@@ -351,16 +351,26 @@
+         outcmd.round_trip_timeout *= 2;
+     }
+ 
+-    // VerifyConnect has no measured round trip yet. Probe once at 80 ms,
+-    // then restore the initial conservative interval on a silent link.
++    // A lost VerifyConnect or ACK can block all three login hops.
++    // Give an unmeasured route two short probes before falling back.
+     // Retain the original disconnect deadline and subsequent backoff.
+     const bool pending = remote_ && cfg_.fast_resend_count != 0;
+     if (opening && header.command_type == EnetCommandType::VerifyConnect) {
+         if (outcmd.command_sent_count == 1)
+-            outcmd.round_trip_timeout = 80;
++            outcmd.round_trip_timeout = 60;
+         else if (outcmd.command_sent_count == 2)
++            outcmd.round_trip_timeout = 90;
++        else if (outcmd.command_sent_count == 3)
+             outcmd.round_trip_timeout = rtt_ + 4 * rtt_var_;
+     } else if ((opening || pending) && outcmd.command_sent_count == 1) {
++        // Short stable routes need less slack for a first probe. Do not
++        // tighten the window on a slower or more variable connection.
++        outcmd.round_trip_timeout = rtt_ <= 80 && rtt_var_ <= 20
++            ? std::max(60, rtt_ + rtt_var_)
++            : std::max(75, rtt_ + 2 * rtt_var_);
++    } else if ((opening || pending) && outcmd.command_sent_count == 2) {
++        // A gap report can shorten only the first wait. Restore the
++        // ordinary interval before any further retries or backoff.
+         outcmd.round_trip_timeout = std::max(75, rtt_ + 2 * rtt_var_);
+     }
+ 
+@@ -439,6 +449,22 @@
+                                  (s.cmd.header.command_type == EnetCommandType::EgSendFragmentUnsequenced);
+             if (s_unseq != is_unsequenced)
+                 continue;
++
++            // During signed entry a lost fragment holds up the entire
++            // room. If a fragment at least three places ahead arrived,
++            // let reordered ACKs catch up briefly, then retry just the gap.
++            // Only an actual outstanding ACK for the same message counts.
++            if (remote_ && cfg_.fast_resend_count && s.cmd.header.command_type == EnetCommandType::SendFragment) {
++                for (auto& gap : sent_reliable_) {
++                    if (gap.command_sent_count != 1 || gap.cmd.header.command_type != EnetCommandType::SendFragment ||
++                        gap.cmd.header.channel_id != channel_id || gap.cmd.fragment_start_seq != s.cmd.fragment_start_seq ||
++                        gap.cmd.fragment_number + 3 > s.cmd.fragment_number)
++                        continue;
++                    const int due = time_int_ + std::clamp(rtt_var_, 12, 50);
++                    gap.round_trip_timeout = std::min(gap.round_trip_timeout, due - gap.command_sent_time);
++                    timeout_int_ = std::min(timeout_int_, due);
++                }
++            }
+ 
+             EnetOutCommand ret = s;
+             sent_reliable_.erase(sent_reliable_.begin() + static_cast<ptrdiff_t>(i));
+@@ -625,7 +651,11 @@
+                 // The 200 ms startup estimate is not a sample. Mixing it into
+                 // the variance can make the next few replies wait >400 ms on
+                 // a 50 ms link. Only seed from the acknowledged transmission.
+-                if (cmd.ack_received_sent_time == static_cast<uint32_t>(sent->command_sent_time)) {
++                // The first ACK may arrive just after the opening probe.
++                // Its timestamp still identifies the exact first send.
++                const auto original = static_cast<uint32_t>(sent->timeout_time - cfg_.disconnect_timeout_ms);
++                if (cmd.ack_received_sent_time == static_cast<uint32_t>(sent->command_sent_time) ||
++                    cmd.ack_received_sent_time == original) {
+                     rtt_ = std::max(40, last_rtt_);
+                     rtt_var_ = std::max(15, rtt_ / 4);
+                 }

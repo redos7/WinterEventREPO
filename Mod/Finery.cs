@@ -88,6 +88,7 @@ namespace StarlightCabaret
 
         // ---- asked of the world
         static float asked; static string hello;
+        internal static void BeginVisit() => hello = null;
         internal static void Wear(bool on)
         {
             if (Time.unscaledTime < asked) return;
@@ -96,13 +97,19 @@ namespace StarlightCabaret
         }
         internal static void Take() { if (Time.unscaledTime < asked) return; asked = Time.unscaledTime + .6f; NativeCabaretClient.AskProperty(Key, 1); }
 
-        /// Several times a second, wherever one is.
-        internal static void Tick()
+        internal static void RequestRestore()
         {
             if (!Known) { hello = null; return; }
             // Once a visit: if it was on when they left, on again. Silence for everybody else.
             var visit = CabaretNetwork.Actor.ToString();
             if (hello != visit && NativeCabaretClient.PlayerRow(CabaretNetwork.Actor) != null) { hello = visit; NativeCabaretClient.AskProperty(Key, 2); }
+        }
+
+        /// Several times a second, wherever one is.
+        internal static void Tick()
+        {
+            RequestRestore();
+            if (!Known) return;
             int at = BellAt;
             if (at != 0 && at != heard && SinceBell < 5) FineryBell.Strike();
             heard = at;
@@ -407,6 +414,7 @@ namespace StarlightCabaret
         }
         /// For a guest who has another of the four: it waits for somebody else.
         internal bool Waits(Transform eye) => Finery.Known && Finery.Stands < 2 && !Finery.Promised && FineryKin.Owner && Aim(eye, plateAt, 2.3f, 12);
+        internal bool Examined(Transform eye) => suit != null && (Aim(eye, plateAt, 2.3f, 12) || Aim(eye, new Vector3(0, 1.25f, 0), 2.6f, 14));
         internal bool Reads(Transform eye) => Finery.Known && Finery.Stands == 2 && (Aim(eye, plateAt, 2.3f, 12));
     }
 }

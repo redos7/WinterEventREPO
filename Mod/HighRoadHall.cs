@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -16,10 +17,10 @@ namespace StarlightCabaret
             Material ice, deep, starLight, skyStars, skyLines;
             Mesh starMesh, drawMesh, skyStarMesh, skyLineMesh;
             Transform sky, hangs;
-            string drawn = "", figureDrawn = "";
-            int stoodBefore, linesBefore = -1, ownLast = -1;
-            float iceGlow = .5f, lineAt = -99;
-            readonly float[] warm = new float[12], bloom = new float[7];
+            int[] figureDrawn;
+            int stoodBefore, linesBefore = -1, ownLast = -1, answered;
+            float iceGlow = .5f;
+            readonly float[] warm = new float[12], bloom = new float[Lines], drawnAt = new float[Lines];
             readonly HighRoadArt.Form pen = new();
             static float Finale => Since(5);
             static int[] FigureRow => NativeCabaretClient.Client?.CurrentRoom?.CustomProperties["StarlightCabaret.high.figure"] as int[];
@@ -33,7 +34,17 @@ namespace StarlightCabaret
                 var star = Put("Star of the hall", root, Take(art.Star), ice); hangs = star.transform; hangs.localPosition = middle + Vector3.up * Hangs; upper.Add(star); yield return null;
                 starMesh = new Mesh { name = "Lights of the hall" }; starMesh.MarkDynamic(); made.Add(starMesh); starLight = Paint("HighGlow", "Lights of the hall", 3035, false); Put("Lights of the hall", root, starMesh, starLight);
                 drawMesh = new Mesh { name = "Drawing with light" }; drawMesh.MarkDynamic(); made.Add(drawMesh); Put("Drawing with light", root, drawMesh, drawPaint);
-                drawn = ""; linesBefore = -1; ownLast = -1; System.Array.Clear(bloom, 0, bloom.Length);
+                ResetStars();
+            }
+
+            void ResetStars()
+            {
+                linesBefore = ownLast = ownNow = -1;
+                stoodBefore = answered = 0;
+                rose = false;
+                for (int i = 0; i < Lines; i++) drawnAt[i] = -99;
+                System.Array.Clear(bloom, 0, bloom.Length);
+                System.Array.Clear(warm, 0, warm.Length);
             }
 
             static Color Robot(int index)
@@ -48,15 +59,31 @@ namespace StarlightCabaret
             {
                 if (!starMesh) return;
                 var row = Row; int stood = Stamp(StoodRow); float t = Time.time, dt = Mathf.Min(Time.unscaledDeltaTime, .1f), up = Finale;
-                int lines = row == null ? 0 : Mathf.Max(0, row.Length - FirstLine);
-                string now = row == null ? "" : string.Join(",", new System.ArraySegment<int>(row, Mathf.Min(FirstLine, row.Length), lines));
-                bool shown = Inside && (Local(PlayerController.instance.rb.position) - (Vector3)Plan.Pads[1]).sqrMagnitude < 60 * 60;
-                for (int k = 0; k < 12; k++) if ((stood >> k & 1) != 0 && (stoodBefore >> k & 1) == 0 && shown) StarNote(CabaretPlugin.Origin + StarAt(k), k);
+                int lines = row == null ? 0 : Mathf.Clamp(row.Length - FirstLine, 0, Lines);
+                bool shown = Inside && !Shut && (Local(PlayerController.instance.rb.position) - (Vector3)Plan.Pads[1]).sqrMagnitude < 60 * 60;
+                bool initial = linesBefore < 0;
+                if (initial) stoodBefore = stood;
+                if (shown && stood != stoodBefore)
+                    for (int k = 0; k < 12; k++) if ((stood & ~stoodBefore & (1 << k)) != 0) StarNote(CabaretPlugin.Origin + StarAt(k), k);
                 stoodBefore = stood;
-                if (now != drawn)
+                answered &= stood;
+                if (lines != linesBefore)
                 {
-                    drawn = now; if (linesBefore >= 0 && lines > linesBefore) { lineAt = Time.unscaledTime; if (shown) LineSound(lines); }
-                    if (lines < linesBefore) ownLast = -1; linesBefore = lines;
+                    if (lines < linesBefore) { ownLast = ownNow = -1; answered = 0; }
+                    // Two pairs may finish a tenth of a second apart. Keep both strokes
+                    // moving, but never replay a room's previous links to a new arrival.
+                    if (!initial && lines > linesBefore)
+                    {
+                        float since = Since(4);
+                        for (int i = linesBefore; i < lines; i++)
+                        {
+                            drawnAt[i] = Time.unscaledTime - since;
+                            int link = row[FirstLine + i];
+                            answered |= stood & ((1 << (link >> 16 & 15)) | (1 << (link >> 8 & 15)));
+                        }
+                        if (shown && since < 1.1f) LineSound(lines);
+                    }
+                    linesBefore = lines;
                 }
                 iceGlow = Mathf.MoveTowards(iceGlow, .42f + .06f * lines + (up < 30 ? .45f : 0) + .05f * Mathf.Sin(t * .7f), dt * .5f);
                 foreach (var m in new[] { ice, deep }) if (m && m.HasProperty("_Glow")) { m.SetFloat("_Glow", iceGlow); m.SetFloat(ShowId, within); }
@@ -67,14 +94,32 @@ namespace StarlightCabaret
                 if (shown) { Drawn(row, stood, lines, up, dt, t); }
                 if (up < 1 && !rose) { rose = true; if (shown) RiseSound(); } else if (up > 3) rose = false;
                 if (up > 0 && up < 9 && row != null && shown)
-                    // At the end the figure goes up: every star of it, out through the crown and into the sky.
+                {
+                    // A star can rise through the guest standing on it. Fade each part of
+                    // the trail close to the eye and limit its apparent size as it passes.
+                    var camera = Camera.main;
+                    var eye = Local(camera ? camera.transform.position : PlayerController.instance.rb.position);
                     for (int k = 0; k < 12; k++)
                     {
                         if (!PartOf(row, k)) continue;
-                        float u = Mathf.Clamp01((up - .4f - k * .12f) / 6.5f); u = u * u * (3 - 2 * u); if (u <= 0 || u >= 1) continue;
+                        float u = Mathf.Clamp01((up - .4f - k * .12f) / 6.5f);
+                        u = u * u * (3 - 2 * u);
+                        if (u <= 0 || u >= 1) continue;
                         var from = StarAt(k); var to = SkyAt + SkyWay(k); var mid = from + Vector3.up * 34;
-                        for (int q = 0; q < 12; q++) { float z = Mathf.Max(0, u - q * .010f), l = 1 - q / 12f; var w = Vector3.Lerp(Vector3.Lerp(from, mid, z), Vector3.Lerp(mid, to, z), z); Glow(w, Mathf.Lerp(.9f, 7.0f, z) * (.35f + .65f * l), new Color(1, .9f, .66f) * (1.5f * l * l), q == 0 ? 1 : 0); }
+                        for (int q = 0; q < 12; q++)
+                        {
+                            float z = u - q * .010f;
+                            if (z <= 0) break;
+                            float l = 1 - q / 12f;
+                            var w = Vector3.Lerp(Vector3.Lerp(from, mid, z), Vector3.Lerp(mid, to, z), z);
+                            float distance = Vector3.Distance(w, eye);
+                            if (distance <= .8f) continue;
+                            float fade = Mathf.SmoothStep(0, 1, (distance - .8f) / 2.2f);
+                            float size = Mathf.Lerp(.9f, 7.0f, z) * (.35f + .65f * l);
+                            Glow(w, Mathf.Min(size, distance * .19f), new Color(1, .9f, .66f) * (1.5f * l * l * fade), q == 0 ? 1 : 0);
+                        }
                     }
+                }
                 End(starMesh); pen.Into(drawMesh); drawMesh.bounds = new Bounds(new Vector3(0, 20, -20), Vector3.one * 300);
             }
             static bool PartOf(int[] row, int k) { for (int i = FirstLine; i < row.Length; i++) if ((row[i] >> 16 & 15) == k || (row[i] >> 8 & 15) == k) return true; return false; }
@@ -83,7 +128,7 @@ namespace StarlightCabaret
             // on one to where the next may be, and in the middle a snow crystal with an arm for every line.
             void Drawn(int[] row, int stood, int lines, float up, float dt, float t)
             {
-                var middle = (Vector3)Plan.Pads[1]; bool open = lines < Lines && up > 90; float grown = Mathf.SmoothStep(0, 1, (Time.unscaledTime - lineAt) / 1.1f);
+                var middle = (Vector3)Plan.Pads[1]; bool open = lines < Lines && up > 90;
                 int own = -1; var me = Local(PlayerController.instance.rb.position) - middle; if (Mathf.Abs(me.y) < 2.5f) for (int k = 0; k < 12; k++) if ((Plan.Stars[k] - new Vector2(me.x, me.z)).sqrMagnitude < .64f) own = k;
                 for (int k = 0; k < 12; k++)
                 {
@@ -101,14 +146,24 @@ namespace StarlightCabaret
                     if (part >= 1) { HighRoadArt.Line(pen, p, q, across, half, tint, kind); return; }
                     var m = (p + q) / 2; HighRoadArt.Line(pen, p, Vector3.Lerp(p, m, part), across, half, tint, kind); HighRoadArt.Line(pen, q, Vector3.Lerp(q, m, part), across, half, tint, kind);
                 }
-                for (int i = 0; i < lines; i++) { int l = row[FirstLine + i]; var tint = Robot(l & 255) * (up < 30 ? 1.35f : 1.05f); tint.a = 1; Line(l >> 16 & 15, l >> 8 & 15, tint, 0, .30f, i == lines - 1 ? Mathf.Max(.02f, grown) : 1); }
+                for (int i = 0; i < lines; i++)
+                {
+                    int l = row[FirstLine + i], a = l >> 16 & 15, b = l >> 8 & 15;
+                    var tint = Robot(l & 255) * (up < 30 ? 1.35f : 1.05f); tint.a = 1;
+                    float age = Time.unscaledTime - drawnAt[i], grown = Mathf.SmoothStep(0, 1, age / 1.1f);
+                    Line(a, b, tint, 0, .30f, Mathf.Max(.02f, grown));
+                    if (age < 1.55f) Meeting(a, b, tint, age, grown);
+                }
                 if (open)
                 {
-                    int others = 0; for (int k = 0; k < 12; k++) if ((stood >> k & 1) != 0) for (int j = k + 1; j < 12; j++) if ((stood >> j & 1) != 0 && !Joined(k, j) && others < 4) { others++; Line(k, j, new Color(1, .86f, .55f, 1) * 1.1f, 2, .22f); }
+                    // Each guest earns one line per stay. Quiet the dots on a
+                    // newly joined pair until their feet lift from the stars.
+                    int waiting = stood & ~answered;
+                    int others = 0; for (int k = 0; k < 12; k++) if ((waiting >> k & 1) != 0) for (int j = k + 1; j < 12; j++) if ((waiting >> j & 1) != 0 && !Joined(k, j) && others < 4) { others++; Line(k, j, new Color(1, .86f, .55f, 1) * 1.1f, 2, .22f); }
                     if (own >= 0)
                     {
                         // Alone: a line comes slowly from the star one was on before. With nobody else on a star, dots lead on to the nearest three.
-                        if (others == 0 && ownLast >= 0 && ownLast != own && !Joined(own, ownLast)) Line(ownLast, own, new Color(1, .86f, .55f, 1) * 1.1f, 2, .22f);
+                        if (others == 0 && (answered & (1 << own)) == 0 && ownLast >= 0 && ownLast != own && !Joined(own, ownLast)) Line(ownLast, own, new Color(1, .86f, .55f, 1) * 1.1f, 2, .22f);
                         else if (others == 0) for (int n = 0, done = -1; n < 3; n++) { int best = -1; float most = 99; for (int j = 0; j < 12; j++) { if (j == own || (done >= 0 && (done >> j & 1) != 0) || Joined(own, j)) continue; float d = (Plan.Stars[j] - Plan.Stars[own]).magnitude; if (d < most) { most = d; best = j; } } if (best < 0) break; done = (done < 0 ? 0 : done) | 1 << best; Line(own, best, new Color(.42f, .88f, 1, .6f), 2, .20f); }
                         if (warm[own] >= 1) ownNow = own;
                     }
@@ -117,6 +172,27 @@ namespace StarlightCabaret
                 for (int n = 0; n < Lines; n++) { bloom[n] = Mathf.MoveTowards(bloom[n], n < lines ? 1 : 0, dt * .8f); var c = n < lines ? Color.Lerp(Robot(row[FirstLine + n] & 255), new Color(.55f, .88f, 1), .35f) : new Color(.40f, .80f, 1); c *= up < 30 ? 1.2f : 1; c.a = bloom[n]; HighRoadArt.Petal(pen, middle + Vector3.up * .028f, n, c); }
             }
             int ownNow = -1;
+
+            // Two low sparks run along the new cut in the ice. One small
+            // star opens at the join, in the colour of the finished line.
+            void Meeting(int a, int b, Color tint, float age, float grown)
+            {
+                var p = StarAt(a); var q = StarAt(b);
+                var along = (q - p).normalized * .84f;
+                var mid = (p + q) * .5f + Vector3.up * .12f;
+                var pearl = Color.Lerp(tint, new Color(1, .9f, .66f), .56f);
+                float run = Mathf.Sin(grown * Mathf.PI);
+                if (run > .01f)
+                {
+                    var rise = Vector3.up * (.08f + .12f * run);
+                    Glow(Vector3.Lerp(p + along + rise, mid, grown), .22f, pearl * (1.5f * run), 1);
+                    Glow(Vector3.Lerp(q - along + rise, mid, grown), .22f, pearl * (1.5f * run), 1);
+                }
+                float shine = Mathf.Sin(Mathf.PI * Mathf.Clamp01((age - .78f) / .77f));
+                if (shine <= .01f) return;
+                Glow(mid, .52f * shine, tint * (.7f * shine), 0);
+                Glow(mid, .28f * shine, pearl * (1.8f * shine), 1);
+            }
 
             // The gap: a string of sparks shows the leap before it is taken, and a bright line where each floor ends.
             Vector3[] leaps, lips;
@@ -162,15 +238,18 @@ namespace StarlightCabaret
             Vector3 SkyWay(int k) => (SkyRight * Plan.Stars[k].x + SkyUp * Plan.Stars[k].y) * SkySize;
             void Figure()
             {
-                var f = FigureRow; string now = f == null || f.Length == 0 || Plan == null ? "" : string.Join(",", f);
+                var f = Plan == null ? null : FigureRow;
                 float up = Finale;
                 // While the stars are still on their way, the sky waits for them.
-                bool wait = up < 7.2f;
-                if (now != figureDrawn && !(wait && now != ""))
+                if (f == null || f.Length == 0)
                 {
-                    figureDrawn = now;
-                    if (now == "") ClearFigure();
-                    else DrawFigure(f);
+                    if (figureDrawn != null) ClearFigure();
+                }
+                else if (up >= 7.2f && !f.AsSpan().SequenceEqual(figureDrawn))
+                {
+                    // NativeCabaretClient.ApplyProperties replaces each array with a fresh snapshot.
+                    figureDrawn = f;
+                    DrawFigure(f);
                 }
                 if (!sky) return;
                 float born = Mathf.Clamp01(up == float.PositiveInfinity ? 1 : (up - 7.2f) / 2.5f), beat = .82f + .18f * Mathf.Sin(Time.time * .5f), feast = up < 60 ? 1 + .8f * Mathf.SmoothStep(1, 0, (up - 24) / 30) : 1;
@@ -210,7 +289,7 @@ namespace StarlightCabaret
             void ClearFigureMeshes() { if (skyStarMesh) skyStarMesh.Clear(); if (skyLineMesh) skyLineMesh.Clear(); }
             void ClearFigure()
             {
-                figureDrawn = ""; if (!sky) return;
+                figureDrawn = null; if (!sky) return;
                 foreach (var o in new UnityEngine.Object[] { sky.gameObject, skyStars, skyLines, skyStarMesh, skyLineMesh }) if (o) Destroy(o);
                 sky = null; skyStars = skyLines = null; skyStarMesh = skyLineMesh = null;
             }
@@ -223,7 +302,7 @@ namespace StarlightCabaret
                 if (!Shut && Flare > .05f) NightSky.Surge(.35f + .5f * Flare);
                 if (Finale < 25) NightSky.Surge(1);
             }
-            void ClearHall() { ice = deep = starLight = null; starMesh = drawMesh = null; hangs = null; ClearWalkers(); drawn = ""; }
+            void ClearHall() { ice = deep = starLight = null; starMesh = drawMesh = null; hangs = null; ClearWalkers(); }
         }
     }
 }

@@ -33,6 +33,7 @@ namespace StarlightCabaret
             int[] lightsSeen, threadsSeen;
             readonly List<(Vector3 at, Color tint, int spot)> hung = new();
             bool awake, heard;
+            ulong epoch;
             float bellAt;
             int bell;
             internal float Wheel { get; private set; }
@@ -59,29 +60,39 @@ namespace StarlightCabaret
             internal static bool Known => NativeCabaretClient.Implements("moon_threads");
             static int[] Told(string key) => CabaretNetwork.Room?.CustomProperties[key] as int[];
 
+            void Forget()
+            {
+                heard = false;
+                threadsSeen = lightsSeen = hungFrom = null;
+                bell = 0; bellAt = 0;
+                for (int i = 0; i < told.Length; i++) { told[i] = 0; age[i] = -1; }
+                if (hung.Count > 0) { hung.Clear(); lights.Clear(); }
+            }
+
             /// Once a frame while somebody is in the abyss: what the world says now, and what is new in it.
             internal void Read(Vector3 eye)
             {
-                awake = Known;
+                var list = Known ? Told(ThreadsKey) : null;
+                awake = list != null && list.Length >= told.Length;
                 Wheel = 0;
-                if (!awake) { if (hung.Count > 0) { hung.Clear(); lights.Clear(); lightsSeen = hungFrom = null; } return; }
-                int now = WinterNight.Clock;
-                var list = Told(ThreadsKey);
-                if (list != null && list.Length >= told.Length)
+                if (epoch != NativeCabaretClient.Epoch || !awake && heard)
                 {
-                    bool fresh = !ReferenceEquals(list, threadsSeen);
-                    threadsSeen = list;
-                    for (int i = 0; i < told.Length; i++)
-                    {
-                        float before = age[i];
-                        age[i] = list[i] == 0 ? -1 : Mathf.Max(0, unchecked(now - list[i]) * .001f);
-                        // A seal kept alight by whoever stays on it is told again: that is not a new one.
-                        bool lit = fresh && list[i] != 0 && told[i] == 0 && age[i] < 3 && before < 0;
-                        told[i] = list[i];
-                        if (lit && heard && i < 24) Sound(i);
-                    }
-                    heard = true;
+                    epoch = NativeCabaretClient.Epoch;
+                    Forget();
                 }
+                if (!awake) return;
+                int now = WinterNight.Clock;
+                bool fresh = !ReferenceEquals(list, threadsSeen);
+                threadsSeen = list;
+                for (int i = 0; i < told.Length; i++)
+                {
+                    age[i] = list[i] == 0 ? -1 : Mathf.Max(0, unchecked(now - list[i]) * .001f);
+                    // Refreshes and a new guest's first snapshot arrive silently.
+                    bool lit = fresh && heard && list[i] != 0 && told[i] == 0 && age[i] < 3;
+                    told[i] = list[i];
+                    if (lit && i < 24) Sound(i);
+                }
+                heard = true;
                 float finale = age[24];
                 Wheel = finale < 0 ? 0 : Ease(finale, 1.5f, 8) * Ease(finale, FinaleTime, FinaleTime - 8);
                 Bells(finale);
@@ -196,6 +207,30 @@ namespace StarlightCabaret
             static readonly Color Ice = new(.34f,.84f,1f), Pearl = new(1f,.92f,.66f), Violet = new(.7f,.49f,1f);
             static Color Hue(int isle) => isle % 3 == 0 ? Ice : isle % 3 == 1 ? Pearl : Violet;
 
+            // A single seal sends a little falling star towards its missing
+            // partner. Gravity follows the lit side, even on the ceiling.
+            static void CallAcross(LibraryLight pen, Vector3 foot, Color hue, bool below, float lit)
+            {
+                float strength = Ease(lit, .15f, 1.1f) * Ease(lit, 240, 232);
+                if (strength < .01f) return;
+                var from = below ? foot : foot + Vector3.up * CeilingOver;
+                var across = (below ? Vector3.up : Vector3.down) * CeilingOver;
+                float beat = Mathf.Repeat(lit, 4.8f);
+                for (int i = 0; i < 3; i++)
+                {
+                    float u = (beat - .14f * i) / 3.2f;
+                    if (u <= 0 || u >= 1) continue;
+                    float fall = Mathf.SmoothStep(0, 1, u);
+                    float light = Mathf.Sin(u * Mathf.PI) * strength;
+                    var at = from + across * fall;
+                    pen.Glow(at, .23f - i * .045f, i == 0 ? Pearl : hue, light * (.95f - i * .25f), i == 0);
+                }
+                float reply = Ease(beat, 2.2f, 3.2f) * Ease(beat, 4.7f, 3.2f);
+                var seal = from + across * .994f;
+                pen.Flat(seal, .86f + .26f * reply, hue, strength * (.14f + .31f * reply), 0, 0);
+                pen.Glow(seal - across * .06f, .25f, Pearl, strength * reply * .86f, true);
+            }
+
             internal void Shine(LibraryLight pen, Vector3 eye, float time)
             {
                 if (!awake || eye.y > IslandsAt.y + 24) return;
@@ -213,10 +248,23 @@ namespace StarlightCabaret
                         pen.Flat(seal, .5f + .1f * on, Pearl, .13f + .06f * breath + .42f * on, 2, time * (side == 0 ? 9 : -9));
                     }
                     float up = age[16 + i];
-                    if (up < 0) continue;
+                    if (up < 0)
+                    {
+                        bool below = age[i] >= 0;
+                        if (below != (age[i + 8] >= 0))
+                            CallAcross(pen, foot, hue, below, below ? age[i] : age[i + 8]);
+                        continue;
+                    }
                     // It grows from both ends and meets in the middle; at the last it thins away.
                     float grown = Ease(up, .1f, 1.7f), left = finale >= 0 ? Ease(finale, FinaleTime, FinaleTime - 5) : Ease(up, ThreadKeep, ThreadKeep - 9);
                     pen.Thread(foot, CeilingOver, grown, hue, (.62f + .1f * breath + .28f * glory) * left, i, time);
+                    if (up > 1 && up < 2.7f)
+                    {
+                        float pulse = Ease(up, 1, 1.7f) * Ease(up, 2.7f, 1.7f);
+                        var join = foot + Vector3.up * (CeilingOver * .5f);
+                        pen.Glow(join, .78f * pulse, hue, .55f * pulse, false);
+                        pen.Glow(join, .43f * pulse, Pearl, .94f * pulse, true);
+                    }
                 }
                 if (glory > .003f) { Wreath(pen, time, finale, glory); Snow(pen, eye, time, glory); }
                 if ((eye - IslandsAt - TreeFoot).sqrMagnitude > 17*17) return;

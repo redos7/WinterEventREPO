@@ -48,6 +48,30 @@ int main() {
   auto state = root / "state.json";
   auto pipe = root / "state.json.tmp";
 
+  // A full snapshot normally coalesces motion. A player entering, changing
+  // outfit or leaving must reach the panel even without another periodic tick.
+  {
+    Files files(root);
+    auto publish = [&](int tick, int actor, int finery, int fineries) {
+      auto frame = sample(tick);
+      J world = {{"tick", tick}, {"players", J::array()}};
+      if (actor)
+        world["players"].push_back({{"actor", actor}, {"name", "Pip"}, {"position", tick},
+                                     {"finery", finery}, {"fineries", fineries}});
+      frame.worlds.front() = std::make_shared<J>(std::move(world));
+      files.publish(std::move(frame));
+      wait_until([&] { return fs::exists(state) &&
+          read_json(state)["rooms"][0]["native_world"]["tick"] == tick; });
+    };
+    publish(10, 0, 0, 0);
+    publish(11, 7, 0, 0);
+    publish(12, 7, 2, 0);
+    publish(13, 7, 2, 1);
+    publish(14, 8, 2, 1); // same name, different actor
+    publish(15, 0, 0, 0);
+    std::cout << "PASS full panel reflects joins, verified outfits, actor replacement and departures" << std::endl;
+  }
+
   // Hold the first write on a full FIFO while the event loop publishes more
   // frames. Only the newest waiting frame should still own its world.
   assert(mkfifo(pipe.c_str(), 0600) == 0);

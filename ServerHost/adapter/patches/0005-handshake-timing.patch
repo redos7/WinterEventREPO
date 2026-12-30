@@ -1,0 +1,43 @@
+diff --git a/src/enet/enet_peer_core.cpp b/src/enet/enet_peer_core.cpp
+--- a/src/enet/enet_peer_core.cpp
++++ b/src/enet/enet_peer_core.cpp
+@@ -333,10 +333,21 @@
+     outcmd.command_sent_time = time_int_;
+     outcmd.command_sent_count++;
+ 
++    // Each server hop opens a fresh UDP peer. Give VerifyConnect and the
++    // first control exchanges two retries at the same interval before
++    // doubling it. Preserve the room's own fragment policy and deadlines.
++    const auto& header = outcmd.cmd.header;
++    const bool opening = remote_ &&
++        (header.command_type == EnetCommandType::VerifyConnect ||
++         (header.command_type == EnetCommandType::SendReliable && header.channel_id == 0 &&
++          header.reliable_seq > 0 && header.reliable_seq <= 4));
++    const int fast = std::max<int>(cfg_.fast_resend_count, opening ? 2 : 0);
+     if (outcmd.round_trip_timeout == 0) {
+         outcmd.round_trip_timeout = rtt_ + 4 * rtt_var_;
++        if (opening)
++            outcmd.round_trip_timeout = std::max(100, outcmd.round_trip_timeout);
+         outcmd.timeout_time = time_int_ + cfg_.disconnect_timeout_ms;
+-    } else if (outcmd.command_sent_count > cfg_.fast_resend_count + 1) {
++    } else if (outcmd.command_sent_count > fast + 1) {
+         outcmd.round_trip_timeout *= 2;
+     }
+ 
+@@ -594,7 +605,15 @@
+ 
+             if (sent->cmd.header.command_type == EnetCommandType::Connect)
+                 rtt_ = last_rtt_;
+-            else
++            else if (sent->cmd.header.command_type == EnetCommandType::VerifyConnect) {
++                // The 200 ms startup estimate is not a sample. Mixing it into
++                // the variance can make the next few replies wait >400 ms on
++                // a 50 ms link. Only seed from the acknowledged transmission.
++                if (cmd.ack_received_sent_time == static_cast<uint32_t>(sent->command_sent_time)) {
++                    rtt_ = std::max(40, last_rtt_);
++                    rtt_var_ = std::max(15, rtt_ / 4);
++                }
++            } else
+                 update_rtt(last_rtt_);
+         }
+ 

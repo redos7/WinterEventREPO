@@ -225,6 +225,21 @@ namespace StarlightCabaret
                 var moon=room.luna.localPosition;
                 Spot(moon+room.luna.localRotation*new Vector3(-.59f,-.32f,0),1.43f,Candle,.22f,Halo,.109f);
                 Spot(moon+room.luna.localRotation*new Vector3(.466f,.049f,0),.62f,Ice,.47f,Star,.092f);
+                // Lift the eye from the six glass beads in the stair rail to the opening vault.
+                float ageOfVault=time-room.revealStarted;
+                if(room.revealStarted>=0 && ageOfVault<2)
+                    for(int i=0;i<6;i++)
+                    {
+                        float a=(2+4*i)*Mathf.PI/16;
+                        var bead=new Vector3(-1.51f*Mathf.Cos(a),.816f,CompassZ+1.51f*Mathf.Sin(a));
+                        for(int j=0;j<5;j++)
+                        {
+                            float t=(ageOfVault-i*.075f-j*.04f)/1.4f;
+                            if(t<0 || t>1)continue;
+                            var at=Vector3.Lerp(bead,moon,t*t)+Vector3.up*(1.2f*t*(1-t));
+                            Spot(at,j==0?.17f:.069f,Ice,(1-j*.18f)*Ease(t,0,.06f)*Ease(t,1,.62f),j==0?Star:Halo);
+                        }
+                    }
                 // Drifting curls, emitted from inside the cocoa cup.
                 var cup=new Vector3(2.5464f,.807f,3.201f);
                 for(int i=0;i<3;i++)
@@ -240,6 +255,13 @@ namespace StarlightCabaret
 
             void Spiral(Vector3 lip,float scale)
             {
+                // A ripple follows the three inlaid arrows at each stairhead, on both floors.
+                for(int i=0;i<3;i++)
+                {
+                    float pulse=Mathf.Repeat(time*.36f-i*.083f,1);
+                    var arrow=lip+scale*new Vector3(-1.03f,.043f,-1.94f+i*.174f);
+                    Flat(arrow,.19f*scale,Ice,.45f*Ease(pulse,0,.07f)*Ease(pulse,.32f,.07f),Halo,0);
+                }
                 for(int j=1;j<24;j+=4)
                 {
                     float a=Mathf.PI*j/12;
@@ -309,7 +331,8 @@ namespace StarlightCabaret
                     Spot(study+new Vector3(-.28f,3.135f,-2.168f),1.05f,Candle,.58f,Halo,.25f);
                     Motes(study,new Vector3(2.5f,3.32f,3.37f),72,1.64f);
                 }
-                var clock=Well+new Vector3(4.5f,-25.17f,16.63f);
+                // The centre and all twelve jewels rise with the dial above the passage.
+                var clock=places.windRose.localPosition+Vector3.back*.47f;
                 Spot(clock,1.34f,Ice,.41f);
                 if((eye-clock).sqrMagnitude<16*16)
                     for(int i=0;i<12;i++)

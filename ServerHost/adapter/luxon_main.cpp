@@ -5,6 +5,7 @@
 #include "luxon/server/game.hpp"
 #include "luxon/server/handler_gameserver.hpp"
 #include "luxon/server/handler_masterserver.hpp"
+#include "luxon/server/handler_nameserver.hpp"
 #include "luxon/server/peer_persistence.hpp"
 #include "luxon/server/server_manager.hpp"
 #include "native_wire.hpp"
@@ -22,11 +23,13 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <optional>
 #include <set>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
 #include "native_password.hpp"
+#include "native_wardrobe.hpp"
 using J = nlohmann::json;
 using Clock = std::chrono::steady_clock;
 class NativeModule : public std::enable_shared_from_this<NativeModule> {
@@ -44,6 +47,9 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
   bool querying = false;
   std::shared_ptr<const J> lastWorld = std::make_shared<const J>(J::object());
   bool delta_worker = false, wake = true, interaction = false;
+  bool reconnect_worker = false;
+  bool admission_worker = false, publish_departures = false;
+  unsigned leaving = 0;
   uint64_t sampled_epoch = 0, sampled_revision = 0;
   replication::Refresh refresh;
   Clock::time_point last_sample{}, last_force{}, last_fast{};
@@ -66,6 +72,11 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
   Clock::time_point urgent_at = Clock::now();
   uint64_t sent_urgent = 0, urgent_count = 0, urgent_held = 0;
   static constexpr int Capacity = 60;
+  struct WardrobeCheck {
+    int32_t previous;
+    std::weak_ptr<server::Peer> peer;
+    Clock::time_point started;
+  };
   struct Session {
     std::weak_ptr<server::Peer> peer;
     bool ready = false, joining = false, motion_ack = false,
@@ -79,6 +90,11 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
     uint32_t owner_seq = 0;
     uint64_t received_bytes = 0;
     Clock::time_point last_contact = Clock::now();
+    Clock::time_point last_train_check{}, entry_retries_until{};
+    std::optional<WardrobeCheck> wardrobe;
+    // Verified by the private world bridge. Never a Photon property.
+    std::string profile, admission_key;
+    bool retiring = false, hello_received = false;
     // Rate limits as buckets: a PhysX client sends 50 inputs a second, but a path that stalls for a few seconds
     // (a home uplink, a Wi-Fi hiccup) lets them all out at once; a one-second window refused that burst and
     // the player's own walk was lost and corrected. Sustained floods are still refused.
@@ -97,8 +113,84 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
     return text;
   }
   std::map<int32_t, Session> sessions;
+  struct Admission {
+    std::weak_ptr<server::Peer> peer;
+    server::ser::OperationRequestMessage sanitized;
+    bool encrypted;
+    std::string reservation;
+    std::string public_key;
+    Clock::time_point started = Clock::now();
+    std::optional<std::string> profile;
+  };
+  std::vector<std::shared_ptr<Admission>> admissions;
+  Clock::time_point next_reservation_check{};
+  size_t last_reservations = 0;
+  // Luxon reserves a slot when Master issues an invitation, but only a
+  // successful Game join consumes it. A dropped socket can leave the slot
+  // behind even after the 30 s invitation expires. Check the actual owners
+  // on the transport thread so a slow handoff keeps its reservation.
+  void release_expired_reservations() {
+    auto &reserved = game->expected_users;
+    if (reserved.empty() && !last_reservations) return;
+    const auto now = Clock::now();
+    if (now < next_reservation_check) return;
+    next_reservation_check = now + std::chrono::seconds(1);
+    auto expired = reserved;
+    auto retain_invitation = [&](const server::PeerPersistent &ticket) {
+      if (ticket.has_invitation() && game->matches_game_info(ticket.get_invitation()))
+        expired.erase(ticket.user_id);
+    };
+    for (const auto &ticket : manager.peer_persistent_data)
+      if (ticket) retain_invitation(*ticket);
+    for (const auto &connection : manager.get_connections()) {
+      const auto &peer = connection->get_peer();
+      if (!peer || !peer->persistent) continue;
+      retain_invitation(*peer->persistent);
+      // Game authentication consumes the invitation before JoinGame arrives.
+      auto *gs = dynamic_cast<server::GameServerHandler *>(connection.get());
+      if (gs && gs->get_current_game() == game)
+        expired.erase(peer->persistent->user_id);
+    }
+    for (const auto &join : admissions) expired.erase(join->reservation);
+    for (const auto &user : expired) reserved.erase(user);
+    if (!expired.empty() || last_reservations != reserved.size()) {
+      last_reservations = reserved.size();
+      std::cerr << "NATIVE " << stamp() << " reservations pending=" << last_reservations
+                << " released=" << expired.size() << std::endl;
+    }
+  }
   bool belongs(const std::shared_ptr<server::Peer> &p) const {
     return p && p->persistent && p->persistent->app == game->lobby->app;
+  }
+  // A lost disconnect can keep the previous handler alive past the next
+  // authentication. Luxon normally stores its ticket in the destructor.
+  // Retire that socket first and move the ticket exactly once. Luxon still
+  // performs the normal token check and refresh on the receiving handler.
+  void handoff_ticket(server::HandlerBase &handler, const std::string &token) {
+    const bool to_master = dynamic_cast<server::MasterServerHandler *>(&handler);
+    if (token.empty() || (!to_master && !dynamic_cast<server::GameServerHandler *>(&handler)))
+      return;
+    for (const auto &connection : manager.get_connections()) {
+      if (to_master ? !dynamic_cast<server::NameServerHandler *>(connection.get())
+                    : !dynamic_cast<server::MasterServerHandler *>(connection.get()))
+        continue;
+      auto source = connection->get_peer();
+      if (!belongs(source) || source->persistent->token != token)
+        continue;
+      if (to_master ? source->persistent->has_invitation()
+                    : !source->persistent->has_invitation() ||
+                      !game->matches_game_info(source->persistent->get_invitation()))
+        continue;
+      // Disconnect callbacks run synchronously, but handler removal is
+      // deferred. Keep the peer alive and leave nothing for a second store.
+      source->disconnect();
+      if (source->persistent)
+        server::store_persistent_peer(manager, std::move(source->persistent));
+      std::cerr << (to_master ? "NATIVE ticket handed from live Name to Master authentication"
+                             : "NATIVE invitation handed from live Master to Game authentication")
+                << std::endl;
+      return;
+    }
   }
   void event_to(const J &data, std::unordered_set<int32_t> receivers,
                 uint8_t code = 182, bool unreliable = false) {
@@ -599,6 +691,7 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
   }
   void request(J command, std::string kind,
                std::weak_ptr<server::Peer> peer = {}, uint32_t receipt = 0) {
+    if (kind == "leave") ++leaving;
     auto self = weak_from_this();
     wire->request(std::move(command),
                   [self, kind = std::move(kind), peer, receipt](J j) {
@@ -621,6 +714,13 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
     refresh = {};
     last_sample = {};
     sessions.clear();
+    leaving = 0;
+    publish_departures = false;
+    auto waiting = std::move(admissions);
+    for (auto &join : waiting) {
+      game->expected_users.erase(join->reservation);
+      if (auto peer = join->peer.lock()) peer->disconnect();
+    }
     std::vector<std::shared_ptr<server::Peer>> peers;
     for (auto &p : game->peers)
       if (auto peer = p.peer.lock())
@@ -680,7 +780,8 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
       urgent_budget = std::min(Burst, urgent_budget + Urgent * elapsed);
       fast_credit = std::min(Burst, fast_credit + 12000 * elapsed);
       urgent_at = now;
-      bool regular = (sampled_revision != full_revision && now - last_full >= std::chrono::milliseconds(200)) ||
+      bool regular = publish_departures ||
+                     (sampled_revision != full_revision && now - last_full >= std::chrono::milliseconds(200)) ||
                      now - last_full >= std::chrono::seconds(1);
       bool changed = baseline && sampled_revision != baseline->at("revision").get<uint64_t>();
       bool physical_change = !regular && changed && physical(snapshot, *baseline);
@@ -695,6 +796,7 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
         auto bytes = state(snapshot, !regular, due);
         interaction = false;
         if (regular) {
+          publish_departures = false;
           full_revision = sampled_revision;
           last_full = now;
         } else if (urgent) {
@@ -725,6 +827,8 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
         return;
       }
       delta_worker = data.value("bridge_delta", 0) == 1;
+      reconnect_worker = data.value("bridge_reconnect", 0) == 1;
+      admission_worker = data.value("bridge_admission", 0) == 1;
       game->custom_props[std::string("native_direct")] = delta_worker;
       map_hash = data.at("map").at("sha256");
       // Profile 3 describes the fixed 50 Hz PhysX predictor; never advertise it with a legacy worker.
@@ -750,8 +854,12 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
       publish(std::move(data));
       wake = true;
     } else if (kind == "leave") {
+      if (leaving) --leaving;
+      // Queue the old player's reliable removal on the same channel as
+      // Photon room events before allowing a replacement to join.
+      publish_departures = true;
       wake = true;
-    } else if (kind == "join" || kind == "action" || kind == "input") {
+    } else if (kind == "join" || kind == "action" || kind == "wardrobe" || kind == "input" || kind == "resolve_wardrobe") {
       auto peer = callbackPeer.lock();
       if (!peer)
         return;
@@ -761,6 +869,25 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
       auto s = sessions.find(member->actor_id);
       if (s == sessions.end() || s->second.peer.lock() != peer)
         return;
+      if (ok && data.contains("wardrobe_incumbent") && data.at("wardrobe_incumbent").is_number_integer()) {
+        // This private reply requires a verified profile proof. Never trust a
+        // nickname, a claimed actor number or a guest id to identify a peer.
+        int32_t old = data.at("wardrobe_incumbent");
+        auto found = sessions.find(old);
+        auto incumbent = found == sessions.end() ? nullptr : found->second.peer.lock();
+        s->second.wardrobe = WardrobeCheck{old, incumbent, Clock::now()};
+      }
+      // Publish the world's verified outfit through the same bounded
+      // patch stream as interactions. A pending ownership decision is
+      // not an outfit and must wait for the worker's resolution.
+      if (ok && (kind == "wardrobe" || kind == "resolve_wardrobe") && !s->second.wardrobe) {
+        interaction = true;
+        wake = true;
+      }
+      if (kind == "resolve_wardrobe") {
+        wake = true;
+        return;
+      }
       if (kind == "join") {
         s->second.joining = false;
         s->second.ready = ok;
@@ -768,6 +895,7 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
         if (ok) {
           presence(member->actor_id, s->second, "joined");
           wake = true;
+          interaction = true;
           publish(std::move(data));
           s->second.refresh = Clock::now() + std::chrono::seconds(20);
           if (!baseline) baseline = lastWorld;
@@ -788,7 +916,7 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
       } else if (!ok) {
         event({{"error", j.value("error", "native_rejected")}, {"receipt", receipt}},
               member->actor_id, 181);
-      } else if (kind == "action") {
+      } else if (kind == "action" || kind == "wardrobe") {
         // Room state stays authoritative. Send accepted values directly only
         // to the requester. Cosmetics still coalesce for everyone else.
         if (!data.contains("player") && !data.contains("ledger") &&
@@ -818,6 +946,123 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
         }
       }
     }
+  }
+  // Ordinary departure processing runs first. The private wire queues leave
+  // before resolution, so the new player cannot share a live owner's items.
+  void check_wardrobes() {
+    struct Resolution { int32_t actor, previous; bool retired; };
+    std::vector<Resolution> decisions;
+    const auto now = Clock::now();
+    for (auto &[actor, session] : sessions) {
+      if (!session.wardrobe) continue;
+      const auto &check = *session.wardrobe;
+      auto found = sessions.find(check.previous);
+      const bool retired = found == sessions.end();
+      if (!retired) {
+        auto &owner = found->second;
+        auto old = check.peer.lock();
+        if (owner.retiring) continue;
+        if (old && owner.peer.lock() == old && owner.since <= session.since) {
+          // Any traffic (including idle ACKs) counts. Allow packets already
+          // in flight at proof time to drain before declaring a live copy.
+          if (owner.last_contact < check.started + std::chrono::milliseconds(200)) {
+            if (now - owner.last_contact < std::chrono::milliseconds(1250)) continue;
+            owner.retiring = true;
+            std::cerr << "NATIVE " << stamp() << " reconnect actor=" << actor
+                      << " retiring silent actor=" << check.previous << std::endl;
+            old->disconnect();
+            continue;
+          }
+        }
+      }
+      decisions.push_back({actor, check.previous, retired});
+      session.wardrobe.reset();
+    }
+    // A bridge failure can clear sessions synchronously during request().
+    for (const auto &d : decisions) {
+      if (!ready) return;
+      auto peer = sessions.at(d.actor).peer;
+      request({{"op", "resolve_wardrobe"}, {"room", room}, {"actor", d.actor},
+               {"previous", d.previous}, {"retired", d.retired}}, "resolve_wardrobe", peer);
+    }
+  }
+  // Delay the actual GameServer operation, not just the native avatar. Until
+  // this returns true, neither the Photon roster nor the world sees a join.
+  bool admit(Admission &join) {
+    auto peer = join.peer.lock();
+    if (!peer || !peer->is_authenticated() || !belongs(peer)) {
+      game->expected_users.erase(join.reservation);
+      return true;
+    }
+    server::GameServerHandler *handler = nullptr;
+    for (auto &connection : manager.get_connections()) {
+      if (connection->get_peer() != peer) continue;
+      handler = dynamic_cast<server::GameServerHandler *>(connection.get());
+      break;
+    }
+    if (!handler || handler->get_current_game() != game || game->find_peer(peer)) {
+      game->expected_users.erase(join.reservation);
+      return true;
+    }
+    auto refuse = [&](const char *reason) {
+      game->expected_users.erase(join.reservation);
+      server::ser::OperationResponseMessage r{.operation_code = join.sanitized.operation_code,
+          .return_code = -3, .debug_message = reason};
+      handler->send(peer->protocol->Serialize(r, join.encrypted));
+      return true;
+    };
+    const auto now = Clock::now();
+    if (now - join.started > std::chrono::seconds(6)) return refuse("Admission timed out");
+    if (!game->is_open) return refuse("Room closed");
+    if (!join.profile) return false;
+    if (join.profile->empty()) return refuse("Invalid room admission");
+    for (auto &[actor, previous] : sessions) {
+      if (previous.profile != *join.profile) continue;
+      if (previous.retiring) return false;
+      if (previous.since >= join.started ||
+          previous.last_contact >= join.started + std::chrono::milliseconds(200))
+        return refuse("Profile already connected");
+      // Both entries have a verified proof for this profile. A cut before
+      // hello leaves a Photon seat with no world join to protect. Keep the
+      // full grace once hello arrives, even if the world later refuses it.
+      const bool provisional = !previous.hello_received && !previous.joining && !previous.ready &&
+          !previous.admission_key.empty() && previous.admission_key == join.public_key;
+      if (now - previous.last_contact < std::chrono::milliseconds(provisional ? 650 : 1250)) return false;
+      if (auto old = previous.peer.lock()) {
+        previous.retiring = true;
+        std::cerr << "NATIVE " << stamp() << " retiring before admission actor=" << actor << std::endl;
+        old->disconnect();
+      }
+      return false;
+    }
+    if (leaving || publish_departures) return false;
+    // HandlerBase's hook already ran. Continue the stripped operation on
+    // the live authenticated handler, without retaining it across ticks.
+    handler->HandleOperationRequest(std::move(join.sanitized), join.encrypted, luxon::enet::EnetCommandHeader{});
+    if (auto member = game->find_peer(peer)) {
+      auto &session = sessions.try_emplace(member->actor_id, Session{.peer = peer}).first->second;
+      // The signed room approval is reliable and often fragmented. Keep
+      // its first retries short through hello and the initial world update.
+      peer->enet_peer->set_admission_pending(true);
+      session.profile = std::move(*join.profile);
+      session.admission_key = std::move(join.public_key);
+      std::cerr << "NATIVE " << stamp() << " admitted actor=" << member->actor_id
+                << " players=" << game->peers.size() << std::endl;
+    } else {
+      game->expected_users.erase(join.reservation);
+    }
+    return true;
+  }
+  void process_admissions() {
+    std::erase_if(admissions, [&](const auto &join) {
+      try {
+        return admit(*join);
+      } catch (const std::exception &) {
+        game->expected_users.erase(join->reservation);
+        if (auto peer = join->peer.lock()) peer->disconnect();
+        return true;
+      }
+    });
   }
   // Published snapshots are immutable. The panel worker and the diff baseline
   // share ownership without a deep JSON copy on every wire completion.
@@ -859,6 +1104,7 @@ public:
     game->master_actor = -1;
     game->custom_props[std::string("server_name")] = room;
     game->custom_props[std::string("native_protocol")] = int32_t(1);
+    game->custom_props[std::string("native_wardrobe_compact")] = true;
     game->custom_props[std::string("native_motion_ack")] = true;
     // 3: PhysX authority and the matching 50 Hz client predictor (mod 2.20).
     game->custom_props[std::string("native_motor")] = int32_t(MotorProfile);
@@ -885,6 +1131,7 @@ public:
   const std::string &name() const { return room; }
   bool owns(const std::shared_ptr<server::Game> &g) const { return game == g; }
   void tick() {
+    release_expired_reservations();
     if (!wire->connected())
       return;
     if (!ready && !initializing) {
@@ -913,13 +1160,17 @@ public:
         // scene load. A lost UDP disconnect otherwise holds the seat for the
         // whole connection grace period. Leave that grace intact for rejoining.
         auto &session = it->second;
-        if (session.ready && peer->enet_peer) {
+        if (peer->enet_peer) {
+          if (session.entry_retries_until != Clock::time_point{} && Clock::now() >= session.entry_retries_until) {
+            peer->enet_peer->set_admission_pending(false);
+            session.entry_retries_until = {};
+          }
           auto received = peer->enet_peer->bytes_in();
           if (received != session.received_bytes) {
             session.received_bytes = received;
             session.last_contact = Clock::now();
-          } else if (Clock::now() - session.last_contact >= std::chrono::seconds(5)) {
-            session.last_contact = Clock::now();
+          } else if (session.ready && Clock::now() - std::max(session.last_contact, session.last_train_check) >= std::chrono::seconds(5)) {
+            session.last_train_check = Clock::now();
             auto props = lastWorld->find("properties");
             if (props != lastWorld->end()) {
               for (const auto &[key, owner] : props->items()) {
@@ -957,6 +1208,9 @@ public:
     }
     auto now = Clock::now();
     if (!ready) return;
+    check_wardrobes();
+    if (!ready) return;
+    process_admissions();
     bool occupied = !sessions.empty() || !lastWorld->at("players").empty();
     if (replication::poll_due(occupied, querying, wake, now - last_query)) {
       J query = {{"op","snapshot"},{"room",room}};
@@ -1116,34 +1370,14 @@ public:
     peer->enet_peer->set_disconnect_grace(30000, 12);
     auto &req = *reqptr;
     auto code = req.operation_code;
-    if (!peer->is_authenticated() &&
-        dynamic_cast<server::GameServerHandler *>(&handler) &&
-        (code == 230 || code == 231)) {
-      // A local SDK can reach GameServer before MasterServer's zero-delay
-      // handler destruction has stored the ticket. Transfer the already-issued
-      // invitation exactly once; never accept a claimed user id/name as
-      // authority.
-      auto token = req.parameters.find(221);
-      if (token != req.parameters.end() && token->second.is<std::string>()) {
-        for (auto &connection : manager.get_connections()) {
-          if (!dynamic_cast<server::MasterServerHandler *>(connection.get()))
-            continue;
-          auto source = connection->get_peer();
-          if (!source->persistent ||
-              source->persistent->token != token->second.get<std::string>() ||
-              !belongs(source) || !source->persistent->has_invitation() ||
-              !game->matches_game_info(source->persistent->get_invitation()))
-            continue;
-          server::store_persistent_peer(manager, std::move(source->persistent));
-          std::cerr << "NATIVE invitation handed from live Master to Game "
-                       "authentication"
-                    << std::endl;
-          break;
-        }
+    if (!peer->is_authenticated()) {
+      if (code == 230 || code == 231) {
+        auto token = req.parameters.find(221);
+        if (token != req.parameters.end() && token->second.is<std::string>())
+          handoff_ticket(handler, token->second.get<std::string>());
       }
-    }
-    if (!peer->is_authenticated())
       return false;
+    }
     if (auto master = dynamic_cast<server::MasterServerHandler *>(&handler)) {
       if (code == 227)
         return reject(handler, msg, req, "Native rooms are server-created");
@@ -1171,14 +1405,22 @@ public:
     if (code == 226 || code == 227) {
       if (!ready || gs->get_current_game() != game)
         return reject(handler, msg, req, "Native world unavailable");
+      if (std::any_of(admissions.begin(), admissions.end(),
+                      [&](const auto &join) { return join->peer.lock() == peer; }))
+        return reject(handler, msg, req, "Room admission pending");
       // Native Luxon treats the first peer as creator for settings application.
       // The module removes ALL creation/settings overrides; no player becomes
       // authority.
       std::string nickname;
+      std::optional<std::string> admission;
       auto props = req.parameters.find(249);
       if (props != req.parameters.end() &&
-          props->second.is<server::ser::HashtablePtr>()) {
+          props->second.is<server::ser::HashtablePtr>() && props->second.get<server::ser::HashtablePtr>()) {
         auto &t = *props->second.get<server::ser::HashtablePtr>();
+        auto proof = t.find(server::ser::Value(std::string("native_admission")));
+        if (admission_worker && proof != t.end()) {
+          admission = proof->second.is<std::string>() ? proof->second.get<std::string>() : "";
+        }
         auto nick = t.find(uint8_t(255));
         if (nick != t.end() && nick->second.is<std::string>() &&
             nick->second.get<std::string>().size() <= 192)
@@ -1224,6 +1466,23 @@ public:
         auto p = std::make_shared<server::ser::Hashtable>();
         (*p)[uint8_t(255)] = nickname;
         req.parameters[249] = p;
+      }
+      if (admission) {
+        auto id = req.parameters.find(255);
+        if (id == req.parameters.end() || !id->second.is<std::string>() ||
+            id->second.get<std::string>() != game->id || admission->size() != 1024 ||
+            admissions.size() >= Capacity || game->find_peer(peer)) {
+          game->expected_users.erase(peer->persistent->user_id);
+          return reject(handler, msg, req, "Room admission unavailable");
+        }
+        auto join = std::make_shared<Admission>(Admission{
+            peer, std::move(req), msg.encrypted, peer->persistent->user_id, admission->substr(0, 512)});
+        admissions.push_back(join);
+        wire->request({{"op", "admission"}, {"room", room}, {"invitation", peer->persistent->token},
+                       {"proof", std::move(*admission)}}, [join](J reply) {
+          join->profile = reply.value("ok", false) ? reply.at("data").value("profile", "") : "";
+        });
+        return true;
       }
       return false;
     }
@@ -1271,6 +1530,7 @@ public:
           session.action_tokens = std::min(ActionBurst, session.action_tokens + elapsed * ActionRate);
         }
         if (op == "hello") {
+          session.hello_received = true;
           session.motion_ack=payload.value("motion_ack",false);
           session.camera_pose=payload.value("camera_pose",false);
           session.props=payload.value("props",false);
@@ -1286,6 +1546,11 @@ public:
             return true;
           }
           if (!session.ready && !session.joining) {
+            // Signed entry includes the first snapshot and private wardrobe
+            // exchange. The same bounded retry policy covers that initial
+            // burst, and repeated hellos cannot extend the window.
+            if (!session.admission_key.empty())
+              session.entry_retries_until = Clock::now() + std::chrono::milliseconds(1500);
             session.joining = true;
             std::string name = "Player";
             auto ni = member->actor_props.find(uint8_t(255));
@@ -1330,8 +1595,19 @@ public:
           J command = {{"op","action"}, {"room",room}, {"actor",member->actor_id},
                        {"action", std::move(payload.at("value"))}};
           if (delta_worker) command["direct"] = true;
+          const bool wardrobe = action == "property" && command.at("action").value("key", "") == "StarlightCabaret.wardrobe";
+          if (wardrobe) {
+            auto &value = command.at("action").at("value");
+            if (!native_wardrobe::expand(value))
+              return reject(handler, msg, req, "Invalid wardrobe encoding");
+            // A profile switch between the two proofs must not attach one
+            // player's wardrobe to a different player's transport session.
+            if (!session.admission_key.empty() && value.at("key") != session.admission_key)
+              return reject(handler, msg, req, "Profile changed during admission");
+            if (reconnect_worker) command["reconnect"] = true;
+          }
           auto receipt = payload.value("receipt", uint32_t(0));
-          request(std::move(command), "action", peer, receipt);
+          request(std::move(command), wardrobe ? "wardrobe" : "action", peer, receipt);
           return true;
         }
       } catch (const std::exception &) {
@@ -1365,6 +1641,16 @@ int main(int argc, char **argv) {
   manager.add_scheduled_task(1, std::function<void()>(tick));
   manager.hookpoints.HandlerBase_HandleENetCommand_OnMessage =
       [&](server::HandlerBase &h, server::ser::Message &m,
-          luxon::enet::EnetCommandHeader &) { return control.message(h, m); };
+          luxon::enet::EnetCommandHeader &header) {
+        // Ignore queued messages from a retired socket until Luxon removes
+        // the handler. Only channel zero can request authentication.
+        const auto &peer = h.get_peer();
+        if (!peer || !peer->enet_peer) return true;
+        const auto state = peer->enet_peer->state();
+        if (state == luxon::enet::EnetConnectionState::Disconnecting ||
+            state == luxon::enet::EnetConnectionState::Disconnected) return true;
+        if (header.channel_id != 0 && !peer->is_authenticated()) return false;
+        return control.message(h, m);
+      };
   manager.run();
 }

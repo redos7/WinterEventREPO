@@ -232,7 +232,7 @@ namespace StarlightCabaret
             if (seconds>0)
             {
                 if (pressed) ChangePassenger(slot,false);
-                return L.T("До отправления, с")+" "+Mathf.CeilToInt(seconds)+"     "+key+L.T("   Сойти");
+                return L.T("До отправления, с")+" "+Mathf.CeilToInt(seconds)+" •   "+key+L.T("   Сойти");
             }
             float bellTime=RideTime(n,NightRoute.Stop)-3+seconds;
             if (route==NightRoute.Loop && bellTime>0)

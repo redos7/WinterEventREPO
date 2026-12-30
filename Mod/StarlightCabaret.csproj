@@ -30,6 +30,7 @@
     <EmbeddedResource Include="Places/winterplaces.bin" LogicalName="Places.winterplaces" />
     <EmbeddedResource Include="Places/moondoor.bin" LogicalName="Places.moondoor" />
     <EmbeddedResource Include="Places/songbird.bin" LogicalName="Places.songbird" />
+    <EmbeddedResource Include="Places/KuzmaAndVarya.jpg" LogicalName="Places.KuzmaAndVarya" />
     <EmbeddedResource Include="Places/places.json" LogicalName="Places.json" />
     <EmbeddedResource Include="WinterGlass/winter-glass" LogicalName="CabaretShaders.winterGlass" />
     <EmbeddedResource Include="WinterGlass/town.glb.gz" LogicalName="WinterGlass.town.glb.gz" />

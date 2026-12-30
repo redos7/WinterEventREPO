@@ -22,9 +22,9 @@ namespace StarlightCabaret
             sealed class Figure
             {
                 internal int Actor;
-                internal bool Here, Secret, Placed;
+                internal bool Here;
                 internal float Shown, NextLook, Crowd;
-                internal Vector3 At, Up, Push, Real;
+                internal Vector3 At, Up, Push;
                 internal Quaternion Turn;
                 internal GuestLikeness Likeness;
             }
@@ -142,12 +142,18 @@ namespace StarlightCabaret
             }
 
             // ---- who
+            // Only costume and prop refreshes are staggered. Check visibility every frame,
+            // including while a figure fades and when a name is requested before the next draw.
+            static bool Hidden(int actor)
+            {
+                var row = NativeCabaretClient.PlayerRow(actor);
+                return PartyGame.Concealed(actor) || row == null || (bool?)row["removed"] == true ||
+                    (bool?)row["role"]?["hidden"] == true || (bool?)row["role"]?["flying"] == true;
+            }
+
             void Look(Figure f, NativeGuestView guest)
             {
                 var row = NativeCabaretClient.PlayerRow(f.Actor);
-                f.Secret = PartyGame.Concealed(f.Actor) || row == null || (bool?)row["removed"] == true ||
-                    (bool?)row["role"]?["hidden"] == true || (bool?)row["role"]?["flying"] == true;
-                if (f.Secret) return;
                 // Oneself: one's own avatar, which the game keeps for the shadow.
                 var own = !guest && PlayerAvatar.instance && PlayerAvatar.instance.playerAvatarVisuals ? PlayerAvatar.instance.playerAvatarVisuals.transform : null;
                 var from = guest ? guest.transform : own;
@@ -160,25 +166,22 @@ namespace StarlightCabaret
 
             void Stand(int actor, NativeGuestView guest, bool inside, Vector3 feet, Quaternion turn, float dt)
             {
+                // Leave the figure in its last place to fade out and free its slot,
+                // even if this player is still connected elsewhere on the estate.
+                if (!inside || Hidden(actor)) return;
                 if (!known.TryGetValue(actor, out var f))
                 {
-                    if (!inside || known.Count >= Most) return;
+                    if (known.Count >= Most) return;
                     known.Add(actor, f = new Figure { Actor = actor });
                 }
                 f.Here = true;
                 if (guest && f.Shown > 0) guest.SmallAt = Time.frameCount;
-                if (Time.unscaledTime >= f.NextLook) { f.NextLook = Time.unscaledTime + .4f + .01f * (actor % 10); Look(f, guest); }
-                // A secret is a secret at once; coming and going is soft.
-                if (f.Secret) f.Shown = 0;
-                else f.Shown = Mathf.MoveTowards(f.Shown, inside ? 1 : 0, dt * 2.2f);
-                if (!inside && f.Shown <= 0) { f.Placed = false; return; }
+                f.Shown = Mathf.MoveTowards(f.Shown, 1, dt * 2.2f);
                 var q = Where != null ? Where(feet) : room.doorFrame.InverseTransformPoint(feet) - room.lipAt;
-                if (!inside) q = f.Real; // it fades where it went out
-                f.Real = q;
                 f.At = Where != null ? q : Fit(q) - pivot;
                 f.Turn = Quaternion.Inverse(room.doorFrame.rotation) * turn;
                 f.Up = f.Turn * Vector3.up;
-                if (!f.Placed) { f.Placed = true; f.Push = default; }
+                if (Time.unscaledTime >= f.NextLook) { f.NextLook = Time.unscaledTime + .4f + .01f * (actor % 10); Look(f, guest); }
             }
 
             /// Once a frame while the model is open. dt and all else come from the frame; nothing here is kept in lists anew.
@@ -210,8 +213,8 @@ namespace StarlightCabaret
                 foreach (var pair in known)
                 {
                     var f = pair.Value;
-                    if (!f.Here) f.Shown = Mathf.MoveTowards(f.Shown, 0, dt * 2.2f);
-                    if (f.Shown > 0 && !f.Secret && f.Placed && f.Likeness != null && f.Likeness.Ready) shown.Add(f);
+                    if (!f.Here) f.Shown = Hidden(f.Actor) ? 0 : Mathf.MoveTowards(f.Shown, 0, dt * 2.2f);
+                    if (f.Shown > 0 && f.Likeness != null && f.Likeness.Ready) shown.Add(f);
                     else { f.Likeness?.Show(false); if (!f.Here) gone.Add(pair.Key); }
                 }
                 foreach (int actor in gone) { known[actor].Likeness?.Release(); known.Remove(actor); }
@@ -280,7 +283,7 @@ namespace StarlightCabaret
                     var to = at - eye.position;
                     if (to.sqrMagnitude > 4.2f * 4.2f) continue;
                     float straight = Vector3.Dot(to.normalized, eye.forward);
-                    if (straight <= near) continue;
+                    if (straight <= near || Hidden(f.Actor)) continue;
                     near = straight; best = f.Actor; head = at;
                 }
                 return best;

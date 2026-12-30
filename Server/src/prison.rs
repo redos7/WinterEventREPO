@@ -300,10 +300,7 @@ impl Room {
         if p.role.visit == Some(index) {
             return Ok(());
         }
-        let back = match p.role.visit {
-            Some(_) => p.role.return_position,
-            None => (p.seat.is_none() && !self.activities.riding(&actor)).then(|| self.physics.bodies[p.body].translation()),
-        };
+        let back = self.role_anchor(actor);
         let guard = self.jail.work.guard_at(self.tick);
         let at = prison_plan().look.iter().map(|s| self.map.point(PRISON_AT) + Vector::from_array(*s) + Vector::Y * 0.9)
             .find(|at| {

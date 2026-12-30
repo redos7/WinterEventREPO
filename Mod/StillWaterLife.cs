@@ -17,7 +17,7 @@ namespace StarlightCabaret
             readonly Transform[] ringFloat = new Transform[7];
             readonly Material[] ringPaper = new Material[7];
             readonly float[] ringLight = new float[7];
-            readonly bool[] ringLit = new bool[7];
+            readonly bool[] ringLit = new bool[7], paired = new bool[7];
             static readonly Color Gold = new(1, .62f, .25f);
 
             void BuildRing()
@@ -30,28 +30,56 @@ namespace StarlightCabaret
                     f.localRotation = Quaternion.Euler(0, 51 * k, 0);
                     Put("Leaf", f, shapes["RingLeaf"], both); Put("Frame", f, shapes["RingFrame"], land);
                     ringPaper[k] = Paint("StillLand", "Ring paper"); Put("Paper", f, shapes["RingPaper"], ringPaper[k]);
+                    paired[k] = false;
                     ringLit[k] = Stamp(LitRow + k) != 0; ringLight[k] = ringLit[k] ? 1 : 0;
                     k++;
                 }
             }
             internal static float Finale => Since(FinaleRow);
-            /// How far a lantern has come: nothing, a glimmer that grows while somebody stands at it, lit.
-            static float Kindled(int k)
+            static float Progress(int begun) => begun == 0 ? 0 :
+                Mathf.Clamp01(PostRules.Age(EstateCue.Clock, Mathf.Abs(begun)) / (begun < 0 ? 1.4f : 9f));
+            // Seen from either side of the ice. One warm light circles a waiting wick.
+            // A second, cool light meets it when the skater above is in place.
+            bool Wicks(int k, out Vector3 offset, out Color ember, out Color frost)
             {
-                if (Stamp(LitRow + k) != 0) return 1;
-                int b = Stamp(BegunRow + k); if (b == 0) return 0;
-                return Mathf.Clamp01(PostRules.Age(EstateCue.Clock, Mathf.Abs(b)) / (b < 0 ? 1.4f : 9f)) * .55f;
+                offset = default; ember = frost = default;
+                int begun = Stamp(BegunRow + k);
+                float age = Since(LitRow + k);
+                if (begun == 0 && age >= 1.2f) return false;
+                bool lit = age < 1.2f;
+                float progress = lit ? 1 : Progress(begun);
+                float release = lit ? age / 1.2f : 0;
+                float a = k * 2.4f + (progress + release * .45f) * (2 * Mathf.PI);
+                float radius = Mathf.Lerp(.88f, .29f, progress) + release * .64f;
+                offset = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * radius;
+                ember = new Color(1, .64f, .18f, 1 - release);
+                if (paired[k]) frost = new Color(.48f, .89f, 1, 1 - release);
+                return true;
             }
-            void Ring(Vector3 own)
+
+            // Listen above as well as below. Don't play a chord of old notes on a late dive.
+            void WickChanged(int k)
+            {
+                bool lit = Stamp(LitRow + k) != 0;
+                int begun = Stamp(BegunRow + k);
+                if (!lit) paired[k] = begun < 0;
+                if (lit && !ringLit[k] && Since(LitRow + k) < .8f)
+                {
+                    var w = World(ringAt[k]);
+                    RingSound(w, k);
+                    if (Inside) steps[nextStep++ % steps.Length] = new Vector4(w.x, w.z, Time.timeSinceLevelLoad, 2.2f);
+                }
+                ringLit[k] = lit;
+                float want = lit ? 1 : .55f * Progress(begun);
+                ringLight[k] = Inside ? Mathf.MoveTowards(ringLight[k], want, Time.deltaTime * (want > ringLight[k] ? .9f : .5f)) : want;
+            }
+
+            void Ring()
             {
                 float finale = Finale, sunk = finale < 75 ? Mathf.SmoothStep(0, 1, (finale - 2.2f) / 5) * Mathf.SmoothStep(0, 1, (72 - finale) / 4) : 0;
                 if (surface) surface.SetFloat(RingId, finale < 75 ? Mathf.SmoothStep(0, 1, (finale - 4) / 4) * Mathf.SmoothStep(0, 1, (75 - finale) / 5) : 0);
                 for (int k = 0; k < 7; k++)
                 {
-                    bool lit = Stamp(LitRow + k) != 0;
-                    if (lit && !ringLit[k]) { RingSound(World(ringAt[k]), k); var w = World(ringAt[k]); steps[nextStep++ % steps.Length] = new Vector4(w.x, w.z, Time.timeSinceLevelLoad, 2.2f); }
-                    ringLit[k] = lit;
-                    float want = Kindled(k); ringLight[k] = Mathf.MoveTowards(ringLight[k], want, Time.deltaTime * (want > ringLight[k] ? .9f : .5f));
                     float flicker = .93f + .07f * Mathf.PerlinNoise(Time.time * 2.3f, k * 7), on = ringLight[k] * flicker;
                     ringPaper[k].SetColor(TintId, Color.Lerp(new Color(.50f, .41f, .38f), Gold * 1.15f, on));
                     float bob = .008f * Mathf.Sin(Time.time * 1.1f + k * 2);
@@ -71,10 +99,10 @@ namespace StarlightCabaret
             void ClearRing() { for (int k = 0; k < 7; k++) { ringFloat[k] = null; ringPaper[k] = null; lampAt[k] = lampGlow[k] = Vector4.zero; } }
 
             // ---- small lights, all of them one mesh of cards turned to the eye
-            const int Flies = 150, Moths = 21;
+            const int Flies = 150, Moths = 21, Cards = Flies + Moths + 13 + 14 + 14 + 26;
             Mesh sparkMesh;
-            readonly Vector3[] sparkAt = new Vector3[(Flies + Moths + 64) * 4];
-            readonly Color[] sparkTint = new Color[(Flies + Moths + 64) * 4];
+            readonly Vector3[] sparkAt = new Vector3[Cards * 4];
+            readonly Color[] sparkTint = new Color[Cards * 4];
             readonly Vector4[] flySeed = new Vector4[Flies];
             readonly Vector3[] flyHome = new Vector3[Flies];
             sealed class Hopper { internal Transform T; internal Vector3 At, From, To; internal float Hop = 1, Wait, Yaw; internal bool Wet; }
@@ -84,7 +112,7 @@ namespace StarlightCabaret
             void BuildLife()
             {
                 var dice = new System.Random(9); float R() => (float)dice.NextDouble();
-                int n = Flies + Moths + 64; var uv = new Vector2[n * 4]; var tri = new int[n * 6];
+                int n = Cards; var uv = new Vector2[n * 4]; var tri = new int[n * 6];
                 for (int i = 0; i < n; i++)
                 {
                     uv[4 * i] = new Vector2(0, 0); uv[4 * i + 1] = new Vector2(0, 1); uv[4 * i + 2] = new Vector2(1, 1); uv[4 * i + 3] = new Vector2(1, 0);
@@ -128,8 +156,23 @@ namespace StarlightCabaret
                 // Halos of the ring, and what rises off a lantern just lit.
                 for (int i = 0; i < 7; i++) Card(ringFloat[i].localPosition + new Vector3(0, .24f, 0), .62f, new Color(1, .50f, .18f, .20f * ringLight[i]));
                 foreach (var h in lampHeads) if (k < Flies + Moths + 13) Card(h, .85f, new Color(1, .48f, .17f, .13f));
+                for (int i = 0; i < 7; i++)
+                {
+                    if (!Wicks(i, out var offset, out var ember, out var frost)) continue;
+                    var centre = ringFloat[i].localPosition + Vector3.up * (.24f + .39f * ringLight[i]);
+                    Card(centre + offset, .115f, ember);
+                    if (frost.a > 0) Card(centre - offset, .115f, frost);
+                }
+                // At the end of the jetty a few fireflies trace the rim of the way home.
+                float rim = Mathf.SmoothStep(0, 1, (5 - new Vector2(own.x, own.z).magnitude) / 2.5f);
+                if (rim > 0) for (int i = 0; i < 14; i++)
+                {
+                    float a = i * (Mathf.PI / 7) + .17f * t, pulse = .65f + .35f * Mathf.Sin(3 * a - t * 1.7f);
+                    var p = new Vector3(Mathf.Cos(a) * DeepRadius, .10f + .035f * Mathf.Sin(5 * a + t), Mathf.Sin(a) * DeepRadius);
+                    Card(p, .045f + .025f * pulse, new Color(1, .79f, .32f, rim * pulse));
+                }
                 Petals(t, Card);
-                while (k < Flies + Moths + 64) Card(Vector3.down * 50, 0, Color.clear);
+                while (k < Cards) Card(Vector3.down * 50, 0, Color.clear);
                 sparkMesh.vertices = sparkAt; sparkMesh.colors = sparkTint;
 
                 foreach (var f in frogs)

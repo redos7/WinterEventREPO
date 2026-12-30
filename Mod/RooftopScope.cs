@@ -14,9 +14,11 @@ namespace StarlightCabaret
             internal RenderTexture View;
             internal Canvas Overlay;
             internal TextMeshProUGUI Help, Status;
+            internal RawImage Sighting;
             internal string ExitHelp, TraceHelp;
+            internal (KeyCode key, bool pad, InputDeviceType device, string binding) Controls;
             internal bool Console, Reference, Follow, Owl;
-            internal float Sighted, North;
+            internal float Sighted, RetryAt, North;
             internal bool Framing;
             internal Vector3 LastView;
             internal Vector3 Previous;
@@ -27,23 +29,51 @@ namespace StarlightCabaret
 
         Spyglass scope;
         /// The telescope, the planets, the owl's flight or a paper to read has the player's eyes.
-        internal static bool AtScope => instance && (instance.scope != null && instance.scope.Open || instance.readingPanel && instance.readingPanel.activeSelf);
+        internal static bool LensOpen => instance && instance.scope != null && instance.scope.Open;
+        internal static bool AtScope => LensOpen || instance && instance.readingPanel && instance.readingPanel.activeSelf;
         float lastSight = -30;
+        const float ChartHold = 1.05f;
+        static string ScopeExit(KeyCode key) => (Pad.On ? Pad.LensWord("buttonEast") : key.ToString()) + L.T(" — отойти");
+
+        // A player can change controls without stepping away. Refresh before ReadStars
+        // adds its contextual guidance, and always on entry to a different viewer.
+        void ScopeFrame(KeyCode? openedWith = null)
+        {
+            scope.Frame = Time.frameCount;
+            var key = openedWith ?? CabaretPlugin.UseKey;
+            bool pad = Pad.On;
+            var controls = (key, pad, pad ? Pad.Kind : default, pad ? Pad.Binding(InputKey.Interact) : null);
+            if (!openedWith.HasValue && scope.Controls == controls) return;
+            scope.Controls = controls;
+            string help = ScopeExit(key);
+            if (scope.Console)
+            {
+                if (!pad && ((key>=KeyCode.Alpha1 && key<=KeyCode.Alpha4) || (key>=KeyCode.Keypad1 && key<=KeyCode.Keypad4)))
+                    help = L.T("     Esc — отойти").TrimStart();
+                help = (pad ? L.F("← Лёд    ↑ Кольцо    → Луна    {0} Карта    ", Pad.Word("buttonNorth")) :
+                    L.T("1 Лёд    2 Кольцо    3 Луна    4 Карта    ")) + help;
+            }
+            else if (!scope.Owl && !scope.Follow)
+            {
+                help = (pad ? L.T("Правый стик — обзор     ")+Pad.LensWord("leftTrigger")+"/"+Pad.LensWord("rightTrigger")+L.T(" — зум     ") :
+                    L.T("Мышь — обзор     Колесо — зум     ")) + help;
+                scope.ExitHelp = help;
+                scope.TraceHelp = Pad.Say(key.ToString(),PadKey.Use)+L.T(" — соединить");
+            }
+            if (scope.Help) scope.Help.text = help;
+        }
 
         void OpenScope(Transform eye, KeyCode key)
         {
             if (scope == null) scope = MakeScope();
             scope.Follow = scope.Console = scope.Reference = false;
-            scope.Sighted = Time.unscaledTime;
+            scope.Sighted = scope.RetryAt = Time.unscaledTime;
             scope.Previous = eye.eulerAngles;
             var axis = transform.TransformDirection(rooftop.Aim);
             scope.North = scope.Bearing = Mathf.Atan2(axis.x, axis.z)*Mathf.Rad2Deg;
             scope.Elevation = 25;
             scope.Fov = 29;
-            scope.Frame = Time.frameCount;
-            scope.ExitHelp=Pad.On ? L.T("Правый стик — обзор     ")+Pad.Word("leftTrigger")+"/"+Pad.Word("rightTrigger")+L.T(" — зум     ")+Pad.Word("buttonEast")+L.T(" — отойти") : L.T("Мышь — обзор     Колесо — зум     ") + key + L.T(" — отойти");
-            scope.TraceHelp=Pad.Say(key.ToString(),PadKey.Use)+L.T(" — соединить");
-            if (scope.Help) scope.Help.text=scope.ExitHelp;
+            ScopeFrame(key);
             RecordSky();
             ReadStars(false);
             scope.Overlay.gameObject.SetActive(true);
@@ -61,7 +91,7 @@ namespace StarlightCabaret
                 CloseScope();
                 return;
             }
-            scope.Frame = Time.frameCount;
+            ScopeFrame();
             var look = eye.eulerAngles;
             float scroll = Input.mouseScrollDelta.y;
             var mouse = UnityEngine.InputSystem.Mouse.current;
@@ -86,12 +116,17 @@ namespace StarlightCabaret
                 Mathf.Abs(scope.Elevation-25)<3.5f && scope.Fov>=28;
             float t = Time.unscaledTime;
             if (!steady) scope.Sighted = t;
-            if (steady && Observed==0 && t-scope.Sighted>1.05f)
+            float held = Mathf.Clamp01((t - scope.Sighted) / ChartHold);
+            if (steady && Observed==0 && held >= 1 && t >= scope.RetryAt)
             {
                 SetChart(0,puzzle.Start);
-                scope.Sighted = t;
+                // Keep the mark full while the room acknowledges the sighting.
+                scope.RetryAt = t + ChartHold;
             }
-            if (scope.Status) scope.Status.text = Observed!=0 ? L.T("Карта неба сохранена для всех") :
+            bool saved = Observed!=0;
+            scope.Sighting.enabled = steady && !saved;
+            if (scope.Sighting.enabled) scope.Sighting.rectTransform.sizeDelta = new Vector2(184 * held, 3);
+            if (scope.Status) scope.Status.text = saved ? L.T("Карта неба сохранена для всех") :
                 steady ? L.T("Удерживайте планеты в поле зрения") : L.T("Верните планеты в центр и уменьшите зум");
         }
 
@@ -155,11 +190,16 @@ namespace StarlightCabaret
         void CloseScope()
         {
             if (scope != null) scope.Owl=scope.Framing=false;
-            if (scope != null && scope.Open) scope.Overlay.gameObject.SetActive(false);
+            if (scope != null && scope.Open)
+            {
+                scope.Sighting.enabled = false;
+                scope.Overlay.gameObject.SetActive(false);
+            }
         }
 
         void OnDisable()
         {
+            Read(null);
             CloseScope();
             RestoreFlightCamera(air.Lens);
         }
@@ -200,8 +240,13 @@ namespace StarlightCabaret
             black.rectTransform.anchorMin = Vector2.zero;
             black.rectTransform.anchorMax = Vector2.one;
             black.color = new Color32(5,10,17,255);
-            Layer("View",view,936);
-            Layer("Brass reticle",Engraving(),936);
+            // Leave a strip of dark hood between the brass and each caption.
+            Layer("View",view,900);
+            Layer("Brass reticle",Engraving(),900);
+            var sighting = Layer("Star chart exposure", Texture2D.whiteTexture, 0);
+            sighting.rectTransform.anchoredPosition = new Vector2(0,450);
+            sighting.color = new Color32(239,194,109,255);
+            sighting.enabled = false;
             TextMeshProUGUI caption = null;
             if (font)
             {
@@ -218,7 +263,7 @@ namespace StarlightCabaret
             }
             var status = caption ? Instantiate(caption,overlay.transform,false) : null;
             if (status) status.rectTransform.anchoredPosition = new Vector2(0,472);
-            return new Spyglass { Camera=lens, View=view, Overlay=canvas, Help=caption, Status=status };
+            return new Spyglass { Camera=lens, View=view, Overlay=canvas, Help=caption, Status=status, Sighting=sighting };
         }
 
         Texture2D Engraving()

@@ -93,6 +93,7 @@ namespace StarlightCabaret
             }
 
             readonly List<(float far, int actor, NativeGuestView guest)> order = new();
+            readonly List<int> leftPond = new();
             GuestsAfar beyond;
             float sortAt;
             void Sort()
@@ -103,6 +104,11 @@ namespace StarlightCabaret
                     order.Clear();
                     var guests = NativeCabaretClient.Guests; var eye = Camera.main;
                     if (guests == null || !eye || beyond == null) return;
+                    // Retire old footsteps with their actors, including a skater who left during a hold.
+                    foreach (var actor in trod.Keys)
+                        if (actor != CabaretNetwork.Actor && !guests.ContainsKey(actor)) leftPond.Add(actor);
+                    foreach (var actor in leftPond) trod.Remove(actor);
+                    leftPond.Clear();
                     var middle = CabaretPlugin.Origin + WaterAt;
                     foreach (var pair in guests)
                     {

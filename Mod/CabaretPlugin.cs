@@ -564,7 +564,7 @@ namespace StarlightCabaret
         void PlayMusicNote(int pitch) => Foley.PlayNote(pitch,.24f);
         // The prompt is shown where the game itself says what one is looking at, in its own type (ItemInfoUI): asked
         // for every frame, as the game asks, and gone a moment after. The plain box below is for when that is not there.
-        bool promptShown,promptPad;InputDeviceType promptKind;TMPro.TextMeshProUGUI promptType;string promptFrom,promptSet;
+        bool promptShown,promptPad;InputDeviceType promptKind;TMPro.TextMeshProUGUI promptType;string promptFrom,promptSet,promptBinding;
         void LateUpdate(){WorldKeys.Watch();if(HallStaging.Waits(typeof(CabaretPlugin)))return;Tick();if(leave.Asked!=null)hint=leave.Asked+L.T(" ещё раз — вся группа уйдёт из кабаре в лобби   •   ")+Mathf.CeilToInt(leave.Left)+L.T(" с");ShowPrompt();}
         // (2.34.30) The use key at the hall's exit takes everybody to the lobby (a visit hosted by a player; on the
         // Event Server nobody moves the group): asked once more, on the prompt line.
@@ -573,6 +573,9 @@ namespace StarlightCabaret
         {
             // What a passenger can do along the line (2.25): said beside whatever else is said.
             if(RouteSights.Hint.Length>0)hint=hint.Length>0?hint+"   •   "+RouteSights.Hint:RouteSights.Hint;
+            if(inside && hint.Length==0 && QuestRooms.PromptFrame!=Time.frameCount &&
+                !Places.AtScope && !EveningDevice.Open && WorldKeys.Live)
+                hint=Places.FineryClue;
             promptShown=false;if(hint.Length==0)return;
             // A quest room already said what this is (a lock sign, a pipe, a hidden thing): that is the prompt.
             if(QuestRooms.PromptFrame==Time.frameCount){promptShown=true;return;}
@@ -580,9 +583,10 @@ namespace StarlightCabaret
             {
                 var ui=ItemInfoUI.instance;if(!ui||!ui.isActiveAndEnabled||!PhysGrabber.instance)return;
                 if(!promptType)promptType=ui.GetComponent<TMPro.TextMeshProUGUI>();
-                if(hint!=promptFrom||Pad.On!=promptPad||Pad.On&&Pad.Kind!=promptKind)
+                var binding=Pad.On?Pad.Binding(InputKey.Interact):null;
+                if(hint!=promptFrom||Pad.On!=promptPad||Pad.On&&Pad.Kind!=promptKind||binding!=promptBinding)
                 {
-                    promptPad=Pad.On;promptKind=Pad.Kind;
+                    promptPad=Pad.On;promptKind=Pad.Kind;promptBinding=binding;
                     // (The game's type has no bullet and may lack a long dash: set what it has.)
                     promptFrom=hint;var font=promptType?promptType.font:null;var set=new System.Text.StringBuilder(hint.Length+8);
                     foreach(char c in hint)

@@ -20,6 +20,17 @@ const FINERY_REACH: f32 = 2.6;
 const FINERY_WALK: f32 = 3.;
 const FINERY_STOOD: u32 = 10;
 
+/// Round-local deeds, keyed by the same guest as the saved wardrobe. A reconnect
+/// can change the actor number without transferring work to its next occupant.
+/// Only the winning suit is saved. Puzzle resets discard unfinished work.
+#[derive(Default)]
+struct FineryQuests {
+    glass: Option<u64>,
+    water: BTreeMap<u64, u8>,
+    high: BTreeMap<u64, u8>,
+    film: [Option<u64>; 4],
+}
+
 /// Somebody in one of the later places.
 #[derive(Clone, Copy)]
 struct FineryGuest {
@@ -44,9 +55,34 @@ impl Player {
 
 impl Room {
     fn finery_person(&self, actor: i32) -> Option<u64> {
-        self.players.get(&actor).map(|p| crate::activities::TreeLight::person(&self.room, &p.name))
+        self.players.get(&actor)?.finery_identity
     }
-    /// Somebody has come in on their own feet. The first of all to do so who has none yet has it from now on.
+    /// Counts, not identities, are sent to the client. The server alone decides
+    /// which actions count, and masks a stale film repair as soon as it expires.
+    fn finery_progress(&self, p: &Player) -> [u8; FINERIES] {
+        let Some(who) = p.finery_identity else { return [0; FINERIES] };
+        let quest = &self.finery_quests;
+        let count = |marks: &BTreeMap<u64, u8>| marks.get(&who).map_or(0, |m| m.count_ones().min(2) as u8);
+        let light = self.activities.tree.iter().any(|l| l.who == who);
+        let fixed = quest.film.iter().enumerate().any(|(k, a)| *a == Some(who) && (self.film.finale != 0 || self.film_right(k)));
+        [light as u8 | ((p.brass_gear as u8) << 1), (quest.glass == Some(who)) as u8, count(&quest.water), count(&quest.high), fixed as u8]
+    }
+    fn finery_quest_ready(&self, actor: i32, kind: usize) -> bool {
+        let Some(p) = self.players.get(&actor) else { return false };
+        if p.removed || p.role.flying || p.tumble.is_some() || self.quest.party.active(actor) {
+            return false;
+        }
+        let progress = self.finery_progress(p);
+        match kind {
+            0 => p.hour_open && progress[0] == 3,
+            1 => self.glass.finale != 0 && progress[1] != 0,
+            2 => self.water.finale != 0 && progress[2] == 2,
+            3 => self.road.finale != 0 && progress[3] == 2,
+            4 => self.film_ended() && self.film.cast.contains(&actor) && progress[4] != 0,
+            _ => false,
+        }
+    }
+    /// The first qualifying guest who has no other unique suit keeps this one.
     fn finery_arrived(&mut self, actor: i32, kind: usize) {
         if self.activities.finery[kind].is_some() {
             return;
@@ -61,12 +97,15 @@ impl Room {
         self.finery_known();
         self.revision += 1;
     }
+    fn finery_mask(stands: &[Option<crate::activities::Finery>; FINERIES], who: u64) -> u8 {
+        stands.iter().enumerate().fold(0, |mask, (kind, item)| {
+            mask | ((item.as_ref().is_some_and(|f| f.who == who) as u8) << kind)
+        })
+    }
     /// Whose they are, looked up again: names come and go, and one can be let go from the server's own machine.
     fn finery_known(&mut self) {
-        let owners = self.activities.finery.each_ref().map(|f| f.as_ref().map(|f| f.who));
         for p in self.players.values_mut() {
-            let who = crate::activities::TreeLight::person(&self.room, &p.name);
-            let mine = owners.iter().enumerate().fold(0u8, |m, (k, o)| m | ((*o == Some(who)) as u8) << k);
+            let mine = p.finery_identity.map_or(0, |id| Self::finery_mask(&self.activities.finery, id));
             if mine != p.finery_own {
                 (p.finery_own, p.finery_told) = (mine, p.finery_told | mine);
                 if p.finery_worn().is_some_and(|k| mine >> k & 1 == 0) {
@@ -92,12 +131,12 @@ impl Room {
         let hall = road_plan().pads[1];
         p.aloft(door, at).then(|| (3, at - self.map.point([hall[0], hall[1], hall[2]])))
     }
-    /// The yard inside the rails; the bank of the pond, not its jetty and not the shallows; the floor of the hall.
+    /// The clock tower and yard, the summer side of the pond, the film set, and High Hall.
     fn finery_there(kind: usize, feet: Vector) -> bool {
         let r = feet.x.hypot(feet.z);
         match kind {
             1 => r < 13.4 && feet.y > -6.2,
-            2 => r > 6.4 && r < WATER_REACH && (0.18..1.2).contains(&feet.y) && !(feet.x.abs() < 1. && (1.7..7.4).contains(&feet.z)),
+            2 => r < WATER_REACH && (-0.2..1.2).contains(&feet.y),
             4 => feet.y.abs() < 0.6,
             _ => r < road_plan().pads[1][3] - 1.2 && feet.y.abs() < 0.4,
         }
@@ -132,9 +171,9 @@ impl Room {
                 guest.walked += step;
             }
             guest.stood = if Self::finery_there(kind, q - Vector::Y * p.half()) { guest.stood + 1 } else { 0 };
-            // In the film it is not the coming in that counts, but seeing it to the end.
-            let due = kind != 4 || self.film_ended();
-            if !guest.done && due && guest.walked >= FINERY_WALK && guest.stood >= FINERY_STOOD {
+            if !guest.done && guest.walked >= FINERY_WALK && guest.stood >= FINERY_STOOD
+                && self.activities.finery[kind].is_none() && self.finery_quest_ready(actor, kind)
+            {
                 guest.done = true;
                 arrived.push((guest.since, -guest.walked, actor, kind));
             }
@@ -263,11 +302,19 @@ impl Room {
         let known = state["implemented"].as_array_mut().unwrap();
         known.push(json!("finery"));
         known.push(json!("fineries"));
+        known.push(json!("finery_quests"));
         known.push(json!("passives"));
         state["properties"][FINERY_KEY] = json!([stands(0), bell]);
         state["properties"][FINERIES_KEY] = json!((1..FINERIES).map(stands).collect::<Vec<_>>());
     }
     fn finery_row(&self, p: &Player, row: &mut Value) {
+        // Sparse player updates only replace present fields. Clear the challenge
+        // explicitly after proof, even when the guest has no items to restore.
+        row["wardrobe_challenge"] = json!(p.wardrobe_challenge);
+        if p.wardrobe_challenge.is_none() && p.wardrobe_pending.is_none() && p.finery_identity.is_none() {
+            row["finery_duplicate"] = json!(true);
+        }
+        row["finery_progress"] = json!(self.finery_progress(p));
         if p.finery_told > 0 {
             row["passive"] = json!(if p.passive == PASSIVE_FILM { 0 } else { p.passive });
             if p.passive == PASSIVE_FILM {
@@ -323,7 +370,7 @@ mod finery_tests {
         let mut r = Room::new("hour".into(), map, 1).unwrap();
         r.open = true;
         for a in 1..=guests {
-            r.join(a, format!("guest-{a}")).unwrap();
+            r.join_fixture(a, format!("guest-{a}")).unwrap();
         }
         r
     }
@@ -349,13 +396,139 @@ mod finery_tests {
     fn hour(r: &mut Room, struck: &[(i32, f32)]) {
         let now = r.tick.max(1);
         for &(actor, lead) in struck {
+            // These wardrobe cases revisit the workshop with both keepsakes.
+            let who = r.finery_person(actor).unwrap();
+            assert!(crate::activities::TreeLight::add(&mut r.activities.tree, who, 0));
+            crate::activities::keep_gear(&mut r.activities.gears, who);
             r.hour.walks.insert(actor, HourWalk { struck: now, laps: 3, lead, told: true, ..Default::default() });
         }
         seconds(r, 13.7);
+        for &(actor, _) in struck {
+            assert!(r.finery_quest_ready(actor, 0));
+        }
     }
 
     #[test]
-    fn the_first_to_arrive_has_it_and_nobody_else_ever() {
+    fn simultaneous_names_do_not_pool_marks_or_copy_the_winners_suit() {
+        let mut r = room(1);
+        let who = r.finery_person(1).unwrap();
+        r.finery_quests.water.insert(who, 0b010);
+        r.join_fixture(2, format!("  {} ", r.players[&1].name)).unwrap();
+        assert_eq!(r.finery_person(2), None);
+        assert_eq!(row(&r, 2)["finery_duplicate"], true);
+        assert_eq!(row(&r, 2)["finery_progress"][2], 0);
+        r.finery_arrived(2, 0);
+        assert!(r.activities.finery[0].is_none());
+        r.finery_arrived(1, 0);
+        assert_eq!(r.players[&2].finery_own, 0);
+        let name = r.players[&1].name.clone();
+        r.leave(1).unwrap();
+        seconds(&mut r, 1.1);
+        assert_eq!(r.players[&2].finery_own, 0);
+        r.join_fixture(3, name).unwrap();
+        assert_eq!(r.players[&3].finery_own, 1);
+        assert_eq!(row(&r, 3)["finery_progress"][2], 1);
+    }
+
+    const BY_TREE: Vector = Vector::new(2.17, -38.224, -11.6);
+    fn keepsake(r: &mut Room, actor: i32, key: &str) -> Result<()> {
+        match key {
+            MOON_TOUCH_KEY => stand(r, actor, BY_TREE),
+            HOUR_GEAR_KEY => {
+                stand(r, actor, HOUR_GEAR);
+                r.players.get_mut(&actor).unwrap().hour_open = true;
+            }
+            _ => unreachable!(),
+        }
+        r.action(actor, Action::Property { key: key.into(), expected: json!(0), value: json!(1) })
+    }
+
+    #[test]
+    fn duplicate_profile_does_not_restore_the_owners_gear_on_join() {
+        let mut r = room(1);
+        keepsake(&mut r, 1, HOUR_GEAR_KEY).unwrap();
+        r.leave(1).unwrap();
+        r.join_fixture(2, "guest-1".into()).unwrap();
+        r.join_fixture(3, "  guest-1 ".into()).unwrap();
+        assert_eq!(row(&r, 2)["brass_gear"], true);
+        assert!(row(&r, 3).get("brass_gear").is_none());
+    }
+
+    #[test]
+    fn duplicate_profile_does_not_receive_gear_on_refresh() {
+        let mut r = room(1);
+        r.join_fixture(2, " guest-1 ".into()).unwrap();
+        keepsake(&mut r, 1, HOUR_GEAR_KEY).unwrap();
+        r.tick = crate::ticks(1.);
+        r.hour_tick();
+        assert_eq!(row(&r, 1)["brass_gear"], true);
+        assert!(row(&r, 2).get("brass_gear").is_none());
+    }
+
+    #[test]
+    fn duplicate_profile_has_no_personal_light_even_when_the_owner_leaves() {
+        let mut r = room(1);
+        keepsake(&mut r, 1, MOON_TOUCH_KEY).unwrap();
+        let spot = r.activities.tree[0].spot;
+        r.join_fixture(2, "guest-1 ".into()).unwrap();
+        r.leave(1).unwrap();
+        stand(&mut r, 2, BY_TREE);
+        assert!(row(&r, 2).get("moon_light").is_none());
+        r.join_fixture(3, "guest-1".into()).unwrap();
+        stand(&mut r, 3, BY_TREE);
+        assert_eq!(row(&r, 3)["moon_light"], spot);
+    }
+
+    #[test]
+    fn duplicate_profile_cannot_supply_the_owners_light() {
+        let mut r = room(1);
+        r.join_fixture(2, "guest-1".into()).unwrap();
+        let touch = keepsake(&mut r, 2, MOON_TOUCH_KEY);
+        assert!(r.activities.tree.is_empty());
+        assert!(touch.is_err());
+        assert_eq!(row(&r, 1)["finery_progress"][0], 0);
+        keepsake(&mut r, 1, MOON_TOUCH_KEY).unwrap();
+        assert_eq!(row(&r, 1)["finery_progress"][0], 1);
+    }
+
+    #[test]
+    fn duplicate_profile_cannot_supply_the_owners_gear() {
+        let mut r = room(1);
+        keepsake(&mut r, 1, MOON_TOUCH_KEY).unwrap();
+        r.join_fixture(2, "guest-1".into()).unwrap();
+        let take = keepsake(&mut r, 2, HOUR_GEAR_KEY);
+        assert!(r.activities.gears.is_empty());
+        assert!(take.is_err());
+        assert!(!r.players[&2].brass_gear);
+        assert_eq!(row(&r, 1)["finery_progress"][0], 1);
+        keepsake(&mut r, 1, HOUR_GEAR_KEY).unwrap();
+        assert_eq!(row(&r, 1)["finery_progress"][0], 3);
+        assert_eq!(r.players[&1].finery_own, 1);
+        assert_eq!(r.players[&2].finery_own, 0);
+    }
+
+    #[test]
+    fn a_returning_gear_owner_can_get_up_inside_the_workshop() {
+        let mut r = room(1);
+        stand(&mut r, 1, Vector::new(4.5, -26.15, 49.));
+        hour(&mut r, &[(1, 361.)]);
+        stand(&mut r, 1, Vector::new(11.5, -26.15, 55.5));
+        r.players.get_mut(&1).unwrap().tumble = Some(Tumble {
+            sprint_dive: false, still: 0., rest: Vector::ZERO, upright: true, look: 0.,
+        });
+        r.tick += HOUR_EVERY - r.tick % HOUR_EVERY;
+        r.hour_tick();
+        assert_ne!(r.hour.walks[&1].entered, 0);
+        assert_eq!(r.hour.arrivals, 0);
+        assert!(r.activities.finery[0].is_none());
+        r.players.get_mut(&1).unwrap().tumble = None;
+        seconds(&mut r, 0.3);
+        assert_eq!(r.hour.arrivals, 1);
+        assert_eq!(row(&r, 1)["finery"], 1);
+    }
+
+    #[test]
+    fn the_first_qualified_workshop_guest_keeps_the_suit() {
         let mut r = room(3);
         assert_eq!(wear(&mut r, 1).unwrap_err(), "invalid_costume");
         assert!(row(&r, 1).get("finery").is_none());
@@ -396,7 +569,7 @@ mod finery_tests {
         wear(&mut r, 2).unwrap();
         // A lost line, then a restart: still theirs, and on again when their client asks.
         r.leave(2).unwrap();
-        r.join(9, "guest-2".into()).unwrap();
+        r.join_fixture(9, "guest-2".into()).unwrap();
         seconds(&mut r, 1.1);
         assert_eq!(row(&r, 9)["finery"], 1);
         ask(&mut r, 9, 2).unwrap();
@@ -443,7 +616,7 @@ mod finery_tests {
         assert_eq!(row(&r, 1)["costume"], 9);
         // The same person with a newer one: on at once.
         r.leave(1).unwrap();
-        r.join(2, "guest-1".into()).unwrap();
+        r.join_fixture(2, "guest-1".into()).unwrap();
         seconds(&mut r, 1.1);
         ask(&mut r, 2, 2).unwrap();
         assert_eq!(row(&r, 2)["finery"], 2);
@@ -460,7 +633,7 @@ mod fineries_tests {
         let mut r = Room::new("kin".into(), map, 1).unwrap();
         r.open = true;
         for a in 1..=guests {
-            r.join(a, format!("guest-{a}")).unwrap();
+            r.join_fixture(a, format!("guest-{a}")).unwrap();
         }
         r
     }
@@ -555,7 +728,7 @@ mod fineries_tests {
     fn way(kind: usize) -> [[f32; 2]; 2] {
         [[[0.; 2]; 2], [[2.2, 7.6], [3.4, 6.9]], [[3.0, -5.0], [3.1, -6.6]], [[0., 0.], [4.4, -3.7]]][kind]
     }
-    fn visit(r: &mut Room, kind: usize, actor: i32) {
+    fn walk_to_stand(r: &mut Room, kind: usize, actor: i32) {
         come(r, kind, &[actor]);
         if kind == 1 {
             go(r, actor, [2., 11.]);
@@ -564,6 +737,32 @@ mod fineries_tests {
             go(r, actor, to);
         }
         wait(r, 1.3);
+    }
+    // Supply the puzzle result, not the costume. The walker, room tick,
+    // competition for the stand and wardrobe actions all run normally.
+    fn finish_for(r: &mut Room, kind: usize, actor: i32) {
+        let who = r.finery_person(actor).unwrap();
+        let now = r.tick.max(1);
+        match kind {
+            1 => {
+                r.finery_quests.glass = Some(who);
+                r.glass.finale = now;
+            }
+            2 => {
+                r.finery_quests.water.insert(who, 0b101);
+                r.water.finale = now;
+            }
+            3 => {
+                r.finery_quests.high.insert(who, 0b110);
+                r.road.finale = now;
+            }
+            _ => panic!("unexpected stand {kind}"),
+        }
+    }
+    fn visit(r: &mut Room, kind: usize, actor: i32) {
+        walk_to_stand(r, kind, actor);
+        finish_for(r, kind, actor);
+        wait(r, 0.3);
     }
     fn again(r: &Room, guests: i32) -> Room {
         let kept: EstateSave = serde_json::from_value(serde_json::to_value(r.estate()).unwrap()).unwrap();
@@ -574,15 +773,18 @@ mod fineries_tests {
     }
 
     #[test]
-    fn each_place_gives_its_own_to_the_first_who_walks_there() {
+    fn each_stand_belongs_to_the_first_qualified_walker() {
         // (The film gives its own only at its end: silent_film.rs.)
         for kind in 1..4 {
             let mut r = room(3);
             let op = 10 * kind as i64;
             assert_eq!(stands(&r), json!([0, 0, 0, 0]));
             come(&mut r, kind, &[1]);
+            finish_for(&mut r, kind, 1);
             wait(&mut r, 3.);
-            // Let in, but not a step of their own yet.
+            // Even a contributor cannot win by waiting at the entrance.
+            assert!(r.finery_quest_ready(1, kind));
+            assert!(r.finery_here[&1].walked < FINERY_WALK);
             assert_eq!(stands(&r)[kind - 1], 0, "{kind}");
             visit(&mut r, kind, 1);
             assert_eq!(stands(&r)[kind - 1], 1, "{kind} {:?}", r.finery_place(1));
@@ -606,7 +808,7 @@ mod fineries_tests {
             r.action(1, Action::Costume { preset: FINERY_PRESETS[kind] }).unwrap();
             // A lost line and a restart: still theirs, on again when their client asks.
             r.leave(1).unwrap();
-            r.join(9, "guest-1".into()).unwrap();
+            r.join_fixture(9, "guest-1".into()).unwrap();
             wait(&mut r, 1.1);
             assert_eq!(row(&r, 9)["fineries"], 1 << (kind - 1));
             ask(&mut r, 9, 2).unwrap();
@@ -623,6 +825,46 @@ mod fineries_tests {
             assert!(fresh.finery_release(kind) && !fresh.finery_release(kind));
             assert_eq!((stands(&fresh)[kind - 1].as_i64(), row(&fresh, 1)["fineries"].as_i64()), (Some(0), Some(0)));
         }
+    }
+
+    #[test]
+    fn walking_and_waiting_during_anothers_finale_is_not_a_contribution() {
+        for kind in 1..=3 {
+            let mut r = room(2);
+            walk_to_stand(&mut r, kind, 1);
+            let visitor = r.finery_here[&1];
+            assert!(visitor.walked >= FINERY_WALK && visitor.stood >= FINERY_STOOD, "stand {kind}");
+            assert_eq!(stands(&r)[kind - 1], 0);
+            finish_for(&mut r, kind, 2);
+            wait(&mut r, 1.3);
+            assert_eq!(stands(&r)[kind - 1], 0, "a spectator at stand {kind}");
+            assert!(!r.finery_quest_ready(1, kind));
+            if kind != 1 {
+                let who = r.finery_person(1).unwrap();
+                let marks = if kind == 2 { &mut r.finery_quests.water } else { &mut r.finery_quests.high };
+                marks.insert(who, 0b10);
+                wait(&mut r, 1.3);
+                assert_eq!(stands(&r)[kind - 1], 0, "only one mark at stand {kind}");
+                assert!(!r.finery_quest_ready(1, kind));
+            }
+            assert!(row(&r, 1).get("fineries").is_none());
+            assert_eq!(ask(&mut r, 1, 10 * kind as i64 + 1).unwrap_err(), "out_of_reach");
+        }
+    }
+
+    #[test]
+    fn a_contributor_in_the_shallows_need_not_return_to_the_bank() {
+        let mut r = room(1);
+        come(&mut r, 2, &[1]);
+        go(&mut r, 1, way(2)[0]);
+        wait(&mut r, 1.3);
+        let q = r.finery_place(1).unwrap().1;
+        assert!(q.x.hypot(q.z) < 6.4 && r.finery_here[&1].walked >= FINERY_WALK);
+        assert_eq!(stands(&r)[1], 0);
+        finish_for(&mut r, 2, 1);
+        wait(&mut r, 0.3);
+        assert_eq!(stands(&r)[1], 1);
+        assert_eq!(r.players[&1].finery_own, 1 << 2);
     }
 
     #[test]
@@ -656,6 +898,49 @@ mod fineries_tests {
     }
 
     #[test]
+    fn four_simultaneous_visits_keep_the_three_contributors_and_the_film_guest_separate() {
+        let mut r = room(5);
+        r.activities.film = 15;
+        for kind in 1..=3 {
+            come(&mut r, kind, &[kind as i32]);
+        }
+        r.warp(4, r.map.point(r.film_foot()) + Vector::Y * 0.95, None);
+        r.action(4, Action::Property { key: FILM_ENTER.into(), expected: Value::Null, value: json!(1) }).unwrap();
+        wait(&mut r, 0.5);
+        assert_eq!(r.glass_inside(), [1]);
+        assert_eq!(r.water_inside(), [2]);
+        assert_eq!(r.film_inside(), [4]);
+        for a in 1..=4 {
+            assert_eq!(r.finery_here[&a].kind, a as usize);
+            assert!(r.players[&a].in_doorway());
+        }
+        assert!(!r.finery_here.contains_key(&5));
+        go(&mut r, 1, [2., 11.]);
+        for kind in 1..=3 {
+            for to in way(kind) {
+                go(&mut r, kind as i32, to);
+            }
+        }
+        assert_eq!(stands(&r), json!([0, 0, 0, 0]));
+        for kind in 1..=3 {
+            finish_for(&mut r, kind, kind as i32);
+        }
+        wait(&mut r, 1.3);
+        assert_eq!(stands(&r), json!([1, 1, 1, 0]));
+        for a in 1..=3 {
+            assert_eq!(r.players[&a].finery_own, 1 << a);
+            let other = (a % 3 + 1) as i64;
+            assert!(ask(&mut r, a, other * 10 + 1).is_err());
+        }
+        r.leave(2).unwrap();
+        r.join_fixture(2, "new arrival".into()).unwrap();
+        assert!(!r.finery_here.contains_key(&2));
+        assert_eq!(r.players[&2].finery_own, 0);
+        assert_eq!(r.finery_here.len(), 3);
+        assert_eq!(r.film_inside(), [4]);
+    }
+
+    #[test]
     fn two_on_the_same_tick_and_the_one_who_has_one_steps_aside() {
         // Walking side by side: one of them, the same each time.
         for owner in [false, true] {
@@ -668,10 +953,10 @@ mod fineries_tests {
             for (a, to) in [(1, [1.5, 0.]), (2, [-1.5, 0.])] {
                 go(&mut r, a, to);
             }
-            for f in &mut r.activities.finery[1..] {
-                *f = None;
+            assert!(r.activities.finery[3].is_none());
+            for actor in [1, 2] {
+                finish_for(&mut r, 3, actor);
             }
-            r.finery_known();
             (r.finery_here.insert(1, ready(5)), r.finery_here.insert(2, ready(5))).0.unwrap();
             for a in [1, 2] {
                 r.finery_here.get_mut(&a).unwrap().last = r.finery_place(a).unwrap().1;
@@ -698,6 +983,7 @@ mod fineries_tests {
         // Round and round on the small train, set down by nobody.
         come(&mut r, 1, &[1]);
         r.finery_here.get_mut(&1).unwrap().walked = 9.;
+        finish_for(&mut r, 1, 1);
         r.activities.glass_riders.insert(1, 0);
         wait(&mut r, 5.);
         assert_eq!(stands(&r)[0], 0);
@@ -712,8 +998,8 @@ mod fineries_tests {
         r.warp(2, to, None);
         wait(&mut r, 0.2);
         assert!(r.finery_place(2).is_none());
-        // On the jetty and in the shallows one is not across yet.
-        assert!(!Room::finery_there(2, Vector::new(0., 0.33, 7.)) && !Room::finery_there(2, Vector::new(3., 0., -4.)));
+        // The jetty, shallows and bank all count once underneath the ice.
+        assert!(Room::finery_there(2, Vector::new(0., 0.33, 7.)) && Room::finery_there(2, Vector::new(3., 0., -4.)));
         assert!(Room::finery_there(2, Vector::new(3.1, 0.38, -6.8)) && Room::finery_there(2, Vector::new(2., 0.3, 8.)));
     }
 
@@ -725,7 +1011,7 @@ mod fineries_tests {
         r.leave(1).unwrap();
         wait(&mut r, 1.2);
         assert_eq!(stands(&r)[1], 1);
-        r.join(2, "guest-1".into()).unwrap();
+        r.join_fixture(2, "guest-1".into()).unwrap();
         wait(&mut r, 1.2);
         // Their client has never spoken of it: theirs, but not on.
         assert_eq!((stands(&r)[1].as_i64(), row(&r, 2)["fineries"].as_i64()), (Some(2), Some(2)));
@@ -736,6 +1022,33 @@ mod fineries_tests {
         assert_eq!(row(&r, 2)["fineries"], 2);
         ask(&mut r, 2, 2).unwrap();
         assert_eq!(row(&r, 2)["fineries"], 2 | 2 << 4);
+    }
+
+    #[test]
+    fn four_guests_restore_only_their_own_outfit_on_the_first_request() {
+        let mut r = room(4);
+        for (kind, actor) in [(0, 1), (2, 2), (4, 3)] {
+            r.finery_arrived(actor, kind);
+            r.finery_take(actor, kind);
+        }
+        ask(&mut r, 3, 2).unwrap();
+        ask(&mut r, 3, 40).unwrap(); // Off when they left.
+        for actor in 1..=3 {
+            r.leave(actor).unwrap();
+        }
+        // Both generations of clients ask once per visit, often before the next server tick.
+        for (actor, name) in [(2, "guest-1"), (3, "guest-2"), (1, "guest-3")] {
+            r.join_fixture(actor, name.into()).unwrap();
+            r.finery_ask(actor, 2).unwrap();
+            ask(&mut r, actor, 2).unwrap();
+        }
+        assert_eq!(row(&r, 2)["finery"], 2);
+        assert_eq!(row(&r, 3)["fineries"], 2 | 2 << 4);
+        assert_eq!(row(&r, 1)["fineries"], 8);
+        assert!(row(&r, 4).get("fineries").is_none());
+        wait(&mut r, 1.2);
+        assert_eq!(r.players[&3].finery_worn(), Some(2));
+        assert!(ask(&mut r, 1, 23).is_err());
     }
 
     #[test]

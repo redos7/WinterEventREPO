@@ -34,6 +34,7 @@ namespace StarlightCabaret
         readonly SkyPost air=new SkyPost();
         int SkyPilot => ReadRail(PilotKey,air.SoloPilot);
         int SkyStart => ReadRail(LaunchKey,air.SoloLaunch);
+        internal static bool Piloting => instance && instance.SkyPilot==Visitor && instance.SkyStart!=0;
         int Delivered => ReadRail(ParcelKey,air.SoloMask)&7;
         int CrownStart => ReadRail(CrownKey,air.SoloCrown);
 

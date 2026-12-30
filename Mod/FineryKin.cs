@@ -99,6 +99,7 @@ namespace StarlightCabaret
 
         // ---- asked of the world
         static float asked; static string hello;
+        internal static void BeginVisit() => hello = null;
         internal static void Wear(int preset, bool on)
         {
             if (preset == Finery.Preset) { Finery.Wear(on); return; }
@@ -257,6 +258,9 @@ namespace StarlightCabaret
     internal sealed partial class Places
     {
         KinStand kin;
+        internal static string FineryClue => instance && instance.kin != null
+            ? instance.film?.StripClue ?? instance.kin.Clue
+            : "";
         internal static bool UseKin(bool pressed, KeyCode key, out string hint)
         {
             hint = "";
@@ -279,6 +283,150 @@ namespace StarlightCabaret
             readonly Note taken = new(), other = new();
             internal KinStand(Places places) => room = places;
 
+            // The workshop is row zero. The four later stands follow it in costume order.
+            static bool Quests => NativeCabaretClient.Implements("finery_quests");
+            static int Stand(int place)
+            {
+                // An absent snapshot is not evidence that the stand was free.
+                int slot = place == 0 ? 0 : place - 1;
+                return CabaretNetwork.Room?.CustomProperties[place == 0 ? Finery.Key : FineryKin.Key] is int[] a && a.Length > slot ? a[slot] : -1;
+            }
+            static bool Promised(int place) => place == 0 ? Finery.Promised : FineryKin.Promised(place - 1);
+            static bool Duplicate => (bool?)NativeCabaretClient.PlayerRow(CabaretNetwork.Actor)?["finery_duplicate"] == true;
+            static string InUseHint => NativeCabaretClient.UsesWardrobeProfiles
+                ? L.T("Профиль занят • Завершите другую сессию и войдите снова")
+                : L.T("Имя занято • Для заданий на костюмы войдите под другим именем");
+            static int Progress(int place)
+            {
+                var marks = NativeCabaretClient.PlayerRow(CabaretNetwork.Actor)?["finery_progress"] as JArray;
+                if (marks == null || place >= marks.Count || marks[place].Type != JTokenType.Integer) return 0;
+                return Mathf.Clamp((int)marks[place], 0, place == 0 ? 3 : place is 2 or 3 ? 2 : 1);
+            }
+            const int Reserved = -1, NextShow = -2, InUse = -3, Won = -4, Credits = -5, Workbench = -6, Wheel = 10;
+            static string FilmWait => L.T("Все кадры целы • Дождитесь чёрно-белого сеанса");
+            static string FilmCredits => L.T("Все четыре кадра целы • Дождитесь титров");
+            int DisplayMark(int place)
+            {
+                int mark = Progress(place);
+                // A lone repairer still has work to do until all four frames are intact.
+                if (place == 4 && room.film is { RepairsClosed: true }) return mark == 0 ? NextShow : Credits;
+                return mark;
+            }
+
+            // A short line on entering or when this guest's work changes. The interaction
+            // prompt has first refusal, including during the dive and while reading the tag.
+            int visiting = -1, lastMark;
+            object visitRoom;
+            ulong visitEpoch;
+            int visitor;
+            float clueAt, timeLeft;
+            bool toldLimit; // Once across all five stands for this visit to the cabaret.
+            string clue = "";
+            internal string Clue
+            {
+                get
+                {
+                    float elapsed = Time.unscaledTime - clueAt;
+                    if (visiting < 0 || elapsed < 0 || elapsed > 15 || timeLeft <= 0) return "";
+                    // Count only time in a free prompt slot. Mention the limit once per visit.
+                    timeLeft -= Time.unscaledDeltaTime;
+                    if (timeLeft > 0 || toldLimit || lastMark is Won or InUse) return clue;
+                    toldLimit = true;
+                    timeLeft = 3.5f;
+                    return clue = L.T("Пять редких костюмов • Гостю достанется только один");
+                }
+            }
+
+            void Notice(int place)
+            {
+                if (place < 0 || !Quests || NativeCabaretClient.PlayerRow(CabaretNetwork.Actor) == null)
+                {
+                    visiting = -1; clue = ""; return;
+                }
+                bool same = visiting == place && visitor == CabaretNetwork.Actor && visitEpoch == NativeCabaretClient.Epoch &&
+                    ReferenceEquals(visitRoom, CabaretNetwork.Room);
+                int state = Stand(place), mark;
+                if (state == 0 && !FineryKin.Owner) mark = Duplicate ? InUse : DisplayMark(place);
+                // Only an observed free-to-reserved transition for this guest can win.
+                // Keep the same timer while it waits on the stand, including when the prompt is busy.
+                else if (state == 1 && same && lastMark != InUse && !Duplicate && Promised(place)) mark = Won;
+                else { visiting = -1; clue = ""; return; }
+                // Give the direction at the wheel itself, before the workshop tag is reachable.
+                if (place == 0 && mark >= 0 && mark != 2 && room.workshop is { } workshop)
+                {
+                    if (workshop.Open && mark < 2) mark = Workbench;
+                    else if (!workshop.Open && workshop.WheelLap >= 0) mark = Wheel + workshop.WheelLap;
+                }
+                if (same && mark == lastMark) return;
+                visitRoom = CabaretNetwork.Room; visitor = CabaretNetwork.Actor; visitEpoch = NativeCabaretClient.Epoch;
+                clueAt = Time.unscaledTime + (same ? .2f : place == 2 ? 2.6f : 1.3f);
+                timeLeft = 4.8f;
+                visiting = place; lastMark = mark;
+                clue = (place, mark) switch
+                {
+                    (_, Won) => L.T("Костюм ваш • Заберите со стойки или получите при выходе"),
+                    (_, InUse) => InUseHint,
+                    (0, Workbench) => L.T("Ворота открыты • Возьмите шестерёнку с верстака в мастерской"),
+                    (0, Wheel) => L.T("Три круга против стрелок • На потолок по боковой дорожке"),
+                    (0, Wheel + 3) => L.T("Три круга • После 13 ударов откроются ворота на нижней дорожке"),
+                    (0, >= Wheel) => L.F("Против стрелок • Кругов {0}/3", mark - Wheel),
+                    (0, 0) => L.T("Костюм хранителя • Огонёк на перевёрнутой ёлке и шестерёнка"),
+                    (0, 1) => L.T("Огонёк горит • За шестерёнкой пройдите три круга против стрелок"),
+                    (0, 2) => L.T("Шестерёнка у вас • Повесьте свой огонёк на перевёрнутую ёлку"),
+                    (0, 3) => L.T("Огонёк и шестерёнка на месте • Загляните в мастерскую"),
+                    (1, 0) => L.T("Снежный костюм • Сами поверните ключ на башне"),
+                    (1, 1) => L.T("Останьтесь в шаре • Часы пробьют через 20 с после поворота"),
+                    (2, 0) => L.T("Костюм лета • Зажгите снизу два фонаря, в одиночку по 9 с"),
+                    (2, 1) => L.T("Ваши фонари 1/2 • Стойте у другого фонаря, пока не вспыхнет"),
+                    (2, 2) => L.T("Ваши фонари 2/2 • Зажгите все семь и останьтесь подо льдом"),
+                    (3, 0) => L.T("Сияние • В одиночку 2 с на первой звезде, по 5 с на новых"),
+                    (3, 1) => L.T("Ваши линии 1/2 • Перейдите на новую звезду и дождитесь нити"),
+                    (3, 2) => L.T("Ваши линии 2/2 • Доведите узор до семи и дождитесь его восхода"),
+                    (4, 0) => L.T("Фрак кинозвезды • Ловите шляпу в меловом круге на снижении"),
+                    (4, 1) => L.T("Кадр исправлен • Следуйте за кругами, пока все четыре не целы"),
+                    (4, NextShow) => FilmWait,
+                    (4, Credits) => FilmCredits,
+                    _ => ""
+                };
+            }
+
+            // The reader compares notes by identity. Replace a tag only when its
+            // text changes, including while a guest keeps looking at the stand.
+            (int place, int mark, bool ru, bool profiles) written;
+            Note tag;
+            internal Note Tag(int place)
+            {
+                if (!Quests || FineryKin.Owner) return null;
+                int state = Stand(place);
+                if (state < 0 || state == 2) return null;
+                int mark = state == 1 ? Reserved : Duplicate ? InUse : DisplayMark(place);
+                if (tag != null && written == (place, mark, L.Ru, NativeCabaretClient.UsesWardrobeProfiles)) return tag;
+                written = (place, mark, L.Ru, NativeCabaretClient.UsesWardrobeProfiles);
+                string title = place == 0 ? Finery.Name : FineryKin.Name(FineryKin.First + place - 1);
+                if (mark == Reserved) return tag = new Note { Title = title, Text = L.T("Этот костюм уже отложен для другого гостя.") };
+                if (mark == InUse) return tag = new Note { Title = title, Text = InUseHint };
+                string rule = L.T("В комнате по одному костюму каждого вида. Гостю достанется только один из пяти.");
+                if (mark == NextShow) return tag = new Note { Title = title, Text = FilmWait + "\n\n" + rule };
+                if (mark == Credits) return tag = new Note { Title = title, Text = FilmCredits + "\n\n" + rule };
+                string task = place switch
+                {
+                    0 => L.T("Оставьте свой огонёк на перевёрнутой ёлке Луны. Пройдите три круга против стрелок. После 13 ударов войдите в мастерскую и возьмите шестерёнку с верстака. Если огонёк зажгли позже, вернитесь сюда."),
+                    1 => L.T("Сами поверните ключ на часовой башне. Останьтесь в городке до боя часов. Через 20 секунд они пробьют сами. Друг может ускорить бой, если заведёт шар снаружи."),
+                    2 => L.T("За один круг зажгите снизу хотя бы два разных фонаря. В одиночку стойте у каждого по 9 секунд до вспышки. Друг прямо над вами ускорит дело. Зажгите все семь и останьтесь подо льдом до финала."),
+                    3 => L.T("Проведите хотя бы две линии в одном узоре. В одиночку стойте 2 секунды на первой звезде и по 5 на каждой новой. Вдвоём встаньте на разные звёзды до появления нити. Доведите узор до семи линий и дождитесь его восхода в верхнем зале."),
+                    _ => L.T("Следуйте за меловыми кругами. Ловите шляпу на снижении, постойте по секунде у фонаря и рычага, подойдите к упавшей розе. Исправьте все кадры, хотя бы один лично. Каждый продержится ещё три показа по 40 секунд. Дождитесь титров.")
+                };
+                string record = place switch
+                {
+                    0 => L.F("Огонёк {0}/1   •   Шестерёнка {1}/1", mark & 1, mark >> 1),
+                    1 => L.F("Поворот ключа {0}/1", mark),
+                    2 => L.F("Ваши фонари в этом круге {0}/2", mark),
+                    3 => L.F("Ваши линии в этом узоре {0}/2", mark),
+                    _ => L.F("Ваш вклад в фильм {0}/1", mark)
+                };
+                return tag = new Note { Title = title, Text = task + "\n\n" + record + "\n" + rule };
+            }
+
             int Here(Vector3 at)
             {
                 if (room.film is { Inside: true, Ready: true }) return 3;
@@ -290,6 +438,7 @@ namespace StarlightCabaret
             {
                 var pc = PlayerController.instance;
                 int here = FineryKin.Known && pc && pc.rb ? Here(pc.rb.position) : -1;
+                Notice(here >= 0 ? here + 1 : room.inLibrary && Finery.Known && NativeCabaretClient.InLibrary ? 0 : -1);
                 if (here >= 0 && !FineryKin.Ready(here)) here = -1;
                 if (here != shown) { Clear(); shown = here; if (here >= 0) Build(here); }
                 if (here < 0) return;
@@ -332,7 +481,10 @@ namespace StarlightCabaret
             }
             internal Note Looked(Transform eye)
             {
-                if (shown < 0 || !eye || !root || !Aim(eye, new Vector3(0, .57f, .565f), 2.4f, 22)) return null;
+                if (shown < 0 || !eye || !root) return null;
+                bool plate = Aim(eye, new Vector3(0, .57f, .565f), 2.4f, 22);
+                if (suit != null && (plate || Aim(eye, new Vector3(0, 1.25f, 0), 2.6f, 14)) && Tag(shown + 1) is Note label) return label;
+                if (!plate) return null;
                 return FineryKin.Stands(shown) == 2 ? taken : FineryKin.Owner && !FineryKin.Promised(shown) ? other : null;
             }
         }

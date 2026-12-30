@@ -310,8 +310,7 @@ namespace StarlightCabaret
         {
             hint="";
             var n=special;
-            int now=WinterNight.Clock;
-            if (!line.Arrived || SinceRun(now,FirstTrain)<6600) return false;
+            if (!line.PassageOpen) return false;
             if (body.z> -10 && TicketStep==5) return TryVillage(at,body,eye,pressed,key,out hint);
             if (body.x>1.08f || body.x< -3.05f) return false;
             float Score(Vector3 pos) => Vector3.Dot(eye.forward,transform.TransformDirection((pos-at).normalized));

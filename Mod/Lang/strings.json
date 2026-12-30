@@ -4028,6 +4028,150 @@
    "ru": "Билет можно использовать после выхода из комнаты задания",
    "en": "Use your ticket after leaving the quest room"
   },
+  "finerykin.106fc6b7": {
+   "en": "Make at least two links in one pattern. Alone, stand on your first star for two seconds and each new one for five. With a friend, stand on different stars until a thread appears. Make seven links in all and stay in High Hall for the rising stars.",
+   "ru": "Проведите хотя бы две линии в одном узоре. В одиночку стойте 2 секунды на первой звезде и по 5 на каждой новой. Вдвоём встаньте на разные звёзды до появления нити. Доведите узор до семи линий и дождитесь его восхода в верхнем зале."
+  },
+  "finerykin.10ad58b3": {
+   "en": "Your repair {0}/1",
+   "ru": "Ваш вклад в фильм {0}/1"
+  },
+  "finerykin.1429fa7c": {
+   "en": "Gate open • Take the gear from the workshop bench",
+   "ru": "Ворота открыты • Возьмите шестерёнку с верстака в мастерской"
+  },
+  "finerykin.17abc0ed": {
+   "en": "All four frames mended • Stay for the credits",
+   "ru": "Все четыре кадра целы • Дождитесь титров"
+  },
+  "finerykin.1833bff5": {
+   "en": "Your links 2/2 • Make seven in all and stay for the rising stars",
+   "ru": "Ваши линии 2/2 • Доведите узор до семи и дождитесь его восхода"
+  },
+  "finerykin.1b23e8c6": {
+   "en": "Three laps against the hands • Take a side lane up to the ceiling",
+   "ru": "Три круга против стрелок • На потолок по боковой дорожке"
+  },
+  "finerykin.1c050d86": {
+   "en": "Keeper’s suit • A light on the upside-down tree and a gear",
+   "ru": "Костюм хранителя • Огонёк на перевёрнутой ёлке и шестерёнка"
+  },
+  "finerykin.38c61b19": {
+   "en": "All frames intact • Wait for the next black-and-white showing",
+   "ru": "Все кадры целы • Дождитесь чёрно-белого сеанса"
+  },
+  "finerykin.39b6bff5": {
+   "en": "Your links 1/2 • Wait on a new star for the next thread",
+   "ru": "Ваши линии 1/2 • Перейдите на новую звезду и дождитесь нити"
+  },
+  "finerykin.3ab62af1": {
+   "en": "Light at least two different lanterns from below in one round. Alone, stand by each for nine seconds until it glows. A friend directly above you speeds things up. Light all seven and stay under the ice for the finale.",
+   "ru": "За один круг зажгите снизу хотя бы два разных фонаря. В одиночку стойте у каждого по 9 секунд до вспышки. Друг прямо над вами ускорит дело. Зажгите все семь и останьтесь подо льдом до финала."
+  },
+  "finerykin.427f3753": {
+   "en": "Five rare suits • Only one per guest",
+   "ru": "Пять редких костюмов • Гостю достанется только один"
+  },
+  "finerykin.449aeb6f": {
+   "en": "Each room has one of each suit. Each guest can earn only one of the five.",
+   "ru": "В комнате по одному костюму каждого вида. Гостю достанется только один из пяти."
+  },
+  "finerykin.449f8471": {
+   "en": "Your lanterns 2/2 • Light all seven and stay under the ice",
+   "ru": "Ваши фонари 2/2 • Зажгите все семь и останьтесь подо льдом"
+  },
+  "finerykin.46a5d153": {
+   "en": "Follow the chalk rings. Catch the hat as it dips, pause a second each at the lamp and lever, then reach the fallen rose. Mend all four frames, at least one yourself. Each repair holds for three more 40-second loops. Stay for the credits.",
+   "ru": "Следуйте за меловыми кругами. Ловите шляпу на снижении, постойте по секунде у фонаря и рычага, подойдите к упавшей розе. Исправьте все кадры, хотя бы один лично. Каждый продержится ещё три показа по 40 секунд. Дождитесь титров."
+  },
+  "finerykin.4e2739ba": {
+   "en": "Hang your own light on the Moon’s upside-down tree. Walk three laps against the hands. After 13 chimes, enter the workshop and take the gear from the bench. If you hang your light later, come back here.",
+   "ru": "Оставьте свой огонёк на перевёрнутой ёлке Луны. Пройдите три круга против стрелок. После 13 ударов войдите в мастерскую и возьмите шестерёнку с верстака. Если огонёк зажгли позже, вернитесь сюда."
+  },
+  "finerykin.4fa3da91": {
+   "en": "Profile in use • End the other session and rejoin",
+   "ru": "Профиль занят • Завершите другую сессию и войдите снова"
+  },
+  "finerykin.51b5b954": {
+   "en": "Light and gear ready • Visit the workshop",
+   "ru": "Огонёк и шестерёнка на месте • Загляните в мастерскую"
+  },
+  "finerykin.56c128be": {
+   "en": "Turn the clock tower key yourself. Stay in town until the clock strikes. It chimes on its own after 20 seconds. A friend can make it chime sooner by winding the globe from outside.",
+   "ru": "Сами поверните ключ на часовой башне. Останьтесь в городке до боя часов. Через 20 секунд они пробьют сами. Друг может ускорить бой, если заведёт шар снаружи."
+  },
+  "finerykin.6d80931e": {
+   "en": "Your links in this constellation {0}/2",
+   "ru": "Ваши линии в этом узоре {0}/2"
+  },
+  "finerykin.6f84de52": {
+   "en": "Three laps • After 13 chimes the gate opens on the lower track",
+   "ru": "Три круга • После 13 ударов откроются ворота на нижней дорожке"
+  },
+  "finerykin.7b046e07": {
+   "en": "Suit earned • Take it at the stand or it leaves with you",
+   "ru": "Костюм ваш • Заберите со стойки или получите при выходе"
+  },
+  "finerykin.9e5446f2": {
+   "en": "Name in use • Rejoin under a different name for suit quests",
+   "ru": "Имя занято • Для заданий на костюмы войдите под другим именем"
+  },
+  "finerykin.9eafa8a1": {
+   "en": "Stay inside • The clock strikes 20 s after you turn the key",
+   "ru": "Останьтесь в шаре • Часы пробьют через 20 с после поворота"
+  },
+  "finerykin.a25c43ec": {
+   "en": "Key turned {0}/1",
+   "ru": "Поворот ключа {0}/1"
+  },
+  "finerykin.b0620d6f": {
+   "en": "Against the clock hands • Laps {0}/3",
+   "ru": "Против стрелок • Кругов {0}/3"
+  },
+  "finerykin.b1c5e0cf": {
+   "en": "Another guest has already earned this suit.",
+   "ru": "Этот костюм уже отложен для другого гостя."
+  },
+  "finerykin.b99b94e9": {
+   "en": "Your lanterns 1/2 • Stand by another until it glows",
+   "ru": "Ваши фонари 1/2 • Стойте у другого фонаря, пока не вспыхнет"
+  },
+  "finerykin.bce86cf1": {
+   "en": "Gear collected • Hang your light on the upside-down tree",
+   "ru": "Шестерёнка у вас • Повесьте свой огонёк на перевёрнутую ёлку"
+  },
+  "finerykin.bd9d0cfa": {
+   "en": "Light {0}/1   •   Gear {1}/1",
+   "ru": "Огонёк {0}/1   •   Шестерёнка {1}/1"
+  },
+  "finerykin.c7a56863": {
+   "en": "Summer suit • Light two lanterns from below, 9 s each alone",
+   "ru": "Костюм лета • Зажгите снизу два фонаря, в одиночку по 9 с"
+  },
+  "finerykin.d5b7837d": {
+   "en": "Star’s tailcoat • Catch the hat as it dips into the chalk ring",
+   "ru": "Фрак кинозвезды • Ловите шляпу в меловом круге на снижении"
+  },
+  "finerykin.da9ba8a3": {
+   "en": "Aurora suit • Alone, stand 2 s on one star, 5 s on each new one",
+   "ru": "Сияние • В одиночку 2 с на первой звезде, по 5 с на новых"
+  },
+  "finerykin.f2e0e190": {
+   "en": "Frame mended • Follow the rings until all four are fixed",
+   "ru": "Кадр исправлен • Следуйте за кругами, пока все четыре не целы"
+  },
+  "finerykin.f60b21b2": {
+   "en": "Snow globe suit • Turn the tower key yourself",
+   "ru": "Снежный костюм • Сами поверните ключ на башне"
+  },
+  "finerykin.fb1ab0c3": {
+   "en": "Your lanterns this round {0}/2",
+   "ru": "Ваши фонари в этом круге {0}/2"
+  },
+  "finerykin.fea9bf06": {
+   "en": "Light hung • Walk three laps against the hands for the gear",
+   "ru": "Огонёк горит • За шестерёнкой пройдите три круга против стрелок"
+  },
   "gamepad.01001c26": {
    "ru": "Правый стик — обзор     ",
    "en": "Right stick to pan     "
@@ -4269,8 +4413,8 @@
    "en": "   Step aboard"
   },
   "glass.sprung": {
-   "ru": "Пружина натянута. Теперь ключ снаружи.",
-   "en": "The spring is wound. Now the key outside."
+   "ru": "Останьтесь в шаре • Часы сами пробьют через {0} с",
+   "en": "Stay inside • The clock will chime on its own in {0} s"
   },
   "glass.turnkey": {
    "ru": "   Повернуть ключ",
@@ -5748,6 +5892,10 @@
    "ru": "Не удалось войти",
    "en": "Couldn't get in"
   },
+  "nativecabaretclient.9e1a9f75": {
+   "ru": "Не удалось подтвердить профиль. Проверьте свой профиль игры и повторите попытку.",
+   "en": "Couldn't verify your profile. Check your game profile and try again."
+  },
   "nativecabaretclient.a19a8a7a": {
    "ru": "Звёздное кабаре • миром управляет сервер",
    "en": "Starlight Cabaret • the server runs the world"
@@ -6288,6 +6436,10 @@
    "ru": "Потайной ход открыт",
    "en": "Secret passage open"
   },
+  "place.boiler.opening": {
+   "ru": "Стена справа от котла отодвигается",
+   "en": "The wall to the right of the boiler is sliding open"
+  },
   "place.boiler.second": {
    "ru": "   Повернуть второй вентиль",
    "en": "   Turn the second valve"
@@ -6295,6 +6447,10 @@
   "place.boiler.title": {
    "ru": "Старая котельная",
    "en": "Old Boiler Room"
+  },
+  "place.globe.exit": {
+   "ru": "К станции через низкую дверь",
+   "en": "Walk through the low door to the station"
   },
   "place.greenhouse.note1": {
    "ru": "Варе.\n\nЛимон поливай по четвергам, тёплой водой из самовара, и лампу на ночь не гаси. Если почтовый опять не придёт — забери его в дом, на окно. Он выдержит, он у нас упрямый.\n\n— Архивариус",
@@ -6400,6 +6556,10 @@
    "ru": "    Проход с луной открыт",
    "en": "    Moon passage open"
   },
+  "place.moonline.opening": {
+   "ru": "Панно с луной опускается",
+   "en": "The moon mural is lowering"
+  },
   "place.moonline.postcard": {
    "ru": "Кузьма,\n\nТы говорил, что у игрушечного поезда не бывает настоящих пассажиров. А я сохранила оба билета до Луны.\n\nОдин твой. Второй оставь у окна. Я приду, когда часы пробьют двенадцать.\n\nВаря",
    "en": "Kuzma,\n\nYou said a toy train could never carry real passengers. I kept both tickets to the Moon.\n\nOne is yours. Leave the other at the window. I’ll be there when the clock strikes twelve.\n\nVarya"
@@ -6448,6 +6608,10 @@
    "ru": "Звёздная дверь открыта",
    "en": "The star door is open"
   },
+  "place.orrery.gamepad": {
+   "ru": "← Лёд    ↑ Кольцо    → Луна    {0} Карта    ",
+   "en": "← Ice    ↑ Rings    → Moon    {0} Chart    "
+  },
   "place.orrery.keys": {
    "ru": "1 Лёд    2 Кольцо    3 Луна    4 Карта    ",
    "en": "1 Ice    2 Rings    3 Moon    4 Chart    "
@@ -6459,6 +6623,10 @@
   "place.orrery.note": {
    "ru": "Кузьма,\n\nПомнишь наш первый поезд из спичечных коробков? Теперь он обходит весь город за двенадцать секунд. Я зажгла в нашем доме свет. Когда поезд скрывается за ёлкой, в окошке виден твой маленький месяц.\n\nВаря",
    "en": "Kuzma,\n\nRemember our first train made of matchboxes? Now it circles the whole town in twelve seconds. I left the light on at home. When the train slips behind the fir tree, you can see your little crescent moon in the window.\n\nVarya"
+  },
+  "place.orrery.opening": {
+   "ru": "Звёздная дверь опускается",
+   "en": "The star door is lowering"
   },
   "place.orrery.steady": {
    "ru": "Удерживайте планеты в поле зрения",
@@ -9836,6 +10004,14 @@
    "ru": "«Моя шляпа!»",
    "en": "\"My hat!\""
   },
+  "silentfilm.122d2353": {
+   "en": "Film strips {0}/4 • Search the west fence inside the snow globe",
+   "ru": "Плёнка {0}/4 • Проверьте западную ограду в снежном шаре"
+  },
+  "silentfilm.30469781": {
+   "en": "Film strips {0}/4 • Search High Hall under the aurora",
+   "ru": "Плёнка {0}/4 • Ищите обрывок в верхнем зале под сиянием"
+  },
   "silentfilm.3393c3a0": {
    "ru": "Они прошли мимо друг друга.",
    "en": "They passed each other by."
@@ -9852,6 +10028,10 @@
    "ru": "Погас фонарь…",
    "en": "The lamp went out…"
   },
+  "silentfilm.9e2429f3": {
+   "en": "Film strips {0}/4 • Look behind the Moon Library desk",
+   "ru": "Плёнка {0}/4 • Загляните за стол в лунной библиотеке"
+  },
   "silentfilm.a12c76a2": {
    "ru": "Последняя роза…",
    "en": "The last rose…"
@@ -9867,6 +10047,10 @@
   "silentfilm.de4cfb6b": {
    "ru": "И так каждый вечер.",
    "en": "And so it goes, every night."
+  },
+  "silentfilm.f4143834": {
+   "en": "Film strips {0}/4 • Look under the ice by the far bank",
+   "ru": "Плёнка {0}/4 • Загляните под лёд у дальнего берега"
   },
   "silentfilm.fb80d57c": {
    "ru": "Они встретились.",
@@ -9919,6 +10103,14 @@
   "skydelivery.ddfe235d": {
    "ru": "   Карусель   •   ",
    "en": "   Carousel   •   "
+  },
+  "skydelivery.pad.gift": {
+   "ru": "Сменить подарок",
+   "en": "Change gift"
+  },
+  "skydelivery.pad.land": {
+   "ru": "Вернуться к лавке",
+   "en": "Return to the Snow Shop"
   },
   "spot.1": {
    "ru": "Выдвинуть ящик столика",
@@ -10369,8 +10561,8 @@
    "en": "Two lanterns outside the little cabaret. They were waiting for someone."
   },
   "world.57c311fa": {
-   "ru": "Фотография: обходчик у сторожки, рядом — девочка с фонарём. На обороте: «Ёлка, 19.. Кузьма и Варя».",
-   "en": "A photograph: the lineman by his hut, a girl with a lantern beside him. On the back: \"Christmas tree, 19.. Kuzma and Varya.\""
+   "ru": "На открытке два робота у сторожки. У Кузьмы на фуражке звезда, а Варя держит фонарик. На обороте написано «Ёлка, 19.. Кузьма и Варя».",
+   "en": "Two robots by the railway hut. Kuzma wears a star on his cap. Varya holds the lantern. The back of the card reads \"Christmas tree, 19.. Kuzma and Varya.\""
   },
   "world.58e3334d": {
    "ru": " вошёл в комнату",

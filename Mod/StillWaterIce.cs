@@ -1,6 +1,6 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
-using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -23,7 +23,8 @@ namespace StarlightCabaret
             readonly List<Transform> drifting = new();
             MeshRenderer flowers;
             Mesh flowerMesh;
-            JToken flowerSeen; int flowerCount = -1;
+            readonly int[] flowerSeen = new int[FlowerMost];
+            int flowerCount = -1;
             float opened;
 
             IEnumerator BuildIce()
@@ -89,8 +90,9 @@ namespace StarlightCabaret
                 float finale = Finale; bool rising = finale < 75;
                 for (int k = 0; k < 7; k++)
                 {
+                    WickChanged(k);
                     float up = rising ? Mathf.SmoothStep(0, 1, (finale - 6 - k * .25f) / 4.5f) * Mathf.SmoothStep(0, 1, (73 - finale) / 4) : 0; bool on = up > 0;
-                    if (risen[k].gameObject.activeSelf != on) { risen[k].gameObject.SetActive(on); if (on) RingSound(risen[k].position, k + 2); }
+                    if (risen[k].gameObject.activeSelf != on) { risen[k].gameObject.SetActive(on); if (on && finale - 6 - k * .25f < .8f) RingSound(risen[k].position, k + 2); }
                     if (!on) continue;
                     risen[k].localPosition = new Vector3(ringAt[k].x, -.62f + 1.35f * up + .04f * Mathf.Sin(Time.time * 1.2f + k), -ringAt[k].z);
                     risen[k].localRotation = Quaternion.Euler(3 * Mathf.Sin(Time.time * .7f + k), 20 * Time.time + 51 * k, 3 * Mathf.Cos(Time.time * .8f + k));
@@ -114,12 +116,26 @@ namespace StarlightCabaret
                     float a = round * 2.4f, b = a + 2.5f + Mathf.Sin(round * 1.7f) * .5f; Vector2 from = new(6.6f * Mathf.Cos(a), 3.7f * Mathf.Sin(a)), to = new(6.6f * Mathf.Cos(b), 3.7f * Mathf.Sin(b));
                     var p = Vector2.Lerp(from, to, u) + new Vector2(.4f * Mathf.Sin(now * .9f), .3f * Mathf.Sin(now * 1.3f)); float k = Mathf.Sin(u * Mathf.PI); Card(p.x, p.y, 1.05f, new Color(1, .52f, .17f, .34f * k)); Card(p.x, p.y, .30f, new Color(1, .74f, .38f, .55f * k));
                 }
-                for (int k = 0; k < 7; k++) { float on = Stamp(LitRow + k) != 0 ? 1 : Kindled(k); if (on > 0) { float f = .9f + .1f * Mathf.PerlinNoise(now * 2, k * 5); Card(ringAt[k].x, -ringAt[k].z, .95f, new Color(1, .48f, .15f, .42f * on * f)); Card(ringAt[k].x, -ringAt[k].z, .26f, new Color(1, .72f, .34f, .75f * on * f)); } }
+                for (int k = 0; k < 7; k++)
+                {
+                    var p = ringAt[k];
+                    float on = ringLight[k];
+                    if (on > 0)
+                    {
+                        float f = .9f + .1f * Mathf.PerlinNoise(now * 2, k * 5);
+                        Card(p.x, -p.z, .95f, new Color(1, .48f, .15f, .42f * on * f));
+                        Card(p.x, -p.z, .26f, new Color(1, .72f, .34f, .75f * on * f));
+                    }
+                    if (!Wicks(k, out var offset, out var ember, out var frost)) continue;
+                    Card(p.x + offset.x, -p.z - offset.z, .19f, ember);
+                    if (frost.a > 0) Card(p.x - offset.x, -p.z + offset.z, .19f, frost);
+                }
                 // Under every step taken down there the ice is warm.
                 var guests = NativeCabaretClient.Guests; var hub = CabaretPlugin.Origin + WaterAt;
                 if (guests != null) foreach (var pair in guests)
                 {
-                    var v = pair.Value; if (!v || !v.gameObject.activeInHierarchy || !Below(v.transform.position)) continue; var p = v.transform.position - hub; if (!OnWater(new Vector3(p.x, 0, p.z))) continue;
+                    var v = pair.Value; if (!v || !v.gameObject.activeInHierarchy || !Below(v.transform.position)) continue;
+                    var p = v.transform.position - hub; if (!OnWater(p) || !LeavesTrace(pair.Key, true)) continue;
                     Card(p.x, p.z, .62f, new Color(1, .56f, .22f, .36f));
                 }
                 while (g < Glowing) Card(0, 0, 0, Color.clear);
@@ -131,7 +147,10 @@ namespace StarlightCabaret
             void Frozen()
             {
                 var list = NativeCabaretClient.Client?.CurrentRoom?.CustomProperties["StarlightCabaret.water.flowers"] as int[]; int n = list?.Length ?? 0;
-                if (n == flowerCount || !flowerMesh) return;
+                // The full pond replaces the oldest flower without changing the count.
+                if (!flowerMesh || n > FlowerMost) return;
+                if (n == flowerCount && list.AsSpan().SequenceEqual(flowerSeen.AsSpan(0, n))) return;
+                if (n > 0) list.CopyTo(flowerSeen, 0);
                 flowerCount = n; flowerMesh.Clear(); if (n == 0) return;
                 var palette = MetaManager.instance ? MetaManager.instance.colors : null;
                 var v = new List<Vector3>(); var c = new List<Color>(); var uv = new List<Vector2>(); var t = new List<int>();

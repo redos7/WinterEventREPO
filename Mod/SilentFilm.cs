@@ -48,38 +48,78 @@ namespace StarlightCabaret
             static int Told(int i) => Row is int[] a && a.Length > i ? a[i] : 0;
             static float Since(int i) => Told(i) == 0 ? float.PositiveInfinity : PostRules.Age(EstateCue.Clock, Told(i));
             // The clock of the film: which round it is, counted from 1, and how far into it.
-            int round = 1; float at;
+            int round = 1, lastFault = -1; float at;
             bool ending, coloured; float end;
+            internal bool RepairsClosed => ending || coloured || Right(0) && Right(1) && Right(2) && Right(3);
             bool Right(int k) => coloured || ending || Told(4 + k) != 0 && round <= Told(4 + k) + 3;
             /// Which thing is going wrong just now, or -1.
             int Fault() { if (coloured || ending || Told(3) == 0) return -1; for (int k = 0; k < 4; k++) if (at >= Wrong[k, 0] && at < Wrong[k, 1] && !Right(k)) return k; return -1; }
 
+            // The locked projector offers one lead at a time. The four strips belong to
+            // the room, so the next lead also advances when another guest finds one.
+            bool byProjector;
+            internal string StripClue
+            {
+                get
+                {
+                    if (!byProjector || Row is not { Length: > 0 } pieces) return null;
+                    int mask = pieces[0] & 15;
+                    if (mask == 15) return null;
+                    int count = (mask & 1) + (mask >> 1 & 1) + (mask >> 2 & 1) + (mask >> 3 & 1);
+                    if ((mask & 8) == 0) return L.F("Плёнка {0}/4 • Ищите обрывок в верхнем зале под сиянием", count);
+                    if ((mask & 4) == 0) return L.F("Плёнка {0}/4 • Загляните под лёд у дальнего берега", count);
+                    if ((mask & 1) == 0) return L.F("Плёнка {0}/4 • Загляните за стол в лунной библиотеке", count);
+                    return L.F("Плёнка {0}/4 • Проверьте западную ограду в снежном шаре", count);
+                }
+            }
+
             internal void Tick()
             {
+                byProjector = false;
                 var pc = PlayerController.instance;
-                if (!pc || !pc.rb || !Known) { if (Inside) Go(false); if (ready) Clear(); ClearPieces(); Way = 0; way?.Show(0, default); Show(); return; }
+                if (!pc || !pc.rb || !Known)
+                {
+                    if (Inside) Go(false);
+                    if (ready) Clear();
+                    ClearPieces(); Way = stepped = white = 0; way?.Show(0, default); Show();
+                    return;
+                }
                 var body = pc.rb.position;
                 bool inside = NativeCabaretClient.InDoorway && InFilm(body);
                 if (inside != Inside) Go(inside);
                 float t = Since(3); if (float.IsInfinity(t)) { round = 1; at = 0; } else { round = (int)(t / Round) + 1; at = t % Round; }
                 end = Since(8); ending = end < Finale + 2; float over = Since(9); coloured = over < 240;
                 var foot = Told(2) == 1 ? OnFloor : OnStage;
-                bool open = Told(1) != 0 && !Inside;
+                // The server stops accepting visitors while the final scene is playing.
+                bool open = Told(1) != 0 && !Inside && !ending;
                 Way = Mathf.MoveTowards(Way, open ? 1 : 0, Mathf.Min(Time.unscaledDeltaTime, .1f) / 2.2f);
                 if (Way > 0 || way != null) (way ??= new SilentWay(room.transform)).Show(Mathf.SmoothStep(0, 1, Way * 1.6f - .6f), foot);
                 var off = body - CabaretPlugin.Origin - foot; float far = Mathf.Abs(off.y) > 3 ? 99 : new Vector2(off.x, off.z).magnitude;
+                byProjector = far < 3 && !open && !NativeCabaretClient.InDoorway && !PartyGame.Playing && !StageRoles.Flying;
                 if (inside || open && far < 16) usedAt = Time.unscaledTime;
                 if (!ready && !building && Time.unscaledTime - usedAt < 1) room.StartCoroutine(Guarded());
                 if (ready && Time.unscaledTime - usedAt > 60) { Clear(); return; }
                 // Into the beam: the picture goes white, and one is in it.
-                bool here = open && ready && Way > .95f && far < 1.05f && !PartyGame.Playing && !StageRoles.Flying && !ending;
+                bool here = open && ready && Way > .95f && far < 1.05f && !NativeCabaretClient.InDoorway && !PartyGame.Playing && !StageRoles.Flying;
                 stepped = here ? stepped + Time.unscaledDeltaTime : 0;
-                if (stepped > .75f && Time.unscaledTime - askedAt > 1.4f) { askedAt = Time.unscaledTime; NativeCabaretClient.AskProperty(Key + ".enter", 1); }
+                // A refusal must not leave somebody staring at white. Step away and back to try again.
+                bool entering = here && stepped < 4;
+                if (entering && stepped > .75f && Time.unscaledTime - askedAt > 1.4f) { askedAt = Time.unscaledTime; NativeCabaretClient.AskProperty(Key + ".enter", 1); }
                 bool leaving = Inside && ending && end > Finale - 1.1f;
-                white = Mathf.MoveTowards(white, here || leaving ? 1 : 0, Time.unscaledDeltaTime * (here || leaving ? 1.35f : .8f));
+                // The white picture behind the audience brightens as we approach the return threshold.
+                var local = body - CabaretPlugin.Origin - FilmAt;
+                float back = Inside && !ending && Mathf.Abs(local.x) < 2.4f ? Mathf.InverseLerp(-7.9f, -9.1f, local.z) : 0;
+                float target = entering || leaving ? 1 : back;
+                white = Mathf.MoveTowards(white, target, Time.unscaledDeltaTime * (entering || leaving ? 1.35f : back > white ? 3 : .8f));
                 Pieces(body);
                 Applause(body, over);
-                if (Inside && ready) { Play(); HushSome(); }
+                if (Inside && ready)
+                {
+                    // The splice clicks once when the room confirms a repair, even if another guest made it.
+                    if (lastFault >= 0 && Told(4 + lastFault) == round) Click(Spot(lastFault));
+                    lastFault = Fault();
+                    Play(); HushSome();
+                }
                 Music();
                 Show();
             }
@@ -115,7 +155,7 @@ namespace StarlightCabaret
 
             void Go(bool inside)
             {
-                Inside = inside; white = 1; stepped = 0; was = inside ? 1 : 0;
+                Inside = inside; white = 1; stepped = 0; was = inside ? 1 : 0; lastFault = -1;
                 if (inside) Hush(); else Wake();
             }
 
@@ -197,7 +237,9 @@ namespace StarlightCabaret
                 }
                 var t = lying.transform; var q = lies[here]; bool under = here == 2;
                 t.position = CabaretPlugin.Origin + (here == 0 ? LibraryDoor + q : here == 1 ? GlassAt + q : under ? WaterAt + new Vector3(q.x, -q.y, -q.z) : HighHall + q);
-                t.rotation = (under ? new Quaternion(1, 0, 0, 0) : Quaternion.identity) * Quaternion.Euler(12, 35 + 9 * Mathf.Sin(Time.time * .5f), 7 + 3 * Mathf.Sin(Time.time * .8f));
+                // A strip seen edge-on from one approach comes into view on its next turn.
+                t.position += (under ? Vector3.down : Vector3.up) * (.05f * Mathf.Sin(Time.time * 1.9f));
+                t.rotation = (under ? new Quaternion(1, 0, 0, 0) : Quaternion.identity) * Quaternion.Euler(12, (Time.time * 36) % 360, 7 + 3 * Mathf.Sin(Time.time * .8f));
                 if ((mask >> here & 1) != 0) { gone = 0; Click(t.position); }
             }
             void Flutter()

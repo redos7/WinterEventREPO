@@ -99,12 +99,7 @@ impl Room {
             return Ok(());
         }
         let (pos, _) = self.visit_spot(actor, index).ok_or("visit_no_room")?;
-        let p = &self.players[&actor];
-        // The way back: where the host stood in the estate (a first visit), kept from room to room.
-        let back = match p.role.visit {
-            Some(_) => p.role.return_position,
-            None => (p.seat.is_none() && !self.activities.riding(&actor)).then(|| self.physics.bodies[p.body].translation()),
-        };
+        let back = self.role_anchor(actor);
         self.warp(actor, pos, Some(index));
         let p = self.players.get_mut(&actor).unwrap();
         p.role.visit = Some(index);
@@ -159,6 +154,46 @@ mod visit_tests {
         r.quest_command(9, QuestCommand::Start { team: 1, room: id.into() }).unwrap();
         r.quest_room(id).unwrap()
     }
+    #[test]
+    fn staff_leaving_the_moon_library_return_to_an_estate_floor() {
+        let mut r = room(1);
+        let well = well_origin(r.library_door.unwrap());
+        let archive = well + Vector::new(-1.03, 0.85, -3.12);
+        let workshop = well + Vector::new(13., -26.15, 55.8);
+        let arrive = |r: &mut Room, actor, at| {
+            r.warp(actor, at, None);
+            r.players.get_mut(&actor).unwrap().set_doorway(&mut r.physics, true);
+        };
+        let check = |r: &mut Room, actor| {
+            let p = &r.players[&actor];
+            assert!(!p.in_doorway() && !p.role.flying && p.wing.is_none());
+            let landed = at(r, actor);
+            assert!(r.map.arrivals.iter().any(|a| landed.distance(r.map.point(*a)) < 0.5),
+                "staff {actor} returned without the hidden floor at {landed:?}");
+            for _ in 0..crate::ticks(0.8) { r.step(); }
+            assert!(r.players[&actor].grounded && at(r, actor).distance(landed) < 0.6);
+        };
+        for room in ["wardrobe", PRISON_ROOM] {
+            arrive(&mut r, 9, archive);
+            r.quest_command(9, QuestCommand::Visit { room: room.into() }).unwrap();
+            r.quest_command(9, QuestCommand::Back).unwrap();
+            check(&mut r, 9);
+        }
+        arrive(&mut r, 8, archive);
+        r.action(8, Action::RolePrimary).unwrap();
+        r.action(8, Action::RolePrimary).unwrap();
+        check(&mut r, 8);
+        arrive(&mut r, 7, archive);
+        r.action(7, Action::RoleFlight).unwrap();
+        r.action(7, Action::RoleFlight).unwrap();
+        check(&mut r, 7);
+        arrive(&mut r, 7, workshop);
+        r.action(7, Action::RoleGoto { actor: 1 }).unwrap();
+        r.action(7, Action::RoleFollow { actor: 9 }).unwrap();
+        r.set_role(7, StageRole::Guest).unwrap();
+        check(&mut r, 7);
+    }
+
     #[test]
     fn only_the_host_may_visit() {
         let mut r = room(1);

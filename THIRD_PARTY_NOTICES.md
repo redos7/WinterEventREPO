@@ -5,7 +5,7 @@ It does **not** relicense anything listed below: each third-party component keep
 (the game, its code and assets, by semiwork) is not part of this repository and not covered by any licence here. The
 mod is built against the game's own assemblies from a player's install; a server never needs the game.
 
-Licences below were read from each component's own LICENSE file or SPDX header (16 Dec 2026), not copied from a list.
+Licence information comes from the components’ own licence files, SPDX headers and Cargo manifests.
 
 ## Included in this repository
 
@@ -14,7 +14,7 @@ Licences below were read from each component's own LICENSE file or SPDX header (
 | physx-sys 0.8.2 (Embark Studios) | `Server/vendor/physx-sys/` | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Rust bindings, vendored; see `Server/vendor/README.md` |
 | NVIDIA PhysX 4.1.2 (branch 4.1, commit a2c0428) | `Server/vendor/physx-sys/PhysX/` | BSD-3-Clause (`LICENSE-BSD`, © 2019 NVIDIA Corporation) | the crate's `LICENSE` file states the combination: `(MIT OR Apache-2.0) AND BSD-3-Clause` |
 | Fonts: Lobster, Ruslan Display, PT Sans Narrow, Yeseva One, Neucha, Playfair Display SC, Marck Script, Pacifico | `Mod/FestiveFonts/` (embedded unmodified in the mod DLL) | SIL Open Font License 1.1 | full texts and copyright lines in `Mod/FestiveFonts/LICENSES.txt` |
-| Two patches to Luxon / Luxon Server | `ServerHost/adapter/patches/` | BSD-3-Clause (the licence of the projects they change) | changes made for this server |
+| Patches to Luxon / Luxon Server | `ServerHost/adapter/patches/` | BSD-3-Clause (the licence of the projects they change) | changes made for this server |
 
 ## Fetched while building (not stored in this repository)
 
@@ -33,7 +33,17 @@ downloads the rest. Anyone who ships **binaries** must ship these notices with t
 | commoncpp 1.2.1 | adapter | https://gitlab.com/niansa/commoncpp | Unlicense (`LICENSE`) |
 | nlohmann/json (`json.hpp`, inside Luxon Server) | adapter | Luxon Server tree | MIT (SPDX header) |
 | SQLite (`sqlite3.c`, inside Luxon Server) | adapter settings | Luxon Server tree | public domain (file header) |
-| Rust crates in `Server/Cargo.lock` (serde, serde_json, libc, glam/glamx, num-*, bytemuck, …; ~30) | world | crates.io | all permissive: MIT OR Apache-2.0 (most), Apache-2.0, MIT, Zlib OR Apache-2.0 OR MIT, Unlicense OR MIT, Unicode-3.0 (unicode-ident) — from `cargo metadata`; run a licence report (e.g. `cargo about`) before shipping binaries |
+| ring 0.17.14 | world | [crates.io](https://crates.io/crates/ring/0.17.14) | Apache-2.0 AND ISC. See the bundled BoringSSL, fiat-crypto and once_cell notices below. |
+| untrusted 0.9.0 | world | [crates.io](https://crates.io/crates/untrusted/0.9.0) | ISC, © 2015–2016 Brian Smith (`LICENSE.txt`) |
+| getrandom 0.2.17 | world | [crates.io](https://crates.io/crates/getrandom/0.2.17) | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) |
+| cfg-if 1.0.5 | world | [crates.io](https://crates.io/crates/cfg-if/1.0.5) | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) |
+| Other Rust crates in `Server/Cargo.lock` (serde, serde_json, libc, glam/glamx, num-*, bytemuck, …) | world | crates.io | MIT OR Apache-2.0 (most), Apache-2.0, MIT, Zlib OR Apache-2.0 OR MIT, Unlicense OR MIT, Unicode-3.0 (unicode-ident). Check the Cargo dependency tree for each target before packaging. |
+
+The macOS arm64 world package groups Rust licence files under `Notices/<crate>-<version>/`.
+For `ring`, include `LICENSE`, `LICENSE-other-bits`, `LICENSE-BoringSSL` and the copyright and
+permission notices from ISC-licensed source headers. Keep `third_party/fiat/LICENSE` and both
+`src/polyfill/once_cell/LICENSE-APACHE` and `src/polyfill/once_cell/LICENSE-MIT` at their original
+paths within the crate’s notice directory.
 
 Not fetched by this project's builds: sanmake (disabled), embedresource (Windows only).
 

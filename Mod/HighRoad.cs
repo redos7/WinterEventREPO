@@ -180,6 +180,7 @@ namespace StarlightCabaret
             Transform root;
             bool building, ready;
             int saidFor = -1;
+            ulong saidIn;
             float usedAt = -999, saidAt = -99;
             internal RoadPlan Plan { get; private set; }
             internal MeshCollider Floor { get; private set; }
@@ -203,7 +204,7 @@ namespace StarlightCabaret
             internal void Tick()
             {
                 var pc = PlayerController.instance;
-                if (!pc || !pc.rb || !Known) { if (Inside) Go(false); if (ready) Clear(); Unveil(); called = 0; ClearFigure(); Welcome = false; return; }
+                if (!pc || !pc.rb || !Known) { if (Inside) Go(false); if (ready) Clear(); NoSparks(); called = 0; ClearFigure(); Welcome = false; return; }
                 var body = pc.rb.position;
                 bool inside = NativeCabaretClient.InDoorway && Aloft(body);
                 if (inside != Inside) Go(inside);
@@ -225,8 +226,14 @@ namespace StarlightCabaret
                 if (ready && Time.unscaledTime - usedAt > 60) { Clear(); return; }
                 if (!ready) { if (others) Walkers(); else NoSparks(); return; }
                 // (Said again now and then: the world may have started anew since, or this guest come back under another number.)
-                if (saidFor != CabaretNetwork.Actor) Welcome = false;
-                if (near && Time.unscaledTime - saidAt > (Welcome ? 12 : 3)) { saidAt = Time.unscaledTime; saidFor = CabaretNetwork.Actor; NativeCabaretClient.AskProperty("StarlightCabaret.high.ready", 1); Welcome = true; }
+                if (saidFor != CabaretNetwork.Actor || saidIn != NativeCabaretClient.Epoch)
+                {
+                    saidFor = CabaretNetwork.Actor;
+                    saidIn = NativeCabaretClient.Epoch;
+                    Welcome = false;
+                    ResetStars();
+                }
+                if (near && (!Welcome || Time.unscaledTime - saidAt > 12)) { saidAt = Time.unscaledTime; NativeCabaretClient.AskProperty("StarlightCabaret.high.ready", 1); Welcome = true; }
                 bool solid = inside || Down && (body - foot).sqrMagnitude < 100;
                 if (Floor && Floor.enabled != solid) Floor.enabled = solid;
                 Light();
@@ -242,8 +249,10 @@ namespace StarlightCabaret
             {
                 get
                 {
-                    var pc = PlayerController.instance; if (!Inside || !ready || !pc || !pc.rb) return "";
-                    bool pushing = Plan.Room(Local(pc.rb.position), out float wide, out var way) && wide > 0 && wide < .45f && Vector2.Dot(new Vector2(Camera.main.transform.forward.x, Camera.main.transform.forward.z).normalized, way) > .45f;
+                    var pc = PlayerController.instance; var eye = Camera.main;
+                    if (!Inside || !ready || Shut || !pc || !pc.rb || !eye || !NativeCabaretClient.Grounded) { edgeFor = 0; return ""; }
+                    var forward = eye.transform.forward;
+                    bool pushing = Plan.Room(Local(pc.rb.position), out float wide, out var way) && wide > 0 && wide < .45f && Vector2.Dot(new Vector2(forward.x, forward.z).normalized, way) > .45f;
                     edgeFor = pushing ? edgeFor + Time.unscaledDeltaTime : 0;
                     return edgeFor > .9f ? L.T("Прыгай: вниз лететь мягко") : "";
                 }
@@ -251,8 +260,8 @@ namespace StarlightCabaret
 
             void Go(bool inside)
             {
-                Inside = inside;
-                if (inside) Leave(); else { Thick(); Landed(); }
+                Inside = inside; edgeFor = 0;
+                if (inside) Leave(); else { Thick(); BeginLanding(); }
             }
 
             // ---- building, a piece a frame
@@ -362,7 +371,7 @@ namespace StarlightCabaret
             void Clear()
             {
                 Thick(); Unscout(); looked = 0;
-                ready = false;
+                ready = Welcome = false;
                 ClearSound(); ClearLook(); ClearHall(); beyond?.Clear(); beyond = null;
                 foreach (var o in made) if (o) Destroy(o);
                 made.Clear(); within = 0;

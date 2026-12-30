@@ -11,13 +11,14 @@ namespace StarlightCabaret
         // turned it snows in both worlds, the keeper's room included.
         sealed partial class Town
         {
-            ParticleSystem snow, steam;
+            ParticleSystem snow, steam, glints;
+            readonly ParticleSystem.Particle[] sparks = new ParticleSystem.Particle[36];
             readonly ParticleSystem.Particle[] fall = new ParticleSystem.Particle[1000], puffs = new ParticleSystem.Particle[48];
             readonly Vector4[] where = new Vector4[1000];
             AudioSource wind, knock, works, hearthSound, strike, box;
             Task<float[]> carol;
             Light star;
-            float gale;
+            float gale, drift;
             int heardKnock, heardWinding, heardFinale;
 
             ParticleSystem Cloud(string name, int most, int queue)
@@ -37,6 +38,7 @@ namespace StarlightCabaret
             {
                 snow = Cloud("Small town snow in the air", fall.Length, 3040);
                 steam = Cloud("Small town steam", puffs.Length, 3030);
+                glints = Cloud("Watchmaker's lights", sparks.Length, 3041);
                 var dice = new System.Random(77);
                 for (int i = 0; i < where.Length; i++) where[i] = new Vector4((float)dice.NextDouble(), (float)dice.NextDouble(), (float)dice.NextDouble(), (float)dice.NextDouble());
                 AudioSource Voice(string name, Vector3 at, float reach, float volume, bool around = false)
@@ -66,10 +68,66 @@ namespace StarlightCabaret
             static int Prop(string key) => NativeCabaretClient.Client?.CurrentRoom?.CustomProperties[key] as int? ?? 0;
             static float AgeOf(int stamp) => stamp == 0 ? 999 : PostRules.Age(EstateCue.Clock, stamp);
 
+            // The same travelling light at both ends of the spring. The outside gear
+            // answers only once the key in the tower has actually been turned.
+            void WatchLights(bool near, float finale)
+            {
+                float turned = Since(0);
+                bool waiting = turned < 20 && Stamp(2) == 0;
+                bool answered = finale < 3 && Stamp(3) == 2;
+                bool show = Inside || near && !NativeCabaretClient.InDoorway && (waiting || answered);
+                if (glints.gameObject.activeSelf != show)
+                {
+                    glints.gameObject.SetActive(show);
+                    if (show) Rouse(glints);
+                }
+                if (!show) return;
+                int n = 0;
+                void Bead(Vector3 p, float size, Color colour, float alpha)
+                {
+                    colour.a = alpha;
+                    sparks[n].position = p;
+                    sparks[n].startSize = size;
+                    sparks[n].startColor = colour;
+                    sparks[n].startLifetime = sparks[n].remainingLifetime = 1;
+                    n++;
+                }
+                if (Inside)
+                {
+                    // Little running lights along the brass jambs, on the cottage side only.
+                    var arch = CabaretPlugin.Origin + GlassAt + exitAt;
+                    float pulse = Time.time * 1.8f;
+                    for (int side = -1; side <= 1; side += 2)
+                        for (int j = 0; j < 8; j++)
+                        {
+                            float glow = .55f + .35f * Mathf.Cos(pulse - j * .72f);
+                            Bead(arch + new Vector3(side * .747f, -.91f + j * .26f, .44f), .09f + .06f * glow, Candle, glow);
+                        }
+                }
+                if (waiting || answered)
+                {
+                    // The bow faces -Z in town. At the station the gear is on the +Z face of the pedestal.
+                    var centre = Inside ? key.position - Vector3.forward * .96f
+                                        : CabaretPlugin.Origin + GlobeAt + new Vector3(0, -1.04f, 1.24f);
+                    float r = Inside ? .91f : .39f;
+                    float fade = answered ? 1 - Mathf.SmoothStep(0, 1, finale / 3) : Mathf.Clamp01(turned * 3);
+                    for (int tail = 0; tail < (answered ? 2 : 1); tail++)
+                        for (int j = 0; j < 10; j++)
+                        {
+                            float a = turned * 2.4f + tail * Mathf.PI - j * .15f;
+                            float glow = (10 - j) * .1f;
+                            Bead(centre + r * new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0), r * (.065f + .15f * glow),
+                                tail == 0 ? Candle : new Color(.62f, .90f, 1), fade * glow);
+                        }
+                }
+                glints.SetParticles(sparks, n);
+            }
+
             void Weather(bool near)
             {
                 int tap = Prop("StarlightCabaret.rail.tap"), wound = Prop("StarlightCabaret.rail.globe");
                 float finale = Since(2), storm = 0;
+                WatchLights(near, finale);
                 if (AgeOf(wound) < 12) storm = .5f * Mathf.Clamp01((12 - AgeOf(wound)) / 3);
                 if (AgeOf(tap) < 7) storm = Mathf.Max(storm, 1 - AgeOf(tap) / 7);
                 if (finale < 60) storm = Mathf.Max(storm, Mathf.Clamp01(finale / 2) * Mathf.Clamp01((60 - finale) / 12));
@@ -98,18 +156,21 @@ namespace StarlightCabaret
                 if (!here || !eye) return;
                 Vector3 middle = Inside ? eye.transform.position : CabaretPlugin.Origin + new Vector3(0, 1.6f, -38.4f);
                 Vector3 span = Inside ? new Vector3(15, 8, 15) : new Vector3(7.6f, 3.2f, 5.6f);
-                float t = Time.time, hard = Inside ? gale : .35f, strength = Inside ? .8f + .2f * gale : Mathf.Clamp01(finale / 3) * Mathf.Clamp01((60 - finale) / 8);
+                // Integrate wind over time. A change in the storm must not reapply the new speed to the whole evening.
+                float t = Time.time;
+                drift += Time.deltaTime * (Inside ? gale : .35f);
+                float strength = Inside ? .8f + .2f * gale : Mathf.Clamp01(finale / 3) * Mathf.Clamp01((60 - finale) / 8);
                 int count = Inside ? Mathf.RoundToInt(Mathf.Lerp(190, fall.Length, gale)) : 220;
                 for (int i = 0; i < count; i++)
                 {
                     var w = where[i];
                     // Kept to the world, not to the eye: a flake stays where it is when one walks.
                     float Wrap(float a, float m, float s) => m + Mathf.Repeat(a - m + s * .5f, s) - s * .5f;
-                    float push = 5.2f * hard;
+                    float push = 5.2f * drift;
                     var p = new Vector3(
-                        Wrap(w.x * span.x + t * push * (.6f + w.w) + .5f * Mathf.Sin(t * .7f + w.y * 9), middle.x, span.x),
-                        Wrap(w.y * span.y - t * (.55f + .6f * w.z + 1.2f * hard), middle.y, span.y),
-                        Wrap(w.z * span.z + t * push * .45f * Mathf.Sin(w.w * 6.28f) + .5f * Mathf.Cos(t * .6f + w.x * 9), middle.z, span.z));
+                        Wrap(w.x * span.x + push * (.6f + w.w) + .5f * Mathf.Sin(t * .7f + w.y * 9), middle.x, span.x),
+                        Wrap(w.y * span.y - t * (.55f + .6f * w.z) - 1.2f * drift, middle.y, span.y),
+                        Wrap(w.z * span.z + push * .45f * Mathf.Sin(w.w * 6.28f) + .5f * Mathf.Cos(t * .6f + w.x * 9), middle.z, span.z));
                     float seen = strength;
                     if (Inside)
                     {

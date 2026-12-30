@@ -265,8 +265,9 @@ fn session(
 /// The one thing there is one of: whether somebody has it, and letting it go again. For the server's own user, on its own
 /// machine; the running world answers, a stopped one's save is only read.
 fn finery(dir: &std::path::Path, what: &str) -> Result<(), Box<dyn std::error::Error>> {
-    if !["status", "release", "release1", "release2", "release3"].contains(&what) {
-        return Err("Usage: red-native-world finery <private-state-dir> status|release|release1|release2|release3".into());
+    const RELEASE: [&str; 5] = ["release", "release1", "release2", "release3", "release4"];
+    if what != "status" && !RELEASE.contains(&what) {
+        return Err(format!("Usage: red-native-world finery <private-state-dir> status|{}", RELEASE.join("|")).into());
     }
     if fs::metadata(dir)?.uid() != unsafe { libc::geteuid() } {
         return Err("wrong_state_owner".into());
@@ -300,9 +301,9 @@ fn finery(dir: &std::path::Path, what: &str) -> Result<(), Box<dyn std::error::E
         }
     }
     let one = |f: Option<&serde_json::Value>| serde_json::json!({"claimed": f.is_some(), "at": f.map(|f| f["at"].clone()), "taken": f.map(|f| f["taken"].clone())});
-    let mut said = one(find(&save, "finery"));
+    let mut said = one(find(&save, "finery").filter(|f| !f.is_null()));
     let later = find(&save, "fineries").and_then(|f| f.as_array()).cloned().unwrap_or_default();
-    said["others"] = (0..3).map(|k| one(later.get(k).filter(|f| !f.is_null()))).collect();
+    said["others"] = (0..RELEASE.len() - 1).map(|k| one(later.get(k).filter(|f| !f.is_null()))).collect();
     said["world"] = "stopped".into();
     println!("{said}");
     Ok(())
