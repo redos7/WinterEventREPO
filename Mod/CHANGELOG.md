@@ -1,5 +1,60 @@
 # Changelog
 
+## 2.34.97
+
+- The Mouse King has come alive. He looks as he always did, but now he has eyes that follow you, a mouth that speaks, paws, ears and a tail with a will of their own.
+- He has a voice: hoarse, self-important, always a little offended. It comes from where he sits, and from the far end of the mine it sounds far away. In English most of his lines are spoken; a few you read while he only chuckles.
+- When nobody stands at his bars he lives his own life: he sits on his bench, eats cheese, polishes his crown, takes a nap, draws a plan of escape on the wall. When somebody comes, he leaves it and goes over.
+- He remembers you, on other evenings too: how often you have been here, how the dice fell, who brought him something to eat, who got away without him. He does not always say so.
+- Go down before his bars, look at him and stay down for a moment: he knights you. Everybody sees the title by your name as long as you are a prisoner. Pester him and he takes it back; on your knees he forgives you.
+- To play with him, stand at his bars and look at him. E: a word. Hold E: scratch him behind the ear. R: his paw. 1, 2, 3: stone, scissors, paper. Gamepad: the use button, the use button held, the right trigger, D-pad left, up and right.
+- Crouch once and he nods. Crouch several times in time and he dances along. Make a face and he makes one back. He does not always play fair.
+- When the operator's camera has him in the picture on the stage, he poses.
+- Now and then he goes fishing for the Nutcracker's lantern, with a string through the bars. The Nutcracker is not amused.
+- While an escape is allowed he stays at his bars. When the Nutcracker is not looking he shows the way of the day, with his whole body and long enough to be seen. What he means, you still have to find out.
+- If nobody answers the tune he knocks, it comes less often. Go to the pipes and he soon knocks again.
+- None of this shortens a sentence or brings coins.
+- The prisoner's robe has been to the tailor: warm cream and dark felt whose grain you can see up close. It no longer looks grey, and a prisoner stands out from the dark wall of the mine and from the night in the yard.
+- Thick rolled cuffs, a heavy hem with a seam and four deep folds that move as one walks. Whoever crouches has the hem lying round him on the floor.
+- The number on the chest is larger, the patches are sewn on with big dark stitches, and the second button is a red one.
+- The Christmas bauble at the ankle is a size larger now: red glass with a snowflake, on a chain you can make out from a few steps away.
+- The nightcap has a larger, woolly pompon.
+- The whole picture is on the stage screen now. A seventh of every film used to hang behind the curtains; they are gathered to the sides while something is on.
+- Videos filmed upright and very wide films have black beside them, where the forest behind the stage used to look through.
+- The evening's score table can be read from the last row: eight large rows, you are always among them, and below it says how many more there are. With up to five guests every name has the whole line. The snow outside no longer shines through it.
+- Long lines of a song stand in two rows, and no first letter is lost behind the curtain any more.
+- While the hall votes on a song the screen says so: the song, the singer and the time left. It used to stay empty.
+- One quiet card between two videos, about the one that comes next. There used to be up to four in two seconds, the first with the title of the film that had just ended. The change goes through the dark instead of a hard cut.
+- When a video cannot be shown, the card says which one and why.
+- The picture from the operator's camera glides. It used to jerk along with his steps.
+- Everybody needs this version, and so does the Event Server.
+- Мышиный король ожил. Выглядит он как раньше, но теперь следит за вами глазами, говорит и открывает рот, а лапы, уши и хвост живут своей жизнью.
+- У него есть голос: хриплый, важный и всегда немного обиженный. Он звучит оттуда, где король сидит, и с другого конца шахты слышен издалека.
+- Когда у решётки никого нет, он живёт сам по себе: сидит на своей скамье, ест сыр, начищает корону, дремлет, рисует на стене план побега. Кто-то подошёл — он бросает дела и идёт к решётке.
+- Он вас помнит, и в другие вечера тоже: сколько раз вы тут были, как легли кости, кто принёс ему угощение, кто сбежал без него. Говорит он об этом не всегда.
+- Опуститесь перед его решёткой, глядя на него, и немного подождите: он посвятит вас в рыцари. Титул у вашего имени видят все, пока вы в тюрьме. Будете надоедать — отберёт. Опуститесь снова — простит.
+- Чтобы поиграть с ним, встаньте у решётки и посмотрите на него. E — поговорить. Держать E — почесать за ухом. R — дать лапу. 1, 2, 3 — камень, ножницы, бумага. На геймпаде: кнопка действия, она же с удержанием, правый курок, крестовина влево, вверх и вправо.
+- Присядьте один раз — он кивнёт. Приседайте в ритм — станцует с вами. Состройте рожицу — состроит в ответ. Играет он не всегда честно.
+- Если оператор поймал его в кадр и картинка идёт на экран сцены, он позирует.
+- Иногда он выуживает у Щелкунчика фонарь, верёвкой сквозь решётку. Щелкунчику это не нравится.
+- Пока побег разрешён, он не отходит от решётки. Когда Щелкунчик не смотрит, он показывает сегодняшний путь: всем телом и достаточно долго, чтобы это заметить. Что он имеет в виду, догадывайтесь сами.
+- Если на его перестук по трубам никто не отвечает, он стучит реже. Подойдите к трубам — скоро постучит снова.
+- Срок от всего этого не короче, и монет за это не дают.
+- Робу подшили: тёплая сливочная и тёмная шерсть, вблизи видно ворс. Серой она больше не кажется, и заключённого хорошо видно и у тёмной стены шахты, и ночью во дворе.
+- Толстые подвёрнутые манжеты, тяжёлый подол со швом и четыре глубокие складки, которые ходят при шаге. Присядешь — подол ложится вокруг на пол.
+- Номер на груди крупнее, заплатки пришиты большими тёмными стежками, а вторая пуговица красная.
+- Ёлочный шар на щиколотке стал на размер больше: красное стекло со снежинкой, а цепочку видно и с нескольких шагов.
+- На колпаке помпон побольше, пушистый.
+- Картина на экране сцены теперь видна целиком. Раньше седьмая часть любого фильма висела за занавесом; теперь, пока на экране что-то идёт, занавес собран по бокам.
+- У вертикальных видео и очень широких фильмов по краям чёрное поле. Раньше там проглядывал лес за сценой.
+- Таблицу очков вечера можно прочитать с последнего ряда: восемь крупных строк, вы всегда среди них, а внизу написано, сколько ещё гостей. Если гостей не больше пяти, каждому имени отдана вся строка. Снег с улицы сквозь таблицу больше не просвечивает.
+- Длинные строки песни стоят в два ряда, и первая буква больше не прячется за занавесом.
+- Пока зал голосует за песню, экран это показывает: песню, певца и сколько осталось времени. Раньше он был пуст.
+- Между двумя видео одна спокойная заставка, и она о том, что будет дальше. Раньше их мелькало до четырёх за две секунды, первая ещё с названием закончившегося фильма. Смена идёт через темноту, а не рывком.
+- Если видео показать не получается, на заставке написано, какое и почему.
+- Картина с камеры оператора плывёт ровно. Раньше она дёргалась вместе с его шагами.
+- Эта версия нужна всем, и серверу вечера тоже.
+
 ## 2.34.96
 
 - The escape from prison is no longer always the same one: there are several ways out now, every evening another one is open, and it comes out at another place of the estate. Which one it is today only the Mouse King knows.

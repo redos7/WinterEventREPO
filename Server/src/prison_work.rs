@@ -68,6 +68,12 @@ pub enum JailWork {
     Dice,
     /// A bite of the gingerbread in the hand (prison_life.rs).
     Bite,
+    /// With the Mouse King through his bars (prison_king.rs): a high five; a scratch behind the ear while the key is held; stone,
+    /// scissors, paper (0, 1, 2).
+    Paw,
+    Ear { on: bool },
+    Hand { hand: u8 },
+    Voice { loud: bool },
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -114,7 +120,14 @@ impl Default for GuardNow {
 struct MouseNow { state: Mouse, from: u64, until: u64, arg: i32 }
 /// `from`: when the Mouse King began to knock it (0: not heard yet, nobody can repeat it). `again`: when he next will.
 #[derive(Default)]
-struct Tune { notes: Vec<u8>, from: u64, got: usize, by: i32, again: u64 }
+/// `deaf`: so many in a row nobody has answered.
+struct Tune { notes: Vec<u8>, from: u64, got: usize, by: i32, again: u64, deaf: u8 }
+/// He knocks every half minute; what nobody answers twice running, more seldom (he has a life of his own, prison_king.rs), until
+/// somebody goes to the pipes: then he is there in a moment.
+const TUNE_AGAIN: f64 = 30.;
+const TUNE_RARE: f64 = 100.;
+const TUNE_CALLED: f64 = 14.;
+const PIPE_NEAR: f32 = 1.4;
 impl Tune {
     fn over(&self) -> u64 {
         self.from + span(TUNE_NOTE) * self.notes.len() as u64
@@ -170,6 +183,12 @@ struct Work {
     paid: Pays,
     unsaid: Vec<i32>,
     worked: u64,
+    /// When the guard last rapped because nobody worked: that is no work, and nothing happens for it.
+    rapped: u64,
+    /// When the Mouse King began to tease the other or to doze off for no reason but his own (`mouse.from` is the same then).
+    whim: u64,
+    /// Until then he shows the way of the day: no tune, no lump dug out and no word to him takes him from it, only the escape itself.
+    shows: u64,
     tally: std::collections::VecDeque<[f32; 2]>,
     serial: u32,
     /// Serial, tick, kind, place, who, and for a blow the glints in a row it makes (0: none).
@@ -230,6 +249,9 @@ impl Work {
         }
     }
     fn mouse_do(&mut self, tick: u64, state: Mouse, arg: i32, seconds: f64) {
+        if tick < self.shows {
+            return;
+        }
         let rank = |m: Mouse| match m {
             Mouse::Sit => 0,
             Mouse::Tease | Mouse::Sleep => 1,
@@ -286,6 +308,9 @@ impl Room {
     fn work_welcome(&mut self, who: i32) {
         let (tick, plan) = (self.tick, prison_plan());
         let seed = self.quest.coin_seed;
+        if !self.jail.work.here {
+            self.king_wakes();
+        }
         let w = &mut self.jail.work;
         if !w.here {
             if w.seed == 0 {
@@ -334,6 +359,7 @@ impl Room {
         self.revision += 1;
     }
     fn work_leave(&mut self, who: i32) {
+        self.king_forgets(who);
         self.unstow(who);
         let w = &mut self.jail.work;
         w.picks.remove(&who);
@@ -348,6 +374,7 @@ impl Room {
             return;
         }
         self.life_empty();
+        self.king_alone();
         // Nothing found is lost: what nobody carried there goes on the shelf by itself.
         for (_, (kind, who, _)) in std::mem::take(&mut self.jail.finds.out) {
             self.shelve(kind, who, 0);
@@ -361,7 +388,7 @@ impl Room {
         self.jail.work = Work {
             seed: old.seed, serial: old.serial, events: old.events, tally: old.tally, unsaid: old.unsaid,
             // A host may still be looking in.
-            guard: old.guard, mouse: old.mouse, tune: old.tune, worked: old.worked, thrown: old.thrown, paid: old.paid, ..Default::default()
+            guard: old.guard, mouse: old.mouse, tune: old.tune, worked: old.worked, rapped: old.rapped, thrown: old.thrown, paid: old.paid, ..Default::default()
         };
         self.revision += 1;
     }
@@ -391,13 +418,22 @@ impl Room {
         if k == JailWork::Bite {
             return self.treat_bite(actor);
         }
-        let p = self.players.get(&actor).ok_or("not_joined")?;
+        if !self.players.contains_key(&actor) {
+            return Err("not_joined".into());
+        }
         if !self.is_jailed(actor) {
             return Err("not_jailed".into());
         }
         if k == JailWork::Dice {
             return self.dice_begin(actor);
         }
+        if k == JailWork::Talk && self.king_heard(actor)? {
+            return Ok(());
+        }
+        if matches!(k, JailWork::Paw | JailWork::Ear { .. } | JailWork::Hand { .. } | JailWork::Voice { .. }) {
+            return self.king_plays(actor, k);
+        }
+        let p = self.players.get(&actor).ok_or("not_joined")?;
         let (tick, plan) = (self.tick, prison_plan());
         let needed = self.glints_needed(actor);
         let centre = self.map.point(PRISON_AT);
@@ -583,7 +619,7 @@ impl Room {
                 w.mouse_do(tick, Mouse::Talk, line, 4.);
             }
             JailWork::Tug | JailWork::Scoop { .. } => unreachable!("handled above"),
-            JailWork::Dice | JailWork::Bite | JailWork::Call | JailWork::Catch { .. } => {}
+            JailWork::Dice | JailWork::Bite | JailWork::Call | JailWork::Catch { .. } | JailWork::Paw | JailWork::Ear { .. } | JailWork::Hand { .. } | JailWork::Voice { .. } => {}
             JailWork::Latch | JailWork::Pull { .. } | JailWork::Screech { .. } | JailWork::Lie { .. } | JailWork::Stir => {}
         }
         self.revision += 1;
@@ -645,6 +681,7 @@ impl Room {
         self.work_coal();
         self.work_guard();
         self.work_mouse();
+        self.king_live();
         self.event_step();
     }
     /// The wall never stops giving because the floor is full: the lump that has lain there longest makes room. It goes into the
@@ -815,12 +852,13 @@ impl Room {
         // A host he never takes his eyes off. Friends stay for minutes: he goes on with his rounds and looks at one now and then.
         let guest = self.players.iter().find(|(a, p)| p.mine && !p.role.flying && !self.is_jailed(**a) && !self.jail.life.guests.contains_key(a)).map(|(a, _)| *a);
         let friends: Vec<i32> = self.jail.life.guests.keys().copied().collect();
+        let schemes = self.king_schemes();
         let w = &mut self.jail.work;
-        if tick >= w.worked + span(GUARD_IDLE) && !rapping(&w.guard) && w.guard.state != Guard::Nod {
+        if tick >= w.worked.max(w.rapped) + span(GUARD_IDLE) && !rapping(&w.guard) && w.guard.state != Guard::Nod {
             if let Some((who, _, _)) = near {
                 w.guard_job(tick, Guard::Rap, who, beside);
                 if rapping(&w.guard) {
-                    w.worked = tick;
+                    w.rapped = tick;
                     self.revision += 1;
                 }
                 return;
@@ -858,7 +896,7 @@ impl Room {
         } else if w.guard.state == Guard::Walk && w.random(2) == 0 {
             let friend = if friends.is_empty() || w.random(2) == 0 { None } else { Some(friends[w.random(friends.len())]) };
             w.guard_do(tick, Guard::Look, friend.or(near.map(|n| n.0)).unwrap_or(0));
-        } else if w.random(6) == 0 && tick < w.worked + span(20.) {
+        } else if w.random(6) == 0 && tick < w.worked.max(w.rapped) + span(20.) || schemes {
             w.guard_walk(tick, stove, None);
         } else {
             let [a, b] = plan.guard.route;
@@ -868,25 +906,43 @@ impl Room {
     }
     fn work_mouse(&mut self) {
         let tick = self.tick;
+        if self.jail.work.tune.deaf >= 2 {
+            let centre = self.map.point(PRISON_AT);
+            let called = self.jail.inside.keys().filter_map(|a| self.players.get(a)).any(|p| {
+                let at = self.physics.bodies[p.body].translation() - centre;
+                prison_plan().pipes.iter().any(|q| (at.x - q[0]).hypot(at.z - q[2]) < PIPE_NEAR)
+            });
+            if called {
+                let t = &mut self.jail.work.tune;
+                (t.deaf, t.again) = (0, t.again.min(tick.max(t.over()) + span(TUNE_CALLED)));
+            }
+        }
         let w = &mut self.jail.work;
-        if tick >= w.tune.again {
+        if tick >= w.tune.again && tick >= w.shows {
+            w.tune.deaf = if w.tune.from > 0 && w.tune.got == 0 { w.tune.deaf.saturating_add(1) } else { 0 };
             w.tune.from = tick;
             w.tune.got = 0;
-            w.tune.again = w.tune.over() + span(30.);
+            w.tune.again = w.tune.over() + span(if w.tune.deaf >= 2 { TUNE_RARE } else { TUNE_AGAIN });
             w.mouse_do(tick, Mouse::Knock, 0, TUNE_NOTE * w.tune.notes.len() as f64);
             self.revision += 1;
         }
         if tick < w.mouse.until {
             return;
         }
-        let away = w.guard.state == Guard::Walk && w.guard.to[0] < w.guard.at[0];
+        // A whim comes when he has nothing else to do; never in the middle of what somebody plays with him.
+        let k = &self.jail.king;
+        let rests = matches!(k.act, KingAct::Seat | KingAct::Stand) && k.next.is_empty() && k.plays.is_none_or(|p| tick > p.1 + span(KING_PLAYS));
+        let away = w.guard.state == Guard::Walk && w.guard.to[0] < w.guard.at[0] && rests;
         let teases = away && w.mouse.state == Mouse::Sit && w.random(2) == 0;
         let (state, seconds) = match w.mouse.state {
-            Mouse::Tease => (Mouse::Sleep, 3.),
+            Mouse::Tease if rests => (Mouse::Sleep, 3.),
             _ if teases => (Mouse::Tease, 3.),
             _ => (Mouse::Sit, 3. + w.random(5) as f64),
         };
         w.mouse_do(tick, state, 0, seconds);
+        if state != Mouse::Sit {
+            w.whim = tick;
+        }
         self.revision += 1;
     }
     fn work_put(&self, block: &mut Value) {

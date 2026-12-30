@@ -4076,6 +4076,8 @@ include!("prison_dice_tests.rs");
 include!("prison_work_tests.rs");
 include!("prison_escape.rs");
 include!("prison_escape_tests.rs");
+include!("prison_king.rs");
+include!("prison_king_tests.rs");
 include!("prison_ways.rs");
 include!("prison_ways_tests.rs");
 include!("snow_dive_tests.rs");

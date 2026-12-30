@@ -7,3 +7,5 @@ Authoring/quest/bake_*.png
 ci/plugin/StarlightCabaret.dll
 
 __pycache__/
+
+.openclaw/

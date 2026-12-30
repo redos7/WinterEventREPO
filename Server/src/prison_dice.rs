@@ -125,6 +125,7 @@ impl Room {
         }
         // He leaves off whatever he is at. A tune he was in the middle of he begins again afterwards.
         w.mouse = MouseNow { state: Mouse::Sit, from: tick, until: tick + span(DICE_LAID + DICE_HIS), arg: 0 };
+        w.shows = 0;
         if w.tune.from > 0 && tick < w.tune.over() {
             (w.tune.from, w.tune.got) = (0, 0);
         }
@@ -164,6 +165,7 @@ impl Room {
         }
     }
     fn dice_over(&mut self, d: &Dice) {
+        self.king_diced(d.by, d.won());
         let (tick, table) = (self.tick, Vector::from_array(prison_plan().life.dice));
         let lies = table + Vector::new(STAKE_AT[0], self.snow.lumps[d.lump].radius, STAKE_AT[1]);
         if !d.won() {

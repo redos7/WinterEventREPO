@@ -103,6 +103,7 @@ namespace StarlightCabaret
             bool pick = HasPick(CabaretNetwork.Actor);
             if (AtHole(from, way, down, pressed, key, out hint) || AtWays(from, way, down, pressed, key, out hint)) { arm.Drop(); spent = down; return true; }
             var aim = Look(from, way, out int which, out var mark);
+            if (aim != Aim.Mouse) LeaveHim();
             int face = pick && aim == Aim.None ? Face(from, way, out _) : -1;
 
             string say = aim switch
@@ -119,6 +120,7 @@ namespace StarlightCabaret
             };
             if (aim == Aim.Lever && say.Length == 0) hint = L.T("В бункере угля: ") + Mathf.Max(0, hopper) + L.T(" из 6");
             else if (aim == Aim.Dice && say.Length == 0) hint = L.T("Кости: ставка — уголёк, из рук или из тележки");
+            else if (aim == Aim.Mouse && PlayWith(down, key) is string play) { hint = play; spent = down; return true; }
             else if (say.Length > 0) hint = key + say;
             else if (face >= 0 && struckSoFar < 4) hint = key + L.T("   Держать — замах, отпустить — удар");
             else if (!pick && Face(from, way, out _) >= 0) hint = L.T("Нужна кирка: они висят слева от угля");
@@ -389,6 +391,7 @@ namespace StarlightCabaret
             else if (state == "tease") toward = guard.Figure.Root.localPosition;
             else if (state != "sleep") { var eye = Camera.main; if (eye && (eye.transform.position - Middle - MouseAt).magnitude < 5) toward = eye.transform.position - Middle; }
             if (lifeUp && MouseDice(state, arg, (ulong)q[1], now, hz, ref toward, ref into)) note = 0;
+            if (Kinging(state, arg, (ulong)q[1], (ulong)q[2], now, hz, dt, toward, note >= 0 ? into : -1)) return;
             mouse.Tick(new PrisonMouse.Now { State = state, From = (ulong)q[1], Until = (ulong)q[2], Arg = arg }, now, hz, MouseAt, toward, note >= 0 ? into : -1, dt);
             Speak(state == "talk" ? arg : -1, (float)((now - (ulong)q[1]) / hz));
         }

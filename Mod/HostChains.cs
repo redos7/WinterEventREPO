@@ -17,7 +17,7 @@ namespace StarlightCabaret
         {
             internal const int Most = 160, Lines = 32;
             internal Vector3[] At; internal int[] First, Count, Side; internal bool[] Head; internal bool AnyHead;
-            internal float[] Stiff, Weight, Damp, Wind, Thick, Long; internal Vector4[] Of;
+            internal float[] Stiff, Weight, Damp, Wind, Thick, Long, Limp, Open; internal Vector4[] Of;
             internal Vector3 BodyAt, HeadAt; internal readonly Limb[] Limbs = new Limb[4]; internal int Total;
             internal struct Limb { internal string Socket; internal Vector3 Way; internal float Long, Root, End; }
 
@@ -25,14 +25,14 @@ namespace StarlightCabaret
             {
                 JArray list; try { list = JObject.Parse(model.Words)["chains"] as JArray; } catch (Exception) { return null; }
                 if (list == null || list.Count == 0) return null;
-                int n = list.Count; if (n > Lines) throw new System.IO.InvalidDataException("chains: " + n); var p = new Plan { First = new int[n], Count = new int[n], Side = new int[n], Head = new bool[n], Stiff = new float[n], Weight = new float[n], Damp = new float[n], Wind = new float[n], Thick = new float[n], Long = new float[n], Of = new Vector4[Lines] };
+                int n = list.Count; if (n > Lines) throw new System.IO.InvalidDataException("chains: " + n); var p = new Plan { First = new int[n], Count = new int[n], Side = new int[n], Head = new bool[n], Stiff = new float[n], Weight = new float[n], Damp = new float[n], Wind = new float[n], Thick = new float[n], Limp = new float[n], Open = new float[n], Long = new float[n], Of = new Vector4[Lines] };
                 var all = new List<Vector3>();
                 for (int c = 0; c < n; c++)
                 {
                     var line = list[c]; p.First[c] = all.Count; foreach (var q in line["at"]) all.Add(new Vector3((float)q[0], (float)q[1], (float)q[2])); p.Count[c] = all.Count - p.First[c];
                     for (int i = p.First[c] + 1; i < all.Count; i++) p.Long[c] += (all[i] - all[i - 1]).magnitude;
                     float N(string k, float other) => (float?)line[k] ?? other;
-                    p.Side[c] = (int)N("side", -1); p.Head[c] = (string)line["on"] == "head"; p.AnyHead |= p.Head[c]; p.Stiff[c] = N("stiff", 1); p.Weight[c] = N("weight", 1); p.Damp[c] = N("damp", 1); p.Wind[c] = N("wind", 1); p.Thick[c] = N("thick", .02f);
+                    p.Side[c] = (int)N("side", -1); p.Head[c] = (string)line["on"] == "head"; p.AnyHead |= p.Head[c]; p.Stiff[c] = N("stiff", 1); p.Weight[c] = N("weight", 1); p.Damp[c] = N("damp", 1); p.Wind[c] = N("wind", 1); p.Thick[c] = N("thick", .02f); p.Limp[c] = N("limp", 0); p.Open[c] = N("open", 0);
                     p.Of[c] = new Vector4(p.First[c], p.Count[c], p.Long[c], 0); if (p.Side[c] >= n) p.Side[c] = -1;
                 }
                 for (int c = n; c < Lines; c++) p.Of[c] = new Vector4(0, 2, 1, 0);
@@ -157,20 +157,22 @@ namespace StarlightCabaret
                 int o = plan.First[c], n = plan.Count[c]; float wind = 3.5f * plan.Wind[c] / Mathf.Max(plan.Weight[c], .2f);
                 // The air of the pace, the push, and a breath of its own.
                 float ax = -pace.x * wind - push.x * .50f + upx * lift, ay = -pace.y * wind - push.y * .50f + upy * lift, az = -pace.z * wind - push.z * .50f + upz * lift, sx = .22f * Mathf.Sin(clock * 1.1f + c * 1.7f), sz = .22f * Mathf.Cos(clock * .9f + c * 2.3f);
+                // Whoever lies: cloth that is limp sinks to the ground beside him and does not stand off him like a bell. (Upright this is nothing.)
+                float limp = plan.Limp[c], lie = 0; if (limp > 0) { lie = Mathf.Clamp01((1 - upy) * 1.5f); limp *= 9.81f; ax += upx * limp; ay += (upy - 1) * limp; az += upz * limp; }
                 wx[o] = x[o] = px[o]; wy[o] = y[o] = py[o]; wz[o] = z[o] = pz[o];
                 for (int j = o + 1; j < o + n; j++)
                 {
-                    float u = late[j] * free, k = pull[j] * hard, d = slow[j] * soft; wx[j] = x[j]; wy[j] = y[j]; wz[j] = z[j];
+                    float u = late[j] * (free + (1 - free) * lie), k = pull[j] * (hard + (1 - hard) * lie), d = slow[j] * (soft + (1 - soft) * lie); wx[j] = x[j]; wy[j] = y[j]; wz[j] = z[j];
                     x[j] += (vx[j] += ((px[j] - x[j]) * k - vx[j] * d + (ax + sx) * u) * h) * h; y[j] += (vy[j] += ((py[j] - y[j]) * k - vy[j] * d + ay * u) * h) * h; z[j] += (vz[j] += ((pz[j] - z[j]) * k - vz[j] * d + (az + sz) * u) * h) * h;
                 }
             }
             for (int c = 0; c < plan.First.Length; c++)
             {
                 // Neighbours in one sheet stay about as far apart as they were cut.
-                int o = plan.First[c], n = plan.Count[c], s = plan.Side[c]; if (s < 0 || plan.Count[s] != n) continue; s = plan.First[s] - o;
+                int o = plan.First[c], n = plan.Count[c], s = plan.Side[c]; if (s < 0 || plan.Count[s] != n) continue; s = plan.First[s] - o; float open = 1.06f + plan.Open[c]; // a deep fold between the two holds more cloth than one sees
                 for (int j = o + 1; j < o + n; j++)
                 {
-                    int m = j + s; float dx = x[m] - x[j], dy = y[m] - y[j], dz = z[m] - z[j], l = dx * dx + dy * dy + dz * dz, w = gap[j], most = w * 1.06f, least = w * .72f; if (l <= most * most && l >= least * least || l < 1e-8f) continue;
+                    int m = j + s; float dx = x[m] - x[j], dy = y[m] - y[j], dz = z[m] - z[j], l = dx * dx + dy * dy + dz * dz, w = gap[j], most = w * open, least = w * .72f; if (l <= most * most && l >= least * least || l < 1e-8f) continue;
                     l = Mathf.Sqrt(l); l = .5f * (l - (l > most ? most : least)) / l; dx *= l; dy *= l; dz *= l; x[j] += dx; y[j] += dy; z[j] += dz; x[m] -= dx; y[m] -= dy; z[m] -= dz;
                 }
             }

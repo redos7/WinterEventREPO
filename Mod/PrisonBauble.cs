@@ -15,9 +15,9 @@ namespace StarlightCabaret
     internal sealed class PrisonBauble : MonoBehaviour
     {
         // Long enough to lie beside the foot and not under the hem, which it is kept out of (Skirt, from the middle of the body).
-        const float String = .26f, Radius = .062f, Eye = .08f, Skirt = .41f, Far = 7.5f, Near = 4, Quick = 2.1f;
+        const float String = .26f, Radius = .075f, Eye = .096f, Skirt = .44f, Far = 7.5f, Near = 4, Quick = 2.1f;
         const int Links = 7;
-        static Mesh ball, link; static Material paint; static bool failed; static Vector3 shackle; static AudioClip[] tinkles;
+        static Mesh ball, link; static Material paint, glass; static bool failed; static Vector3 shackle; static AudioClip[] tinkles;
         static readonly List<Object> owned = new List<Object>();
         static float quietUntil;
 
@@ -40,25 +40,45 @@ namespace StarlightCabaret
                 shackle = new Vector3((float)p[0], (float)p[1], (float)p[2]);
                 var g = new StaticGltf("PrisonBauble.glb"); var picture = new Texture2D(2, 2, TextureFormat.RGB24, true) { name = "Prison bauble" }; owned.Add(picture);
                 HallPictures.Load(picture, g.ImageBytes(g.Document["images"][0]), true);
-                paint = QuestReplaceKit.Lit(Color.white, .15f, .78f, Color.white * .10f, owned); paint.mainTexture = picture; if (paint.HasProperty("_EmissionMap")) paint.SetTexture("_EmissionMap", picture); paint.enableInstancing = true;
+                paint = QuestReplaceKit.Lit(Color.white, .15f, .78f, Color.white * .34f, owned); paint.mainTexture = picture; if (paint.HasProperty("_EmissionMap")) paint.SetTexture("_EmissionMap", picture); paint.enableInstancing = true;
                 foreach (var node in (JArray)g.Document["nodes"])
                 {
                     if (node["mesh"] == null) continue; string name = (string)node["name"]; var m = new Mesh { name = name }; owned.Add(m); g.FillMesh(m, (int)node["mesh"], false);
                     if (name == "Bauble") ball = m; else if (name == "Link") link = m;
                 }
                 if (!ball || !link) throw new System.IO.InvalidDataException("parts");
+                Glass(picture);
                 tinkles = Enumerable.Range(1, 5).Select(n => EventFoley.Effect("prison-bauble-" + n, owned)).Where(c => c).ToArray();
                 return true;
             }
             catch (Exception e) { failed = true; ball = null; Debug.LogWarning("[Starlight Cabaret] prison bauble: " + e.Message); return false; }
         }
-        internal static void Dispose() { foreach (var o in owned) if (o) Destroy(o); owned.Clear(); ball = link = null; paint = null; failed = false; tinkles = null; }
+        /// The ball has the surface of the robe itself, polished: that one carries a room of its own to mirror, and thin red glass without
+        /// a window in it is only a brown ball in the mine's light.
+        static void Glass(Texture2D picture)
+        {
+            var lit = HostSuits.Model(HostSuits.Robe)?.Lit; if (!lit || !lit.HasProperty("_Mask")) return;
+            Texture2D Flat(string name, int wide, Func<int, Color32> at) { var t = new Texture2D(wide, 1, TextureFormat.RGBA32, false, true) { name = name, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp }; owned.Add(t); for (int x = 0; x < wide; x++) t.SetPixel(x, 0, at(x)); t.Apply(false, true); return t; }
+            glass = new Material(lit) { name = "Prison bauble glass", enableInstancing = true }; owned.Add(glass); glass.SetTexture("_Albedo", picture); glass.SetTexture("_Glow", Texture2D.blackTexture);
+            glass.SetTexture("_Bump", Flat("Bauble, smooth", 1, _ => new Color32(128, 128, 255, 255)));
+            // Metal, rough, occlusion, give: the last sixteenth of its picture is the gold cap.
+            glass.SetTexture("_Mask", Flat("Bauble, polished", 16, x => x < 15 ? new Color32(56, 30, 255, 0) : new Color32(255, 70, 255, 0)));
+            var uv = ball.uv; var n = ball.normals; int count = n.Length; var tangent = new Vector4[count]; var at = new Vector4[count]; var none = new Vector4[count]; var up = new Vector4[count]; var tone = new Color32[count];
+            for (int i = 0; i < count; i++)
+            {
+                var t = Vector3.Cross(Mathf.Abs(n[i].y) < .95f ? Vector3.up : Vector3.right, n[i]).normalized; tangent[i] = new Vector4(t.x, t.y, t.z, 1);
+                at[i] = new Vector4(uv[i].x, uv[i].y, 0, 0); up[i] = new Vector4(0, 1, 0, 0); tone[i] = new Color32(186, 0, 0, 255);
+            }
+            ball.SetUVs(0, tangent); ball.SetUVs(1, none); ball.SetUVs(2, up); ball.SetUVs(3, at); ball.colors32 = tone;
+        }
+        internal static void Dispose() { foreach (var o in owned) if (o) Destroy(o); owned.Clear(); ball = link = null; paint = glass = null; failed = false; tinkles = null; }
 
         void Begin(Transform wearer, bool mine)
         {
             body = wearer; own = mine;
             Transform Piece(string name, Mesh shape) { var go = new GameObject(name) { layer = gameObject.layer }; go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = shape; go.AddComponent<MeshRenderer>().sharedMaterial = paint; return go.transform; }
-            globe = Piece("Bauble", ball); for (int i = 0; i < Links; i++) chain[i] = Piece("Link", link);
+            globe = Piece("Bauble", ball); if (glass) globe.GetComponent<MeshRenderer>().sharedMaterial = glass;
+            for (int i = 0; i < Links; i++) chain[i] = Piece("Link", link);
             drawn = GetComponentsInChildren<Renderer>(); for (int i = 1; i < drawn.Length; i++) drawn[i].shadowCastingMode = ShadowCastingMode.Off;
         }
         void Start() => guest = GetComponentInParent<NativeGuestView>();

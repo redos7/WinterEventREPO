@@ -35,10 +35,10 @@
   "Tex/suit4_glow.png": "23fddcc6a6946c74e604e1361848f86018992d7f553acf90b11af620a10e47be",
   "Tex/suit4_mask.png": "42d7483e34c20eeb5afaf643a515891efca4af7fa6f9ddd49b95e9a0cd03a26e",
   "Tex/suit4_normal.png": "11bc62575fbe3d963f30781fd777b7257e5a8f7e0fa0f529837828462187f510",
-  "Tex/suit5_albedo.png": "fd1804a52377df214571a1cee4fd7ca9e567fedf07586c11c3de05a1db879040",
+  "Tex/suit5_albedo.png": "a8bf52ca52b83aea39fc6d095802068ab2f38e4f00196b7bd3ecd9c2d14db664",
   "Tex/suit5_glow.png": "fedf832c77cbfe90576d8b4a24b8b4db039e18ffc71f5d5059d1254b77dcf6e5",
-  "Tex/suit5_mask.png": "586a00b8de84f6a7463a2fa62239c9be4ba5146bf9c097a417a8ec498c7a7925",
-  "Tex/suit5_normal.png": "8af48cae04edc57cf15f6cb2d16863f03b07309dc39019280b3c66236cc8402d"
+  "Tex/suit5_mask.png": "c2ee32dba578fd7ac82fa4a802cc73439f9f2ab478e3771d7604782c179415cc",
+  "Tex/suit5_normal.png": "b2a452a2c29e8aeae783ab962b5665ed86aa4519f977bbbc6c827dfb38505ee0"
  },
  "bundles": {
   "host-suits-d3d11": "d1f8d864236ae26ea2fec68bbfbfe466797e20413e621ee84fbaa81780dfbea5",
@@ -46,6 +46,6 @@
   "tex-2": "8f45d52c024c3cd662a89eeaf62c231a8203f52974c4a1b06e93a52b4e342fb6",
   "tex-3": "7de103eb8cd438fa93562ec5b5cd4d04706e02ee4e38b7c825e91ff118bc2934",
   "tex-4": "9c4260d6153a1667a2a170527283cb155205fb34cae031e9d6101a4c0a5ca78b",
-  "tex-5": "92d934107124f11e21587ce9ce6ca69cbae9cf897090fc61dcf728db2044b1d6"
+  "tex-5": "38d690c0ababee59fd5f133feb238d6897353d0e7df097c85c4d72a6dbc71dfc"
  }
 }

@@ -255,6 +255,18 @@
 > Got away: {0}
 = Снова в тюрьме: {0}
 > Back in prison: {0}
+=    Дать лапу
+>    High five
+=  · держать: почесать за ухом
+>  · hold: scratch behind his ear
+=    Камень, ножницы, бумага
+>    Stone, scissors, paper
+= Камень!
+> Stone!
+= Ножницы!
+> Scissors!
+= Бумага!
+> Paper!
 = за залом, у стеклянной стены • ловите касанием
 > behind the hall, at the glass wall • catch by touching
 = у железной дороги, за рынком • ловите касанием

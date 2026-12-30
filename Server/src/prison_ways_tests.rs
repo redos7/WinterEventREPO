@@ -122,6 +122,49 @@ mod prison_ways_tests {
             assert!(way != Way::Cart || slept as usize >= pointed.len() / 2, "{slept} of {pointed:?}");
         }
     }
+    /// In the game (30 Dec) the tune came in the middle of the first sign, and he never played dead: the cart looked like another way.
+    #[test]
+    fn nothing_but_the_escape_takes_him_from_his_sign() {
+        for way in Way::ALL {
+            for what in ["nothing", "a tune", "a lump", "a word", "a scare"] {
+                let mut r = set(way, 2, &[1, 2], 600);
+                put(&mut r, 1, [4.1, 0.9, 0.1]);
+                let mut waits = 0;
+                while (r.jail.work.mouse.state, r.jail.work.mouse.arg, r.jail.work.mouse.from) != (Mouse::Point, MOUSE_STONE + way as i32, r.tick) {
+                    r.step();
+                    waits += 1;
+                    assert!(waits < crate::ticks(90.), "{way:?}: no sign");
+                }
+                let from = r.tick;
+                if what == "a tune" { r.jail.work.tune.again = from + span(3.6); }
+                run(&mut r, 2.);
+                let tick = r.tick;
+                match what {
+                    "a lump" => { r.jail.work.mouse_do(tick, Mouse::Clap, 3, 2.); r.jail.work.mouse_do(tick, Mouse::Point, 5, 3.); }
+                    "a word" => { let _ = work(&mut r, 1, JailWork::Talk); }
+                    "a scare" => r.escape_mouse(Mouse::Hide, 0, 3.),
+                    _ => {}
+                }
+                let scared = what == "a scare";
+                assert_eq!((r.jail.work.mouse.state, r.jail.work.mouse.from) == (Mouse::Point, from), !scared, "{way:?}, {what}");
+                let (mut dead, mut knocked) = (0, 0);
+                for _ in 0..crate::ticks(6.8) {
+                    r.step();
+                    let m = r.jail.work.mouse;
+                    if dead == 0 && m.state == Mouse::Sleep && m.from == r.tick && m.from != r.jail.work.whim { dead = r.tick - from; }
+                    if knocked == 0 && r.jail.work.tune.from > from { knocked = r.tick - from; }
+                }
+                let whole = span(MOUSE_SHOWS + if way == Way::Cart { MOUSE_MIMES } else { 0. });
+                assert!(knocked == 0 || knocked >= whole || scared, "{way:?}, {what}: he knocks after {knocked} ticks");
+                assert!(what != "a tune" || knocked > 0, "{way:?}: and then the tune comes");
+                match (way, scared) {
+                    (Way::Cart, false) => assert!((span(MOUSE_SHOWS)..=span(MOUSE_SHOWS) + 2).contains(&dead), "{what}: dead after {dead} ticks"),
+                    (Way::Cart, true) => assert!(dead >= span(5.) && dead <= span(MOUSE_SHOWS + MOUSE_LATE), "scared: dead after {dead} ticks"),
+                    _ => assert_eq!(dead, 0, "{way:?}, {what}: only the cart is shown like that"),
+                }
+            }
+        }
+    }
     #[test]
     fn the_other_two_give_nothing() {
         let mut r = set(Way::Shelf, 1, &[1], 600);

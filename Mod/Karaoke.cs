@@ -734,6 +734,9 @@ namespace StarlightCabaret
             for(int y=0;y<h;y++)for(int x=0;x<w;x++){float dx=Mathf.Max(0,Mathf.Abs(x+.5f-w/2f)-(w/2f-12))/12f,dy=Mathf.Max(0,Mathf.Abs(y+.5f-h/2f)-(h/2f-12))/12f;float d=Mathf.Sqrt(dx*dx+dy*dy);float a=Mathf.Clamp01(1-d);px[y*w+x]=new Color32(255,255,255,(byte)(255*a*a));}
             glowTexture.SetPixels32(px);glowTexture.Apply();return glowTexture;
         }
+        // The strip on the hall's screen: its middle, its height, the width of its words, the plates under it (from its middle).
+        const float BandY=3f,BandH=1.46f,BandWide=StageScreen.Free*2,PlateY=-BandH/2-.23f;Transform bandScore,bandScoreRule;
+        void Next(string words){if(bandNext.text==words)return;bandNext.fontSize=2.6f;float w=bandNext.GetPreferredValues(words,float.PositiveInfinity,float.PositiveInfinity).x;if(w>BandWide)bandNext.fontSize=2.6f*BandWide/w;bandNext.text=words;}
         void Hall(KSong notes,double t)
         {
             if(!stageRoles&&Time.unscaledTime>=stageLook){stageLook=Time.unscaledTime+2;stageRoles=FindObjectOfType<StageRoles>();}
@@ -741,12 +744,13 @@ namespace StarlightCabaret
             // (2.41) After a song, the strip shows its result for a few seconds (and the evening's new best).
             var result=Karaoke.Run?["result"] as JObject;var marks=Karaoke.Marks;bool revealing=Karaoke.Revealing;float reveal=marks!=null?(float)KReveal.Length(marks.Count):0;
             bool resultMode=(KaraokeFx.On||revealing)&&Karaoke.Phase=="result"&&result!=null&&now-KaraokeFx.PhaseAt<8+reveal&&stage;
-            bool on=notes!=null&&!double.IsNaN(t)&&stage||resultMode;
+            // (Not before the picture: till then the loading card says it all, and the two lay over each other. But a song that runs without one has its words.)
+            bool on=notes!=null&&!double.IsNaN(t)&&stage&&(StageVeil.Has("video")||StageVeil.Has("cast")||ScreenVideo.Blind)||resultMode;
             if(!on){if(band&&band.activeSelf)band.SetActive(false);bandLineRef=null;return;}
             if(!band)
             {
-                bandMarks.Clear();band=new GameObject("Karaoke lyrics");band.transform.SetParent(stage,false);band.transform.localPosition=new Vector3(0,2.95f,7.15f);
-                var panel=GameObject.CreatePrimitive(PrimitiveType.Quad);panel.name="Band";Destroy(panel.GetComponent<Collider>());panel.transform.SetParent(band.transform,false);panel.transform.localScale=new Vector3(6.6f,1.2f,1);
+                bandMarks.Clear();band=new GameObject("Karaoke lyrics");band.transform.SetParent(stage,false);band.transform.localPosition=new Vector3(0,BandY,7.15f);
+                var panel=GameObject.CreatePrimitive(PrimitiveType.Quad);panel.name="Band";Destroy(panel.GetComponent<Collider>());panel.transform.SetParent(band.transform,false);panel.transform.localScale=new Vector3(StageScreen.Wide,BandH,1);
                 var r=panel.GetComponent<Renderer>();r.sharedMaterial=new Material(Shader.Find("Sprites/Default")){color=new Color(.02f,.03f,.07f,.9f),renderQueue=3000};r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 // The screen's picture is a transparent material too (queue 3000), and transparent things are drawn far to
                 // near by their centres: from the hall floor this strip's centre, above the screen's, is the farther one, so
@@ -754,55 +758,58 @@ namespace StarlightCabaret
                 r.sortingOrder=10;
                 Transform Quad(string name,Vector3 at,Vector3 size,Material m,int order){var q=GameObject.CreatePrimitive(PrimitiveType.Quad);q.name=name;Destroy(q.GetComponent<Collider>());q.transform.SetParent(band.transform,false);q.transform.localPosition=at;q.transform.localScale=size;var qr=q.GetComponent<Renderer>();qr.sharedMaterial=m;qr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;qr.receiveShadows=false;qr.sortingOrder=order;return q.transform;}
                 // (2.41) A warm glow round the strip that breathes on a golden note (behind the panel, one quad).
-                bandGlow=new Material(Shader.Find("Sprites/Default")){mainTexture=GlowTexture(),color=new Color(1f,.80f,.36f,0),renderQueue=3000};Quad("Glow",new Vector3(0,0,.01f),new Vector3(7.3f,1.9f,1),bandGlow,9);
-                // The singer's name plate under the strip's left end: a dark plate with a gold rule, a microphone that bobs on the beat, the name.
-                bandPlate=Quad("Name plate",new Vector3(-1.95f,-.84f,0),new Vector3(2.7f,.46f,1),new Material(Shader.Find("Sprites/Default")){color=new Color(.05f,.035f,.07f,.94f),renderQueue=3000},10);
-                Quad("Name rule",new Vector3(-1.95f,-.618f,-.005f),new Vector3(2.7f,.03f,1),new Material(Shader.Find("Sprites/Default")){color=new Color(1f,.80f,.38f,.95f),renderQueue=3000},11);
-                bandMic=Quad("Microphone",new Vector3(-3.03f,-.84f,-.02f),new Vector3(.40f,.40f,1),new Material(Shader.Find("Sprites/Default")){mainTexture=MicTexture(),color=new Color(1f,.88f,.60f,1),renderQueue=3000},11);
-                TextMeshPro Line(string name,Vector3 at,Vector2 size,float points,Color colour){var go=new GameObject(name);go.transform.SetParent(band.transform,false);go.transform.localPosition=at;var t2=go.AddComponent<TextMeshPro>();if(font)t2.font=font;t2.rectTransform.sizeDelta=size;t2.enableAutoSizing=true;t2.fontSizeMin=.5f;t2.fontSizeMax=points;t2.color=colour;t2.alignment=TextAlignmentOptions.Center;t2.textWrappingMode=TextWrappingModes.NoWrap;t2.overflowMode=TextOverflowModes.Overflow;t2.richText=true;t2.sortingOrder=11;return t2;}
+                bandGlow=new Material(Shader.Find("Sprites/Default")){mainTexture=GlowTexture(),color=new Color(1f,.80f,.36f,0),renderQueue=3000};Quad("Glow",new Vector3(0,0,.01f),new Vector3(StageScreen.Wide+.7f,BandH+.7f,1),bandGlow,9);
+                // The singer's name plate under the strip: a dark plate with a gold rule, a microphone that bobs on the beat, the name; the
+                // score so far has one of its own at the right. (All of it, as the words, within what the side curtains leave free.)
+                bandPlate=Quad("Name plate",new Vector3(-StageScreen.Free+1.25f,PlateY,0),new Vector3(2.5f,.46f,1),new Material(Shader.Find("Sprites/Default")){color=new Color(.05f,.035f,.07f,.94f),renderQueue=3000},10);
+                var gold=new Material(Shader.Find("Sprites/Default")){color=new Color(1f,.80f,.38f,.95f),renderQueue=3000};Quad("Name rule",new Vector3(-StageScreen.Free+1.25f,PlateY+.222f,-.005f),new Vector3(2.5f,.03f,1),gold,11);
+                bandScore=Quad("Score plate",new Vector3(StageScreen.Free-.8f,PlateY,0),new Vector3(1.6f,.46f,1),bandPlate.GetComponent<Renderer>().sharedMaterial,10);bandScoreRule=Quad("Score rule",new Vector3(StageScreen.Free-.8f,PlateY+.222f,-.005f),new Vector3(1.6f,.03f,1),gold,11);
+                bandMic=Quad("Microphone",new Vector3(-StageScreen.Free+.24f,PlateY,-.02f),new Vector3(.40f,.40f,1),new Material(Shader.Find("Sprites/Default")){mainTexture=MicTexture(),color=new Color(1f,.88f,.60f,1),renderQueue=3000},11);
+                TextMeshPro Line(string name,Vector3 at,Vector2 size,float points,Color colour){var go=new GameObject(name);go.transform.SetParent(band.transform,false);go.transform.localPosition=at;var t2=go.AddComponent<TextMeshPro>();var face=StageScreen.Face;if(face)t2.font=face;t2.rectTransform.sizeDelta=size;t2.enableAutoSizing=true;t2.fontSizeMin=.5f;t2.fontSizeMax=points;t2.color=colour;t2.alignment=TextAlignmentOptions.Center;t2.textWrappingMode=TextWrappingModes.NoWrap;t2.overflowMode=TextOverflowModes.Overflow;t2.richText=true;t2.sortingOrder=11;return t2;}
                 // The current line is the biggest thing on it (about 0.45 m capitals: readable from the back of the hall), the next smaller.
-                bandLine=Line("Line",new Vector3(-.3f,.13f,-.02f),new Vector2(5.6f,.9f),14f,Color.white);
-                bandNext=Line("Next",new Vector3(-.3f,-.44f,-.02f),new Vector2(5.4f,.28f),3.2f,new Color(.8f,.84f,.92f));
-                // A fixed size, not auto-fit: about 0.45 m letters (0.078 m per point, measured), smaller only for a long line.
-                bandLine.enableAutoSizing=false;bandLine.fontSize=6;bandNext.enableAutoSizing=false;bandNext.fontSize=2.6f;
-                bandMeter=Line("Meter",new Vector3(2.95f,0,-.02f),new Vector2(.62f,.7f),2.4f,new Color(1f,.84f,.42f));bandMeter.textWrappingMode=TextWrappingModes.Normal;
-                bandName=Line("Name",new Vector3(-1.70f,-.84f,-.02f),new Vector2(2.0f,.4f),3.4f,new Color(1f,.86f,.48f));bandName.alignment=TextAlignmentOptions.Left;bandName.fontStyle=FontStyles.Bold;
+                bandLine=Line("Line",new Vector3(0,.17f,-.02f),new Vector2(BandWide,1.06f),14f,Color.white);
+                bandNext=Line("Next",new Vector3(0,-BandH/2+.21f,-.02f),new Vector2(BandWide,.3f),3.2f,new Color(.8f,.84f,.92f));
+                // A fixed size, not auto-fit: about 0.45 m letters (0.078 m per point, measured); a long line takes two rows (StageScreen.Fit).
+                bandLine.enableAutoSizing=false;bandLine.fontSize=6;bandLine.lineSpacing=-18;bandNext.enableAutoSizing=false;bandNext.fontSize=2.6f;
+                bandMeter=Line("Meter",new Vector3(StageScreen.Free-.8f,PlateY,-.02f),new Vector2(1.5f,.36f),3f,new Color(1f,.84f,.42f));
+                bandName=Line("Name",new Vector3(-StageScreen.Free+1.46f,PlateY,-.02f),new Vector2(1.96f,.4f),3.4f,new Color(1f,.86f,.48f));bandName.alignment=TextAlignmentOptions.Left;bandName.fontStyle=FontStyles.Bold;
             }
             if(!band.activeSelf)band.SetActive(true);
             RevealBand(marks,resultMode&&revealing);
             bool fx=KaraokeFx.On,full=KaraokeFx.Full;var run=Karaoke.Run;
             DeskKit.Show(bandPlate,fx);DeskKit.Show(bandMic,fx);DeskKit.Show(bandName,fx);
+            {bool sums=!string.IsNullOrEmpty(bandMeter.text);DeskKit.Show(bandScore,sums);DeskKit.Show(bandScoreRule,sums);}
             if(fx){string who=(string)run?["name"]??"";if(bandName.text!=who)bandName.text=who;}
             if(resultMode)
             {
                 // The result: who and the total on the line, the new best or the song and the stars under it.
                 // The screen is drawn up after the song: the strip steps forward off its plane (else the drop behind it hides it).
-                bandResult=true;bandLineRef=null;bandWipe.Reset();band.transform.localPosition=new Vector3(0,2.95f,6.75f);string Num(int v)=>v.ToString("N0").Replace(',',' ');
+                bandResult=true;bandLineRef=null;bandWipe.Reset();band.transform.localPosition=new Vector3(0,BandY,6.75f);string Num(int v)=>v.ToString("N0").Replace(',',' ');
                 bool record=KaraokeFx.BestRun==Karaoke.RunN;int votes=(int?)result["votes"]??0;
                 if(revealing){bandLine.text=bandNext.text=bandMeter.text="";var quiet=bandGlow.color;quiet.a=glowShown=0;bandGlow.color=quiet;return;}
                 int? jury=Karaoke.Mark(result);
                 string line="<color=#ffd76a>"+StageRoles.Clean((string)result["name"])+"</color>"+Titles.Inline(Titles.Of((int?)result["actor"]??0,(string)result["name"]),Mathf.Min(Titles.Most,34-((string)result["name"]??"").Length),55)+"  "+Num((int?)result["total"]??0);
                 string under=record?"<color=#ffd76a>★ "+L.T("НОВЫЙ РЕКОРД ВЕЧЕРА")+" ★</color>":"«"+(string)result["title"]+"»"+(jury!=null?L.T(" · жюри ")+Karaoke.Stars(jury.Value):votes>0?"  ·  "+Karaoke.Stars((int?)result["stars"]??0)+"★":"");
-                if(bandLine.text!=line){bandLine.fontSize=6;bandLine.text=line;float w=bandLine.GetPreferredValues(line).x;if(w>5.6f)bandLine.fontSize=6*5.6f/w;}
-                if(bandNext.text!=under)bandNext.text=under;if(bandMeter.text!="")bandMeter.text="";
+                if(bandLine.text!=line){StageScreen.Fit(bandLine,line,BandWide,6,4.2f);bandLine.text=line;}
+                Next(under);if(bandMeter.text!="")bandMeter.text="";
                 float target=record&&full?.35f+.25f*Mathf.Sin(now*5):record?.4f:0;glowShown=Mathf.Lerp(glowShown,target,1-Mathf.Exp(-Time.unscaledDeltaTime/.15f));var gc=bandGlow.color;gc.a=glowShown;bandGlow.color=gc;
                 if(bandMic)bandMic.localRotation=Quaternion.identity;
                 return;
             }
-            if(bandResult){bandResult=false;bandLine.text="";band.transform.localPosition=new Vector3(0,2.95f,7.15f);}
+            if(bandResult){bandResult=false;bandLine.text="";band.transform.localPosition=new Vector3(0,BandY,7.15f);}
             double beat=notes.BeatAt(t);int line2=notes.LineAt(beat);
             string next=line2==0&&beat<notes.Lines[0].Start?"♪ "+Karaoke.Title(Karaoke.RunSong):line2>=0&&line2+1<notes.Lines.Length?Lyric(notes.Lines[line2+1],-1e9,false):"";
             if(line2>=0)
             {
                 // The wipe: the sung part gold, the syllable being sung filled from the left in time.
-                var l=notes.Lines[line2];if(l!=bandLineRef){bandLineRef=l;bandLine.fontSize=6;string plain=Lyric(l,-1e9,false);float w=bandLine.GetPreferredValues(plain).x;if(w>5.6f)bandLine.fontSize=6*5.6f/w;}
+                var l=notes.Lines[line2];if(l!=bandLineRef){bandLineRef=l;StageScreen.Fit(bandLine,Lyric(l,-1e9,false),BandWide,6,4.2f);}
                 bandWipe.Apply(bandLine,l,beat,Color.white,fx);
             }
             else if(bandLine.text!=""){bandLine.text="";bandLineRef=null;}
-            if(bandNext.text!=next)bandNext.text=next;
+            Next(next);
             // The audience's meter: the singer's score so far (the world's sum of the lines reported).
             string meter=run!=null?((int?)run["pitch"]??0).ToString("N0").Replace(',',' '):"";var last=run?["last_line"] as JArray;
-            if(last!=null&&last.Count==3&&(int)last[2]>0){float part=(int)last[1]/(float)(int)last[2];meter+="\n"+(part>=.8f?"★★★":part>=.5f?"★★":part>=.2f?"★":"·");}
+            if(last!=null&&last.Count==3&&(int)last[2]>0){float part=(int)last[1]/(float)(int)last[2];meter+="  "+(part>=.8f?"★★★":part>=.5f?"★★":part>=.2f?"★":"·");}
             if(bandMeter.text!=meter)bandMeter.text=meter;
             // A golden note being sung: the glow breathes; the microphone bobs on the song's beat.
             var note=line2>=0?notes.NoteAt(line2,beat):null;
@@ -813,7 +820,7 @@ namespace StarlightCabaret
         readonly List<(Transform back,TextMeshPro mark,TextMeshPro name)> bandMarks=new List<(Transform,TextMeshPro,TextMeshPro)>();
         void RevealBand(JArray marks,bool on)
         {
-            int count=on?marks.Count:0,n=Math.Min(count,RevealMost);double age=on?Karaoke.ResultAge:0;int shown=on?KReveal.Shown(count,age):0;float pitch=n>0?Mathf.Min(1.1f,6.2f/n):0,width=pitch*.84f;
+            int count=on?marks.Count:0,n=Math.Min(count,RevealMost);double age=on?Karaoke.ResultAge:0;int shown=on?KReveal.Shown(count,age):0;float pitch=n>0?Mathf.Min(1.1f,BandWide/n):0,width=pitch*.84f;
             while(bandMarks.Count<n)
             {
                 var root=new GameObject("Jury mark").transform;root.SetParent(band.transform,false);

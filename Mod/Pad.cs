@@ -130,6 +130,8 @@ namespace StarlightCabaret
         internal static float Zoom{get{var g=Device;return g==null||Layer||WorldKeys.Typing?0:g.rightTrigger.ReadValue()-g.leftTrigger.ReadValue();}}
         /// The planets: the D-pad's left, up and right are 1, 2 and 3, as they are the game's three slots; the top button is 4.
         internal static bool Slot(int i){var g=Device;return g!=null&&!Layer&&!WorldKeys.Typing&&(i==0?g.dpad.left:i==1?g.dpad.up:i==2?g.dpad.right:g.buttonNorth).wasPressedThisFrame;}
+        /// The trigger one grabs with, pressed: a hand held out (to the Mouse King).
+        internal static bool Reach{get{var g=Device;return g!=null&&!Layer&&!WorldKeys.Typing&&g.rightTrigger.wasPressedThisFrame;}}
         /// The engine driver's stick: pushed ahead (-1, as W), pulled back (1, as S).
         internal static int Reverser{get{var g=Device;return g==null||Layer||WorldKeys.Typing?0:g.leftStick.up.wasPressedThisFrame?-1:g.leftStick.down.wasPressedThisFrame?1:0;}}
         internal static bool Brake=>On&&!Layer&&!WorldKeys.Typing&&InputManager.instance.KeyDown(InputKey.Jump,true);

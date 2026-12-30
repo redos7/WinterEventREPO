@@ -363,7 +363,7 @@ namespace StarlightCabaret
             plate.metres = metres;
             plate.alpha = alpha;
             DeskKit.Show(plate.box, true);
-            var title = Titles.Of(actor);
+            var title = Prison.Knighted(actor, Titles.Of(actor));
             if (plate.actor != actor || plate.name != name || plate.role != role || !ReferenceEquals(plate.title, title))
             {
                 plate.actor = actor;

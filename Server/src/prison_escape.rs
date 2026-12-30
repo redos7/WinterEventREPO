@@ -62,6 +62,11 @@ const ESCAPE_CALL_BUSY: f64 = 1.5;
 const ESCAPE_DIGS: f64 = 2.5;
 /// What the Mouse King points at when it is not a digging place.
 const MOUSE_STONE: i32 = 8;
+/// He turns there with a step or two, and holds it for two seconds and more, so that nobody has to guess.
+const MOUSE_SHOWS: f64 = 4.2;
+/// For the cart he plays dead right after it, so long; if he cannot just then, at most so much later.
+const MOUSE_MIMES: f64 = 2.6;
+const MOUSE_LATE: f64 = 6.;
 
 #[derive(Deserialize)]
 struct EscapePlan {
@@ -280,6 +285,7 @@ impl Room {
         if self.escape_ends(who) && self.is_jailed(who) && self.players.contains_key(&who) {
             self.jail_place(who);
             self.work_welcome(who);
+            self.king_meets(who);
         }
     }
 
@@ -435,6 +441,7 @@ impl Room {
     /// The Mouse King has a part in it too, but never in the middle of a throw of dice.
     fn escape_mouse(&mut self, state: Mouse, arg: i32, seconds: f64) {
         if self.jail.work.dice.is_none() {
+            self.jail.work.shows = 0;
             self.jail.work.mouse_do(self.tick, state, arg, seconds);
         }
     }
@@ -494,16 +501,25 @@ impl Room {
         let Some(way) = self.jail.way() else { return };
         // The cart he shows as one lies in it: he plays dead.
         if self.jail.escape.ways.mimes != 0 && tick >= self.jail.escape.ways.mimes {
-            self.jail.escape.ways.mimes = 0;
-            self.escape_mouse(Mouse::Sleep, 0, 2.6);
-            self.revision += 1;
+            self.escape_mouse(Mouse::Sleep, 0, MOUSE_MIMES);
+            let m = self.jail.work.mouse;
+            if m.state == Mouse::Sleep && m.from == tick {
+                self.jail.escape.ways.mimes = 0;
+                self.jail.work.shows = m.until;
+                self.revision += 1;
+            } else if tick >= self.jail.escape.ways.mimes + span(MOUSE_LATE) {
+                // Something greater was in the way (he had to duck, dice): without this half the sign is worth nothing, so soon once more.
+                self.jail.escape.ways.mimes = 0;
+                self.jail.escape.sign = self.jail.escape.sign.min(tick + span(2.));
+            }
         }
-        if self.jail.work.here && self.jail.work.dice.is_none() && tick >= self.jail.escape.sign.max(self.jail.escape.board) && !open && !clear
-            && matches!(self.jail.work.mouse.state, Mouse::Sit | Mouse::Sleep | Mouse::Tease) && self.escape_unwatched()
+        if self.jail.work.here && self.jail.work.dice.is_none() && tick >= self.jail.escape.sign.max(self.jail.escape.board).max(self.jail.work.shows) && self.jail.escape.ways.mimes == 0 && !open && !clear
+            && matches!(self.jail.work.mouse.state, Mouse::Sit | Mouse::Sleep | Mouse::Tease) && self.king_shows() && self.escape_unwatched()
         {
-            self.jail.work.mouse_do(tick, Mouse::Point, MOUSE_STONE + way as i32, 2.6);
+            self.jail.work.mouse_do(tick, Mouse::Point, MOUSE_STONE + way as i32, MOUSE_SHOWS);
+            self.jail.work.shows = tick + span(MOUSE_SHOWS);
             self.jail.escape.sign = tick + span(if !self.way_begun() { 9. } else { 40. });
-            self.jail.escape.ways.mimes = if way == Way::Cart { tick + span(2.6) } else { 0 };
+            self.jail.escape.ways.mimes = if way == Way::Cart { tick + span(MOUSE_SHOWS) } else { 0 };
             self.revision += 1;
         }
     }
@@ -696,6 +712,9 @@ impl Room {
         self.jail.inside.remove(&who);
         if let Some(name) = self.players.get(&who).map(|p| p.name.clone()) {
             self.escape_fate("fled", name, who);
+            self.king_escaped(who, false);
+            self.king_forgets(who);
+            self.king_done(who);
         }
     }
     /// A snowball on a fugitive: for a moment the legs are slow.

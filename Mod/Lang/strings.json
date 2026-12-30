@@ -6780,6 +6780,10 @@
    "ru": "Беглеца ищите сами",
    "en": "You have to find the fugitive yourself"
   },
+  "prison.2ecc8000": {
+   "ru": "Камень!",
+   "en": "Stone!"
+  },
   "prison.2ed025ec": {
    "ru": "Находка — на полку слева от угля",
    "en": "A find: the shelf left of the coal"
@@ -6795,6 +6799,10 @@
   "prison.35d1a8f8": {
    "ru": "   Стукнуть по трубе",
    "en": "   Knock on the pipe"
+  },
+  "prison.3838ea44": {
+   "ru": "Ножницы!",
+   "en": "Scissors!"
   },
   "prison.3f4dc242": {
    "ru": "Кости мои, честные. Сам грыз.",
@@ -7132,6 +7140,10 @@
    "ru": "За что я здесь? За сыр. За ОЧЕНЬ большой сыр.",
    "en": "What am I in for? Cheese. A VERY big cheese."
   },
+  "prison.d63528e8": {
+   "ru": "Бумага!",
+   "en": "Paper!"
+  },
   "prison.d6dde727": {
    "ru": "Все шесть! Двести лет ждал. Деревянный, ЧЕСТЬ отдай!",
    "en": "All six! Two hundred years I waited. Woodenhead, SALUTE!"
@@ -7163,6 +7175,10 @@
   "prison.e2603c99": {
    "ru": "Снова в тюрьме: {0}",
    "en": "Back in prison: {0}"
+  },
+  "prison.e2a0f836": {
+   "ru": " · держать: почесать за ухом",
+   "en": " · hold: scratch behind his ear"
   },
   "prison.e309948e": {
    "ru": "   Взять кирку",
@@ -7215,6 +7231,14 @@
   "prison.f9403ff8": {
    "ru": "Деревянный меня боится. Видишь, решётку поставил!",
    "en": "The wooden one is afraid of me. See, he put up bars!"
+  },
+  "prison.f9c78f0e": {
+   "ru": "   Дать лапу",
+   "en": "   High five"
+  },
+  "prison.fc057890": {
+   "ru": "   Камень, ножницы, бумага",
+   "en": "   Stone, scissors, paper"
   },
   "prison.fc56cc0a": {
    "ru": "Золотой орех увидишь — неси деревянному. У него зубы, у нас срок.",
@@ -10407,6 +10431,46 @@
   "stageroles.fcf21b03": {
    "ru": "Поиск: ",
    "en": "Search: "
+  },
+  "stagescreen.05ba4c72": {
+   "ru": "Сейчас на экране",
+   "en": "On the screen"
+  },
+  "stagescreen.0b5f4882": {
+   "ru": "Не получилось",
+   "en": "It didn't work"
+  },
+  "stagescreen.10ab697f": {
+   "ru": "Дальше: ",
+   "en": "Next: "
+  },
+  "stagescreen.1805ddec": {
+   "ru": "Готовим к показу",
+   "en": "Getting it ready"
+  },
+  "stagescreen.5e5f2fe4": {
+   "ru": "Голосуем",
+   "en": "Time to vote"
+  },
+  "stagescreen.605dd68f": {
+   "ru": "Осталось {0} с",
+   "en": "{0} s left"
+  },
+  "stagescreen.6f6ebb0a": {
+   "ru": "Поёт ",
+   "en": "Singing: "
+  },
+  "stagescreen.ce2f1f68": {
+   "ru": "и ещё {0}",
+   "en": "and {0} more"
+  },
+  "stagescreen.ed5dff5f": {
+   "ru": "Картинка ещё загружается",
+   "en": "The picture is still loading"
+  },
+  "stagescreen.f4594766": {
+   "ru": "Пока никто не заработал очков",
+   "en": "Nobody has earned any points yet"
   },
   "stallgifts.058f162d": {
    "ru": "Сбросить",

@@ -120,6 +120,7 @@ namespace StarlightCabaret
         {
             internal readonly List<(StaticGltf model, Dictionary<int, WorkerTexture.Prepared> pictures)> Files = new List<(StaticGltf, Dictionary<int, WorkerTexture.Prepared>)>();
             internal PrisonFigure.Read Guard, Mouse;
+            internal PrisonKing.Read King; internal KingVoice Voice;
         }
         internal static (StaticGltf, Dictionary<int, WorkerTexture.Prepared>) Read(string file)
         {
@@ -130,7 +131,8 @@ namespace StarlightCabaret
         }
         static Ahead Fetch(bool life, bool way, bool ways)
         {
-            var a = new Ahead { Guard = PrisonFigure.Parse("Prison.guard"), Mouse = PrisonFigure.Parse("Prison.mouse") };
+            var a = new Ahead { Guard = PrisonFigure.Parse("Prison.guard"), Mouse = PrisonFigure.Parse("Prison.mouse"), King = PrisonKing.Parse() };
+            try { a.Voice = KingVoice.Read(L.Ru); } catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] The king is mute: " + e.Message); }
             a.Files.Add(Read("Prison.glb")); a.Files.Add(Read("PrisonMine.glb")); if (life) a.Files.Add(Read("PrisonLife.glb"));
             if (way) a.Files.Add(Read("PrisonEscape.glb")); if (ways) a.Files.Add(Read("PrisonWays.glb"));
             return a;
@@ -182,6 +184,8 @@ namespace StarlightCabaret
             mouse.Figure.Root.localPosition = MouseAt;
             GiveMug();
             BuildBubble();
+            yield return null;
+            BuildKing(ahead.King, ahead.Voice);
             yield return null;
             foreach (var step in LoadSounds()) yield return step;
             foreach (var step in EscapeSounds()) yield return step;

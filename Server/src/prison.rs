@@ -88,6 +88,7 @@ pub(crate) struct Jail {
     finds: Finds,
     escape: Escape,
     life: Life,
+    king: King,
 }
 
 /// The mine's boxes; what is told is what shuts the ways out behind the stone and the shelf (prison_escape.rs, prison_ways.rs).
@@ -157,6 +158,9 @@ impl Room {
         self.escape_return(who);
         let total = crate::ticks(seconds as f64) as u64;
         let s = Sentence { until: self.tick + total, total, cut: 0, rung: false };
+        if !self.is_jailed(who) {
+            self.king_done(who);
+        }
         self.jail_serve(who, s);
         for new in self.jail.back.iter().filter(|b| b.old == who && self.jail.had.contains(&b.new)).map(|b| b.new).collect::<Vec<_>>() {
             self.jail_serve(new, s);
@@ -179,6 +183,7 @@ impl Room {
             return;
         }
         self.work_leave(who);
+        self.king_done(who);
         if let Some(name) = self.players.get(&who).map(|p| p.name.clone()) {
             self.quest_to_hall(who);
             self.jail_news(how, name, 0, who);
@@ -234,6 +239,7 @@ impl Room {
         }
         let Some(mut s) = self.jail.inside.remove(&actor) else { return };
         self.work_leave(actor);
+        self.king_left(name);
         match new {
             Some(new) if self.jail.had.contains(&new) => {}
             Some(new) => self.jail_serve(new, s),
@@ -261,6 +267,7 @@ impl Room {
         if !self.is_jailed(who) {
             self.jail_place(who);
             self.work_welcome(who);
+            self.king_meets(who);
         }
         self.jail.inside.insert(who, s);
         self.jail.had.insert(who);
@@ -367,6 +374,8 @@ impl Room {
         known.push(json!("ways"));
         // The robe, friends at the bars, parcels, dice (prison_life.rs, prison_dice.rs).
         known.push(json!("jail_life"));
+        // The Mouse King alive (prison_king.rs).
+        known.push(json!("king"));
         let inside: serde_json::Map<String, Value> = self.jail.inside.iter().map(|(a, s)| (a.to_string(), json!([s.until, s.total]))).collect();
         let mut block = json!({"inside": inside, "news": self.jail.news});
         self.work_put(&mut block);
@@ -377,6 +386,7 @@ impl Room {
         self.escape_put(&mut block);
         self.life_put(&mut block);
         self.dice_put(&mut block);
+        self.king_put(&mut block);
         state["jail"] = block;
     }
 }

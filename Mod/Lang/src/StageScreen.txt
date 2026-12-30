@@ -1,0 +1,20 @@
+= Сейчас на экране
+> On the screen
+= Готовим к показу
+> Getting it ready
+= Дальше: 
+> Next: 
+= Не получилось
+> It didn't work
+= Поёт 
+> Singing: 
+= Картинка ещё загружается
+> The picture is still loading
+= Голосуем
+> Time to vote
+= Осталось {0} с
+> {0} s left
+= и ещё {0}
+> and {0} more
+= Пока никто не заработал очков
+> Nobody has earned any points yet

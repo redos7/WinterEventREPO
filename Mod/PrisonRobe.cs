@@ -106,9 +106,9 @@ namespace StarlightCabaret
         {
             if (cloth) return;
             var stripes = new Texture2D(4, 64, TextureFormat.RGB24, true) { name = "Prison stripes", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear }; owned.Add(stripes);
-            for (int y = 0; y < 64; y++) for (int x = 0; x < 4; x++) stripes.SetPixel(x, y, y / 16 % 2 == 0 ? new Color(.80f, .74f, .62f) : new Color(.12f, .11f, .115f));
+            for (int y = 0; y < 64; y++) for (int x = 0; x < 4; x++) stripes.SetPixel(x, y, y / 16 % 2 == 0 ? new Color(.93f, .74f, .54f) : new Color(.18f, .16f, .16f));
             stripes.Apply(true);
-            cloth = Paint(Color.white, stripes, new Color(.16f, .16f, .16f)); wool = Paint(new Color(.74f, .72f, .68f), null, new Color(.10f, .10f, .10f));
+            cloth = Paint(Color.white, stripes, new Color(.24f, .24f, .24f)); wool = Paint(new Color(.92f, .78f, .58f), null, new Color(.10f, .10f, .10f));
             gown = Loft("Gown", new[] { (.33f, .17f, .17f), (.30f, .30f, .30f), (.10f, .36f, .36f), (-.15f, .40f, .40f), (-.42f, .47f, .46f), (-.44f, .45f, .44f) }, .24f);
             sleeve = Loft("Sleeve", new[] { (.10f, .11f, .11f), (-.02f, .13f, .13f), (-.22f, .14f, .14f), (-.23f, .12f, .12f) }, .24f);
             cap = Loft("Cap", new[] { (.0f, .255f, .27f), (.06f, .265f, .28f), (.13f, .24f, .25f), (.20f, .16f, .17f), (.23f, .02f, .02f) }, .16f);

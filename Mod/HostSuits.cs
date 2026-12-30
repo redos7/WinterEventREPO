@@ -109,7 +109,9 @@ namespace StarlightCabaret
             foreach (var t in suit.Pictures) { var n = t.name; lit.SetTexture(n.EndsWith("_albedo") ? "_Albedo" : n.EndsWith("_normal") ? "_Bump" : n.EndsWith("_mask") ? "_Mask" : "_Glow", t); }
             lit.SetVector("_GlowGain", Vector4.one * (kind == Angel ? HostAngel.Gain : 1.6f)); lit.SetColor("_SheenTint", Color.white); lit.SetColor("_ThroughTint", kind == Angel ? new Color(.50f, .38f, .10f) : Color.black);
             // Wool and soot: nothing of the robe glows.
-            if (kind == Robe) lit.SetTexture("_Glow", Texture2D.blackTexture);
+            // The robe: wool catches the light along its edges, so that a prisoner stands out from a dark wall and from the night. Warm,
+            // because the mine's grade takes more of the red than of the blue.
+            if (kind == Robe) { lit.SetTexture("_Glow", Texture2D.blackTexture); lit.SetColor("_SheenTint", new Color(1.35f, 1.05f, .78f)); }
         }
 
         internal static GameObject[] Attach(int preset, Func<string, Transform> mountFor, Transform body, bool own)

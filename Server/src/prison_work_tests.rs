@@ -620,6 +620,9 @@ mod prison_work_tests {
         let mut lines = std::collections::BTreeSet::new();
         for _ in 0..30 {
             run(&mut r, 1.);
+            // On a world that has the king alive five questions in a quarter of a minute offend him, and he answers nobody who
+            // offends him (prison_king_tests.rs); older mods see him silent for that long. Here it is his answers that count.
+            r.jail.king.pesters.clear();
             work(&mut r, 1, JailWork::Talk).unwrap();
             assert_eq!(r.jail.work.mouse.state, Mouse::Talk);
             assert!(lines.insert(r.jail.work.mouse.arg) || lines.len() > 3);

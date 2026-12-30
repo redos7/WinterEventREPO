@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using TMPro;
@@ -24,6 +25,13 @@ namespace StarlightCabaret {
   internal static bool OnScreen;
   /// The frame for the stage screen, or null while there is none yet.
   internal static Texture Picture;
+  /// It runs, its sound too, and there is still no picture (a slow line gets the sound first; a picture that does not open): the words
+  /// of a song come up all the same, and the card makes room for them. True till the picture is up.
+  internal static bool Blind{get;private set;}
+  float ranAt=-1;
+  void See(){if(!running)ranAt=-1;else if(ranAt<0)ranAt=Time.unscaledTime;if(Picture==null)Blind=ranAt>=0&&Time.unscaledTime-ranAt>1.2f;else if(StageVeil.Has("video"))Blind=false;}
+  /// The last frame of what was on before (StageVeil lets it go dark), or null.
+  internal static RenderTexture Last;
   // What the probe reads.
   internal static string State="off";internal static double Media,Target,ErrorMs,Drift;internal static int Item,Frames,Switches,Resyncs,Seeks;
   internal static float FirstFrameAt=-1,ShownAt=-1,SwitchGapMs,SwitchGapMax,DriftMax;internal static long Bytes;internal static int Underruns,DecoderRestarts;internal static string FetchError="";
@@ -32,11 +40,11 @@ namespace StarlightCabaret {
   Transform stage;/// The ways to the segments, with what is known of them: kept from one video to the next.
   static readonly ScreenNet net=new ScreenNet();ScreenStream stream;string streamKey,streamBase;ScreenDecoder decoder;string cache;int item=-1;double seg=2,duration;bool running;
   // ---- the card on the screen while the picture loads, and the operator's note
-  GameObject card;TextMeshPro cardText,cardNote;
+  StageCard card;TextMeshPro corner;
   internal void Bind(Transform stageRoot){stage=stageRoot;Instance=this;cache=Path.Combine(Application.temporaryCachePath,"StarlightCabaret-screen");try{if(Directory.Exists(cache))Directory.Delete(cache,true);}catch{}}
   void Update(){
    var world=NativeCabaretClient.Viewing?NativeCabaretClient.World:null;var play=world?["screen_play"] as JObject;
-   ScreenStatus.Tick();
+   ScreenStatus.Tick();Warm();
    if(play==null||!(play["have"] is JArray)){Off();Able();return;}
    int it=(int)play["item"];string baseUrl=(string)play["base"]??"",key=(string)play["key"]??"";seg=(double?)play["seg"]??2;duration=(double?)play["duration"]??0;
    if(it!=item||key!=streamKey||baseUrl!=streamBase){
@@ -59,11 +67,18 @@ namespace StarlightCabaret {
    Listen(target,volume);
    // The picture follows the sound (the clock) once it runs: the frame for the sample the PA mixes now.
    Pictures(running&&synced?Media:target,running,!playing);
-   Card(play,it,waiting,running);
+   See();Card(play,it,waiting,running);
    if(stream!=null){Bytes=stream.Bytes;FetchError=stream.Failures>2?stream.LastError:"";}
    if(decoder!=null){Underruns=decoder.Missing;DecoderRestarts=decoder.Restarts;}
    if(ScreenStatus.Supported)Report(it,k,have,waiting);else Word(it);
    Trouble();
+  }
+  // The letters of the titles that wait in the queue, made ahead a few a frame: at the first card that needs them they held the game up.
+  readonly HashSet<string> warmed=new HashSet<string>();float warmAt;
+  void Warm(){
+   if(Time.unscaledTime<warmAt)return;warmAt=Time.unscaledTime+1.5f;var world=NativeCabaretClient.World;if(world==null||!stage)return;
+   foreach(var row in ((world["screen"]?["queue"] as JArray)??new JArray()).Concat((world["karaoke"]?["songs"] as JArray)??new JArray())){
+    string title=(string)row["title"];if(string.IsNullOrWhiteSpace(title)||!warmed.Add(title))continue;StartCoroutine(FestiveLettering.WarmLetters(Treatment.Marquee,title));return;}
   }
   void Begin(int it,string baseUrl,string key,bool small){
    bool another=it!=item;End();item=it;Item=it;streamKey=key;streamBase=baseUrl;
@@ -74,18 +89,22 @@ namespace StarlightCabaret {
    synced=false;
   }
   float begunLogAt=-10;int begun;
+  void Keep(){
+   if(!Picture)return;if(!Last){Last=StageScreen.Sheet("Stage screen last frame",0,1,true);Last.Create();}
+   Graphics.Blit(Picture,Last);}
   void End(){
+   Keep();
    stream?.Dispose();stream=null;decoder?.Dispose();decoder=null;HallMusic.VideoEnd();
    for(int i=0;i<2;i++){if(players[i])players[i].Stop();loaded[i]=-1;rolling[i]=holding[i]=false;}
-   showing=-1;Picture=null;lastK=-1;lastFrame=-1;
+   showing=-1;Picture=null;lastK=-1;lastFrame=-1;ranAt=-1;Blind=false;
   }
   void Off(){
    if(item>=0||OnScreen){End();item=-1;streamKey=streamBase=null;Debug.Log("[Starlight Cabaret] Screen: off");}
    OnScreen=false;State="off";running=false;FirstFrameAt=-1;Item=-1;
    if(outs!=null)Sound(0,false,0);
-   if(card&&card.activeSelf)card.SetActive(false);
+   if(card!=null){card.Show(StageVeil.Has("card"));card.Tick();}if(corner)DeskKit.Show(corner,false);
   }
-  void OnDestroy(){End();if(outs!=null)foreach(var a in outs)if(a)Destroy(a.gameObject);if(ring)Destroy(ring);for(int i=0;i<2;i++)if(textures[i]){textures[i].Release();Destroy(textures[i]);}if(Instance==this){Instance=null;OnScreen=false;Picture=null;}}
+  void OnDestroy(){End();card?.Dispose();card=null;if(outs!=null)foreach(var a in outs)if(a)Destroy(a.gameObject);if(ring)Destroy(ring);for(int i=0;i<2;i++)if(textures[i]){textures[i].Release();Destroy(textures[i]);}if(Last){Last.Release();Destroy(Last);Last=null;}if(Instance==this){Instance=null;OnScreen=false;Picture=null;}}
 
   // ---- the sound: a ring clip written ahead of the PA's play position
   // Written half a second ahead of the PA's play position (a game frame held up that long does not run it dry).
@@ -170,7 +189,7 @@ namespace StarlightCabaret {
   internal static void ResetStats(){inner.Clear();seams.Clear();av.Clear();SeamP50=SeamMax=InnerP50=AvP50=AvP90=AvMin=0;Primes=PrimeMisses=0;SwitchGapMax=0;DriftMax=0;Seeks=0;Switches=0;}
   VideoPlayer Player(int i){
    if(players[i])return players[i];
-   textures[i]=new RenderTexture(1280,720,0,RenderTextureFormat.ARGB32){name="Stage screen video "+i};textures[i].Create();
+   textures[i]=StageScreen.Sheet("Stage screen video "+i,0,1,false);textures[i].Create();
    var go=new GameObject("Stage screen video player "+i);go.transform.SetParent(transform,false);var vp=go.AddComponent<VideoPlayer>();
    vp.playOnAwake=false;vp.source=VideoSource.Url;vp.renderMode=VideoRenderMode.RenderTexture;vp.targetTexture=textures[i];vp.aspectRatio=VideoAspectRatio.FitInside;
    vp.audioOutputMode=VideoAudioOutputMode.None;vp.isLooping=false;vp.skipOnDrop=true;vp.waitForFirstFrame=true;vp.timeUpdateMode=VideoTimeUpdateMode.UnscaledGameTime;
@@ -245,39 +264,48 @@ namespace StarlightCabaret {
 
   // ---- the card on the screen until the first frame: what the server does with the video, what this client still loads,
   // whom the room waits for; "загрузка" in a corner while everybody waits inside a video
-  float cardNext;string headline="",detail="";
+  // (One card from the choice to the first frame. It speaks of the video that comes on, never of the one before, and says only
+  // what does not change every moment.)
+  float cardNext,cardShare;int cardItem=-1;
   void Words(JObject play,int it,bool waiting,bool running){
-   headline=L.T("Видео загружается…");detail=(string)play["title"]??"";
-   if(!ScreenStatus.Supported)return;
-   string error=ScreenStatus.Error(it);
-   if(error!=null&&Picture==null){headline=L.T("Это видео показать не получается");detail=ScreenConsole.Why(error);return;}
-   int here=stream?.Percent(3)??0;string mine=here>=100?L.T("Видео готово"):L.T("Загружаем видео · ")+here+"%";
-   if(ScreenStatus.Gate){headline=mine;var late=ScreenStatus.Late.Select(b=>b.Actor).Where(a=>a!=CabaretNetwork.Actor).ToArray();
-    if(here>=100&&late.Length>0)headline=L.T("Сейчас начнём");
-    detail=ScreenStatus.Singer!=0&&ScreenStatus.Singer!=CabaretNetwork.Actor?L.T("Ждём певца: ")+ScreenStatus.Name(ScreenStatus.Singer):late.Length>0?L.T("Ждём: ")+ScreenStatus.Names(late):here<100?Mine():"";return;}
-   if(waiting){string doing=ScreenStatus.Doing(ScreenStatus.Work(it));headline=L.T("Сервер готовит видео");if(doing.Length>0)detail=doing;return;}
-   if(running){headline=mine;detail=here<100?Mine():detail;}
+   if(cardItem!=it){cardItem=it;cardShare=0;card.Fresh();}
+   var song=Karaoke.RunSong;bool sung=song!=null&&(int?)song["item"]==it;
+   string heading=sung?L.T("Караоке"):L.T("Сейчас на экране"),name=sung?Karaoke.Title(song):(string)play["title"]??"",doing=L.T("Готовим к показу"),below="";
+   var after=ScreenConsole.NextItem;if(after>0&&!sung){string next=(string)(NativeCabaretClient.World?["screen"]?["queue"] as JArray)?.FirstOrDefault(q=>(int)q["item"]==after)?["title"];if(!string.IsNullOrWhiteSpace(next))below=L.T("Дальше: ")+next;}
+   string error=ScreenStatus.Supported?ScreenStatus.Error(it):null;
+   if(error!=null){card.Say(L.T("Не получилось"),name,ScreenConsole.Why(error),-1,below,false);return;}
+   int here=stream?.Percent(3)??0;bool works=true;string hint=Mine();
+   if(ScreenStatus.Supported&&ScreenStatus.Gate&&here>=100){
+    // (The video is here; the room waits for somebody.)
+    works=false;var late=ScreenStatus.Late.Select(b=>b.Actor).Where(a=>a!=CabaretNetwork.Actor).ToArray();
+    doing=ScreenStatus.Singer!=0&&ScreenStatus.Singer!=CabaretNetwork.Actor?L.T("Ждём певца: ")+ScreenStatus.Name(ScreenStatus.Singer):late.Length>0?L.T("Ждём: ")+ScreenStatus.Names(late):L.T("Сейчас начнём");cardShare=1;}
+   else if(waiting&&!ScreenStatus.Gate){
+    var work=ScreenStatus.Work(it);string server=ScreenStatus.Doing(work);if(server.Length>0)doing=char.ToUpper(server[0])+server.Substring(1);
+    if((string)work?["phase"]=="download")cardShare=Mathf.Max(cardShare,.7f*((int?)work["pct"]??0)/100);}
+   else{
+    // (Its own share of the way: all of it when the server had the video ready.)
+    float from=cardShare>=.7f?.7f:0;cardShare=Mathf.Max(cardShare,from+(1-from)*here/100f);
+    if(sung&&here>=100&&hint.Length==0)doing=L.T("Поёт ")+(string)Karaoke.Run?["name"];else if(here>0&&here<100)doing+=" · "+here+" %";works=here<100;}
+   if(hint.Length>0&&here<100)below=hint;
+   card.Say(heading,name,doing,cardShare,below,works);
   }
   /// What is wrong with this client's own line, for its player.
   string Mine()=>net.Dead?L.T("Нет связи с сервером видео — пробуем другие пути"):stream!=null&&stream.Small?L.T("Медленная связь — сначала звук, потом картинка попроще"):"";
   void Card(JObject play,int it,bool waiting,bool running){
-   bool corner=waiting&&Picture!=null;string title=detail;
-   if(Time.unscaledTime>=cardNext){cardNext=Time.unscaledTime+.25f;Words(play,it,waiting,running);title=detail;}
-   if(!stage)return;
-   if(!card){
-    card=new GameObject("Stage screen loading card");card.transform.SetParent(stage,false);card.transform.localPosition=new Vector3(0,2.48f,7.165f);
-    var panel=GameObject.CreatePrimitive(PrimitiveType.Quad);panel.name="Panel";Destroy(panel.GetComponent<Collider>());panel.transform.SetParent(card.transform,false);panel.transform.localScale=new Vector3(6.6f,3.71f,1);
-    // (After everything solid and the sky: it writes no depth, and what is drawn later behind it would show through.)
-    var dark=new Material(Shader.Find("Sprites/Default")){color=new Color(.02f,.03f,.07f,1),renderQueue=2510};panel.GetComponent<Renderer>().sharedMaterial=dark;panel.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-    var font=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);
-    TextMeshPro Line(string name,Vector3 at,Vector2 size,float points,Color colour){var go=new GameObject(name);go.transform.SetParent(card.transform,false);go.transform.localPosition=at;var t=go.AddComponent<TextMeshPro>();if(font)t.font=font;t.rectTransform.sizeDelta=size;t.enableAutoSizing=true;t.fontSizeMin=.5f;t.fontSizeMax=points;t.color=colour;t.alignment=TextAlignmentOptions.Center;t.textWrappingMode=TextWrappingModes.NoWrap;t.overflowMode=TextOverflowModes.Ellipsis;t.richText=false;return t;}
-    cardText=Line("Text",new Vector3(0,.25f,-.02f),new Vector2(6,.6f),4.5f,new Color(1f,.82f,.35f));cardNote=Line("Title",new Vector3(0,-.45f,-.02f),new Vector2(6,.4f),2.6f,new Color(.8f,.84f,.9f));}
-   bool full=OnScreen&&Picture==null;bool shown=full||corner&&OnScreen;
-   if(card.activeSelf!=shown)card.SetActive(shown);if(!shown)return;
-   var panelRenderer=card.transform.Find("Panel").gameObject;if(panelRenderer.activeSelf!=full)panelRenderer.SetActive(full);
-   string text=full?headline:L.T("Загрузка…");if(cardText.text!=text)cardText.text=text;
-   cardText.transform.localPosition=full?new Vector3(0,.25f,-.02f):new Vector3(-2.3f,-1.55f,-.02f);cardText.rectTransform.sizeDelta=full?new Vector2(6,.6f):new Vector2(1.6f,.3f);
-   string note=full?title??"":"";if(cardNote.text!=note)cardNote.text=note;cardNote.gameObject.SetActive(full);
+   if(!stage)return;card??=new StageCard(stage,"Stage screen loading card");
+   bool full=StageVeil.Has("card");card.Show(full);
+   if(full){
+    // (Its words stay as they are while it goes dark.)
+    bool under=Blind&&Karaoke.Notes!=null&&!double.IsNaN(Karaoke.VideoTime);
+    if(Picture==null&&StageVeil.Now=="card "+it&&(Time.unscaledTime>=cardNext||cardItem!=it)){
+     cardNext=Time.unscaledTime+.25f;if(under)card.Say(L.T("Картинка ещё загружается"),Mine());else Words(play,it,waiting,running);}
+    card.Tick(under||ScreenStatus.Supported&&ScreenStatus.Error(it)!=null);}
+   // Everybody waits inside a video: a word in its corner.
+   bool small=waiting&&Picture!=null&&StageVeil.Has("video");
+   if(small&&!corner){
+    var go=new GameObject("Stage screen corner");go.transform.SetParent(stage,false);go.transform.localPosition=new Vector3(-StageScreen.Free+.85f,StageScreen.Middle-StageScreen.High/2+.3f,7.145f);corner=go.AddComponent<TextMeshPro>();
+    var face=StageScreen.Face;if(face)corner.font=face;corner.rectTransform.sizeDelta=new Vector2(1.7f,.4f);corner.fontSize=.26f/StageScreen.Capital(corner.font);corner.color=new Color(1f,.82f,.42f);corner.alignment=TextAlignmentOptions.Left;corner.textWrappingMode=TextWrappingModes.NoWrap;corner.text=L.T("Загрузка…");}
+   if(corner){DeskKit.Show(corner,small);if(small)StageVeil.Dim(corner);}
   }
 
   // ---- this client's report to a world of 2.34.78: how much of the next seconds is here, whether that is enough, and why not.

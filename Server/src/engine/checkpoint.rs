@@ -44,7 +44,7 @@ impl Engine {
             ledger: self
                 .rooms
                 .iter()
-                .map(|(name, r)| (name.clone(), r.ledger.seq(), r.evening_edits() + r.mine_edits()))
+                .map(|(name, r)| (name.clone(), r.ledger.seq(), r.evening_edits() + r.mine_edits() + r.king_edits()))
                 .collect(),
         };
         if !self.dirty && marks == *previous {
@@ -63,6 +63,7 @@ impl Engine {
                     ledger.titles = Some(r.titles_saved());
                     ledger.evening = Some(r.tab_saved());
                     ledger.mine = Some(r.mine_saved());
+                    ledger.king = Some(r.king_saved());
                     (name.clone(), ledger)
                 })
                 .collect()

@@ -53,7 +53,7 @@ namespace StarlightCabaret
         }
         void HangLamp()
         {
-            var body = Thing("Lamp", guard.Hand);
+            var body = lampBody = Thing("Lamp", guard.Hand);
             lamp = Shine("Guard's lamp", body, new Vector3(0, -.25f, 0), Warm, 1.1f, 5);
         }
         /// A thing of the mine to carry, throw or hold: its model under a node of its own.
