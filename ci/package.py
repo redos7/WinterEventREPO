@@ -133,6 +133,29 @@ if args.flavour in ('site', 'all'):
     sidecar = Path('dist/site-server.json'); sidecar.parent.mkdir(parents=True, exist_ok=True)
     sidecar.write_text(json.dumps(server, indent=2) + '\n')
     package(Path('dist'), mod / 'README.md', [(sidecar, 'plugins/StarlightCabaret.server.json')])
+# Thunderstore refuses a package whose README.md or CHANGELOG.md is longer than this (characters; its validation/markdown.py). Ours passed
+# that with 2.34.9x: its zip carries the newest versions, whole ones, and the address of the rest. The file in the repository stays complete.
+THUNDERSTORE_TEXT = 100_000
+def thunderstore_changelog(text, most=THUNDERSTORE_TEXT - 5_000):
+    if len(text) <= most:
+        return text
+    head, *versions = re.split(r'(?m)^(?=## )', text)
+    rest = '## Older versions\n\n[The whole changelog](https://github.com/redos7/WinterEventREPO/blob/main/Mod/CHANGELOG.md)\n'
+    kept = head
+    for version in versions:
+        if len(kept) + len(version) + len(rest) > most:
+            break
+        kept += version
+    if kept == head:
+        raise SystemExit('Mod/CHANGELOG.md: the newest version alone is too long for Thunderstore')
+    return kept + rest
 if args.flavour in ('thunderstore', 'all'):
-    package(Path('dist/thunderstore'), mod / 'THUNDERSTORE_README.md', [(mod / 'CHANGELOG.md', 'CHANGELOG.md')])
+    page = (mod / 'THUNDERSTORE_README.md').read_text(encoding='utf-8')
+    if len(page) > THUNDERSTORE_TEXT or 'GIFS_COMMIT' in page and args.flavour == 'thunderstore':
+        raise SystemExit('Mod/THUNDERSTORE_README.md: too long, or the commit of its pictures is not set (python3 ci/readme_gifs.py)')
+    if len(json.loads((mod / 'manifest.json').read_text(encoding='utf-8'))['description']) > 250:
+        raise SystemExit('Mod/manifest.json: Thunderstore allows 250 characters of description')
+    news = Path('dist/thunderstore-changelog.md'); news.parent.mkdir(parents=True, exist_ok=True)
+    news.write_text(thunderstore_changelog((mod / 'CHANGELOG.md').read_text(encoding='utf-8')), encoding='utf-8')
+    package(Path('dist/thunderstore'), mod / 'THUNDERSTORE_README.md', [(news, 'CHANGELOG.md')])
 print(f'version={version}')

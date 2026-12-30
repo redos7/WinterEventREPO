@@ -1,4 +1,4 @@
-![Starlight Cabaret](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/hero-wide.jpg)
+<img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/opening.gif" width="100%" alt="Starlight Cabaret: the train on its round, the lit hall behind it">
 
 # Starlight Cabaret
 
@@ -6,28 +6,42 @@
 
 > **You need a server address to play.** The world runs on a separate event server, not on a player's PC. Get an address from whoever hosts your evening, or [host your own server](https://github.com/redos7/WinterEventREPO/blob/main/docs/HOSTING.md).
 
-[![Watch the video: an evening at Starlight Cabaret](https://raw.githubusercontent.com/redos7/WinterEventREPO/main/docs/demo-preview.webp)](https://github.com/redos7/WinterEventREPO/blob/main/docs/DEMO.md)
-
-**[▶ Watch the video](https://github.com/redos7/WinterEventREPO/blob/main/docs/DEMO.md)**: a little over a minute, filmed in the game.
-
 ## What you can do
 
-| | |
-|:---:|:---:|
-| ![The stage](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/screen-hall-stage.jpg) | ![Karaoke on the hall screen](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/screen-karaoke-hall.jpg) |
-| **Shows on stage** with a host, a DJ and light scenes | **Karaoke and films** on the big hall screen |
-| ![The station](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/screen-station-court.jpg) | ![The hall](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/screen-hall-door.jpg) |
-| **A train ride** from the station around the estate | **Tables and drinks** with your friends |
-| ![Quest rooms](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/feature-quests.jpg) | ![Snowball fight](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/feature-snow.jpg) |
-| **23 quest rooms** for teams, with three difficulties | **Snowball fights**, fireworks, tag, hide and seek |
+<table>
+<tr>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/stage.gif" width="480" alt="A host on the lit stage"><br><b>Shows on stage</b> with a host, a DJ and light scenes</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/karaoke.gif" width="480" alt="Karaoke: the words light up as a guest sings"><br><b>Karaoke and films</b> on the big hall screen</td>
+</tr>
+<tr>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/curling.gif" width="480" alt="A guest dives into his own curling team"><br><b>23 quest rooms</b> for teams, with three difficulties</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/snowman.gif" width="480" alt="Three friends jump round their snowman"><br><b>Build a snowman</b> together, or fall over trying</td>
+</tr>
+<tr>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/snowball.gif" width="480" alt="A snowball in the face"><br><b>Snowball fights</b>, tag, hide and seek</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/fireworks.gif" width="480" alt="Fireworks above friends in the snow"><br><b>Fireworks</b> over the whole estate</td>
+</tr>
+<tr>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/costumes.gif" width="480" alt="Three guests change costumes"><br><b>52 costumes</b>: 30 for every guest, 22 for hosts, DJs and operators</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/cat.gif" width="480" alt="The cat rolls on its back"><br><b>A cat</b> lives at the market</td>
+</tr>
+<tr>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/drinks.gif" width="480" alt="Friends drinking at a table"><br><b>Tables and drinks</b> with your friends</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/mine.gif" width="480" alt="Prisoners in stripes dig for coal"><br><b>Misbehave and you go to prison</b>: a striped robe, a pickaxe and a cart to fill</td>
+</tr>
+<tr>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/king.gif" width="480" alt="The Mouse King behind his bars"><br><b>The Mouse King</b> sits in the next cell. He plays dice, and he remembers you</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/escape.gif" width="480" alt="Prisoners burst out of the snow"><br><b>There is a way out.</b> More than one. Nobody will tell you where</td>
+</tr>
+</table>
 
-There is also a photo booth, a market with a cat, and a few places nobody will tell you about.
+There is also a train ride around the estate, a photo booth, and a few places nobody will tell you about.
 
-### 52 costumes
+## The whole evening in a minute
 
-![Costumes](https://raw.githubusercontent.com/redos7/WinterEventREPO/cda2f4b390d2f62d4783574d531e717a0480d7ed/ServerHost/web/assets/art/skins-strip.jpg)
+<a href="https://github.com/redos7/WinterEventREPO/blob/main/docs/DEMO.md"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/GIFS_COMMIT/docs/gifs/video.jpg" width="100%" alt="Watch the video: an evening at Starlight Cabaret"></a>
 
-Dress up right from the pause menu: 30 costumes for every guest, the other 22 for hosts, DJs and operators.
+**[▶ Watch the video](https://github.com/redos7/WinterEventREPO/blob/main/docs/DEMO.md)**: a little over a minute, filmed in the game.
 
 ## How to join
 
@@ -35,11 +49,11 @@ Dress up right from the pause menu: 30 costumes for every guest, the other 22 fo
 2. Start the game once and close it.
 3. Open the config `winterevent.starlightcabaret.cfg` (*Config editor* in r2modman) and enter the address:
 
-```
-[Native server]
-Host = your.server.address
-Port = 27000
-```
+   ```
+   [Native server]
+   Host = your.server.address
+   Port = 27000
+   ```
 
 4. Press **Event server** in the main menu. You walk straight into the hall.
 
@@ -50,15 +64,13 @@ If the host gave you a `StarlightCabaret.server.json` file, put it next to `Star
 ## Good to know
 
 - **Controls:** **E** to use things, **Esc** for costumes, players and settings. Everything also works on a gamepad: hold **D-pad down** to see the actions.
-- **Languages:** English and Russian, following the game. To choose, set `Language = en` or `ru` under `[Interface]` in the same config.
+- **Languages:** English and Russian, following the game.
 - **Privacy:** the mod connects to a server only when you press the button. No telemetry.
 
 ## Host your own server
 
-One Linux machine with a public address is enough; the game itself is not needed there. You also get a web page for your guests and a control panel.
-
-**[Step-by-step hosting guide](https://github.com/redos7/WinterEventREPO/blob/main/docs/HOSTING.md)** · [Инструкция на русском](https://github.com/redos7/WinterEventREPO/blob/main/docs/HOSTING.ru.md) · [Source code](https://github.com/redos7/WinterEventREPO)
+One Linux machine with a public address is enough; the game itself is not needed there. You also get a web page for your guests and a control panel. [Step-by-step hosting guide](https://github.com/redos7/WinterEventREPO/blob/main/docs/HOSTING.md)
 
 ## Credits
 
-Made by redos7, code under the MIT licence. 3D models were generated with Meshy and Tripo, sounds with Unity AI, and some pictures on this page are illustrations made with AI. Details are in `ASSETS.md` and `THIRD_PARTY_NOTICES.md` inside the package. This is a fan-made mod, not affiliated with semiwork, the makers of R.E.P.O.
+Made by redos7, code under the MIT licence. 3D models were generated with Meshy and Tripo, sounds with Unity AI. Every picture on this page was filmed in the game. This is a fan-made mod, not affiliated with semiwork, the makers of R.E.P.O.
