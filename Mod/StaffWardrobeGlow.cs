@@ -125,6 +125,10 @@ namespace StarlightCabaret
                     float bulb = .5f + .5f * Mathf.Sin(time * 3.7f + offset);
                     tint = Color.Lerp(new Color(1f,.74f,.8f), Color.white, bulb) * (.74f + .42f * bulb * bulb);
                     break;
+                case "Grinch":
+                    float glint = .5f + .5f * Mathf.Sin(time * 4.4f + offset);
+                    tint = Color.white * (.83f + .38f * glint * glint);
+                    break;
                 case "Dasha":
                     tint = new Color(1f, .8f + .2f * wave, .6f + .3f * wave) * (.9f + .15f * wave);
                     break;

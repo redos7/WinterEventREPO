@@ -7,7 +7,7 @@ namespace StarlightCabaret
     internal sealed class WardrobeMotion : MonoBehaviour
     {
         internal enum Kind { None, Plume, Pendant, Candle, Key, Disc, Rotor, Lens, Reel, Needle, Clock, Sway, Orbit, Metronome, Photo, Flipper, Steam, BunnyEar, SwanWing, ApronTie, MothWing, Carousel, Windup,
-            CatTail, PickMe, SilkFan, BagCharm, Hoop, Pigtail, Ribbon, Bloom, Braid }
+            CatTail, PickMe, SilkFan, BagCharm, Hoop, Pigtail, Ribbon, Bloom, Braid, Brow, Heartbeat }
 
         Kind kind;
         StaffWardrobeGlow signal;
@@ -94,6 +94,21 @@ namespace StarlightCabaret
             float rate;
             switch (kind)
             {
+                case Kind.Brow:
+                    // The hinge is at the inner tip. Lift outwards, never over the pupil.
+                    phase = Mathf.Repeat(phase + dt, 4.6f);
+                    float raise = Mathf.SmoothStep(0f, 1f, (phase - 1.4f) / .21f)
+                        * Mathf.SmoothStep(1f, 0f, (phase - 2.05f) / .48f);
+                    transform.localRotation = Quaternion.AngleAxis(6f * raise, axle);
+                    return;
+                case Kind.Heartbeat:
+                    // Two short pulses, with the clasp returning to its exact resting size.
+                    phase = Mathf.Repeat(phase + dt * (1f + .12f * Mathf.Min(speed, 3f)), 1.38f);
+                    float pulse = Mathf.Clamp01(1f - Mathf.Abs(phase - .19f) / .15f);
+                    float echo = Mathf.Clamp01(1f - Mathf.Abs(phase - .47f) / .11f);
+                    float beat = Mathf.SmoothStep(0f, .13f, pulse) + Mathf.SmoothStep(0f, .075f, echo);
+                    transform.localScale = Vector3.one * (1f + beat);
+                    return;
                 case Kind.CatTail:
                     phase = Mathf.Repeat(phase + dt * (2.25f + Mathf.Min(speed, 3)), Mathf.PI * 2);
                     float swish = 17 * Mathf.Sin(phase) + 4 * Mathf.Sin(phase * 3 + .5f);

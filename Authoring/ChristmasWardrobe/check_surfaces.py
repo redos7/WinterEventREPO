@@ -16,11 +16,20 @@ def check(directory):
     for name, model in data.items():
         finishes = model['materials']
         # Every costume should have something that can move independently
-        # of the five rigid player sockets, even when particles are hidden.
+        # of its rigid player sockets, even when particles are hidden.
         nodes = model['nodes']
         fixed = [n for n in nodes if 'motion' not in n['extras']]
         sockets = {n['name']: n['extras']['cosmeticParent'] for n in fixed}
-        assert len(fixed) == 5 and set(sockets) == {'Head','Body','Waist','LegLeft','LegRight'}, name
+        expected = {'Head','Body','Waist','LegLeft','LegRight'}
+        if name == 'Grinch':
+            for side, sign in (('Left', -1), ('Right', 1)):
+                key = 'Arm' + side
+                expected.add(key)
+                assert sockets.get(key) == 'Cosmetic Parent - Arm ' + side, name
+                arm = next(n for n in fixed if n['name'] == key)
+                x,y,z,w = arm['rotation']
+                assert abs(x)+abs(y)+abs(z-sign*.60876143)+abs(w-.79335334) < 1e-5, key
+        assert len(fixed) == len(expected) and set(sockets) == expected, name
         assert len(nodes) > len(fixed), f'{name} has no animated detail'
         for detail in nodes:
             props = detail['extras']
@@ -49,7 +58,8 @@ def check(directory):
               'Cleo': ['bagcharm','hoop','hoop'], 'Nyx': ['pigtail']*2,
               'Penny': ['bagcharm','flipper','flipper'], 'Runa': ['bunnyear','bunnyear','cattail'],
               'Clementine': ['bagcharm','plume'], 'Bijou': ['hoop']*3,
-              'Dasha': ['aprontie','aprontie','pickme']}
+              'Dasha': ['aprontie','aprontie','pickme'],
+              'Grinch': ['bagcharm','brow','heartbeat','plume']}
     for name, motions in guests.items():
         model = data[name]
         nodes = model['nodes']
@@ -76,8 +86,8 @@ def check(directory):
                 assert sorted(indices) == list(range(motions.count(kind))), (name,kind)
             assert len({n['extras']['cosmeticParent'] for n in nodes if n['extras'].get('illuminated')}) >= 2, name
     atlas = (directory / 'SkinPortraits.png').read_bytes()
-    # Tiles follow the saved IDs, and one ID is unused.
-    assert struct.unpack_from('>II', atlas, 16) == (128 * (len(data) + 1), 128), 'One square tile per ID'
+    # Keep the original blank tile 44. Grinch follows Dasha in tile 50.
+    assert struct.unpack_from('>II', atlas, 16) == (128 * (len(data) + 1), 128), 'Unexpected portrait strip size'
     kaspar = data['Kaspar']
     plume = next(n for n in kaspar['nodes'] if n['extras'].get('motion') == 'plume')
     slots = [p['material'] for p in kaspar['meshes'][plume['mesh']]['primitives']]
@@ -90,7 +100,7 @@ def check(directory):
     lit = [n for n in lumi['nodes'] if n['extras'].get('illuminated')]
     assert len(lit) == 1 and lit[0]['name'] == 'Waist.pendant', 'Only the hanging lantern should glow'
     assert abs(sum(c*c for c in lit[0]['extras']['axis']) - 1) < .001, 'Lumi lantern hinge'
-    print(f'{len(data)} costumes checked, each with five sockets and moving details.')
+    print(f'{len(data)} costumes checked, including their attachment sockets and moving details.')
 
 
 if __name__ == '__main__':

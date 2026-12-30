@@ -15,13 +15,12 @@ namespace StarlightCabaret
         // Dimensions in the pause menu's native 720 × 405 canvas.
         const int GuestColumns = 5;
         const float GridLeft = -338f, GridWidth = 458f, PreviewLeft = 137f, PreviewWidth = 196f;
-        // One more place on the first page for whoever has something to put there.
-        bool fine;
-        int Columns(int tab) => tab == 0 && fine ? GuestColumns + 1 : tab <= 1 || Pages[tab].Length > 9 ? GuestColumns : 3;
+        // Keep guest portraits at full height even when personal outfits join the public page.
+        int Columns(int tab) => tab <= 1 ? Math.Max(GuestColumns, (Pages[tab].Length + 2) / 3)
+                                         : Pages[tab].Length > 9 ? GuestColumns : 3;
         int Rows(int tab) => (Pages[tab].Length + Columns(tab) - 1) / Columns(tab);
         // A third row leaves no room for the description, which moves above the live preview.
         bool Compact(int tab) => Rows(tab) > 2;
-        const int Sheet = ChristmasWardrobe.Pictured;
         static (string Name, string Role, string Model) Option(int preset) => FineryKin.Any(preset) ? (FineryKin.Name(preset), FineryKin.Role(preset), "") : ChristmasWardrobe.Options[preset - 1];
         const float GridHeight = 226f, Gap = 6f, GridTop = 110f;
         static readonly AccessTools.FieldRef<MenuManager, RectTransform> Focused =
@@ -33,9 +32,9 @@ namespace StarlightCabaret
         };
         static readonly string[] TabNames = { L.T("Гости"), L.T("Гостьи"), "DJ", L.T("Оператор"), L.T("Ведущий") };
         int[][] Pages;
-        static readonly int[][] Always = Enumerable.Range(0, TabNames.Length).Select(tab =>
+        static int[][] PublicPages() => Enumerable.Range(0, TabNames.Length).Select(tab =>
             Enumerable.Range(0, ChristmasWardrobe.Options.Count)
-                .Where(i => ChristmasWardrobe.Exists(i + 1) && ChristmasWardrobe.Category(i + 1) == tab).ToArray()).ToArray();
+                .Where(i => ChristmasWardrobe.Exists(i + 1) && ChristmasWardrobe.Supported(i + 1) && ChristmasWardrobe.Category(i + 1) == tab).ToArray()).ToArray();
         static readonly AccessTools.FieldRef<MenuPage, MenuPage.PageState> PageState =
             AccessTools.FieldRefAccess<MenuPage, MenuPage.PageState>("currentPageState");
         static CabaretSkinPicker openPicker;
@@ -89,9 +88,8 @@ namespace StarlightCabaret
         {
             this.popup = popup;
             var own = Enumerable.Range(1, ChristmasWardrobe.Options.Count).Where(p => FineryKin.Any(p) && ChristmasWardrobe.Allowed(p) && FineryKin.Drawable(p)).Select(p => p - 1).ToArray();
-            fine = own.Length > 0;
             var suits = HostSuits.Known ? Enumerable.Range(HostSuits.First - 1, HostSuits.Count).ToArray() : Array.Empty<int>();
-            Pages = Always.Select((page, tab) => tab == 0 && fine ? page.Concat(own).ToArray() : tab == ChristmasWardrobe.Category(HostSuits.First) ? page.Concat(suits).ToArray() : page).ToArray();
+            Pages = PublicPages().Select((page, tab) => tab == 0 ? page.Concat(own).ToArray() : tab == ChristmasWardrobe.Category(HostSuits.First) ? page.Concat(suits).ToArray() : page).ToArray();
             var page = menuPage = popup.GetComponent<MenuPage>();
             popup.bodyTextMesh.raycastTarget = false;
             // Stretch the native sliced dialog behind the grid. Keep its sprite, tint and scaling.
@@ -112,7 +110,8 @@ namespace StarlightCabaret
                 portraits.wrapMode = TextureWrapMode.Clamp;
             }
 
-            for (int i = 0; i < cards.Length; i++) if (ChristmasWardrobe.Exists(i + 1) || own.Contains(i) || suits.Contains(i)) BuildCard(popup.okButton, i);
+            foreach (var indices in Pages)
+                foreach (int i in indices) BuildCard(popup.okButton, i);
             float tabWidth = (GridWidth + Gap) / tabs.Length - Gap;
             for (int i=0;i<tabs.Length;i++) {
                 int tab=i; var button=tabs[i]=Instantiate(popup.okButton,transform,false); button.resizeButton=false;
@@ -168,7 +167,7 @@ namespace StarlightCabaret
             // keeps the description above the live preview to leave room for the portrait.
             var label = card.GetComponentInChildren<TextMeshProUGUI>();
             label.enableAutoSizing = true;
-            label.fontSizeMin = 11;
+            label.fontSizeMin = columns > GuestColumns ? 8 : 11;
             label.fontSizeMax = 17;
             label.fontSize = 17;
             label.alignment = TextAlignmentOptions.Center;
@@ -211,7 +210,7 @@ namespace StarlightCabaret
         Texture Picture(int preset, out Rect part)
         {
             bool suit = HostSuits.Is(preset), own = suit || FineryKin.Any(preset);
-            part = own ? new Rect(0, 0, 1, 1) : new Rect((float)(preset - 1) / Sheet, 0, 1f / Sheet, 1);
+            part = own ? new Rect(0, 0, 1, 1) : new Rect((float)ChristmasWardrobe.PortraitIndex(preset) / ChristmasWardrobe.Pictured, 0, 1f / ChristmasWardrobe.Pictured, 1);
             return suit ? HostSuits.Portrait(preset) : own ? FineryKin.Portrait(preset) : portraits;
         }
 
@@ -254,7 +253,7 @@ namespace StarlightCabaret
             category = tab;
             hoveredPreset = 0;
             int selected = wardrobe.Worn;
-            ShowPreview(ChristmasWardrobe.Category(selected) == tab ? selected : Pages[tab][0] + 1);
+            ShowPreview(Pages[tab].Contains(selected - 1) ? selected : Pages[tab][0] + 1);
             Refresh();
         }
 

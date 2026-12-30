@@ -231,7 +231,10 @@ namespace StarlightCabaret
             joined.Clear(); long now = 7;
             foreach (var p in pieces)
             {
-                p.Joined = p.From && p.From.enabled && p.From.gameObject.activeInHierarchy && GuestBody.Joins(p.From, p.Mesh);
+                // A local Grinch uses a per-renderer tint. Keep these parts separate
+                // so the miniature copies the block along with the native enamel.
+                p.Joined = p.From && p.From.enabled && p.From.gameObject.activeInHierarchy &&
+                    GuestBody.Joins(p.From, p.Mesh) && !GrinchPaint.Applied(p.From, block ??= new MaterialPropertyBlock());
                 if (p.Joined) joined.Add((p.Mesh, p.Paint));
             }
             if (joined.Count < 4) { foreach (var p in pieces) p.Joined = false; if (body) body.enabled = false; pattern = 0; return; }

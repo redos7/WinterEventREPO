@@ -1579,7 +1579,7 @@ namespace StarlightCabaret
         // the player chose for it (two hex digits a part, SemiFunc.CosmeticType order; two digits alone for all of it).
         // Nothing said (a 2.17 client) is the game's own default, the first colour, as the stock game gives one who has none.
         sealed class Tint{internal Renderer renderer;internal int part;internal PlayerMaterial.TintType type;internal bool fresnel;internal Material own;}
-        Tint[] tints=Array.Empty<Tint>();string colours;static int tintsReported;
+        Tint[] tints=Array.Empty<Tint>();string colours;bool paintedGreen;static int tintsReported;
         static readonly int AlbedoId=Shader.PropertyToID("_AlbedoColor"),EmissionId=Shader.PropertyToID("_EmissionColor"),FresnelId=Shader.PropertyToID("_FresnelColor");
         static readonly AccessTools.FieldRef<MetaManager,int[]> Equipped=AccessTools.FieldRefAccess<MetaManager,int[]>("colorsEquipped");
         internal static string ColourCode()
@@ -1597,12 +1597,28 @@ namespace StarlightCabaret
         }
         internal void Colours(string code)
         {
-            code??="";if(code==colours)return;var palette=MetaManager.instance?MetaManager.instance.colors:null;if(palette==null||palette.Count==0)return;colours=code;
+            // Guests and their batched copies share these private materials. A
+            // costume change must repaint even if the palette code stayed the same.
+            bool green = preset == GrinchPaint.Preset && outfit.Length != 0;
+            code ??= "";
+            if (paintedGreen == green && code == colours) return;
+            var palette = MetaManager.instance ? MetaManager.instance.colors : null;
+            if (!green && (palette == null || palette.Count == 0)) return;
+            colours = code;
+            paintedGreen = green;
             int Index(int part){try{int at=code.Length==2?0:part*2;if(at+2>code.Length)return 0;int i=Convert.ToInt32(code.Substring(at,2),16);return i<palette.Count?i:0;}catch(Exception){return 0;}}
             foreach(var t in tints)
             {
-                if(!t.renderer)continue;var semi=palette[Index(t.part)];if(!semi)continue;var c=semi.color;
-                if(!t.own){t.own=new Material(t.renderer.sharedMaterial);t.renderer.sharedMaterial=t.own;}
+                if (!t.renderer || !t.renderer.sharedMaterial) continue;
+                var c = GrinchPaint.Green;
+                if (!green)
+                {
+                    var semi = palette[Index(t.part)];
+                    if (!semi) continue;
+                    c = semi.color;
+                }
+                if (!t.own) t.own = new Material(t.renderer.sharedMaterial);
+                if (t.renderer.sharedMaterial != t.own) t.renderer.sharedMaterial = t.own;
                 if(t.type!=PlayerMaterial.TintType.Emission)t.own.SetColor(AlbedoId,new Color(c.r,c.g,c.b,t.own.GetColor(AlbedoId).a));
                 if(t.type!=PlayerMaterial.TintType.Albedo)t.own.SetColor(EmissionId,new Color(c.r,c.g,c.b,t.own.GetColor(EmissionId).a));
                 if(t.fresnel)t.own.SetColor(FresnelId,c);
@@ -1834,8 +1850,11 @@ namespace StarlightCabaret
             outfit = Array.Empty<GameObject>();
             Headwear.Clear();
             preset = selected;
+            if (selected != 0)
+                outfit = CabaretPlugin.Active?.Wardrobe?.AttachGuest(selected, rig) ?? Array.Empty<GameObject>();
+            // The wardrobe quest also photographs guests without a network row.
+            if (paintedGreen || selected == GrinchPaint.Preset) Colours(colours);
             if (selected == 0) return;
-            outfit = CabaretPlugin.Active?.Wardrobe?.AttachGuest(selected, rig) ?? Array.Empty<GameObject>();
             // Cache the hat and its moving details once per costume change.
             foreach (var part in outfit)
                 if (part.transform.parent.name == "Cosmetic Parent - Head Top")

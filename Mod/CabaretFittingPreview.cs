@@ -12,6 +12,7 @@ namespace StarlightCabaret
         static readonly int Moving = Animator.StringToHash("Moving");
         ChristmasWardrobe wardrobe;
         Transform rig;
+        GrinchPaint paint;
         Animator animator;
         Camera portrait;
         GameObject[] outfit = Array.Empty<GameObject>();
@@ -44,6 +45,7 @@ namespace StarlightCabaret
         void Build(GameObject template)
         {
             var visual = Instantiate(template, transform, false);
+            paint = new GrinchPaint(visual);
             NativeGuestView.PrepareVisual(visual);
             rig = visual.transform;
             rig.localPosition = Vector3.zero;
@@ -112,10 +114,12 @@ namespace StarlightCabaret
         internal void Show(int preset)
         {
             ResetPose();
+            paint.Show(false);
             foreach (var part in outfit) if (part) { part.SetActive(false); Destroy(part); }
             outfit = Array.Empty<GameObject>();
             outfit = wardrobe.AttachPreview(preset, rig);
             if (outfit.Length == 0) throw new InvalidOperationException("No costume sockets in the wardrobe visual");
+            paint.Show(preset == GrinchPaint.Preset);
             foreach (var part in outfit)
                 foreach (var child in part.GetComponentsInChildren<Transform>(true))
                 {

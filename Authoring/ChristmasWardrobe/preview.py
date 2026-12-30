@@ -73,7 +73,8 @@ NEW_YEAR = [
     ("Bijou", "Bijou", "Tree bauble"),
     ("Dasha", "Dasha", "Nesting doll"),
 ]
-COLLECTIONS = {"new-year": NEW_YEAR, "social": SOCIAL, "ladies": LADIES, "guests": GUESTS, "original": ORIGINALS, "winter": WINTER, "christmas-eve": CHRISTMAS_EVE}
+GRINCH = [("Grinch", "Grinch", "Christmas thief")]
+COLLECTIONS = {"grinch": GRINCH, "new-year": NEW_YEAR, "social": SOCIAL, "ladies": LADIES, "guests": GUESTS, "original": ORIGINALS, "winter": WINTER, "christmas-eve": CHRISTMAS_EVE}
 for key, role in (("dj","DJ"), ("operators","Operator"), ("hosts","Host")):
     COLLECTIONS[key] = [spec for spec in STAFF if spec[2] == role]
 
@@ -116,8 +117,10 @@ def surface(name, color, roughness=.48, metal=0.0, emission=0):
     return mat
 
 
-def painted_shell(atlas):
-    shell = surface("White enamel", "e0dfd7", .41, .16)
+def painted_shell(atlas, green=False):
+    # Match the dedicated enamel in GrinchPaint.
+    shell = (surface("Grinch enamel", "79b92e", .33, .47) if green else
+             surface("White enamel", "e0dfd7", .41, .16))
     if atlas is None:
         return shell
     nodes = shell.node_tree.nodes
@@ -126,13 +129,20 @@ def painted_shell(atlas):
     texture = nodes.new("ShaderNodeTexImage")
     texture.name = "Native paint"
     texture.image = bpy.data.images.load(str(atlas), check_existing=True)
-    # Preset color index zero multiplies the native albedo by white.
-    shell.node_tree.links.new(texture.outputs["Color"], nodes.get("Principled BSDF").inputs["Base Color"])
+    paint = texture.outputs["Color"]
+    if green:
+        tint = nodes.new("ShaderNodeMixRGB")
+        tint.blend_type = 'MULTIPLY'
+        tint.inputs[0].default_value = 1.0
+        tint.inputs[2].default_value = shell.diffuse_color
+        shell.node_tree.links.new(paint, tint.inputs[1])
+        paint = tint.outputs[0]
+    shell.node_tree.links.new(paint, nodes.get("Principled BSDF").inputs["Base Color"])
     return shell
 
 
-def add_reference(parts, parent, atlas):
-    shell = painted_shell(atlas)
+def add_reference(parts, parent, atlas, green=False):
+    shell = painted_shell(atlas, green)
     dark = surface("Panel surround", "242629", .50, .20)
     sclera = surface("Porcelain eye", "faf9ed", .26)
     pupil = surface("Graphite pupil", "101418", .30)
@@ -185,7 +195,7 @@ def add_character(spec, outfit_dir, parts, x, angle, atlas):
     key, name, role = spec
     root = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(root)
-    add_reference(parts, root, atlas)
+    add_reference(parts, root, atlas, key == "Grinch")
     if key:
         previous = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=str(outfit_dir / (key+".glb")))
@@ -292,7 +302,8 @@ def render_portraits(settings, parts):
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
     scene.view_settings.view_transform = "AgX"
-    cast = ORIGINALS + WINTER + CHRISTMAS_EVE + STAFF + GUESTS + LADIES + SOCIAL + [None] + NEW_YEAR  # None: an unused ID
+    # Keep tile 44 blank. Grinch occupies tile 50, independently of the saved ID.
+    cast = ORIGINALS + WINTER + CHRISTMAS_EVE + STAFF + GUESTS + LADIES + SOCIAL + [None] + NEW_YEAR + GRINCH
     pixels = []
     with tempfile.TemporaryDirectory() as tmp:
         scene.render.filepath = str(Path(tmp) / "portrait.png")
@@ -336,14 +347,18 @@ def render(settings):
         render_portraits(settings, parts)
         return
     cast = COLLECTIONS[settings.collection]
-    duet = len(cast) == 2
-    xs = [-.75, .75] if duet else [-1.82, -.61, .61, 1.82]
-    if len(cast) > 4:
+    compact = len(cast) <= 2
+    if len(cast) == 1:
+        xs = [0]
+        headings = [168 if settings.reverse else 8]
+    elif len(cast) > 4:
         xs = [(i-(len(cast)-1)/2)*1.21 for i in range(len(cast))]
         headings = [(180+6*x if settings.reverse else -5*x) for x in xs]
-    elif duet:
+    elif compact:
+        xs = [-.75, .75]
         headings = [151, 199] if settings.reverse else [14, -23]
     else:
+        xs = [-1.82, -.61, .61, 1.82]
         headings = [151, 188, 161, 194] if settings.reverse else [12, -8, 8, -13]
     for spec, x, heading in zip(cast,xs,headings):
         add_character(spec,settings.wardrobe,parts,x,heading,settings.atlas)
@@ -353,9 +368,9 @@ def render(settings):
     camera=bpy.context.object
     scene.camera=camera
     camera.data.type="ORTHO"
-    width = 3.3 if duet else 1.21 * len(cast) + .3
+    width = 3.3 if compact else 1.21 * len(cast) + .3
     camera.data.ortho_scale=width
-    point_at(camera,(0,0,1.04 if duet else 1.00))
+    point_at(camera,(0,0,1.04 if compact else 1.00))
     serif=editorial_font(["/System/Library/Fonts/Supplemental/STIXTwoText.ttf",
                           "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"])
     sans=editorial_font(["/System/Library/Fonts/Supplemental/Arial.ttf",
@@ -368,7 +383,7 @@ def render(settings):
     # costume nor a shadow on the floor can reduce their contrast.
     strip_mesh = bpy.data.meshes.new("Caption field")
     edge = width / 2 + .01
-    baseline = -1.235 if duet else -1.19
+    baseline = -1.235 if compact else -1.19
     strip_mesh.from_pydata([(-edge,-1.53,-1.01),(edge,-1.53,-1.01),
                             (edge,baseline+.135,-1.01),(-edge,baseline+.135,-1.01)],[],[(0,1,2,3)])
     strip = bpy.data.objects.new("Caption field", strip_mesh)
@@ -378,8 +393,10 @@ def render(settings):
         setattr(strip, "visible_"+ray, False)
     strip_mesh.materials.append(ink("Pine ink", "183630", .83))
     side = width / 2 - .21
-    title_y = 1.18 if duet else 1.086
-    title = "Christmas Eve" if duet else "The Christmas Wardrobe"
+    title_y = 1.18 if compact else 1.086
+    title = "Christmas Eve" if compact else "The Christmas Wardrobe"
+    if settings.collection == "grinch":
+        title = "Winter guest"
     printed(camera,labels,"Collection",title,(-side,title_y),.170,paper,serif)
     edition="R.E.P.O.   /   REVERSE VIEW" if settings.reverse else "R.E.P.O.   /   STARLIGHT CABARET"
     printed(camera,labels,"Imprint",edition,(side,title_y+.029),.058,gold,sans,align="RIGHT",spacing=1.13)
@@ -389,13 +406,13 @@ def render(settings):
     scene.render.engine="CYCLES"
     scene.cycles.samples=settings.samples
     scene.cycles.use_denoising=True
-    scene.render.resolution_x=1650 if duet else round(width * 2400 / 5.14)
-    scene.render.resolution_y=1450 if duet else 1270
+    scene.render.resolution_x=1650 if compact else round(width * 2400 / 5.14)
+    scene.render.resolution_y=1450 if compact else 1270
     scene.render.resolution_percentage=settings.scale
     scene.render.image_settings.file_format='PNG'
     scene.render.image_settings.color_mode='RGB'
     scene.view_settings.view_transform="AgX"
-    prefix = {"new-year": "NewYear", "social": "Social", "ladies": "Ladies", "guests": "Guests", "original": "", "winter": "Winter", "christmas-eve": "ChristmasEve", "dj": "DJ", "operators": "Operators", "hosts": "Hosts"}[settings.collection]
+    prefix = {"grinch": "Grinch", "new-year": "NewYear", "social": "Social", "ladies": "Ladies", "guests": "Guests", "original": "", "winter": "Winter", "christmas-eve": "ChristmasEve", "dj": "DJ", "operators": "Operators", "hosts": "Hosts"}[settings.collection]
     output=settings.output or settings.wardrobe / (prefix + ("Reverse.png" if settings.reverse else "Lineup.png"))
     scene.render.filepath=str(output.resolve())
     bpy.ops.render.render(write_still=True)

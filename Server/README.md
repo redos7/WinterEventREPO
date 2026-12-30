@@ -184,7 +184,9 @@ Update the Rust world and all clients together to 2.27.0. The «Гостьи» t
 
 Penny, Runa, Clementine, Bijou and Dasha use IDs 45–49. Worlds up to 2.34.54 reject 45–49, so update the world before or together with the clients.
 
-The wardrobe quest draws from all thirty public outfits (1–10, 29–43 and 45–49). The transport still forwards the same `costume` action. Staff IDs and permissions stay unchanged.
+Гринч uses guest ID 61. Update the Rust world and clients together so everyone can solve the wardrobe quest. The world advertises `grinch` in `implemented` and both adapters publish `native_costume_max=61`.
+
+The wardrobe quest draws from 31 public outfits (1–10, 29–43, 45–49 and 61). The transport still forwards the same `costume` action. Staff suits, the prison robe and earned outfits retain their existing permissions.
 
 ## Stage wardrobe in 2.22.0
 
@@ -310,7 +312,7 @@ finale. Subsequent rides replay it after a tour of the three roofs.
 ## Scope / verification
 
 Implemented: capsule movement/collision, server-authoritative crouch/stand with
-ceiling clearance, sprint, chairs, twenty-five public and eighteen staff costumes,
+ceiling clearance, sprint, chairs, 31 public and 22 staff costumes,
 gifts, festival, Midnight Post, encore, Winterglass puzzles, train and timed
 kinematic colliders. Geometry includes323 oriented boxes and3 authored meshes
 (2439triangles) from this repository's GLB. Native physics is not a PhysX clone.

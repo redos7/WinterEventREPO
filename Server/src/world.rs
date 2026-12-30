@@ -8,7 +8,8 @@ use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::Arc};
 
 // ID 0 is the native appearance sent by older clients. IDs 11–28 require a staff role.
-const MAX_COSTUME_PRESET: u8 = 49;
+const GRINCH_PRESET: u8 = 61;
+const MAX_COSTUME_PRESET: u8 = GRINCH_PRESET;
 /// The avatar's colour parts (the game's SemiFunc.CosmeticType has 33); room to grow.
 const MAX_COLOR_PARTS: usize = 48;
 
@@ -1729,7 +1730,8 @@ impl Room {
                 if let Some(suit) = host_suit_of(preset) {
                     return self.host_suit_wear(actor, suit);
                 }
-                if preset > MAX_COSTUME_PRESET {
+                // The prison robe is applied by the world and cannot be chosen.
+                if preset == 58 || preset > MAX_COSTUME_PRESET {
                     return Err("invalid_costume".into());
                 }
                 if !costume_allowed(preset, p.role.kind) { return Err("costume_role_required".into()); }
@@ -3096,7 +3098,7 @@ impl Room {
         state["sparks"] = Value::Array(self.festive.sparks());
         state["mod"] = json!(WORLD_MOD.as_str());
         state["mod_old"] = json!({"ru": old_mod()["ru"], "en": old_mod()["en"]});
-        state["implemented"].as_array_mut().unwrap().extend([json!("quest_time"), json!("free_sparklers"), json!("free_gift_sparklers"), json!("host_suits"), json!("screen_clear")]);
+        state["implemented"].as_array_mut().unwrap().extend([json!("quest_time"), json!("free_sparklers"), json!("free_gift_sparklers"), json!("host_suits"), json!("screen_clear"), json!("grinch")]);
         if self.library_door.is_some() {
             state["implemented"].as_array_mut().unwrap().extend([json!("clock_gravity"), json!("clock_tunnel")]);
         }

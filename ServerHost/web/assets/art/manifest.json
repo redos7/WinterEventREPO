@@ -721,6 +721,26 @@
     "en": "Nesting doll",
     "ru": "Матрёшка"
    }
+  },
+  {
+   "key": "grinch",
+   "file": "skin-grinch.webp",
+   "fallback": "skin-grinch.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Grinch — Christmas Thief costume",
+    "ru": "Гринч — костюм «Похититель Рождества»"
+   },
+   "name": {
+    "en": "Grinch",
+    "ru": "Гринч"
+   },
+   "role": {
+    "en": "Christmas Thief",
+    "ru": "Похититель Рождества"
+   }
   }
  ]
 }

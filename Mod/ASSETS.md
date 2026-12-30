@@ -21,6 +21,10 @@ The tree, bridges, night sky, flowers, animated Firebird and costume are origina
 
 `Mod/Places/KuzmaAndVarya.jpg` is an original illustrated winter postcard generated with OpenAI ImageGen. The project’s Alba and Bram costume renders supplied the robot silhouettes. Kuzma wears a railway cap and Varya carries a lantern outside the hut. The loose card and the reading panel use the same image.
 
+## Grinch costume
+
+`Authoring/ChristmasWardrobe/grinch.py` builds the wearable geometry in Blender using a user-supplied image of the 2018 character as a visual reference. The menu portrait and gallery card show the exported costume fitted to the game avatar.
+
 ## Cat biscuit
 
 `Mod/CatTreatArt.cs` generates the fish-shaped biscuit mesh and its baked crust texture at runtime. The market icon and the feeding animation use the same model.

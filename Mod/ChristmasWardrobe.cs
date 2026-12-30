@@ -10,11 +10,74 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
+    // Overlay only the channels normally painted by PlayerMaterial. The game can
+    // keep updating the real palette (including a remote player's) underneath.
+    internal sealed class GrinchPaint
+    {
+        internal const int Preset = 61;
+        internal static readonly Color Green = new Color32(121, 185, 46, 255);
+        static readonly int Albedo = Shader.PropertyToID("_AlbedoColor");
+        static readonly int Emission = Shader.PropertyToID("_EmissionColor");
+        static readonly int Fresnel = Shader.PropertyToID("_FresnelColor");
+        static readonly int Mark = Shader.PropertyToID("_CabaretGrinch");
+        readonly List<(Renderer renderer, PlayerMaterial.TintType type, bool rim, MaterialPropertyBlock prior)> parts = new();
+        readonly MaterialPropertyBlock block = new();
+        bool showing;
+
+        internal GrinchPaint(GameObject visual)
+        {
+            // Fitting-room copies discard the scripts after this step.
+            foreach (var part in visual.GetComponentsInChildren<PlayerMaterial>(true))
+                if (part.tintable && part.TryGetComponent<Renderer>(out var r))
+                    parts.Add((r, part.tintType, part.tintFresnel, new MaterialPropertyBlock()));
+        }
+
+        internal static bool Applied(Renderer renderer, MaterialPropertyBlock scratch)
+        {
+            if (!renderer.HasPropertyBlock()) return false;
+            renderer.GetPropertyBlock(scratch);
+            return scratch.GetFloat(Mark) == 1f;
+        }
+
+        internal void Show(bool green)
+        {
+            if (!green && !showing) return;
+            foreach (var (r, type, rim, prior) in parts)
+            {
+                if (!r) continue;
+                bool applied = Applied(r, block);
+                if (applied == green) continue;
+                if (!green)
+                {
+                    r.SetPropertyBlock(prior.isEmpty ? null : prior);
+                    continue;
+                }
+                var paint = r.sharedMaterial;
+                if (!paint) continue;
+                r.GetPropertyBlock(prior);
+                r.GetPropertyBlock(block);
+                void Tint(int id)
+                {
+                    if (!paint.HasProperty(id)) return;
+                    var colour = Green;
+                    colour.a = block.HasColor(id) ? block.GetColor(id).a : paint.GetColor(id).a;
+                    block.SetColor(id, colour);
+                }
+                if (type != PlayerMaterial.TintType.Emission) Tint(Albedo);
+                if (type != PlayerMaterial.TintType.Albedo) Tint(Emission);
+                if (rim) Tint(Fresnel);
+                block.SetFloat(Mark, 1f);
+                r.SetPropertyBlock(block);
+            }
+            showing = green;
+        }
+    }
+
     [HarmonyPatch]
     internal sealed class ChristmasWardrobe : IDisposable
     {
         const string Property = "StarlightCabaret.Wardrobe.v1";
-        // Saved and network preset IDs start at 1. The portrait tiles follow this order.
+        // Saved and network IDs start at 1. Keep existing slots stable when adding skins.
         internal static IReadOnlyList<(string Name, string Role, string Model)> Options { get; } = Array.AsReadOnly(new[] {
             ("Kaspar", "Nutcracker Bandmaster", "Kaspar"), ("Bram", "Gingerbread Baker", "Bram"),
             ("Lucía", "Star Chorister", "Lucia"), ("Sylvie", "Sugar-Plum Ballerina", "Sylvie"),
@@ -48,10 +111,16 @@ namespace StarlightCabaret
             ("", "", ""), // 58 is the prison robe, never on the rack.
             ("", "", ""), // FineryKin.Firebird
             ("", "", ""), // FineryKin.Sentinel
+            (L.T("Гринч"), L.T("Похититель Рождества"), "Grinch"),
         });
-        /// Pictures in the sheet of portraits; the single ones have their own.
-        internal const int Pictured = 49;
-        internal static bool Exists(int preset) => preset >= 1 && preset < HostSuits.First - 1 && !FineryKin.Any(preset);
+        // The first 49 tiles retain their indices. IDs 50–60 use separate
+        // portraits or have no card, so the Grinch takes the next tile.
+        internal const int Pictured = 50;
+        internal static int PortraitIndex(int preset) => preset == GrinchPaint.Preset ? Pictured - 1 :
+            preset is >= 1 and <= 49 ? preset - 1 : 0;
+        internal static bool Exists(int preset) => preset >= 1 && preset <= Options.Count && Options[preset - 1].Model.Length > 0;
+        internal static bool Supported(int preset) => preset != GrinchPaint.Preset ||
+            !NativeCabaretClient.Active || NativeCabaretClient.Implements("grinch");
         static readonly AccessTools.FieldRef<GameplayManager, bool> CosmeticsVisible =
             AccessTools.FieldRefAccess<GameplayManager, bool>("cosmetics");
         static readonly AccessTools.FieldRef<PlayerCosmetics, bool> AwaitingSetup =
@@ -59,7 +128,7 @@ namespace StarlightCabaret
         static readonly Action<PlayerCosmetics> RefreshNative = AccessTools.MethodDelegate<Action<PlayerCosmetics>>(
             AccessTools.Method(typeof(PlayerCosmetics), "ToggleCosmeticsLocal"));
 
-        readonly Dictionary<PlayerCosmetics, (int preset, GameObject[] parts)> outfits = new();
+        readonly Dictionary<PlayerCosmetics, (int preset, GameObject[] parts, GrinchPaint paint)> outfits = new();
         readonly List<PlayerCosmetics> expired = new();
         readonly HashSet<int> reported = new();
         readonly HashSet<PlayerAvatarMenu> previews = new();
@@ -74,7 +143,7 @@ namespace StarlightCabaret
             foreach(var preview in UnityEngine.Object.FindObjectsByType<PlayerAvatarMenu>(FindObjectsInactive.Include,FindObjectsSortMode.None))previews.Add(preview);
             choice = config.Bind("Wardrobe", "Selected costume", 1, new ConfigDescription(
                 string.Join(", ", Enumerable.Range(1, Options.Count).Where(p => Exists(p) || HostSuits.Is(p)).Select(preset => $"{preset} {Options[preset - 1].Name}")) + ". Applies at Starlight Cabaret.",
-                new AcceptableValueRange<int>(1, HostSuits.First + HostSuits.Count - 1)));
+                new AcceptableValueRange<int>(1, Options.Count)));
         }
 
         internal int Selected => Exists(choice.Value) || HostSuits.Is(choice.Value) ? choice.Value : 1;
@@ -82,7 +151,7 @@ namespace StarlightCabaret
         // costumes instead of renumbering the existing tabs.
         internal static int Category(int preset) => preset switch
         {
-            >= 1 and <= 10 or >= 29 and <= 33 => 0,
+            >= 1 and <= 10 or >= 29 and <= 33 or GrinchPaint.Preset => 0,
             >= 34 and <= 43 or >= 45 and <= 49 => 1,
             11 or 12 or 13 or 20 or 21 or 26 => 2,
             14 or 15 or 16 or 22 or 23 or 27 => 3,
@@ -99,6 +168,7 @@ namespace StarlightCabaret
         {
             if (preset == Finery.Preset) return Finery.Mine;
             if (FineryKin.Is(preset)) return FineryKin.Mine(preset);
+            if (!Supported(preset)) return false;
             if (!Exists(preset) && !(HostSuits.Is(preset) && HostSuits.Known)) return false;
             string role = RequiredRole(preset);
             return role == null || NativeCabaretClient.Active && role == (string)StageRoles.Mine?["role"]?["kind"];
@@ -110,7 +180,7 @@ namespace StarlightCabaret
         /// In prison the robe is drawn over the choice, which stays (PrisonRobe.cs).
         int Effective => NativeCabaretClient.Active && PrisonRobe.On(NativeCabaretClient.PlayerRow(CabaretNetwork.Actor)) is > 0 and var robe ? robe : Fine is > 0 and var fine ? fine : HostSuits.Drawn(Chosen);
         /// What is on, for the picker.
-        internal int Worn => Fine is > 0 and var fine ? fine : Selected;
+        internal int Worn => Fine is > 0 and var fine ? fine : Supported(Selected) ? Selected : Chosen;
 
         [HarmonyPatch(typeof(PlayerAvatarMenu), "OnEnable"), HarmonyPostfix]
         static void TrackPreview(PlayerAvatarMenu __instance)
@@ -218,7 +288,11 @@ namespace StarlightCabaret
         void Equip(PlayerCosmetics target, int preset)
         {
             bool dressed = outfits.TryGetValue(target, out var old);
-            if ((dressed ? old.preset : 0) == preset) return;
+            if ((dressed ? old.preset : 0) == preset)
+            {
+                old.paint?.Show(true);
+                return;
+            }
             if (preset == 0)
             {
                 RemoveOutfit(target, true);
@@ -229,8 +303,10 @@ namespace StarlightCabaret
                 var parts = models.Attach(preset, target);
                 if (parts == null || parts.Length == 0) return;
                 if (dressed) RemoveOutfit(target, false);
-                outfits.Add(target, (preset, parts));
+                var paint = preset == GrinchPaint.Preset ? new GrinchPaint(target.playerAvatarVisuals.gameObject) : null;
+                outfits.Add(target, (preset, parts, paint));
                 if (!dressed && !CabaretPauseMenu.Active) RefreshNative(target);
+                paint?.Show(true);
             }
             catch (Exception ex)
             {
@@ -242,6 +318,7 @@ namespace StarlightCabaret
         {
             var entry = outfits[target];
             outfits.Remove(target);
+            entry.paint?.Show(false);
             foreach (var part in entry.parts)
             {
                 if (!part) continue;

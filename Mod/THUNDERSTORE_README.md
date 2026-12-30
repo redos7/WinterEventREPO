@@ -22,7 +22,7 @@
 <td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/74df93bb7baca4ae7ed6260a903211bd803834b4/docs/gifs/fireworks.gif" width="480" alt="Fireworks above friends in the snow"><br><b>Fireworks</b> over the whole estate</td>
 </tr>
 <tr>
-<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/74df93bb7baca4ae7ed6260a903211bd803834b4/docs/gifs/costumes.gif" width="480" alt="Three guests change costumes"><br><b>52 costumes</b>: 30 for every guest, 22 for hosts, DJs and operators</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/74df93bb7baca4ae7ed6260a903211bd803834b4/docs/gifs/costumes.gif" width="480" alt="Three guests change costumes"><br><b>53 costumes</b>: 31 for every guest, 22 for hosts, DJs and operators</td>
 <td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/74df93bb7baca4ae7ed6260a903211bd803834b4/docs/gifs/cat.gif" width="480" alt="The cat rolls on its back"><br><b>A cat</b> lives at the market</td>
 </tr>
 <tr>

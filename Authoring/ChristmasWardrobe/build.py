@@ -1,5 +1,6 @@
 """Build the wearable GLBs with Blender. Pass character names after -- to export a subset."""
 import json
+from math import cos, radians, sin
 import struct
 import sys
 import zlib
@@ -29,6 +30,7 @@ from social_glam import ruby, cleo
 from social_nyx import nyx
 from newyear_wild import penny, runa
 from newyear_table import clementine, bijou, dasha
+from grinch import grinch
 
 OUTPUT = HERE.parents[1] / 'Players' / 'Christmas'
 FLOOR = -.68642
@@ -40,15 +42,22 @@ ANCHORS = {
     'Waist': (0, 0, -.10200),
     'LegLeft': (.1292435, 0, -.137741),
     'LegRight': (-.1292435, 0, -.137741),
+    'ArmLeft': (.262641, 0, .44477),
+    'ArmRight': (-.262641, 0, .44477),
 }
-PARENTS = {'Head': 'Head Top', 'Body': 'Body Top', 'Waist': 'Body Bottom', 'LegLeft': 'Leg Left', 'LegRight': 'Leg Right'}
+PARENTS = {'Head': 'Head Top', 'Body': 'Body Top', 'Waist': 'Body Bottom', 'LegLeft': 'Leg Left', 'LegRight': 'Leg Right',
+           'ArmLeft': 'Arm Left', 'ArmRight': 'Arm Right'}
+# Arm sockets point along local X. The live avatar supplies these rotations.
+# Only the standalone GLB needs the lowered rest pose (glTF Z, before X reflection).
+ARM_REST = {'ArmLeft': radians(-75), 'ArmRight': radians(75)}
 ORIGINAL_BUILDERS = {'Kaspar': build_kaspar, 'Bram': build_bram, 'Lucia': build_lucia, 'Sylvie': build_sylvie}
 GUEST_BUILDERS = {'Mochi': build_mochi, 'GingerSnap': build_gingersnap, 'Spruce': build_spruce,
                   'Cocoa': build_cocoa, 'Bandit': build_bandit,
                   'Pippa': build_pippa, 'Odette': build_odette, 'Marta': build_marta,
                   'Vesper': build_vesper, 'Belle': build_belle,
                   'Kitty': kitty, 'Pixie': pixie, 'Ruby': ruby, 'Cleo': cleo, 'Nyx': nyx,
-                  'Penny': penny, 'Runa': runa, 'Clementine': clementine, 'Bijou': bijou, 'Dasha': dasha}
+                  'Penny': penny, 'Runa': runa, 'Clementine': clementine, 'Bijou': bijou, 'Dasha': dasha,
+                  'Grinch': grinch}
 BUILDERS = {**ORIGINAL_BUILDERS, 'Otto': build_otto, 'Finn': build_finn, 'Lumi': build_lumi,
             'Alba': build_alba, 'Noel': build_noel, 'Yelena': build_yelena, **STAFF_BUILDERS, **GUEST_BUILDERS}
 
@@ -89,7 +98,8 @@ def export(name):
         build_footwear(name.lower())
     deps = bpy.context.evaluated_depsgraph_get()
     meshes = sorted((o for o in bpy.context.scene.objects if o.type == 'MESH'), key=lambda o: o.name)
-    assert {o['socket'] for o in meshes} == set(ANCHORS)
+    required = set(ANCHORS) if name == 'Grinch' else set(ANCHORS) - ARM_REST.keys()
+    assert {o['socket'] for o in meshes} == required, name
     palette = sorted({s.material for o in meshes for s in o.material_slots}, key=lambda m: m.name)
     paint_index = {m.name: i for i, m in enumerate(palette)}
     swatches, metal_rough, lights = [], [], []
@@ -189,8 +199,14 @@ def export(name):
                            material=slot) for slot, faces in sorted(indices.items())]
         parts.append(dict(name=f'{name} • {node_name}', primitives=primitives))
         ax, ay, az = ANCHORS[socket]
-        nodes.append(dict(name=node_name, mesh=len(parts) - 1,
-                          translation=gltf((ax + pivot.x, ay + pivot.y, az - FLOOR + pivot.z)), extras=extras))
+        node = dict(name=node_name, mesh=len(parts) - 1,
+                    translation=gltf((ax + pivot.x, ay + pivot.y, az - FLOOR + pivot.z)), extras=extras)
+        if socket in ARM_REST:
+            angle = ARM_REST[socket]
+            root = Vector(gltf((ax, ay, az - FLOOR)))
+            node['translation'] = tuple(root + Matrix.Rotation(angle, 3, 'Z') @ Vector(gltf(pivot)))
+            node['rotation'] = (0, 0, sin(angle/2), cos(angle/2))
+        nodes.append(node)
 
     pbr = dict(baseColorTexture={'index': 0}, metallicRoughnessTexture={'index': 1},
                metallicFactor=1, roughnessFactor=1)

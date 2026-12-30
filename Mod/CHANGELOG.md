@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.36.2
+
+- Choose the Grinch under **Esc → Costumes → Guests**. He raises one eyebrow and the heart on his strap beats. His green enamel lasts until you switch costumes.
+- Update the Event Server and clients together to use the Grinch in the wardrobe quest.
+- В меню **Esc → Костюмы → Гости** появился Гринч. Он приподнимает бровь, а на ремне бьётся сердце. При смене костюма к роботу возвращается выбранный цвет.
+- Чтобы Гринч появился в «Гардеробной», обновите сервер и мод у всех игроков.
+
 ## 2.36.1
 
 - Sparklers from the host: everybody can take theirs out at once now. Until now only three gifted sparklers could be out of the inventory at a time in the whole room, so the fourth guest read "Guests are holding too many of these gifts right now" and had to wait. The limit is gone: press the slot key and the sparkler is in your hand, press the use key and it burns.

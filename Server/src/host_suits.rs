@@ -111,6 +111,15 @@ mod host_suit_tests {
     }
 
     #[test]
+    fn switching_to_grinch_clears_the_host_suit() {
+        let mut r = room();
+        r.set_role(1, StageRole::Host).unwrap();
+        wear(&mut r, 1, HOST_SUIT_FIRST + 3).unwrap();
+        wear(&mut r, 1, GRINCH_PRESET).unwrap();
+        assert_eq!(seen(&r, 1), (i64::from(GRINCH_PRESET), 0));
+    }
+
+    #[test]
     fn unknown_numbers_stay_unknown() {
         let mut r = room();
         r.set_role(1, StageRole::Host).unwrap();

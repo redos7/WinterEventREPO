@@ -2,6 +2,13 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.36.2
+
+- Choose the Grinch under **Esc → Costumes → Guests**. He raises one eyebrow and the heart on his strap beats. His green enamel lasts until you switch costumes.
+- Update the Event Server and clients together to use the Grinch in the wardrobe quest.
+- В меню **Esc → Костюмы → Гости** появился Гринч. Он приподнимает бровь, а на ремне бьётся сердце. При смене костюма к роботу возвращается выбранный цвет.
+- Чтобы Гринч появился в «Гардеробной», обновите сервер и мод у всех игроков.
+
 ## 2.36.1
 
 - Sparklers from the host: everybody can take theirs out at once now. Until now only three gifted sparklers could be out of the inventory at a time in the whole room, so the fourth guest read "Guests are holding too many of these gifts right now" and had to wait. The limit is gone: press the slot key and the sparkler is in your hand, press the use key and it burns.
@@ -1787,7 +1794,7 @@ The cabaret disables distance fog and the dust particles that follow the local p
 
 ## Christmas wardrobe
 
-Inside Starlight Cabaret, press **Esc → Skins** and choose a portrait to equip that costume. The two guest tabs offer 30 outfits, including Noël as Father Christmas and Yelena as the Snow Maiden. Another 22 are for DJs, operators and hosts. You can preview every tab and equip the staff costumes for your assigned role.
+Inside Starlight Cabaret, press **Esc → Costumes** and choose a portrait to equip that costume. The two guest tabs offer 31 outfits, including the Grinch, Noël as Father Christmas and Yelena as the Snow Maiden. Another 22 are for DJs, operators and hosts. You can preview every tab and equip the staff costumes for your assigned role.
 
 The estate’s seven secret places each hold a rare costume. A room has one of each, and each guest can claim one. Your costume stays with your profile when you return to that room.
 

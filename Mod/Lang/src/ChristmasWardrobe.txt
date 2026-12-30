@@ -122,3 +122,7 @@
 > Lady
 = Ведущая · вечернее платье
 > Hostess · evening gown
+= Гринч
+> Grinch
+= Похититель Рождества
+> Christmas Thief
