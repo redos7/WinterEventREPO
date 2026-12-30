@@ -1624,12 +1624,24 @@ namespace StarlightCabaret
         // opening through brief gaps without extending the speaking indicator.
         const float JawFade = .36f;
         float jawRemaining, jawSampleTime, jawDeadline, jawPeak;
+        // Only a sustained voice earns a longer release. Keep the lips just
+        // apart through a missing burst without holding the last vowel pose.
+        const float SpeechGapLimit = 1.6f;
+        float lastVoiced, voicedTime, gapOpening, gapUntil;
         internal void RemoteSpeech(float level,bool muted)
         {
             Talk(muted?0:level);
-            if(muted) { jawRemaining=jawPeak=0; return; }
+            if(muted) { jawRemaining=jawPeak=voicedTime=gapOpening=gapUntil=0; return; }
             if(level<=.005f)return;
             float now=Time.unscaledTime;
+            float interval=now-lastVoiced;
+            voicedTime=interval>.18f?0:Mathf.Min(.2f,voicedTime+Mathf.Min(interval,.05f));
+            if(voicedTime>=.2f)
+            {
+                gapOpening=Mathf.Min(.028f,Mathf.Max(level,now<gapUntil?gapOpening:0));
+                gapUntil=now+SpeechGapLimit;
+            }
+            lastVoiced=now;
             jawPeak=Mathf.Min(.08f,Mathf.Max(level,JawTail(now)-.32f*Time.unscaledDeltaTime));
             jawRemaining=JawFade;
             jawSampleTime=now;
@@ -1647,7 +1659,8 @@ namespace StarlightCabaret
         float JawLevel()
         {
             float now=Time.unscaledTime;
-            return Mathf.Max(JawTail(now),now<talkUntil?talkLevel:0);
+            float gap=gapOpening*Mathf.Clamp01((gapUntil-now)/.35f);
+            return Mathf.Max(gap,Mathf.Max(JawTail(now),now<talkUntil?talkLevel:0));
         }
         // What a guest is drawn from: the game's own avatar as it ships (Resources "PlayerAvatar"), not this player's own
         // avatar as it is now. The own one carries whatever has been done to it here: the stock game draws it for
