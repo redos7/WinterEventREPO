@@ -361,6 +361,9 @@ struct Puff {
     kind: u8,
     v: [f32; 3],
     hit: Vec<i32>,
+    // Impact in each victim's upright frame, measured from the feet.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    anchors: std::collections::BTreeMap<i32, [f32; 3]>,
     /// How many pieces of it lie about as lumps (2.18.1): the client's burst flings crumbs then, not clods.
     pieces: u8,
     /// Who threw it (2.25; 0 unknown): the thrower's own client shows its hit.
@@ -931,7 +934,13 @@ impl Room {
             self.snow.puffs.remove(0);
         }
         let v = if velocity.is_finite() { velocity } else { Vector::ZERO };
-        self.snow.puffs.push(Puff { n: self.snow.serial, at: at.to_array(), size, kind, v: v.to_array(), hit, pieces, by: 0, down: Vec::new(), tick });
+        let anchors = hit.iter().filter_map(|actor| {
+            let p = self.players.get(actor)?;
+            let delta = at - self.physics.bodies[p.body].translation();
+            let (sin, cos) = p.input.as_ref().map_or(0., |i| i.yaw).to_radians().sin_cos();
+            Some((*actor, [cos * delta.x - sin * delta.z, delta.y + p.half(), sin * delta.x + cos * delta.z]))
+        }).collect();
+        self.snow.puffs.push(Puff { anchors, n: self.snow.serial, at: at.to_array(), size, kind, v: v.to_array(), hit, pieces, by: 0, down: Vec::new(), tick });
         self.revision += 1;
     }
     /// A lump broken on a blow falls into pieces (2.18.1): lumps of their own, set round where it broke and flung out
@@ -2263,6 +2272,20 @@ mod snow_regression {
         }
         assert!(r.snow.men.iter().flatten().any(|m| m.authored == 0 && m.lumps.len() == def.radii.len()), "the estate's snowman is built again");
     }
+    #[test]
+    fn snow_impact_anchor_keeps_the_facing_at_contact() {
+        let mut r = field(1, OPEN);
+        r.input(1, Input { seq: 1, yaw: 90., ..Default::default() }).unwrap();
+        let p = &r.players[&1];
+        let feet = r.physics.bodies[p.body].translation() - Vector::Y * p.half();
+        r.snow_burst(feet + Vector::new(0.2, 1.4, -0.05), 0.1, 3, Vector::ZERO, vec![1], 0);
+        r.input(1, Input { seq: 2, yaw: -90., ..Default::default() }).unwrap();
+        let puff = r.snow.puffs.last().unwrap();
+        let contact = Vector::from_array(puff.anchors[&1]);
+        assert!((contact - Vector::new(0.05, 1.4, 0.2)).length() < 0.0001);
+        assert_eq!(json!(puff)["anchors"]["1"], json!(contact.to_array()));
+    }
+
     #[test]
     fn a_snowball_thrown_hard_is_gone_and_a_heavy_lump_knocks_one_down() {
         let mut r = field(2, OPEN);

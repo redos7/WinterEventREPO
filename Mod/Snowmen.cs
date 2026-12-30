@@ -378,7 +378,7 @@ namespace StarlightCabaret
                         HallLightScenes.InHall(transform.InverseTransformPoint(at))) continue;
                     bool me = Caught(hits, n);
                     // Whom it caught, as each sees it (2.25): snow on one's own screen, the others struck, the thrower's hit.
-                    if (hits != null && (hits.Count > 0 || SnowHitsPending)) SnowHits.Told(n, at, size, v, hits, (int?)p["by"] ?? 0, p["down"] as JArray);
+                    if (hits != null && (hits.Count > 0 || SnowHitsPending)) SnowHits.Told(n, at, size, v, hits, (int?)p["by"] ?? 0, p["down"] as JArray, p["anchors"] as JObject);
                     // What a thrown ball leaves on what it struck, by this word alone: one place for everybody. Not on somebody.
                     if (kind > 0 && burst != null && ((int?)p["pieces"] ?? 0) == 0 && (hits == null || hits.Count == 0) && NativeCabaretClient.Implements("snow_impact"))
                         burst.Splat(at, size, v, q => hall != null && hall.Icy(q));
