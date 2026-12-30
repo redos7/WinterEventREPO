@@ -64,13 +64,18 @@ namespace StarlightCabaret
         readonly Dictionary<int, float> victimSeen = new Dictionary<int, float>();
 
         /// A puff the server told of (`n` its number, `hit` whom it caught, `by` who threw it, 0 unknown).
-        internal static void Told(int n, Vector3 at, float size, Vector3 v, JArray hit, int by, JArray down = null)
+        internal static void Told(int n, Vector3 at, float size, Vector3 v, JArray hit, int by, JArray down = null, JObject anchors = null)
         {
             var self = instance; if (!self) return;
             int me = CabaretNetwork.Actor; float now = Time.unscaledTime;
             var caught = hit == null ? new List<int>() : hit.Select(h => (int)h).ToList();
             // Those it knocked down (2.25: by chance, the server's word only): a heavier hit.
             var felled = down == null ? new HashSet<int>() : new HashSet<int>(down.Select(h => (int)h));
+            Vector3? Anchor(int actor)
+            {
+                if (!(anchors?[actor.ToString()] is JArray a) || a.Count != 3) return null;
+                return new Vector3((float)a[0], (float)a[1], (float)a[2]);
+            }
             // Guesses of ours near this place that it does not bear out: taken back.
             for (int i = self.guessed.Count - 1; i >= 0; i--)
             {
@@ -78,7 +83,23 @@ namespace StarlightCabaret
                 if (now - g.time > 2.5f) { self.guessed.RemoveAt(i); continue; }
                 if (Vector3.Distance(g.at, at) > 1.6f) continue;
                 self.guessed.RemoveAt(i);
-                if (caught.Remove(g.actor)) { Confirmed++; Trace("confirm " + g.actor); if (felled.Contains(g.actor)) { var gg = NativeCabaretClient.FindGuest(g.actor); if (gg) self.Felled(g.actor, gg, at, size, v); } continue; }
+                if (caught.Remove(g.actor))
+                {
+                    Confirmed++; Trace("confirm " + g.actor);
+                    var gg = NativeCabaretClient.FindGuest(g.actor);
+                    // Replace the guessed mark without replaying sound, particles or flinch.
+                    if (gg && Anchor(g.actor) is Vector3 local && self.bodies.TryGetValue(g.actor, out var body))
+                    {
+                        if (g.patch != null)
+                        {
+                            self.patches.Remove(g.patch);
+                            if (g.patch.go) Destroy(g.patch.go);
+                        }
+                        self.Stick(g.actor, body, gg, at, size, v, local);
+                    }
+                    if (gg && felled.Contains(g.actor)) self.Felled(g.actor, gg, at, size, v);
+                    continue;
+                }
                 Retracted++; Trace("retract " + g.actor); if (g.patch != null) g.patch.until = Mathf.Min(g.patch.until, now);
             }
             foreach (int actor in caught)
@@ -90,7 +111,7 @@ namespace StarlightCabaret
                     var thrower = by != 0 && by != me ? NativeCabaretClient.FindGuest(by) : null; self.Victim(at, size, thrower ? thrower.position : (Vector3?)null, v, felled.Contains(me)); continue;
                 }
                 var guest = NativeCabaretClient.FindGuest(actor); if (!guest) continue;
-                self.Hit(actor, guest, at, size, v, false);
+                self.Hit(actor, guest, at, size, v, false, Anchor(actor));
                 if (felled.Contains(actor)) self.Felled(actor, guest, at, size, v);
                 if (by == me && by != 0) self.Pok(.8f);
             }
@@ -253,7 +274,7 @@ namespace StarlightCabaret
         static readonly int Overlay = Shader.PropertyToID("_ColorOverlay"), OverlayAmount = Shader.PropertyToID("_ColorOverlayAmount");
         MaterialPropertyBlock flashBlock;
 
-        Patch Hit(int actor, Transform guest, Vector3 at, float size, Vector3 v, bool predicted)
+        Patch Hit(int actor, Transform guest, Vector3 at, float size, Vector3 v, bool predicted, Vector3? anchor = null)
         {
             Struck++; Trace("struck " + actor + (predicted ? " predicted" : ""));
             var view = guest.GetComponent<NativeGuestView>();
@@ -273,7 +294,7 @@ namespace StarlightCabaret
             Flakes(at, v, size);
             // The body's own thud where it was hit (the stock land sound), under the snow's.
             try { var me = PlayerAvatar.instance; if (me && me.landSound != null) me.landSound.Play(at, .9f); } catch (Exception) { }
-            return Stick(actor, body, guest, at, size, v);
+            return Stick(actor, body, guest, at, size, v, anchor);
         }
 
         /// Bright flakes off the one hit (the unlit puff of Snowmen, which shows at night): a ring out of the body and a spray
@@ -289,8 +310,10 @@ namespace StarlightCabaret
             }
         }
 
-        Patch Stick(int actor, Body body, Transform guest, Vector3 at, float size, Vector3 velocity)
+        Patch Stick(int actor, Body body, Transform guest, Vector3 at, float size, Vector3 velocity, Vector3? anchor)
         {
+            // Rebase the contact on the rendered guest, independent of snapshot latency.
+            if (anchor.HasValue) at = guest.TransformPoint(anchor.Value);
             // The puff reports the ball centre. It can already be well inside
             // the guest, where Bounds.ClosestPoint would just return that centre.
             // Work in each moving part's own frame so a turned arm still fits.
@@ -321,13 +344,24 @@ namespace StarlightCabaret
                 // A costume can span both sides of the face. Its bounds
                 // include the empty space between headphones or hair.
                 bool mouth = Mathf.Abs(p.x) <= b.extents.x && p.z <= b.extents.z + size + .12f;
-                if ((mouth || best == jaw || best.name == "mesh_head_top") &&
-                    p.z > 0 && p.y >= b.extents.y - .045f &&
-                    (best == jaw || p.y <= b.extents.y + .04f))
+                // The standing rigs share the same mouth band above the feet.
+                // Decide from the collision pose before a speaking upper head
+                // can win the nearest-renderer test on just one peer.
+                bool standing = anchor.HasValue && anchor.Value.y >= 1.30f;
+                if (standing)
+                {
+                    var contact = anchor.Value;
+                    lip = contact.y <= 1.42f && Mathf.Abs(contact.x) <= b.extents.x &&
+                        contact.z > 0 && contact.z <= b.extents.z + size + .12f;
+                }
+                else
+                    lip = (mouth || best == jaw || best.name == "mesh_head_top") &&
+                        p.z > 0 && p.y >= b.extents.y - .045f &&
+                        (best == jaw || p.y <= b.extents.y + .04f);
+                if (lip)
                 {
                     on = at;
                     best = jaw;
-                    lip = true;
                 }
             }
             var mine = patches.Where(p => p.actor == actor).ToList();
@@ -362,6 +396,7 @@ namespace StarlightCabaret
             // to its round section in local space, including the head cap.
             float width = Mathf.Lerp(.21f, .3f, Mathf.InverseLerp(.1f, .4f, size));
             float height = width * .88f, depth = width * .21f;
+            Vector3? rim = null;
             var up = part.up;
             bool arm = part.name.StartsWith("mesh_arm_"), leg = part.name.StartsWith("mesh_leg_");
             bool head = part.name == "mesh_head_top";
@@ -392,6 +427,13 @@ namespace StarlightCabaret
                     along = Mathf.Min(along, half - height * .5f);
                 }
                 var radial = Vector3.ProjectOnPlane(point, axis);
+                // Use the same bearing regardless of stride or speech pose.
+                bool anchoredRim = lip && anchor.HasValue && anchor.Value.z > 0;
+                if (anchoredRim)
+                {
+                    radial = Vector3.ProjectOnPlane(anchor.Value, Vector3.up);
+                    along = half - height * .5f;
+                }
                 if (head)
                 {
                     float cap = half - radius;
@@ -400,7 +442,9 @@ namespace StarlightCabaret
                 }
                 if (radial.sqrMagnitude < .000001f) radial = Vector3.forward;
                 normal = part.TransformDirection(radial.normalized);
-                on = part.TransformPoint(bounds.center + axis * along + radial.normalized * radius);
+                var surface = bounds.center + axis * along + radial.normalized * radius;
+                if (anchoredRim) rim = surface;
+                on = part.TransformPoint(surface);
                 up = part.TransformDirection(axis);
                 // The eye bulges past the head. Seat a direct hit on its
                 // surface but keep the patch parented to the stable head.
@@ -419,7 +463,8 @@ namespace StarlightCabaret
             }
             if (Mathf.Abs(Vector3.Dot(normal, up)) > .99f) up = part.forward;
             var go = new GameObject("Snow patch"); go.transform.SetParent(best.transform, true);
-            go.transform.position = on;
+            if (rim.HasValue) go.transform.localPosition = rim.Value;
+            else go.transform.position = on;
             go.transform.rotation = Quaternion.LookRotation(normal, up);
             var lossy = part.lossyScale; float s = Mathf.Max(.0001f, (Mathf.Abs(lossy.x) + Mathf.Abs(lossy.y) + Mathf.Abs(lossy.z)) / 3);
             go.transform.localScale = new Vector3(width, height, depth) / s;
