@@ -1622,19 +1622,32 @@ namespace StarlightCabaret
         internal void Talk(float level){talkLevel=level;talkUntil=Time.unscaledTime+.25f;}
         // A remote speaker can report zero between packets. Keep a small
         // opening through brief gaps without extending the speaking indicator.
-        float jawRelease;
+        const float JawFade = .36f;
+        float jawRemaining, jawSampleTime, jawDeadline, jawPeak;
         internal void RemoteSpeech(float level,bool muted)
         {
             Talk(muted?0:level);
-            if(muted)jawRelease=0;
-            else if(level>.005f)
-                jawRelease=Mathf.Max(jawRelease,Time.unscaledTime+.32f*Mathf.Clamp01(level/.08f));
+            if(muted) { jawRemaining=jawPeak=0; return; }
+            if(level<=.005f)return;
+            float now=Time.unscaledTime;
+            jawPeak=Mathf.Min(.08f,Mathf.Max(level,JawTail(now)-.32f*Time.unscaledDeltaTime));
+            jawRemaining=JawFade;
+            jawSampleTime=now;
+            jawDeadline=now+.75f;
+        }
+        float JawTail(float now)
+        {
+            if(jawRemaining<=0 || now>=jawDeadline)return 0;
+            // A stalled frame is not a sequence of silent voice samples.
+            // Limit its contribution, but bound the total hold in real time.
+            jawRemaining=Mathf.Max(0,jawRemaining-Mathf.Clamp(now-jawSampleTime,0,.05f));
+            jawSampleTime=now;
+            return jawPeak*Mathf.Clamp01(jawRemaining/.20f);
         }
         float JawLevel()
         {
             float now=Time.unscaledTime;
-            float tail=Mathf.Min(.08f,Mathf.Max(0,jawRelease-now)*.32f);
-            return Mathf.Max(tail,now<talkUntil?talkLevel:0);
+            return Mathf.Max(JawTail(now),now<talkUntil?talkLevel:0);
         }
         // What a guest is drawn from: the game's own avatar as it ships (Resources "PlayerAvatar"), not this player's own
         // avatar as it is now. The own one carries whatever has been done to it here: the stock game draws it for
