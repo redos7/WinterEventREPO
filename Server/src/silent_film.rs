@@ -91,7 +91,7 @@ fn install_film(physics: &mut PhysicsWorld, map: &Map) -> Option<Vector> {
 
 /// Whether a body that has the flag is in the film.
 fn in_film(door: Vector, at: Vector) -> bool {
-    far_west(door, at) && at.z - door.z > FILM_SOUTH - 24.35 // (the door stands at 24.35 of the map)
+    far_west(door, at) && at.z - door.z > FILM_SOUTH - 24.35 && !in_midnight(door, at)
 }
 impl Player {
     fn in_film(&self, door: Option<Vector>, at: Vector) -> bool {
@@ -939,7 +939,7 @@ mod film_tests {
                 "guest {a} walked {}, stood {} ticks", guest.walked, guest.stood);
         }
         assert_eq!(owner(&r), Some(1), "of those who have none, the one who came in first");
-        assert_eq!(r.snapshot()["properties"][FINERIES_KEY], json!([2, 0, 0, 1, 0]));
+        assert_eq!(r.snapshot()["properties"][FINERIES_KEY], json!([2, 0, 0, 1, 0, 0]));
         r.fineries_ask(1, 2).unwrap();
         wait(&mut r, 24.);
         let p = &r.players[&1];

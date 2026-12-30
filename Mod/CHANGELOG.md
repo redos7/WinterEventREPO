@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.34.100
+
+- A ticking present by the tree leads to Midnight Chimes above the snow-covered rooftops. Jump the hand of a giant clock alone or with friends. Ring twelve chimes to light up the New Year sky.
+- Watch the tower and fireworks shimmer in the enamel dial. The moving hand and bursts of colour light up the brass trim on the uniform.
+- Earn the Midnight Sentinel uniform with a working clock, a swaying plume and a winding key. Update the mod and the native world together. Back up the world before playing.
+- За ёлкой тикает подарок. В «Бое курантов» перепрыгивайте стрелку огромных часов над заснеженным городом. На двенадцатом ударе начнётся новогодний салют.
+- В эмали циферблата отражаются башня и салют. По латунной отделке мундира пробегают блики от стрелки и фейерверков.
+- Награда — мундир Стража полуночи с часами, подвижным плюмажем и заводным ключом. Обновите мод и игровой сервер вместе. Перед запуском сохраните копию мира.
+
 ## 2.34.99
 
 - A sixth secret place hides in the greenhouse. Follow the lights, ride the wind from flower to flower and call the Firebird at sunrise. Its costume has a moving crest, wings and a fan of tail feathers.

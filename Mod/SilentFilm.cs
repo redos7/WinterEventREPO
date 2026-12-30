@@ -16,7 +16,7 @@ namespace StarlightCabaret
         internal static readonly Vector3 FilmAt = new(-230, -60, 100);
         Film film;
         /// In the film's part of the map. The library's flag is on there as well: this tells them apart.
-        internal static bool InFilm(Vector3 world) { var p = world - CabaretPlugin.Origin; return p.x < -150 && p.z > 50; }
+        internal static bool InFilm(Vector3 world) { var p = world - CabaretPlugin.Origin; return p.x < -150 && p.z > 50 && p.z <= 155; }
         /// This guest is in it. Nothing of the estate is within reach then.
         internal static bool Filmed => instance && instance.film != null && instance.film.Inside;
         /// The curtains open for it as for any film.
@@ -351,7 +351,7 @@ namespace StarlightCabaret
             void Pieces(Vector3 body)
             {
                 int mask = Told(0), here = -1;
-                if (NativeCabaretClient.InDoorway && !Inside && !InDawn(body))
+                if (NativeCabaretClient.InDoorway && !Inside && !InDawn(body) && !InMidnight(body))
                     here = Aloft(body) ? 3 : FarWest(body) ? 1 : UnderIce(body) ? 2 : 0;
                 if (gone >= 0) { Flutter(); return; }
                 if (here != lyingAt && lying) ClearPieces();

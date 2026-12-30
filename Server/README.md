@@ -736,3 +736,11 @@ it was being set down on. The hold remembers where it was last pulled to (`Grab:
   lets out a few seconds of inputs at once; those are taken, not refused, and inputs beyond the bucket
   are dropped without an error reply each. Joins and leaves are logged with the time, the actor, how long
   they stayed and how long before leaving their last input came.
+
+## Midnight Chimes (2.34.100, spoilers)
+
+Install the matching client and native world. Back up the world directory before the first save. Existing wardrobe slots keep their identifiers. The new slot adds preset 60. Previous builds do not know about its ownership.
+
+Crouch at the parcel behind the hall tree and use it to reach the dial. Use the second parcel by the small fir to return. The server advertises `midnight`. The property `StarlightCabaret.midnight` carries the start time, chime count, latest hit time, last actor and finale time. Timestamps use the room clock in milliseconds. The only requests are `.use` with 0 to enter or 1 to exit. The movement solver determines every hit.
+
+Stay between the gold rings at radii 2.4 and 9.6 m. The second hand takes 4 seconds per turn for two turns, then 3.2 for four, then 2.6. Each jump can ring once. Twelve shared hits start a 24-second fireworks show. Four seconds into the show, the first eligible guest to have cleared the hand twice and still be on the plaza wins the Midnight Sentinel. The centre and the outer rim are safe to stand on. Collect it at V. The next round starts after the show. An empty clock resets after 45 seconds. Neither reset revokes a costume. The wardrobe desk command for the seventh suit is `release6`.

@@ -120,3 +120,11 @@ numbers here are what the records cover, not more:
 
 The terms of those services apply in addition to the MIT licence (see `LICENSE` and `THIRD_PARTY_NOTICES.md`).
 R.E.P.O. and its assets belong to semiwork and are not covered by anything in this package.
+
+## Midnight Chimes
+
+The clock plaza, snowy skyline and ticking parcel are original procedural meshes. Rebuild with `python3 -B Authoring/midnight_chimes.py` (uses `midnight_geo.py`). The second hand and shell trajectories are drawn by MidnightDial and MidnightSky. MidnightSound composes the bells, clockwork and New Year waltz at runtime. The uniform and portrait are made by `Authoring/nutcracker_suit.py` and `Authoring/nutcracker_portrait.py`. The older midnight train still uses its own `Authoring/midnight.py`.
+
+Rebuild the enamel and uniform shaders from the repository root with `python3 Authoring/Midnight/build.py /path/to/Unity`. Use the Unity 6000.3.28f1 editor executable with Windows Mono build support. A temporary Built-in Pipeline project produces `Mod/Midnight/midnight-d3d11` and `build.json`. Packaging checks the editor version and hashes of both shader sources, the editor script and the bundle.
+
+ClockEnamel reads the material number from the first UV channel and emission from vertex alpha. It shares one clipped planar reflection across the dial, limited to half the camera resolution and 896 pixels wide. MidnightLight releases the render target on exit. Sentinel uses the same hand phase and the positions and colours of the fireworks. The existing StillLand and costume materials remain available if the new shaders cannot load.

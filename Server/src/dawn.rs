@@ -453,7 +453,7 @@ mod dawn_tests {
         assert!(r.activities.finery[5].is_none(), "bird still in flight");
         wait(&mut r, 0.4);
         assert_eq!(row(&r, 1)["fineries"], 128);
-        assert_eq!(r.snapshot()["properties"][FINERIES_KEY], json!([0, 0, 0, 0, 1]));
+        assert_eq!(r.snapshot()["properties"][FINERIES_KEY], json!([0, 0, 0, 0, 1, 0]));
         assert!(ask(&mut r, 1, FINERIES_KEY, 51).is_err(), "must approach stand");
         walk(&mut r, 1, plan.stand);
         ask(&mut r, 1, FINERIES_KEY, 51).unwrap();

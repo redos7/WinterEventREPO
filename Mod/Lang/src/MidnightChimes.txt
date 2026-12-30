@@ -1,0 +1,28 @@
+= В коробке тикают часы…
+> Something is ticking in the box…
+= Подарок тикает • Присядьте у банта
+> A ticking present • Crouch by the bow
+=    Потянуть за золотую ленту
+>    Pull the golden ribbon
+=    Вернуться к ёлке в зале
+>    Return to the tree in the hall
+= С Новым годом! • Смотрите на небо
+> Happy New Year! • Look up at the sky
+= Страж полуночи ваш • Заберите у цифры V
+> The Midnight Sentinel is yours • Collect it by V
+= С Новым годом!
+> Happy New Year!
+= Новый круг через {0} с
+> New round in {0}s
+= Бой курантов {0}/12 • Встаньте между золотыми кольцами
+> Chimes {0}/12 • Stand between the gold rings
+= Прыгайте! • Куранты {0}/12
+> Jump now! • Chimes {0}/12
+= Есть! • Куранты {0}/12 • Ваши прыжки {1}/2
+> Nice! • Chimes {0}/12 • Your jumps {1}/2
+= Перепрыгните стрелку • Куранты {0}/12 • Вы {1}/2
+> Jump over the hand • Chimes {0}/12 • You {1}/2
+= Вместе! • Куранты {0}/12
+> Together! • Chimes {0}/12
+= Перепрыгните стрелку • Куранты {0}/12
+> Jump over the hand • Chimes {0}/12

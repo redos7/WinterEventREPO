@@ -47,6 +47,7 @@ namespace StarlightCabaret
             (L.T("Ангел"), L.T("Ведущий · белые крылья"), ""), (L.T("Демон"), L.T("Ведущий · лава и пламя"), ""), (L.T("Король"), L.T("Ведущий · мантия и корона"), ""), (L.T("Леди"), L.T("Ведущая · вечернее платье"), ""), // HostSuits.cs
             ("", "", ""), // 58 is the prison robe, never on the rack.
             ("", "", ""), // FineryKin.Firebird
+            ("", "", ""), // FineryKin.Sentinel
         });
         /// Pictures in the sheet of portraits; the single ones have their own.
         internal const int Pictured = 49;

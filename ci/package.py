@@ -89,8 +89,18 @@ loading_sprites = ('Foreground', 'Midground', 'Background', 'Engine', 'Wagon', '
 loading_art = [*(mod / 'LoadingArt' / (name + '.png') for name in loading_sprites), *mod.joinpath('NoticeArt').glob('*.png')]
 inputs = sorted([project, dll, fire_bundle, fire_record, sky_bundle, sky_record, bundle, bake_record, letter_bundle, letter_bundle.with_name("build.json"), *mod.joinpath("FestiveSurfaces").glob("*.png"), *mod.joinpath("FireArt").glob("*.png"), *mod.joinpath("FestiveFonts").glob("*.ttf"), mod / "FestiveFonts/LICENSES.txt", *join_art, *loading_art, Path('Map/StarlightCabaret.glb'), Path('Map/QuestWing.glb'), *Path('Map').glob('QuestWing2.glb'), Path('Mod/Quest/wing.json'), Path('Mod/Quest/stationmaster.bin'), mod / 'Lang/strings.json', *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
 inputs.extend(mod / 'Grounds' / name for name in ('terrain.json', 'crawlway.json', 'snowmask.png'))
-inputs.extend(mod / 'Places' / name for name in ('places.json','KuzmaAndVarya.jpg','songbird.bin','winterplaces.bin','moondoor.bin','dawn.bin','dawn-bird.bin'))
-inputs.extend([Path('Server/data/dawn.json'), mod / 'Finery/kin5.bin', mod / 'Finery/portrait5.png'])
+inputs.extend(mod / 'Places' / name for name in ('places.json','KuzmaAndVarya.jpg','songbird.bin','winterplaces.bin','moondoor.bin','dawn.bin','dawn-bird.bin','midnight.bin'))
+inputs.extend([Path('Server/data/dawn.json'), mod / 'Finery/kin5.bin', mod / 'Finery/portrait5.png', mod / 'Finery/kin6.bin', mod / 'Finery/portrait6.png'])
+clock_src = Path('Authoring/Midnight')
+clock_bundle = mod / 'Midnight/midnight-d3d11'
+clock_record = clock_bundle.with_name('build.json')
+clock = json.loads(clock_record.read_text())
+if (clock['editor'] != '6000.3.28f1' or clock['target'] != 'Windows/D3D11' or
+    clock['bundle'] != hashlib.sha256(clock_bundle.read_bytes()).hexdigest() or
+    clock['sources'] != {p.relative_to(clock_src).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+                         for p in (clock_src/'Assets').rglob('*') if p.is_file()}):
+    raise SystemExit('Rebuild the clock square and uniform shaders with Authoring/Midnight/build.py.')
+inputs.extend([clock_bundle, clock_record])
 inputs.append(Path('Server/data/snow_roofs.json'))
 inputs.append(Path('Server/data/library.json'))
 inputs.append(Path('Server/data/library_stairs.json'))

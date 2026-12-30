@@ -101,9 +101,9 @@ fn install_glass(physics: &mut PhysicsWorld, map: &Map) -> Result<Option<Vector>
 
 /// Whether a body that has the flag stands in the town, and not in the library.
 fn behind_glass(door: Vector, at: Vector) -> bool {
-    far_west(door, at) && !in_film(door, at) && !in_dawn(door, at)
+    far_west(door, at) && !in_film(door, at) && !in_dawn(door, at) && !in_midnight(door, at)
 }
-/// Neither the library nor anything of the estate: the glass, the film or the garden.
+/// The glass, film, garden and midnight plaza share the library's collision layer.
 fn far_west(door: Vector, at: Vector) -> bool {
     at.x - door.x < GLASS_WEST + 42.25
 }

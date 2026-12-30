@@ -1,0 +1,10 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "Windows/D3D11",
+  "bundle": "7a7a5562f68c93784c3d9e2d18f6acff8e12ea82f344b7d9caac9e526ec22af2",
+  "sources": {
+    "Assets/ClockEnamel.shader": "e3c66fddcc329c3d8ed84b9ea15927638fa3ac99fa44a3c1ebcdd199ec901463",
+    "Assets/Editor/BuildChimes.cs": "570657afecc7f8da1e6a9e688c94cb0445e5168967eea81b8b942468d97b1fba",
+    "Assets/Sentinel.shader": "54433b145e5a59a1b8ade634a148a3cdbc55b212ef019d73cf36e6cd4854c61a"
+  }
+}

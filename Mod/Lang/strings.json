@@ -5932,6 +5932,62 @@
    "ru": "Назад",
    "en": "Back"
   },
+  "midnightchimes.03d06adb": {
+   "ru": "   Вернуться к ёлке в зале",
+   "en": "   Return to the tree in the hall"
+  },
+  "midnightchimes.068718da": {
+   "ru": "Новый круг через {0} с",
+   "en": "New round in {0}s"
+  },
+  "midnightchimes.1fd63bf2": {
+   "ru": "Прыгайте! • Куранты {0}/12",
+   "en": "Jump now! • Chimes {0}/12"
+  },
+  "midnightchimes.2672afc3": {
+   "ru": "   Потянуть за золотую ленту",
+   "en": "   Pull the golden ribbon"
+  },
+  "midnightchimes.5446586b": {
+   "ru": "С Новым годом!",
+   "en": "Happy New Year!"
+  },
+  "midnightchimes.875d8740": {
+   "ru": "Вместе! • Куранты {0}/12",
+   "en": "Together! • Chimes {0}/12"
+  },
+  "midnightchimes.9d39375f": {
+   "ru": "Есть! • Куранты {0}/12 • Ваши прыжки {1}/2",
+   "en": "Nice! • Chimes {0}/12 • Your jumps {1}/2"
+  },
+  "midnightchimes.ae9681d3": {
+   "ru": "В коробке тикают часы…",
+   "en": "Something is ticking in the box…"
+  },
+  "midnightchimes.b5c3bdf1": {
+   "ru": "Перепрыгните стрелку • Куранты {0}/12 • Вы {1}/2",
+   "en": "Jump over the hand • Chimes {0}/12 • You {1}/2"
+  },
+  "midnightchimes.c06b6aa2": {
+   "ru": "Подарок тикает • Присядьте у банта",
+   "en": "A ticking present • Crouch by the bow"
+  },
+  "midnightchimes.cfd925c1": {
+   "ru": "Перепрыгните стрелку • Куранты {0}/12",
+   "en": "Jump over the hand • Chimes {0}/12"
+  },
+  "midnightchimes.d1ae6728": {
+   "ru": "С Новым годом! • Смотрите на небо",
+   "en": "Happy New Year! • Look up at the sky"
+  },
+  "midnightchimes.d4bc13e7": {
+   "ru": "Бой курантов {0}/12 • Встаньте между золотыми кольцами",
+   "en": "Chimes {0}/12 • Stand between the gold rings"
+  },
+  "midnightchimes.f1c84e8f": {
+   "ru": "Страж полуночи ваш • Заберите у цифры V",
+   "en": "The Midnight Sentinel is yours • Collect it by V"
+  },
   "midnightpost.0fa3f7dd": {
    "ru": "ель",
    "en": "fir"
@@ -6155,6 +6211,26 @@
   "nativecabaretclient.fb84e0b6": {
    "ru": "Связь прервалась. Возвращаемся… (",
    "en": "The connection was lost. Coming back… ("
+  },
+  "nutcracker.43bb1455": {
+   "ru": "Ваши прыжки в этом круге {0}/2",
+   "en": "Your jumps this round {0}/2"
+  },
+  "nutcracker.6521fb0f": {
+   "ru": "Ваши прыжки 1/2 • Ещё раз перепрыгните стрелку",
+   "en": "Your jumps 1/2 • Jump over the clock hand once more"
+  },
+  "nutcracker.aa76e8b4": {
+   "ru": "Ваши прыжки 2/2 • Доведите бой до 12 и останьтесь на салют",
+   "en": "Your jumps 2/2 • Ring all 12 chimes and stay for the fireworks"
+  },
+  "nutcracker.bd416cc3": {
+   "ru": "Страж полуночи • Дважды перепрыгните стрелку",
+   "en": "Midnight Sentinel • Jump over the clock hand twice"
+  },
+  "nutcracker.fa1ec6b4": {
+   "ru": "Перепрыгивайте стрелку между золотыми кольцами. Каждый удачный прыжок даёт один удар курантов из двенадцати. Стражем станет тот, кто первым перепрыгнет стрелку дважды и останется на площади ещё 4 секунды после начала салюта.",
+   "en": "Jump over the clock hand between the golden rings. Each successful jump rings one of twelve chimes. The first guest to clear the hand twice and stay in the square for the first 4 seconds of the fireworks becomes the Sentinel."
   },
   "owldelivery.01e4705e": {
    "ru": "   Поставить совиную печать",

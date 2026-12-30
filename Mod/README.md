@@ -2,6 +2,13 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.100
+
+- A ticking present by the tree leads to Midnight Chimes above the snow-covered rooftops. Jump the hand of a giant clock alone or with friends. Ring twelve chimes to light up the New Year sky.
+- Earn the Midnight Sentinel uniform with a working clock, a swaying plume and a winding key. Update the mod and the native world together. Back up the world before playing.
+- За ёлкой тикает подарок. В «Бое курантов» перепрыгивайте стрелку огромных часов над заснеженным городом. На двенадцатом ударе начнётся новогодний салют.
+- Награда — мундир Стража полуночи с часами, подвижным плюмажем и заводным ключом. Обновите мод и игровой сервер вместе. Перед запуском сохраните копию мира.
+
 ## 2.34.99
 
 - A sixth secret place hides in the greenhouse. Follow the lights, ride the wind from flower to flower and call the Firebird at sunrise. Its costume has a moving crest, wings and a fan of tail feathers.

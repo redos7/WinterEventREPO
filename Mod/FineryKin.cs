@@ -13,16 +13,15 @@ namespace StarlightCabaret
     {
         internal const string Key = "StarlightCabaret.fineries";
         // Costume numbers are permanent. The host and prison costumes came between film and dawn.
-        internal const int Firebird = 59;
-        const int Bird = 4;
-        static readonly int[] presets = { 50, 51, 52, 53, Firebird };
+        internal const int Firebird = 59, Sentinel = 60;
+        static readonly int[] presets = { 50, 51, 52, 53, Firebird, Sentinel };
         internal static int Preset(int kind) => presets[kind];
         static int Kind(int preset) => Array.IndexOf(presets, preset);
         sealed class Suit { internal FineryModel Model; internal JObject Words; internal Texture2D Portrait; internal bool Failed; internal Texture2D Frames; }
-        static readonly Suit[] suits = { new(), new(), new(), new(), new() };
-        static readonly int[] covers = { 9, 8, 7, 5, 5 };
+        static readonly Suit[] suits = { new(), new(), new(), new(), new(), new() };
+        static readonly int[] covers = { 9, 8, 7, 5, 5, 5 };
         /// How far what one looks through may fly from where it rests.
-        internal static readonly float[] Loose = { 0, .9f, 3.4f, 0, 0 };
+        internal static readonly float[] Loose = { 0, .9f, 3.4f, 0, 0, 0 };
         static bool shaders;
 
         internal static bool Is(int preset) => Kind(preset) >= 0;
@@ -32,16 +31,16 @@ namespace StarlightCabaret
         static int Told(JObject row) => Known ? (int?)row?["fineries"] ?? 0 : 0;
         static int Me => Told(NativeCabaretClient.PlayerRow(CabaretNetwork.Actor));
         internal static int Stands(int kind) => CabaretNetwork.Room?.CustomProperties[Key] is int[] a && a.Length > kind ? a[kind] : 0;
-        // Bits 0..3 hold the original four claims, 4..6 the worn index. Bit 7 lets older
-        // clients keep seeing the ordinary cover when the Firebird is equipped.
-        internal static bool Promised(int kind) => (Me >> (kind == Bird ? 7 : kind) & 1) != 0;
+        // Bits 0..3 hold the original four claims, 4..6 the worn index, 7 and 8
+        // the Firebird and Sentinel. Older clients keep seeing the cover.
+        internal static bool Promised(int kind) => (Me >> (kind < 4 ? kind : kind + 3) & 1) != 0;
         internal static bool Mine(int preset)
         {
             int k = Kind(preset);
             return k >= 0 && Promised(k) && Stands(k) != 1;
         }
         /// Theirs, of whichever kind: the first one counts too.
-        internal static bool Owner => (Me & 0x8f) != 0 || Finery.Promised;
+        internal static bool Owner => (Me & 0x18f) != 0 || Finery.Promised;
         /// The preset somebody has on, or 0.
         internal static int On(JObject row) { int k = ((Told(row) >> 4) & 7) - 1; return k >= 0 && k < presets.Length && Ready(k) ? Preset(k) : 0; }
         internal static int Worn => On(NativeCabaretClient.PlayerRow(CabaretNetwork.Actor));
@@ -72,7 +71,9 @@ namespace StarlightCabaret
                 if (!shaders) { shaders = true; FestiveShaders.Late("CabaretShaders.fineryKin"); }
                 Shader S(string n) { var s = FestiveShaders.Find("StarlightCabaret/" + n, null); return s ? s : throw new InvalidDataException("surface " + n); }
                 using var packed = typeof(FineryKin).Assembly.GetManifestResourceStream("FineryKin.suit" + (kind + 1));
-                suit.Model = new FineryModel(packed, null, S("FineryKin"), S("FineryKin"), S("FineryKinClear"));
+                var surface = S("FineryKin");
+                if (Preset(kind) == Sentinel) surface = FestiveShaders.Find("StarlightCabaret/Sentinel", surface);
+                suit.Model = new FineryModel(packed, null, surface, surface, S("FineryKinClear"));
                 // Snow that falls behind the glass is not drawn over it.
                 if (kind == 0) suit.Model.Clear.SetFloat("_Solid", 1);
                 if (kind == 3)
@@ -95,31 +96,48 @@ namespace StarlightCabaret
             if (preset == Finery.Preset) return Finery.Attach(mountFor, body, own, still);
             var near = new List<Renderer>(); var far = new List<Renderer>(); var model = suits[Kind(preset)].Model;
             const string Chest = "Cosmetic Parent - Body Top", Port = "Cosmetic Parent - Wing Left", Starboard = "Cosmetic Parent - Wing Right";
-            // Each wing turns about its own hinge on the chest. It never moves with the hands.
-            Transform left = null, right = null, torso = null;
-            Transform Mount(string name) => name is Port or Starboard or Chest ? (torso ??= mountFor(Chest)) : mountFor(name);
+            const string Winder = "Cosmetic Parent - Winding Key", Quill = "Cosmetic Parent - Plume Head Top", Hand = "Cosmetic Parent - Hand Head Top";
+            // Hinges share the guest's real sockets, including on the display form.
+            Transform left = null, right = null, torso = null, chest = null, head = null, key = null, plume = null, hand = null;
+            Transform Mount(string name) => name switch
+            {
+                Port or Starboard or Chest or Winder => torso ??= mountFor(Chest),
+                Head or Quill or Hand => head ??= mountFor(Head),
+                _ => mountFor(name)
+            };
             void Fit(string name, Transform root)
             {
-                if (name is not (Port or Starboard)) return;
-                root.localPosition = model.Rest[name].At - model.Rest[Chest].At;
-                if (name == Port) left = root; else right = root;
+                switch (name)
+                {
+                    case Chest: chest = root; return;
+                    case Port: left = root; break;
+                    case Starboard: right = root; break;
+                    case Winder: key = root; break;
+                    case Quill: plume = root; break;
+                    case Hand: hand = root; break;
+                    default: return;
+                }
+                root.localPosition = model.Rest[name].At - model.Rest[name is Quill or Hand ? Head : Chest].At;
             }
             var roots = model.Attach(Mount, LayerMask.NameToLayer("PlayerVisuals"), near, far, Fit);
             // The glass is worn on the shoulders, and a name belongs over it as over a hat.
             if (preset == Preset(0)) foreach (var list in new[] { near, far }) foreach (var r in list) if (r.sharedMaterial == model.Clear) r.name = Hat;
-            foreach (var root in roots)
-                if (root.transform.parent == torso && root.transform != left && root.transform != right)
-                {
-                    var drive = root.AddComponent<KinDrive>();
-                    drive.Configure(Kind(preset), body, near, far, own, still);
-                    drive.Left = left; drive.Right = right;
-                }
+            if (chest)
+            {
+                var drive = chest.gameObject.AddComponent<KinDrive>();
+                drive.Configure(Kind(preset), body, near, far, own, still);
+                drive.Left = left; drive.Right = right;
+                drive.Key = key; drive.Plume = plume; drive.Hand = hand;
+            }
             return roots;
         }
-        const string Hat = "Finery hat";
+        const string Hat = "Finery hat", Head = "Cosmetic Parent - Head Top";
         internal static void Hats(GameObject[] outfit, List<MeshRenderer> hats)
         {
-            foreach (var part in outfit) if (part) foreach (var r in part.GetComponentsInChildren<MeshRenderer>(true)) if (r.name == Hat) hats.Add(r);
+            // A hat can have multiple independently moving roots on the same socket.
+            foreach (var part in outfit) if (part)
+                foreach (var r in part.GetComponentsInChildren<MeshRenderer>(true))
+                    if ((r.name == Hat || part.transform.parent?.name == Head) && !hats.Contains(r)) hats.Add(r);
         }
 
         // ---- asked of the world
@@ -162,8 +180,8 @@ namespace StarlightCabaret
         Vector3 last, velocity, sway, swing, hem, trailing, ahead;
         NativeGuestView guest;
         internal float Live = 1, Fill;
-        internal Transform Left, Right;
-        float spread, plumage;
+        internal Transform Left, Right, Key, Plume, Hand;
+        float spread, plumage, winding;
 
         internal void Configure(int which, Transform wearer, List<Renderer> close, List<Renderer> away, bool local, bool standing)
         {
@@ -210,6 +228,7 @@ namespace StarlightCabaret
             if (now != distant) { distant = now; foreach (var r in near) if (r) r.enabled = !now; foreach (var r in far) if (r) r.enabled = now; }
 
             if (Left && Right) Spread(dt, up, along, fresh);
+            if (Key && Hand && Plume) Wind(dt, up, along);
             var ground = new Vector4(0, 1, 0, 9);
             if (!still && !gathered) { var n = transform.InverseTransformDirection(body.up); ground = n; ground.w = -Vector3.Dot(n, transform.InverseTransformPoint(at)); }
             block.Clear();
@@ -253,6 +272,24 @@ namespace StarlightCabaret
             Left.localRotation = Quaternion.Euler(pitch - roll, -sweep, -raise + roll);
             Right.localRotation = Quaternion.Euler(pitch + roll, sweep, raise + roll);
             plumage = .28f * breath + .74f * lift + .12f * wake;
+        }
+
+        // The red seconds hand ticks in time across the room. The winding key
+        // advances one tooth on every tick, gathering extra turns from movement.
+        void Wind(float dt, float up, float along)
+        {
+            uint ms = unchecked((uint)EstateCue.Clock) % 60000u;
+            float t = ms % 1000u * .001f, tick = Mathf.Clamp01(t * 6);
+            float seconds = ms / 1000u + tick * tick * (3 - 2 * tick) + .09f * Mathf.Sin(18 * t) * Mathf.Exp(-7 * t);
+            Hand.localRotation = Quaternion.AngleAxis(6 * seconds, Vector3.forward);
+            float stride = still ? 0 : Mathf.Clamp01(along / 5) * (1 - tuck);
+            winding = Mathf.Repeat(winding + dt * (130 * stride + 185 * Mathf.Max(0, bell)), 360);
+            Key.localRotation = Quaternion.AngleAxis(11 + 30 * seconds + winding, Vector3.forward);
+            float wave = Mathf.Sin(flow * 2.3f), bob = stride * Mathf.Sin(flow * 4.2f);
+            float lift = still ? 0 : Mathf.Clamp(up * .1f, -.6f, .6f);
+            Plume.localRotation = Quaternion.Euler(3 * wave - 11 * stride - 5 * lift, lag * 11,
+                3 * wave + 2 * bob + 10 * lag - 9 * bell + 6 * lift);
+            plumage = .35f * (1 - tick) + .36f * stride + .6f * bell;
         }
 
         /// (2.36, Passives.cs) What a snowball at the glass stirs up: the thickest there is, for a moment.
@@ -361,7 +398,7 @@ namespace StarlightCabaret
             {
                 var marks = NativeCabaretClient.PlayerRow(CabaretNetwork.Actor)?["finery_progress"] as JArray;
                 if (marks == null || place >= marks.Count || marks[place].Type != JTokenType.Integer) return 0;
-                return Mathf.Clamp((int)marks[place], 0, place == 0 ? 3 : place is 2 or 3 or 5 ? 2 : 1);
+                return Mathf.Clamp((int)marks[place], 0, place == 0 ? 3 : place is 2 or 3 or 5 or 6 ? 2 : 1);
             }
             const int Reserved = -1, NextShow = -2, InUse = -3, Won = -4, Credits = -5, Workbench = -6, Wheel = 10;
             static string FilmWait => L.T("Все кадры целы • Дождитесь чёрно-белого сеанса");
@@ -450,6 +487,9 @@ namespace StarlightCabaret
                     (5, 0) => L.T("Жар-птица • Коснитесь двух разных бутонов сами"),
                     (5, 1) => L.T("Ваши бутоны 1/2 • Можно коснуться и раскрытого"),
                     (5, 2) => L.T("Ваши бутоны 2/2 • Встретьте Жар-птицу на вершине"),
+                    (6, 0) => L.T("Страж полуночи • Дважды перепрыгните стрелку"),
+                    (6, 1) => L.T("Ваши прыжки 1/2 • Ещё раз перепрыгните стрелку"),
+                    (6, 2) => L.T("Ваши прыжки 2/2 • Доведите бой до 12 и останьтесь на салют"),
                     _ => ""
                 };
             }
@@ -479,6 +519,7 @@ namespace StarlightCabaret
                     2 => L.T("За один круг зажгите снизу хотя бы два разных фонаря. В одиночку стойте у каждого по 9 секунд до вспышки. Друг прямо над вами ускорит дело. Зажгите все семь и останьтесь подо льдом до финала."),
                     3 => L.T("Проведите хотя бы две линии в одном узоре. В одиночку стойте 2 секунды на первой звезде и по 5 на каждой новой. Вдвоём встаньте на разные звёзды до появления нити. Доведите узор до семи линий и дождитесь его восхода в верхнем зале."),
                     5 => L.T("По пути наверх раскройте пять бутонов по очереди. Коснитесь хотя бы двух разных бутонов сами. Если друг уже раскрыл цветок, он всё равно откликнется. На вершине позовите Жар-птицу и дождитесь рассвета у стойки."),
+                    6 => L.T("Перепрыгивайте стрелку между золотыми кольцами. Каждый удачный прыжок даёт один удар курантов из двенадцати. Стражем станет тот, кто первым перепрыгнет стрелку дважды и останется на площади ещё 4 секунды после начала салюта."),
                     _ => L.T("Следуйте за меловыми кругами. Ловите шляпу на снижении, постойте по секунде у фонаря и рычага, подойдите к упавшей розе. Исправьте все кадры, хотя бы один лично. Каждый продержится ещё три показа по 40 секунд. Дождитесь титров.")
                 };
                 string record = place switch
@@ -488,16 +529,18 @@ namespace StarlightCabaret
                     2 => L.F("Ваши фонари в этом круге {0}/2", mark),
                     3 => L.F("Ваши линии в этом узоре {0}/2", mark),
                     5 => L.F("Ваши бутоны {0}/2", mark),
+                    6 => L.F("Ваши прыжки в этом круге {0}/2", mark),
                     _ => L.F("Ваш вклад в фильм {0}/1", mark)
                 };
                 return tag = new Note { Title = title, Text = task + "\n\n" + record + "\n" + rule };
             }
 
-            Vector3 dawnAt;
-            Quaternion dawnTurn;
+            Vector3 standAt;
+            Quaternion standTurn;
             int Here(Vector3 at)
             {
-                if (room.DawnStand(out dawnAt, out dawnTurn)) return 4;
+                if (room.MidnightStand(out standAt, out standTurn)) return 5;
+                if (room.DawnStand(out standAt, out standTurn)) return 4;
                 if (room.film is { Inside: true, Ready: true }) return 3;
                 if (room.town is { Inside: true, Ready: true }) return 0;
                 if (room.water is { Inside: true, Ready: true }) return 1;
@@ -520,7 +563,7 @@ namespace StarlightCabaret
             void Build(int here)
             {
                 root = new GameObject("Stand").transform; root.SetParent(room.transform, false);
-                var (at, turn) = here == 4 ? (dawnAt, dawnTurn) : spots[here];
+                var (at, turn) = here >= 4 ? (standAt, standTurn) : spots[here];
                 root.localPosition = at; root.localRotation = turn;
                 var go = new GameObject("Form"); go.transform.SetParent(root, false); var model = FineryKin.Model(here);
                 go.AddComponent<MeshFilter>().sharedMesh = model.Stand; form = go.AddComponent<MeshRenderer>(); form.sharedMaterial = model.Lit; form.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -554,6 +597,9 @@ namespace StarlightCabaret
             {
                 hint = ""; var eye = Camera.main;
                 if (shown < 0 || suit == null || !eye || FineryKin.Stands(shown) != 1 || !FineryKin.Promised(shown) || !Aim(eye.transform, new Vector3(0, 1.25f, 0), 2.8f, 24)) return false;
+                // The server measures reach from the body, even while the camera leans in.
+                if (shown == 5 && (!PlayerController.instance || !PlayerController.instance.rb ||
+                    (PlayerController.instance.rb.position - root.TransformPoint(Vector3.up * .95f)).sqrMagnitude > 2.6f * 2.6f)) return false;
                 hint = key + "   " + FineryKin.Text(shown, "take"); if (pressed) FineryKin.Take(shown); return true;
             }
             internal Note Looked(Transform eye)

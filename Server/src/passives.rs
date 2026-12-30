@@ -75,6 +75,10 @@ impl Room {
         {
             return 0;
         }
+        // The Sentinel's clockwork is animated locally. Value 7 is reserved for the Firebird's passive.
+        if p.finery_on == 7 {
+            return 0;
+        }
         if p.finery_on == 6 {
             return if self.quest.party.hiding() { 0 } else { PASSIVE_FIREBIRD };
         }

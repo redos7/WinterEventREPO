@@ -8,10 +8,10 @@ pub const FINERY_KEY: &str = "StarlightCabaret.finery";
 /// The later ones, together: how each stands (0 nobody's, 1 somebody's and still standing, 2 gone). Asked with ten times
 /// which of them, and what: 0 off, 1 take it, 2 on again if it was on, 3 on.
 pub const FINERIES_KEY: &str = "StarlightCabaret.fineries";
-pub(crate) const FINERIES: usize = 6;
+pub(crate) const FINERIES: usize = 7;
 pub(crate) const FINERY_PRESET: u8 = 44;
-const FINERY_PRESETS: [u8; FINERIES] = [FINERY_PRESET, 50, 51, 52, 53, 59];
-const FINERY_COVERS: [u8; FINERIES] = [5, 9, 8, 7, 5, 5];
+const FINERY_PRESETS: [u8; FINERIES] = [FINERY_PRESET, 50, 51, 52, 53, 59, 60];
+const FINERY_COVERS: [u8; FINERIES] = [5, 9, 8, 7, 5, 5, 5];
 /// Where each stands: from the well's lip, from the middle behind the glass, from the ice (its own upright metres), from
 /// the middle of the high hall, from the middle of the film.
 /// The garden reads its stand from the same plan as the client.
@@ -67,7 +67,8 @@ impl Room {
         let count = |marks: &BTreeMap<u64, u8>| marks.get(&who).map_or(0, |m| m.count_ones().min(2) as u8);
         let light = self.activities.tree.iter().any(|l| l.who == who);
         let fixed = quest.film.iter().enumerate().any(|(k, a)| *a == Some(who) && (self.film.finale != 0 || self.film_right(k)));
-        [light as u8 | ((p.brass_gear as u8) << 1), (quest.glass == Some(who)) as u8, count(&quest.water), count(&quest.high), fixed as u8, count(&quest.dawn)]
+        [light as u8 | ((p.brass_gear as u8) << 1), (quest.glass == Some(who)) as u8, count(&quest.water), count(&quest.high),
+            fixed as u8, count(&quest.dawn), self.midnight.marks.get(&who).copied().unwrap_or(0)]
     }
     fn finery_quest_ready(&self, actor: i32, kind: usize) -> bool {
         let Some(p) = self.players.get(&actor) else { return false };
@@ -131,6 +132,9 @@ impl Room {
         if p.in_dawn(door, at) {
             return Some((5, at - self.dawn.centre?));
         }
+        if p.in_midnight(door, at) {
+            return Some((6, at - self.midnight.centre?));
+        }
         if p.in_film(door, at) {
             return Some((4, at - self.film.centre?));
         }
@@ -145,6 +149,7 @@ impl Room {
             2 => r < WATER_REACH && (-0.2..1.2).contains(&feet.y),
             4 => feet.y.abs() < 0.6,
             5 => dawn_near(feet, dawn_plan().summit, 5.25, 0.5),
+            6 => false, // The chimes award the suit at the fourth second, including while airborne.
             _ => r < road_plan().pads[1][3] - 1.2 && feet.y.abs() < 0.4,
         }
     }
@@ -236,7 +241,11 @@ impl Room {
             let q = self.physics.bodies[p.body].translation() - well_origin(door);
             return p.in_doorway() && p.hour_open && in_workshop(q) && q.distance(FINERY_AT[0]) <= FINERY_REACH;
         }
-        let stand = if kind == 5 { Vector::from_array(dawn_plan().stand) + 0.95 * Vector::Y } else { FINERY_AT[kind] };
+        let stand = match kind {
+            5 => Vector::from_array(dawn_plan().stand) + 0.95 * Vector::Y,
+            6 => Vector::from_array(MIDNIGHT_STAND) + 0.95 * Vector::Y,
+            _ => FINERY_AT[kind],
+        };
         self.finery_place(actor).is_some_and(|(k, q)| k == kind && q.distance(stand) <= FINERY_REACH)
     }
     /// 1 take it from its stand, 2 on again if it was on when they left, 0 off.
@@ -341,12 +350,13 @@ impl Room {
         if p.finery_told & 1 == 1 {
             row["finery"] = json!((p.finery_own & 1) + (p.finery_on == 1) as u8);
         }
-        // Keep bits 0..3 for the original four, 4..6 for the one on. An
-        // older client reads the Firebird bit as an unknown suit and draws
-        // its ordinary cover, even when the new suit is worn.
+        // Bits 0..3 belong to the original four stands, 4..6 to the suit worn,
+        // 7 to the Firebird and 8 to the Midnight Sentinel. Keep the wire value
+        // wide enough for all seven even though the internal mask fits one byte.
         if p.finery_told > 1 {
-            let own = (p.finery_own >> 1 & 15) | ((p.finery_own & 32) << 2);
-            row["fineries"] = json!(own | p.finery_on.saturating_sub(1) << 4);
+            let mask = u16::from(p.finery_own);
+            let own = (mask >> 1 & 15) | ((mask & 0b110_0000) << 2);
+            row["fineries"] = json!(own | u16::from(p.finery_on.saturating_sub(1)) << 4);
         }
     }
     /// For the movement check (examples/audit_bridge.rs): on, as if it had been found. No request reaches this.
@@ -798,7 +808,7 @@ mod fineries_tests {
         for kind in 1..4 {
             let mut r = room(3);
             let op = 10 * kind as i64;
-            assert_eq!(stands(&r), json!([0, 0, 0, 0, 0]));
+            assert_eq!(stands(&r), json!([0, 0, 0, 0, 0, 0]));
             come(&mut r, kind, &[1]);
             finish_for(&mut r, kind, 1);
             wait(&mut r, 3.);
@@ -891,18 +901,18 @@ mod fineries_tests {
     fn nobody_gets_a_second_one_and_it_waits_for_the_next() {
         let mut r = room(3);
         visit(&mut r, 1, 1);
-        assert_eq!(stands(&r), json!([1, 0, 0, 0, 0]));
+        assert_eq!(stands(&r), json!([1, 0, 0, 0, 0, 0]));
         // Straight on to the other places: the first goes with them, nothing else is claimed.
         for kind in [2, 3] {
             visit(&mut r, kind, 1);
-            assert_eq!(stands(&r), json!([2, 0, 0, 0, 0]));
+            assert_eq!(stands(&r), json!([2, 0, 0, 0, 0, 0]));
         }
         r.finery_arrived(1, 0);
         assert!(r.activities.finery[0].is_none());
         assert_eq!(row(&r, 1)["fineries"].as_i64().unwrap() & 15, 1);
         // Somebody with none, while the other still stands there.
         visit(&mut r, 2, 2);
-        assert_eq!(stands(&r), json!([2, 1, 0, 0, 0]));
+        assert_eq!(stands(&r), json!([2, 1, 0, 0, 0, 0]));
         // An owner of the oldest one is passed by in the same way.
         r.finery_arrived(3, 0);
         assert!(r.activities.finery[0].is_some());
@@ -941,12 +951,12 @@ mod fineries_tests {
                 go(&mut r, kind as i32, to);
             }
         }
-        assert_eq!(stands(&r), json!([0, 0, 0, 0, 0]));
+        assert_eq!(stands(&r), json!([0, 0, 0, 0, 0, 0]));
         for kind in 1..=3 {
             finish_for(&mut r, kind, kind as i32);
         }
         wait(&mut r, 1.3);
-        assert_eq!(stands(&r), json!([1, 1, 1, 0, 0]));
+        assert_eq!(stands(&r), json!([1, 1, 1, 0, 0, 0]));
         for a in 1..=3 {
             assert_eq!(r.players[&a].finery_own, 1 << a);
             let other = (a % 3 + 1) as i64;
@@ -1082,12 +1092,12 @@ mod fineries_tests {
         let mut r = room(2);
         r.activities.set_estate(serde_json::from_value(old.clone()).unwrap());
         wait(&mut r, 1.1);
-        assert_eq!((row(&r, 1)["finery"].as_i64(), stands(&r)), (Some(1), json!([0, 0, 0, 0, 0])));
+        assert_eq!((row(&r, 1)["finery"].as_i64(), stands(&r)), (Some(1), json!([0, 0, 0, 0, 0, 0])));
         let same = serde_json::to_value(r.estate()).unwrap();
         assert_eq!((&same["finery"], same.get("fineries")), (&old["finery"], None));
         // Three with one person, by some accident: all stay theirs, one at a time is on.
         let f = |a: i32| Some(Finery { who: who(&r, a), at: 1, taken: true, on: false });
-        let several = [f(1), None, f(1), f(1), None, None];
+        let several = [f(1), None, f(1), f(1), None, None, None];
         r.activities.finery = several.clone();
         let mut r = again(&r, 2);
         assert_eq!(r.activities.finery, several);
