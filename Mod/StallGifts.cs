@@ -42,7 +42,8 @@ namespace StarlightCabaret
             var members=teams.FirstOrDefault(t=>(int)t["id"]==Team)?["members"] as JArray;
             return members==null?Array.Empty<int>():members.Select(m=>(int)m).Where(here.Contains).ToArray();
         }
-        internal static int NoRoom(int[] whom)=>whom.Count(a=>FreeSlots(a)==0);
+        /// Whom a gift of this kind passes by (sparklers nobody: they go into the bag past the slots).
+        internal static int NoRoom(int[] whom,int kind)=>FestiveShop.GiftFits(kind,0)?0:whom.Count(a=>FreeSlots(a)==0);
         /// Keeps the choice valid as teams and players come and go.
         internal static void Settle(JObject[] teams)
         {
@@ -57,7 +58,7 @@ namespace StarlightCabaret
         /// The «Точно?» line: what this press will do.
         internal static string Preview(int kind,JObject[] teams,Func<int,string> teamLabel)
         {
-            var whom=Recipients(teams);int none=NoRoom(whom);
+            var whom=Recipients(teams);int none=NoRoom(whom,kind);
             return L.T("выдать «")+FestiveShop.GiftName(kind)+L.Close+" "+Amount+" "+(Target==To.Player?L.T("игроку ")+Name(Player):Whom(teamLabel,whom.Length))+(none>0?L.T(" · нет места у ")+none:"");
         }
         internal static void Give(int kind)
@@ -101,7 +102,7 @@ namespace StarlightCabaret
             var none=Array.Empty<(string,UnityAction)>();
             if(!Supported){lines.Add((L.T("Этот сервер ещё не умеет выдавать подарки в инвентарь — нужен мир 2.25"),none));return L.T("Лавка");}
             Settle(teams);if(Target==To.All&&!(Players?.Any()??false))picking=false;
-            var whom=Recipients(teams);int full=NoRoom(whom);
+            var whom=Recipients(teams);int full=NoRoom(whom,0);
             var targets=new List<(string,UnityAction)>{(L.T("Всем"),()=>{Target=To.All;picking=false;refresh();})};
             if(teams.Length>0)targets.Add((Target==To.Team?L.T("Другой команде"):L.T("Команде"),()=>{if(Target==To.Team){var ids=teams.Select(t=>(int)t["id"]).OrderBy(x=>x).ToArray();Team=ids[(Array.IndexOf(ids,Team)+1)%ids.Length];}else{Target=To.Team;Team=Team==0?(int)teams[0]["id"]:Team;}picking=false;refresh();}));
             targets.Add((picking?L.T("Отмена"):L.T("Игроку…"),()=>{picking=!picking;refresh();}));

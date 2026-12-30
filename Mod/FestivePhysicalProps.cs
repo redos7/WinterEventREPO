@@ -76,7 +76,7 @@ namespace StarlightCabaret
             else
             {
                 if(PhysGrabber.instance&&PhysGrabber.instance.grabbed){shop.Notice(L.T("Сначала освободите руку"));return;}
-                shop.takeProp=prop;shop.takeUntil=Time.unscaledTime+3;
+                shop.takeProp=prop;shop.takeUntil=Time.unscaledTime+3;shop.takeBag=(int)item["kind"]==1?Count(1):-1;
             }
             shop.requestAt=Time.unscaledTime;
             NativeCabaretClient.PropAction(new JObject{{"action","festive_use"},{"mode",store?"store":"take"},{"kind",(int)item["kind"]},{"prop",prop},{"slot",slot}});
@@ -208,7 +208,7 @@ namespace StarlightCabaret
             foreach(int prop in gone){var go=physicalViews[prop].Model;if(go){go.SetActive(false);Destroy(go);}physicalViews.Remove(prop);}
             if(takeProp>=0)
             {
-                if(Time.unscaledTime>takeUntil||Cursor.visible||Cursor.lockState!=CursorLockMode.Locked||!PlayerAvatar.instance||SemiFunc.IsSpectating()||PhysGrabber.instance&&PhysGrabber.instance.grabbed)takeProp=-1;
+                if(CameToHand(state)||Time.unscaledTime>takeUntil||Cursor.visible||Cursor.lockState!=CursorLockMode.Locked||!PlayerAvatar.instance||SemiFunc.IsSpectating()||PhysGrabber.instance&&PhysGrabber.instance.grabbed)takeProp=-1;
                 else if(WorldItem(takeProp)!=null&&NativeProps.GrabRetrieved(takeProp))takeProp=-1;
             }
             if(orderedKind>=0)

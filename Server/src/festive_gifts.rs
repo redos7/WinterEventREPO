@@ -7,6 +7,9 @@
 // back into the slot as a gift and its prop back to the pool; a cup comes home to the pool when tidied, as
 // the stall's cups do. Gifts in slots are kept under a guest's name when they leave and in the world's
 // checkpoint. Late joiners get nothing given before they came.
+// Sparklers know no limits (sparklers.rs), 2.36.1: a gifted one comes out of its slot straight into the hand, as out of the
+// bag, never as a prop: the pool had three for the whole room, and in a crowd one fell down before it was caught. Past the three
+// slots a gift of them goes into the bag, where they take no room.
 // The 2.25 first pass put gifts into the carried bag (festive.rs, six units, keys 6-9): those still load
 // from a checkpoint ("gifts") and go back into the bag, and nothing new is added there.
 const GIFT_MOST: u8 = 3; // a press gives 1, or as many as fit up to the three slots
@@ -103,6 +106,9 @@ impl Map {
     }
 }
 
+/// How many of these take a place in the bag.
+fn gifts_with_room(gifts: &[u8; 4]) -> u32 { gifts.iter().enumerate().filter(|(k, _)| *k != SPARKLER).map(|(_, n)| u32::from(*n)).sum() }
+
 impl FestiveBag {
     // A gift goes first: a guest holding a bought and a gifted unit keeps the refundable one.
     fn spend_gift(&mut self, kind: usize) { self.gifted[kind] = self.gifted[kind].saturating_sub(1); }
@@ -177,8 +183,9 @@ impl Room {
         if !kept.contains_key(&name) && kept.len() >= GIFT_NAMES { return; }
         let slot = kept.entry(name).or_default();
         for k in 0..4 { slot[k] = slot[k].saturating_add(left[k]); }
-        // Never more than a bag holds.
-        while slot.iter().sum::<u8>() > 6 { if let Some(k) = (0..4).rev().find(|&k| slot[k] > 0) { slot[k] -= 1; } }
+        slot[SPARKLER] = slot[SPARKLER].min(SPARKLER_PURSE);
+        // Never more than a bag holds (sparklers take no room in it).
+        while gifts_with_room(slot) > 6 { if let Some(k) = (0..4).rev().find(|&k| k != SPARKLER && slot[k] > 0) { slot[k] -= 1; } }
     }
     /// Somebody comes in: gifts kept under their name are back in their bag.
     fn festive_gifts_rejoin(&mut self, actor: i32) {
@@ -195,23 +202,39 @@ impl Room {
             bag.gifted[k] += n;
         }
     }
-    /// The checkpoint: gifts waiting for people who left, and the unused gifts in the bags of those here.
-    fn festive_gifts_saved(&self) -> BTreeMap<String, [u8; 4]> {
+    /// The checkpoint: gifts waiting for people who left, and the unused gifts in the bags of those here. The save
+    /// itself holds six a name (an older world drops an entry of more); the sparklers beyond that go into the side file.
+    fn festive_gifts_saved(&self) -> (BTreeMap<String, [u8; 4]>, BTreeMap<String, u8>) {
         let mut all = self.festive.gift.kept.clone();
         for (actor, bag) in &self.festive.bags {
             let left = bag.unused_gifts();
             let Some(p) = self.players.get(actor) else { continue };
             if left == [0; 4] { continue; }
             let slot = all.entry(p.name.clone()).or_default();
-            for k in 0..4 { slot[k] = slot[k].saturating_add(left[k]).min(6); }
+            for k in 0..4 { slot[k] = slot[k].saturating_add(left[k]); }
         }
-        all
+        let mut more = BTreeMap::new();
+        for (name, slot) in &mut all {
+            while gifts_with_room(slot) > 6 { if let Some(k) = (0..4).rev().find(|&k| k != SPARKLER && slot[k] > 0) { slot[k] -= 1; } }
+            let beyond = slot[SPARKLER].saturating_sub(6 - gifts_with_room(slot) as u8);
+            slot[SPARKLER] -= beyond;
+            if beyond > 0 { more.insert(name.clone(), beyond); }
+        }
+        (all, more)
     }
     fn festive_gifts_restore(&mut self, gifts: BTreeMap<String, [u8; 4]>) {
         // A damaged entry is dropped, not the room.
         self.festive.gift.kept = gifts.into_iter()
             .filter(|(name, g)| name.chars().count() <= 64 && g.iter().map(|n| u32::from(*n)).sum::<u32>() <= 6)
             .take(GIFT_NAMES).collect();
+    }
+    /// The side file's part (engine.rs, EstateFile): an older world passes over it.
+    pub(crate) fn gift_sparklers_saved(&self) -> BTreeMap<String, u8> { self.festive_gifts_saved().1 }
+    pub(crate) fn gift_sparklers_load(&mut self, sparklers: BTreeMap<String, u8>) {
+        for (name, n) in sparklers.into_iter().filter(|(name, _)| name.chars().count() <= 64).take(GIFT_NAMES) {
+            let slot = &mut self.festive.gift.kept.entry(name).or_default()[SPARKLER];
+            *slot = slot.saturating_add(n).min(SPARKLER_PURSE);
+        }
     }
 
     // ---- 2.25: gifts in the stock inventory slots
@@ -220,7 +243,12 @@ impl Room {
     /// the carried bag instead (the owner's option Б), change only this function.
     fn gift_land(&mut self, who: i32, unit: GiftUnit) -> bool {
         let Some(slot) = (0..FESTIVE_SLOTS).find(|&s| self.gift_in_slot(who, s).is_none() &&
-            !self.festive.items.values().any(|i| i.owner == who && i.slot == s as i32)) else { return false };
+            !self.festive.items.values().any(|i| i.owner == who && i.slot == s as i32)) else {
+            // Three in the slots already: sparklers go on into the bag.
+            let more = usize::from(unit.kind) == SPARKLER && self.sparkler_to_bag(who, true);
+            if more { self.revision += 1; }
+            return more;
+        };
         self.festive.gift.slots.entry(who).or_default()[slot] = Some(unit);
         self.revision += 1;
         true
@@ -239,8 +267,15 @@ impl Room {
         let slot = slot.filter(|s| *s < FESTIVE_SLOTS).ok_or("invalid_slot")?;
         let unit = self.gift_in_slot(actor, slot).filter(|u| usize::from(u.kind) == kind).ok_or("slot_changed")?;
         let p = self.players.get(&actor).ok_or("not_joined")?;
-        if p.tumble.is_some() || p.role.flying || self.activities.riding(&actor) { return Err("cannot_use".into()); }
-        if p.grab.is_some() || self.festive.hand_busy(actor, self.tick) { return Err("already_holding".into()); }
+        let spark = kind == SPARKLER; // (On the train too, and with one in the hand: the next goes into the bag behind it.)
+        if p.tumble.is_some() || p.role.flying || self.activities.riding(&actor) && !spark { return Err("cannot_use".into()); }
+        if p.grab.is_some() || self.festive.hand_busy(actor, self.tick) && !spark { return Err("already_holding".into()); }
+        if spark {
+            self.sparkler_to_hand(actor, true)?;
+            self.gift_clear(actor, slot);
+            self.revision += 1;
+            return Ok(());
+        }
         let prop = if kind < GIFT_DRINK {
             self.map.gift_pool.goods.iter().skip(kind * GIFT_POOL_GOODS).take(GIFT_POOL_GOODS).copied()
                 .find(|i| !self.festive.items.contains_key(i))
@@ -268,7 +303,8 @@ impl Room {
         self.gift_clear(actor, slot);
         let handed = &mut self.festive.gift.handed;
         handed.push_back((actor, prop, self.tick));
-        if handed.len() > 16 { handed.pop_front(); }
+        // (As many as the pool has, taken out in one moment: whoever is not told of theirs does not catch it.)
+        if handed.len() > GIFT_POOL_GOODS * GIFT_DRINK + GIFT_POOL_CUPS * CUP_KINDS.len() { handed.pop_front(); }
         self.revision += 1;
         Ok(())
     }
@@ -547,6 +583,58 @@ mod festive_gift_tests {
         assert_eq!(r.festive.gift.kept["guest 4"], [1, 0, 2, 0]);
         r.join(9, "guest 4".into()).unwrap();
         assert_eq!((bag(&r, 9), r.tokens(9)), ([1, 0, 2, 0], coins));
+    }
+    #[test]
+    fn past_the_three_slots_sparklers_go_into_the_bag_and_nothing_else_does() {
+        let mut r = room(2);
+        gift(&mut r, 0, 3, "all", json!({}), 1).unwrap();
+        wait(&mut r);
+        gift(&mut r, SPARKLER, 3, "all", json!({}), 2).unwrap();
+        for a in 1..=3 { assert_eq!((slots(&r, a), bag(&r, a)), ([0, 0, 0], [0, 3, 0, 0])); }
+        let note = &r.festive_snapshot()["gifts"][1];
+        assert_eq!((note["given"].as_array().unwrap().len(), note["full"].as_array().unwrap().len(), note["short"].clone()), (3, 0, json!(0)));
+        wait(&mut r);
+        assert_eq!(gift(&mut r, 2, 1, "all", json!({}), 3).unwrap_err(), "gift_slots_full");
+        // They were never paid for: leaving brings no coins, and they wait by name.
+        let coins = r.tokens(2);
+        r.leave(2).unwrap();
+        r.join(9, "guest 2".into()).unwrap();
+        assert_eq!((slots(&r, 9), bag(&r, 9), r.tokens(9)), ([0, 0, 0], [0, 3, 0, 0], coins));
+    }
+    #[test]
+    fn a_gifted_sparkler_comes_out_of_its_slot_into_the_hand() {
+        let mut r = room(5);
+        gift(&mut r, SPARKLER, 3, "all", json!({}), 1).unwrap();
+        let msg = |s: usize| serde_json::from_value::<Action>(json!({"action":"festive_use","mode":"take","kind":SPARKLER,"slot":s})).unwrap();
+        // Out of the slot into the hand, and the next one into the bag behind it. No prop of the pool moves.
+        r.action(3, msg(0)).unwrap();
+        assert_eq!((slots(&r, 3), bag(&r, 3), r.festive.bags[&3].held), ([-1, 1, 1], [0, 1, 0, 0], Some(SPARKLER)));
+        r.action(3, msg(1)).unwrap();
+        assert_eq!((slots(&r, 3), bag(&r, 3), r.festive.bags[&3].held), ([-1, -1, 1], [0, 2, 0, 0], Some(SPARKLER)));
+        assert_eq!(r.action(3, msg(1)).unwrap_err(), "slot_changed", "a second press takes nothing twice");
+        for _ in 0..2 { r.action(3, serde_json::from_value(json!({"action":"festive_use","mode":"use","kind":SPARKLER})).unwrap()).unwrap(); }
+        assert_eq!((bag(&r, 3), r.festive.sparklers_burning(3, r.tick)), ([0; 4], 2));
+        // With a prop in the hand there is no hand: said as before, and nothing is lost.
+        let cup = r.drinks[0].prop;
+        r.players.get_mut(&4).unwrap().grab = Some(Grab { prop: cup, local_point: Vector::ZERO, surface: Vector::ZERO, distance: 1., yaw: 0., rotation: Rotation::IDENTITY, force: Vector::ZERO, torque: Vector::ZERO, pulled: None });
+        assert_eq!(r.action(4, msg(0)).unwrap_err(), "already_holding");
+        assert_eq!(slots(&r, 4), [1, 1, 1]);
+        assert!(parked(&r) && r.festive.items.is_empty());
+    }
+    #[test]
+    fn everything_the_pool_has_taken_out_at_once_is_told_to_everybody() {
+        let mut r = room(20);
+        let kinds: Vec<usize> = [0, CONFETTI, MARSHMALLOW].into_iter().flat_map(|k| [k; GIFT_POOL_GOODS]).chain((0..6).flat_map(|k| [GIFT_DRINK + k; GIFT_POOL_CUPS])).collect();
+        assert_eq!(kinds.len(), 21);
+        for (a, &k) in (1..).zip(&kinds) {
+            assert!(r.gift_land(a, GiftUnit { kind: k as u8, toasted: false }));
+            let at = r.map.point([(a % 4) as f32 * 2.8 - 3.6, 0.85, -2.2 - (a / 4) as f32 * 1.1]);
+            r.physics.bodies[r.players[&a].body].set_translation(at, true);
+        }
+        r.step();
+        for a in 1..=21 { let at = r.eye(&r.players[&a]) - Vector::X; look(&mut r, a, at); }
+        for (a, &k) in (1..).zip(&kinds) { r.action(a, serde_json::from_value(json!({"action":"festive_use","mode":"take","kind":k,"slot":0})).unwrap()).unwrap(); }
+        assert_eq!(r.festive_snapshot()["handed"].as_array().unwrap().len(), 21);
     }
     #[test]
     fn the_note_expires() {

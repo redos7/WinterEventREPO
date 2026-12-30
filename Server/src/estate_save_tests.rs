@@ -70,6 +70,50 @@ fn progressed() -> Room {
     a.moon_points = true;
     r
 }
+#[test]
+fn gifted_sparklers_beyond_what_a_save_holds_wait_in_the_side_file() {
+    let dir = std::env::temp_dir().join(format!("red-spark-save-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state = dir.join("worlds.json");
+    let mut r = progressed();
+    r.join(1, "Host".into()).unwrap();
+    r.set_role(1, crate::world::StageRole::Host).unwrap();
+    r.join(2, "guest".into()).unwrap();
+    r.join(3, "gone".into()).unwrap();
+    let give = |r: &mut Room, kind: usize, press: u32| {
+        r.tick += crate::ticks(1.5);
+        r.action(1, serde_json::from_value(json!({"action":"quest","command":{"do":"gift","kind":kind,"count":3,"to":"all","press":press}})).unwrap()).unwrap();
+    };
+    for press in 1..=5 { give(&mut r, 1, press); }
+    r.leave(3).unwrap();
+    let mut e = engine();
+    e.rooms.insert("estate".into(), r);
+    e.save(&state).unwrap();
+    // The save is what a strict older world reads: three in the slots and six in the bag for each, no word more.
+    let text = std::fs::read_to_string(&state).unwrap();
+    let old: OldStore = serde_json::from_str(&text).expect("an older world's strict reader takes it");
+    let gifts = old.rooms[0].gifts.clone().unwrap();
+    for name in ["Host", "guest", "gone"] { assert_eq!(gifts[name], json!([0, 6, 0, 0])); }
+    assert_eq!(read_estate(&estate_path(&state)).sparklers["estate"]["gone"], 6);
+    let count = |r: &mut Room, actor: i32, name: &str| {
+        r.join(actor, name.into()).unwrap();
+        let s = r.snapshot();
+        let bag = s["festive"]["bags"].as_array().unwrap().iter().find(|b| b["actor"] == actor).map_or(0, |b| b["counts"][1].as_u64().unwrap());
+        (bag, s["festive"]["gift_slots"].as_array().unwrap().iter().filter(|g| g[0] == actor).count())
+    };
+    let mut back = engine();
+    back.load(&state).unwrap();
+    let r = back.rooms.get_mut("estate").unwrap();
+    assert_eq!(count(r, 7, "guest"), (12, 3), "all fifteen are there again");
+    assert_eq!(count(r, 8, "gone"), (12, 3));
+    // Without the side file (an older world has written the save): what the save holds.
+    std::fs::remove_file(estate_path(&state)).unwrap();
+    let mut fresh = engine();
+    fresh.load(&state).unwrap();
+    assert_eq!(count(fresh.rooms.get_mut("estate").unwrap(), 7, "guest"), (6, 3));
+    let _ = std::fs::remove_dir_all(&dir);
+}
 fn check(r: &Room) {
     let a = &r.activities;
     assert_eq!((a.night.birds, a.night.step, a.owl_sorted), (2, 5, 3));

@@ -30,18 +30,32 @@ namespace StarlightCabaret
             if(festive?["gift_slots"] is JArray rows)used+=rows.Count(r=>(int)r[0]==actor);
             return Mathf.Max(0,3-used);
         }
+        /// (2.36.1) A sparkler always comes out of its slot: when no prop is free or none has room in a crowd, straight into the
+        /// hand like one out of the bag. And a gift of them finds a place always: past the three slots in the bag.
+        internal static bool FreeGiftSparklers=>NativeCabaretClient.Implements("free_gift_sparklers");
+        /// Whether a gift of this kind has a place with this guest.
+        internal static bool GiftFits(int kind,int freeSlots)=>freeSlots>0||kind==1&&FreeGiftSparklers;
+        internal static void HandFull(){if(shop)shop.Notice(L.T("Сначала освободите руку"));}
+        int takeBag=-1; // sparklers in my bag when one was asked for out of a slot (-1: none was)
+        // It has come into the hand or the bag instead of the air before me: nothing to catch any more.
+        bool CameToHand(JObject state)
+        {
+            var bag=MyBag(state);if(takeBag<0||Units(bag,1)<=takeBag)return false;
+            takeBag=-1;if(Held(bag)!=1)Notice(L.T("Бенгальский огонь в сумке  •  7  взять в руку"));return true;
+        }
         int takeGiftSlot=-1;float takeGiftAt;ulong takeGiftTick;
         internal static void TakeGift(int slot,int kind)
         {
             if(!shop||!GiftSlots||slot<0||slot>=3)return;
             if(PhysGrabber.instance&&PhysGrabber.instance.grabbed){shop.Notice(L.T("Сначала освободите руку"));return;}
-            shop.takeGiftSlot=slot;shop.takeGiftAt=Time.unscaledTime;shop.takeGiftTick=NativeCabaretClient.FestiveTick;shop.requestAt=Time.unscaledTime;
+            shop.takeGiftSlot=slot;shop.takeGiftAt=Time.unscaledTime;shop.takeGiftTick=NativeCabaretClient.FestiveTick;shop.requestAt=Time.unscaledTime;shop.takeBag=kind==1?Count(1):-1;
             NativeCabaretClient.PropAction(new JObject{{"action","festive_use"},{"mode","take"},{"kind",kind},{"slot",slot}});
         }
         // The world says which prop it handed me; grab it like a stored purchase taken out.
         void GiftTakeFrame(JObject state)
         {
             if(takeGiftSlot<0)return;
+            if(CameToHand(state)){takeGiftSlot=-1;return;}
             if(Time.unscaledTime>takeGiftAt+3||Cursor.visible||Cursor.lockState!=CursorLockMode.Locked||!PlayerAvatar.instance||SemiFunc.IsSpectating()||PhysGrabber.instance&&PhysGrabber.instance.grabbed)
             {Debug.Log("[Cabaret] GIFT TAKE gave up: late "+(Time.unscaledTime>takeGiftAt+3)+" cursor "+Cursor.lockState+" grabbed "+(PhysGrabber.instance&&PhysGrabber.instance.grabbed)+" handed "+state?["handed"]?.ToString(Newtonsoft.Json.Formatting.None));takeGiftSlot=-1;return;}
             if(!(state?["handed"] is JArray handed))return;
@@ -67,7 +81,9 @@ namespace StarlightCabaret
                 if(got)
                 {
                     int mine=0;for(int s=0;s<3;s++)if(GiftInSlot(s,me,out _)==kind)mine++;
-                    NoticeCards.Show(NoticeIcon.Gift,from,GiftName(kind)+(count>1&&mine>1?" ×"+mine:"")+(slots?Pad.On?L.T(" · в инвентаре, крестовина"):L.T(" · в инвентаре, клавиши 1–3"):Pad.On?L.T(" · в сумке"):L.T(" · клавиша ")+(kind+6)));
+                    NoticeCards.Show(NoticeIcon.Gift,from,GiftName(kind)+(count>1&&mine>1?" ×"+mine:"")+(slots&&(mine>0||kind!=1)?Pad.On?L.T(" · в инвентаре, крестовина"):L.T(" · в инвентаре, клавиши 1–3"):"")+
+                        // (Sparklers past the slots are in the bag.)
+                        (!slots||kind==1&&FreeSlots(state,me)==0&&Count(1)>0?Pad.On?L.T(" · в сумке"):L.T(" · клавиша ")+(kind+6):""));
                 }
                 else if(full)
                 {

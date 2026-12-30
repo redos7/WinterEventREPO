@@ -17,7 +17,7 @@ namespace StarlightCabaret
         sealed class Spark
         {
             internal ulong Id, Start, Until; internal int Actor, Hand, Seen; internal Vector3 Foot, Up;
-            internal Slot Slot; internal GameObject Wand; internal float Carry, Glow, Far, Heat = -1; internal Vector3 Tip; internal bool Shown, HasTip;
+            internal Slot Slot; internal GameObject Wand; internal float Carry, Glow, Far, Heat = -1; internal Vector3 Tip; internal bool Shown, HasTip, StickDue;
         }
         readonly Dictionary<ulong, Spark> sparks = new();
         readonly List<Spark> nearest = new();
@@ -25,13 +25,37 @@ namespace StarlightCabaret
         readonly Stack<GameObject> wands = new();
         ParticleSystem farRays, farGlow; float rankAt; int wandsOut; JArray lastTold;
 
+        // What each guest has in the hand out of the bag, and which burn in whose hands: read once for every state the world
+        // sends (a hall of sixty with a hundred in their hands asked for it all anew every frame).
+        readonly Dictionary<int, int> heldOf = new(); JObject heldFrom;
+        readonly Dictionary<int, List<Spark>> handsOf = new();
+        int HeldBy(int actor)
+        {
+            var state = NativeCabaretClient.Festive;
+            if (!ReferenceEquals(state, heldFrom))
+            {
+                heldFrom = state; heldOf.Clear();
+                if (state?["bags"] is JArray bags) foreach (var b in bags) heldOf[(int)b["actor"]] = Held(b);
+            }
+            return heldOf.TryGetValue(actor, out int kind) ? kind : -1;
+        }
+        void SortHands()
+        {
+            foreach (var hand in handsOf.Values) hand.Clear();
+            foreach (var s in sparks.Values)
+            {
+                if (s.Hand == 0) continue;
+                if (!handsOf.TryGetValue(s.Actor, out var hand)) handsOf[s.Actor] = hand = new List<Spark>();
+                hand.Add(s);
+            }
+        }
         /// Which hand a burning one is drawn in, and how far it is fanned out from another there.
         bool SparkPose(Spark s, out Vector3 grip, out Quaternion turn)
         {
             bool own = s.Actor == CabaretNetwork.Actor;
-            bool busy = Held(MyBagOf(s.Actor)) >= 0 || own && (NativeProps.InHand >= 0 || PhysGrabber.instance && PhysGrabber.instance.grabbed);
+            bool busy = HeldBy(s.Actor) >= 0 || own && (NativeProps.InHand >= 0 || PhysGrabber.instance && PhysGrabber.instance.grabbed);
             bool right = s.Hand == 2 && !busy; int before = 0;
-            foreach (var o in sparks.Values) if (o.Actor == s.Actor && o.Hand != 0 && o.Id < s.Id && (o.Hand == 2 && !busy) == right) before++;
+            foreach (var o in handsOf[s.Actor]) if (o.Id < s.Id && (o.Hand == 2 && !busy) == right) before++;
             if (!(right ? TryHandPose(s.Actor, out grip, out turn) : LeftHandPose(s.Actor, out grip, out turn))) return false;
             if (before > 0) turn *= Quaternion.Euler(before * 7, 0, (before % 2 == 0 ? 1 : -1) * 14 * ((before + 1) / 2) * (right ? 1 : -1));
             return true;
@@ -66,6 +90,7 @@ namespace StarlightCabaret
             spent.Clear();
             foreach (var pair in sparks) if (news && pair.Value.Seen != frame || pair.Value.Until <= tick) spent.Add(pair.Key);
             foreach (ulong id in spent) { Drop(sparks[id]); sparks.Remove(id); }
+            if (news || spent.Count > 0) SortHands();
             SparksDrawn = sparks.Count; SparksFull = 0;
             if (sparks.Count == 0) { while (wands.Count > 0) Destroy(wands.Pop()); wandsOut = 0; return; }
 
@@ -80,7 +105,7 @@ namespace StarlightCabaret
                 if (s.Slot != null) { s.Slot.Root.transform.SetPositionAndRotation(grip, turn); continue; }
                 // A stick as long as a hand is not made out from across the hall.
                 bool stick = s.Far < 13;
-                if (stick && !s.Wand && wandsOut < WandsFar) { s.Wand = wands.Count > 0 ? wands.Pop() : art.Model(1, transform); wandsOut++; s.Heat = -1; }
+                if (stick && !s.Wand && s.StickDue) { s.Wand = wands.Count > 0 ? wands.Pop() : art.Model(1, transform); wandsOut++; s.Heat = -1; }
                 else if (!stick && s.Far > 14 && s.Wand) PutBack(s);
                 if (!s.Wand) continue;
                 if (!s.Wand.activeSelf) s.Wand.SetActive(true);
@@ -99,6 +124,15 @@ namespace StarlightCabaret
                     var s = nearest[i]; if (s.Slot != null) continue;
                     if (s.Wand) PutBack(s);
                     Full(s, tick, i);
+                }
+                // The nearest crackle, whichever they are by now, and the nearest have their sticks if there are not enough for all.
+                int sticks = 0;
+                for (int i = 0; i < nearest.Count; i++)
+                {
+                    var s = nearest[i];
+                    if (s.Slot != null) { if (i < SparkVoices) Voice(s.Slot, tick); else if (i >= SparkVoices + 2) s.Slot.Voiced = false; }
+                    else if ((s.StickDue = s.Far < (s.Wand ? 14 : 13) && sticks < WandsFar)) sticks++;
+                    else if (s.Wand) PutBack(s);
                 }
             }
             foreach (var s in sparks.Values) if (s.Slot != null) SparksFull++;
@@ -128,7 +162,14 @@ namespace StarlightCabaret
             slot.Prop.SetActive(true); slot.Core.gameObject.SetActive(true); slot.Root.SetActive(true);
             slot.Root.transform.position = s.Tip; slot.Sound.transform.position = s.Tip;
             effects.Prepare(slot.Fx, slot.Accent, 1);
-            StartSound(slot, s.Glow < 0, tick, rank < SparkVoices); s.Glow = 0;
+            slot.Voiced = rank < SparkVoices; slot.Gain = 1;
+            StartSound(slot, s.Glow < 0, tick, slot.Voiced); s.Glow = 0;
+        }
+        /// One that was too far in the crowd to be heard when it was lit crackles as soon as it is among the nearest.
+        void Voice(Slot slot, ulong tick)
+        {
+            slot.Voiced = true;
+            if (!slot.Sound.isPlaying) { slot.Gain = 0; StartSound(slot, false, tick); }
         }
         void Drop(Spark s)
         {

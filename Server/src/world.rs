@@ -1276,7 +1276,7 @@ impl Room {
             activities: self.activities.clone(),
             evening: self.evening_saved(),
             hall_lights: self.hall.now.classic(),
-            gifts: self.festive_gifts_saved(),
+            gifts: self.festive_gifts_saved().0,
             gift_slots: self.gift_slots_saved(),
         }
     }
@@ -3096,7 +3096,7 @@ impl Room {
         state["sparks"] = Value::Array(self.festive.sparks());
         state["mod"] = json!(WORLD_MOD.as_str());
         state["mod_old"] = json!({"ru": old_mod()["ru"], "en": old_mod()["en"]});
-        state["implemented"].as_array_mut().unwrap().extend([json!("quest_time"), json!("free_sparklers"), json!("host_suits"), json!("screen_clear")]);
+        state["implemented"].as_array_mut().unwrap().extend([json!("quest_time"), json!("free_sparklers"), json!("free_gift_sparklers"), json!("host_suits"), json!("screen_clear")]);
         if self.library_door.is_some() {
             state["implemented"].as_array_mut().unwrap().extend([json!("clock_gravity"), json!("clock_tunnel")]);
         }

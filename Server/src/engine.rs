@@ -159,7 +159,7 @@ impl Engine {
         if state.schema != 1 || state.map_sha256 != self.map.glb_sha256 || state.rooms.len() > 16 {
             return Err("state_map_incompatible".into());
         }
-        let EstateFile { rooms: mut estates, back: mut lost, mut jail, .. } = read_estate(&estate_path(path));
+        let EstateFile { rooms: mut estates, back: mut lost, mut jail, mut sparklers, .. } = read_estate(&estate_path(path));
         for saved in state.rooms {
             if self.rooms.contains_key(&saved.room) {
                 return Err("duplicate_saved_room".into());
@@ -180,6 +180,7 @@ impl Engine {
             room.photos.writer = self.photos.clone();
             room.lost_load(lost.remove(&room.room).unwrap_or_default());
             room.jail_load(jail.remove(&room.room).unwrap_or_default());
+            room.gift_sparklers_load(sparklers.remove(&room.room).unwrap_or_default());
             self.rooms.insert(room.room.clone(), room);
         }
         // (2.31) The score ledger lives beside the checkpoint (an older world never reads it); a missing or unreadable
@@ -495,6 +496,9 @@ pub struct EstateFile {
     /// Who still has to serve in the prison (come_back.rs).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub jail: BTreeMap<String, crate::world::SavedJail>,
+    /// Gifted sparklers beyond the six a name that the save itself holds (festive_gifts.rs).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sparklers: BTreeMap<String, BTreeMap<String, u8>>,
 }
 pub fn read_estate(path: &Path) -> EstateFile {
     let read = || -> Result<EstateFile> {

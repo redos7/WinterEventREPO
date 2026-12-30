@@ -127,10 +127,11 @@ namespace StarlightCabaret
             var free=new int[4];foreach(int a in whom)free[Mathf.Clamp(StallGifts.FreeSlots(a),0,3)]++;
             string room=whom.Length==0?"—":string.Join(" · ",new[]{(3,L.T("все 3")),(2,"2"),(1,"1")}.Where(z=>free[z.Item1]>0).Select(z=>z.Item2+" — "+free[z.Item1]+L.T(" чел.")));
             if(whom.Length>0&&free[0]>0)room=(room.Length>0?room+" · ":"")+L.T("нет места — ")+free[0]+L.T(" чел.");
-            DeskKit.Say(shopRoom,room);DeskKit.Tint(shopRoom,whom.Length>0&&free[0]==whom.Length?Misfit:DeskKit.Ink);
-            int kind=giftKind;string what=StallGifts.Preview(kind,teams,id=>TeamLabel(teams,id));
-            bool can=whom.Length>0&&goods.Length>0&&free[0]<whom.Length;
-            DeskKit.Say(shopPreview,whom.Length==0?(toOne?L.T("Сначала выберите игрока"):L.T("Некому выдать: в команде сейчас никого нет")):free[0]==whom.Length?L.T("Некуда класть: у всех заняты все 3 слота"):char.ToUpper(what[0])+what.Substring(1));
+            int kind=giftKind;bool nowhere=whom.Length>0&&free[0]==whom.Length&&!FestiveShop.GiftFits(kind,0);
+            DeskKit.Say(shopRoom,room);DeskKit.Tint(shopRoom,nowhere?Misfit:DeskKit.Ink);
+            string what=StallGifts.Preview(kind,teams,id=>TeamLabel(teams,id));
+            bool can=whom.Length>0&&goods.Length>0&&!nowhere;
+            DeskKit.Say(shopPreview,whom.Length==0?(toOne?L.T("Сначала выберите игрока"):L.T("Некому выдать: в команде сейчас никого нет")):nowhere?L.T("Некуда класть: у всех заняты все 3 слота"):char.ToUpper(what[0])+what.Substring(1));
             DeskKit.Tint(shopPreview,can?DeskKit.Gold:Misfit);
             string key="gift"+kind+"|"+StallGifts.Target+"|"+StallGifts.Team+"|"+picked+"|"+StallGifts.Fill;
             DeskKit.Relabel(give,Sure(key,L.T("Выдать")));DeskKit.Enable(give,can);

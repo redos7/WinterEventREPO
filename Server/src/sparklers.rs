@@ -122,6 +122,23 @@ impl Room {
         self.fire_event("light", tip, 0.1, None);
         Ok(())
     }
+    /// One out of a slot straight into the hand, as out of the bag: a gifted one always (a full hall takes them out all at once),
+    /// a bought one when a prop has no room before the eyes. With something else in the hand it goes into the bag.
+    fn sparkler_to_hand(&mut self, actor: i32, gifted: bool) -> Result<()> {
+        if !self.sparkler_to_bag(actor, gifted) { return Err("bag_full".into()); }
+        if self.festive.hand_busy(actor, self.tick) { return Ok(()); }
+        self.festive.bags.get_mut(&actor).unwrap().select(Some(SPARKLER), false);
+        self.sparkler_make_room(actor, 2);
+        Ok(())
+    }
+    /// False only beyond what a bag can count.
+    fn sparkler_to_bag(&mut self, actor: i32, gifted: bool) -> bool {
+        let b = self.festive.bags.entry(actor).or_default();
+        if b.counts[SPARKLER] >= SPARKLER_PURSE { return false; }
+        b.counts[SPARKLER] += 1;
+        b.gifted[SPARKLER] += u8::from(gifted);
+        true
+    }
     /// The burning one last lit, into the snow or down where they look. It burns on.
     fn sparkler_plant(&mut self, actor: i32) -> Result<()> {
         let k = *self.festive.hand_sparklers(actor, self.tick).last().ok_or("not_holding_item")?;
@@ -132,3 +149,6 @@ impl Room {
 #[cfg(test)]
 #[path = "sparklers_tests.rs"]
 mod sparklers_tests;
+#[cfg(test)]
+#[path = "sparklers_crowd_tests.rs"]
+mod sparklers_crowd_tests;

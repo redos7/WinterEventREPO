@@ -144,6 +144,8 @@ An order with `physical: true` places one item at a free serving position on the
 
 Sparklers have no limits (`free_sparklers` in `implemented`, `src/sparklers.rs`): `use` lights one out of the bag anywhere, one burns in each hand, a third puts the oldest down, and `plant` puts the one last lit where its holder looks. All that burn out of a bag are in the top-level `sparks`, short: `[id, guest, start, ticks, hand]`, and for a planted one (hand 0) its foot in centimetres and its way in hundredths after that. `festive.events` tells older clients of the newest one of each guest. They take no room in the bag and the stall never runs out. The only guard is technical: 64 burning at once for one guest.
 
+The host's gifts of them have none either (`free_gift_sparklers`, 2.36.1): `take` with a slot and no prop puts a gifted sparkler straight into the hand (`bags`: `held` 1), not into the world, so nobody waits for one of the three props of the gift pool; with something else out of the bag in the hand it goes into the bag. A gift that finds the three slots full goes into the bag. A bought one put away comes out as its prop, and into the hand where there is no room before the eyes. The save holds six gifted ones a name in `gifts`, as an older world reads it; what is beyond that is in the side file (`sparklers` in `worlds.estate.json`).
+
 A spill or splash that meets a mouth is drunk (`src/mouthful.rs`): the drink's `gulp` says by whom and how many of the sips that were left; older clients see the ordinary spill.
 
 ## Physics sync in 2.22.1

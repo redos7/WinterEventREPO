@@ -73,6 +73,7 @@ impl Engine {
             rooms: self.rooms.iter().map(|(name, r)| (name.clone(), r.estate())).collect(),
             back: self.rooms.iter().map(|(name, r)| (name.clone(), r.lost_saved())).filter(|(_, l)| !l.is_empty()).collect(),
             jail: self.rooms.iter().map(|(name, r)| (name.clone(), r.jail_saved())).filter(|(_, j)| !j.is_empty()).collect(),
+            sparklers: self.rooms.iter().map(|(name, r)| (name.clone(), r.gift_sparklers_saved())).filter(|(_, s)| !s.is_empty()).collect(),
         };
         Some((Checkpoint { state, estate, history }, marks))
     }

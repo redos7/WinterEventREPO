@@ -30,7 +30,7 @@ namespace StarlightCabaret
             internal float HeatY;
             internal ParticleSystem Fx,Accent,Core;
             internal AudioSource Sound,Ignition;
-            internal float SoundStarted;
+            internal float SoundStarted,Gain=1;internal bool Voiced=true; // (of a crowd only the nearest are heard: FestiveSparks.cs)
             internal ulong Id,Start,Until;
             internal int Actor,Kind,Physical;internal Spark Spark;
             internal readonly FestiveEffects.BurnState Burn=new FestiveEffects.BurnState();
@@ -129,7 +129,7 @@ namespace StarlightCabaret
                 if(kind!=1){Pop(kind,id,actor,physical,at,e["up"] as JArray,attack);continue;}
                 var s=slots.Find(v=>!v.Root.activeSelf);
                 if(s==null){if(slots.Count>=SlotCeiling)continue;slots.Add(s=MakeSlot(slots.Count));}
-                s.Id=id;s.Actor=actor;s.Kind=kind;s.Start=start;s.Until=until;s.Physical=physical;
+                s.Id=id;s.Actor=actor;s.Kind=kind;s.Start=start;s.Until=until;s.Physical=physical;s.Voiced=true;s.Gain=1;
                 if(kind==1)s.Burn.Reset(id);
                 var up=e["up"] is JArray axis?Vec(axis):Vector3.up;
                 var rot=up.sqrMagnitude>.001f?Quaternion.FromToRotation(Vector3.up,up.normalized):Quaternion.identity;
@@ -183,7 +183,8 @@ namespace StarlightCabaret
                 // Start quietly even when seeking into an active loop, and taper down with the last sparks.
                 float opening=Mathf.Clamp01((Time.unscaledTime-s.SoundStarted)/.10f);
                 float remaining=(s.Until-tick)/NativeCabaretClient.TickHz;
-                s.Sound.volume=.20f*Mathf.SmoothStep(0,1,opening)*Mathf.SmoothStep(0,1,Mathf.Clamp01(remaining/.72f));
+                s.Gain=Mathf.MoveTowards(s.Gain,s.Voiced?1:0,Time.unscaledDeltaTime*5);if(s.Gain<=0&&!s.Voiced&&s.Sound.isPlaying)s.Sound.Stop();
+                s.Sound.volume=.20f*s.Gain*Mathf.SmoothStep(0,1,opening)*Mathf.SmoothStep(0,1,Mathf.Clamp01(remaining/.72f));
             }
         }
         /// A popper pulled or a handful of confetti thrown: PartyPoppers.cs.

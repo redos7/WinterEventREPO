@@ -118,7 +118,9 @@ impl Room {
         let item = self.festive.items.get(&prop).ok_or("no_item")?;
         if item.kind != kind { return Err("invalid_festive".into()); }
         let p = self.players.get(&actor).ok_or("not_joined")?;
-        if p.tumble.is_some() || p.role.flying || self.activities.riding(&actor) { return Err("cannot_use".into()); }
+        // (A sparkler comes out of its slot on the train too: into the hand, not into the air of a moving carriage.)
+        let riding = self.activities.riding(&actor);
+        if p.tumble.is_some() || p.role.flying || riding && !(kind == SPARKLER && matches!(mode, FestiveMode::Take)) { return Err("cannot_use".into()); }
         let holding = p.grab.as_ref().is_some_and(|g| g.prop == prop);
         if !matches!(mode, FestiveMode::Take) && (!holding || item.owner != 0) { return Err("not_holding_item".into()); }
         // Storing or consuming a shared unit would take it out of the other hands.
@@ -139,8 +141,20 @@ impl Room {
             FestiveMode::Take => {
                 let slot = slot.filter(|s| *s < FESTIVE_SLOTS).ok_or("invalid_slot")? as i32;
                 if item.owner != actor || item.slot != slot { return Err("slot_changed".into()); }
-                if p.grab.is_some() || self.festive.hand_busy(actor, self.tick) { return Err("already_holding".into()); }
-                let pose = self.take_pose(actor, prop)?;
+                let busy = self.festive.hand_busy(actor, self.tick);
+                if p.grab.is_some() || busy && kind != SPARKLER { return Err("already_holding".into()); }
+                let pose = match self.take_pose(actor, prop) {
+                    Ok(pose) if !riding && !busy => pose,
+                    // In a crowd there is no room before one's eyes: a sparkler comes into the hand (sparklers.rs).
+                    _ if kind == SPARKLER => {
+                        self.sparkler_to_hand(actor, false)?;
+                        self.festive.items.remove(&prop);
+                        self.festive_park(prop);
+                        self.revision += 1;
+                        return Ok(());
+                    }
+                    other => other?,
+                };
                 let i = self.festive.items.get_mut(&prop).unwrap(); i.owner = 0; i.slot = -1; i.world_tick = self.tick;
                 self.festive_place(prop, pose, true);
             }

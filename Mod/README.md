@@ -2,6 +2,19 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.36.1
+
+- Sparklers from the host: everybody can take theirs out at once now. Until now only three gifted sparklers could be out of the inventory at a time in the whole room, so the fourth guest read "Guests are holding too many of these gifts right now" and had to wait. The limit is gone: press the slot key and the sparkler is in your hand, press the use key and it burns.
+- A gifted sparkler no longer drops at your feet when you take it out in a crowd. With all three slots full, gifted sparklers go into the bag (key 7).
+- In a crowd full of sparklers the nearest ones always show their sticks and crackle. Before, a big crowd fell silent after the first few had burnt down.
+- With your hand full, the slot key says so instead of doing nothing.
+- Everybody needs this version, and so does the Event Server.
+- Бенгальские огни от ведущего теперь могут достать все сразу. Раньше на весь зал из инвентаря можно было достать только три подаренных огня, поэтому уже четвёртый гость видел «Таких подарков сейчас слишком много в руках у гостей» и ждал. Ограничения больше нет: клавиша слота, и огонь у вас в руке, клавиша действия, и он горит.
+- Подаренный огонь больше не падает под ноги, когда достаёшь его в толпе. Если все три слота заняты, подаренные огни ложатся в сумку (клавиша 7).
+- В толпе с огнями у ближайших всегда видны палочки и слышен треск. Раньше большая толпа замолкала, как только догорали первые.
+- Если рука занята, клавиша слота говорит об этом, а не молчит.
+- Эта версия нужна всем, и серверу вечера тоже.
+
 ## 2.36.0
 
 - In the prison mine there is more to grow into. With steel, crystal and gold a place on the handle of your pick becomes free, and at the new workbench between the picks and the coal three charms hang for you. Look at one, hold the key, and it is tied on. Everybody sees it swing.

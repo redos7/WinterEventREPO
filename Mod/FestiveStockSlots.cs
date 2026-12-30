@@ -139,6 +139,8 @@ namespace StarlightCabaret
             int slot = SlotOf(__instance);
             if (slot < 0) return true;
             var e = live.entries[slot];
+            // (2.36.1) Said, where the key did nothing and said nothing.
+            if (InputAllowed() && e.Prop >= 0 && (NativeProps.InHand >= 0 || PhysGrabber.instance && PhysGrabber.instance.grabbed)) FestiveShop.HandFull();
             if (InputAllowed() && e.Gift && FestiveShop.GiftInSlot(slot, CabaretNetwork.Actor, out _) == e.Kind &&
                 NativeProps.InHand < 0 && !(PhysGrabber.instance && PhysGrabber.instance.grabbed))
                 FestiveShop.TakeGift(slot, e.Kind);
