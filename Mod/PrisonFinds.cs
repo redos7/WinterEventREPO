@@ -49,6 +49,7 @@ namespace StarlightCabaret
             power = .40f + .34f * part;
             if (Time.time - burst[face] < .9f) { power = 2.2f; return new Color(1, .88f, .56f); }
             if (vein > 0 && face == veinAt && hidden[face] < 0) { power = Mathf.Lerp(power, 1.1f, vein); return Color.Lerp(new Color(.74f, .80f, .88f), Gold, vein); }
+            if (frosty && hidden[face] < 0) { power = 1.0f + .5f * part; return Frost; }
             if (hidden[face] < 0) return deep[face] switch { 0 => new Color(.74f, .80f, .88f), 1 => new Color(.80f, .76f, .96f), 2 => new Color(.86f, .97f, 1), _ => new Color(1, .80f, .46f) };
             power = 1.1f + .4f * part;
             return Color.Lerp(GlowOf(hidden[face]), Color.white, .12f);

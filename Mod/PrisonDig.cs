@@ -353,21 +353,21 @@ namespace StarlightCabaret
         bool Glinted(int face, ref Vector2 at)
         {
             float age = Time.time - glintFrom;
-            bool hit = Deep && face == glintFace && age > -.05f && age < GlintStays && (at - glint).magnitude < (TierOf(CabaretNetwork.Actor) > 0 ? 1.3f : 1) * GlintReach;
-            if (hit) { at = glint; row++; } else row = 0;
+            float reach = (TierOf(CabaretNetwork.Actor) > 0 ? 1.3f : 1) * GlintReach; bool there = Deep && face == glintFace && age > -.05f && age < GlintStays, hit = there && (at - glint).magnitude < reach;
+            if (Charmed) hit = Rows(face, ref at, hit, there ? reach : 0); else if (hit) { at = glint; row++; } else row = 0;
             glintGone = Time.time; glintFace = -1;
             return hit;
         }
-        void NextGlint(int face, Vector2 from)
+        void NextGlint(int face, Vector2 from, bool clean, bool lit)
         {
             if (!Deep) return;
             var (x, y) = PrisonRules.Glint(from.x, from.y, () => UnityEngine.Random.value);
-            glint = new Vector2(x, y); glintFace = face; glintFrom = Time.time + GlintComes;
+            glint = new Vector2(x, y); glintFace = face; glintFrom = Time.time + GlintComes; if (Charmed) Twin(face, from, clean, lit);
         }
         void Glinting(float t, float dt)
         {
             float age = t - glintFrom, power = 0;
-            if (glintFace >= 0 && age > GlintStays) { glintFace = -1; row = 0; }
+            if (glintFace >= 0 && age > GlintStays) { glintFace = -1; row = 0; streaks.Over(); }
             if (glintFace >= 0 && age > 0) power = Mathf.Clamp01(age / .10f) * Mathf.Clamp01((GlintStays - age) / .6f);
             bool shown = power > 0; if (star.gameObject.activeSelf != shown) star.gameObject.SetActive(shown);
             starLight.intensity = Mathf.MoveTowards(starLight.intensity, 1.1f * power, dt * 10);

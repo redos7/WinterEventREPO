@@ -99,6 +99,7 @@ fn install_prison(physics: &mut PhysicsWorld, map: &Map) -> Option<[ColliderHand
     let (plan, way) = (prison_plan(), escape_plan());
     let [hole, cleft] = escape_plugs();
     let walls = plan.solids.iter().chain(&plan.life.solids).flat_map(|s| escape_cut(*s, hole)).flat_map(|s| escape_cut(s, cleft));
+    physics.colliders.insert(bench_plan().solid(centre));
     physics.colliders.insert(duo_plan().slate.solid(centre));
     let mut last = Vec::new();
     for [x, y, z, w, h, d] in walls.chain(way.solids.iter().chain(&way.shelf.solids).copied()).chain([hole, cleft]) {
@@ -199,6 +200,9 @@ impl Room {
         let f = &mut self.jail.finds;
         (f.steps, f.loads, f.walls, f.rounds, f.opened) = (0, 0, [0; 8], 0, None);
         f.blocks.clear();
+        f.charms.clear();
+        self.growth_reset();
+        let f = &mut self.jail.finds;
         f.edits += 1;
         for who in self.jail.inside.keys().copied().collect::<Vec<_>>() {
             self.jail_release(who, "freed");
@@ -381,6 +385,10 @@ impl Room {
         known.push(json!("jail_pair"));
         // The Mouse King alive (prison_king.rs).
         known.push(json!("king"));
+        // Charms for the pick and the bench (prison_charms.rs).
+        known.push(json!("charms"));
+        // Lamps, firecrackers, the pick of the heart, the cart that grows, the canary, the slate of the day (prison_growth.rs).
+        known.push(json!("growth"));
         let inside: serde_json::Map<String, Value> = self.jail.inside.iter().map(|(a, s)| (a.to_string(), json!([s.until, s.total]))).collect();
         let mut block = json!({"inside": inside, "news": self.jail.news});
         self.work_put(&mut block);
@@ -388,6 +396,8 @@ impl Room {
         self.event_put(&mut block);
         self.slides_put(&mut block);
         self.heart_put(&mut block);
+        self.charms_put(&mut block);
+        self.growth_put(&mut block);
         self.escape_put(&mut block);
         self.life_put(&mut block);
         self.dice_put(&mut block);

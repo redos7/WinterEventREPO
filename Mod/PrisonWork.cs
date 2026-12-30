@@ -108,6 +108,8 @@ namespace StarlightCabaret
             Vector3 from = eye.position - Middle, way = eye.forward;
             bool pick = HasPick(CabaretNetwork.Actor);
             if (AtHole(from, way, down, pressed, key, out hint) || AtWays(from, way, down, pressed, key, out hint) || AtSlate(from, way, down, pressed, key, out hint) || AtWedge(from, way, down, pressed, key, out hint) || AtToy(from, way, pressed, key, out hint)) { arm.Drop(); spent = down; return true; }
+            if (AtBench(from, way, down, pressed, key, out hint)) { benchLookedAt = Time.unscaledTime; arm.Drop(); spent = down; return true; }
+            if (AtCrack(from, way, down, key, out hint)) { arm.Drop(); spent = down; return true; }
             var aim = Look(from, way, out int which, out var mark);
             if (aim != Aim.Mouse) LeaveHim();
             int face = pick && aim == Aim.None ? Face(from, way, out _) : -1;
@@ -128,6 +130,8 @@ namespace StarlightCabaret
             else if (aim == Aim.Dice && say.Length == 0) hint = L.T("Кости: ставка — уголёк, из рук или из тележки");
             else if (aim == Aim.Mouse && PlayWith(down, key) is string play) { hint = play; spent = down; return true; }
             else if (say.Length > 0) hint = key + say;
+            else if (face >= 0 && Time.time > newCracker && Time.time - newCracker < 7) hint = L.T("В кармане петарда: в трещину между глыбами");
+            else if (face >= 0 && Time.time - newPlace > 2 && Time.time - newPlace < 9 && offer.Length > 0) hint = L.T("На рукояти свободное место: загляните к верстаку");
             else if (face >= 0 && struckSoFar < 4) hint = key + L.T("   Держать — замах, отпустить — удар");
             else if (!pick && Face(from, way, out _) >= 0) hint = L.T("Нужна кирка: они висят слева от угля");
 
@@ -217,7 +221,7 @@ namespace StarlightCabaret
         // ---- the blow: one's own lands when the pick comes down, not when the server has said so
         sealed class Swinger
         {
-            internal float At = -9, Full, Stuck, Roll, Side, RowAt = -9, Heat, White, GrewAt = -9; internal int Seen, Row, Tier; internal Vector3? Into; internal Transform Pick; internal MeshRenderer Edge;
+            internal float At = -9, Full, Stuck, Roll, Side, RowAt = -9, Heat, White, GrewAt = -9; internal int Seen, Row, Tier, On = -9; internal Vector3? Into; internal Transform Pick; internal MeshRenderer Edge;
             /// Every blow a little different, and a clean one sticks in the coal for a blink: the pick does, nothing else.
             internal void Blow(float at, bool clean, int row) { At = at; Stuck = clean ? .085f : .012f; Roll = UnityEngine.Random.Range(-7f, 7f); Side = UnityEngine.Random.Range(-.045f, .045f); Row = row; RowAt = at; Into = null; }
         }
@@ -227,21 +231,21 @@ namespace StarlightCabaret
         {
             bool clean = blow == PrisonRules.Blow.Clean, full = clean || blow == PrisonRules.Blow.Full;
             int face = Face(from, way, out _);
-            if (face >= 0 && BlockAt(face)) { StrikeBlock(from, way, full, clean); return; }
+            if (face >= 0 && BlockAt(face)) { BellForgets(); StrikeBlock(from, way, full, clean); return; }
             if (face >= 0)
             {
-                var hit = Struck(face, from, way); bool glinted = Glinted(face, ref hit); int streak = row;
+                var hit = Struck(face, from, way); bool glinted = Glinted(face, ref hit); int streak = glinted ? row : 0;
                 Swings(CabaretNetwork.Actor).Blow(Time.time, clean, streak); struckSoFar++;
                 Swings(CabaretNetwork.Actor).Into = Middle + OnWall(face, hit, -.015f);
                 var k = new JObject { { "op", "strike" }, { "face", face }, { "full", full } };
                 if (Deep) { k["clean"] = clean; k["glint"] = glinted; k["at"] = new JArray(Math.Round(hit.x, 2), Math.Round(hit.y, 2)); }
-                Send(k);
-                Soon(Lands, () => { Dig(face, hit, full, clean, streak, 1, TierOf(CabaretNetwork.Actor)); Kick(clean ? 1.7f : full ? 2.2f : 1.1f); });
+                Send(k); BellHears(face, hit, full, streak);
+                Soon(Lands, () => { Dig(face, hit, full, clean, streak, 1, TierOf(CabaretNetwork.Actor)); CharmDug(CabaretNetwork.Actor, face, hit, full, streak > 0, 1); Kick(clean ? 1.7f : full ? 2.2f : 1.1f); });
                 // The blow that brings it all down begins the scale anew.
-                if (full && Charged(CabaretNetwork.Actor)) row = 0; else NextGlint(face, hit);
+                if (full && Charged(CabaretNetwork.Actor)) { row = 0; streaks.Used(); twinOn = false; } else NextGlint(face, hit, clean, glinted);
                 return;
             }
-            Swings(CabaretNetwork.Actor).Blow(Time.time, false, 0); row = 0; glintFace = -1;
+            Swings(CabaretNetwork.Actor).Blow(Time.time, false, 0); row = 0; glintFace = -1; streaks.Used(); twinOn = false;
             if (!Physics.Raycast(Middle + from, way, out var struck, 2.1f, 1, QueryTriggerInteraction.Ignore) || !struck.collider.name.StartsWith("Mine box", StringComparison.Ordinal)) return;
             Send(new JObject { { "op", "strike" }, { "full", full } });
             var place = struck.point - Middle; var back = struck.normal; Swings(CabaretNetwork.Actor).Into = struck.point;
@@ -290,6 +294,7 @@ namespace StarlightCabaret
         {
             bool mine = actor == CabaretNetwork.Actor;
             if (lifeUp && LifeHappened(kind, at, actor, streak)) return;
+            if (Charmed && CharmHappened(kind, at, actor, streak) || Growing && GrowthHappened(kind, at, actor, streak)) return;
             switch (kind)
             {
                 case "in": Play("slam", at + Vector3.up, .8f); Dust(at, Vector3.up * .3f, 8, .35f, .3f); break;
@@ -301,7 +306,7 @@ namespace StarlightCabaret
                     if (mine) break;
                     int on = Nearest(at); var hit = Deep ? new Vector2(at.x - FaceAt(on).x, at.y - FaceAt(on).y) : new Vector2(UnityEngine.Random.Range(-.25f, .25f), UnityEngine.Random.Range(-.2f, .2f));
                     Swings(actor).Blow(Time.time + .1f, kind == "clean", streak);
-                    Soon(Lands + .1f, () => { Dig(on, hit, kind != "hit", kind == "clean", streak, .8f, TierOf(actor)); KickNear(FaceAt(on), .7f, 5); });
+                    Soon(Lands + .1f, () => { Dig(on, hit, kind != "hit", kind == "clean", streak, .8f, TierOf(actor)); CharmDug(actor, on, hit, kind != "hit", streak > 0, .7f); KickNear(FaceAt(on), .7f, 5); });
                     break;
                 case "ring":
                     if (mine) break;
@@ -327,7 +332,7 @@ namespace StarlightCabaret
                 case "grown": Soon(.5f, () => Grew(actor, streak, at)); break;
                 case "ripe": Ripens(); break;
                 case "heart": Soon(Falling(actor), () => HeartOpens(at)); break;
-                case "charged": Soon(mine ? 0 : Lands, () => Charge(at, actor)); break;
+                case "charged": if (mine) streaks.Charged(); Soon(mine ? 0 : Lands, () => Charge(at, actor)); break;
                 case "collapse": foreach (int f in Beside(streak)) loose[f].Coming = true; Soon(Falling(actor), () => Collapse(streak, at, mine)); break;
                 case "found": Soon(.62f, () => Reveal(Nearest(at), streak)); break;
                 case "swept": Dust(at, Vector3.up * .3f, 6, .26f, .4f, Powder, .1f, 1.8f); Chip(at, Vector3.up, 8, .03f, 1); break;
@@ -494,13 +499,13 @@ namespace StarlightCabaret
                 s.Seen = Time.frameCount; Fit(s, TierOf(actor));
                 bool shown = !Spooning(actor) && (actor == CabaretNetwork.Actor ? OwnPick(s, t) : GuestPick(actor, s, t));
                 if (s.Pick.gameObject.activeSelf != shown) s.Pick.gameObject.SetActive(shown);
-                if (shown) HeatEdge(s, Time.deltaTime, Charged(actor));
+                if (shown) HeatEdge(s, Time.deltaTime, Charged(actor)); Dangle(actor, s, shown, Time.deltaTime);
                 if (!shown && actor == CabaretNetwork.Actor && tip.Drawn.gameObject.activeSelf) tip.Drawn.gameObject.SetActive(false);
             }
             List<int> gone = null;
             foreach (var pair in swingers) if (pair.Value.Pick && pair.Value.Seen != Time.frameCount) (gone ??= new List<int>()).Add(pair.Key);
             if (gone != null) foreach (int actor in gone) { Destroy(swingers[actor].Pick.gameObject); swingers.Remove(actor); }
-            Mugs(t); Spoons(t);
+            Handles(); Mugs(t); Spoons(t);
         }
         /// How far down the pick is: up to `raised` before the blow, 1 when it lands, for as long as it sticks, back to 0 after it.
         static float Down(float age, float stuck) => age < 0 ? 0 : age < Lands ? Mathf.Pow(age / Lands, 2.4f) : age < Lands + stuck ? 1 : Mathf.Pow(Mathf.Clamp01(1 - (age - Lands - stuck) / .34f), 2);
@@ -526,6 +531,7 @@ namespace StarlightCabaret
                 float k = Mathf.SmoothStep(0, 1, show / .3f) * (1 - Mathf.SmoothStep(0, 1, (show - 1.35f) / .35f)) * (1 - up) * (1 - down);
                 at = Vector3.Lerp(at, new Vector3(.03f, -.30f, .66f), k); turn = Quaternion.Slerp(turn, Quaternion.Euler(6, 90 + 360 * Mathf.SmoothStep(0, 1, show / 1.4f), 8), k);
             }
+            at += Nosy(t) + Aside;
             s.Full = Mathf.MoveTowards(s.Full, slung ? 1 : 0, Time.deltaTime * 5);
             at = Vector3.Lerp(at, new Vector3(.45f, -.95f, .15f), s.Full);
             s.Pick.SetPositionAndRotation(eye.transform.TransformPoint(at), eye.transform.rotation * turn);

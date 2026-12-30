@@ -7160,6 +7160,10 @@
    "ru": "титула нет",
    "en": "no title"
   },
+  "prison.02163863": {
+   "ru": "прощает один промах",
+   "en": "forgives one miss"
+  },
   "prison.021f32f3": {
    "ru": "Тише! Он сейчас уснёт у печки, и я покажу ему язык.",
    "en": "Hush! He is about to doze off by the stove, and I will stick out my tongue at him."
@@ -7216,6 +7220,10 @@
    "ru": "   Откусить",
    "en": "   Take a bite"
   },
+  "prison.200f4436": {
+   "ru": "просто держи клавишу: копает и без прицела",
+   "en": "just hold the key: it digs without aiming"
+  },
   "prison.20280d7c": {
    "ru": "   Потрясти дверь",
    "en": "   Rattle the door"
@@ -7264,6 +7272,14 @@
    "ru": "Ножницы!",
    "en": "Scissors!"
   },
+  "prison.3bf59371": {
+   "ru": "рукоять греется рядом с находкой",
+   "en": "the handle warms near a hidden find"
+  },
+  "prison.3dda2a29": {
+   "ru": "Варежки на верёвочке",
+   "en": "Mittens on a string"
+  },
   "prison.3f4dc242": {
    "ru": "Кости мои, честные. Сам грыз.",
    "en": "My dice are honest. I gnawed them myself."
@@ -7300,6 +7316,10 @@
    "ru": "   Попросить уголёк назад",
    "en": "   Ask for the lump back"
   },
+  "prison.44ca9935": {
+   "ru": "уголь сам летит в тележку",
+   "en": "coal flies into the cart by itself"
+  },
   "prison.49613048": {
    "ru": "   Повесить кирку",
    "en": "   Hang up the pickaxe"
@@ -7323,6 +7343,10 @@
   "prison.500d32fa": {
    "ru": "в тюрьме",
    "en": "in prison"
+  },
+  "prison.510eddc3": {
+   "ru": "Подкова-магнит",
+   "en": "Horseshoe magnet"
   },
   "prison.5561d4fa": {
    "ru": "во дворе, под часами • ловите касанием",
@@ -7360,6 +7384,10 @@
    "ru": "Эта жала. Зато какая походка была!",
    "en": "That one pinched. But what a walk it gave me!"
   },
+  "prison.6260500f": {
+   "ru": "Лисий нос",
+   "en": "Fox's nose"
+  },
   "prison.63380099": {
    "ru": "за залом, у стеклянной стены • ловите касанием",
    "en": "behind the hall, at the glass wall • catch by touching"
@@ -7376,17 +7404,33 @@
    "ru": "вернуться",
    "en": "go back"
   },
+  "prison.6b4e9109": {
+   "ru": "Колокольчик-эхо",
+   "en": "Echo bell"
+  },
   "prison.6b6a41a5": {
    "ru": "Вас выпустили!",
    "en": "You have been let out!"
+  },
+  "prison.6bf432ba": {
+   "ru": "На рукояти свободное место: загляните к верстаку",
+   "en": "There is room on the handle: have a look at the workbench"
   },
   "prison.6d6da3b9": {
    "ru": "найдено: {0}",
    "en": "found by {0}"
   },
+  "prison.748dd157": {
+   "ru": "Мышиный хвост",
+   "en": "Mouse's tail"
+  },
   "prison.75c53a47": {
    "ru": "Нужна кирка: они висят слева от угля",
    "en": "You need a pickaxe: they hang to the left of the coal"
+  },
+  "prison.7cdc5b35": {
+   "ru": "   Держать — петарду в трещину, и отойти!",
+   "en": "   Hold — put the firecracker into the crack, then step back!"
   },
   "prison.7dd21f33": {
    "ru": "   Провести кружкой по решётке",
@@ -7440,6 +7484,10 @@
    "ru": "   Вылезти",
    "en": "   Climb out"
   },
+  "prison.961254bf": {
+   "ru": "чистый удар зажигает два блика",
+   "en": "a clean blow lights two glints"
+  },
   "prison.96238e34": {
    "ru": "Я тут не сижу. Я тут царствую.",
    "en": "I am not locked up here. I reign here."
@@ -7451,6 +7499,10 @@
   "prison.978bc157": {
    "ru": "Копай, копай. Я двести лет копаю. Ложкой.",
    "en": "Dig, dig. I have been digging for two hundred years. With a spoon."
+  },
+  "prison.9913a684": {
+   "ru": "иногда король бросает ложку",
+   "en": "now and then the king throws his spoon"
   },
   "prison.9979d69c": {
    "ru": "Ведущего в тюрьму не посадить",
@@ -7476,6 +7528,10 @@
    "ru": "ёлочный шар",
    "en": "a Christmas bauble"
   },
+  "prison.a5c1818f": {
+   "ru": "Сосулька",
+   "en": "Icicle"
+  },
   "prison.a60a22fc": {
    "ru": "Побег: можно",
    "en": "Escape: allowed"
@@ -7499,6 +7555,10 @@
   "prison.ae707de5": {
    "ru": "(шепчет что-то на ухо)",
    "en": "(whispers something in an ear)"
+  },
+  "prison.afe8447e": {
+   "ru": "В кармане петарда: в трещину между глыбами",
+   "en": "A firecracker in your pocket: it goes into the crack between two blocks"
   },
   "prison.b6c57ec3": {
    "ru": "   Позвать Щелкунчика",
@@ -7528,6 +7588,10 @@
    "ru": "Моя! Третья слева. Она была умная, но невесёлая.",
    "en": "Mine! Third from the left. A clever head, but no fun."
   },
+  "prison.bcf1a164": {
+   "ru": "рядом с другом оба бьют сильнее",
+   "en": "beside a friend you both strike harder"
+  },
   "prison.bcf331aa": {
    "ru": "на сколько?",
    "en": "how long?"
@@ -7547,6 +7611,10 @@
   "prison.c2000d3d": {
    "ru": "срок вышел",
    "en": "time served"
+  },
+  "prison.c324882b": {
+   "ru": "Тяжёлая рука",
+   "en": "Heavy hand"
   },
   "prison.c5f90688": {
    "ru": "   Нацарапать чёрточку",
@@ -7660,6 +7728,14 @@
    "ru": "Выйдешь — передай наверху: трон мой, сыр мой, я вернусь.",
    "en": "When you get out, tell them upstairs: my throne, my cheese, I will be back."
   },
+  "prison.ef463281": {
+   "ru": "   Держать — привязать к кирке",
+   "en": "   Hold — tie it to the pick"
+  },
+  "prison.f166144b": {
+   "ru": "твой ряд продолжит друг",
+   "en": "a friend can go on with your row"
+  },
   "prison.f1a53e42": {
    "ru": "ключ неизвестно от чего",
    "en": "a key to who knows what"
@@ -7683,6 +7759,10 @@
   "prison.f5125b5f": {
    "ru": "1 мин",
    "en": "1 min"
+  },
+  "prison.f58bb403": {
+   "ru": "Камертон",
+   "en": "Tuning fork"
   },
   "prison.f709ec56": {
    "ru": "Уголь — в бункер",
@@ -7711,6 +7791,10 @@
   "prison.fe5ff4cf": {
    "ru": "ПОБЕГ!",
    "en": "ESCAPE!"
+  },
+  "prison.fe948279": {
+   "ru": "после обвала стена хрупкая",
+   "en": "after a collapse the wall is brittle"
   },
   "prison_duo.0daa4300": {
    "ru": "Мел кончился: сотрите что-нибудь тряпкой",
@@ -7835,6 +7919,26 @@
   "prison_duo.fa88a81a": {
    "ru": "рисовал: {0}",
    "en": "drawn by: {0}"
+  },
+  "prisonbell.e7e5bd74": {
+   "ru": "бьёт ещё раз, а попадёшь в его звон — и третий",
+   "en": "strikes again, and hit on its ring for a third"
+  },
+  "prisonday.0a029125": {
+   "ru": "больше всех глыб",
+   "en": "most blocks"
+  },
+  "prisonday.3463ad8f": {
+   "ru": "самый тяжёлый обвал",
+   "en": "heaviest collapse"
+  },
+  "prisonday.87a3636d": {
+   "ru": "Лучшие сегодня",
+   "en": "Best today"
+  },
+  "prisonday.c1c69413": {
+   "ru": "самый длинный ряд",
+   "en": "longest row"
   },
   "questconsole.0656d6b8": {
    "ru": "Поиск уже изменился",

@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.36.0
+
+- In the prison mine there is more to grow into. With steel, crystal and gold a place on the handle of your pick becomes free, and at the new workbench between the picks and the coal three charms hang for you. Look at one, hold the key, and it is tied on. Everybody sees it swing.
+- Nine charms, and every evening another choice. The bell strikes a second time by itself, and if your next blow falls right on its ring, a golden one brings the whole piece down. The horseshoe sends the coal through the air into the cart. The wooden fox trembles when something is hidden near by. The tuning fork forgives one miss. The spark lights two glints: hit both, and sparks run along the wall. With the iron ring simply holding the key digs well. With the two mittens a thread of red wool hangs between two who dig side by side, and both strike harder. After a collapse the icicle turns the wall to brittle ice for a while. The star leaves the end of your row for a friend to go on with.
+- Whoever stands there when the heart of the mountain opens carries its pick for the rest of the evening. It beats with the work.
+- Push three carts to the hoist and you wear a miner's lamp. You will be glad of it when the lantern goes out.
+- Every fourth collapse of your own puts a firecracker into your pocket. It belongs in a crack of the coal: light it and step back. Whoever stands too near has a black nose for half a minute, and the Nutcracker comes to look.
+- The cart grows with every load, for everybody, from evening to evening: a bell, greased wheels so that it rolls lighter, a higher rim for eight lumps instead of six, a lantern.
+- With ten finds on the shelf a canary moves in. It sings while you dig. When it falls silent, look where it looks.
+- On the back of the workbench a slate names the best of the evening: most blocks, longest row, heaviest collapse.
+- Charms, lamp and firecrackers last for the evening and go with the host's reset. Leaving, a lost connection and a restart of the server do not take them away.
+- Everybody needs this version, and so does the Event Server.
+- В тюремной шахте появилось куда расти. Вместе со стальной, кристальной и золотой киркой на рукояти освобождается место, а на новом верстаке между кирками и углём для вас висят три амулета. Посмотрите на любой, подержите клавишу, и он привязан. Как он качается, видят все.
+- Амулетов девять, и каждый вечер выбор другой. Колокольчик сам бьёт второй раз, а если ваш следующий удар попадёт точно в его звон, золотой удар обрушит всю глыбу. Подкова отправляет уголь по воздуху прямо в тележку. Деревянный лис дрожит, если рядом что-то спрятано. Камертон прощает один промах. Искра зажигает два блика: попадите в оба, и по стене побегут искры. С железным кольцом хорошо копается, даже если просто держать клавишу. С варежками между двумя, кто копает рядом, висит красная шерстяная нитка, и оба бьют сильнее. После обвала сосулька ненадолго превращает стену в хрупкий лёд. Звезда оставляет конец вашего ряда другу.
+- Кто был рядом, когда открылось сердце горы, до конца вечера ходит с его киркой. Она бьётся в такт работе.
+- Дотолкайте до подъёмника три тележки, и на шапке появится шахтёрская лампа. Когда погаснет фонарь, вы ей обрадуетесь.
+- Каждый четвёртый ваш обвал кладёт в карман петарду. Ей место в трещине угля: подожгите и отойдите. Кто стоял слишком близко, полминуты ходит с чёрным носом, а Щелкунчик придёт посмотреть, что это было.
+- Тележка растёт с каждым грузом, для всех и от вечера к вечеру: колокольчик, смазанные колёса (катится легче), борт повыше на восемь кусков вместо шести, фонарь.
+- Когда на полке десять находок, в шахте поселяется канарейка. Пока вы копаете, она поёт. Замолчала — посмотрите, куда она смотрит.
+- На обороте верстака доска с лучшими за вечер: больше всех глыб, самый длинный ряд, самый тяжёлый обвал.
+- Амулеты, лампа и петарды остаются до конца вечера, их убирает сброс у ведущего. Выход из игры, обрыв связи и перезапуск сервера их не отнимают.
+- Эта версия нужна всем, и серверу вечера тоже.
+
 ## 2.35.0
 
 - If a friend shared a mod profile with you (as a file or a code from the mod manager), you can get in again. In 2.34.98 and 2.34.99 the shared profile also carried the friend's guest profile key. It only opens on the friend's computer, so you were left in the menu with "Couldn't verify your profile". Now you get a guest profile of your own the first time you join, and a short note in the hall says so.

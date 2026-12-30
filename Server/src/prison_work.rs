@@ -82,6 +82,12 @@ pub enum JailWork {
     Ear { on: bool },
     Hand { hand: u8 },
     Voice { loud: bool },
+    /// One of the three charms on the bench's hooks goes on the pick (prison_charms.rs).
+    Tie { charm: u8 },
+    /// The blow just struck fell on the bell's ring; `at` as there. The player's own game judges it (prison_charms.rs).
+    Rung { #[serde(default)] at: [f32; 2] },
+    /// A firecracker into a crack of that place, and lit (prison_growth.rs).
+    Cracker { face: usize },
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -175,6 +181,8 @@ struct Work {
     opens: u64,
     event: Event,
     slides: Slides,
+    tricks: Tricks,
+    things: Things,
     cart: Cart,
     /// Where the cart goes back to: beside the place last dug at.
     home: f32,
@@ -365,6 +373,8 @@ impl Room {
             w.slides.charged.insert(who);
         }
         w.tell(tick, "in", Vector::from_array(plan.door), who);
+        self.bench_lays(who);
+        self.growth_enters(who);
     }
     /// The last seconds of a sentence: the bell, and he goes to unlock.
     fn work_bell(&mut self, who: i32) {
@@ -384,6 +394,8 @@ impl Room {
         w.rows.remove(&who);
         w.slides.charged.remove(&who);
         w.did.remove(&who);
+        w.tricks.leaves(who);
+        w.things.pushers.remove(&who);
     }
     /// Nobody is inside any more: the lumps are snow again and the mine is as it was, but for the marks on the wall.
     fn work_empty(&mut self) {
@@ -450,6 +462,15 @@ impl Room {
         if k == JailWork::Dice {
             return self.dice_begin(actor);
         }
+        if let JailWork::Tie { charm } = k {
+            return self.charm_tied(actor, charm);
+        }
+        if let JailWork::Rung { at } = k {
+            return self.bell_answered(actor, at);
+        }
+        if let JailWork::Cracker { face } = k {
+            return self.cracker_lit(actor, face);
+        }
         if k == JailWork::Talk && self.king_heard(actor)? {
             return Ok(());
         }
@@ -459,6 +480,8 @@ impl Room {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let (tick, plan) = (self.tick, prison_plan());
         let needed = self.glints_needed(actor);
+        let charms = self.charms_of(actor);
+        let friend = matches!(k, JailWork::Strike { face: Some(face), .. } if self.digs_beside(actor, face, charms));
         let centre = self.map.point(PRISON_AT);
         let eye = self.eye(p) - centre;
         let yaw = p.input.as_ref().map_or(0., |i| i.yaw).to_radians();
@@ -497,6 +520,7 @@ impl Room {
                 let Some(face) = face else {
                     w.struck.insert(actor, tick);
                     w.rows.remove(&actor);
+                    w.tricks.row_ends(actor);
                     w.tell(tick, "ring", eye + Vector::new(yaw.sin(), -0.2, yaw.cos()) * 1.1, actor);
                     w.noise(tick);
                     self.revision += 1;
@@ -513,13 +537,12 @@ impl Room {
                 if w.event.what == Happening::Block(face) {
                     w.struck.insert(actor, tick);
                     w.rows.remove(&actor);
+                    w.tricks.leaves_row(actor);
                     self.wedge_struck(actor, full, clean, at + Vector::new(hit[0], hit[1], 0.));
                     return Ok(());
                 }
-                let row = match w.rows.get(&actor) {
-                    Some((on, when, row)) if glint && *on == face && tick <= when + span(GLINT_LASTS) => row + 1,
-                    _ => 0,
-                };
+                let was = w.rows.get(&actor).copied();
+                let (row, lit, charmed) = w.tricks.row(charms, needed, actor, (face, hit), tick, glint, was);
                 // Two at the same moment on the same place: one great blow, and what comes down is the bigger for it.
                 let together = w.rows.iter().any(|(a, (on, when, _))| *a != actor && *on == face && tick <= when + span(TOGETHER));
                 w.rows.insert(actor, (face, tick, row));
@@ -528,7 +551,10 @@ impl Room {
                 w.worked = tick;
                 w.home = (at.x - plan.rail[0].at(0.).0[0]).clamp(0., plan.rail[0].length());
                 let place = at + Vector::new(hit[0], hit[1], 0.);
-                w.tell_row(tick, if clean { "clean" } else if full { "blow" } else { "hit" }, place, actor, row);
+                w.tell_row(tick, if clean { "clean" } else if full { "blow" } else { "hit" }, place, actor, if lit { row } else { 0 });
+                if let Some(charmed) = charmed {
+                    w.tell_row(tick, charmed, place, actor, row);
+                }
                 if full {
                     w.noise(tick);
                 }
@@ -543,22 +569,33 @@ impl Room {
                     return Ok(());
                 }
                 // The whole scale: the pick is charged, and stays so until it is used.
-                if row >= needed && w.slides.charged.insert(actor) {
+                let whole = lit && row >= needed && w.slides.charged.insert(actor);
+                if whole {
                     w.tell(tick, "charged", place, actor);
                 }
-                let worth = (if clean { 3 } else if full { 2 } else { 1 }) + (if row > 0 { 2 } else { 0 }) + (row >= 4) as u8;
                 if together {
                     w.joint[face] = w.joint[face].saturating_add(1);
                     w.tell_row(tick, "together", place, actor, row);
                 }
-                let worth = worth + 2 * together as u8;
-                let worth = if w.event.what == Happening::Vein(face) { worth * 2 } else { worth };
+                let soft = w.event.what == Happening::Vein(face) || tick < w.tricks.brittle;
+                let worth = blow_worth(BlowOn { full, clean, lit, row, together, beside: friend, soft, charms });
+                #[cfg(test)]
+                {
+                    w.tricks.points[0] += worth.min(FACE_POINTS.saturating_sub(w.faces[face])) as u64;
+                }
                 w.faces[face] = w.faces[face].saturating_add(worth);
                 if w.cuts[face].len() < CUTS_MOST {
                     w.cuts[face].push([(hit[0] * 100.).round() as i16, (hit[1] * 100.).round() as i16]);
                 }
                 if full {
                     self.pick_spreads(actor, face);
+                }
+                if whole {
+                    self.charms_charged(actor, charms, face, hit);
+                }
+                self.charms_struck(actor, charms, face, hit, clean, if lit { row } else { 0 });
+                if lit {
+                    self.day_best(1, actor, row);
                 }
                 self.work_dug(face, at, actor);
             }
@@ -651,7 +688,8 @@ impl Room {
             JailWork::Dice | JailWork::Bite | JailWork::Call | JailWork::Catch { .. } | JailWork::Slate { .. } | JailWork::Chalk { .. } | JailWork::Rag { .. }
             | JailWork::Wedge { .. } | JailWork::Lean { .. } | JailWork::Toy { .. }
             | JailWork::Latch | JailWork::Pull { .. } | JailWork::Screech { .. } | JailWork::Lie { .. } | JailWork::Stir
-            | JailWork::Paw | JailWork::Ear { .. } | JailWork::Hand { .. } | JailWork::Voice { .. } => {}
+            | JailWork::Paw | JailWork::Ear { .. } | JailWork::Hand { .. } | JailWork::Voice { .. }
+            | JailWork::Tie { .. } | JailWork::Rung { .. } | JailWork::Cracker { .. } => {}
         }
         self.revision += 1;
         Ok(())
@@ -692,6 +730,7 @@ impl Room {
         w.cuts[face].clear();
         w.tell_row(tick, match what { Dug::Nut => "nut", Dug::Find(_) => "find", Dug::Coal(_) => "lump" }, at, actor, heart.unwrap_or(0) as u32);
         w.mouse_do(tick, Mouse::Clap, face as i32, 2.);
+        self.nest_opens(face, actor);
         self.heart_next(face);
         self.pick_grows(actor, 1, at);
     }
@@ -705,6 +744,8 @@ impl Room {
         }
         self.work_cart();
         self.hoist_step();
+        self.charms_step();
+        self.growth_step();
         self.work_falls();
         self.slides_step();
         self.heart_step();
@@ -728,7 +769,7 @@ impl Room {
         let at = self.physics.bodies[body].translation() - self.map.point(PRISON_AT);
         let tick = self.tick;
         self.coal_home(lump);
-        if self.jail.work.cart.load.len() < CART_HOLDS && !self.jail.work.cart.up() {
+        if self.jail.work.cart.load.len() < self.cart_holds() && !self.jail.work.cart.up() {
             self.cart_takes(depth, 0);
         }
         self.jail.work.tell(tick, "swept", at, 0);
@@ -740,8 +781,11 @@ impl Room {
         while let Some(i) = self.jail.work.falling.iter().position(|f| tick >= f.at) {
             let Falls { face, r, what, by, .. } = self.jail.work.falling.remove(i);
             if let Dug::Coal(depth) = what {
-                if self.jail.work.cart.load.len() < CART_HOLDS && self.cart_catches(face) {
+                if self.jail.work.cart.load.len() < self.cart_holds() && self.cart_catches(face) {
                     self.cart_takes(depth, by);
+                    continue;
+                }
+                if self.magnet_takes(face, depth, by) {
                     continue;
                 }
             }

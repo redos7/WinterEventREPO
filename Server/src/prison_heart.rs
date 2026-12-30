@@ -17,23 +17,32 @@ fn pick_tier(blocks: u32) -> u8 {
 }
 
 impl Room {
+    /// 4: the pick of the mountain's heart, for those who were there when it opened (prison_growth.rs).
     fn pick_of(&self, actor: i32) -> u8 {
+        if self.grown(actor).heart || mine_check("heart").is_some() { 4 } else { self.pick_grown(actor) }
+    }
+    /// What one's own blocks have earned.
+    fn pick_grown(&self, actor: i32) -> u8 {
         self.players.get(&actor).map_or(0, |p| pick_tier(self.jail.finds.blocks.get(&kick_key(&p.name)).copied().unwrap_or(0)))
     }
     /// So many blocks came down under this one's pick.
     fn pick_grows(&mut self, actor: i32, blocks: u32, at: Vector) {
         let Some(key) = self.players.get(&actor).map(|p| kick_key(&p.name)) else { return };
-        let was = self.pick_of(actor);
+        let was = self.pick_grown(actor);
         let f = &mut self.jail.finds;
         if f.blocks.len() >= PICK_NAMES && !f.blocks.contains_key(&key) {
             return;
         }
-        *f.blocks.entry(key).or_default() += blocks;
-        let now = self.pick_of(actor);
+        let all = f.blocks.entry(key).or_default();
+        *all += blocks;
+        let all = *all;
+        self.day_best(0, actor, all);
+        let now = self.pick_grown(actor);
         if now > was {
             let tick = self.tick;
             self.jail.finds.edits += 1;
             self.jail.work.tell_row(tick, "grown", at, actor, now as u32);
+            self.bench_lays(actor);
             self.revision += 1;
         }
     }
@@ -79,6 +88,7 @@ impl Room {
         f.rounds += 1;
         f.edits += 1;
         f.opened = Some((tick, tick + span(HEART_OPEN)));
+        self.growth_heart();
         let w = &mut self.jail.work;
         w.tell(tick, "heart", place, actor);
         w.noise(tick);

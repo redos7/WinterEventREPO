@@ -10,15 +10,15 @@ namespace StarlightCabaret
     internal sealed partial class Prison
     {
         // ---- the pick
-        int TierOf(int actor) => Mathf.Clamp((int?)jail?["tiers"]?[actor.ToString()] ?? 0, 0, 3);
-        readonly Mesh[] heads = new Mesh[4]; readonly Material[] pickPaints = new Material[4];
-        static readonly Color[] PickGlow = { default, new Color(.92f, .94f, 1), new Color(1.05f, 1.20f, 1.30f), new Color(1.25f, 1.06f, .74f) };
+        int TierOf(int actor) => Mathf.Clamp((int?)jail?["tiers"]?[actor.ToString()] ?? 0, 0, 4);
+        readonly Mesh[] heads = new Mesh[5]; readonly Material[] pickPaints = new Material[5];
+        static readonly Color[] PickGlow = { default, new Color(.92f, .94f, 1), new Color(1.05f, 1.20f, 1.30f), new Color(1.25f, 1.06f, .74f), new Color(1.5f, .42f, .30f) };
         void Fit(Swinger s, int tier)
         {
-            string name = tier == 0 ? "Pick" : "Pick" + tier; if (!props.TryGetValue(name, out var made)) { tier = 0; made = props["Pick"]; }
+            string name = tier == 0 ? "Pick" : "Pick" + tier; if (!props.TryGetValue(name, out var made) && (tier < 4 || !props.TryGetValue("Pick3", out made))) { tier = 0; made = props["Pick"]; }
             if (s.Tier == tier) return;
             s.Tier = tier; s.Pick.GetComponent<MeshFilter>().sharedMesh = made.mesh;
-            if (tier > 0 && !pickPaints[tier]) { var m = new Material(made.paint) { name = name }; owned.Add(m); m.SetColor(Emits, PickGlow[tier]); pickPaints[tier] = m; }
+            if (tier > 0 && !pickPaints[tier]) { var m = new Material(made.paint) { name = name }; owned.Add(m); if (tier == 4 && !props.ContainsKey("Pick4")) m.color = new Color(.46f, .20f, .18f); m.SetColor(Emits, PickGlow[tier]); pickPaints[tier] = m; }
             s.Pick.GetComponent<MeshRenderer>().sharedMaterial = tier == 0 ? made.paint : pickPaints[tier];
             if (s.Edge) s.Edge.GetComponent<MeshFilter>().sharedMesh = heads[tier] ??= Edge(made.mesh);
         }

@@ -277,3 +277,50 @@
 >    Climb out
 =  • +{0} мин
 >  • +{0} min
+
+= Колокольчик-эхо
+> Echo bell
+= Подкова-магнит
+> Horseshoe magnet
+= Лисий нос
+> Fox's nose
+= Камертон
+> Tuning fork
+= Искра
+> Spark
+= Тяжёлая рука
+> Heavy hand
+= Варежки на верёвочке
+> Mittens on a string
+= Сосулька
+> Icicle
+= Мышиный хвост
+> Mouse's tail
+= Звезда
+> Star
+= уголь сам летит в тележку
+> coal flies into the cart by itself
+= рукоять греется рядом с находкой
+> the handle warms near a hidden find
+= прощает один промах
+> forgives one miss
+= чистый удар зажигает два блика
+> a clean blow lights two glints
+= просто держи клавишу: копает и без прицела
+> just hold the key: it digs without aiming
+= рядом с другом оба бьют сильнее
+> beside a friend you both strike harder
+= после обвала стена хрупкая
+> after a collapse the wall is brittle
+= иногда король бросает ложку
+> now and then the king throws his spoon
+= твой ряд продолжит друг
+> a friend can go on with your row
+=    Держать — привязать к кирке
+>    Hold — tie it to the pick
+= На рукояти свободное место: загляните к верстаку
+> There is room on the handle: have a look at the workbench
+=    Держать — петарду в трещину, и отойти!
+>    Hold — put the firecracker into the crack, then step back!
+= В кармане петарда: в трещину между глыбами
+> A firecracker in your pocket: it goes into the crack between two blocks

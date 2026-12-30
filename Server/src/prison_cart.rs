@@ -12,6 +12,8 @@ const CART_SLOWS: f32 = 0.8;
 const CART_WALKED: f32 = 2.;
 const CART_RUN: f32 = 3.4;
 const CART_COASTS: f64 = 0.25;
+/// With greased wheels (prison_growth.rs): so long it rolls on after a shove, and one pushes it like two.
+const CART_GREASED: f64 = 1.25;
 /// Pieces fall into it from a place no further than this along the wall.
 const CART_CATCHES: f32 = 0.95;
 /// So far before the end the hoist's chain takes a loaded cart and draws it in by itself: whoever pushed it stays behind and sees
@@ -176,6 +178,7 @@ impl Room {
         // Who pushes, who is in the way, who stands on it.
         let (mut push, mut hands, mut run, mut on) = (0i32, 0, false, false);
         let mut near: Vec<(i32, f32)> = Vec::new();
+        let mut pushing = Vec::new();
         for (actor, p) in &self.players {
             if !p.mine || self.jail.stows(*actor) {
                 continue;
@@ -196,6 +199,7 @@ impl Room {
             let to = -along.signum();
             if gap < 0.35 && (keys[0] * way[0] + keys[1] * way[1]) * to > 0.35 && self.is_jailed(*actor) {
                 push += to as i32;
+                pushing.push(*actor);
                 hands += 1;
                 run |= i.is_some_and(|i| i.sprint);
             } else {
@@ -205,12 +209,16 @@ impl Room {
         let w = &mut self.jail.work;
         if push != 0 {
             w.cart.pushed = tick;
+            if !cart.load.is_empty() {
+                w.things.pushers.extend(pushing);
+            }
         }
         // With somebody in it, it goes up as if it were full, and once he is through it waits there for the next.
         let laden = !w.cart.load.is_empty() || self.jail.escape.ways.lies.is_some();
         let waits = self.jail.escape.line_open();
         // Drawn in by the chain or up in the hoist.
-        let mut held = cart.up();
+        let (mut held, mut tipped) = (cart.up(), false);
+        let greased = cart_step(self.jail.finds.growth.carts) >= 2;
         match cart.ride {
             Ride::Hoist { .. } => {}
             Ride::Tip => {
@@ -218,6 +226,7 @@ impl Room {
                 if age >= span(TIP_POURS) && !cart.poured {
                     let load = std::mem::take(&mut w.cart.load);
                     w.cart.poured = true;
+                    tipped = true;
                     w.hopper += load.len() as u8;
                     w.worked = tick;
                     w.tell(tick, "tipped", Vector::from_array(prison_plan().hopper.at), 0);
@@ -235,10 +244,10 @@ impl Room {
             _ => {
                 let gliding = matches!(cart.ride, Ride::Glide { .. });
                 let was = match cart.ride { Ride::Roll { to, .. } => to, _ => v };
-                let pace = (if run { CART_RUN } else { CART_WALKED }) + (if hands > 1 { 0.4 } else { 0. });
+                let pace = (if run { CART_RUN } else { CART_WALKED }) + (if hands > 1 || greased { 0.4 } else { 0. });
                 let mut to = match push.signum() {
                     0 if gliding => was,
-                    0 if tick < cart.pushed + span(CART_COASTS) => was,
+                    0 if tick < cart.pushed + span(if greased { CART_GREASED } else { CART_COASTS }) => was,
                     0 => 0.,
                     d => pace * d as f32,
                 };
@@ -312,9 +321,16 @@ impl Room {
                 }
             }
         }
+        if tipped {
+            self.growth_tipped();
+        }
         if self.jail.work.opens != 0 && tick >= self.jail.work.opens {
             self.jail.work.opens = 0;
             self.hopper_opens(0);
+            // Out of the higher cart there may be two loads at once.
+            if self.jail.work.hopper >= hopper_full() {
+                self.jail.work.opens = tick + span(1.5);
+            }
         }
         // Where it is to be at the end of the next step.
         let (s, _) = self.jail.work.cart.at(tick + 1);
@@ -346,7 +362,7 @@ impl Room {
         if held || !over && !before {
             return false;
         }
-        if self.jail.work.nut == Some(lump) || self.jail.finds.out.contains_key(&lump) || cart.load.len() >= CART_HOLDS {
+        if self.jail.work.nut == Some(lump) || self.jail.finds.out.contains_key(&lump) || cart.load.len() >= self.cart_holds() {
             let out = if side == 0. { 1. } else { side.signum() };
             let body = self.snow_body(lump);
             let up = if over { 2.6 } else { 0.8 };

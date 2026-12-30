@@ -98,13 +98,13 @@ namespace StarlightCabaret
         bool Catches(int face, out Vector3 at)
         {
             at = default;
-            if (!wagon || !rides || ride.Kind >= 2 || heap.Count >= 6) return false;
+            if (!wagon || !rides || ride.Kind >= 2 || heap.Count >= CartHolds) return false;
             var p = wagon.localPosition; at = p + Vector3.up * .72f;
             return Mathf.Abs(p.z - 5.3f) < .01f && Mathf.Abs(p.x - FaceAt(face).x) <= .95f;
         }
         void Carting(double now, float t, float dt)
         {
-            drift *= Mathf.Exp(-dt / .13f); rides = Riding(now, out float s, out float v);
+            drift *= Mathf.Exp(-dt / .13f); rides = Riding(now, out float s, out float v); (rideS, rideV) = (s, v);
             foreach (string name in new[] { "Rails", parts.ContainsKey("Tip.tower") ? "Tip.none" : "Tip.stand", parts.ContainsKey("Tip.cradle") ? "Tip.none" : "Tip.arms", "Tip.tower", "Tip.cradle", "Tip.wheel", "Shelf" }) if (parts.TryGetValue(name, out var fixture) && fixture.gameObject.activeSelf != rides) fixture.gameObject.SetActive(rides);
             if (!wagon) return;
             if (wagon.gameObject.activeSelf != rides) wagon.gameObject.SetActive(rides);
@@ -141,7 +141,7 @@ namespace StarlightCabaret
         {
             var way = b - a; link.localPosition = (a + b) / 2; link.localScale = new Vector3(.028f, .028f, Mathf.Max(.01f, way.magnitude)); if (way.sqrMagnitude > 1e-5f) link.localRotation = Quaternion.LookRotation(way, Vector3.right);
         }
-        static readonly Vector3[] Lies = { new Vector3(-.27f, .42f, .06f), new Vector3(.20f, .42f, -.07f), new Vector3(-.02f, .44f, .10f), new Vector3(-.22f, .62f, -.06f), new Vector3(.24f, .63f, .05f), new Vector3(.01f, .72f, -.02f) };
+        static readonly Vector3[] Lies = { new Vector3(-.27f, .42f, .06f), new Vector3(.20f, .42f, -.07f), new Vector3(-.02f, .44f, .10f), new Vector3(-.22f, .62f, -.06f), new Vector3(.24f, .63f, .05f), new Vector3(.01f, .72f, -.02f), new Vector3(-.16f, .82f, .05f), new Vector3(.17f, .84f, -.04f) };
         void Heap(JArray load, float age, float t)
         {
             int have = load?.Count ?? 0;
@@ -157,7 +157,7 @@ namespace StarlightCabaret
             for (int i = 0; i < heap.Count; i++)
             {
                 float k = Mathf.Clamp01((t - heaped[i]) / .16f), hop = t - heaped[i] - .16f;
-                heap[i].localPosition = Lies[i % 6] + Vector3.up * (.45f * (1 - k * k) + (hop > 0 && hop < .2f ? .05f * Mathf.Sin(hop / .2f * Mathf.PI) : 0));
+                heap[i].localPosition = Lies[i % 8] + Vector3.up * (.45f * (1 - k * k) + (hop > 0 && hop < .2f ? .05f * Mathf.Sin(hop / .2f * Mathf.PI) : 0));
             }
             for (int i = pouring.Count - 1; i >= 0; i--)
             {

@@ -46,6 +46,12 @@ pub struct SavedMine {
     /// Which way out it was last (0: none yet, else one more than its number): the next evening it is another.
     #[serde(default)]
     pub way: u8,
+    /// The charms on each one's pick, by name (prison_charms.rs).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub charms: BTreeMap<String, SavedCharms>,
+    /// What else one and all have grown (prison_growth.rs).
+    #[serde(default, skip_serializing_if = "SavedGrowth::is_new")]
+    pub growth: SavedGrowth,
 }
 #[derive(Default)]
 struct Finds {
@@ -67,6 +73,8 @@ struct Finds {
     rounds: u32,
     opened: Option<(u64, u64)>,
     blocks: BTreeMap<String, u32>,
+    charms: BTreeMap<String, SavedCharms>,
+    growth: SavedGrowth,
     big: BTreeMap<u8, Vec<String>>,
     star: bool,
     edits: u64,
@@ -89,9 +97,11 @@ impl Room {
         }
         let w = &mut self.jail.work;
         let k = left[w.random(left.len())];
+        let there = self.fox_hides(face);
+        let w = &mut self.jail.work;
         let wait = FIND_EVERY[0] + (FIND_EVERY[1] - FIND_EVERY[0]) * w.random(100) as f64 / 99.;
         let f = &mut self.jail.finds;
-        f.hearts[face] = Some(k);
+        f.hearts[there] = Some(k);
         f.due = tick + span(wait);
     }
     fn find_size(kind: u8) -> f32 {
@@ -203,7 +213,7 @@ impl Room {
         for (kind, who, _) in f.out.values() {
             shelf.entry(*kind).or_insert_with(|| who.clone());
         }
-        SavedMine { shelf: shelf.into_iter().collect(), crowned: f.crowned, steps: f.steps, walls: if f.walls == [0; 8] { Vec::new() } else { f.walls.to_vec() }, rounds: f.rounds, blocks: f.blocks.clone(), slate: self.jail.slate.saved(), big: f.big.iter().map(|(k, who)| (*k, who.clone())).collect(), star: f.star, way: Way::told(self.jail.way().or(self.jail.escape.ways.last)) }
+        SavedMine { shelf: shelf.into_iter().collect(), crowned: f.crowned, steps: f.steps, walls: if f.walls == [0; 8] { Vec::new() } else { f.walls.to_vec() }, rounds: f.rounds, blocks: f.blocks.clone(), charms: self.charms_saved(), growth: f.growth.clone(), slate: self.jail.slate.saved(), big: f.big.iter().map(|(k, who)| (*k, who.clone())).collect(), star: f.star, way: Way::told(self.jail.way().or(self.jail.escape.ways.last)) }
     }
     pub(crate) fn mine_restore(&mut self, saved: Option<SavedMine>) {
         let Some(s) = saved else { return };
@@ -219,6 +229,8 @@ impl Room {
         for (i, wall) in s.walls.into_iter().take(8).enumerate() {
             f.walls[i] = wall.min(DEPTHS - 1);
         }
+        self.charms_restore(s.charms);
+        self.growth_restore(s.growth);
         if let Some(slate) = s.slate {
             self.jail.slate.restore(slate);
         }

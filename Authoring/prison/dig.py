@@ -3,7 +3,7 @@ painted into sheets of their own beside today's Prison.glb, which stays as it is
 mine: Map/PrisonMine.glb: Rails, Tip.stand, Tip.arms, Tip.tower, Tip.cradle, Tip.wheel, Shelf (lit where they stand), Cart2.*, Prop.* (lit by a soft light of their own).
       and the coal wall, Seam<face>.<0|1|2|back>.d0.
 deep: Map/PrisonDeep.glb: Seam<face>.<0|1|2|back|glow>.d<1-3>, a sheet for each depth.
-life, escape, drift, ways, yard, duo: Map/PrisonLife.glb, PrisonEscape.glb, PrisonDrift.glb, PrisonWays.glb, PrisonYard.glb, PrisonDuo.glb, described in the script of that name.
+life, escape, drift, ways, yard, duo, growth: Map/PrisonLife.glb, PrisonEscape.glb, PrisonDrift.glb, PrisonWays.glb, PrisonYard.glb, PrisonDuo.glb, PrisonGrowth.glb, described in the script of that name.
 --only Finds bakes one sheet of `mine` by itself (then dig_merge.py). --show renders the unbaked models instead (see SHOW)."""
 import numpy as np
 WHAT = arg('--dig'); SIZE, SPP = int(arg('--size', '2048')), int(arg('--samples', '192'))
@@ -125,7 +125,7 @@ if WHAT == 'mine':
     if '--no-finds' not in argv: finds()
     if '--no-wall' not in argv and '--only' not in argv: include('dig_wall.py'); walls([0])
 if WHAT == 'deep': include('dig_wall.py'); walls([int(d) for d in arg('--depths', '123')])
-if WHAT in ('life', 'escape', 'drift', 'ways', 'yard', 'duo'): crown_paints(); include(WHAT + '.py')
+if WHAT in ('life', 'escape', 'drift', 'ways', 'yard', 'duo', 'growth'): crown_paints(); include(WHAT + '.py')
 
 
 scene.cycles.samples = SPP; scene.cycles.use_adaptive_sampling = False; scene.cycles.max_bounces = 6; scene.cycles.use_denoising = True
@@ -176,5 +176,5 @@ else:
             obs = [o for n in groups[sheet_] for o in PARTS[n]['obs']]; size = globals().get('SIZES', {}).get(sheet_, SIZE // 2 if sheet_.endswith('Things') else SIZE)
             ob = one(obs, 'Sheet' + sheet_); ob.hide_render = False; unwrap(ob, size); image = raw(sheet_, size); cook(ob, image); print('BAKED', sheet_, size, flush=True); final += apart(ob, painted(pre + sheet_, developed(pixels(image), pre + sheet_))) 
             for n in groups[sheet_]: PARTS[n]['obs'] = []
-        final += globals().get('GLOWING', lambda: [])(); export(final, ROOT / arg('--out', dict(mine='Map/PrisonMine.glb', life='Map/PrisonLife.glb', escape='Map/PrisonEscape.glb', drift='Map/PrisonDrift.glb', ways='Map/PrisonWays.glb', yard='Map/PrisonYard.glb', duo='Map/PrisonDuo.glb')[WHAT]))
+        final += globals().get('GLOWING', lambda: [])(); export(final, ROOT / arg('--out', dict(mine='Map/PrisonMine.glb', life='Map/PrisonLife.glb', escape='Map/PrisonEscape.glb', drift='Map/PrisonDrift.glb', ways='Map/PrisonWays.glb', yard='Map/PrisonYard.glb', duo='Map/PrisonDuo.glb', growth='Map/PrisonGrowth.glb')[WHAT]))
     else: export(bake_walls(), ROOT / arg('--out', 'Map/PrisonDeep.glb'))

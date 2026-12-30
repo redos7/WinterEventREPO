@@ -38,12 +38,15 @@ impl Room {
             w.faces[side] = w.random(4) as u8;
             w.cuts[side].clear();
             w.joint[side] = 0;
+            self.nest_opens(side, actor);
             self.heart_next(side);
         }
         let depth = self.jail.finds.walls[face];
         for n in 0..COLLAPSE_LUMPS {
             self.jail.work.slides.coming.push((tick + span(COLLAPSE_FALLS + COLLAPSE_POURS * n as f64), face, depth, actor));
         }
+        self.charms_collapsed(actor);
+        self.growth_fell(actor, place);
         let w = &mut self.jail.work;
         w.noise(tick);
         w.mouse_do(tick, Mouse::Hide, 0, 2.5);
@@ -52,15 +55,16 @@ impl Room {
         let tick = self.tick;
         while let Some(i) = self.jail.work.slides.coming.iter().position(|c| tick >= c.0) {
             let (_, face, depth, by) = self.jail.work.slides.coming.remove(i);
-            if self.cart_catches(face) && self.jail.work.cart.load.len() < CART_HOLDS {
+            if self.cart_catches(face) && self.jail.work.cart.load.len() < self.cart_holds() {
                 self.cart_takes(depth, by);
+            } else if self.magnet_takes(face, depth, by) {
             } else if self.jail.work.slides.heaps[face].len() < HEAP_MOST {
                 self.jail.work.slides.heaps[face].push(depth);
                 self.revision += 1;
             }
         }
         // The cart stands by a heap: it slides in.
-        if tick < self.jail.work.slides.next || self.jail.work.cart.load.len() >= CART_HOLDS || self.jail.work.cart.at(tick).1.abs() > 0.7 {
+        if tick < self.jail.work.slides.next || self.jail.work.cart.load.len() >= self.cart_holds() || self.jail.work.cart.at(tick).1.abs() > 0.7 {
             return;
         }
         let Some(face) = (0..8).find(|f| !self.jail.work.slides.heaps[*f].is_empty() && self.cart_catches(*f)) else { return };

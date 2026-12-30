@@ -237,6 +237,30 @@ for (int nail = 0; nail < 6; nail++)
         if (careful) Same("in good time", true, t > 2 && t < 10);
     }
 }
+// The charms: one's own row comes to what the world makes of the same blows (Server/src/prison_charms_tests.rs has the same ones).
+{
+    var row = new CharmRules.Row(); double t = 0; var said = new List<int>();
+    foreach (bool lit in new[] { false, true, true, true, false, true, false, true, true, false }) { row.Strike(true, lit, 0, t); said.Add(row.Count); t += 1; }
+    Same("the fork forgives one miss in a row", "0 1 2 3 3 4 0 1 2 2", string.Join(" ", said));
+    row = new CharmRules.Row(); row.Strike(false, true, 0, 0); Same("the first blow has nothing to go on from", 0, row.Count);
+    row.Strike(false, true, 0, 1); row.Strike(false, true, 0, 2); Same("a row without a charm", 2, row.Count);
+    row.Strike(false, false, 0, 3); Same("a miss without the fork", 0, row.Count);
+    row.Strike(false, true, 0, 4); row.Strike(false, true, 0, 11); Same("too late", 0, row.Count);
+    Same("a friend's glimmer", CharmRules.Blow.Carried, row.Strike(false, true, 4, 12)); Same("half the scale", 4, row.Count);
+    Same("more than half already", CharmRules.Blow.Lit, row.Strike(false, true, 4, 13)); Same("goes on by one", 5, row.Count);
+}
+{
+    var row = new CharmRules.Row();
+    Same("without the spark there are no two", false, row.Sparks(false, true, false, 0) || row.Twins);
+    row.Sparks(true, true, false, 0); Same("a clean blow lights two", true, row.Twins); Near("a whole breath", 1, row.Left(0)); Near("half of it", .5, row.Left(1.4));
+    Same("one is not both", false, row.Sparks(true, false, true, 1)); Same("both", true, row.Sparks(true, true, true, 2)); Same("and gone", false, row.Twins);
+    row.Sparks(true, true, true, 3); row.Sparks(true, false, true, 4); Same("out of breath", false, row.Sparks(true, false, true, 5.9)); Same("nothing is left of them", false, row.Twins);
+    row.Sparks(true, true, false, 7); row.Sparks(true, false, false, 8); Same("a miss ends it", false, row.Twins);
+}
+foreach (double next in new[] { -1, 0, .02, .07, .149 }) { double ring = CharmRules.RingAfter(next, .15); Same("the ring comes about a second after the blow " + next, true, ring > .88 && ring < 1.04); Same("struck on it " + next, true, CharmRules.OnRing(Math.Max(ring, .9), ring) && CharmRules.OnRing(ring + .11, ring)); Same("a key only held is no answer " + next, false, CharmRules.OnRing(1.2, ring)); }
+Same("a slow game gets half a frame back", true, CharmRules.OnRing(1.10, .947, .055)); Same("the same in a quick one", false, CharmRules.OnRing(1.10, .947, .010)); Same("and a held key still is none", false, CharmRules.OnRing(1.2, 1.03, .3));
+Same("too early", false, CharmRules.OnRing(.85, .9)); Same("too late", false, CharmRules.OnRing(1.16, .95));
+Near("the fox before the very place", 1, CharmRules.Warm(.4f)); Near("far away he feels nothing", 0, CharmRules.Warm(9)); Same("warmer the nearer", true, CharmRules.Warm(2) > CharmRules.Warm(4));
 
 Console.WriteLine(failed == 0 ? "Prison rules: all as expected" : $"{failed} failed");
 return failed == 0 ? 0 : 1;

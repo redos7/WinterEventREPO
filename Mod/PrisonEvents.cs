@@ -60,7 +60,7 @@ namespace StarlightCabaret
         }
         void Dim()
         {
-            foreach (var (paint, glow) in baked) if (paint) paint.SetColor(Emits, glow * (paint.name == "PrisonWall3" ? 1 - .45f * wide : 1) * Mathf.Lerp(1, paint.name == "PrisonMineFinds" ? .75f : paint.name == "PrisonSnow" ? .45f : .13f, dark));
+            foreach (var (paint, glow) in baked) if (paint) paint.SetColor(Emits, glow * (frost > 0 && paint.name.StartsWith("PrisonWall", StringComparison.Ordinal) ? Color.Lerp(Color.white, Iced, frost) : Color.white) * (paint.name == "PrisonWall3" ? 1 - .45f * wide : 1) * Mathf.Lerp(1, paint.name == "PrisonMineFinds" ? .75f : paint.name == "PrisonSnow" ? .45f : .13f, dark));
             for (int d = 0; d < Depths; d++) if (lumpPaints[d]) lumpPaints[d].SetColor(Emits, LumpGlow(d) * Mathf.Lerp(1, d == 0 ? .25f : .8f, dark));
         }
         /// The lump goes from the cart to him in a high arc, lies beside him, and is gone when he throws it back.

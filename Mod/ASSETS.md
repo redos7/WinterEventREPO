@@ -9,6 +9,10 @@
 
 This is the author's own statement about how the assets were made.
 
+## Package icon
+
+OpenAI ImageGen created the illustration in `Mod/icon.png` using the project's cover art (`hero-wide.jpg` and `hero-portrait.jpg` in `ServerHost/web/assets/art/`) and costume portraits (`Mod/HostSuits/portrait1.png` through `portrait3.png`) as references. The three robots wear the Angel, King and Demon costumes.
+
 ## Garden of the First Sun
 
 The tree, bridges, night sky, flowers, animated Firebird and costume are original procedural models. The authoring scripts are `Authoring/dawn.py`, `dawn_bird.py` and `firebird_suit.py`. Blender renders the wardrobe portrait with `firebird_portrait.py`. The garden uses the existing Still Water and High Road shaders. The five bell tones and the bird's music are synthesized in `Mod/DawnSound.cs`.
@@ -85,6 +89,10 @@ Their sounds (`Audio/foley-prison-shelf-*`, `nail-*`, `board-off-*`, `cleft`, `h
 `blockcrack-*`, `blockfall`, `box-wind`, `horse`, `shipbell`, `chalk-*`, `rag`) are cut and laid together by `Authoring/prison/ways_sounds.py` from ElevenLabs
 Sound Effects V3 takes made through Unity AI (`Authoring/Foley/Takes/ways-*.wav`, `ride-*.wav`, `duo-*.wav`, a record beside each) and older takes of the
 project, with synthesis. `box-tune` (the work tune's own melody), `box-end`, `bigfind`, `star-switch`, `horn-1` to `horn-3` and `chalk-end` are synthesised alone.
+
+What one grows into in the mine (`Map/PrisonGrowth.glb`: charms, workbench, the pick of the heart, lamp, firecracker, canary, what the cart grows) is modelled,
+lit and baked by `Authoring/prison/growth.py` in Blender, with no outside models or pictures. Its sounds (`Audio/foley-prison-canary-*`, `charm-ring`, `charm-tick`,
+`cart-bell-*`) are made of tones by `Authoring/prison/growth_sounds.py` (NumPy); nothing in them is recorded.
 
 The prisoner's robe (`Mod/HostSuits/suit5.bin`, `tex-5`, `digits.png`, `Map/PrisonBauble.glb`) is sculpted, painted and rigged by
 `Authoring/ChristmasWardrobe/prisoner.py` after a drawing made with an image model; the drawing itself is not in the mod. The digits are set in

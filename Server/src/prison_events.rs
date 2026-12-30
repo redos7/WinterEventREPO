@@ -22,7 +22,7 @@ enum Happening {
 struct Event { what: Happening, from: u64, until: u64, due: u64, last: u8 }
 
 /// (Test stands only: RED_MINE_CHECK="full=1,event=2" makes one lump a full hopper and has that one thing happen soon and again
-/// and again, "depth=3" begins at that wall, "shelf=1" with everything found ("shelf=2": but for one crown), "grow=1" with a new pick for every block, "coal=6" with so much in the cart, "big=5" with so many of the big things, "dice=1" for dice that are won (2: lost, 3: equal first). It is read only by a world whose own directory holds a file
+/// and again, "depth=3" begins at that wall, "shelf=1" with everything found ("shelf=2": but for one crown), "grow=1" with a new pick for every block, "coal=6" with so much in the cart, "big=5" with so many of the big things, "hooks=014" with the bell, the magnet and the spark on the bench, "lamp=1", "heart=1", "carts=22" with those already earned, "dice=1" for dice that are won (2: lost, 3: equal first). It is read only by a world whose own directory holds a file
 /// TEST_STAND, which the stand's harness puts into its throwaway one: left in the environment of a real server it does nothing.)
 pub(crate) static TEST_STAND: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Called by main alone, and only when it found that file.
