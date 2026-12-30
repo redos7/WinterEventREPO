@@ -11,7 +11,7 @@ This is the author's own statement about how the assets were made.
 
 ## Package icon
 
-The winter estate illustration in `Mod/icon.png` was generated with OpenAI ImageGen using the project's artwork (`hero-portrait.jpg`) and in-game screenshot (`screen-hall-exterior.jpg`) from `ServerHost/web/assets/art/` as references.
+OpenAI ImageGen created the illustration in `Mod/icon.png` using the project's cover art (`hero-wide.jpg` and `hero-portrait.jpg` in `ServerHost/web/assets/art/`) and costume portraits (`Mod/HostSuits/portrait1.png` through `portrait3.png`) as references. The three robots wear the Angel, King and Demon costumes.
 
 ## Kuzma and Varya’s postcard
 
