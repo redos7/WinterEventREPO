@@ -8,16 +8,27 @@ use red_native_world::{
 };
 use std::sync::Arc;
 
+#[path = "hidden_routes/multiplayer.rs"]
+mod multiplayer;
+
 const BRIDGE: [f32; 3] = [-12.25, -3.65, -30.85];
 const HALF_HEIGHT: f32 = 0.85;
 
-fn start([x, floor, z]: [f32; 3]) -> Room {
+fn start(point: [f32; 3]) -> Room {
+    guests(&[point])
+}
+
+fn guests(starts: &[[f32; 3]]) -> Room {
     let mut map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
-    // Change only the first arrival. No set_down, host commands or puzzle unlocks.
-    map.arrivals[0] = [x, floor + HALF_HEIGHT, z];
+    // Change only arrivals. No set_down, host commands or puzzle unlocks.
+    for (anchor, &[x, floor, z]) in map.arrivals.iter_mut().zip(starts) {
+        *anchor = [x, floor + HALF_HEIGHT, z];
+    }
     let mut room = Room::new("hidden-routes".into(), Arc::new(map), 1).unwrap();
     room.open = true;
-    room.join(1, "explorer".into()).unwrap();
+    for actor in 1..=starts.len() as i32 {
+        room.join(actor, format!("guest-{actor}")).unwrap();
+    }
     for _ in 0..ticks(0.6) {
         room.step();
     }
@@ -27,6 +38,10 @@ fn start([x, floor, z]: [f32; 3]) -> Room {
 fn feet(room: &Room) -> Vector {
     let player = &room.snapshot()["players"][0];
     assert_eq!(player["warp"], 0, "teleported on tick {}", room.tick);
+    location(room, player)
+}
+
+fn location(room: &Room, player: &serde_json::Value) -> Vector {
     let position = serde_json::from_value(player["position"].clone()).unwrap();
     Vector::from_array(position) - Vector::from_array(room.map.origin) - Vector::Y * HALF_HEIGHT
 }
@@ -75,7 +90,11 @@ fn round_trip(path: &[[f32; 3]]) {
 
 #[test]
 fn west_woods_to_the_lighthouse_and_back() {
-    round_trip(&[
+    round_trip(west_path());
+}
+
+fn west_path() -> &'static [[f32; 3]] {
+    &[
         [-24.7, -0.31, -24.3],
         [-15., -3.65, -24.3],
         [-12.25, -3.65, -24.3],
@@ -89,12 +108,16 @@ fn west_woods_to_the_lighthouse_and_back() {
         [-32.8, -6.65, -33.1],
         [-28.4, -6.65, -33.1],
         [-28.4, -6.65, -30.85],
-    ]);
+    ]
 }
 
 #[test]
 fn rink_stair_to_the_far_side_of_the_clock_and_back() {
-    round_trip(&[
+    round_trip(rink_path());
+}
+
+fn rink_path() -> &'static [[f32; 3]] {
+    &[
         [-5.76, -0.31, -43.55],
         [-5.76, -3.65, -33.8],
         [-5.76, -3.65, -30.85],
@@ -107,7 +130,7 @@ fn rink_stair_to_the_far_side_of_the_clock_and_back() {
         [-10.93, -3.65, -40.63],
         [-10.93, -3.65, -38.0],
         [-12.25, -3.65, -38.0],
-    ]);
+    ]
 }
 
 #[test]
@@ -526,10 +549,7 @@ fn tour_ceiling(room: &mut Room) {
     round_bend(room, false, true);
 }
 
-#[test]
-fn walk_the_full_abyss_and_its_side_galleries_then_return_to_the_snow() {
-    let entrance = library(0., -1.5);
-    let mut room = start(entrance);
+fn abyss_path() -> Vec<[f32; 3]> {
     let mut path = archive_stair();
     let abyss: Vec<[f32; 3]> = serde_json::from_str(include_str!("data/library_abyss_path.json")).unwrap();
     // This route starts at the foot of the first stair. The fixture is in
@@ -543,6 +563,14 @@ fn walk_the_full_abyss_and_its_side_galleries_then_return_to_the_snow() {
             .skip(1)
             .map(|p| (door + Vector::from_array(p)).to_array()),
     );
+    path
+}
+
+#[test]
+fn walk_the_full_abyss_and_its_side_galleries_then_return_to_the_snow() {
+    let entrance = library(0., -1.5);
+    let mut room = start(entrance);
+    let path = abyss_path();
     let mut wall = false;
     let mut ceiling = false;
     let mut clock = false;

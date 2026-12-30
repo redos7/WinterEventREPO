@@ -2,6 +2,17 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.98
+
+- All five hidden worlds have new details and clearer controller prompts. Each rare costume has a longer quest with clues you can follow alone or with friends.
+- A saved costume follows your game profile when you change your name. Two guests with the same name can keep different costumes.
+- Interrupted joins retry sooner. A returning guest takes a single place in the room.
+- Update the client, native world and server adapter together. Keep your original profile. For older saves, hosts can use the migration guide in `Server/tools/BIND_WARDROBE.md`.
+- Во всех пяти тайных мирах появились новые детали и подсказки для геймпада. Путь к каждому редкому костюму стал длиннее. Разгадать подсказки можно и в одиночку, и с друзьями.
+- Костюм хранится в профиле игры и остаётся у вас при смене имени. У двух гостей с одинаковыми именами могут быть разные костюмы.
+- Если связь оборвалась при входе, игра быстрее пробует снова. Вернувшийся гость занимает в зале одно место.
+- Обновите мод, игровой сервер и сетевой адаптер вместе. Сохраните свой профиль. Инструкция по переносу старых гардеробов для владельцев серверов находится в `Server/tools/BIND_WARDROBE.md`.
+
 ## 2.34.97
 
 - The Mouse King has come alive. He looks as he always did, but now he has eyes that follow you, a mouth that speaks, paws, ears and a tail with a will of their own.

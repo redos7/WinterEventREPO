@@ -230,10 +230,17 @@ namespace StarlightCabaret
             }
             static bool OnWater(Vector3 own) => own.x * own.x / 64 + own.z * own.z / 23 < 1.05f;
 
+            // A glint, a ripple or a footfall gives away a hiding place as surely as a name.
+            static bool LeavesTrace(int actor, bool below)
+            {
+                var row = NativeCabaretClient.PlayerRow(actor);
+                return row != null && (bool?)row["doorway"] == below && (bool?)row["removed"] != true &&
+                    (bool?)row["role"]?["hidden"] != true && (bool?)row["role"]?["flying"] != true && !PartyGame.Concealed(actor);
+            }
+
             Vector3 ownAt;
             void Live(Vector3 own)
             {
-                ownAt = own;
                 Tread(CabaretNetwork.Actor, own, .55f);
                 int near = 0; treads[near] = World(own); treads[near++].w = 1;
                 var guests = NativeCabaretClient.Guests;
@@ -241,9 +248,14 @@ namespace StarlightCabaret
                 {
                     var g = pair.Value; if (!g || !g.gameObject.activeInHierarchy) continue;
                     var at = g.transform.position; var q = OwnWater(at);
-                    if (Below(at)) { Tread(pair.Key, q, .55f); if (near < treads.Length && (q - own).sqrMagnitude < 36) { treads[near] = at; treads[near++].w = 1; } }
+                    if (Below(at))
+                    {
+                        if (!LeavesTrace(pair.Key, true)) continue;
+                        Tread(pair.Key, q, .55f);
+                        if (near < treads.Length && (q - own).sqrMagnitude < 36) { treads[near] = at; treads[near++].w = 1; }
+                    }
                     // Whoever skates above rings the water too, fainter: that is how one is found from here.
-                    else if (q.y < 0 && q.y > -1 && OnWater(q)) Tread(pair.Key, new Vector3(q.x, 0, q.z), 1.1f);
+                    else if (q.y < 0 && q.y > -1 && OnWater(q) && LeavesTrace(pair.Key, false)) Tread(pair.Key, new Vector3(q.x, 0, q.z), 1.1f);
                 }
                 for (; near < treads.Length; near++) treads[near] = Vector4.zero;
                 float hour = (float)System.DateTime.Now.TimeOfDay.TotalHours;
@@ -255,7 +267,7 @@ namespace StarlightCabaret
                     hand.localRotation = Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(0, 0, -a);
                 }
                 if (boat) { boat.localPosition = new Vector3(-3.6f, .012f * Mathf.Sin(Time.time * .9f), 5.3f + .05f * Mathf.Sin(Time.time * .23f)); boat.localRotation = Quaternion.Euler(1.2f * Mathf.Sin(Time.time * .7f), 62 + 4 * Mathf.Sin(Time.time * .17f), 1.8f * Mathf.Sin(Time.time * .83f + 1)); }
-                Ring(own);
+                Ring();
                 Life(own);
                 Company(own);
                 Shader.SetGlobalVectorArray(Lamps, lampAt); Shader.SetGlobalVectorArray(Glows, lampGlow);

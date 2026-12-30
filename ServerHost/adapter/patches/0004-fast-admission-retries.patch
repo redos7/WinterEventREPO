@@ -1,0 +1,17 @@
+diff --git a/include/luxon/enet_peer.hpp b/include/luxon/enet_peer.hpp
+--- a/include/luxon/enet_peer.hpp
++++ b/include/luxon/enet_peer.hpp
+@@ -248,5 +248,12 @@ public:
+     uint32_t challenge() const { return challenge_; }
+-
++
++    // The room reply can span many fragments. For the first three retries
++    // keep the measured retransmit interval before exponential backoff.
++    // The native server uses the default (zero) once the client confirms it.
++    void set_admission_pending(bool pending) {
++        cfg_.fast_resend_count = pending ? 3 : 0;
++    }
++
+     // Enqueue application payload to send (raw message bytes)
+     // This API is transport-level: payload is the command payload (already contains message header like 0xF3 0x02 etc)
+     bool send_payload(DatagramView payload, const EnetSendOptions& opt);

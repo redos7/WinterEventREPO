@@ -163,7 +163,9 @@ namespace StarlightCabaret
                 foreach (var pair in guests)
                 {
                     var g = pair.Value;
-                    if (!g || !g.gameObject.activeInHierarchy || BehindGlass(g.transform.position)) continue;
+                    if (!g || !g.gameObject.activeInHierarchy) continue;
+                    // A visitor can step out of the distant crowd and into the town while we stay inside.
+                    if (BehindGlass(g.transform.position)) { beyond.Whole(pair.Key); continue; }
                     var d = g.transform.position + Vector3.up - at;
                     float ahead = Vector3.Dot(d.normalized, eye.transform.forward);
                     float far = (g.transform.position - globe).magnitude;

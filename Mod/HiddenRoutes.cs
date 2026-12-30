@@ -76,8 +76,9 @@ namespace StarlightCabaret
             bool visible = eye && estate.Visible;
             var at = visible ? transform.InverseTransformPoint(eye.position) : Vector3.zero;
             var to = at - route.Mechanism.localPosition;
-            // Keep the furnace quiet and its lighting off through the slab above.
-            bool sameLevel = visible && (route.Underground ? at.y < .4f : at.y > 3.3f);
+            // The pond's far side shares this depth. Don't relight the cellars
+            // every frame after the underwater view has dimmed them.
+            bool sameLevel = visible && (route.Underground ? at.y < .4f && !InWater : at.y > 3.3f);
             foreach (var lamp in route.Lamps)
             {
                 var pos = lamp.transform.localPosition;
@@ -119,7 +120,7 @@ namespace StarlightCabaret
             internal Vector3 Home;
             internal float Travel, Pressure;
             internal AudioSource Rumble;
-            internal bool Ready, Sliding;
+            internal bool Ready, Sliding, Open;
         }
 
         internal static void ValveDefaults(Props defaults, Props current)
@@ -214,6 +215,7 @@ namespace StarlightCabaret
             if (!audible && gate.Rumble.isPlaying) gate.Rumble.Stop();
             gate.Ready = true;
             gate.Sliding = sliding;
+            gate.Open = slide >= 1;
             UpdateOrrery(audible, at, now, t);
         }
 
@@ -266,7 +268,8 @@ namespace StarlightCabaret
                 if (found < 0) return false;
                 bool other = ValveStamp(gate,1-found)!=0;
                 if (ValveStamp(gate,found)!=0)
-                    hint = other ? L.T("Потайной ход открыт") : L.T("Первый вентиль открыт. Поверните второй.");
+                    hint = !other ? L.T("Первый вентиль открыт. Поверните второй.") :
+                        gate.Open ? L.T("Потайной ход открыт") : L.T("Стена справа от котла отодвигается");
                 else
                 {
                     hint = key + (other ? L.T("   Повернуть второй вентиль") : L.T("   Повернуть вентиль"));

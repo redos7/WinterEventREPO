@@ -53,6 +53,11 @@ namespace StarlightCabaret
         CabaretServerConfig.Server server;
         LoadBalancingClient client;
         ConnectionHandler keepAlive;
+        AppSettings transportSettings;
+        HandshakeRetry handshake;
+        int normalResendTime, normalSendLimit;
+        byte normalQuickResends;
+        bool resumeJoin;
         NativeCabaretVoice voice;
         bool previousBackground,backgroundOwned;
         bool requested,active,viewing,returning,protectSaves;
@@ -248,25 +253,119 @@ namespace StarlightCabaret
             StartCoroutine(PrepareHall(generation));
             _=MapHash;
             previousBackground=Application.runInBackground;backgroundOwned=true;Application.runInBackground=true;
-            status=L.T("Подключение к серверу…");ComebackReset();
-            client=Dial(this,out keepAlive);
-            if(client==null)Fail("Could not start native connection");
-        }
-        /// A connection to the chosen server, on its way (the first one, and any that is to take its place: NativeComeback.cs).
-        EveningClient Dial(object target,out ConnectionHandler keep)
-        {
-            var made=new EveningClient();made.AddCallbackTarget(target);string host=server.Host;
-            Patient(made.LoadBalancingPeer);
-            keep=gameObject.AddComponent<ConnectionHandler>();keep.Client=made;keep.KeepAliveInBackground=60000;keep.StartFallbackSendAckThread();
             var platform=PlatformManager.instance;
-            made.NickName=client!=null?client.NickName:platform&&platform.IsInitialised()?platform.GetUsername():Environment.MachineName;
-            made.AuthValues=new AuthenticationValues();
-            made.AddressRewriter=(address,kind)=>kind==ServerConnection.NameServer?address:host+address.Substring(address.LastIndexOf(':'));
+            string nickname=platform&&platform.IsInitialised()?platform.GetUsername():Environment.MachineName;
+            string host=server.Host;
             var app=PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
             app.Server=host;app.Port=server.Port;app.UseNameServer=true;app.FixedRegion="europe";app.Protocol=ConnectionProtocol.Udp;app.AuthMode=AuthModeOption.Auth;app.EnableProtocolFallback=false;app.ProxyServer=null;
             app.AppVersion=DataDirector.instance.PhotonVersionGet()+".native1";
-            if(made.ConnectUsingSettings(app))return made;
-            keep.StopFallbackSendAckThread();keep.Client=null;Object.Destroy(keep);keep=null;return null;
+            status=L.T("Подключение к серверу…");
+            BeginTransport(app,nickname);
+        }
+        void BeginTransport(AppSettings settings,string nickname)
+        {
+            ComebackReset();
+            handshake=new HandshakeRetry();
+            resumeJoin=false;
+            transportSettings=settings;
+            OpenTransport(nickname);
+        }
+        void OpenTransport(string nickname,int masterPort=0)
+        {
+            client=Dial(this,out keepAlive,nickname,masterPort);
+            if(client==null)Fail("Could not start native connection");
+        }
+
+        // Both the initial join and automatic recovery use the same server
+        // settings. Each connection gets a new invitation and fresh login.
+        EveningClient Dial(object target,out ConnectionHandler keep,string nickname,int masterPort=0)
+        {
+            var settings=transportSettings.CopyTo(new AppSettings());
+            string host=settings.Server;
+            if(masterPort!=0)
+            {
+                settings.UseNameServer=false;
+                settings.Port=masterPort;
+            }
+            var made=new EveningClient();
+            made.AddCallbackTarget(target);
+            var peer=made.LoadBalancingPeer;
+            Patient(peer);
+            if(ReferenceEquals(target,this))
+            {
+                normalResendTime=peer.InitialResendTimeMax;
+                normalQuickResends=peer.QuickResendAttempts;
+                normalSendLimit=peer.SentCountAllowance;
+                peer.InitialResendTimeMax=handshake.ProbeInterval(normalResendTime,Time.realtimeSinceStartupAsDouble);
+                peer.QuickResendAttempts=4;
+            }
+            made.NickName=nickname;
+            made.AuthValues=new AuthenticationValues();
+            made.AddressRewriter=(address,kind)=>kind==ServerConnection.NameServer?address:host+address.Substring(address.LastIndexOf(':'));
+            keep=gameObject.AddComponent<ConnectionHandler>();
+            keep.Client=made;keep.KeepAliveInBackground=60000;keep.StartFallbackSendAckThread();
+            if(made.ConnectUsingSettings(settings))
+            {
+                peer.SendOutgoingCommands();
+                return made;
+            }
+            keep.StopFallbackSendAckThread();
+            Object.Destroy(keep);keep=null;
+            return null;
+        }
+        void StopKeepAlive()
+        {
+            if(!keepAlive)return;
+            keepAlive.StopFallbackSendAckThread();
+            // A timer callback already in progress may still read Client.
+            // Leave it pointing at the retiring socket until the handler dies.
+            Object.Destroy(keepAlive);
+            keepAlive=null;
+        }
+        // Outside Photon callbacks. A room entry is still provisional until
+        // the first authoritative snapshot containing this player arrives.
+        void RetryStalledHandshake()
+        {
+            if(!requested || active || returning || viewing || client==null || handshake==null ||
+               PasswordPending || Time.unscaledTime>=deadline)return;
+            // Photon returns to the Master after a refusal. Let it deliver that
+            // result instead of automatically submitting a rejected password.
+            bool returningToMaster=joiningPhase && !resumeJoin && client.Server==ServerConnection.MasterServer;
+            var stage=client.State switch
+            {
+                ClientState.ConnectingToNameServer or ClientState.ConnectedToNameServer => HandshakeRetry.Stage.Name,
+                ClientState.ConnectingToMasterServer when !returningToMaster => HandshakeRetry.Stage.Master,
+                ClientState.ConnectingToGameServer or ClientState.ConnectedToGameServer when joinRoom!=null => HandshakeRetry.Stage.Game,
+                ClientState.Authenticating when client.Server==ServerConnection.GameServer => HandshakeRetry.Stage.GameAuthentication,
+                ClientState.Authenticating when !returningToMaster && client.Server==ServerConnection.MasterServer => HandshakeRetry.Stage.MasterAuthentication,
+                ClientState.Authenticating when !returningToMaster => HandshakeRetry.Stage.Authentication,
+                ClientState.JoiningLobby => HandshakeRetry.Stage.Lobby,
+                ClientState.Joining when joinRoom!=null && client.Server==ServerConnection.MasterServer => HandshakeRetry.Stage.RoomRequest,
+                ClientState.Joining when joinRoom!=null => HandshakeRetry.Stage.Join,
+                ClientState.Joined when joinRoom!=null => HandshakeRetry.Stage.FirstSnapshot,
+                _ => HandshakeRetry.Stage.None
+            };
+            var peer=client.LoadBalancingPeer;
+            double now=Time.realtimeSinceStartupAsDouble;
+            bool retry=handshake.Due(stage,now,peer.BytesIn,peer.LastRoundTripTime);
+            peer.InitialResendTimeMax=handshake.ProbeInterval(normalResendTime,now);
+            if(!retry)return;
+            // A fresh Master invitation requires a new proof. Preserve the room
+            // and its original deadline. Stop any stale lobby selection.
+            resumeJoin=joinRoom!=null;
+            picking=repick=joiningPhase=false;
+            ++joinAttempt;
+            var old=client;
+            var nickname=old.NickName;
+            int masterPort=handshake.NextMasterPort(stage,transportSettings.Server,old.MasterServerAddress,old.IsUsingNameServer);
+            client=null;
+            StopKeepAlive();
+            ClearJoinProperties(old);
+            if(old is EveningClient retired)retired.Letting=true;
+            old.RemoveCallbackTarget(this);
+            old.Disconnect();
+            old.LoadBalancingPeer.StopThread();
+            OpenTransport(nickname,masterPort);
         }
         void Update()
         {
@@ -277,6 +376,7 @@ namespace StarlightCabaret
                 bool loading=!viewing||HallStaging.Loading||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated;double from=loading?LoadTrace.NowMs:0;
                 while(client!=null&&client.LoadBalancingPeer.DispatchIncomingCommands())if(loading&&LoadTrace.NowMs-from>20)break;
             }
+            RetryStalledHandshake();
             if(client!=null)PlayerList.Tick(client.LoadBalancingPeer.RoundTripTime);
             using(LoadTrace.Mark("client join window"))JoinWindow();
             // (Lost between the door and the first picture: nothing to come back to yet.)
@@ -708,6 +808,8 @@ namespace StarlightCabaret
         readonly (uint id,double sent)[] recentActions=new (uint,double)[128];
         uint nextReceipt;
         bool direct;
+        bool wardrobeAttempted;
+        internal static bool UsesWardrobeProfiles => Active && Instance.wardrobeAttempted;
         double nextSlowActionLog;
         void Confirm(JObject reply)
         {
@@ -818,12 +920,14 @@ namespace StarlightCabaret
             if (checkingButton) checkingButton.SetChecking(false);
             checkingButton = null;
             if(voice){voice.Close();voice=null;}
-            if(keepAlive){keepAlive.StopFallbackSendAckThread();keepAlive.Client=null;Object.Destroy(keepAlive);keepAlive=null;}
+            StopKeepAlive();
+            transportSettings=null;handshake=null;resumeJoin=false;
             if(backgroundOwned){Application.runInBackground=previousBackground;backgroundOwned=false;}
             // The client is let go of now and closed a frame later. A refusal (a full room) arrives inside Photon's walk over
             // its callback targets; servicing the client from there (the Disconnect below dispatches) applied the queued
             // removal of this target to the list being walked: InvalidOperationException in MatchMakingCallbacksContainer.
             ComebackReset();var closing=client;client=null;if(closing is EveningClient letting)letting.Letting=true;
+            ClearJoinProperties(closing);
             foreach(var guest in guests.Values)if(guest)Object.Destroy(guest.gameObject);guests.Clear();ReleaseBody();state=null;ResetFrame();
             playersByActor.Clear();direct=false;Array.Clear(recentActions,0,recentActions.Length);
             ScoreLedger.Pull();
@@ -867,6 +971,13 @@ namespace StarlightCabaret
         public void OnConnected(){}
         public void OnConnectedToMaster()
         {
+            if(resumeJoin)
+            {
+                joiningPhase=true;
+                resumeJoin=false;
+                EnterRoom(joinRoom,joinPassword,joinKeep,true);
+                return;
+            }
             // Back from a GameServer refusal (Photon returns to the master by itself): a typed password goes straight in.
             if(passwordEnter.HasValue){var e=passwordEnter.Value;passwordEnter=null;EnterRoom(e.room,e.password,e.keep);return;}
             // (2.30) Into the lobby only to read which rooms are open; the first one with places is entered by itself (PickRoom).
@@ -950,14 +1061,84 @@ namespace StarlightCabaret
                     else{passwordEnter=(name,password,keep);status=L.T("Вход в комнату…");deadline=Time.unscaledTime+20;}},
                 ()=>{if(!returning)StartCoroutine(Leave(null));});
         }
-        void EnterRoom(string name,string password,bool keep)
+        const string AdmissionKey = "native_admission";
+        static void ClearJoinProperties(LoadBalancingClient connection)
         {
-            picking=false;deadline=Time.unscaledTime+20;status=L.T("Входим в зал…");joinRoom=name;joinPassword=password;joinKeep=keep;
-            var props=new Props{{(byte)255,client.NickName}};
-            // Photon sends the local player's own properties with JoinGame on the GameServer: the password rides there, once.
-            client.LocalPlayer.CustomProperties.Remove(RoomPasswords.Key);
-            if(!string.IsNullOrEmpty(password)){props[RoomPasswords.Key]=password;client.LocalPlayer.CustomProperties[RoomPasswords.Key]=password;}
-            if(!client.OpJoinRoom(new EnterRoomParams{RoomName=name,PlayerProperties=props}))Fail("Could not request native room");
+            var props=connection?.LocalPlayer?.CustomProperties;
+            props?.Remove(RoomPasswords.Key);
+            props?.Remove(AdmissionKey);
+            props?.Remove(ComebackDoor.Key);
+        }
+
+        // Photon rebuilds the GameServer request from the local player.
+        // Keep these properties only until the join succeeds or fails.
+        internal static async System.Threading.Tasks.Task<bool> RequestRoom(
+            LoadBalancingClient connection, string room, string password, Func<bool> current, string back=null)
+        {
+            if(!current())return false;
+            ClearJoinProperties(connection);
+            string token=connection.AuthValues?.Token as string;
+            string admission=null;
+            try
+            {
+                admission=await System.Threading.Tasks.Task.Run(()=>WardrobeProfile.Admission(room,token));
+            }
+            catch(Exception e)
+            {
+                // Never bypass the handoff for a returning player. A first-time
+                // guest with no profile can still join without a wardrobe.
+                if(WardrobeProfile.HasSavedProfile)
+                    throw new CryptographicException("Saved profile unavailable",e);
+                Debug.LogWarning("[Native Cabaret] Could not sign room admission ("+e.GetType().Name+"). Joining without a profile proof.");
+            }
+            // Back on Unity's thread. Cancellation, timeout, another invitation
+            // or a different connection invalidates the finished signature.
+            if(!current() || (connection.AuthValues?.Token as string)!=token ||
+               (connection.State!=ClientState.ConnectedToMasterServer && connection.State!=ClientState.JoinedLobby))
+                return false;
+            var props=new Props{{(byte)255,connection.NickName}};
+            void Add(string key,string value)
+            {
+                if(string.IsNullOrEmpty(value))return;
+                props[key]=value;
+                connection.LocalPlayer.CustomProperties[key]=value;
+            }
+            bool sent=false;
+            try
+            {
+                Add(RoomPasswords.Key,password);
+                Add(AdmissionKey,admission);
+                Add(ComebackDoor.Key,back);
+                sent=connection.OpJoinRoom(new EnterRoomParams{RoomName=room,PlayerProperties=props});
+                return sent;
+            }
+            finally { if(!sent)ClearJoinProperties(connection); }
+        }
+
+        int joinAttempt;
+        async void EnterRoom(string name,string password,bool keep,bool resuming=false)
+        {
+            picking=false;
+            if(!resuming)deadline=Time.unscaledTime+20;
+            status=L.T("Входим в зал…");joinRoom=name;joinPassword=password;joinKeep=keep;
+            var connection=client;
+            int attempt=++joinAttempt;
+            bool Current()=>this && requested && !returning && client==connection && attempt==joinAttempt && Time.unscaledTime<=deadline;
+            try
+            {
+                if(await RequestRoom(connection,name,password,Current))
+                {
+                    if(Current())connection.LoadBalancingPeer.SendOutgoingCommands();
+                    return;
+                }
+            }
+            catch(CryptographicException)
+            {
+                if(Current())Fail(L.T("Не удалось подтвердить профиль. Проверьте свой профиль игры и повторите попытку."));
+                return;
+            }
+            catch(Exception e){Debug.LogWarning("[Native Cabaret] Room request failed ("+e.GetType().Name+").");}
+            if(Current())Fail("Could not request native room");
         }
         public void OnJoinedLobby(){}
         public void OnLeftLobby(){}
@@ -975,9 +1156,11 @@ namespace StarlightCabaret
         public void OnJoinedRoom()
         {
             PacketLoss.Reset();
-            client.LocalPlayer.CustomProperties.Remove(RoomPasswords.Key);
-            if(joinPassword!=null){if(joinKeep)RoomPasswords.Remember(ServerKey,joinRoom,joinPassword);else RoomPasswords.Forget(ServerKey,joinRoom);}
-            if(joinPassword!=null)roomPassword=joinPassword;joinPassword=null;
+            wardrobeAttempted=false;
+            // A reconnect may be assigned the same actor number as the last visit.
+            Finery.BeginVisit();
+            FineryKin.BeginVisit();
+            ClearJoinProperties(client);
             NativePresence.Clear();
             var p=client.CurrentRoom.CustomProperties;
             if(!(p["native_protocol"] is int protocol)||protocol!=1||(p["native_map_sha256"] as string)!=mapHash){Fail("Native protocol/map mismatch; no fallback to client-hosted play");return;}
@@ -1001,6 +1184,45 @@ namespace StarlightCabaret
             direct=patched&&p["native_direct"] is bool supportedDirect&&supportedDirect;windowMoves=p["native_window"] is int;
             hello["back"]=true;
             Send(hello);
+            client.LoadBalancingPeer.SendOutgoingCommands();
+        }
+        // Initial key creation can take seconds. Keep servicing Photon while the
+        // worker signs, then send on Unity's thread only for the same room visit.
+        async void AnswerWardrobe(JToken own)
+        {
+            if(wardrobeAttempted || client?.InRoom!=true ||
+               !(own?["wardrobe_challenge"] is JValue { Value: string challenge }) ||
+               !WardrobeProfile.ValidChallenge(challenge))return;
+            wardrobeAttempted=true;
+            try
+            {
+                var connection=client;
+                var visit=connection.CurrentRoom;
+                var answer=await System.Threading.Tasks.Task.Run(()=>WardrobeProfile.Answer(challenge));
+                if(!this || client!=connection || !connection.InRoom || connection.CurrentRoom!=visit ||
+                   (string)PlayerFor(connection.LocalPlayer.ActorNumber)?["wardrobe_challenge"]!=challenge)return;
+                var proof=visit.CustomProperties["native_wardrobe_compact"] is true
+                    ? new JObject{{"compact",answer.Compact()}}
+                    : new JObject{{"key",answer.Key},{"proof",answer.Proof}};
+                Transmit(new JObject{{"op","action"},{"value",new JObject{
+                    {"action","property"},{"key","StarlightCabaret.wardrobe"},
+                    {"expected",JValue.CreateNull()},{"value",proof}
+                }}},true);
+                // The proof finishes asynchronously after ordinary gameplay
+                // timing has resumed. Flush it immediately at the entry rate.
+                var peer=connection.LoadBalancingPeer;
+                int previous=peer.InitialResendTimeMax;
+                try
+                {
+                    peer.InitialResendTimeMax=HandshakeRetry.ResendLimit(previous,peer.LastRoundTripTime);
+                    peer.SendOutgoingCommands();
+                }
+                finally { peer.InitialResendTimeMax=previous; }
+            }
+            catch(Exception e)
+            {
+                Debug.LogWarning("[Native Cabaret] Could not identify this wardrobe profile ("+e.GetType().Name+").");
+            }
         }
         public void OnEvent(EventData data)
         {
@@ -1149,11 +1371,37 @@ namespace StarlightCabaret
                 playersByActor.Clear();
                 foreach(JObject player in next["players"])playersByActor[(int)player["actor"]]=player;
                 if(!active||tick>serverTick)received=Time.unscaledTime;state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;ApplyProperties(state);status=L.T("Звёздное кабаре • миром управляет сервер");
+                AnswerWardrobe(own);
                 // (Not from a snapshot older than the newest own frame: that one knows better where the operator is.)
                 if(lastMotorTick==0||tick>=lastMotorTick)FlightBounds(own,next["map"]);
                 if(!active)
                 {
+                    // A silent provisional socket may have needed a new
+                    // invitation to the same password-protected room.
+                    if(joinPassword!=null)
+                    {
+                        if(joinKeep)RoomPasswords.Remember(ServerKey,joinRoom,joinPassword);
+                        else RoomPasswords.Forget(ServerKey,joinRoom);
+                        roomPassword=joinPassword;
+                        joinPassword=null;
+                    }
+                    var peer=client.LoadBalancingPeer;
                     active=true;quietSince=-1;doorHistory=default;
+                    // Request both saved outfit sets as soon as our own row
+                    // exists. Send them together while the entry retry settings
+                    // still apply. The regular wardrobe ticks share these guards.
+                    try
+                    {
+                        Finery.RequestRestore();
+                        FineryKin.Tick();
+                        peer.SendOutgoingCommands();
+                    }
+                    finally
+                    {
+                        peer.InitialResendTimeMax=normalResendTime;
+                        peer.QuickResendAttempts=normalQuickResends;
+                        peer.SentCountAllowance=normalSendLimit;
+                    }
                     if(predictionSupported)prediction.Authoritative(client.LocalPlayer.ActorNumber,V(own["position"]),V(own["velocity"]),
                         (bool?)own["crouched"]==true,(ushort)((uint)own["ack"]&0xffff),own["seat"].Type!=JTokenType.Null,
                         doorway:(bool?)own["doorway"]);
@@ -1236,6 +1484,7 @@ namespace StarlightCabaret
             var properties=merge?["properties"] as JObject;
             if(properties!=null||set?["properties"]!=null||set?["seats"]!=null||set?["stamp"]!=null)
                 ApplyProperties(set,properties);
+            if(!wardrobeAttempted)AnswerWardrobe(PlayerFor(client.LocalPlayer.ActorNumber));
         }
         // Event 185 "NC03": the NC02 header, then 15 bytes a player (see the adapter): actor u16, position in
         // centimetres from the map origin, velocity in quarter metres a second, yaw in 65536ths of a turn (the
@@ -1310,7 +1559,8 @@ namespace StarlightCabaret
         }
         public void OnJoinRoomFailed(short code,string error)
         {
-            client?.LocalPlayer.CustomProperties.Remove(RoomPasswords.Key);
+            ClearJoinProperties(client);
+            if(error=="Profile already connected"){Fail(L.T("Профиль занят • Завершите другую сессию и войдите снова"));return;}
             // A password room: ask (again) once Photon is back at the master, instead of leaving. Not from inside this callback.
             if(RoomPasswords.IsRefusal(code)&&joinRoom!=null){passwordRetry=(joinRoom,code,error);status=L.T("Пароль комнаты…");return;}
             // Filled or closed since the list was read: the next one (PickRoom, once Photon is back in the lobby).

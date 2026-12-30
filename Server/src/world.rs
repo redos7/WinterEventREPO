@@ -644,6 +644,12 @@ pub(crate) struct Player {
     hour_open: bool,
     brass_gear: bool,
     /// (2.35, finery.rs)
+    // Only the first live connection for a saved guest can contribute or claim.
+    wardrobe_challenge: Option<String>,
+    // A verified claimant waiting for the adapter to check the old connection.
+    // Private to this visit. Never checkpointed or sent to clients.
+    wardrobe_pending: Option<(i32, u64)>,
+    finery_identity: Option<u64>,
     finery_own: u8,
     finery_on: u8,
     finery_told: u8,
@@ -999,6 +1005,7 @@ pub struct Room {
     hour: HourWheel,
     finery_bell: u64,
     finery_here: BTreeMap<i32, FineryGuest>,
+    finery_quests: FineryQuests,
     glass: WinterGlass,
     water: StillWater,
     road: HighRoad,
@@ -1159,6 +1166,7 @@ impl Room {
             hour: HourWheel::default(),
             finery_bell: 0,
             finery_here: BTreeMap::new(),
+            finery_quests: FineryQuests::default(),
             glass: WinterGlass { centre: install_glass(&mut physics, &map)?, ..Default::default() },
             water: StillWater { centre: install_water(&mut physics, &map)?, ..Default::default() },
             road: HighRoad { here: install_road(&mut physics, &map)?, ..Default::default() },
@@ -1316,6 +1324,7 @@ impl Room {
             return Err("actor_already_joined".into());
         }
         self.kick_blocked(&name)?;
+        let challenge = wardrobe_challenge()?;
         if self.players.len() >= HUMAN_LIMIT {
             // Who is taking the room when somebody is turned away (rare; a full house is worth one line).
             let mut held: Vec<(i32, &str)> = self.players.iter().map(|(a, p)| (*a, p.name.as_str())).collect();
@@ -1425,6 +1434,9 @@ impl Room {
                 gliding: false,
                 hour_open: false,
                 brass_gear: false,
+                wardrobe_challenge: Some(challenge),
+                wardrobe_pending: None,
+                finery_identity: None,
                 finery_own: 0,
                 finery_on: 0,
                 finery_told: 0,
@@ -1461,7 +1473,15 @@ impl Room {
         self.festive_leave(actor);
         let p = self.players.remove(&actor).ok_or("not_joined")?;
         self.quest.party.leave(actor);
+        // A new guest can take this number before the next world tick.
         self.road.ready.remove(&actor);
+        self.road.on.remove(&actor);
+        self.road.last.remove(&actor);
+        self.water.deep.remove(&actor);
+        self.finery_here.remove(&actor);
+        self.hour.walks.remove(&actor);
+        self.moon.stood.remove(&actor);
+        self.film.cast.retain(|a| *a != actor);
         self.party_check_host();
         if self.broadcast == actor { self.broadcast = 0; }
         if self.microphone_owner == actor { self.microphone_owner = 0; }
@@ -1563,6 +1583,11 @@ impl Room {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         if p.removed {
             return Err("removed".into());
+        }
+        if let Action::Property { key, value, .. } = &action
+            && key == WARDROBE_KEY
+        {
+            return self.wardrobe_answer(actor, value, false).map(|_| ());
         }
         if self.jail_refuses(actor, &action) {
             return Err("jailed".into());
@@ -4027,6 +4052,7 @@ include!("library_gravity.rs");
 include!("moon_threads.rs");
 include!("hour_wheel.rs");
 include!("hour_wheel_tests.rs");
+include!("wardrobe.rs");
 include!("finery.rs");
 include!("host_suits.rs");
 include!("passives.rs");

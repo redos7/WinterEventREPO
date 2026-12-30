@@ -54,6 +54,17 @@ impl Room {
             d.x*d.x+d.z*d.z>=0.7*0.7
         })
     }
+    // A role returns on foot in the estate. The library and other hidden floors
+    // require the doorway flag, which the move clears. Never save those coordinates
+    // as a landing spot or restore access to a gate that may since have closed.
+    fn role_anchor(&self, actor: i32) -> Option<Vector> {
+        let p = &self.players[&actor];
+        if p.role.visit.is_some() || p.role.flying {
+            return p.role.return_position; // Keep the first departure across visits and camera jumps.
+        }
+        (!p.in_doorway() && p.seat.is_none() && !self.activities.riding(&actor))
+            .then(|| self.physics.bodies[p.body].translation())
+    }
     fn role_return_point(&self,actor:i32) -> Result<Vector> {
         let p=self.players.get(&actor).ok_or("not_joined")?;
         if let Some(pos)=p.role.return_position { if self.role_clear(actor,pos)&&!self.beyond(pos) {return Ok(pos);} }
@@ -72,8 +83,10 @@ impl Room {
         // whoever it was behind before (role_follow sets the station again after its jump).
         p.role.follow=0;
         p.warp=p.warp.wrapping_add(1);
+        (p.high, p.aloft_now, p.gliding) = (false, false, false);
         let rb=&mut self.physics.bodies[p.body];
         rb.set_body_type(if flying {RigidBodyType::KinematicPositionBased}else{RigidBodyType::Dynamic},true);
+        rb.set_rotation(Rotation::IDENTITY, true);
         rb.set_translation(pos,true);rb.set_linvel(Vector::ZERO,true);
         crate::world::reshape(p,&mut self.physics,crate::world::standing());
         self.physics.colliders[p.collider].set_enabled(!flying);
@@ -127,12 +140,12 @@ impl Room {
             StageRole::Operator=>{self.players.get_mut(&actor).unwrap().role.hidden=!p.role.hidden;},
             StageRole::Dj=>{
                 let active=p.role.at_desk;
-                let previous=self.physics.bodies[p.body].translation();
+                let previous=self.role_anchor(actor);
                 let pos=if active {self.role_return_point(actor)?} else {self.map.point(DJ_POSITION)};
                 if !self.role_clear(actor,pos){return Err("dj_place_occupied".into());}
                 self.role_move(actor,pos,false);
                 let role=&mut self.players.get_mut(&actor).unwrap().role;
-                role.at_desk=!active;role.return_position=if active {None}else{Some(previous)};
+                role.at_desk=!active;role.return_position=if active {None}else{previous};
                 // Away from the desk the hall hears no music: nothing is said to be playing.
                 if active&&self.dj_track.as_ref().is_some_and(|t|t.actor==actor){self.dj_track=None;}
             },
@@ -151,11 +164,11 @@ impl Room {
         let p=self.players.get(&actor).ok_or("not_joined")?;
         if p.role.kind!=StageRole::Operator{return Err("operator_required".into());}
         let flying=p.role.flying;
-        let previous=self.physics.bodies[p.body].translation();
-        let pos=if flying {self.role_return_point(actor)?}else{previous};
+        let previous=self.role_anchor(actor);
+        let pos=if flying {self.role_return_point(actor)?}else{self.physics.bodies[p.body].translation()};
         self.role_move(actor,pos,!flying);
         let role=&mut self.players.get_mut(&actor).unwrap().role;
-        role.flying=!flying;role.return_position=if flying {None}else{Some(previous)};
+        role.flying=!flying;role.return_position=if flying {None}else{previous};
         self.revision+=1;Ok(())
     }
     /// Operator camera: jump to a player wherever they are (the wing included).
@@ -167,13 +180,11 @@ impl Room {
         let (wing,mine)=(other.wing,other.mine);
         let yaw=other.input.as_ref().map_or(0.,|i|i.yaw);
         let pos=self.physics.bodies[other.body].translation()+Rotation::from_rotation_y(yaw.to_radians())*Vector::new(0.,0.,-2.)+Vector::Y*0.9;
-        let previous=self.physics.bodies[p.body].translation();
-        let (was_flying,saved)=(p.role.flying,p.role.return_position);
+        let previous=self.role_anchor(actor);
         self.role_move(actor,pos,true);
         let p=self.players.get_mut(&actor).unwrap();
         p.wing=wing;p.mine=mine;p.role.flying=true;p.role.follow=0;
-        // The first jump remembers where to land; later jumps keep that point.
-        p.role.return_position=if was_flying{saved}else{Some(previous)};
+        p.role.return_position=previous;
         self.revision+=1;Ok(())
     }
     fn role_follow(&mut self,actor:i32,target:i32)->Result<()> {

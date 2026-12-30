@@ -28,18 +28,35 @@ namespace StarlightCabaret
                 foreach (var g in guests) if (g.Value && g.Value.gameObject.activeInHierarchy && Flagged(g.Key) && Aloft(g.Value.transform.position)) { upNow = true; break; }
                 return upNow;
             }
-            static bool Flagged(int actor) => (bool?)NativeCabaretClient.PlayerRow(actor)?["doorway"] == true;
+            static bool Flagged(int actor, bool requireDoor = true)
+            {
+                var row = NativeCabaretClient.PlayerRow(actor);
+                return row != null && (!requireDoor || (bool?)row["doorway"] == true) && (bool?)row["removed"] != true &&
+                    (bool?)row["role"]?["hidden"] != true && (bool?)row["role"]?["flying"] != true && !PartyGame.Concealed(actor);
+            }
             static Vector3 Local(Vector3 world) => world - CabaretPlugin.Origin;
 
             void Walkers()
             {
                 float now = Time.unscaledTime, dt = Mathf.Clamp(Time.unscaledDeltaTime, .001f, .1f);
                 if (Inside) Follow(CabaretNetwork.Actor, Local(PlayerController.instance.rb.position), true, dt);
+                else if (landingUntil > 0) FinishLanding(now);
                 var guests = NativeCabaretClient.Guests;
                 if (guests != null && Up())
                     foreach (var g in guests) if (g.Value && g.Value.gameObject.activeInHierarchy && Aloft(g.Value.transform.position) && Flagged(g.Key)) Follow(g.Key, Local(g.Value.transform.position), false, dt);
                 List<int> left = null;
-                foreach (var w in walkers) if (now - w.Value.Seen > .6f) (left ??= new()).Add(w.Key);
+                foreach (var w in walkers)
+                {
+                    if (w.Value.Seen == now) continue;
+                    // Keep the interpolation grace for a guest gliding back to the snow.
+                    // A disconnected or hidden guest must leave no hovering light or silk.
+                    if (!w.Value.Own && !Flagged(w.Key, requireDoor: false))
+                    {
+                        w.Value.Canopy = 0;
+                        (left ??= new()).Add(w.Key);
+                    }
+                    else if (now - w.Value.Seen > .6f) (left ??= new()).Add(w.Key);
+                }
                 if (left != null) foreach (int k in left) { LetGo(walkers[k]); walkers.Remove(k); }
                 Drift(dt);
                 for (int i = 0; i < steps.Length; i++) steps[i].w = stepAt[i] == 0 ? 0 : (now - stepAt[i]) / 1.5f;
@@ -95,7 +112,7 @@ namespace StarlightCabaret
             void Shade(Walker w)
             {
                 if (!root || !silk || !drawPaint) return;
-                if (w.Canopy <= 0) return;
+                if (w.Canopy <= 0) { LetGo(w); return; }
                 w.Shade ??= Made(); float k = Mathf.SmoothStep(0, 1, w.Canopy), t = Time.time; var s = w.Shade;
                 // It leans a very little after whoever steers; for its own guest less still, or the sky would seem to rock.
                 var lean = w.Own ? 2.0f : 4; s.T.localPosition = w.At + Vector3.up * .42f; s.T.localRotation = Quaternion.Euler(lean * Mathf.Sin(t * .8f), t * 4 % 360, lean * Mathf.Cos(t * .63f));
@@ -111,7 +128,7 @@ namespace StarlightCabaret
                     s.T.localPosition += new Vector3(.25f, 1.1f + 1.6f * s.Let, .12f) * dt; s.T.localScale = new Vector3(1 + .35f * s.Let, 1 - .25f * s.Let, 1 + .35f * s.Let); Lit(s, (1 - s.Let) * (1 - s.Let));
                 }
             }
-            void Touchdown(Vector3 at, bool own) { Burst(at - Vector3.up * .75f, 1.15f, own ? 30 : 16); landedAt = at - Vector3.up * .5f; landed = 1; if (own) LandSound(); }
+            void Touchdown(Vector3 at, bool own) { Burst(at + Vector3.up * .05f, 1.15f, own ? 30 : 16); landedAt = at; landed = 1; if (own) LandSound(); }
             Vector3 landedAt; float landed;
 
             // ---- sparks thrown up from one place: a touch, a landing
@@ -138,7 +155,7 @@ namespace StarlightCabaret
                 }
                 var eye = Camera.main ? Local(Camera.main.transform.position) : Vector3.zero; closest.Clear(); float t = Time.time;
                 if (Inside) foreach (var w in walkers.Values) if (!w.Own) { float d = (w.At - eye).magnitude; if (d < 26) closest.Add((d, w)); }
-                closest.Sort((a, b) => a.far.CompareTo(b.far)); var hall = (Vector3)Plan.Pads[1]; bool here = Inside && (eye - hall).magnitude < 30;
+                closest.Sort((a, b) => a.far.CompareTo(b.far)); var hall = (Vector3)Plan.Pads[1]; bool here = Inside && !Shut && (eye - hall).magnitude < 30;
                 for (int i = 0; i < 4; i++)
                 {
                     if (i >= closest.Count) { Set(i, Vector3.zero, Color.black, 0, 3); continue; }
@@ -153,7 +170,7 @@ namespace StarlightCabaret
                 Set(5, hall + Vector3.up * 5.6f, new Color(.80f, .93f, 1), here ? 1.35f + .5f * iceGlow : 0, 13, 2); Set(6, hall + new Vector3(0, 1.2f, 0), new Color(.30f, .72f, .95f), here ? .75f : 0, 9.5f, 2);
                 var foot = (Vector3)Plan.Samples[0]; bool low = Down && !Shut && (eye - foot).magnitude < 60; Set(7, foot + Vector3.up * 1.5f, new Color(.32f, 1, .80f), low ? show * Mathf.Clamp01(1.1f - lift) * (1.7f + .25f * Mathf.Sin(t * 1.3f) + 1.4f * Mathf.Clamp01(1 - (Time.unscaledTime - touchedAt) / 1.6f)) : 0, 9, 4);
             }
-            void ClearWalkers() { walkers.Clear(); letGo.Clear(); spare.Clear(); lamps.Clear(); thrown.Clear(); landed = 0; shadeMesh = threadMesh = null; silk = null; leaps = null; }
+            void ClearWalkers() { walkers.Clear(); letGo.Clear(); spare.Clear(); lamps.Clear(); thrown.Clear(); landed = landingUntil = 0; shadeMesh = threadMesh = null; silk = null; leaps = null; }
 
             // ---- sparks, and the slow motes over the road
             void Sparks()
@@ -240,11 +257,28 @@ namespace StarlightCabaret
                 var guests = NativeCabaretClient.Guests; if (guests == null) return;
                 foreach (var pair in veiled) if (guests.TryGetValue(pair.Key, out var guest) && guest && (!grown.TryGetValue(pair.Key, out int was) || was != guest.transform.hierarchyCount)) Hush(pair.Key, guest, pair.Value);
             }
-            void Unveil(int actor) { if (!veiled.TryGetValue(actor, out var off)) return; foreach (var r in off) if (r) r.forceRenderingOff = false; veiled.Remove(actor); }
-            void Unveil() { if (veiled.Count == 0) return; foreach (var off in veiled.Values) foreach (var r in off) if (r) r.forceRenderingOff = false; veiled.Clear(); }
+            void Unveil(int actor) { if (!veiled.TryGetValue(actor, out var off)) return; foreach (var r in off) if (r) r.forceRenderingOff = false; veiled.Remove(actor); grown.Remove(actor); }
+            void Unveil() { if (veiled.Count == 0) return; foreach (var off in veiled.Values) foreach (var r in off) if (r) r.forceRenderingOff = false; veiled.Clear(); grown.Clear(); }
             internal bool Veiled(Vector3 head) { if (veiled.Count > 0) foreach (int k in veiled.Keys) if (walkers.TryGetValue(k, out var w) && (Local(head) - w.At).sqrMagnitude < 4) return true; return false; }
-            void Leave() { Unveil(); }
-            void Landed() { foreach (var w in walkers.Values) if (w.Own) w.Seen = -9; }
+            void Leave() { landingUntil = 0; Unveil(); }
+            // The server returns us to the estate 2.2 m above the snow. Keep the silk until our feet touch it.
+            float landingUntil;
+            void BeginLanding()
+            {
+                if (!walkers.TryGetValue(CabaretNetwork.Actor, out var w) || !w.Own) return;
+                w.Seen = -9;
+                if (w.Canopy > .5f) landingUntil = Time.unscaledTime + 1.5f;
+            }
+            void FinishLanding(float now)
+            {
+                if (now > landingUntil || NativeCabaretClient.InDoorway || !walkers.TryGetValue(CabaretNetwork.Actor, out var w)) { landingUntil = 0; return; }
+                var feet = Local(PlayerController.instance.rb.position);
+                if ((feet - w.At).sqrMagnitude > 4 * 4) { landingUntil = 0; return; } // a warp
+                w.At = feet; Shade(w);
+                if (!NativeCabaretClient.Grounded) { w.Seen = now; return; }
+                Touchdown(feet, true);
+                w.Seen = -9; landingUntil = 0;
+            }
         }
     }
 }

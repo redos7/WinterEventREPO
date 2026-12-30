@@ -15,7 +15,7 @@ namespace StarlightCabaret
             && q.y>=-28 && q.y<=-16 && TunnelEnabled;
         // Behind the gate in the rail of the run below (hour_wheel.rs has the same). A body in the wheel never has its
         // middle this near the rail.
-        internal static bool Workshop(Vector3 q) => q.x>=5.91f && q.x<=17 && q.z>=51.5f && q.z<=60 && q.y>=-28 && q.y<=-23;
+        internal static bool Workshop(Vector3 q) => HourLoop.Workshop(q.x, q.y, q.z);
 
         internal static bool InClock(Vector3 world, float rise, float half)
         {

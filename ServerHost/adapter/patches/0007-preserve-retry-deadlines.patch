@@ -1,0 +1,46 @@
+diff --git a/src/enet/enet_peer_core.cpp b/src/enet/enet_peer_core.cpp
+--- a/src/enet/enet_peer_core.cpp
++++ b/src/enet/enet_peer_core.cpp
+@@ -443,10 +443,12 @@
+             EnetOutCommand ret = s;
+             sent_reliable_.erase(sent_reliable_.begin() + static_cast<ptrdiff_t>(i));
+ 
+-            if (!sent_reliable_.empty())
+-                timeout_int_ = time_int_ + 25;
++            // A stream of ACKs for later packets must not keep postponing
++            // the retry of a missing fragment, even when it is already due.
++            if (sent_reliable_.empty())
++                timeout_int_ = 0;
+             else
+-                timeout_int_ = 0;
++                timeout_int_ = std::min(timeout_int_, time_int_ + 25);
+ 
+             return ret;
+         }
+@@ -998,6 +1000,7 @@
+     if (!only_acks && time_int_ > timeout_int_ && !sent_reliable_.empty()) {
+         std::vector<size_t> to_resend;
+         to_resend.reserve(sent_reliable_.size());
++        int next_check = time_int_ + 25;
+ 
+         for (size_t i = 0; i < sent_reliable_.size(); ++i) {
+             auto& s = sent_reliable_[i];
+@@ -1010,6 +1013,9 @@
+                     return true;
+                 }
+                 to_resend.push_back(i);
++            } else if (s.round_trip_timeout != 0) {
++                // A partial sweep can leave another packet due before the next poll.
++                next_check = std::min(next_check, s.command_sent_time + s.round_trip_timeout);
+             }
+         }
+ 
+@@ -1030,7 +1036,7 @@
+         }
+ 
+         if (!sent_reliable_.empty())
+-            timeout_int_ = time_int_ + 25;
++            timeout_int_ = next_check;
+         else
+             timeout_int_ = 0;
+     }

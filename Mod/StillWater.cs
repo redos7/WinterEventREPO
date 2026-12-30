@@ -76,16 +76,27 @@ namespace StarlightCabaret
                 if (here) usedAt = Time.unscaledTime;
                 if (!ready && !building && Time.unscaledTime - usedAt < 1) room.StartCoroutine(Guarded());
                 if (ready && Time.unscaledTime - usedAt > 60) { Clear(); return; }
-                Dive(body, off, far);
+                if (inside)
+                {
+                    // The server tests the soles. Here they are the highest point of the inverted
+                    // capsule. The native fallback pivot is .85 - .40 m above its soles in either stance.
+                    ownAt = OwnWater(body);
+                    if (pc.col && pc.col.enabled && pc.col.gameObject.activeInHierarchy)
+                        ownAt.y = CabaretPlugin.Origin.y + WaterAt.y - pc.col.bounds.max.y;
+                    else ownAt.y -= .45f;
+                }
+                Dive(far);
                 if (!ready) return;
                 Listen();
                 Ice(far, here);
-                if (inside) { HushSome(); Sort(); Live(OwnWater(body)); }
+                if (inside) { HushSome(); Sort(); Live(ownAt); }
             }
 
             void Go(bool inside)
             {
                 Inside = inside;
+                trod.Clear();
+                before.Clear();
                 Footing(inside);
                 if (root) root.gameObject.SetActive(inside);
                 if (inside) Hush(); else { Wake(); Surface(); }
@@ -162,7 +173,9 @@ namespace StarlightCabaret
                 while (garden.MoveNext()) yield return garden.Current;
                 var under = BuildIce();
                 while (under.MoveNext()) yield return under.Current;
-                if (Inside) { footing = false; Footing(true); }
+                // Prediction may already have switched sides while the garden was being built.
+                // Repeating the switch would lose the list of estate colliders to restore.
+                if (Inside) Footing(true);
             }
 
             Transform Holder(string name)
@@ -230,6 +243,8 @@ namespace StarlightCabaret
                 foreach (var o in made) if (o) Destroy(o);
                 made.Clear();
                 root = ground = null; veil = null;
+                way = Way.None;
+                at = dark = warm = crouched = hold = 0;
             }
         }
     }

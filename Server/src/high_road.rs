@@ -413,7 +413,7 @@ impl Room {
         let hall = plan.pads[1];
         let mut on = std::collections::BTreeMap::new();
         for (actor, p) in &self.players {
-            if !p.aloft_now || !p.grounded || p.tumble.is_some() {
+            if p.removed || !p.aloft_now || !p.grounded || p.tumble.is_some() {
                 continue;
             }
             let at = self.physics.bodies[p.body].translation();
@@ -435,6 +435,7 @@ impl Room {
             if tick > r.finale + ROAD_FINALE {
                 (r.finale, r.kind, r.linked) = (0, 0, 0);
                 r.links.clear();
+                self.finery_quests.high.clear();
                 r.last.clear();
                 changed = true;
             }
@@ -471,6 +472,12 @@ impl Room {
                 r.linked = tick;
                 r.kind = r.kind.max(if mate.is_some() { 2 } else { 1 });
                 for who in std::iter::once(actor).chain(mate) {
+                    let p = &self.players[&who];
+                    if !p.role.flying && !self.quest.party.active(who) {
+                        if let Some(person) = p.finery_identity {
+                            *self.finery_quests.high.entry(person).or_default() |= 1 << (r.links.len() - 1);
+                        }
+                    }
                     let star = r.on.get_mut(&who).unwrap();
                     star.1 = u64::MAX;
                     r.last.insert(who, star.0);
@@ -478,6 +485,7 @@ impl Room {
                 changed = true;
             } else if !r.links.is_empty() && r.on.is_empty() && tick > r.linked + crate::ticks(300.) {
                 r.links.clear();
+                self.finery_quests.high.clear();
                 (r.kind, r.linked) = (0, 0);
                 r.last.clear();
                 changed = true;
@@ -502,7 +510,7 @@ mod road_tests {
         let mut r = Room::new("road".into(), map, 1).unwrap();
         r.open = true;
         for a in 1..=guests {
-            r.join(a, format!("guest-{a}")).unwrap();
+            r.join_fixture(a, format!("guest-{a}")).unwrap();
         }
         r
     }
@@ -726,6 +734,49 @@ mod road_tests {
     }
 
     #[test]
+    fn a_reused_number_does_not_join_a_strangers_stars() {
+        let mut r = room(2);
+        stand(&mut r, 1, 0, 2.);
+        assert_eq!(r.road.last.get(&1), Some(&0));
+        r.leave(1).unwrap();
+        r.join_fixture(1, "new arrival".into()).unwrap();
+        assert_eq!(r.snapshot()["properties"][ROAD_KEY][7], 0, "the vacated star is dark");
+        stand(&mut r, 1, 1, 5.5);
+        assert!(r.road.links.is_empty(), "the new arrival has stood on only one star");
+        stand(&mut r, 2, 2, 2.);
+        assert_eq!(r.road.links.len(), 1);
+        assert_eq!(r.road.links[0][..2], [1, 2]);
+    }
+
+    #[test]
+    fn four_guests_keep_completed_links_but_not_a_departing_guests_star() {
+        let mut r = room(3);
+        r.set_role(3, StageRole::Host).unwrap();
+        stand(&mut r, 1, 0, 0.1);
+        stand(&mut r, 2, 1, 2.);
+        assert_eq!(r.road.links.len(), 1);
+        r.join_fixture(4, "late".into()).unwrap();
+        stand(&mut r, 4, 2, 0.1);
+        stand(&mut r, 1, 3, 1.2);
+        r.kick(3, 1, "test").unwrap();
+        stand(&mut r, 3, 4, 0.7);
+        assert_eq!(r.road.links.len(), 1, "no line to a guest being removed");
+        r.leave(1).unwrap();
+        r.join_fixture(1, "new arrival".into()).unwrap();
+        stand(&mut r, 1, 3, 0.6);
+        assert_eq!(r.road.links.len(), 1, "the new arrival starts their own wait");
+        stand(&mut r, 2, 5, 0.8);
+        assert_eq!(r.road.links[1][..2], [2, 4]);
+        r.leave(4).unwrap();
+        r.join_fixture(9, "late".into()).unwrap();
+        assert_eq!(r.finery_progress(&r.players[&9])[3], 1, "same name keeps a completed link");
+        assert_eq!(r.finery_progress(&r.players[&1])[3], 0, "reused actor inherits nothing");
+        assert!(!r.road.last.contains_key(&9));
+        assert_eq!(r.road.links.len(), 2);
+        assert_eq!(r.snapshot()["properties"][ROAD_KEY][7], (1 << 3) | (1 << 4) | (1 << 5));
+    }
+
+    #[test]
     fn a_figure_is_made_by_two_or_more_slowly_by_one_and_kept_without_names() {
         let mut r = room(2);
         for k in 0..LINKS {
@@ -734,6 +785,10 @@ mod road_tests {
             assert_eq!(r.road.links.len(), k + 1, "{:?}", r.road.links);
         }
         for _ in 0..crate::ticks(2.) { r.step(); }
+        for actor in 1..=2 {
+            assert!(r.finery_quest_ready(actor, 3));
+            assert_eq!(r.finery_progress(&r.players[&actor])[3], 2);
+        }
         assert!(r.road.finale != 0 && r.road.kind == 2 && r.activities.figure.links.len() == LINKS);
         let kept = serde_json::to_string(&r.activities.estate()).unwrap();
         assert!(kept.contains("figure") && !kept.contains("guest-"));
@@ -774,11 +829,11 @@ mod road_tests {
         let thrown = r.action(2, Action::FestiveUse { kind: 0, mode: None, prop: None, slot: None });
         assert_eq!(thrown.unwrap_err(), "out_of_reach");
         // Gone in the middle of the air: they come back as everybody arrives, and nothing of them is left up there.
-        r.join(3, "guest-3".into()).unwrap();
+        r.join_fixture(3, "guest-3".into()).unwrap();
         put(&mut r, 3, [q[0], q[1] + 6., q[2] + 5.]);
         for _ in 0..10 { r.step(); }
         r.leave(3).unwrap();
-        r.join(3, "guest-3".into()).unwrap();
+        r.join_fixture(3, "guest-3".into()).unwrap();
         for _ in 0..10 { r.step(); }
         assert!(!r.players[&3].in_doorway() && !r.players[&3].gliding && at(&r, 3).y < 3.);
         r.quest_to_hall(2);

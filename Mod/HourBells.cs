@@ -25,7 +25,7 @@ namespace StarlightCabaret
             // ---- the notes
             const int Voices = 8;
             const float Reach = 34;
-            sealed class Walker { internal float Z, S, Pace, NextLook; internal bool Known, Secret; internal int Frame; }
+            sealed class Walker { internal float Z, S, Pace; internal bool Known; internal int Frame; }
             readonly Dictionary<int, Walker> walkers = new();
             readonly List<int> gone = new();
             readonly AudioSource[] voices = new AudioSource[Voices];
@@ -82,7 +82,7 @@ namespace StarlightCabaret
                 if (now - rang[side, ring] < .25f) return; // two shoulder to shoulder are one stroke
                 rang[side, ring] = now;
                 wheel.Strike(above, ring);
-                var at = new Vector3(HourLoop.X, above ? -19 : -25, HourTune.First + ring * HourTune.Apart);
+                var at = new Vector3(HourLoop.X, above ? -19 : -25, HourTune.At(ring));
                 if ((at - eye).sqrMagnitude > Reach * Reach || !Ready()) return;
                 if (!belfry) Belfry();
                 while (lately.Count > 0 && now - lately.Peek() > 1) lately.Dequeue();
@@ -111,24 +111,23 @@ namespace StarlightCabaret
             {
                 if (!walkers.TryGetValue(actor, out var w)) walkers.Add(actor, w = new Walker());
                 w.Frame = Time.frameCount;
-                bool own = actor == CabaretNetwork.Actor;
-                if (Time.unscaledTime >= w.NextLook)
-                {
-                    w.NextLook = Time.unscaledTime + .4f;
-                    var row = NativeCabaretClient.PlayerRow(actor);
-                    w.Secret = PartyGame.Concealed(actor) || !own && (row == null || (bool?)row["role"]?["hidden"] == true) || (bool?)row?["role"]?["flying"] == true;
-                }
                 var q = Here(feet);
-                if (w.Secret || !HourLoop.At(q.x, q.y, q.z, out float s)) { w.Known = false; return; }
+                if (!HourLoop.At(q.x, q.y, q.z, out float s)) { w.Known = false; return; }
                 float moved = w.Known ? HourLoop.Step(w.S, s) : 0, z = w.Z;
                 bool stride = w.Known && Mathf.Abs(moved) < Longest();
                 w.Pace = stride ? Mathf.Lerp(w.Pace, dt > 0 ? Mathf.Abs(moved) / dt : 0, 1 - Mathf.Exp(-7 * dt)) : 0;
                 w.S = s; w.Z = q.z; w.Known = true;
                 if (!stride || q.z == z) return;
-                float lo = Mathf.Min(z, q.z), hi = Mathf.Max(z, q.z);
-                int ring = Mathf.CeilToInt((lo - HourTune.First) / HourTune.Apart);
-                float plane = HourTune.First + ring * HourTune.Apart;
-                if (ring >= 0 && ring < HourTune.Rings && plane > lo && plane <= hi) Ring(q.y > HourLoop.Middle, ring, w.Pace, own, eye);
+                int from = HourTune.Passed(z), to = HourTune.Passed(q.z);
+                if (from == to) return;
+                // Check at the crossing itself so a guest who just hid cannot give away their position.
+                bool own = actor == CabaretNetwork.Actor;
+                var row = NativeCabaretClient.PlayerRow(actor);
+                if (PartyGame.Concealed(actor) || !own && row == null || (bool?)row?["role"]?["hidden"] == true ||
+                    (bool?)row?["role"]?["flying"] == true || (bool?)row?["removed"] == true) return;
+                // A long frame can span several notes. Strike each once in walking order.
+                for (int i = from; i < to; i++) Ring(q.y > HourLoop.Middle, i, w.Pace, own, eye);
+                for (int i = from; i > to; i--) Ring(q.y > HourLoop.Middle, i - 1, w.Pace, own, eye);
             }
 
             /// Once a frame while the camera is in the abyss (eye: from the well's lip).

@@ -199,6 +199,7 @@ namespace StarlightCabaret
                 float dz = eye.z - CompassZ;
                 if (eye.y > 0 && eye.x * eye.x + dz * dz > 2.35f * 2.35f) return;
                 revealStarted = Time.time;
+                if (eye.y > 0) libraryAcoustics?.Note(MoonCentre, .75f, .12f, false);
             }
             float t = Time.time - revealStarted;
             PoseVault(t);

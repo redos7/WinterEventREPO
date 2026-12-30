@@ -43,7 +43,7 @@ namespace StarlightCabaret
             float usedAt = -999;
             JObject plan;
             MeshCollider underfoot;
-            Vector3 keyAt, hearthAt;
+            Vector3 keyAt, hearthAt, exitAt;
             internal bool Inside { get; private set; }
             internal bool Ready => ready;
 
@@ -79,11 +79,11 @@ namespace StarlightCabaret
             float stayed, askedAt = -9, white, whiteTo;
             void Linger(Vector3 body, float far)
             {
-                int wound = NativeCabaretClient.Client.CurrentRoom.CustomProperties["StarlightCabaret.rail.globe"] as int? ?? 0;
+                int wound = Prop("StarlightCabaret.rail.globe");
                 if (wound != winding) { winding = wound; stayed = 0; }
                 float age = wound == 0 ? 99 : PostRules.Age(EstateCue.Clock, wound);
                 var eye = Camera.main;
-                bool here = !Inside && eye && age < 13 && far < 2.9f && !PartyGame.Playing && !StageRoles.Flying;
+                bool here = !NativeCabaretClient.InDoorway && eye && age < 13 && far < 2.9f && !PartyGame.Playing && !StageRoles.Flying;
                 if (here && age > 2.5f)
                 {
                     var to = CabaretPlugin.Origin + GlobeAt - eye.transform.position;
@@ -171,7 +171,13 @@ namespace StarlightCabaret
             {
                 Inside = inside;
                 white = 1; whirl = 0; stayed = 0;
-                if (inside) Hush(); else Wake();
+                if (inside) Hush();
+                else
+                {
+                    Wake();
+                    if (chuff) chuff.Stop();
+                    if (whistle) whistle.Stop();
+                }
             }
 
             // ---- what can be done
@@ -181,9 +187,21 @@ namespace StarlightCabaret
                 if (!Inside || !ready || !Camera.main) return false;
                 var eye = Camera.main.transform;
                 if (UseTrain(pressed, use, eye, out hint)) return true;
+                // Only visible from the cottage side of the brass arch. Walking through is enough.
+                var door = CabaretPlugin.Origin + GlassAt + exitAt - eye.position;
+                if (door.z < 0 && door.sqrMagnitude < 3.4f * 3.4f && Vector3.Dot(door.normalized, eye.forward) > .68f)
+                {
+                    hint = L.T("К станции через низкую дверь");
+                    return true;
+                }
                 var to = root.TransformPoint(keyAt / GlassScale + new Vector3(0, .06f, -.045f)) - eye.position;
                 if (to.magnitude > 2.3f || Vector3.Dot(to.normalized, eye.forward) < .6f) return true;
-                if (Stamp(0) != 0) { hint = Since(2) < 60 ? "" : L.T("Пружина натянута. Теперь ключ снаружи."); return true; }
+                if (Stamp(0) != 0)
+                {
+                    if (Stamp(2) == 0)
+                        hint = L.F("Останьтесь в шаре • Часы сами пробьют через {0} с", Mathf.Max(1, Mathf.CeilToInt(20 - Since(0))));
+                    return true;
+                }
                 hint = use + L.T("   Повернуть ключ");
                 if (pressed) NativeCabaretClient.SendGlass("turn");
                 return true;
@@ -233,6 +251,7 @@ namespace StarlightCabaret
                 plan = data;
                 Vector3 At(string id) => new((float)plan[id][0], (float)plan[id][1], (float)plan[id][2]);
                 keyAt = At("key"); hearthAt = At("hearth");
+                exitAt = At("door") + Vector3.up * ((float)plan["door"][4] * .5f);
                 root = new GameObject("Small town").transform;
                 root.SetParent(room.transform, false);
                 root.localPosition = GlassAt;
@@ -338,11 +357,14 @@ namespace StarlightCabaret
             {
                 Wake();
                 ready = false;
-                foreach (var o in made) if (o) { if (o is Mesh || o is Material || o is Texture || o is GameObject) Destroy(o); }
+                if (lens) lens.targetTexture = null;
+                if (view) view.Release();
+                view = null;
+                foreach (var o in made) if (o) Destroy(o);
                 made.Clear(); lamps.Clear();
                 root = key = pendulum = shelfTrain = null; parts = null; yard = null; mist = null; flakes = null; speck = null; paint = warm = null;
                 ClearFigures();
-                whirl = white = 0;
+                winding = 0; stayed = whirl = white = gale = drift = 0; askedAt = -9;
             }
         }
     }

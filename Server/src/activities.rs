@@ -164,14 +164,6 @@ pub struct TreeLight {
 impl TreeLight {
     /// As many as the tree has places for (Mod/StarThreads.cs). A full tree lets its oldest light go for a new one.
     pub const MOST: usize = 240;
-    pub fn person(room: &str, name: &str) -> u64 {
-        // FNV-1a, written out: it has to stay the same from one build to the next.
-        let mut h = 0xcbf2_9ce4_8422_2325u64;
-        for b in room.bytes().chain([0]).chain(name.trim().bytes()) {
-            h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
-        }
-        h ^ (h >> 29)
-    }
     /// False when this person already has one.
     pub fn add(tree: &mut Vec<TreeLight>, who: u64, colour: u8) -> bool {
         Self::add_to(tree, Self::MOST, who, colour)

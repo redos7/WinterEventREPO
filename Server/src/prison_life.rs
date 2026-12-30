@@ -138,11 +138,7 @@ impl Room {
     /// Set down in the guard's passage, on foot, with what they have in the hand.
     fn bars_place(&mut self, actor: i32) -> Result<()> {
         let index = self.quest_def()?.rooms.len();
-        let p = &self.players[&actor];
-        let back = match p.role.visit {
-            Some(_) => p.role.return_position,
-            None => (p.seat.is_none() && !self.activities.riding(&actor)).then(|| self.physics.bodies[p.body].translation()),
-        };
+        let back = self.role_anchor(actor);
         let guard = self.jail.work.guard_at(self.tick);
         let at = prison_plan().look.iter().map(|s| self.map.point(PRISON_AT) + Vector::from_array(*s) + Vector::Y * 0.9)
             .find(|at| {

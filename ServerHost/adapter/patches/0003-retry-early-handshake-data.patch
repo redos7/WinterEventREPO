@@ -1,0 +1,17 @@
+diff --git a/src/enet/enet_peer_core.cpp b/src/enet/enet_peer_core.cpp
+--- a/src/enet/enet_peer_core.cpp
++++ b/src/enet/enet_peer_core.cpp
+@@ -732,5 +732,12 @@
+         for (const auto& c : cmds) {
+-            // If reliable, enqueue ack immediately
++            // The init payload can overtake a lost or delayed VerifyConnect ACK.
++            // execute_command drops application data until Connected. Do not ACK
++            // discarded reliable data or the sender will never retransmit it.
++            const auto type = c.header.command_type;
++            if (state_ == EnetConnectionState::Connecting &&
++                (type == EnetCommandType::SendReliable || type == EnetCommandType::EgSendReliableUnsequenced ||
++                 type == EnetCommandType::SendFragment || type == EnetCommandType::EgSendFragmentUnsequenced))
++                continue;
+             const bool reliable = (c.header.flags & FlagValue::Reliable) != 0;
+             if (reliable)
+                 queue_outgoing_ack(c, hdr.sent_time);

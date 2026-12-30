@@ -27,7 +27,7 @@ def section(text, start, end):
 points = numbers(section(client, 'contacts = {', '};'))
 assert len(points) == 27 and points == numbers(section(server, 'CONTACTS: [[f32; 3]; 9] = [', '];'))
 assert numbers(section(client, 'choices = {', '};')) == numbers(section(server, 'MODES: [u8; 9] = [', '];'))
-parts = numbers(section(client, 'box.size=size;', 'void BuildParlours()'))
+parts = numbers(section(client, 'box.size=size;', '\n        }'))
 assert parts == numbers(section(server, 'fn colliders()', '.into_iter()'))
 assert len(parts) == 6 * 16
 

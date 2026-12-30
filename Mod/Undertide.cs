@@ -84,7 +84,7 @@ namespace StarlightCabaret
 
         void VisitCrossing(Undertide crossing, bool underground, Vector3 eye, float t)
         {
-            bool near = underground && eye.x < 1f && eye.z < -18f && !InWater; // (the pond's far side is as deep)
+            bool near = underground && eye.x < 1f && eye.z < -18f;
             // SetVisible toggles all active Renderers on the venue. Keep
             // these registered even while culling the interior from above.
             if (crossing.Room.forceRenderingOff == near)
@@ -101,7 +101,9 @@ namespace StarlightCabaret
                 foreach (var player in players)
                 {
                     int actor = (int)player["actor"];
-                    if (actor == CabaretNetwork.Actor || PartyGame.Concealed(actor)) continue;
+                    if (actor == CabaretNetwork.Actor || PartyGame.Concealed(actor) ||
+                        (bool?)player["removed"] == true || (bool?)player["role"]?["hidden"] == true ||
+                        (bool?)player["role"]?["flying"] == true || (bool?)player["doorway"] == true) continue;
                     var guest = NativeCabaretClient.FindGuest(actor);
                     if (!guest || !guest.gameObject.activeInHierarchy) continue;
                     var at = transform.InverseTransformPoint(guest.position);
@@ -116,7 +118,8 @@ namespace StarlightCabaret
                 {
                     gate.Orbit.localScale = new Vector3(Mathf.Lerp(.37f, gate.Width*.48f, open),
                         Mathf.Lerp(.37f, 1.21f, open), 1);
-                    gate.Comets.localPosition = Vector3.forward * (Vector3.Dot(eye - gate.Centre, gate.Normal) >= 0 ? .11f : -.11f);
+                    // Carry the two trails across the sill without a 22 cm jump at the lens.
+                    gate.Comets.localPosition = Vector3.forward * Mathf.Clamp(Vector3.Dot(eye - gate.Centre, gate.Normal), -.11f, .11f);
                     gate.Comets.localRotation = Quaternion.AngleAxis(-t * 58 - open * 135, Vector3.forward);
                 }
                 if (!near && gate.Chime.isPlaying) gate.Chime.Stop();

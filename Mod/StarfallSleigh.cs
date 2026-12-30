@@ -113,6 +113,7 @@ namespace StarlightCabaret
             if (age>=15)
             {
                 var replay=key==KeyCode.T ? KeyCode.Y : KeyCode.T;
+                if (team==3) Pad.OfferSecond();
                 if (pressed) WriteMail(CarouselKey,show,Stamp(),1);
                 else if (team==3 && WorldKeys.Down(replay)) WriteMail(SleighKey,stamp,Stamp(),1);
                 if (team==3) return key+L.T("   Карусель   •   ")+replay+L.T("   Сани   •   Подарок сверху — полёт");

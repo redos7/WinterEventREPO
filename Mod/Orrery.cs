@@ -10,6 +10,7 @@ namespace StarlightCabaret
         // drums in one compare-and-swap so simultaneous turns can't lose a dial.
         const string ChartKey = "StarlightCabaret.orrery";
         const string StarKey = "StarlightCabaret.starOpen";
+        const float StarDelay = .55f, StarTravelTime = 1.9f;
         sealed class Orbitarium
         {
             internal int Start, Target, Solo, SoloOpen, Previous;
@@ -122,7 +123,7 @@ namespace StarlightCabaret
             int code = Observed;
             bool solved = code == o.Target;
             float age = solved ? TurnAge(now,Opened) : 0;
-            o.Door.localPosition = o.Home - Vector3.up*(o.Travel*Mathf.SmoothStep(0,1,(age-.55f)/1.9f));
+            o.Door.localPosition = o.Home - Vector3.up*(o.Travel*Mathf.SmoothStep(0,1,(age-StarDelay)/StarTravelTime));
             for (int i=0; i<3; ++i)
             {
                 var part = o.Planets[i];
@@ -176,7 +177,7 @@ namespace StarlightCabaret
                 Vector3.Dot(eye.forward,transform.TransformDirection((centre-at).normalized))<.72f) return false;
             int code = Observed;
             if (code==0) hint = L.T("Зарисуйте небо в подзорную трубу на крыше");
-            else if (code==puzzle.Target) hint = L.T("Звёздная дверь открыта");
+            else if (code==puzzle.Target) hint = StarDoorHint();
             else
             {
                 hint = key + L.T("   Настроить планетарий");
@@ -186,9 +187,8 @@ namespace StarlightCabaret
                     scope.Follow = false;
                     scope.Console = true;
                     scope.Reference = false;
-                    scope.Frame = Time.frameCount;
+                    ScopeFrame(key);
                     scope.Overlay.gameObject.SetActive(true);
-                    if (scope.Help) scope.Help.text = L.T("1 Лёд    2 Кольцо    3 Луна    4 Карта    ") + key + L.T(" — отойти");
                     ChartCaption();
                     hint = "";
                 }
@@ -196,24 +196,31 @@ namespace StarlightCabaret
             return true;
         }
 
+        string StarDoorHint() => TurnAge(WinterNight.Clock,Opened) < StarDelay + StarTravelTime ?
+            L.T("Звёздная дверь опускается") : L.T("Звёздная дверь открыта");
+
         void ChartCaption()
         {
-            if (scope.Status) scope.Status.text = Observed==puzzle.Target ? L.T("Звёздная дверь открыта") :
+            if (scope.Status) scope.Status.text = Observed==puzzle.Target ? StarDoorHint() :
                 scope.Reference ? (Pad.On ? L.T("Карта неба     ")+Pad.Word("buttonNorth")+L.T(" — вернуться к модели") : L.T("Карта неба     4 — вернуться к модели")) : L.T("Совместите планеты с картой неба");
         }
 
         void ControlOrrery(Vector3 body, bool pressed)
         {
-            if (pressed || WorldKeys.Down(KeyCode.Escape) || (body-puzzle.Model.localPosition).sqrMagnitude>2.42f*2.42f ||
+            // A rebound Interact can also be one of the four controls shown inside the viewer.
+            bool chart = WorldKeys.Down(KeyCode.Alpha4) || WorldKeys.Down(KeyCode.Keypad4);
+            int dial = -1;
+            for (int i=0; i<3; ++i)
+                if (WorldKeys.Down(KeyCode.Alpha1+i) || WorldKeys.Down(KeyCode.Keypad1+i)) { dial=i; break; }
+            if ((pressed && !chart && dial<0) || WorldKeys.Down(KeyCode.Escape) || (body-puzzle.Model.localPosition).sqrMagnitude>2.42f*2.42f ||
                 Observed==0 || (Observed==puzzle.Target && TurnAge(WinterNight.Clock,Opened)>.74f))
             {
                 CloseScope();
                 return;
             }
-            scope.Frame = Time.frameCount;
-            if (WorldKeys.Down(KeyCode.Alpha4) || WorldKeys.Down(KeyCode.Keypad4)) scope.Reference = !scope.Reference;
-            for (int i=0; i<3; ++i)
-                if (WorldKeys.Down(KeyCode.Alpha1+i) || WorldKeys.Down(KeyCode.Keypad1+i)) { AdvancePlanet(i); break; }
+            ScopeFrame();
+            if (chart) scope.Reference = !scope.Reference;
+            if (dial>=0) AdvancePlanet(dial);
             ChartCaption();
         }
     }

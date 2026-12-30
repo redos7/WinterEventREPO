@@ -184,7 +184,6 @@ impl Room {
         }
         let (well, now) = (well_origin(door), self.tick.max(1));
         let mut hour = std::mem::take(&mut self.hour);
-        hour.walks.retain(|actor, _| self.players.contains_key(actor));
         let here: Vec<(i32, Vector, bool)> = self
             .players
             .iter()
@@ -252,6 +251,11 @@ impl Room {
         // Who has come in since, the furthest in first; told one by one below, once the walks are back in their place.
         let mut arrived: Vec<(i32, f32)> = vec![];
         for &(actor, q, _) in &here {
+            // Crossing the threshold starts the shared timer, but falling through it
+            // must not consume a gear owner's only chance to qualify on arrival.
+            if self.players[&actor].tumble.is_some() {
+                continue;
+            }
             if let Some(walk) = hour.walks.get_mut(&actor).filter(|w| w.entered != 0 && !w.arrived && in_workshop(q) && q.x > 7.) {
                 walk.arrived = true;
                 arrived.push((actor, q.x));
@@ -278,7 +282,9 @@ impl Room {
         }
         self.hour = hour;
         for actor in finders {
-            self.finery_arrived(actor, 0);
+            if self.finery_quest_ready(actor, 0) {
+                self.finery_arrived(actor, 0);
+            }
         }
         for (actor, _) in arrived {
             self.hour_arrived(actor);
@@ -291,7 +297,7 @@ impl Room {
         }
         if self.tick % crate::ticks(1.) == 0 && !self.activities.gears.is_empty() {
             for p in self.players.values_mut() {
-                p.brass_gear = self.activities.gears.contains(&crate::activities::TreeLight::person(&self.room, &p.name));
+                p.brass_gear = p.finery_identity.is_some_and(|id| self.activities.gears.contains(&id));
             }
         }
     }
@@ -337,13 +343,18 @@ impl Room {
         let door = self.library_door.ok_or("unsupported_property")?;
         let p = self.players.get_mut(&actor).ok_or("not_joined")?;
         let q = self.physics.bodies[p.body].translation() - well_origin(door);
-        if !p.in_doorway() || !p.hour_open || p.tumble.is_some() || !in_workshop(q) || q.distance(HOUR_GEAR) > HOUR_GEAR_REACH {
+        if p.removed || !p.in_doorway() || !p.hour_open || p.tumble.is_some() || !in_workshop(q) || q.distance(HOUR_GEAR) > HOUR_GEAR_REACH {
             return Err("out_of_reach".into());
         }
+        let who = p.finery_identity.ok_or("out_of_reach")?;
         if !p.brass_gear {
             p.brass_gear = true;
-            crate::activities::keep_gear(&mut self.activities.gears, crate::activities::TreeLight::person(&self.room, &p.name));
+            crate::activities::keep_gear(&mut self.activities.gears, who);
             self.revision += 1;
+        }
+        // The first visit can complete the quest at the workbench itself.
+        if self.finery_quest_ready(actor, 0) {
+            self.finery_arrived(actor, 0);
         }
         Ok(())
     }

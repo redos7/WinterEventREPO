@@ -53,8 +53,7 @@ namespace StarlightCabaret
         }
         VenueModel estate; Texture2D soft; Material glowPaint, paperPaint, photoPaint, wirePaint; TMPro.TMP_FontAsset font;
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
-        // Reading: what is shown at the bottom of the screen while one looks at a letter up close.
-        GameObject readingPanel; TMPro.TextMeshProUGUI readingText; Note reading;
+        MaterialPropertyBlock glowBlock;
 
         // For the checks.
         internal static int Built, Triangles, Materials, Colliders, Notes;
@@ -70,7 +69,6 @@ namespace StarlightCabaret
         internal static bool InEcho => instance && instance.sites.Any(s => s.Echo && s.Echo.enabled && Camera.main && Vector3.Distance(Camera.main.transform.position, s.Echo.transform.position) < s.Echo.maxDistance);
         internal static Vector3 Centre(string id) => instance ? instance.sites.Where(s => s.Id == id).Select(s => s.Centre).FirstOrDefault() : Vector3.zero;
 
-        sealed class Note { internal Vector3 At; internal Vector3 Along; internal string Text; internal Transform Shown; }
         sealed class Glow { internal Transform T; internal Renderer R; internal float Level; internal Color Colour; internal float Seed; internal bool Lamp, Door; }
         sealed class Site
         {
@@ -389,14 +387,23 @@ namespace StarlightCabaret
             sheet.transform.localScale = new Vector3(w, h, 1);
             var r = sheet.GetComponent<MeshRenderer>(); r.sharedMaterial = photo ? PhotoPaint() : PaperPaint(); r.shadowCastingMode = ShadowCastingMode.Off;
             string text = L.T((string)note["text"]);
-            if (!photo && !string.IsNullOrEmpty(text) && font)
+            if (!photo && !string.IsNullOrEmpty(text) && LetterFace)
             {
                 var t = new GameObject("Writing").AddComponent<TMPro.TextMeshPro>(); t.transform.SetParent(sheet.transform, false); t.transform.localPosition = new Vector3(0, 0, -.002f);
                 t.transform.localScale = new Vector3(1 / w, 1 / h, 1) * .01f;
-                t.font = font; t.rectTransform.sizeDelta = new Vector2(w * 100 * .86f, h * 100 * .88f); t.enableAutoSizing = true; t.fontSizeMin = .5f; t.fontSizeMax = (site.Id == "owlpost" || site.Id == "boiler" || site.Id == "rooftops") ? 16f : 2.4f;
+                t.font = LetterFace;
+                t.rectTransform.sizeDelta = new Vector2(w * 100 * .83f, h * 100 * .81f);
+                t.enableAutoSizing = true; t.fontSizeMin = 3; t.fontSizeMax = 19;
+                t.overflowMode = TMPro.TextOverflowModes.Truncate;
                 t.alignment = TMPro.TextAlignmentOptions.TopLeft; t.color = new Color(.16f, .12f, .1f, .92f); t.text = text; t.enableWordWrapping = true;
             }
-            site.Notes.Add(new Note { At = at, Along = along, Text = photo ? L.T("Фотография: обходчик у сторожки, рядом — девочка с фонарём. На обороте: «Ёлка, 19.. Кузьма и Варя».") : text, Shown = sheet.transform });
+            // The frozen dispatch sits inside the clear top of this one pedestal.
+            var ice = site.Id == "grotto" ? transform.Find("Places grotto pedestal collision") : null;
+            site.Notes.Add(new Note {
+                Title = site.Title, Face = r, Shown = sheet.transform,
+                ClearIce = ice ? ice.GetComponent<Collider>() : null,
+                Text = photo ? L.T("На открытке два робота у сторожки. У Кузьмы на фуражке звезда, а Варя держит фонарик. На обороте написано «Ёлка, 19.. Кузьма и Варя».") : text
+            });
             Notes++;
             return sheet;
         }
@@ -404,21 +411,30 @@ namespace StarlightCabaret
         {
             if (paperPaint) return paperPaint;
             var like = Paint("Ivory"); paperPaint = like ? new Material(like) { name = "Place paper" } : new Material(Shader.Find("Standard")) { name = "Place paper" }; owned.Add(paperPaint);
-            paperPaint.color = new Color(.86f, .8f, .66f); if (paperPaint.HasProperty("_MainTex")) paperPaint.SetTexture("_MainTex", null);
+            paperPaint.color = Color.white;
+            var paper = Stationery(160, 200);
+            paperPaint.mainTexture = paper;
+            if (paperPaint.HasProperty("_EmissionMap"))
+            {
+                paperPaint.EnableKeyword("_EMISSION");
+                paperPaint.SetTexture("_EmissionMap", paper);
+                paperPaint.SetColor("_EmissionColor", new Color(.11f, .09f, .065f));
+            }
             return paperPaint;
         }
         Material PhotoPaint()
         {
             if (photoPaint) return photoPaint;
-            var like = Paint("Ivory"); photoPaint = like ? new Material(like) { name = "Place photograph" } : new Material(Shader.Find("Standard")) { name = "Place photograph" }; owned.Add(photoPaint);
-            var picture = new Texture2D(48, 36, TextureFormat.RGBA32, false) { name = "Place photograph", wrapMode = TextureWrapMode.Clamp }; owned.Add(picture);
-            for (int y = 0; y < 36; y++) for (int x = 0; x < 48; x++)
-                {
-                    bool edge = x < 3 || y < 3 || x > 44 || y > 32;
-                    float tone = edge ? .86f : .32f + .25f * Mathf.PerlinNoise(x * .15f, y * .15f) + (Mathf.Abs(x - 16) < 3 && y > 6 && y < 26 ? -.18f : 0) + (Mathf.Abs(x - 30) < 2 && y > 6 && y < 18 ? -.16f : 0);
-                    picture.SetPixel(x, y, new Color(tone * 1.05f, tone * .9f, tone * .7f));
-                }
-            picture.Apply(false, true); photoPaint.color = Color.white; if (photoPaint.HasProperty("_MainTex")) photoPaint.SetTexture("_MainTex", picture);
+            using var stream = typeof(Places).Assembly.GetManifestResourceStream("Places.KuzmaAndVarya");
+            if (stream == null) return PaperPaint();
+            using var reader = new BinaryReader(stream);
+            var picture = new Texture2D(2, 2, TextureFormat.RGB24, true)
+                { name = "Kuzma and Varya", wrapMode = TextureWrapMode.Clamp };
+            owned.Add(picture);
+            if (!ImageConversion.LoadImage(picture, reader.ReadBytes((int)stream.Length), true)) return PaperPaint();
+            photoPaint = new Material(PaperPaint()) { name = "Place photograph", mainTexture = picture };
+            owned.Add(photoPaint);
+            if (photoPaint.HasProperty("_EmissionMap")) photoPaint.SetTexture("_EmissionMap", picture);
             return photoPaint;
         }
 
@@ -783,7 +799,11 @@ namespace StarlightCabaret
             (film ??= new Film(this)).Tick();
             (kin ??= new KinStand(this)).Tick();
             if (estate != null && estate.Visible) gladeOwl?.Fly(WinterNight.Clock, eye);
+            bool canRead = eye && estate != null && estate.Visible && (scope == null || !scope.Open) &&
+                (!CabaretPlugin.Inside || (WorldKeys.Live && !EveningDevice.Open));
+            bool onEstate = canRead && !inLibrary && !InWater && !InTown && !Filmed && !OnHigh;
             Note looked = null;
+            float best = 0;
             foreach (var site in sites)
             {
                 if (site.Route != null) VisitRoute(site.Route, eye, t);
@@ -807,8 +827,11 @@ namespace StarlightCabaret
                     // The doorway's light grows as the door opens; a lamp burns steady, the fire's light wavers.
                     float open = g.Door && site.Door ? Mathf.Lerp(.25f, 1.4f, Mathf.Clamp01(Mathf.Abs(site.DoorAngle) / 60f)) : 1;
                     var c = g.Colour * (g.Level * (g.Lamp ? .95f + .05f * Mathf.Sin(t * 1.3f + g.Seed) : flicker) * open);
-                    if (g.R.sharedMaterial.HasProperty("_TintColor")) { var block = new MaterialPropertyBlock(); block.SetColor("_TintColor", new Color(c.r * .5f, c.g * .5f, c.b * .5f, .5f)); g.R.SetPropertyBlock(block); }
-                    else { var block = new MaterialPropertyBlock(); block.SetColor("_Color", new Color(c.r, c.g, c.b, .6f)); g.R.SetPropertyBlock(block); }
+                    glowBlock ??= new MaterialPropertyBlock();
+                    glowBlock.Clear();
+                    if (g.R.sharedMaterial.HasProperty("_TintColor")) glowBlock.SetColor("_TintColor", new Color(c.r * .5f, c.g * .5f, c.b * .5f, .5f));
+                    else glowBlock.SetColor("_Color", new Color(c.r, c.g, c.b, .6f));
+                    g.R.SetPropertyBlock(glowBlock);
                 }
                 // The door: how far open it is, and its creak while it swings.
                 if (site.Door)
@@ -836,35 +859,15 @@ namespace StarlightCabaret
                     { MapAudio.PlayAt(squeak, top, Mathf.Clamp01(Mathf.Abs(swing) / 50f) * .6f); site.SqueakAt = t; Squeaks++; }
                     if (Mathf.Abs(spin) > .5f) site.LanternSpin = spin; site.LanternAngle = swing;
                 }
-                // A letter looked at up close is read.
-                if (eye && near) foreach (var note in site.Notes)
-                    {
-                        if (string.IsNullOrEmpty(note.Text) || !note.Shown) continue;
-                        var to = note.Shown.position - eye.position; if (to.sqrMagnitude > 2.2f * 2.2f) continue;
-                        if (Vector3.Angle(eye.forward, to) < 11) { looked = note; break; }
-                    }
+                if (onEstate && near) foreach (var note in site.Notes)
+                    ConsiderPage(eye, note, ref looked, ref best);
             }
-            Read(mail!=null && mail.Reading ? mail.Reply : looked ?? (inLibrary ? workshop?.Looked(eye) : kin?.Looked(eye)));
+            if (!canRead) Read(null);
+            else if (inLibrary) Read(workshop?.Looked(eye));
+            else if (!onEstate) Read(kin?.Looked(eye));
+            else Read(mail != null && mail.Reading ? mail.Reply : looked);
         }
 
         bool hourAwake;
-        void Read(Note note)
-        {
-            if (note == reading) return;
-            reading = note;
-            if (note == null) { if (readingPanel) readingPanel.SetActive(false); return; }
-            if (!readingPanel)
-            {
-                readingPanel = new GameObject("Place reading"); DontDestroyOnLoad(readingPanel);
-                var canvas = readingPanel.AddComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 40;
-                var scaler = readingPanel.AddComponent<UnityEngine.UI.CanvasScaler>(); scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(1920, 1080);
-                var paper = new GameObject("Paper").AddComponent<UnityEngine.UI.Image>(); paper.transform.SetParent(readingPanel.transform, false); paper.color = new Color(.93f, .88f, .76f, .94f);
-                var rt = paper.rectTransform; rt.anchorMin = rt.anchorMax = new Vector2(.5f, 0); rt.pivot = new Vector2(.5f, 0); rt.anchoredPosition = new Vector2(0, 120); rt.sizeDelta = new Vector2(760, 300);
-                readingText = new GameObject("Text").AddComponent<TMPro.TextMeshProUGUI>(); readingText.transform.SetParent(paper.transform, false);
-                if (font) readingText.font = font; readingText.color = new Color(.18f, .13f, .1f); readingText.enableAutoSizing = true; readingText.fontSizeMin = 18; readingText.fontSizeMax = 30;
-                var tr = readingText.rectTransform; tr.anchorMin = Vector2.zero; tr.anchorMax = Vector2.one; tr.offsetMin = new Vector2(34, 24); tr.offsetMax = new Vector2(-34, -24); readingText.alignment = TMPro.TextAlignmentOptions.TopLeft;
-            }
-            readingText.text = note.Text; readingPanel.SetActive(true);
-        }
     }
 }

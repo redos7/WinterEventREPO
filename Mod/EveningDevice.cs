@@ -29,7 +29,7 @@ namespace StarlightCabaret
         internal static Page Shown = Page.People;
         static bool Hosting => (string)StageRoles.Mine?["role"]?["kind"] == "host";
         internal static int Picked;                 // an actor; 0: everybody
-        internal static string KeyName => Pad.On ? "B" : Keyed(InputKey.Map, "TAB");
+        internal static string KeyName => Pad.On ? Pad.MapButton : Keyed(InputKey.Map, "TAB");
         static string Keyed(InputKey key, string plain) { try { var s = InputManager.instance.InputDisplayGet(key, KeyType.InputKey, MovementDirection.Up); return string.IsNullOrEmpty(s) ? plain : s.ToUpperInvariant(); } catch (Exception) { return plain; } }
 
         // ---- who may be looked for and called
@@ -371,7 +371,7 @@ namespace StarlightCabaret
         }
         Sprite star;
         static string Key(int n) => "<color=#" + ColorUtility.ToHtmlStringRGB(Cool) + ">" + KeyOf(n) + "</color>";
-        static string KeyOf(int n) => Pad.On ? n == 1 ? "RT" : n == 2 ? "LT" : n == 3 ? "RB" : "LB" : n == 1 ? "E" : n == 2 ? "R" : n == 3 ? "F" : "M";
+        static string KeyOf(int n) => Pad.On ? Pad.Word(n == 1 ? "rightTrigger" : n == 2 ? "leftTrigger" : n == 3 ? "rightShoulder" : "leftShoulder") : n == 1 ? "E" : n == 2 ? "R" : n == 3 ? "F" : "M";
 
         void Stage()
         {
@@ -439,7 +439,7 @@ namespace StarlightCabaret
             if (over) Footer(L.T("Итог · голосов: ") + sum + (my >= 0 ? " · " + L.T("ваш: ") + answers[my] : ""), Warm);
             else if (!EveningAsk.MayVote) Footer(L.T("Ответили: ") + sum + " · " + L.T("осталось ") + clock, Mid);
             else if (my >= 0) Footer(L.T("Ваш ответ: ") + answers[my] + " · " + clock, Warm);
-            else Footer((Pad.On ? "RT" : "1–" + n) + " " + L.T("ответить") + " · " + L.T("осталось ") + clock, Warm);
+            else Footer((Pad.On ? KeyOf(1) : "1–" + n) + " " + L.T("ответить") + " · " + L.T("осталось ") + clock, Warm);
         }
     }
 }

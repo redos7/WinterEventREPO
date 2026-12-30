@@ -62,6 +62,8 @@ namespace StarlightCabaret
 
             void Mirror(float far, bool here)
             {
+                // During a reconnect the local avatar can arrive after the garden has been built.
+                if (!twin && here && NativeGuestView.Template()) BuildTwin();
                 var pc = PlayerController.instance; if (!twin || !pc || !pc.rb) return;
                 float dt = Mathf.Min(Time.deltaTime, .05f);
                 if (Inside) { if (glimmer) glimmer.enabled = false; Helper(dt); return; }
@@ -124,7 +126,7 @@ namespace StarlightCabaret
                 arm.Wave = u > .97f ? .6f : 0; arm.LookUp = 0;
             }
 
-            void ClearTwin() { foreach (var m in twinPaint) if (m) Destroy(m); twinPaint.Clear(); painted.Clear(); before.Clear(); twin = null; arm = null; welcome = false; still = mood = opened = 0; }
+            void ClearTwin() { foreach (var m in twinPaint) if (m) Destroy(m); twinPaint.Clear(); painted.Clear(); before.Clear(); twin = null; arm = null; welcome = false; still = stoop = mood = opened = comes = 0; dressedAt = -9; }
         }
 
         /// After the guest view has put its arms at rest: the right one goes up and waves.

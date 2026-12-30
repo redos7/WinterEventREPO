@@ -191,14 +191,20 @@ beside the world (see `tools/screen/PRODUCTION.md`).
 `cargo test --release --locked --manifest-path Server/Cargo.toml`
 `cargo build --release --locked --manifest-path Server/Cargo.toml`
 
-Use a C++23 compiler and CMake3.24+. Clone
-https://github.com/niansa/LuxonServer recursively at commit
-`e4bab98d` (v1.5). Apply `patches/0001-bounded-loading-grace.patch` in its
-`Luxon` submodule, and `patches/0002-drain-scheduled-tasks-and-deadlines.patch`
-in the server checkout. Preserve upstream BSD-3-Clause copyright/licenses.
-Configure `cmake -S Server -B build-native -DLUXON_SOURCE=/path/to/LuxonServer`
-with the upstream dependency/toolchain settings for your platform, then
-`cmake --build build-native --target red-luxon-native`.
+Use a C++23 compiler and CMake 3.24 or newer. Configure a fresh adapter
+build directory with `cmake -S ServerHost/adapter -B build-native`, then run
+`cmake --build build-native --target red-luxon-native`. CMake fetches the pinned
+Luxon Server commit `e4bab98d` and applies the project patches. When supplying
+a pre-fetched dependency tree, apply 0002 at its root and 0001 and 0003 inside
+its Luxon submodule. Keep the upstream BSD-3-Clause copyright and licenses.
+
+Patch 0003 allows the client to retransmit early connection data when the
+handshake acknowledgement is lost or reordered. Build the regression check
+with `cmake --build build-native --target handshake_test` and run
+`build-native/handshake_test` on Unix. The matching plugin can retry a silent
+connection before room admission. Run `dotnet run --project ci/packet-loss-tests -c Release`
+to check the retry timing and limits.
+
 The current Unix IPC/UID checks target macOS (getpeereid). Linux needs
 a SO_PEERCRED adaptation; Windows backend hosting is not implemented.
 

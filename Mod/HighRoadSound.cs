@@ -28,29 +28,36 @@ namespace StarlightCabaret
                 uint s1 = 11; float a1 = 0, b1 = 0, c1 = 0;
                 all["wind"] = Loop(Clip(15, (t, i) => { float gust = .5f + .3f * Mathf.Sin(t * .53f) * Mathf.Sin(t * .19f + 1) + .2f * Mathf.Sin(t * 1.1f + .6f * Mathf.Sin(t * .4f)); a1 += (Noise(ref s1) - a1) * (.03f + .05f * gust); b1 += (a1 - b1) * .004f; c1 += (a1 - b1 - c1) * .35f; return c1 * (.7f + 1.7f * gust); }), 2);
                 // Fifths that lean on one another, very slowly.
+                float[] breathHz = { 146.8f, 220f, 293.7f, 440f, 587.3f };
                 all["breath"] = Loop(Clip(20, (t, i) =>
                 {
-                    float sum = 0; float[] hz = { 146.8f, 220f, 293.7f, 440f, 587.3f };
-                    for (int k = 0; k < hz.Length; k++) { float swell = .5f + .5f * Mathf.Sin(Tau * t / (7.1f + 1.7f * k) + k * 1.9f); sum += swell * swell * (Mathf.Sin(Tau * hz[k] * t + .6f * Mathf.Sin(t * (.9f + k * .3f))) + .4f * Mathf.Sin(Tau * hz[k] * 1.004f * t)) / (1.5f + k * .8f); }
+                    float sum = 0;
+                    for (int k = 0; k < breathHz.Length; k++) { float swell = .5f + .5f * Mathf.Sin(Tau * t / (7.1f + 1.7f * k) + k * 1.9f); sum += swell * swell * (Mathf.Sin(Tau * breathHz[k] * t + .6f * Mathf.Sin(t * (.9f + k * .3f))) + .4f * Mathf.Sin(Tau * breathHz[k] * 1.004f * t)) / (1.5f + k * .8f); }
                     return sum * .16f;
                 }), 3);
                 all["step"] = Clip(2.4f, (t, i) => { float env = Mathf.Clamp01(t * 90); return env * (.34f * Mathf.Exp(-t * 2.3f) * Mathf.Sin(Tau * 440 * t) + .17f * Mathf.Exp(-t * 3.6f) * Mathf.Sin(Tau * 1318.5f * t) + .09f * Mathf.Exp(-t * 6) * Mathf.Sin(Tau * 2435 * t) + .05f * Mathf.Exp(-t * 11) * Mathf.Sin(Tau * 3950 * t)); });
-                all["shimmer"] = Clip(4.5f, (t, i) => { float sum = 0; for (int k = 0; k < 11; k++) { float z = k * .13f + .05f * Mathf.Sin(k * 5), q = t - z; if (q > 0) sum += Mathf.Clamp01(q * 60) * Mathf.Exp(-q * 2.2f) * Mathf.Sin(Tau * 523.3f * Mathf.Pow(2, new[] { 0, 7, 12, 4, 14, 19, 9, 16, 24, 21, 28 }[k] / 12f) * q) * .11f; } return sum; });
+                int[] notes = { 0, 7, 12, 4, 14, 19, 9, 16, 24, 21, 28 };
+                var shimmerPhase = Array.ConvertAll(notes, n => Tau * 523.3f * Mathf.Pow(2, n / 12f));
+                all["shimmer"] = Clip(4.5f, (t, i) => { float sum = 0; for (int k = 0; k < shimmerPhase.Length; k++) { float z = k * .13f + .05f * Mathf.Sin(k * 5), q = t - z; if (q > 0) sum += Mathf.Clamp01(q * 60) * Mathf.Exp(-q * 2.2f) * Mathf.Sin(shimmerPhase[k] * q) * .11f; } return sum; });
                 uint s2 = 5; float a2 = 0;
                 all["open"] = Clip(1.1f, (t, i) => { a2 += (Noise(ref s2) - a2) * Mathf.Lerp(.30f, .05f, t); return a2 * 1.1f * Mathf.Clamp01(t * 14) * Mathf.Exp(-t * 4.2f) + .22f * Mathf.Exp(-t * 5) * Mathf.Sin(Tau * (110 * t - 22 * t * t)); });
                 uint s3 = 9; float a3 = 0, b3 = 0;
                 all["sail"] = Loop(Clip(7, (t, i) => { a3 += (Noise(ref s3) - a3) * .12f; b3 += (a3 - b3) * .01f; return (a3 - b3) * (.7f + .3f * Mathf.Sin(t * 4.1f + Mathf.Sin(t * 1.7f))); }), 1);
                 // The foot meets the snow: one low bell, soft, and the light runs away over the snow. (Partials of a bell; nothing sudden.)
                 uint s4 = 21; float a4 = 0;
-                all["touch"] = Clip(5, (t, i) => { float sum = 0; float[] hz = { 98f, 196f, 233.1f, 293.7f, 392f, 588f }, at = { .30f, .34f, .13f, .13f, .10f, .06f }; for (int k = 0; k < hz.Length; k++) sum += at[k] * Mathf.Exp(-t * (.7f + .34f * k)) * Mathf.Sin(Tau * hz[k] * t + .3f * Mathf.Sin(t * 3)); a4 += (Noise(ref s4) - a4) * .10f; return Mathf.Clamp01(t * 26) * sum * .8f + a4 * .55f * Mathf.Clamp01(t * 9) * Mathf.Exp(-t * 2.4f); });
+                float[] touchHz = { 98f, 196f, 233.1f, 293.7f, 392f, 588f }, level = { .30f, .34f, .13f, .13f, .10f, .06f };
+                all["touch"] = Clip(5, (t, i) => { float sum = 0; for (int k = 0; k < touchHz.Length; k++) sum += level[k] * Mathf.Exp(-t * (.7f + .34f * k)) * Mathf.Sin(Tau * touchHz[k] * t + .3f * Mathf.Sin(t * 3)); a4 += (Noise(ref s4) - a4) * .10f; return Mathf.Clamp01(t * 26) * sum * .8f + a4 * .55f * Mathf.Clamp01(t * 9) * Mathf.Exp(-t * 2.4f); });
                 // A landing: snow gives way, and the chord one has been walking on comes to rest.
                 uint s5 = 31; float a5 = 0, b5 = 0;
-                all["land"] = Clip(3.2f, (t, i) => { a5 += (Noise(ref s5) - a5) * .22f; b5 += (a5 - b5) * .02f; float sum = 0; float[] hz = { 146.8f, 220f, 293.7f, 370f, 440f }; for (int k = 0; k < hz.Length; k++) { float q = t - .05f * k; if (q > 0) sum += Mathf.Clamp01(q * 40) * Mathf.Exp(-q * (1.5f + .3f * k)) * Mathf.Sin(Tau * hz[k] * q) * .11f; } return (a5 - b5) * .8f * Mathf.Clamp01(t * 60) * Mathf.Exp(-t * 9) + sum; });
+                float[] landHz = { 146.8f, 220f, 293.7f, 370f, 440f };
+                all["land"] = Clip(3.2f, (t, i) => { a5 += (Noise(ref s5) - a5) * .22f; b5 += (a5 - b5) * .02f; float sum = 0; for (int k = 0; k < landHz.Length; k++) { float q = t - .05f * k; if (q > 0) sum += Mathf.Clamp01(q * 40) * Mathf.Exp(-q * (1.5f + .3f * k)) * Mathf.Sin(Tau * landHz[k] * q) * .11f; } return (a5 - b5) * .8f * Mathf.Clamp01(t * 60) * Mathf.Exp(-t * 9) + sum; });
                 // The hall: glasses rubbed with a wet finger, each coming and going in its own time.
-                all["glass"] = Loop(Clip(23, (t, i) => { float sum = 0; float[] hz = { 293.7f, 440f, 554.4f, 659.3f, 880f, 1108.7f }; for (int k = 0; k < hz.Length; k++) { float swell = Mathf.Max(0, Mathf.Sin(Tau * t / (5.3f + 2.1f * k) + k * 2.3f)); swell *= swell; sum += swell * (Mathf.Sin(Tau * hz[k] * t + .5f * Mathf.Sin(Tau * 4.7f * t + k)) + .22f * Mathf.Sin(Tau * hz[k] * 2.003f * t)) / (1.6f + k * .75f); } return sum * .15f; }), 3);
+                float[] glassHz = { 293.7f, 440f, 554.4f, 659.3f, 880f, 1108.7f };
+                all["glass"] = Loop(Clip(23, (t, i) => { float sum = 0; for (int k = 0; k < glassHz.Length; k++) { float swell = Mathf.Max(0, Mathf.Sin(Tau * t / (5.3f + 2.1f * k) + k * 2.3f)); swell *= swell; sum += swell * (Mathf.Sin(Tau * glassHz[k] * t + .5f * Mathf.Sin(Tau * 4.7f * t + k)) + .22f * Mathf.Sin(Tau * glassHz[k] * 2.003f * t)) / (1.6f + k * .75f); } return sum * .15f; }), 3);
                 all["bells"] = Clip(1.9f, (t, i) => { float sum = 0; for (int k = 0; k < 9; k++) { float q = t - k * .125f - .02f * Mathf.Sin(k * 7); if (q > 0) sum += Mathf.Clamp01(q * 220) * Mathf.Exp(-q * 13) * (Mathf.Sin(Tau * (2960 + 90 * (k * 5 % 4)) * q) + .6f * Mathf.Sin(Tau * (4420 + 130 * (k * 3 % 5)) * q)) * (.16f - .011f * k); } return sum; });
                 // Its rising from the floor: a chord that grows and is let go.
-                all["rise"] = Clip(8, (t, i) => { float env = Mathf.SmoothStep(0, 1, t / 4.5f) * (1 - Mathf.SmoothStep(0, 1, (t - 5) / 3)), sum = 0; float[] hz = { 146.8f, 220f, 293.7f, 370f, 440f, 587.3f, 880f }; for (int k = 0; k < hz.Length; k++) sum += Mathf.Clamp01(t * 1.4f - k * .55f) * (Mathf.Sin(Tau * hz[k] * t + .8f * Mathf.Sin(t * (1.1f + .2f * k))) + .5f * Mathf.Sin(Tau * hz[k] * 1.005f * t)) / (2 + k * .6f); return env * sum * .22f; });
+                float[] riseHz = { 146.8f, 220f, 293.7f, 370f, 440f, 587.3f, 880f };
+                all["rise"] = Clip(8, (t, i) => { float env = Mathf.SmoothStep(0, 1, t / 4.5f) * (1 - Mathf.SmoothStep(0, 1, (t - 5) / 3)), sum = 0; for (int k = 0; k < riseHz.Length; k++) sum += Mathf.Clamp01(t * 1.4f - k * .55f) * (Mathf.Sin(Tau * riseHz[k] * t + .8f * Mathf.Sin(t * (1.1f + .2f * k))) + .5f * Mathf.Sin(Tau * riseHz[k] * 1.005f * t)) / (2 + k * .6f); return env * sum * .22f; });
                 return all;
             }
 

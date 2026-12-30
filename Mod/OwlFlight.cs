@@ -169,9 +169,8 @@ namespace StarlightCabaret
             if (scope==null) scope=MakeScope();
             scope.Follow=scope.Console=scope.Reference=false;
             scope.Owl=true;
-            scope.Frame=Time.frameCount;
+            ScopeFrame(key);
             scope.Overlay.gameObject.SetActive(true);
-            if (scope.Help) scope.Help.text=(Pad.On?Pad.Word("buttonEast"):key.ToString())+L.T(" — отойти");
             ControlOwl(mail.Perch,false);
         }
 
@@ -187,7 +186,7 @@ namespace StarlightCabaret
                 CloseScope();
                 return;
             }
-            scope.Frame=Time.frameCount;
+            ScopeFrame();
             if (scope.Status)
                 scope.Status.text=age<4.5f ? L.T("Сова летит в снежную деревню") :
                     age<13.125f ? AddressName(CottageView(age)) :

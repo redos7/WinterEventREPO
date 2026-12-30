@@ -13,6 +13,7 @@ rapier = ["dep:rapier3d"]
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 libc = "0.2"
+ring = "0.17.14"
 # PhysX 4.1.2, the engine of the game itself: Embark's physx-sys 0.8.2 over NVIDIA's 4.1.2 sources (vendor/README.md).
 physx-sys = { path = "vendor/physx-sys" }
 # The vectors, turns and poses of both engines (Rapier's own).

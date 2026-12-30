@@ -99,8 +99,16 @@ namespace StarlightCabaret
                 bool look = t > shyAt || shyAt - t > 5;
                 if (look)
                 {
-                    shyAt = t + .15f; feet.Clear(); var pc = PlayerController.instance; if (pc && pc.rb) feet.Add(root.InverseTransformPoint(pc.rb.position));
-                    var guests = NativeCabaretClient.Guests; if (guests != null) foreach (var g in guests.Values) if (g && InFilm(g.transform.position)) feet.Add(root.InverseTransformPoint(g.transform.position));
+                    shyAt = t + .15f; feet.Clear();
+                    var pc = PlayerController.instance;
+                    if (pc && pc.rb && VisibleGuest(CabaretNetwork.Actor) != null) feet.Add(root.InverseTransformPoint(pc.rb.position));
+                    var guests = NativeCabaretClient.Guests;
+                    if (guests != null) foreach (var pair in guests)
+                    {
+                        var guest = pair.Value;
+                        if (!guest || !guest.isActiveAndEnabled || !InFilm(guest.transform.position) || VisibleGuest(pair.Key) == null) continue;
+                        feet.Add(root.InverseTransformPoint(guest.transform.position));
+                    }
                 }
                 foreach (var b in birds)
                 {

@@ -89,7 +89,7 @@ impl Room {
         let fire = self.map.point(GLADE_FIRE);
         let near = |at: Vector, reach: f32| (at.x - fire.x).hypot(at.z - fire.z) < reach;
         let by_the_fire = self.players.values().any(|p| {
-            p.seat.is_some_and(|s| near(self.map.point(self.map.seats[s].position), GLADE_LOGS))
+            !p.removed && p.seat.is_some_and(|s| near(self.map.point(self.map.seats[s].position), GLADE_LOGS))
         });
         if !by_the_fire || self.quest.party.running() {
             return false;
@@ -97,7 +97,7 @@ impl Room {
         let mut company = 0;
         for (actor, p) in &self.players {
             let body = &self.physics.bodies[p.body];
-            if p.in_doorway() || p.wing.is_some() || p.role.flying || !near(body.translation(), GLADE_REACH) {
+            if p.removed || p.in_doorway() || p.wing.is_some() || p.role.flying || !near(body.translation(), GLADE_REACH) {
                 continue;
             }
             company += 1;
@@ -171,6 +171,17 @@ mod owl_tests {
         let body = r.players[&3].body;
         r.physics.bodies[body].set_linvel(Vector::new(5., 0., 0.), true);
         assert!(!r.glade_quiet(), "somebody runs about");
+    }
+
+    #[test]
+    fn the_glade_does_not_count_guests_awaiting_disconnect() {
+        let mut r = glade(5);
+        r.set_role(2, StageRole::Host).unwrap();
+        assert!(!r.glade_quiet(), "a crowd");
+        r.kick(2, 5, "test").unwrap();
+        assert!(r.glade_quiet(), "four left");
+        r.kick(2, 1, "test").unwrap();
+        assert!(!r.glade_quiet(), "the only seated guest has gone");
     }
 
     #[test]

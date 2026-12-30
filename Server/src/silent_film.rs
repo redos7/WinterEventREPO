@@ -105,12 +105,16 @@ impl Room {
         row.extend(f.right.iter().map(|r| *r as i32));
         row.extend([clock(f.finale), clock(f.over)]);
         state["properties"][FILM_KEY] = json!(row);
-        state["properties"][FILM_CAST] = json!(f.cast);
+        // An operator can go out of sight or return while the names are on screen.
+        // Keep the original cast so a returning guest still gets their credit.
+        state["properties"][FILM_CAST] = Value::Array(f.cast.iter().copied()
+            .filter(|actor| self.players.get(actor).is_some_and(|p| !p.removed && !p.role.hidden && !p.role.flying))
+            .map(Value::from).collect());
     }
     fn film_inside(&self) -> Vec<i32> {
         self.players
             .iter()
-            .filter(|(_, p)| p.in_film(self.library_door, self.physics.bodies[p.body].translation()))
+            .filter(|(_, p)| !p.removed && p.in_film(self.library_door, self.physics.bodies[p.body].translation()))
             .map(|(a, _)| *a)
             .collect()
     }
@@ -154,7 +158,7 @@ impl Room {
         let shut = self.film.open == 0 || self.players.get(&actor).is_some_and(|p| self.kept_off_stage(p));
         let foot = self.map.point(FILM_STAGE);
         let to = if shut {
-            self.stage_spot(actor, foot)
+            self.stage_spot(actor, self.map.point(self.film_foot()))
         } else {
             let spots: Vec<Vector> = (0..24)
                 .map(|i| {
@@ -183,7 +187,7 @@ impl Room {
         }
         let Some(door) = self.library_door else { return };
         for p in self.players.values() {
-            if !p.in_doorway() || p.mine || p.tumble.is_some() || p.role.flying {
+            if p.removed || !p.in_doorway() || p.mine || p.tumble.is_some() || p.role.flying {
                 continue;
             }
             let at = self.physics.bodies[p.body].translation();
@@ -252,6 +256,7 @@ impl Room {
                 self.film.over = if done { self.tick } else { 0 };
                 (self.film.finale, self.film.began, self.film.right, self.film.held) = Default::default();
                 self.film.cast.clear();
+                self.finery_quests.film = [None; 4];
                 self.revision += 1;
             }
             return;
@@ -266,6 +271,7 @@ impl Room {
         if inside.is_empty() {
             if self.film.began != 0 {
                 (self.film.began, self.film.right, self.film.held) = Default::default();
+                self.finery_quests.film = [None; 4];
                 self.revision += 1;
             }
             return;
@@ -281,7 +287,7 @@ impl Room {
                 self.film.held[k] = 0;
                 continue;
             }
-            let there = inside.iter().any(|a| {
+            let helper = inside.iter().copied().find(|a| {
                 let p = &self.players[a];
                 let q = self.physics.bodies[p.body].translation() - centre;
                 let by = |at: [f32; 2], far: f32| (q.x - at[0]).hypot(q.z - at[1]) < far && q.y < 2.;
@@ -293,9 +299,10 @@ impl Room {
                         _ => t > from + 0.8 && by(FILM_ROSE, 0.85),
                     }
             });
-            self.film.held[k] = if there { self.film.held[k] + 1 } else { 0 };
+            self.film.held[k] = if helper.is_some() { self.film.held[k] + 1 } else { 0 };
             // The hat and the rose are had at a touch; the lamp and the lever take a moment.
             if self.film.held[k] >= if k == 0 || k == 3 { 1 } else { FILM_AT_IT } {
+                self.finery_quests.film[k] = helper.and_then(|a| self.finery_person(a));
                 self.film.right[k] = round;
                 self.film.held[k] = 0;
                 self.revision += 1;
@@ -318,7 +325,7 @@ mod film_tests {
         let mut r = Room::new("film".into(), map, 1).unwrap();
         r.open = true;
         for a in 1..=guests {
-            r.join(a, format!("guest-{a}")).unwrap();
+            r.join_fixture(a, format!("guest-{a}")).unwrap();
         }
         r
     }
@@ -529,6 +536,32 @@ mod film_tests {
     }
 
     #[test]
+    fn the_locked_stage_returns_guests_clear_of_the_floor_beam() {
+        let mut r = open(4);
+        r.host_hall.locked = true;
+        // Two leave by the white picture. Keep them there while the other two see the ending.
+        for actor in 1..=2 {
+            go_in(&mut r, actor);
+        }
+        stand(&mut r, 1, -0.6, -9.4);
+        stand(&mut r, 2, 0.6, -9.4);
+        wait(&mut r, 4.);
+        assert!(r.film_inside().is_empty());
+        for actor in 3..=4 {
+            go_in(&mut r, actor);
+        }
+        end(&mut r);
+        wait(&mut r, 38.);
+        assert!(r.film.over != 0 && r.film.open != 0 && r.film_inside().is_empty());
+        for actor in 1..=4 {
+            let p = &r.players[&actor];
+            let q = r.physics.bodies[p.body].translation() - r.map.point(FILM_FLOOR);
+            assert!(!p.in_doorway() && p.grounded && q.x.hypot(q.z) > FILM_BEAM, "guest {actor} landed at {q:?}");
+            assert_eq!(ask(&mut r, actor).unwrap_err().to_string(), "out_of_reach");
+        }
+    }
+
+    #[test]
     fn both_beams_are_walked_into_from_the_hall() {
         for locked in [false, true] {
             let mut r = open(1);
@@ -606,6 +639,66 @@ mod film_tests {
     }
 
     #[test]
+    fn four_guests_keep_repairs_when_the_cast_changes_mid_scene() {
+        let mut r = open(3);
+        for actor in 1..=3 {
+            go_in(&mut r, actor);
+        }
+        mend(&mut r, 1, 0);
+        let began = r.film.began;
+        r.join_fixture(4, "late".into()).unwrap();
+        assert_eq!(r.snapshot()["properties"][FILM_KEY][4], 1);
+        r.leave(1).unwrap();
+        r.join_fixture(8, "guest-1".into()).unwrap();
+        go_in(&mut r, 4);
+        go_in(&mut r, 8);
+        assert_eq!(r.finery_progress(&r.players[&8])[4], 1);
+        assert_eq!(r.finery_progress(&r.players[&4])[4], 0);
+        assert_eq!((r.film.began, r.film.right), (began, [1, 0, 0, 0]));
+        mend(&mut r, 2, 1);
+        stand(&mut r, 2, -2., -3.);
+        walk(&mut r, 2);
+        mend(&mut r, 4, 2);
+        mend(&mut r, 8, 3);
+        until(&mut r, 36.2);
+        assert_eq!(r.film.cast, [2, 3, 4, 8]);
+        r.leave(8).unwrap();
+        r.join_fixture(8, "replacement".into()).unwrap();
+        assert_eq!(r.snapshot()["properties"][FILM_CAST], json!([2, 3, 4]));
+        wait(&mut r, 35.);
+        assert!(r.film.over != 0 && r.film_inside().is_empty());
+        assert_eq!(owner(&r), Some(2), "the first eligible guest still there at the credits");
+        assert_eq!(r.players[&8].finery_own, 0);
+    }
+
+    #[test]
+    fn a_removed_guest_cannot_find_a_strip_or_finish_a_repair() {
+        let mut r = room(4);
+        r.set_role(4, StageRole::Host).unwrap();
+        let strip = r.library_door.unwrap() + Vector::from_array(FILM_PIECES[0]) + Vector::Y * 0.95;
+        r.warp(1, strip, None);
+        r.players.get_mut(&1).unwrap().set_doorway(&mut r.physics, true);
+        r.kick(4, 1, "test").unwrap();
+        wait(&mut r, 0.3);
+        assert_eq!(r.activities.film, 0);
+        r.activities.film = 15;
+        wait(&mut r, 12.5);
+        for actor in [2, 3] {
+            go_in(&mut r, actor);
+        }
+        until(&mut r, 16.);
+        stand(&mut r, 2, 0.8, 1.7);
+        wait(&mut r, 0.5);
+        assert_ne!(r.film.held[1], 0);
+        r.kick(4, 2, "test").unwrap();
+        wait(&mut r, 0.5);
+        assert_eq!((r.film.held[1], r.film.right[1]), (0, 0));
+        stand(&mut r, 3, -0.8, 1.7);
+        wait(&mut r, 1.);
+        assert!(r.film_right(1));
+    }
+
+    #[test]
     fn a_call_a_goodbye_and_an_empty_film_all_leave_it_whole() {
         let mut r = open(3);
         for a in 1..=2 {
@@ -644,7 +737,43 @@ mod film_tests {
     }
 
     #[test]
-    fn who_sees_it_to_the_end_first_has_the_coat_and_nobody_has_two() {
+    fn credits_follow_an_operators_visibility_during_the_finale() {
+        let mut r = open(2);
+        r.set_role(2, StageRole::Operator).unwrap();
+        r.role_set(2, RoleSwitch::Primary, true).unwrap();
+        go_in(&mut r, 1);
+        go_in(&mut r, 2);
+        end(&mut r);
+        wait(&mut r, 12.);
+        assert_eq!(r.snapshot()["properties"][FILM_CAST], json!([1]));
+        r.role_set(2, RoleSwitch::Primary, false).unwrap();
+        assert_eq!(r.snapshot()["properties"][FILM_CAST], json!([1, 2]));
+        r.role_set(2, RoleSwitch::Primary, true).unwrap();
+        assert_eq!(r.snapshot()["properties"][FILM_CAST], json!([1]));
+        assert_eq!(r.film_inside(), [1, 2]);
+        wait(&mut r, 23.);
+        assert!(r.film_inside().is_empty() && r.film.over != 0);
+    }
+
+    #[test]
+    fn reusing_a_cast_members_number_does_not_put_a_stranger_in_the_credits() {
+        let mut r = open(2);
+        go_in(&mut r, 1);
+        go_in(&mut r, 2);
+        end(&mut r);
+        assert_eq!(r.film.cast, [1, 2]);
+        r.leave(1).unwrap();
+        r.join_fixture(1, "new arrival".into()).unwrap();
+        beam(&mut r, 1);
+        assert!(ask(&mut r, 1).is_err());
+        assert_eq!(r.snapshot()["properties"][FILM_CAST], json!([2]));
+        assert_eq!(r.film_inside(), [2]);
+        wait(&mut r, 35.);
+        assert!(r.film_inside().is_empty() && r.film.over != 0);
+    }
+
+    #[test]
+    fn the_first_repairer_without_a_suit_gets_the_coat_at_the_credits() {
         let mut r = open(4);
         for a in [3, 1, 2] {
             go_in(&mut r, a);
@@ -653,12 +782,27 @@ mod film_tests {
         // The first in has one already.
         r.activities.finery[1] = Some(crate::activities::Finery { who: r.finery_person(3).unwrap(), at: 1, taken: true, on: false });
         r.finery_known();
+        // All three helped. Keep the first guest in the race so that their
+        // existing suit, and not missing credit for a repair, passes them by.
+        for (k, actor) in [3, 1, 2, 3].into_iter().enumerate() {
+            mend(&mut r, actor, k);
+            assert_eq!(r.finery_quests.film[k], r.finery_person(actor));
+            // Leave each repairer on open pavement, clear of the other bodies.
+            stand(&mut r, actor, 2. * actor as f32 - 4., -3.);
+        }
         until(&mut r, 34.);
         assert_eq!(owner(&r), None, "not before the end");
-        end(&mut r);
+        until(&mut r, 36.2);
+        assert_ne!(r.film.finale, 0);
         wait(&mut r, 9.);
         assert_eq!(owner(&r), None, "the names have not come yet");
         wait(&mut r, 3.);
+        for a in 1..=3 {
+            assert!(r.finery_quest_ready(a, 4), "repairer {a} at credits");
+            let guest = &r.finery_here[&a];
+            assert!(guest.walked >= FINERY_WALK && guest.stood >= FINERY_STOOD,
+                "guest {a} walked {}, stood {} ticks", guest.walked, guest.stood);
+        }
         assert_eq!(owner(&r), Some(1), "of those who have none, the one who came in first");
         assert_eq!(r.snapshot()["properties"][FINERIES_KEY], json!([2, 0, 0, 1]));
         r.fineries_ask(1, 2).unwrap();
@@ -725,7 +869,7 @@ mod film_tests {
         let kept: crate::activities::EstateSave = serde_json::from_value(serde_json::to_value(r.activities.estate()).unwrap()).unwrap();
         let mut later = room(0);
         later.activities.set_estate(kept);
-        later.join(1, "guest-1".into()).unwrap();
+        later.join_fixture(1, "guest-1".into()).unwrap();
         wait(&mut later, 0.5);
         assert!(!later.players[&1].in_doorway() && later.film_inside().is_empty(), "back as everybody comes back");
         assert!(later.activities.film == 15 && later.film.open == 0 && later.film.right == [0; 4]);
@@ -744,12 +888,24 @@ mod film_tests {
     }
 
     #[test]
-    fn carried_or_set_down_is_not_on_their_own_feet() {
-        let mut r = open(1);
+    fn a_walking_spectator_and_a_carried_repairer_both_leave_the_coat_unclaimed() {
+        let mut r = open(2);
         go_in(&mut r, 1);
-        end(&mut r);
+        walk(&mut r, 1);
+        go_in(&mut r, 2);
+        // The second guest is set down at each repair; none of those jumps
+        // should count towards the distance they must walk themselves.
+        for k in 0..4 {
+            mend(&mut r, 2, k);
+        }
+        until(&mut r, 36.2);
         wait(&mut r, 20.);
+        assert!(r.film_ended());
+        assert_eq!(r.film.cast, [1, 2]);
+        assert!(r.finery_here[&1].walked >= FINERY_WALK && !r.finery_quest_ready(1, 4));
+        assert!(r.finery_here[&2].walked < FINERY_WALK && r.finery_quest_ready(2, 4));
         assert_eq!(owner(&r), None);
+        assert!(r.activities.finery[4].is_none());
     }
 
     #[test]

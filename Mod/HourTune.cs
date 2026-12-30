@@ -11,6 +11,17 @@ namespace StarlightCabaret
     {
         internal const int Rings = 15;
         internal const float First = 48, Apart = 3.12f;
+        internal static float At(int ring) => First + ring * Apart;
+
+        // Compare with the same float positions used to draw the rings. A step ending
+        // on a ring and the following step must count that plane exactly once.
+        internal static int Passed(float z)
+        {
+            int count = 0;
+            while (count < Rings && z >= At(count)) count++;
+            return count;
+        }
+
         // Half-steps from the E over middle C's.
         static readonly int[] Below = { 0, 4, 7, 9, 7, 4, 2, 0, 2, 4, 7, 9, 7, 4, 0 };
         static readonly int[] Above = { -12, -5, 0, -3, -8, -15, -17, -12, -17, -15, -8, -3, 0, -5, -12 };
@@ -66,12 +77,16 @@ namespace StarlightCabaret
         internal const float X = 4.5f, Middle = -22, Near = 40, Far = 93, Radius = 5;
         internal const float Run = Far - Near, Bend = (float)Math.PI * Radius, Length = 2 * (Run + Bend);
 
+        // This passage overlaps the side of the wheel but belongs to the workshop (hour_wheel.rs).
+        internal static bool Workshop(float x, float y, float z) =>
+            x >= 5.91f && x <= 17 && z >= 51.5f && z <= 60 && y >= -28 && y <= -23;
+
         /// False off the belt. The way in, between the two lanes of the near bend, is its beginning.
         internal static bool At(float x, float y, float z, out float s)
         {
             s = 0;
             float side = Math.Abs(x - X), below = Middle - y;
-            if (side > 5.4f || Math.Abs(below) > 5.9f || z < 30 || z > Far + 6) return false;
+            if (side > 5.4f || Math.Abs(below) > 5.9f || z < 30 || z > Far + 6 || Workshop(x, y, z)) return false;
             if (z > Far) s = Run + Radius * (float)Math.Atan2(z - Far, below);
             else if (z >= Near) s = below >= 0 ? z - Near : Run + Bend + (Far - z);
             else if (side > 2.4f) s = 2 * Run + Bend + Radius * (float)Math.Atan2(Near - z, -below);

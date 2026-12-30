@@ -8,7 +8,7 @@ mod hour_tests {
         let mut r = Room::new("hour".into(), map, 1).unwrap();
         r.open = true;
         for a in 1..=guests {
-            r.join(a, format!("guest-{a}")).unwrap();
+            r.join_fixture(a, format!("guest-{a}")).unwrap();
         }
         r
     }
@@ -184,7 +184,7 @@ mod hour_tests {
         assert_eq!(told(&r, 1)[2], told(&r, 2)[2]);
         assert_eq!(r.hour.arrivals, 2, "each of them once, and not the stranger");
         // Late: told all of it at once.
-        r.join(4, "late".into()).unwrap();
+        r.join_fixture(4, "late".into()).unwrap();
         assert!(told(&r, 1)[1] != 0);
     }
 
@@ -218,9 +218,10 @@ mod hour_tests {
         assert!(!r.players[&1].in_doorway() && !r.players[&1].hour_open && r.hour.walks[&1].struck == 0);
         enter(&mut r, 2);
         r.leave(2).unwrap();
-        wait(&mut r, 0.4);
+        // An actor number can be reused before the next wheel sample.
+        r.join_fixture(2, "guest-2".into()).unwrap();
+        assert!(told(&r, 2).is_empty(), "this arrival has not walked the wheel");
         assert!(!r.hour.walks.contains_key(&2));
-        r.join(2, "guest-2".into()).unwrap();
         wait(&mut r, 0.4);
         assert!(!r.players[&2].in_doorway());
         enter(&mut r, 3);
@@ -246,6 +247,9 @@ mod hour_tests {
     #[test]
     fn a_gear_a_person_and_they_have_it_the_next_evening() {
         let mut r = room(2);
+        // One guest lights the tree. A different guest earns the gear.
+        put(&mut r, 2, Vector::new(2.17, -38.224, -11.6));
+        r.moon_touch(2).unwrap();
         let take = |r: &mut Room, a| r.action(a, Action::Property { key: HOUR_GEAR_KEY.into(), expected: json!(0), value: json!(1) });
         assert_eq!(take(&mut r, 1), Err("out_of_reach".into()));
         wind(&mut r, 1, 3., 60.);
@@ -255,17 +259,56 @@ mod hour_tests {
         wait(&mut r, 0.3);
         take(&mut r, 1).unwrap();
         take(&mut r, 1).unwrap();
+        wait(&mut r, 1.2);
         assert_eq!(r.activities.gears.len(), 1);
+        assert!(r.players[&1].brass_gear && !r.finery_quest_ready(1, 0));
+        assert!(r.activities.finery[0].is_none(), "another guest's tree light cannot complete the brass suit");
         let text = serde_json::to_string(&r.estate()).unwrap();
         assert!(!text.contains("guest"));
         assert!(!serde_json::to_string(&crate::activities::EstateSave::default()).unwrap().contains("gears"));
         let mut next = room(0);
         next.activities.set_estate(serde_json::from_str(&text).unwrap());
-        next.join(7, "guest-1".into()).unwrap();
-        next.join(8, "guest-2".into()).unwrap();
+        next.join_fixture(7, "guest-1".into()).unwrap();
+        next.join_fixture(8, "guest-2".into()).unwrap();
         wait(&mut next, 1.1);
         assert_eq!((next.players[&7].brass_gear, next.players[&8].brass_gear), (true, false));
         assert_eq!(next.snapshot()["players"][0]["brass_gear"], true);
+    }
+
+    #[test]
+    fn four_guests_keep_the_hour_with_the_walkers_and_the_gear_with_its_owner() {
+        let mut r = room(3);
+        put(&mut r, 2, Vector::new(2.17, -38.224, -11.6));
+        r.moon_touch(2).unwrap();
+        wind(&mut r, 2, 2.8, 62.);
+        wind(&mut r, 3, 2.7, 64.);
+        wind(&mut r, 1, 3., 60.);
+        wait(&mut r, 0.3);
+        let struck = r.hour.walks[&1].struck;
+        assert_ne!(struck, 0);
+        r.join_fixture(4, "late".into()).unwrap();
+        r.leave(1).unwrap();
+        r.join_fixture(1, "replacement".into()).unwrap();
+        wait(&mut r, 14.);
+        assert!(r.players[&2].hour_open && r.players[&3].hour_open);
+        assert!(!r.players[&1].hour_open && !r.players[&4].hour_open);
+        assert!(told(&r, 1).is_empty());
+        put(&mut r, 2, Vector::new(15., FLOOR, 55.));
+        wait(&mut r, 0.4);
+        assert_eq!(r.hour.walks[&3].struck, struck);
+        assert_eq!(r.hour.walks[&3].entered, r.hour.walks[&2].entered);
+        assert_eq!(r.players[&2].finery_own, 0, "the light and a visit alone do not earn the suit");
+        assert!(r.activities.finery[0].is_none());
+        r.hour_gear(2).unwrap();
+        wait(&mut r, 0.3);
+        assert_eq!(r.players[&2].finery_own, 1, "taking the gear qualifies during this same visit");
+        assert_eq!(r.players[&3].finery_own, 0);
+        r.leave(2).unwrap();
+        r.join_fixture(8, "guest-2".into()).unwrap();
+        assert!(r.players[&8].brass_gear && !r.players[&8].hour_open);
+        assert_eq!(r.players[&8].finery_own, 1);
+        assert!(r.players[&3].hour_open && !r.players[&3].brass_gear);
+        assert!(r.hour_gear(8).is_err());
     }
 
     #[test]

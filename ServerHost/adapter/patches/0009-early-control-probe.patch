@@ -1,0 +1,20 @@
+diff --git a/src/enet/enet_peer_core.cpp b/src/enet/enet_peer_core.cpp
+--- a/src/enet/enet_peer_core.cpp
++++ b/src/enet/enet_peer_core.cpp
+@@ -374,6 +374,16 @@
+         outcmd.round_trip_timeout = std::max(75, rtt_ + 2 * rtt_var_);
+     }
+ 
++    // Do not strand a small init response behind a stale startup RTT.
++    // Probe once on the original sequence. The second-send branch above
++    // restores the measured interval, even if the first ACK was delayed.
++    if (opening && !pending && state_ == EnetConnectionState::Connected &&
++        header.command_type == EnetCommandType::SendReliable && header.reliable_seq <= 2 &&
++        outcmd.command_sent_count == 1 && outcmd.cmd.get_payload_size() <= 512) {
++        const int probe = std::clamp(rtt_ + 10, 50, 75);
++        outcmd.round_trip_timeout = std::min(outcmd.round_trip_timeout, probe);
++    }
++
+     // An older, slower command must not postpone this earlier deadline.
+     if (sent_reliable_.empty() || opening || pending) {
+         int t = outcmd.command_sent_time + outcmd.round_trip_timeout;

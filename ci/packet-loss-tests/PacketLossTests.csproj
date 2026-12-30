@@ -6,5 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Mod/PacketLoss.cs" Link="PacketLoss.cs" />
+    <Compile Include="../../Mod/HandshakeRetry.cs" Link="HandshakeRetry.cs" />
+    <Compile Include="../../Mod/WardrobeReply.cs" Link="WardrobeReply.cs" />
   </ItemGroup>
 </Project>

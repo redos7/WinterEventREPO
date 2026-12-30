@@ -41,10 +41,12 @@ namespace StarlightCabaret
         {
             var g=Device;bool here=g!=null&&Here;
             // A thumb rolling over from a slot of the inventory does not open the layer; once open it stays till let go.
-            Layer=here&&!EveningDevice.Open&&g.dpad.down.isPressed&&(Layer||!g.dpad.left.isPressed&&!g.dpad.right.isPressed);
+            Layer=here&&!Places.LensOpen&&!EveningDevice.Open&&g.dpad.down.isPressed&&(Layer||!g.dpad.left.isPressed&&!g.dpad.right.isPressed);
             // A button pressed in the layer stays the layer's until it is let go (else the game would take the rest of it).
             tail=Layer||tail&&here&&Buttons(g).Any(b=>b.isPressed);
-            if(g==null||!g.buttonWest.isPressed&&!Layer)useTaken=false;else if(Layer)useTaken=true;
+            // A rebound Interact can be the top button, a trigger or a bumper.
+            useTaken=g!=null&&(Layer||useTaken&&!InputManager.instance.KeyDown(InputKey.Interact,true))&&
+                (InputManager.instance.KeyHold(InputKey.Interact,true)||InputManager.instance.KeyUp(InputKey.Interact,true));
             if(tail)
             {
                 LayerOff.Clear();LayerOff.AddRange(Taken);
@@ -53,7 +55,8 @@ namespace StarlightCabaret
                 if(DjDeck.KeysActive){InputManager.instance.DisableAiming(.1f);aimOff=true;}
                 InputManager.instance.DisableControlsSpecific(.1f,LayerOff);off=LayerOff;
             }
-            else if(g!=null&&Time.frameCount-scopeFrame<=2){InputManager.instance.DisableControlsSpecific(.1f,ScopeOff);off=ScopeOff;}
+            // Reserve Back and the inventory slots on the first frame after opening the lens too.
+            else if(g!=null&&(Places.LensOpen||Time.frameCount-scopeFrame<=2)){InputManager.instance.DisableControlsSpecific(.1f,ScopeOff);off=ScopeOff;}
             else if(off!=null)
             {
                 // Given back at once, not when the game's own countdown gets there; another's list is left alone.
@@ -108,7 +111,7 @@ namespace StarlightCabaret
         /// A key of the world's as the pad has it (WorldKeys.Down asks for every one of them).
         internal static bool World(KeyCode key)
         {
-            if(!On)return false;if(key==CabaretPlugin.UseKey)return Down(PadKey.Use);
+            if(!On)return false;if(key==CabaretPlugin.UseKey&&!Places.LensOpen)return Down(PadKey.Use);
             switch(key)
             {
                 case KeyCode.T:case KeyCode.Y:return Down(PadKey.Second);
@@ -125,9 +128,13 @@ namespace StarlightCabaret
         internal static bool KeyUp(KeyCode key)=>Input.GetKeyUp(key)||UseUp;
         // ---- a view that takes the player's eyes (the telescope, the planets, the owl's flight, the moon line): asked each
         // frame it is open. Back leaves it; the map, the hands and the slots are not the game's meanwhile.
-        internal static bool ScopeBack(){scopeFrame=Time.frameCount;var g=Device;return g!=null&&!Layer&&!WorldKeys.Typing&&g.buttonEast.wasPressedThisFrame;}
+        // If Interact took Back or a trigger, its old west button is free for that lens control.
+        static bool Uses(string name)=>Binding(InputKey.Interact)?.EndsWith(name,StringComparison.Ordinal)==true;
+        static ButtonControl LensButton(Gamepad g,ButtonControl button)=>Uses(button.name)?g.buttonWest:button;
+        internal static string LensWord(string name)=>Word(Uses(name)?"buttonWest":name);
+        internal static bool ScopeBack(){scopeFrame=Time.frameCount;var g=Device;return g!=null&&!Layer&&!WorldKeys.Typing&&LensButton(g,g.buttonEast).wasPressedThisFrame;}
         /// Triggers: closer (right) and wider (left), -1..1.
-        internal static float Zoom{get{var g=Device;return g==null||Layer||WorldKeys.Typing?0:g.rightTrigger.ReadValue()-g.leftTrigger.ReadValue();}}
+        internal static float Zoom{get{var g=Device;return g==null||Layer||WorldKeys.Typing?0:LensButton(g,g.rightTrigger).ReadValue()-LensButton(g,g.leftTrigger).ReadValue();}}
         /// The planets: the D-pad's left, up and right are 1, 2 and 3, as they are the game's three slots; the top button is 4.
         internal static bool Slot(int i){var g=Device;return g!=null&&!Layer&&!WorldKeys.Typing&&(i==0?g.dpad.left:i==1?g.dpad.up:i==2?g.dpad.right:g.buttonNorth).wasPressedThisFrame;}
         /// The trigger one grabs with, pressed: a hand held out (to the Mouse King).
@@ -167,20 +174,26 @@ namespace StarlightCabaret
             catch(Exception){}
             return Word(path);
         }
-        static string UsePath{get{string p=null;try{p=InputManager.instance.GetActiveControlPath(InputKey.Interact);}catch(Exception){}return string.IsNullOrEmpty(p)?"buttonWest":p.Replace("<Gamepad>/","");}}
+        internal static string Binding(InputKey key)
+        {
+            try{return InputManager.instance.GetActiveControlPath(key);}catch(Exception){return null;}
+        }
+        static string PathFor(InputKey key,string fallback){var p=Binding(key);return string.IsNullOrEmpty(p)?fallback:p.Replace("<Gamepad>/","");}
+        internal static string MapButton=>Word(PathFor(InputKey.Map,"buttonEast"));
         internal static string Name(PadKey key,bool pictures=false)
         {
             string Say(string path)=>pictures?Glyph(path):Word(path);
-            return key==PadKey.Use?Say(UsePath):Say("dpad/down")+" + "+Say(PathOf(key));
+            return key==PadKey.Use?Say(PathFor(InputKey.Interact,"buttonWest")):Say("dpad/down")+" + "+Say(PathOf(key));
         }
         /// The keyboard's name as it is, or the pad's while the pad is in use.
         internal static string Say(string keyboard,PadKey key)=>On?Name(key):keyboard;
 
         // ---- hints: «E   Сесть», «[F] …», «держать E: бросить» are written with the keyboard's keys wherever they are made;
         // here the keys are named again for a pad.
-        static readonly Regex Bracketed=new Regex(@"\[([^\]\n<>]{1,14})\]",RegexOptions.Compiled);
-        static readonly Regex Loose=new Regex(@"(?<![\p{L}\p{N}\[<=#/.,«""+–-])(Shift\+9|F\d{1,2}|Esc|[A-Z]|[05-9])(?=\s{2,}|:\s|\s—\s|\s(?:или|or|for)\s|(?<=[A-Za-z])\))",RegexOptions.Compiled); // loc:keep
-        static string lastHint,lastSaid;static bool lastPictures;static InputDeviceType lastKind;
+        static readonly Regex Bracketed=new Regex(@"\[([^\]\n<>]{1,32})\]",RegexOptions.Compiled);
+        static Regex loose;
+        static KeyCode hintUse;
+        static string lastHint,lastSaid,lastBinding;static bool lastPictures;static InputDeviceType lastKind;
         static string Named(string key,bool pictures)
         {
             var plugin=CabaretPlugin.KeyNames;
@@ -208,11 +221,18 @@ namespace StarlightCabaret
         internal static string Hint(string text,bool pictures=false)
         {
             if(!On||string.IsNullOrEmpty(text))return text;
-            if(text==lastHint&&pictures==lastPictures&&Kind==lastKind)return lastSaid;
+            // The display can change without the text changing, e.g. rebinding Interact in the pause menu.
+            var binding=Binding(InputKey.Interact);
+            if(loose==null||hintUse!=CabaretPlugin.UseKey)
+            {
+                hintUse=CabaretPlugin.UseKey;
+                loose=new Regex(@"(?<![\p{L}\p{N}\[<=#/.,«""+–-])("+Regex.Escape(hintUse.ToString())+@"|Shift\+9|F\d{1,2}|Esc|[A-Z]|[05-9])(?=\s{2,}|:\s|\s[—-]\s|\s(?:или|or|for)\s|(?<=[A-Za-z])\))",RegexOptions.Compiled); // loc:keep
+            }
+            else if(text==lastHint&&pictures==lastPictures&&Kind==lastKind&&binding==lastBinding)return lastSaid;
             string said=Bracketed.Replace(text,m=>{string n=Named(m.Groups[1].Value,pictures);return n==null?m.Value:pictures?n:"["+n+"]";});
-            said=Loose.Replace(said,m=>Named(m.Groups[1].Value,pictures)??m.Value);
+            said=loose.Replace(said,m=>Named(m.Groups[1].Value,pictures)??m.Value);
             string grab=pictures?Glyph("rightTrigger"):Word("rightTrigger");said=said.Replace("ЛКМ",grab).Replace("LMB",grab); // loc:keep
-            lastHint=text;lastPictures=pictures;lastKind=Kind;return lastSaid=said;
+            lastHint=text;lastPictures=pictures;lastKind=Kind;lastBinding=binding;return lastSaid=said;
         }
 
         /// «▼ + RT …  ·  ▼ + LT …»: the held button named once a row, the rest of the row being pressed while it is held.
@@ -231,6 +251,12 @@ namespace StarlightCabaret
         {
             string B(PadKey k)=>Word(PathOf(k));
             if(!CabaretPlugin.Inside)yield break;
+            if(Places.Piloting)
+            {
+                yield return (B(PadKey.Second),L.T("Сменить подарок"));
+                yield return (B(PadKey.Leave),L.T("Вернуться к лавке"));
+                yield break;
+            }
             bool dj=DjDeck.KeysActive;string role=NativeCabaretClient.Viewing&&StageRoles.Supported?(string)StageRoles.Mine?["role"]?["kind"]??"guest":"guest";
             if(dj)
             {
@@ -254,7 +280,9 @@ namespace StarlightCabaret
             // Only for one who holds and looks, not for a quick press of a known pair.
             if(Time.unscaledTime-heldSince<.18f)return;
             if(!card&&!BuildCard())return;
-            var lines=Lines().ToList();string all=string.Join("\n",lines.Select(l=>l.name+"\t"+l.says));
+            var lines=Lines().ToList();
+            if(lines.Count==0){card.SetActive(false);return;}
+            string all=string.Join("\n",lines.Select(l=>l.name+"\t"+l.says));
             if(all!=cardSaid)
             {
                 // One text, the words at a tab stop: two columns of their own drifted apart where a fallback face lent letters.

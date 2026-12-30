@@ -111,7 +111,7 @@ namespace StarlightCabaret
                     Fail(L.T("Связь с сервером пропала, вернуться не получилось. Проверьте интернет и зайдите ещё раз.")); return true;
                 }
                 tries++; spareBy = now + ComebackAttempt; spareDoor = new ComebackDoor(this, client.CurrentRoom.Name);
-                spare = Dial(spareDoor, out spareKeep);
+                spare = Dial(spareDoor, out spareKeep, client.NickName);
                 if (spare == null) TryLater(now, "could not start");
             }
             ComebackWords(now); return true;
@@ -124,9 +124,10 @@ namespace StarlightCabaret
         }
         void SpareDrop()
         {
-            if (spareKeep) { spareKeep.StopFallbackSendAckThread(); spareKeep.Client = null; Object.Destroy(spareKeep); }
+            if (spareKeep) { spareKeep.StopFallbackSendAckThread(); Object.Destroy(spareKeep); }
             var s = spare; spare = null; spareKeep = null; spareDoor = null;
             if (s == null) return;
+            ClearJoinProperties(s);
             s.Letting = true; try { s.Disconnect(); s.LoadBalancingPeer.StopThread(); } catch (Exception) { }
         }
         void ComebackWords(float now)
@@ -138,10 +139,10 @@ namespace StarlightCabaret
         void SpareIn()
         {
             var old = Evening; var oldKeep = keepAlive; var mine = spare;
-            mine.LocalPlayer.CustomProperties.Remove(RoomPasswords.Key); mine.LocalPlayer.CustomProperties.Remove(ComebackDoor.Key);
+            ClearJoinProperties(mine);
             mine.RemoveCallbackTarget(spareDoor); mine.AddCallbackTarget(this);
             client = mine; keepAlive = spareKeep; spare = null; spareKeep = null; spareDoor = null; wholeBy = Time.unscaledTime + ComebackAttempt;
-            if (oldKeep) { oldKeep.StopFallbackSendAckThread(); oldKeep.Client = null; Object.Destroy(oldKeep); }
+            if (oldKeep) { oldKeep.StopFallbackSendAckThread(); Object.Destroy(oldKeep); }
             if (old != null)
             {
                 old.RemoveCallbackTarget(this); old.Letting = true;
@@ -159,7 +160,7 @@ namespace StarlightCabaret
             lostAt = wholeBy = -1; heldSince = now; quietSince = -1; received = now;
             if (how == "same") return;
             // Somebody new to the world: the foresight begins afresh where it has put them.
-            prediction.Reset(); doorHistory = default; ownWarpKnown = false; predictionFrozen = false; nextColours = 0; Finery.Again(); FineryKin.Again();
+            prediction.Reset(); doorHistory = default; ownWarpKnown = false; predictionFrozen = false; nextColours = 0;
             if (tumbleShown) ShowTumble(false);
         }
     }
@@ -174,7 +175,19 @@ namespace StarlightCabaret
         internal (string why, string words)? Closed;
         internal ComebackDoor(NativeCabaretClient evening, string room) { this.evening = evening; this.room = room; }
         public void OnConnected() { }
-        public void OnConnectedToMaster() { if (Closed == null && !evening.SpareEnter(room)) Closed = ("could not ask for the room", null); }
+        public async void OnConnectedToMaster()
+        {
+            if (Closed != null) return;
+            try
+            {
+                if (!await evening.SpareEnter(this, room)) Closed ??= ("could not ask for the room", null);
+            }
+            catch (System.Security.Cryptography.CryptographicException)
+            {
+                Closed ??= ("profile unavailable", L.T("Не удалось подтвердить профиль. Проверьте свой профиль игры и повторите попытку."));
+            }
+            catch (Exception e) { Closed ??= (e.GetType().Name, null); }
+        }
         public void OnDisconnected(DisconnectCause cause) => Closed ??= (cause.ToString(), null);
         public void OnRegionListReceived(RegionHandler handler) { }
         public void OnCustomAuthenticationResponse(Dictionary<string, object> data) { }
@@ -190,12 +203,16 @@ namespace StarlightCabaret
 
     internal sealed partial class NativeCabaretClient
     {
-        internal bool SpareEnter(string room)
+        internal async System.Threading.Tasks.Task<bool> SpareEnter(ComebackDoor door, string room)
         {
-            var props = new Hashtable { { (byte)255, spare.NickName } }; var mine = spare.LocalPlayer.CustomProperties;
-            if (!string.IsNullOrEmpty(roomPassword)) { props[RoomPasswords.Key] = roomPassword; mine[RoomPasswords.Key] = roomPassword; }
-            if (backSecret != null) { props[ComebackDoor.Key] = backSecret; mine[ComebackDoor.Key] = backSecret; }
-            return spare.OpJoinRoom(new EnterRoomParams { RoomName = room, PlayerProperties = props });
+            // The invitation belongs to this spare only. A late signature
+            // must never join a replacement after the original has recovered.
+            var connection = spare;
+            bool Current() => this && !returning && connection != null && spare == connection &&
+                spareDoor == door && door.Closed == null && Time.unscaledTime <= spareBy;
+            if (!await RequestRoom(connection, room, roomPassword, Current, backSecret)) return false;
+            if (Current()) connection.LoadBalancingPeer.SendOutgoingCommands();
+            return true;
         }
         /// The words, when trying again is no use. A server that is just starting refuses too, in other ways: that passes.
         internal string SpareRefused(short code)

@@ -1,0 +1,24 @@
+diff --git a/src/enet/enet_peer_core.cpp b/src/enet/enet_peer_core.cpp
+--- a/src/enet/enet_peer_core.cpp
++++ b/src/enet/enet_peer_core.cpp
+@@ -352,5 +352,19 @@
+     }
+ 
+-    if (sent_reliable_.empty()) {
++    // VerifyConnect has no measured round trip yet. Probe once at 80 ms,
++    // then restore the initial conservative interval on a silent link.
++    // Retain the original disconnect deadline and subsequent backoff.
++    const bool pending = remote_ && cfg_.fast_resend_count != 0;
++    if (opening && header.command_type == EnetCommandType::VerifyConnect) {
++        if (outcmd.command_sent_count == 1)
++            outcmd.round_trip_timeout = 80;
++        else if (outcmd.command_sent_count == 2)
++            outcmd.round_trip_timeout = rtt_ + 4 * rtt_var_;
++    } else if ((opening || pending) && outcmd.command_sent_count == 1) {
++        outcmd.round_trip_timeout = std::max(75, rtt_ + 2 * rtt_var_);
++    }
++
++    // An older, slower command must not postpone this earlier deadline.
++    if (sent_reliable_.empty() || opening || pending) {
+         int t = outcmd.command_sent_time + outcmd.round_trip_timeout;
+         if (timeout_int_ == 0 || t < timeout_int_)

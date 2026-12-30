@@ -133,7 +133,7 @@ impl Room {
     fn water_inside(&self) -> Vec<i32> {
         self.players
             .iter()
-            .filter(|(_, p)| p.under_ice(self.library_door, self.physics.bodies[p.body].translation()))
+            .filter(|(_, p)| !p.removed && p.under_ice(self.library_door, self.physics.bodies[p.body].translation()))
             .map(|(a, _)| *a)
             .collect()
     }
@@ -209,6 +209,7 @@ impl Room {
                 let centre = self.water.centre;
                 let deep = std::mem::take(&mut self.water.deep);
                 self.water = StillWater { centre, deep, ..Default::default() };
+                self.finery_quests.water.clear();
                 self.revision += 1;
             }
             return;
@@ -217,7 +218,7 @@ impl Room {
         let above: Vec<(Vector, f32)> = self
             .players
             .values()
-            .filter(|p| !p.in_doorway() && p.wing.is_none() && !p.role.flying && p.tumble.is_none() && p.seat.is_none())
+            .filter(|p| !p.removed && !p.in_doorway() && p.wing.is_none() && !p.role.flying && p.tumble.is_none() && p.seat.is_none())
             .map(|p| {
                 let q = self.physics.bodies[p.body].translation() - centre;
                 (Vector::new(q.x, q.y, -q.z), p.half())
@@ -237,6 +238,15 @@ impl Room {
             w.pair[k] = if !mate { 0 } else if w.pair[k] == 0 { tick.max(1) } else { w.pair[k] };
             let paired = mate && tick - w.pair[k] >= WATER_PAIR;
             if paired || here && tick - w.alone[k] >= WATER_ALONE {
+                // Only the divers actually at this lantern when it lights earn its bit.
+                for (actor, q, half) in &below {
+                    let p = &self.players[actor];
+                    if near(q, l, *half) && !p.role.flying && p.tumble.is_none() && !self.quest.party.active(*actor) {
+                        if let Some(who) = p.finery_identity {
+                            *self.finery_quests.water.entry(who).or_default() |= 1 << k;
+                        }
+                    }
+                }
                 w.together |= paired;
                 (w.lit[k], w.alone[k], w.pair[k]) = (tick.max(1), 0, 0);
             }
@@ -245,6 +255,7 @@ impl Room {
         let last = *w.lit.iter().max().unwrap();
         if last != 0 && w.lit.contains(&0) && tick > last + WATER_FADE {
             w.lit = [0; 7];
+            self.finery_quests.water.clear();
             w.together = false;
             changed = true;
         }
@@ -254,7 +265,7 @@ impl Room {
             changed = true;
             for (actor, ..) in below {
                 let p = &self.players[&actor];
-                let who = crate::activities::TreeLight::person(&self.room, &p.name);
+                let Some(who) = p.finery_identity else { continue };
                 let colour = p.colors.get(..2).and_then(|c| u8::from_str_radix(c, 16).ok()).unwrap_or(0);
                 crate::activities::TreeLight::add_to(&mut self.activities.flowers, WATER_MOST, who, colour);
             }
@@ -274,7 +285,7 @@ mod water_tests {
         let mut r = Room::new("water".into(), map, 1).unwrap();
         r.open = true;
         for a in 1..=guests {
-            r.join(a, format!("guest-{a}")).unwrap();
+            r.join_fixture(a, format!("guest-{a}")).unwrap();
         }
         r
     }
@@ -358,6 +369,28 @@ mod water_tests {
     }
 
     #[test]
+    fn two_divers_surface_independently_when_one_disconnects() {
+        let mut r = room(2);
+        for actor in [1, 2] {
+            dive(&mut r, actor);
+        }
+        for (actor, x) in [(1, -0.5), (2, 0.5)] {
+            let body = r.players[&actor].body;
+            let to = water_out(r.water.centre.unwrap(), Vector::new(x, 0.85, 0.));
+            r.physics.bodies[body].set_translation(to, true);
+        }
+        wait(&mut r, 0.2);
+        assert_eq!(r.water.deep.len(), 2);
+        r.leave(1).unwrap();
+        r.join_fixture(1, "new arrival".into()).unwrap();
+        assert!(!r.water.deep.contains_key(&1));
+        assert!(r.water.deep.contains_key(&2));
+        wait(&mut r, 0.6);
+        assert!(r.water.deep.is_empty() && r.water_inside().is_empty());
+        assert!(at(&r, 2).y < -0.7 && r.players[&2].grounded);
+    }
+
+    #[test]
     fn nothing_of_it_reaches_through_the_ice() {
         let plan = water_plan();
         assert!(plan.solids.iter().all(|s| s[1] - s[4] / 2. > -0.1));
@@ -398,6 +431,38 @@ mod water_tests {
     }
 
     #[test]
+    fn four_guests_relight_a_broken_pair_and_only_present_divers_get_flowers() {
+        let mut r = room(3);
+        r.set_role(3, StageRole::Host).unwrap();
+        dive(&mut r, 1);
+        let [x, z] = water_plan().lanterns[0];
+        let body = r.players[&1].body;
+        let to = water_out(r.water.centre.unwrap(), Vector::new(x, 0.85, z));
+        r.physics.bodies[body].set_translation(to, true);
+        on_ice(&mut r, 2, x, z);
+        wait(&mut r, 1.);
+        assert_ne!(r.water.pair[0], 0);
+        r.join_fixture(4, "late".into()).unwrap();
+        r.leave(2).unwrap();
+        wait(&mut r, 0.3);
+        assert_eq!(r.water.pair[0], 0);
+        r.join_fixture(8, "guest-2".into()).unwrap();
+        on_ice(&mut r, 8, x, z);
+        wait(&mut r, 0.9);
+        assert_eq!(r.water.lit[0], 0);
+        wait(&mut r, 1.);
+        assert_ne!(r.water.lit[0], 0);
+        dive(&mut r, 4);
+        r.water.lit[1..].fill(r.tick);
+        wait(&mut r, 1.3);
+        r.kick(3, 4, "test").unwrap();
+        wait(&mut r, 0.5);
+        assert_eq!(r.water.kind, 2);
+        assert_eq!(r.activities.flowers.len(), 1);
+        assert_eq!(r.activities.flowers[0].who, r.finery_person(1).unwrap());
+    }
+
+    #[test]
     fn two_stand_sole_to_sole_and_light_the_ring_together() {
         let mut r = room(2);
         dive(&mut r, 1);
@@ -416,6 +481,9 @@ mod water_tests {
             assert!((0. ..0.17).contains(&gap), "soles {gap}");
         }
         wait(&mut r, 2.);
+        assert_eq!(r.finery_progress(&r.players[&1])[2], 2);
+        assert_eq!(r.finery_progress(&r.players[&2])[2], 0);
+        assert_eq!(r.activities.finery[2].as_ref().map(|s| s.who), r.finery_person(1));
         assert_eq!((r.water.finale != 0, r.water.kind, r.activities.flowers.len()), (true, 2, 1));
         let told = r.snapshot();
         assert_eq!(told["properties"][WATER_KEY].as_array().unwrap().len(), 16);
@@ -427,6 +495,7 @@ mod water_tests {
         assert!(!serde_json::to_string(&room(1).activities.estate()).unwrap().contains("flowers"));
         go(&mut r, 1, &[[-4., -5.]]);
         wait(&mut r, 76.);
+        assert!(r.finery_quests.water.is_empty(), "a new ring starts without credit");
         assert_eq!((r.water.finale, r.water.lit), (0, [0; 7]));
     }
 
@@ -481,7 +550,7 @@ mod water_tests {
         assert_eq!(dark.unwrap_err(), "out_of_reach");
         assert!(r.beyond(r.physics.bodies[r.players[&4].body].translation()) && !r.beyond(r.map.point([2., 0.6, -49.8])));
         r.leave(4).unwrap();
-        r.join(5, "guest-4".into()).unwrap();
+        r.join_fixture(5, "guest-4".into()).unwrap();
         assert!(!r.players[&5].in_doorway(), "a guest who comes back arrives as everybody does");
     }
 

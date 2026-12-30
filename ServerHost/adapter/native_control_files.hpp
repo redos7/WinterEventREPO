@@ -25,6 +25,20 @@ public:
   struct State {
     J data;
     std::vector<std::shared_ptr<const J>> worlds;
+    // Compare the actual world roster, not the provisional connection
+    // list. Motion and unrelated room changes keep the normal full cadence.
+    J roster() const {
+      J result = J::array();
+      for (size_t i = 0; i < worlds.size(); ++i) {
+        const J &world = *worlds[i];
+        auto &room = result.emplace_back(J::array({data.at("rooms").at(i).at("room"),
+                                                   world.value("epoch", uint64_t{})}));
+        if (auto players = world.find("players"); players != world.end())
+          for (const auto &p : *players)
+            room.push_back({p.at("actor"), p.value("finery", 0), p.value("fineries", 0)});
+      }
+      return result;
+    }
     // The panel reads this four times a second. Keep diagnostics, physics
     // and the film catalogue out of the normal status and public API paths.
     J summary() const {
@@ -172,6 +186,7 @@ private:
   void run() {
     bool busy = false;
     Clock::time_point nextFull{};
+    J publishedRoster;
     std::optional<State> deferred;
     for (;;) {
       std::unique_lock guard(lock);
@@ -209,15 +224,19 @@ private:
         } catch (const std::exception &e) {
           error(e);
         }
-        // Preserve the full diagnostic API. The list RPC always gets a fresh snapshot.
-        if (stop || Clock::now() >= nextFull) {
-          try {
+        // The full panel must not keep showing a departed actor or the
+        // pending outfit after the world has confirmed a new one. Only
+        // commit the comparison state once the atomic write succeeds.
+        try {
+          auto roster = state->roster();
+          if (stop || Clock::now() >= nextFull || roster != publishedRoster) {
             save(root / "state.json", std::move(*state).assemble());
+            publishedRoster = std::move(roster);
             nextFull = Clock::now() + std::chrono::milliseconds(900);
-          } catch (const std::exception &e) {
-            error(e); // A missing state file must not reset the game connection.
-          }
-        } else deferred = std::move(state);
+          } else deferred = std::move(state);
+        } catch (const std::exception &e) {
+          error(e); // A missing state file must not reset the game connection.
+        }
       }
       if (stop)
         return;

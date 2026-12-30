@@ -10,7 +10,7 @@ namespace StarlightCabaret
         const string RunKey = "StarlightCabaret.miniRun";
         const string FirstKey = "StarlightCabaret.firstRun";
         const int Lap = 12000, DetourLap = 18000, UnlockPoints = 15000;
-        const float Arrival = 4.8f;
+        const float Arrival = 4.8f, ShutterTravelTime = 1.8f;
 
         sealed class MoonLine
         {
@@ -20,7 +20,7 @@ namespace StarlightCabaret
             internal Vector3 Home, Platform;
             internal float Radius, Curve, Lead, Travel, Throw, Lift, RingAt = -10;
             internal int SoloPoints, SoloRun, SoloFirst, PreviousRun, PreviousPoints;
-            internal bool Ready, Arrived;
+            internal bool Ready, Arrived, PassageOpen;
         }
         MoonLine line;
 
@@ -111,7 +111,9 @@ namespace StarlightCabaret
             bool busy=OnBranch(now,run);
             float firstAge=first==0 ? -1 : SinceRun(now,first)*.001f;
             bool arrived=firstAge>=Arrival;
-            m.Door.localPosition=m.Home-Vector3.up*(m.Travel*Mathf.SmoothStep(0,1,(firstAge-Arrival)/1.8f));
+            float drop = Mathf.SmoothStep(0,1,(firstAge-Arrival)/ShutterTravelTime);
+            m.Door.localPosition=m.Home-Vector3.up*(m.Travel*drop);
+            m.PassageOpen=drop>=1;
             if (m.Ready && near)
             {
                 if (m.PreviousPoints!=points && clips.TryGetValue("places-points",out var click))
@@ -195,7 +197,7 @@ namespace StarlightCabaret
         bool TryMoonLine(Vector3 at, Vector3 body, Transform eye, bool pressed, KeyCode key, out string hint)
         {
             hint="";
-            if (line==null || Observed!=puzzle.Target || TurnAge(WinterNight.Clock,Opened)<2.45f) return false;
+            if (line==null || Observed!=puzzle.Target || TurnAge(WinterNight.Clock,Opened)<StarDelay+StarTravelTime) return false;
             float Score(Transform control)
             {
                 var pos=control.localPosition;
@@ -208,15 +210,14 @@ namespace StarlightCabaret
             if (OnBranch(WinterNight.Clock,run))
             {
                 hint=key+L.T("   Следить за поездом");
-                if (line.Arrived) hint+=L.T("    Проход с луной открыт");
+                if (line.Arrived) hint+=line.PassageOpen ? L.T("    Проход с луной открыт") : "    "+L.T("Панно с луной опускается");
                 if (pressed)
                 {
                     if (scope==null) scope=MakeScope();
                     scope.Console=scope.Reference=false;
                     scope.Follow=true;
-                    scope.Frame=Time.frameCount;
+                    ScopeFrame(key);
                     scope.Overlay.gameObject.SetActive(true);
-                    if (scope.Help) scope.Help.text=key+L.T(" — отойти");
                     ControlTrain(body,false);
                     hint="";
                 }
@@ -244,10 +245,11 @@ namespace StarlightCabaret
                 CloseScope();
                 return;
             }
-            scope.Frame=Time.frameCount;
+            ScopeFrame();
             if (scope.Status) scope.Status.text=ms<0 ?
                 L.T("До стрелки, с") + "  " + Mathf.CeilToInt(-ms*.001f) :
-                ms<4800 ? L.T("Поезд идёт к Лунной станции") : L.T("За панно с луной открылся тайный зал");
+                ms<Arrival*1000 ? L.T("Поезд идёт к Лунной станции") :
+                line.PassageOpen ? L.T("За панно с луной открылся тайный зал") : L.T("Панно с луной опускается");
         }
 
         void RenderTrain(Camera lens)

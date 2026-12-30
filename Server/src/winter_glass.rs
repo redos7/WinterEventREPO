@@ -137,7 +137,7 @@ impl Room {
     fn glass_inside(&self) -> Vec<i32> {
         self.players
             .iter()
-            .filter(|(_, p)| p.behind_glass(self.library_door, self.physics.bodies[p.body].translation()))
+            .filter(|(_, p)| !p.removed && p.behind_glass(self.library_door, self.physics.bodies[p.body].translation()))
             .map(|(a, _)| *a)
             .collect()
     }
@@ -212,6 +212,8 @@ impl Room {
         if self.glass.finale != 0 || self.glass.turned != 0 {
             return Err("mechanism_busy".into());
         }
+        if p.removed { return Err("mechanism_busy".into()); }
+        self.finery_quests.glass = self.finery_person(actor);
         self.glass.turned = self.tick.max(1);
         self.revision += 1;
         Ok(())
@@ -224,9 +226,17 @@ impl Room {
             if !self.activities.glass_riders.contains_key(&actor) {
                 return Err("not_aboard".into());
             }
-            // Down on the inner side of the track, wherever the train is.
-            let k = 13.4 / at.x.hypot(at.z).max(1.);
-            let to = self.glass_spot(actor, true, vec![centre + Vector::new(at.x * k, -3.9, at.z * k)]);
+            // Opposite benches face the same patch of snow. Try either side along the inner rail too.
+            let angle = at.x.atan2(at.z);
+            // Allow for every coach emptying on the same tick, starting with the nearest patch.
+            let spots = (0..=2 * GLASS_SEATS as i32)
+                .map(|i| {
+                    let step = if i % 2 == 0 { -(i / 2) } else { (i + 1) / 2 };
+                    let a = angle + step as f32 * (0.85 / 13.4);
+                    centre + Vector::new(13.4 * a.sin(), -3.9, 13.4 * a.cos())
+                })
+                .collect();
+            let to = self.glass_spot(actor, true, spots);
             self.warp(actor, to, None);
             self.players.get_mut(&actor).unwrap().set_doorway(&mut self.physics, true);
             return Ok(());
@@ -260,17 +270,19 @@ impl Room {
         if self.tick % crate::ticks(0.1) != 0 {
             return;
         }
-        let inside = self.glass_inside();
+        let mut inside = self.glass_inside();
         let [x, y, z, width, height] = glass_plan().door;
-        for &actor in &inside {
+        inside.retain(|&actor| {
             let p = &self.players[&actor];
             let q = self.physics.bodies[p.body].translation() - centre;
             let out = (q.x - x).abs() < width * 0.5 && q.y > y - 0.3 && q.y < y + height && (-0.45..0.1).contains(&(q.z - z));
             // Nobody can be lost in there: whatever threw them off the snow puts them back on the estate.
             if out || !q.is_finite() || q.y < -9.5 || q.length() > GLASS_REACH + 2. {
                 self.glass_leave(actor);
+                return false;
             }
-        }
+            true
+        });
         let wound = self.activities.globe_wound();
         let fresh = wound != self.glass.wound && wound != 0;
         self.glass.wound = wound;
@@ -278,6 +290,7 @@ impl Room {
         if g.finale != 0 {
             if self.tick > g.finale + GLASS_FINALE {
                 (g.turned, g.answered, g.finale, g.kind) = Default::default();
+                self.finery_quests.glass = None;
                 self.revision += 1;
             }
             return;
@@ -287,6 +300,7 @@ impl Room {
         }
         if inside.is_empty() {
             g.turned = 0;
+            self.finery_quests.glass = None;
             self.revision += 1;
             return;
         }
@@ -299,7 +313,7 @@ impl Room {
         self.revision += 1;
         for actor in inside {
             let p = &self.players[&actor];
-            let who = crate::activities::TreeLight::person(&self.room, &p.name);
+            let Some(who) = p.finery_identity else { continue };
             let colour = p.colors.get(..2).and_then(|c| u8::from_str_radix(c, 16).ok()).unwrap_or(0);
             crate::activities::TreeLight::add_to(&mut self.activities.glass, GLASS_MEN_MOST, who, colour);
         }
@@ -317,7 +331,7 @@ mod glass_tests {
         let mut r = Room::new("glass".into(), map, 1).unwrap();
         r.open = true;
         for a in 1..=guests {
-            r.join(a, format!("guest-{a}")).unwrap();
+            r.join_fixture(a, format!("guest-{a}")).unwrap();
         }
         r
     }
@@ -416,6 +430,8 @@ mod glass_tests {
         wait(&mut r, 3.);
         wind(&mut r);
         wait(&mut r, 0.3);
+        assert!(r.finery_quest_ready(1, 1), "key turner during the finale");
+        assert!(!r.finery_quest_ready(2, 1), "the outside wheel is only half the puzzle");
         assert_eq!((r.glass.kind, r.activities.glass.len()), (2, 1));
         let told = r.snapshot();
         assert_eq!(told["properties"][GLASS_MEN].as_array().unwrap().len(), 1);
@@ -426,6 +442,112 @@ mod glass_tests {
         later.activities.set_estate(serde_json::from_str(&kept).unwrap());
         assert_eq!(later.activities.glass.len(), 1);
         assert!(!serde_json::to_string(&room(1).activities.estate()).unwrap().contains("glass"));
+    }
+
+    #[test]
+    fn four_guests_keep_the_turn_but_award_only_present_visitors() {
+        let mut r = room(3);
+        for actor in 1..=3 {
+            beside(&mut r, actor, actor as f32 - 2.);
+        }
+        wind(&mut r);
+        wait(&mut r, 11.);
+        for actor in 1..=3 {
+            ask(&mut r, actor, GLASS_ENTER).unwrap();
+        }
+        let centre = r.glass.centre.unwrap();
+        let body = r.players[&1].body;
+        r.physics.bodies[body].set_translation(centre + Vector::from_array(glass_plan().key) + Vector::Y, true);
+        ask(&mut r, 1, GLASS_TURN).unwrap();
+        r.join_fixture(4, "late".into()).unwrap();
+        r.set_role(4, StageRole::Host).unwrap();
+        assert_ne!(r.snapshot()["properties"][GLASS_KEY][0], 0);
+        r.leave(1).unwrap();
+        r.join_fixture(7, "guest-1".into()).unwrap();
+        wait(&mut r, 1.);
+        r.kick(4, 2, "test").unwrap();
+        wind(&mut r);
+        wait(&mut r, 0.3);
+        assert_eq!(r.glass.kind, 2);
+        assert_eq!(r.activities.glass.len(), 1);
+        assert_eq!(r.activities.glass[0].who, r.finery_person(3).unwrap());
+        assert_eq!(r.finery_progress(&r.players[&7])[1], 1, "the turner's progress follows their name");
+        assert_eq!(r.finery_progress(&r.players[&3])[1], 0);
+        assert!(r.activities.finery[1].is_none(), "the turner is still outside");
+        assert!(!r.players[&7].in_doorway());
+    }
+
+    #[test]
+    fn the_answer_counts_only_guests_still_in_the_cottage() {
+        let mut r = room(3);
+        for a in 1..=3 {
+            beside(&mut r, a, a as f32 - 2.);
+        }
+        wind(&mut r);
+        wait(&mut r, 11.);
+        for a in [1, 2] {
+            ask(&mut r, a, GLASS_ENTER).unwrap();
+        }
+        let centre = r.glass.centre.unwrap();
+        let [x, y, z, ..] = glass_plan().door;
+        let (keeper, leaving) = (r.players[&1].body, r.players[&2].body);
+        r.physics.bodies[keeper].set_translation(centre + Vector::from_array(glass_plan().key) + Vector::Y, true);
+        ask(&mut r, 1, GLASS_TURN).unwrap();
+        r.physics.bodies[leaving].set_translation(centre + Vector::new(x, y + 0.9, z), true);
+        wind(&mut r);
+        r.glass_tick();
+        assert_eq!(r.glass_inside(), [1]);
+        assert_eq!(r.glass.kind, 2);
+        assert_eq!(r.activities.glass.len(), 1, "the guest through the low door missed the answer");
+        assert_eq!(r.activities.glass[0].who, r.finery_person(1).unwrap());
+    }
+
+    #[test]
+    fn passengers_on_opposite_benches_step_down_together_into_separate_places() {
+        let mut r = room(3);
+        for (actor, seat) in [(1, 1), (2, 5), (3, 2)] {
+            let to = r.glass.centre.unwrap() + glass_seat(r.tick, seat);
+            r.warp(actor, to, None);
+            r.players.get_mut(&actor).unwrap().set_doorway(&mut r.physics, true);
+            ask(&mut r, actor, GLASS_RIDE).unwrap();
+            assert_eq!(r.activities.glass_riders[&actor], seat);
+        }
+        wait(&mut r, 25.);
+        assert!(!glass_train(r.tick).1);
+        for actor in [1, 2] {
+            r.action(actor, Action::Property { key: GLASS_RIDE.into(), expected: Value::Null, value: json!(0) }).unwrap();
+        }
+        assert!(at(&r, 1).distance(at(&r, 2)) > 0.75, "both seats face the same patch of snow");
+        wait(&mut r, 1.);
+        assert!(r.players[&1].grounded && r.players[&2].grounded);
+        assert_eq!(r.glass_inside(), [1, 2, 3]);
+        assert_eq!(r.activities.glass_riders.len(), 1);
+        assert!(r.activities.riding(&3));
+    }
+
+    #[test]
+    fn a_full_train_can_empty_in_one_tick_without_overlapping() {
+        let mut r = room(GLASS_SEATS as i32);
+        for seat in 0..GLASS_SEATS {
+            let actor = seat as i32 + 1;
+            let to = r.glass.centre.unwrap() + glass_seat(r.tick, seat);
+            r.warp(actor, to, None);
+            r.players.get_mut(&actor).unwrap().set_doorway(&mut r.physics, true);
+            ask(&mut r, actor, GLASS_RIDE).unwrap();
+        }
+        wait(&mut r, 25.);
+        for actor in 1..=GLASS_SEATS as i32 {
+            r.action(actor, Action::Property { key: GLASS_RIDE.into(), expected: Value::Null, value: json!(0) }).unwrap();
+            let q = at(&r, actor);
+            assert!((q.x.hypot(q.z) - 13.4).abs() < 0.01);
+            for earlier in 1..actor {
+                assert!(q.distance(at(&r, earlier)) > 0.75, "passengers {earlier} and {actor} landed together");
+            }
+        }
+        assert!(r.activities.glass_riders.is_empty());
+        wait(&mut r, 2.);
+        assert_eq!(r.glass_inside().len(), GLASS_SEATS);
+        assert!(r.players.values().all(|p| p.grounded));
     }
 
     #[test]
@@ -489,7 +611,7 @@ mod glass_tests {
         r.leave(3).unwrap();
         wait(&mut r, 0.3);
         assert!(r.glass_inside().is_empty());
-        r.join(4, "guest-3".into()).unwrap();
+        r.join_fixture(4, "guest-3".into()).unwrap();
         assert!(!r.players[&4].in_doorway(), "a guest who comes back arrives as everybody does");
     }
 

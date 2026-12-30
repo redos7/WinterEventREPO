@@ -248,13 +248,16 @@ impl Room {
                 spots.push([-6.6 + col as f32 * 0.776, 2.55 - row as f32 * 0.75]);
             }
         }
-        spots.retain(|s| stage_fence(*s, [0., 0.]).is_none());
+        // A guest set down in the beam would walk straight back into the film without moving.
+        let p = &self.players[&actor];
+        let floor_beam = self.host_hall.locked && (self.film.open != 0 || p.in_film(self.library_door, self.physics.bodies[p.body].translation()));
+        spots.retain(|s| stage_fence(*s, [0., 0.]).is_none()
+            && (!floor_beam || (s[0] - FILM_FLOOR[0]).hypot(s[1] - FILM_FLOOR[2]) > FILM_BEAM));
         spots.sort_by(|a, b| {
             let da = (a[0] - local.x).powi(2) + (a[1] - local.z).powi(2);
             let db = (b[0] - local.x).powi(2) + (b[1] - local.z).powi(2);
             da.total_cmp(&db)
         });
-        let p = &self.players[&actor];
         let shape = crate::world::standing();
         for s in spots {
             let base = origin + Vector::new(s[0], 2.0, s[1]);

@@ -106,10 +106,17 @@ namespace StarlightCabaret
                 Light Lamp(Vector3 p, float power, float range, Color c) { var l = new GameObject("Film lamp").AddComponent<Light>(); l.transform.SetParent(root, false); l.transform.localPosition = p; l.type = LightType.Point; l.color = c; l.intensity = power; l.range = range; l.shadows = LightShadows.None; return l; }
                 Lamp(new Vector3(-8, 5, -5), 1.5f, 18, new Color(1, .95f, .86f)); Lamp(new Vector3(8, 5, -5), 1.5f, 18, new Color(1, .95f, .86f)); lampLight = Lamp(new Vector3(0, 3.1f, 1.7f), 1.6f, 8, new Color(1, .84f, .56f));
                 yield return null;
+                BuildReel(black, screen);
                 BuildSquare();
                 BuildMusic();
             }
-            void ClearTown() { ClearLife(); gent = lady = girl = hatT = roseT = lampOn = lampOff = leverT = trainT = cardT = moonT = null; words = names = null; flat = null; lampLight = null; said = ""; if (paper != null && !lying) { paper.Dispose(); paper = null; } }
+            void ClearTown()
+            {
+                repairBoard = mark = null;
+                unlitFrame = litFrame = null;
+                Array.Clear(splices, 0, splices.Length);
+                Array.Clear(frames, 0, frames.Length);
+                ClearLife(); gent = lady = girl = hatT = roseT = lampOn = lampOff = leverT = trainT = cardT = moonT = null; words = names = null; flat = null; lampLight = null; said = ""; if (paper != null && !lying) { paper.Dispose(); paper = null; } }
 
             static Vector3 Track(float k, bool away) { float z = Mathf.Lerp(8.4f, -10, k), bend = Mathf.Clamp01((k - .42f) / .58f); return new Vector3(6.9f + (away ? 8.4f * bend * bend : -3.4f * bend * bend), 0, z); }
             static float Ease(float a, float b, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, x));
@@ -123,11 +130,108 @@ namespace StarlightCabaret
                 if (moves) t.localPosition += Vector3.up * (.035f * Mathf.Abs(Mathf.Sin(at0 * 11)));
             }
             float at0; static readonly int[] gait = { 0, 1, 2, 1 };
+            // A strip of film hanging over the barrel organ. Read from the shared round,
+            // so a guest arriving between two scenes sees every repair still in force.
+            Transform repairBoard, mark;
+            readonly Transform[] splices = new Transform[4];
+            readonly MeshRenderer[] frames = new MeshRenderer[4];
+            Material unlitFrame, litFrame;
+            void BuildReel(Material black, Material ivory)
+            {
+                repairBoard = new GameObject("Four frames").transform;
+                repairBoard.SetParent(root, false);
+                repairBoard.localPosition = new Vector3(3.05f, 4.08f, 4.35f);
+                var vertices = new List<Vector3>();
+                var faces = new List<int>();
+                void Tile(Vector3 centre, Vector3 right, Vector3 up)
+                {
+                    int n = vertices.Count;
+                    vertices.Add(centre - right - up); vertices.Add(centre + right - up);
+                    vertices.Add(centre + right + up); vertices.Add(centre - right + up);
+                    faces.AddRange(new[] { n, n + 2, n + 1, n, n + 3, n + 2 });
+                }
+                void Box(float x, float y, float w, float h) =>
+                    Tile(new Vector3(x, y, 0), Vector3.right * (w / 2), Vector3.up * (h / 2));
+                Mesh Cut(string title)
+                {
+                    var mesh = new Mesh { name = title };
+                    mesh.SetVertices(vertices); mesh.SetTriangles(faces, 0); mesh.RecalculateNormals();
+                    vertices.Clear(); faces.Clear(); made.Add(mesh);
+                    return mesh;
+                }
+                Box(0, 0, 3.4f, 1.06f);
+                foreach (int side in new[] { -1, 1 }) Box(side * 1.36f, 3.25f, .022f, 5.5f);
+                Hang("Film backing", Cut("Backing and wires"), black, repairBoard, Vector3.zero, Quaternion.identity);
+                for (int i = 0; i < 16; i++)
+                {
+                    Box((i - 7.5f) * .208f, .435f, .108f, .07f);
+                    Box((i - 7.5f) * .208f, -.435f, .108f, .07f);
+                }
+                Hang("Perforations", Cut("Perforations"), ivory, repairBoard, Vector3.back * .012f, Quaternion.identity);
+                Box(0, 0, .748f, .69f);
+                var frame = Cut("Frame");
+                unlitFrame = new Material(ivory) { color = new Color(.28f, .23f, .19f) };
+                made.Add(unlitFrame); litFrame = ivory;
+                Tile(new Vector3(-.057f, -.016f, 0), new Vector3(.049f, -.049f, 0), new Vector3(.018f, .018f, 0));
+                Tile(new Vector3(.051f, .008f, 0), new Vector3(.082f, .099f, 0), new Vector3(-.019f, .016f, 0));
+                var tick = Cut("Splice check");
+                string[] subjects = { "hat", "lampon", "lever", "rose" };
+                for (int i = 0; i < subjects.Length; i++)
+                {
+                    var centre = new Vector3((i - 1.5f) * .82f, 0, -.018f);
+                    frames[i] = Hang("Window", frame, unlitFrame, repairBoard, centre, Quaternion.identity);
+                    float h = Mathf.Min(.58f, .6f / paper.Aspect(subjects[i]));
+                    Hang("Picture", paper.Quad(subjects[i], h), flat, repairBoard, centre + new Vector3(0, -.5f * h, -.012f), Quaternion.identity);
+                    splices[i] = Hang("Mended", tick, black, repairBoard, centre + new Vector3(.22f, -.2f, -.033f), Quaternion.identity).transform;
+                }
+                // Marks on the cobbles follow the flying hat, then the lamp, points and dropped rose.
+                for (int i = 0; i < 20; i++)
+                {
+                    float a = Mathf.PI * i / 10;
+                    var r = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a));
+                    Tile(r, new Vector3(r.z, 0, -r.x) * .083f, r * (i % 5 == 0 ? .105f : .032f));
+                }
+                mark = Hang("Chalk marks", Cut("Chalk marks"), ivory, root, Vector3.zero, Quaternion.identity).transform;
+                mark.gameObject.SetActive(false);
+            }
+
+            void ShowRepairs()
+            {
+                int fault = Fault();
+                bool visible = !ending && !coloured;
+                if (repairBoard.gameObject.activeSelf != visible) repairBoard.gameObject.SetActive(visible);
+                if (mark.gameObject.activeSelf != (fault >= 0)) mark.gameObject.SetActive(fault >= 0);
+                if (!visible) return;
+                for (int i = 0; i < frames.Length; i++)
+                {
+                    bool fixedUp = Right(i);
+                    if (splices[i].gameObject.activeSelf != fixedUp) splices[i].gameObject.SetActive(fixedUp);
+                    var material = fixedUp || i == fault ? litFrame : unlitFrame;
+                    if (frames[i].sharedMaterial != material) frames[i].sharedMaterial = material;
+                    frames[i].transform.localScale = Vector3.one * (i == fault ? 1.035f + .045f * Mathf.Sin(at * 5) : 1);
+                }
+                if (fault < 0) return;
+                float age = at - Wrong[fault, 0];
+                Vector3 p = fault switch
+                {
+                    0 => Hat(age),
+                    1 => new Vector3(0, 0, 2.2f),
+                    2 => new Vector3(4.9f, 0, .7f),
+                    _ => new Vector3(-3.9f, 0, .8f)
+                };
+                p.y = .045f;
+                mark.localPosition = p;
+                float radius = fault == 0 ? .62f : fault == 3 ? .78f : 1.02f;
+                mark.localScale = Vector3.one * (radius * Mathf.SmoothStep(0, 1, age * 4));
+                mark.localRotation = Quaternion.Euler(0, age * 12, 0);
+            }
+
             void Play()
             {
                 if (!gent) return;
                 at0 = Time.unscaledTime % 1000; float s = at;
                 bool hatOk = Right(0), lampOk = Right(1), wayOk = Right(2), roseOk = Right(3), all = ending || coloured;
+                ShowRepairs();
                 Living(); float bob = Mathf.Sin(Time.time * .7f); moonT.localRotation = Quaternion.Euler(0, 0, 3.5f * bob);
                 bool shines = all || lampOk || s < 15 || s > 34.8f; lampOn.gameObject.SetActive(shines); lampOff.gameObject.SetActive(!shines); lampLight.enabled = shines;
                 leverT.localRotation = Quaternion.Euler(0, 0, Mathf.MoveTowardsAngle(leverT.localEulerAngles.z, all || wayOk ? 24 : -24, Time.deltaTime * 160));
@@ -171,16 +275,32 @@ namespace StarlightCabaret
                 if (e < 10.5f) { Card(L.T("Они встретились.")); return; }
                 Card(e > Finale - 4.5f ? L.T("КОНЕЦ") : Cast(e - 10.5f));
             }
-            /// The names, six to a card, in the order they came in.
+            static JObject VisibleGuest(int actor)
+            {
+                var row = NativeCabaretClient.PlayerRow(actor);
+                if (row == null || (bool?)row["removed"] == true || (bool?)row["role"]?["hidden"] == true ||
+                    (bool?)row["role"]?["flying"] == true || PartyGame.Concealed(actor)) return null;
+                return row;
+            }
+
+            readonly List<string> castNames = new();
+            // Visibility can change while this card is up, even before the next cast update.
             string Cast(float t)
             {
-                var who = NativeCabaretClient.Client?.CurrentRoom?.CustomProperties[Key + ".cast"] as int[]; if (who == null || who.Length == 0) return L.T("КОНЕЦ");
-                int each = who.Length <= 24 ? 6 : 12, pages = (who.Length + each - 1) / each, page = Mathf.Min((int)(t / (19f / pages)), pages - 1);
+                castNames.Clear();
+                if (NativeCabaretClient.Client?.CurrentRoom?.CustomProperties[Key + ".cast"] is int[] who)
+                    foreach (int actor in who)
+                    {
+                        var name = (string)VisibleGuest(actor)?["name"];
+                        if (!string.IsNullOrEmpty(name)) castNames.Add(name);
+                    }
+                int count = castNames.Count;
+                if (count == 0) return L.T("КОНЕЦ");
+                int each = count <= 24 ? 6 : 12, pages = (count + each - 1) / each, page = Mathf.Min((int)(t / (19f / pages)), pages - 1);
                 var text = new System.Text.StringBuilder("<size=62%>").Append(L.T("В РОЛЯХ")).Append("</size>");
-                for (int i = page * each; i < Mathf.Min(who.Length, (page + 1) * each); i++)
+                for (int i = page * each; i < Mathf.Min(count, (page + 1) * each); i++)
                 {
-                    string name = (string)NativeCabaretClient.PlayerRow(who[i])?["name"]; if (string.IsNullOrEmpty(name)) continue;
-                    text.Append(each == 12 && (i - page * each) % 2 == 1 ? "  ·  " : "\n").Append("<noparse>").Append(name.Replace("<", "‹")).Append("</noparse>");
+                    text.Append(each == 12 && (i - page * each) % 2 == 1 ? "  ·  " : "\n").Append("<noparse>").Append(castNames[i].Replace("<", "‹")).Append("</noparse>");
                 }
                 return text.ToString();
             }
