@@ -19,7 +19,7 @@ namespace StarlightCabaret
         Town town;
 
         /// In the town's part of the map. The library's flag is on there as well: this tells the two apart.
-        internal static bool BehindGlass(Vector3 world) => FarWest(world) && !InFilm(world);
+        internal static bool BehindGlass(Vector3 world) => FarWest(world) && !InFilm(world) && !InDawn(world) && !InMidnight(world);
         internal static bool FarWest(Vector3 world) => world.x - CabaretPlugin.Origin.x < -150;
         internal static bool InTown => instance && instance.town != null && instance.town.Inside;
         internal static bool TownBounds(Vector3 local) => InTown && (local - GlassAt).sqrMagnitude < 25 * 25;
@@ -170,6 +170,7 @@ namespace StarlightCabaret
             void Go(bool inside)
             {
                 Inside = inside;
+                ResetWatch();
                 white = 1; whirl = 0; stayed = 0;
                 if (inside) Hush();
                 else
@@ -186,16 +187,25 @@ namespace StarlightCabaret
                 hint = "";
                 if (!Inside || !ready || !Camera.main) return false;
                 var eye = Camera.main.transform;
-                if (UseTrain(pressed, use, eye, out hint)) return true;
+                if (UseTrain(pressed, use, eye, out hint))
+                {
+                    if (Riding || pressed) watchReady = Time.unscaledTime + .95f;
+                    return true;
+                }
                 // Only visible from the cottage side of the brass arch. Walking through is enough.
                 var door = CabaretPlugin.Origin + GlassAt + exitAt - eye.position;
                 if (door.z < 0 && door.sqrMagnitude < 3.4f * 3.4f && Vector3.Dot(door.normalized, eye.forward) > .68f)
                 {
+                    watchReady = Time.unscaledTime + .45f;
                     hint = L.T("К станции через низкую дверь");
                     return true;
                 }
                 var to = root.TransformPoint(keyAt / GlassScale + new Vector3(0, .06f, -.045f)) - eye.position;
-                if (to.magnitude > 2.3f || Vector3.Dot(to.normalized, eye.forward) < .6f) return true;
+                if (to.magnitude > 2.3f || Vector3.Dot(to.normalized, eye.forward) < .6f)
+                {
+                    if (door.sqrMagnitude > 1.25f * 1.25f) UseWatch(pressed, use, eye, out hint);
+                    return true;
+                }
                 if (Stamp(0) != 0)
                 {
                     if (Stamp(2) == 0)
@@ -203,7 +213,7 @@ namespace StarlightCabaret
                     return true;
                 }
                 hint = use + L.T("   Повернуть ключ");
-                if (pressed) NativeCabaretClient.SendGlass("turn");
+                if (pressed) { watchReady = Time.unscaledTime + .95f; NativeCabaretClient.SendGlass("turn"); }
                 return true;
             }
 
@@ -355,6 +365,9 @@ namespace StarlightCabaret
 
             void Clear()
             {
+                ResetWatch();
+                dials = null;
+                watchChime = null;
                 Wake();
                 ready = false;
                 if (lens) lens.targetTexture = null;

@@ -4,7 +4,7 @@
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>StarlightCabaret</AssemblyName>
-    <Version>2.34.99</Version>
+    <Version>2.34.100</Version>
     <Deterministic>true</Deterministic>
     <!-- The debug file is named in the DLL by its path: keep the builder's own folders out of what is published. -->
     <PathMap>$(MSBuildProjectDirectory)=/StarlightCabaret</PathMap>
@@ -31,6 +31,15 @@
     <EmbeddedResource Include="Places/moondoor.bin" LogicalName="Places.moondoor" />
     <EmbeddedResource Include="Places/songbird.bin" LogicalName="Places.songbird" />
     <EmbeddedResource Include="Places/KuzmaAndVarya.jpg" LogicalName="Places.KuzmaAndVarya" />
+    <EmbeddedResource Include="../Server/data/dawn.json" LogicalName="Dawn.plan" />
+    <EmbeddedResource Include="Places/dawn.bin" LogicalName="Dawn.garden" />
+    <EmbeddedResource Include="Places/dawn-bird.bin" LogicalName="Dawn.bird" />
+    <EmbeddedResource Include="Finery/kin5.bin" LogicalName="FineryKin.suit5" />
+    <EmbeddedResource Include="Finery/portrait5.png" LogicalName="FineryKin.portrait5" />
+    <EmbeddedResource Include="Places/midnight.bin" LogicalName="Midnight.plaza" />
+    <EmbeddedResource Include="Midnight/midnight-d3d11" LogicalName="CabaretShaders.midnight" />
+    <EmbeddedResource Include="Finery/kin6.bin" LogicalName="FineryKin.suit6" />
+    <EmbeddedResource Include="Finery/portrait6.png" LogicalName="FineryKin.portrait6" />
     <EmbeddedResource Include="Places/places.json" LogicalName="Places.json" />
     <EmbeddedResource Include="WinterGlass/winter-glass" LogicalName="CabaretShaders.winterGlass" />
     <EmbeddedResource Include="WinterGlass/town.glb.gz" LogicalName="WinterGlass.town.glb.gz" />

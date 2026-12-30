@@ -35,7 +35,13 @@
 </tr>
 </table>
 
-There is also a train ride around the estate, a photo booth, and a few places nobody will tell you about.
+You can also take the train around the estate or squeeze into the photo booth with friends.
+
+## Seven secret places
+
+A feather in the greenhouse points the way to the **Garden of the First Sun**. Ride the wind from flower to flower and call the Firebird at dawn. For **Midnight Chimes**, listen for ticking behind the Christmas tree in the hall. Jump over the clock hand above the snowy rooftops and ring in the New Year with fireworks.
+
+Explore alone or follow the clues with friends. Beyond the 52 wardrobe outfits, each secret place holds one rare costume. The two newest are the winged **Firebird** and the **Midnight Sentinel** with a ticking clock on its hat. You can claim one rare costume per room. Open **Esc → Skins** to wear yours.
 
 ## The whole evening in a minute
 

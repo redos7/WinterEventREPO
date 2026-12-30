@@ -26,6 +26,25 @@ pub const GLASS_MEN: &str = "StarlightCabaret.glass.men";
 pub const GLASS_ENTER: &str = "StarlightCabaret.glass.enter";
 pub const GLASS_RIDE: &str = "StarlightCabaret.glass.ride";
 pub const GLASS_TURN: &str = "StarlightCabaret.glass.turn";
+pub const GLASS_TIME: &str = "StarlightCabaret.glass.time";
+const GLASS_SECONDS: u64 = crate::ticks(30.);
+const GLASS_REWIND: u64 = crate::ticks(1.25);
+
+/// A pocket watch keeps just its owner's place in time. The tower, other guests and the train keep going.
+struct GlassWatch {
+    at: Vector,
+    warp: u32,
+    wound: u64,
+    returned: Option<u64>,
+}
+impl GlassWatch {
+    fn live(&self, tick: u64, p: &Player) -> bool {
+        !p.removed && p.in_doorway() && self.warp == p.warp && match self.returned {
+            Some(t) => tick < t + GLASS_REWIND,
+            None => tick < self.wound + GLASS_SECONDS,
+        }
+    }
+}
 
 #[derive(serde::Deserialize)]
 struct GlassPlan {
@@ -44,6 +63,7 @@ fn glass_plan() -> &'static GlassPlan {
 #[derive(Default)]
 pub(crate) struct WinterGlass {
     centre: Option<Vector>,
+    watches: BTreeMap<i32, GlassWatch>,
     /// When the key was last turned inside, and when the globe was wound outside after that.
     turned: u64,
     answered: u64,
@@ -81,9 +101,9 @@ fn install_glass(physics: &mut PhysicsWorld, map: &Map) -> Result<Option<Vector>
 
 /// Whether a body that has the flag stands in the town, and not in the library.
 fn behind_glass(door: Vector, at: Vector) -> bool {
-    far_west(door, at) && !in_film(door, at)
+    far_west(door, at) && !in_film(door, at) && !in_dawn(door, at) && !in_midnight(door, at)
 }
-/// Neither the library nor anything of the estate: the glass, or the film (silent_film.rs).
+/// The glass, film, garden and midnight plaza share the library's collision layer.
 fn far_west(door: Vector, at: Vector) -> bool {
     at.x - door.x < GLASS_WEST + 42.25
 }
@@ -124,15 +144,70 @@ impl Player {
 
 impl Room {
     fn glass_put(&self, state: &mut Value) {
-        if self.glass.centre.is_none() {
-            return;
-        }
-        state["implemented"].as_array_mut().unwrap().push(json!("winter_glass"));
+        let Some(centre) = self.glass.centre else { return };
+        state["implemented"].as_array_mut().unwrap().extend([json!("winter_glass"), json!("glass_watch")]);
         let clock = |t: u64| if t == 0 { 0 } else { crate::activities::Activities::clock(t) };
         let g = &self.glass;
         state["properties"][GLASS_KEY] = json!([clock(g.turned), clock(g.answered), clock(g.finale), g.kind]);
         state["properties"][GLASS_MEN] =
             json!(self.activities.glass.iter().map(|l| (l.spot as i32) << 8 | l.colour as i32).collect::<Vec<_>>());
+        // Only the two edges change over the wire. The face and the falling seconds run on the shared clock.
+        let mut watches = Vec::with_capacity(6 * g.watches.len());
+        for (&a, w) in &g.watches {
+            if self.players.get(&a).is_some_and(|p| w.live(self.tick, p)) {
+                let [x, y, z] = (w.at - centre).to_array().map(|v| (v * 100.).round() as i32);
+                watches.extend([a, clock(w.wound), x, y, z, w.returned.map_or(0, clock)]);
+            }
+        }
+        state["properties"][GLASS_TIME] = json!(watches);
+    }
+
+    fn glass_time(&mut self, actor: i32, token: i64) -> Result<()> {
+        let centre = self.glass.centre.ok_or("unsupported_property")?;
+        let p = self.players.get(&actor).ok_or("not_joined")?;
+        let at = self.physics.bodies[p.body].translation();
+        if !p.behind_glass(self.library_door, at) || !at.is_finite() || at.distance(centre) > GLASS_REACH || at.y < centre.y - 9. {
+            return Err("out_of_reach".into());
+        }
+        if p.removed || p.tumble.is_some() || self.activities.riding(&actor) || p.role.flying || p.role.visit.is_some()
+            || p.seat.is_some() || self.quest.party.active(actor)
+        {
+            return Err("mechanism_busy".into());
+        }
+        let watch = self.glass.watches.get(&actor).filter(|w| w.live(self.tick, p));
+        if token == 0 {
+            // The stock grounding bit lingers after stepping off. Insist on actual fixed town scenery.
+            if watch.is_some() || !p.grounded || p.crouched || self.physics.intersect_shape(
+                Pose::from_translation(at - Vector::Y * 0.85),
+                &SharedShape::ball(0.13),
+                QueryFilter::only_fixed().groups(door_groups(true)).exclude_sensors(),
+            ).next().is_none() {
+                return Err("mechanism_busy".into());
+            }
+            self.glass.watches.insert(actor, GlassWatch { at, warp: p.warp, wound: self.tick.max(1), returned: None });
+        } else {
+            let w = watch.ok_or("mechanism_busy")?;
+            // A return quotes its mark, never client coordinates. Repeats cannot silently place or consume another.
+            if w.returned.is_some() || token != Activities::clock(w.wound) as i64 || self.tick < w.wound + crate::ticks(0.75) {
+                return Err("mechanism_busy".into());
+            }
+            let to = w.at;
+            if self.physics.intersect_shape(
+                Pose::from_translation(to),
+                &SharedShape::capsule_y(0.65, PLAYER_RADIUS - 0.015),
+                player_query(&self.physics, p.collider),
+            ).next().is_some() {
+                return Err("glass_time_taken".into());
+            }
+            self.warp(actor, to, None);
+            let p = self.players.get_mut(&actor).unwrap();
+            p.set_doorway(&mut self.physics, true);
+            let w = self.glass.watches.get_mut(&actor).unwrap();
+            w.warp = p.warp;
+            w.returned = Some(self.tick);
+        }
+        self.revision += 1;
+        Ok(())
     }
     fn glass_inside(&self) -> Vec<i32> {
         self.players
@@ -283,6 +358,11 @@ impl Room {
             }
             true
         });
+        let n = self.glass.watches.len();
+        self.glass.watches.retain(|a, w| self.players.get(a).is_some_and(|p| w.live(self.tick, p)));
+        if self.glass.watches.len() != n {
+            self.revision += 1;
+        }
         let wound = self.activities.globe_wound();
         let fresh = wound != self.glass.wound && wound != 0;
         self.glass.wound = wound;
@@ -388,6 +468,66 @@ mod glass_tests {
         }
         way.push([x - 0.2, z - 1.5]);
         way
+    }
+
+    fn watch(r: &mut Room, actor: i32, token: i32) -> Result<()> {
+        r.action(actor, Action::Property { key: GLASS_TIME.into(), expected: Value::Null, value: json!(token) })
+    }
+
+    #[test]
+    fn pocket_watch_returns_only_its_wearer_even_in_midair() {
+        let mut r = room(2);
+        assert!(watch(&mut r, 1, 0).is_err());
+        go_in(&mut r, 1);
+        let start = at(&r, 1);
+        watch(&mut r, 1, 0).unwrap();
+        let mark = r.snapshot()["properties"][GLASS_TIME].clone();
+        assert_eq!(mark[0], 1);
+        assert_eq!(mark[5], 0);
+        let t = mark[1].as_i64().unwrap() as i32;
+        assert!(watch(&mut r, 1, t).is_err(), "two quick taps");
+        assert!(watch(&mut r, 1, 0).is_err());
+        go(&mut r, 1, &HOUSE[..1]);
+        wait(&mut r, 0.3);
+        assert!(watch(&mut r, 1, t + 1).is_err());
+        assert!(watch(&mut r, 2, t).is_err());
+        r.input(1, Input { seq: r.tick as u32 + 1, jump: true, ..Default::default() }).unwrap();
+        wait(&mut r, 0.25);
+        assert!(!r.players[&1].grounded);
+        watch(&mut r, 1, t).unwrap();
+        assert!(at(&r, 1).distance(start) < 0.01);
+        assert!(r.players[&1].in_doorway());
+        assert_ne!(r.snapshot()["properties"][GLASS_TIME][5], 0);
+        assert!(watch(&mut r, 1, t).is_err());
+        wait(&mut r, 2.);
+        assert_eq!(r.snapshot()["properties"][GLASS_TIME], json!([]));
+        assert!(r.players[&1].grounded && at(&r, 1).distance(start) < 0.2);
+        assert_eq!(r.envelope_trips, [0, 0]);
+    }
+
+    #[test]
+    fn pocket_watch_wont_land_on_a_guest_or_outlive_a_visit() {
+        let mut r = room(2);
+        go_in(&mut r, 1);
+        watch(&mut r, 1, 0).unwrap();
+        let t = Activities::clock(r.tick);
+        let to = r.glass.watches[&1].at;
+        go(&mut r, 1, &HOUSE[..1]);
+        r.warp(2, to, None);
+        r.players.get_mut(&2).unwrap().set_doorway(&mut r.physics, true);
+        wait(&mut r, 0.4);
+        assert_eq!(watch(&mut r, 1, t).unwrap_err(), "glass_time_taken");
+        assert!(watch(&mut r, 2, t).is_err(), "no shared return");
+        watch(&mut r, 2, 0).unwrap();
+        r.glass_leave(2);
+        wait(&mut r, 0.2);
+        assert!(!r.glass.watches.contains_key(&2));
+        wait(&mut r, 30.);
+        assert!(r.glass.watches.is_empty() && watch(&mut r, 1, t).is_err());
+        watch(&mut r, 1, 0).unwrap();
+        assert!(watch(&mut r, 1, t).is_err());
+        r.leave(1).unwrap();
+        assert!(r.glass.watches.is_empty(), "the same actor number can rejoin before the next town tick");
     }
 
     #[test]
@@ -560,7 +700,11 @@ mod glass_tests {
         r.warp(1, r.map.point(GLASS_AT) + Vector::new(-3., -4., 13.4), None);
         r.players.get_mut(&1).unwrap().set_doorway(&mut r.physics, true);
         wait(&mut r, 0.4);
+        watch(&mut r, 1, 0).unwrap();
+        let t = Activities::clock(r.tick);
         ask(&mut r, 1, GLASS_RIDE).unwrap();
+        assert!(watch(&mut r, 1, t).is_err());
+        assert!(watch(&mut r, 1, 0).is_err());
         assert!(r.activities.riding(&1) && r.players[&1].in_doorway());
         let mut quarters = [false; 4];
         for _ in 0..crate::ticks(66.) {
@@ -570,6 +714,7 @@ mod glass_tests {
             quarters[(q.x > 0.) as usize * 2 + (q.z > 0.) as usize] = true;
         }
         assert_eq!(quarters, [true; 4]);
+        assert!(r.glass.watches.is_empty());
         r.action(1, Action::Property { key: GLASS_RIDE.into(), expected: Value::Null, value: json!(0) }).unwrap();
         wait(&mut r, 1.);
         assert!(!r.activities.riding(&1) && r.glass_inside() == [1] && at(&r, 1).y > -5.6, "{:?}", at(&r, 1));

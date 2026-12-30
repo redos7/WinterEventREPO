@@ -18,6 +18,8 @@ const FILM_BEAM: f32 = 1.3;
 /// The screen has been nobody's for this long: not between two videos.
 const FILM_WAITS: u64 = crate::ticks(12.);
 const FILM_ROUND: u64 = crate::ticks(40.);
+/// One still frame per round. Only the projector stops, never the guests or the repair counters.
+const FILM_STILL: u64 = crate::ticks(4.);
 /// What goes wrong, from when to when in the round: the hat, the lamp, the points, the rose. Then they meet, or do not.
 const FILM_WRONG: [[f32; 2]; 4] = [[8., 14.], [15., 21.], [22., 28.], [29., 35.]];
 const FILM_MEET: u64 = crate::ticks(36.);
@@ -35,6 +37,7 @@ const FILM_COLOURED: u64 = crate::ticks(240.);
 pub const FILM_KEY: &str = "StarlightCabaret.film";
 pub const FILM_CAST: &str = "StarlightCabaret.film.cast";
 pub const FILM_ENTER: &str = "StarlightCabaret.film.enter";
+pub const FILM_HOLD: &str = "StarlightCabaret.film.hold";
 
 #[derive(serde::Deserialize)]
 struct FilmPlan {
@@ -58,6 +61,9 @@ pub(crate) struct SilentFilm {
     open: u64,
     /// When the film began, for whoever came in first (0: nobody is there).
     began: u64,
+    /// Start of the current stop and the last round that spent its stop.
+    paused: u64,
+    spent: u64,
     /// In which round each was put right, counted from 1; for how long somebody has been at the lamp or the lever.
     right: [u64; 4],
     held: [u32; 4],
@@ -85,7 +91,7 @@ fn install_film(physics: &mut PhysicsWorld, map: &Map) -> Option<Vector> {
 
 /// Whether a body that has the flag is in the film.
 fn in_film(door: Vector, at: Vector) -> bool {
-    far_west(door, at) && at.z - door.z > FILM_SOUTH - 24.35 // (the door stands at 24.35 of the map)
+    far_west(door, at) && at.z - door.z > FILM_SOUTH - 24.35 && !in_midnight(door, at)
 }
 impl Player {
     fn in_film(&self, door: Option<Vector>, at: Vector) -> bool {
@@ -99,11 +105,13 @@ impl Room {
             return;
         }
         state["implemented"].as_array_mut().unwrap().push(json!("silent_film"));
+        state["implemented"].as_array_mut().unwrap().push(json!("film_hold"));
         let clock = |t: u64| if t == 0 { 0 } else { crate::activities::Activities::clock(t) };
         let f = &self.film;
         let mut row = vec![self.activities.film as i32, clock(f.open), self.host_hall.locked as i32, clock(f.began)];
         row.extend(f.right.iter().map(|r| *r as i32));
         row.extend([clock(f.finale), clock(f.over)]);
+        row.extend([clock(f.paused), f.spent as i32, (FILM_STILL * 1000 / crate::TICK_HZ as u64) as i32]);
         state["properties"][FILM_KEY] = json!(row);
         // An operator can go out of sight or return while the names are on screen.
         // Keep the original cast so a returning guest still gets their credit.
@@ -218,8 +226,40 @@ impl Room {
     }
     /// The round it is, counted from 1, and how many seconds of it have gone.
     fn film_now(&self) -> (u64, f32) {
-        let t = self.tick.saturating_sub(self.film.began);
+        let t = self.tick.saturating_sub(self.film.began + self.film_stopped());
         (t / FILM_ROUND + 1, (t % FILM_ROUND) as f32 / crate::TICK_HZ as f32)
+    }
+    fn film_stopped(&self) -> u64 {
+        if self.film.paused == 0 { 0 } else { self.tick.saturating_sub(self.film.paused).min(FILM_STILL) }
+    }
+    /// A button press is for one particular shot. A late packet must not stop
+    /// the next scene or use up the next round's chance.
+    fn film_hold(&mut self, actor: i32, value: &Value) -> Result<()> {
+        let p = self.players.get(&actor).ok_or("not_joined")?;
+        let at = self.physics.bodies[p.body].translation();
+        if !p.in_film(self.library_door, at) || !at.is_finite() || self.film.centre.is_none() {
+            return Err("out_of_reach".into());
+        }
+        let (round, t) = self.film_now();
+        if p.removed || p.mine || p.tumble.is_some() || p.role.flying || self.quest.party.active(actor)
+            || self.film.began == 0 || self.film.finale != 0 || self.film.over != 0
+            || self.film.paused != 0 || self.film.spent == round
+        {
+            return Err("mechanism_busy".into());
+        }
+        // Wait until a fault can actually be repaired, including the falling rose.
+        let Some(k) = FILM_WRONG.iter().position(|&[from, to]| t >= from + 1. && t < to) else {
+            return Err("mechanism_busy".into());
+        };
+        let offset = (round - 1) * FILM_ROUND * 1000 / crate::TICK_HZ as u64 + FILM_WRONG[k][0] as u64 * 1000;
+        let shot = crate::activities::Activities::clock(self.film.began).wrapping_add(offset as i32);
+        if self.film_right(k) || value.as_i64() != Some(shot as i64) {
+            return Err("mechanism_busy".into());
+        }
+        self.film.paused = self.tick;
+        self.film.spent = round;
+        self.revision += 1;
+        Ok(())
     }
     fn film_right(&self, k: usize) -> bool {
         self.film.right[k] != 0 && self.film_now().0 <= self.film.right[k] + FILM_HOLDS
@@ -255,6 +295,7 @@ impl Room {
                 }
                 self.film.over = if done { self.tick } else { 0 };
                 (self.film.finale, self.film.began, self.film.right, self.film.held) = Default::default();
+                (self.film.paused, self.film.spent) = (0, 0);
                 self.film.cast.clear();
                 self.finery_quests.film = [None; 4];
                 self.revision += 1;
@@ -271,6 +312,7 @@ impl Room {
         if inside.is_empty() {
             if self.film.began != 0 {
                 (self.film.began, self.film.right, self.film.held) = Default::default();
+                (self.film.paused, self.film.spent) = (0, 0);
                 self.finery_quests.film = [None; 4];
                 self.revision += 1;
             }
@@ -281,6 +323,7 @@ impl Room {
             self.revision += 1;
         }
         let (round, t) = self.film_now();
+        let mut repaired = false;
         for k in 0..4 {
             let [from, to] = FILM_WRONG[k];
             if self.film_right(k) || !(from..to).contains(&t) {
@@ -305,8 +348,16 @@ impl Room {
                 self.finery_quests.film[k] = helper.and_then(|a| self.finery_person(a));
                 self.film.right[k] = round;
                 self.film.held[k] = 0;
+                repaired = true;
                 self.revision += 1;
             }
+        }
+        // Advance the origin once on release, instead of broadcasting a moving
+        // timestamp throughout the pause. Both clocks agree for late arrivals.
+        if self.film.paused != 0 && (repaired || self.film_stopped() == FILM_STILL) {
+            self.film.began += self.film_stopped();
+            self.film.paused = 0;
+            self.revision += 1;
         }
         if (self.tick - self.film.began) % FILM_ROUND >= FILM_MEET && (0..4).all(|k| self.film_right(k)) {
             self.film.finale = self.tick;
@@ -444,6 +495,90 @@ mod film_tests {
         wait(r, 1.2);
         assert!(r.film_right(k), "{k} at {:?} held {:?}", r.film_now(), r.film.held);
         stand(r, actor, -12., -6.);
+    }
+
+    fn freeze(r: &mut Room, actor: i32, shot: i32) -> Result<()> {
+        r.action(actor, Action::Property { key: FILM_HOLD.into(), expected: Value::Null, value: json!(shot) })
+    }
+
+    #[test]
+    fn a_late_arrival_can_catch_the_stopped_hat_and_only_the_catcher_gets_credit() {
+        let mut r = open(2);
+        go_in(&mut r, 1);
+        let began = r.film.began;
+        let stamp = crate::activities::Activities::clock(began);
+        until(&mut r, 10.);
+        assert!(freeze(&mut r, 2, stamp + 8000).is_err(), "outside the film");
+        assert!(freeze(&mut r, 1, stamp + 15000).is_err(), "not this shot");
+        freeze(&mut r, 1, stamp + 8000).unwrap();
+        let now = r.film_now();
+        let paused = r.tick;
+        go_in(&mut r, 2);
+        wait(&mut r, 1.);
+        assert_eq!(r.film_now(), now);
+        assert!(freeze(&mut r, 2, stamp + 8000).is_err());
+        let row = r.snapshot()["properties"][FILM_KEY].clone();
+        assert_eq!(row[10], crate::activities::Activities::clock(paused));
+        assert_eq!((row[11].as_i64(), row[12].as_i64()), (Some(1), Some(4000)));
+        let hat = film_hat(now.1 - 8.);
+        stand(&mut r, 2, hat.x, hat.z);
+        wait(&mut r, 0.3);
+        assert!(r.film_right(0) && r.film.paused == 0 && r.film_now().1 > now.1);
+        assert_eq!(r.finery_progress(&r.players[&1])[4], 0);
+        assert_eq!(r.finery_progress(&r.players[&2])[4], 1);
+        until(&mut r, 16.);
+        let next = crate::activities::Activities::clock(r.film.began) + 15000;
+        assert!(freeze(&mut r, 2, next).is_err(), "one stop for the entire audience");
+    }
+
+    #[test]
+    fn film_stop_expires_once_and_a_stale_press_cannot_reach_the_next_round() {
+        let mut r = open(2);
+        go_in(&mut r, 1);
+        let began = r.film.began;
+        let stamp = crate::activities::Activities::clock(began);
+        assert!(freeze(&mut r, 1, stamp + 8000).is_err(), "opening titles");
+        until(&mut r, 27.7);
+        freeze(&mut r, 1, stamp + 22000).unwrap();
+        for _ in 0..42 {
+            wait(&mut r, 0.1);
+            assert!(freeze(&mut r, 1, stamp + 22000).is_err());
+        }
+        assert_eq!(r.film.began, began + FILM_STILL);
+        assert_eq!(r.film.paused, 0);
+        assert!((r.film_now().1 - 27.9).abs() < 0.05);
+        until(&mut r, 23.);
+        assert!(freeze(&mut r, 1, stamp + 22000).is_err());
+        freeze(&mut r, 1, stamp + 4000 + 40000 + 22000).unwrap();
+        r.leave(1).unwrap();
+        wait(&mut r, 0.3);
+        assert_eq!((r.film.began, r.film.paused, r.film.spent), (0, 0, 0));
+        go_in(&mut r, 2);
+        assert_eq!(r.film_now().0, 1);
+    }
+
+    #[test]
+    fn the_projector_waits_for_the_repair_but_the_finale_never_stops() {
+        let mut r = open(1);
+        go_in(&mut r, 1);
+        r.film.right = [1, 0, 1, 1];
+        let stamp = crate::activities::Activities::clock(r.film.began);
+        until(&mut r, 10.);
+        assert!(freeze(&mut r, 1, stamp + 8000).is_err(), "already repaired");
+        until(&mut r, 20.5);
+        stand(&mut r, 1, 0.8, 1.7);
+        wait(&mut r, 0.2);
+        assert_ne!(r.film.held[1], 0);
+        freeze(&mut r, 1, stamp + 15000).unwrap();
+        wait(&mut r, 0.7);
+        assert_eq!(r.film.right, [1; 4]);
+        assert_eq!(r.film.paused, 0);
+        until(&mut r, 36.2);
+        assert_ne!(r.film.finale, 0);
+        let finale = r.film.finale;
+        assert!(freeze(&mut r, 1, stamp + 15000).is_err());
+        wait(&mut r, 11.);
+        assert!(r.film_ended() && r.film.cast == [1] && r.film.finale == finale);
     }
 
     #[test]
@@ -804,7 +939,7 @@ mod film_tests {
                 "guest {a} walked {}, stood {} ticks", guest.walked, guest.stood);
         }
         assert_eq!(owner(&r), Some(1), "of those who have none, the one who came in first");
-        assert_eq!(r.snapshot()["properties"][FINERIES_KEY], json!([2, 0, 0, 1]));
+        assert_eq!(r.snapshot()["properties"][FINERIES_KEY], json!([2, 0, 0, 1, 0, 0]));
         r.fineries_ask(1, 2).unwrap();
         wait(&mut r, 24.);
         let p = &r.players[&1];

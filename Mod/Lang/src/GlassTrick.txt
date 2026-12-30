@@ -1,0 +1,24 @@
+= Карманные часы • Посмотрите под ноги, чтобы запомнить место
+> Pocket watch • Look down to mark your spot
+=    Запомнить место • На возврат есть 30 с
+>    Mark your spot • Return within 30 s
+= Часы заведены • Место сохранено на 30 с
+> Watch wound • Your spot is marked for 30 s
+=    Вернуться по часам • Осталось {0} с
+>    Rewind to your spot • {0} s left
+= Место занято • Попробуйте ещё раз
+> Someone is on your spot • Try again
+= Часы вернули вас на место
+> Back at your mark
+= Встаньте в полный рост, чтобы завести часы
+> Stand upright to wind your watch
+= Время вышло • Часы остановились
+> Time's up • Your watch has stopped
+= Заводим часы…
+> Winding your watch…
+= Переводим стрелки назад…
+> Turning back the hands…
+=    Вернуться по часам • {0} м • Осталось {1} с
+>    Rewind • {0} m away • {1} s left
+=    Войти в вагон • Часы забудут место
+>    Board the train • Your mark will disappear

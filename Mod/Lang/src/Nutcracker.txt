@@ -1,0 +1,10 @@
+= Страж полуночи • Дважды перепрыгните стрелку
+> Midnight Sentinel • Jump over the clock hand twice
+= Ваши прыжки 1/2 • Ещё раз перепрыгните стрелку
+> Your jumps 1/2 • Jump over the clock hand once more
+= Ваши прыжки 2/2 • Доведите бой до 12 и останьтесь на салют
+> Your jumps 2/2 • Ring all 12 chimes and stay for the fireworks
+= Перепрыгивайте стрелку между золотыми кольцами. Каждый удачный прыжок даёт один удар курантов из двенадцати. Стражем станет тот, кто первым перепрыгнет стрелку дважды и останется на площади ещё 4 секунды после начала салюта.
+> Jump over the clock hand between the golden rings. Each successful jump rings one of twelve chimes. The first guest to clear the hand twice and stay in the square for the first 4 seconds of the fireworks becomes the Sentinel.
+= Ваши прыжки в этом круге {0}/2
+> Your jumps this round {0}/2

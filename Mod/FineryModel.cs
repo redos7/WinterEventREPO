@@ -92,7 +92,7 @@ namespace StarlightCabaret
         }
 
         /// Socket by socket. The renderers come back in the order of the pieces.
-        internal GameObject[] Attach(Func<string, Transform> mountFor, int layer, List<Renderer> near, List<Renderer> far)
+        internal GameObject[] Attach(Func<string, Transform> mountFor, int layer, List<Renderer> near, List<Renderer> far, Action<string, Transform> onRoot = null)
         {
             var roots = new Dictionary<string, GameObject>();
             try
@@ -105,6 +105,7 @@ namespace StarlightCabaret
                         if (!mount) throw new InvalidDataException("Missing socket " + piece.Socket);
                         roots[piece.Socket] = root = new GameObject("Christmas wardrobe • finery") { layer = layer };
                         root.transform.SetParent(mount, false);
+                        onRoot?.Invoke(piece.Socket, root.transform);
                     }
                     var go = new GameObject("Finery") { layer = layer };
                     go.transform.SetParent(root.transform, false);

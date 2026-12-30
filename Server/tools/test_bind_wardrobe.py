@@ -111,14 +111,22 @@ class Wardrobe(unittest.TestCase):
         self.assertEqual(len(list(self.state.glob("*.bak"))), 2)
 
     def test_personal_keepsake_only_and_multiple_legacy_suits(self):
-        self.doc["rooms"][ROOM]["fineries"] = [None, {"who": OLD_A, "at": 36}]
+        self.doc["rooms"][ROOM]["fineries"] = [None, None, None, None, {"who": OLD_A, "at": 36}]
         self.save.write_text(json.dumps(self.doc))
         result = self.cli("--apply")
         self.assertEqual(result.returncode, 0, result.stderr)
         saved = json.loads(self.save.read_bytes())["rooms"][ROOM]
         self.assertEqual(saved["finery"]["who"], NEW_A)
-        self.assertEqual(saved["fineries"][1], {"who": NEW_A, "at": 36})
+        self.assertEqual(saved["fineries"][4], {"who": NEW_A, "at": 36})
         self.assertEqual(saved["flowers"][0]["who"], NEW_B)
+
+    def test_sentinel_survives_binding_on_the_seventh_stand(self):
+        self.doc["rooms"][ROOM]["fineries"].extend([None, {"who": OLD_B, "at": 42, "taken": True, "on": True}])
+        self.save.write_text(json.dumps(self.doc))
+        result = self.cli("--apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        saved = json.loads(self.save.read_bytes())["rooms"][ROOM]
+        self.assertEqual(saved["fineries"][4:], [None, {"who": NEW_B, "at": 42, "taken": True, "on": True}])
 
     def test_reject_bad_batches_as_a_whole(self):
         for bad in ({}, [], {"Mira": A, "Гос": B}, {"Mira": A, "Mira ": B}, {"Mira": A, "Гость": A.upper()},
@@ -145,7 +153,7 @@ class Wardrobe(unittest.TestCase):
             doc["rooms"][ROOM].update(bad)
             self.save.write_text(json.dumps(doc))
             self.refuse()
-        for bad in ({"fineries": [None] * 5}, {"gears": [OLD_A, OLD_A]}, {"tree": [None]},
+        for bad in ({"fineries": [None] * 7}, {"gears": [OLD_A, OLD_A]}, {"tree": [None]},
                     {"flowers": [{"who": OLD_B, "spot": 120, "colour": 1}]},
                     {"finery": {"who": OLD_A, "at": MAX, "taken": 1}}, {"owl_sent": 51}):
             doc = copy.deepcopy(self.doc)

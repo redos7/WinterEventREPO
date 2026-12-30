@@ -75,7 +75,7 @@ namespace StarlightCabaret
 
             void Living()
             {
-                float t = Time.unscaledTime % 3600, dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
+                float t = SetTime % 3600, dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
                 signT.localRotation = Quaternion.Euler(0, 0, 7 * Mathf.Sin(t * 1.3f) * (.6f + .4f * Mathf.Sin(t * .31f)));
                 if (piano && piano.volume > .02f) crankT.localRotation *= Quaternion.Euler(0, 0, -150 * dt);
                 var c = catMesh[t % 5.3f < .5f || t % 8.7f > 8.2f ? 1 : 0]; if (catFrame.sharedMesh != c) catFrame.sharedMesh = c;

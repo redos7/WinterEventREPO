@@ -18,7 +18,7 @@ namespace StarlightCabaret
             AudioSource wind, knock, works, hearthSound, strike, box;
             Task<float[]> carol;
             Light star;
-            float gale, drift;
+            float gale, drift, snowRewound;
             int heardKnock, heardWinding, heardFinale;
 
             ParticleSystem Cloud(string name, int most, int queue)
@@ -128,6 +128,7 @@ namespace StarlightCabaret
                 int tap = Prop("StarlightCabaret.rail.tap"), wound = Prop("StarlightCabaret.rail.globe");
                 float finale = Since(2), storm = 0;
                 WatchLights(near, finale);
+                if (Inside) WatchHands();
                 if (AgeOf(wound) < 12) storm = .5f * Mathf.Clamp01((12 - AgeOf(wound)) / 3);
                 if (AgeOf(tap) < 7) storm = Mathf.Max(storm, 1 - AgeOf(tap) / 7);
                 if (finale < 60) storm = Mathf.Max(storm, Mathf.Clamp01(finale / 2) * Mathf.Clamp01((60 - finale) / 12));
@@ -157,8 +158,12 @@ namespace StarlightCabaret
                 Vector3 middle = Inside ? eye.transform.position : CabaretPlugin.Origin + new Vector3(0, 1.6f, -38.4f);
                 Vector3 span = Inside ? new Vector3(15, 8, 15) : new Vector3(7.6f, 3.2f, 5.6f);
                 // Integrate wind over time. A change in the storm must not reapply the new speed to the whole evening.
-                float t = Time.time;
-                drift += Time.deltaTime * (Inside ? gale : .35f);
+                // A watch only turns time back for its wearer. Integrate the lift so that the
+                // flakes resume falling from where the return left them, even through a storm.
+                float reverse = Inside && returned != 0 ? 2.3f * Mathf.Sin(Mathf.PI * backAge / 1.25f) : 0;
+                snowRewound += Time.deltaTime * reverse;
+                float t = Time.time - snowRewound;
+                drift += Time.deltaTime * (Inside ? gale : .35f) * (1 - reverse);
                 float strength = Inside ? .8f + .2f * gale : Mathf.Clamp01(finale / 3) * Mathf.Clamp01((60 - finale) / 8);
                 int count = Inside ? Mathf.RoundToInt(Mathf.Lerp(190, fall.Length, gale)) : 220;
                 for (int i = 0; i < count; i++)

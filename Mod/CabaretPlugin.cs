@@ -11,7 +11,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.99")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.34.100")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -432,6 +432,17 @@ namespace StarlightCabaret
             bool pressed=input && Pad.KeyDown(use.Value) && Time.unscaledTime>=nextAction;
             if(pressed)nextAction=Time.unscaledTime+.35f;
             if(Places.RideSky(pc,input,pressed,use.Value,Travel,out var flightHint)){hint=flightHint;return;}
+            if(Places.InMidnight(pc.rb.position) && NativeCabaretClient.InDoorway)
+            {
+                if(!Places.UseKin(pressed,use.Value,out hint))Places.UseMidnight(pos,pressed,use.Value,out hint);
+                return;
+            }
+            // Like the other far-west worlds, the garden has its own exits.
+            if(Places.InDawn(pc.rb.position) && NativeCabaretClient.InDoorway)
+            {
+                if(!Places.UseKin(pressed,use.Value,out hint))Places.UseDawn(pos,pressed,use.Value,out hint);
+                return;
+            }
             // Behind the glass nothing of the hall is within reach; only the room it stands in goes on.
             if(Places.TownBounds(pos))
             {
@@ -441,16 +452,16 @@ namespace StarlightCabaret
                 if(!Places.UseKin(pressed,use.Value,out hint))Places.UseTown(pressed,use.Value,out hint);
                 return;
             }
-            // In the film neither: nothing there is done with a key.
+            // A reserved costume takes priority over stopping the film.
             if(Places.Filmed)
             {
-                if(!Places.UseKin(pressed,use.Value,out hint))hint="";
+                if(!Places.UseKin(pressed,use.Value,out hint))Places.UseFilmHold(pressed,use.Value,out hint);
                 return;
             }
             // On the high road nothing of the estate is within reach.
             if(Places.OnHigh)
             {
-                if(!Places.UseKin(pressed,use.Value,out hint))hint=Places.HighHint;
+                if(!Places.UseKin(pressed,use.Value,out hint)&&!Places.WeaveStars(pressed,use.Value,out hint))hint=Places.HighHint;
                 estate.Tick(pos+Vector3.up*200,Festival);
                 return;
             }
@@ -490,6 +501,8 @@ namespace StarlightCabaret
             hall.ShowThirdChairs(!NativeCabaretClient.Active||NativeCabaretClient.Implements("third_chairs"));
             hall.ShowCourtLogs(!NativeCabaretClient.Active||NativeCabaretClient.Implements("court_logs"));
             if(Places.RideSpecial(pc,pressed,use.Value,Travel,out var specialHint)){hint=specialHint;return;}
+            if(input && carried<0 && Places.UseMidnight(pos,pressed,use.Value,out var parcelHint)){hint=parcelHint;return;}
+            if(input && carried<0 && Places.UseDawn(pos,pressed,use.Value,out var featherHint)){hint=featherHint;return;}
             if(input && carried<0 && Places.UseRoute(pos,pressed,use.Value,out var routeHint)){hint=routeHint;return;}
             string drinkHint="";
             if(drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out drinkHint)){hint=drinkHint;return;}

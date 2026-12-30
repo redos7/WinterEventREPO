@@ -19,7 +19,7 @@ LIMIT = 2 * 1024 * 1024  # engine.rs, both the checkpoint and its side file
 U64 = (1 << 64) - 1
 HEX_ID = re.compile(r"[0-9a-fA-F]{64}")
 DECORATIONS = {"tree": 240, "glass": 96, "flowers": 120}
-SUITS = ("Brass", "Glass", "Water", "High Road", "Film")
+SUITS = ("Brass", "Glass", "Water", "High Road", "Film", "Firebird", "Midnight Sentinel")
 
 
 def require(condition, message):

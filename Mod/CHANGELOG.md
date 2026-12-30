@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.34.100
+
+- The estate now has **seven secret places**, including two new ones. Each holds a rare costume. Each guest can claim one rare costume per room.
+- A feather in the greenhouse leads to the **Garden of the First Sun**. Open five buds, jump from the golden rings to ride the wind and call the Firebird from the nest at the summit. The Firebird costume has a golden crest, moving wings and a fan of tail feathers. Jump to scatter glowing feathers.
+- Follow the ticking behind the hall’s Christmas tree to **Midnight Chimes**, high above the snowy rooftops. Jump over the sweeping clock hand as it speeds up. Alone or together, ring twelve chimes to start the New Year fireworks.
+- The **Midnight Sentinel** uniform goes to the first eligible guest to clear the hand twice and stay in the square for the first four seconds of the fireworks. The clock on the hat ticks, the plume sways and the winding key turns faster as you run. The enamel dial reflects the tower and fireworks, and light from the hand glides across the gold braid.
+- In the snow globe, mark a spot with the pocket watch and rewind to it within 30 seconds. Beneath the ice, crouch as the rings meet to help light a lantern. In the cloud hall, stand on one star and aim at another to draw a line, or link stars with a friend.
+- The cast can freeze a faulty frame in the silent film once per loop for up to four seconds. Everyone can move and repair the scene while the projector stands still.
+- Back up the world before the first visit. Update the mod and the native world together. Existing costumes keep their wardrobe slots.
+
+- В усадьбе теперь **семь тайных мест**. В каждом спрятан редкий костюм. В одной комнате гость может получить только один такой костюм.
+- Перо в оранжерее укажет путь в **Сад первого солнца**. По пути наверх раскройте пять бутонов. Прыгните из золотого кольца, и ветер перенесёт вас через арку. У гнезда на вершине позовите Жар-птицу. У её костюма золотой хохолок, подвижные крылья и пышный хвост. При прыжке разлетаются светящиеся перья.
+- **Бой курантов** начинается с тикающего подарка за ёлкой в зале. Потяните за ленту, чтобы оказаться на циферблате над заснеженными крышами. Перепрыгивайте стрелку огромных часов, пока она набирает скорость. На двенадцатом ударе начнётся новогодний салют. Играть можно и в одиночку, и с друзьями.
+- Мундир **Стража полуночи** получит тот из гостей без редкого костюма, кто первым дважды перепрыгнет стрелку и останется на площади ещё четыре секунды после начала салюта. На кивере идут часы, плюмаж покачивается, а на бегу заводной ключ на спине крутится быстрее. В эмали циферблата отражаются башня и салют, по золотым шнурам мундира скользят блики от стрелки.
+- В снежном шаре отметьте место карманными часами и вернитесь к нему в течение 30 секунд. Подо льдом присядьте, когда кольца совпадут, чтобы помочь зажечь фонарь. В облачном зале встаньте на звезду и направьте взгляд на другую, чтобы провести линию, или соединяйте звёзды вдвоём.
+- В немом кино раз за показ можно остановить плёнку на испорченном кадре. Пауза длится до четырёх секунд. Пока проектор стоит, все игроки могут двигаться и вместе исправлять сцену.
+- Перед первым запуском сохраните резервную копию мира. Обновите мод и игровой сервер вместе. Прежние костюмы сохранят свои места в гардеробе.
+
 ## 2.34.99
 
 - Prison: a school slate, chalk in three colours and a wet rag. You draw where you look and the line is there at once; the others watch it grow. A drawing stays for the next evening too, until somebody wipes it off.

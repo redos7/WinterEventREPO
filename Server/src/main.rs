@@ -265,7 +265,7 @@ fn session(
 /// The one thing there is one of: whether somebody has it, and letting it go again. For the server's own user, on its own
 /// machine; the running world answers, a stopped one's save is only read.
 fn finery(dir: &std::path::Path, what: &str) -> Result<(), Box<dyn std::error::Error>> {
-    const RELEASE: [&str; 5] = ["release", "release1", "release2", "release3", "release4"];
+    const RELEASE: [&str; 7] = ["release", "release1", "release2", "release3", "release4", "release5", "release6"];
     if what != "status" && !RELEASE.contains(&what) {
         return Err(format!("Usage: red-native-world finery <private-state-dir> status|{}", RELEASE.join("|")).into());
     }

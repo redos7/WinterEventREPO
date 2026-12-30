@@ -836,6 +836,94 @@
    "ru": "Ангел",
    "en": "Angel"
   },
+  "dawngarden.101783e1": {
+   "ru": "Ваши бутоны {0}/2",
+   "en": "Your buds {0}/2"
+  },
+  "dawngarden.1ba3031c": {
+   "ru": "Под лимонным деревом мерцает перо • Присядьте",
+   "en": "A feather glimmers under the lemon tree • Crouch"
+  },
+  "dawngarden.1f7bb135": {
+   "ru": "Ещё спит бутон {0} • Вернитесь по мостам",
+   "en": "Bud {0} is still asleep • Head back across the bridges"
+  },
+  "dawngarden.2252673e": {
+   "ru": "Сад первого солнца • Идите за огоньками",
+   "en": "Garden of the First Sun • Follow the lights"
+  },
+  "dawngarden.2cf2dad3": {
+   "ru": "Прыгните • Ветер перенесёт вас через арку",
+   "en": "Jump to ride the wind over the arch"
+  },
+  "dawngarden.47cd5084": {
+   "ru": "Все пять цветов раскрылись • Поднимитесь к гнезду",
+   "en": "All five flowers are open • Climb to the nest"
+  },
+  "dawngarden.647de9aa": {
+   "ru": "Редкие костюмы • Гостю достанется только один",
+   "en": "Rare costumes • Only one per guest"
+  },
+  "dawngarden.65a885c9": {
+   "ru": "   Коснуться тёплого пера",
+   "en": "   Touch the warm feather"
+  },
+  "dawngarden.6fce5e68": {
+   "ru": "В комнате по одному костюму каждого вида. Гостю достанется только один.",
+   "en": "There is one costume of each kind in the room. Each guest may keep only one."
+  },
+  "dawngarden.76503014": {
+   "ru": "По пути наверх раскройте пять бутонов по очереди. Коснитесь хотя бы двух разных бутонов сами. Если друг уже раскрыл цветок, он всё равно откликнется. На вершине позовите Жар-птицу и дождитесь рассвета у стойки.",
+   "en": "Open the five buds in order on your climb. Touch at least two different buds yourself. A flower a friend has opened will still answer you. Call the Firebird at the top and wait for dawn by the stand."
+  },
+  "dawngarden.98a54a17": {
+   "ru": "   Коснуться цветка",
+   "en": "   Touch the flower"
+  },
+  "dawngarden.9ac66119": {
+   "ru": "   Коснуться цветка в прыжке",
+   "en": "   Touch the flower mid-jump"
+  },
+  "dawngarden.9cba9ce5": {
+   "ru": "Жар-птица • Коснитесь двух разных бутонов сами",
+   "en": "Firebird • Touch two different buds yourself"
+  },
+  "dawngarden.b28b8fde": {
+   "ru": "Ваши бутоны 2/2 • Встретьте Жар-птицу на вершине",
+   "en": "Your buds 2/2 • Meet the Firebird at the top"
+  },
+  "dawngarden.b9ade782": {
+   "ru": "   Позвать Жар-птицу",
+   "en": "   Call the Firebird"
+  },
+  "dawngarden.bd3e0b81": {
+   "ru": "Ваши бутоны 1/2 • Можно коснуться и раскрытого",
+   "en": "Your buds 1/2 • Open flowers count too"
+  },
+  "dawngarden.bd85ef64": {
+   "ru": "В листве что-то шевелится…",
+   "en": "Something stirs among the leaves…"
+  },
+  "dawngarden.c83793c5": {
+   "ru": "   Присесть и коснуться цветка",
+   "en": "   Crouch and touch the flower"
+  },
+  "dawngarden.d2cd8ef8": {
+   "ru": "Сад просыпается • Цветы {0}/5",
+   "en": "The garden stirs • Flowers {0}/5"
+  },
+  "dawngarden.e1c385eb": {
+   "ru": "Встаньте в золотой круг и прыгните",
+   "en": "Step into the golden ring and jump"
+  },
+  "dawngarden.e98903c0": {
+   "ru": "   Вернуться в оранжерею",
+   "en": "   Return to the greenhouse"
+  },
+  "dawngarden.f81c9759": {
+   "ru": "Смотрите на гнездо",
+   "en": "Look at the nest"
+  },
   "deskcoins.04c91be4": {
    "ru": "Ещё раз — ",
    "en": "Press again — "
@@ -4036,6 +4124,78 @@
    "ru": "Билет можно использовать после выхода из комнаты задания",
    "en": "Use your ticket after leaving the quest room"
   },
+  "filmtrick.1ab142a2": {
+   "ru": "Метка слева",
+   "en": "Look left"
+  },
+  "filmtrick.2f4bd89f": {
+   "ru": "Постойте у стрелки",
+   "en": "Stand by the switch"
+  },
+  "filmtrick.33750630": {
+   "ru": "СТОП-КАДР\nПостойте у стрелки!",
+   "en": "FREEZE FRAME\nStand by the switch!"
+  },
+  "filmtrick.34e3e49c": {
+   "ru": "Стоп-кадр • Ещё {0} с",
+   "en": "Freeze frame • {0}s left"
+  },
+  "filmtrick.3687635d": {
+   "ru": "СТОП-КАДР\nПоймайте шляпу!",
+   "en": "FREEZE FRAME\nCatch the hat!"
+  },
+  "filmtrick.39a9fedc": {
+   "ru": "Сцена спасена • Исправлено {0}/4",
+   "en": "Scene saved • {0}/4 fixed"
+  },
+  "filmtrick.7bacab16": {
+   "ru": "СТОП-КАДР\nПодберите розу!",
+   "en": "FREEZE FRAME\nPick up the rose!"
+  },
+  "filmtrick.9297616d": {
+   "ru": "Подпрыгните за шляпой",
+   "en": "Jump to catch the hat"
+  },
+  "filmtrick.9bd82cc7": {
+   "ru": "Обернитесь к метке",
+   "en": "Turn around to find the mark"
+  },
+  "filmtrick.a0f1caef": {
+   "ru": "Метка справа",
+   "en": "Look right"
+  },
+  "filmtrick.bb5b4b75": {
+   "ru": "Постойте у фонаря",
+   "en": "Stand by the lamp"
+  },
+  "filmtrick.bd603e0d": {
+   "ru": "СТОП-КАДР\nПодпрыгните за шляпой!",
+   "en": "FREEZE FRAME\nJump to catch the hat!"
+  },
+  "filmtrick.c1bff03b": {
+   "ru": "   Стоп-кадр на {0} с • Один раз за круг",
+   "en": "   Freeze the frame for {0}s • Once per loop"
+  },
+  "filmtrick.d0da451d": {
+   "ru": "СТОП-КАДР\nПостойте у фонаря!",
+   "en": "FREEZE FRAME\nStand by the lamp!"
+  },
+  "filmtrick.dd30228f": {
+   "ru": "Поймайте шляпу",
+   "en": "Catch the hat"
+  },
+  "filmtrick.e2193723": {
+   "ru": "Подберите розу",
+   "en": "Pick up the rose"
+  },
+  "filmtrick.f1cd14cd": {
+   "ru": "Стоп-кадр • {0} с • {1}",
+   "en": "Freeze frame • {0}s • {1}"
+  },
+  "filmtrick.f5ae87ff": {
+   "ru": "Останавливаем плёнку…",
+   "en": "Stopping the reel…"
+  },
   "finerykin.106fc6b7": {
    "en": "Make at least two links in one pattern. Alone, stand on your first star for two seconds and each new one for five. With a friend, stand on different stars until a thread appears. Make seven links in all and stay in High Hall for the rising stars.",
    "ru": "Проведите хотя бы две линии в одном узоре. В одиночку стойте 2 секунды на первой звезде и по 5 на каждой новой. Вдвоём встаньте на разные звёзды до появления нити. Доведите узор до семи линий и дождитесь его восхода в верхнем зале."
@@ -4427,6 +4587,54 @@
   "glass.turnkey": {
    "ru": "   Повернуть ключ",
    "en": "   Turn the key"
+  },
+  "glasstrick.0a9bbc57": {
+   "ru": "   Вернуться по часам • {0} м • Осталось {1} с",
+   "en": "   Rewind • {0} m away • {1} s left"
+  },
+  "glasstrick.0ed30dd4": {
+   "ru": "Время вышло • Часы остановились",
+   "en": "Time's up • Your watch has stopped"
+  },
+  "glasstrick.18a20b83": {
+   "ru": "   Вернуться по часам • Осталось {0} с",
+   "en": "   Rewind to your spot • {0} s left"
+  },
+  "glasstrick.2c39ca55": {
+   "ru": "   Войти в вагон • Часы забудут место",
+   "en": "   Board the train • Your mark will disappear"
+  },
+  "glasstrick.2d4d31b0": {
+   "ru": "Карманные часы • Посмотрите под ноги, чтобы запомнить место",
+   "en": "Pocket watch • Look down to mark your spot"
+  },
+  "glasstrick.4f0842cb": {
+   "ru": "Место занято • Попробуйте ещё раз",
+   "en": "Someone is on your spot • Try again"
+  },
+  "glasstrick.51adda1a": {
+   "ru": "   Запомнить место • На возврат есть 30 с",
+   "en": "   Mark your spot • Return within 30 s"
+  },
+  "glasstrick.876a8ec7": {
+   "ru": "Переводим стрелки назад…",
+   "en": "Turning back the hands…"
+  },
+  "glasstrick.8b15c45b": {
+   "ru": "Заводим часы…",
+   "en": "Winding your watch…"
+  },
+  "glasstrick.9664f195": {
+   "ru": "Часы заведены • Место сохранено на 30 с",
+   "en": "Watch wound • Your spot is marked for 30 s"
+  },
+  "glasstrick.c64abb7d": {
+   "ru": "Часы вернули вас на место",
+   "en": "Back at your mark"
+  },
+  "glasstrick.e6e898d9": {
+   "ru": "Встаньте в полный рост, чтобы завести часы",
+   "en": "Stand upright to wind your watch"
   },
   "halllightscenes.0a7c9dbb": {
    "ru": "шар и цветные лучи, весело",
@@ -5724,6 +5932,62 @@
    "ru": "Назад",
    "en": "Back"
   },
+  "midnightchimes.03d06adb": {
+   "ru": "   Вернуться к ёлке в зале",
+   "en": "   Return to the tree in the hall"
+  },
+  "midnightchimes.068718da": {
+   "ru": "Новый круг через {0} с",
+   "en": "New round in {0}s"
+  },
+  "midnightchimes.1fd63bf2": {
+   "ru": "Прыгайте! • Куранты {0}/12",
+   "en": "Jump now! • Chimes {0}/12"
+  },
+  "midnightchimes.2672afc3": {
+   "ru": "   Потянуть за золотую ленту",
+   "en": "   Pull the golden ribbon"
+  },
+  "midnightchimes.5446586b": {
+   "ru": "С Новым годом!",
+   "en": "Happy New Year!"
+  },
+  "midnightchimes.875d8740": {
+   "ru": "Вместе! • Куранты {0}/12",
+   "en": "Together! • Chimes {0}/12"
+  },
+  "midnightchimes.9d39375f": {
+   "ru": "Есть! • Куранты {0}/12 • Ваши прыжки {1}/2",
+   "en": "Nice! • Chimes {0}/12 • Your jumps {1}/2"
+  },
+  "midnightchimes.ae9681d3": {
+   "ru": "В коробке тикают часы…",
+   "en": "Something is ticking in the box…"
+  },
+  "midnightchimes.b5c3bdf1": {
+   "ru": "Перепрыгните стрелку • Куранты {0}/12 • Вы {1}/2",
+   "en": "Jump over the hand • Chimes {0}/12 • You {1}/2"
+  },
+  "midnightchimes.c06b6aa2": {
+   "ru": "Подарок тикает • Присядьте у банта",
+   "en": "A ticking present • Crouch by the bow"
+  },
+  "midnightchimes.cfd925c1": {
+   "ru": "Перепрыгните стрелку • Куранты {0}/12",
+   "en": "Jump over the hand • Chimes {0}/12"
+  },
+  "midnightchimes.d1ae6728": {
+   "ru": "С Новым годом! • Смотрите на небо",
+   "en": "Happy New Year! • Look up at the sky"
+  },
+  "midnightchimes.d4bc13e7": {
+   "ru": "Бой курантов {0}/12 • Встаньте между золотыми кольцами",
+   "en": "Chimes {0}/12 • Stand between the gold rings"
+  },
+  "midnightchimes.f1c84e8f": {
+   "ru": "Страж полуночи ваш • Заберите у цифры V",
+   "en": "The Midnight Sentinel is yours • Collect it by V"
+  },
   "midnightpost.0fa3f7dd": {
    "ru": "ель",
    "en": "fir"
@@ -5947,6 +6211,26 @@
   "nativecabaretclient.fb84e0b6": {
    "ru": "Связь прервалась. Возвращаемся… (",
    "en": "The connection was lost. Coming back… ("
+  },
+  "nutcracker.43bb1455": {
+   "ru": "Ваши прыжки в этом круге {0}/2",
+   "en": "Your jumps this round {0}/2"
+  },
+  "nutcracker.6521fb0f": {
+   "ru": "Ваши прыжки 1/2 • Ещё раз перепрыгните стрелку",
+   "en": "Your jumps 1/2 • Jump over the clock hand once more"
+  },
+  "nutcracker.aa76e8b4": {
+   "ru": "Ваши прыжки 2/2 • Доведите бой до 12 и останьтесь на салют",
+   "en": "Your jumps 2/2 • Ring all 12 chimes and stay for the fireworks"
+  },
+  "nutcracker.bd416cc3": {
+   "ru": "Страж полуночи • Дважды перепрыгните стрелку",
+   "en": "Midnight Sentinel • Jump over the clock hand twice"
+  },
+  "nutcracker.fa1ec6b4": {
+   "ru": "Перепрыгивайте стрелку между золотыми кольцами. Каждый удачный прыжок даёт один удар курантов из двенадцати. Стражем станет тот, кто первым перепрыгнет стрелку дважды и останется на площади ещё 4 секунды после начала салюта.",
+   "en": "Jump over the clock hand between the golden rings. Each successful jump rings one of twelve chimes. The first guest to clear the hand twice and stay in the square for the first 4 seconds of the fireworks becomes the Sentinel."
   },
   "owldelivery.01e4705e": {
    "ru": "   Поставить совиную печать",
@@ -10616,6 +10900,46 @@
    "ru": "Вернуться к лавке",
    "en": "Return to the Snow Shop"
   },
+  "skytrick.098af325": {
+   "ru": "Проводим линию…",
+   "en": "Drawing a line…"
+  },
+  "skytrick.119224c6": {
+   "ru": "Созвездие {0}/7 • Перейдите на другую звезду",
+   "en": "Constellation {0}/7 • Move to another star"
+  },
+  "skytrick.3e23ac50": {
+   "ru": "Посмотрите на другую звезду на полу",
+   "en": "Look at another star on the floor"
+  },
+  "skytrick.5b00eff4": {
+   "ru": "Для следующей линии перейдите на другую звезду",
+   "en": "Step onto another star to draw a new line"
+  },
+  "skytrick.6a32258b": {
+   "ru": "Семь линий • Посмотрите вверх",
+   "en": "Seven lines • Look up"
+  },
+  "skytrick.6a6f8320": {
+   "ru": "Постойте на звёздах вместе",
+   "en": "Stay on your stars together"
+  },
+  "skytrick.988dfc70": {
+   "ru": "   Соединить сразу или подождать вдвоём",
+   "en": "   Connect now or wait together"
+  },
+  "skytrick.bdd4b52d": {
+   "ru": "   Соединить звёзды",
+   "en": "   Connect the stars"
+  },
+  "skytrick.df2cbffd": {
+   "ru": "Эта линия уже есть • Выберите другую звезду",
+   "en": "Already linked • Choose another star"
+  },
+  "skytrick.f1ff1515": {
+   "ru": "Дождитесь свечения звезды",
+   "en": "Wait for the star to glow"
+  },
   "spot.1": {
    "ru": "Выдвинуть ящик столика",
    "en": "Pull out the table drawer"
@@ -10979,6 +11303,26 @@
   "water.jump": {
    "ru": "Прыгни в воду",
    "en": "Jump into the water"
+  },
+  "watertrick.32ec3a32": {
+   "ru": "Эхо зажгло фонарь",
+   "en": "The echo lit the lantern"
+  },
+  "watertrick.36f42419": {
+   "ru": "Вас нашли на льду • Останьтесь у фонаря",
+   "en": "Someone found you on the ice • Stay by the lantern"
+  },
+  "watertrick.3cb31b64": {
+   "ru": "Кольца совпали • Присядьте сейчас!",
+   "en": "Rings aligned • Crouch now!"
+  },
+  "watertrick.73613fca": {
+   "ru": "Присядьте, когда кольца совпадут",
+   "en": "Crouch when the rings line up"
+  },
+  "watertrick.dd1ef9a7": {
+   "ru": "Встаньте, чтобы поймать следующее эхо",
+   "en": "Stand up to catch the next echo"
   },
   "world.077b44e9": {
    "ru": "монеты",

@@ -2,6 +2,24 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.34.100
+
+- The estate now has **seven secret places**, including two new ones. Each holds a rare costume. Each guest can claim one rare costume per room.
+- A feather in the greenhouse leads to the **Garden of the First Sun**. Open five buds, jump from the golden rings to ride the wind and call the Firebird from the nest at the summit. The Firebird costume has a golden crest, moving wings and a fan of tail feathers. Jump to scatter glowing feathers.
+- Follow the ticking behind the hall’s Christmas tree to **Midnight Chimes**, high above the snowy rooftops. Jump over the sweeping clock hand as it speeds up. Alone or together, ring twelve chimes to start the New Year fireworks.
+- The **Midnight Sentinel** uniform goes to the first eligible guest to clear the hand twice and stay in the square for the first four seconds of the fireworks. The clock on the hat ticks, the plume sways and the winding key turns faster as you run. The enamel dial reflects the tower and fireworks, and light from the hand glides across the gold braid.
+- In the snow globe, mark a spot with the pocket watch and rewind to it within 30 seconds. Beneath the ice, crouch as the rings meet to help light a lantern. In the cloud hall, stand on one star and aim at another to draw a line, or link stars with a friend.
+- The cast can freeze a faulty frame in the silent film once per loop for up to four seconds. Everyone can move and repair the scene while the projector stands still.
+- Back up the world before the first visit. Update the mod and the native world together. Existing costumes keep their wardrobe slots.
+
+- В усадьбе теперь **семь тайных мест**. В каждом спрятан редкий костюм. В одной комнате гость может получить только один такой костюм.
+- Перо в оранжерее укажет путь в **Сад первого солнца**. По пути наверх раскройте пять бутонов. Прыгните из золотого кольца, и ветер перенесёт вас через арку. У гнезда на вершине позовите Жар-птицу. У её костюма золотой хохолок, подвижные крылья и пышный хвост. При прыжке разлетаются светящиеся перья.
+- **Бой курантов** начинается с тикающего подарка за ёлкой в зале. Потяните за ленту, чтобы оказаться на циферблате над заснеженными крышами. Перепрыгивайте стрелку огромных часов, пока она набирает скорость. На двенадцатом ударе начнётся новогодний салют. Играть можно и в одиночку, и с друзьями.
+- Мундир **Стража полуночи** получит тот из гостей без редкого костюма, кто первым дважды перепрыгнет стрелку и останется на площади ещё четыре секунды после начала салюта. На кивере идут часы, плюмаж покачивается, а на бегу заводной ключ на спине крутится быстрее. В эмали циферблата отражаются башня и салют, по золотым шнурам мундира скользят блики от стрелки.
+- В снежном шаре отметьте место карманными часами и вернитесь к нему в течение 30 секунд. Подо льдом присядьте, когда кольца совпадут, чтобы помочь зажечь фонарь. В облачном зале встаньте на звезду и направьте взгляд на другую, чтобы провести линию, или соединяйте звёзды вдвоём.
+- В немом кино раз за показ можно остановить плёнку на испорченном кадре. Пауза длится до четырёх секунд. Пока проектор стоит, все игроки могут двигаться и вместе исправлять сцену.
+- Перед первым запуском сохраните резервную копию мира. Обновите мод и игровой сервер вместе. Прежние костюмы сохранят свои места в гардеробе.
+
 ## 2.34.99
 
 - Prison: a school slate, chalk in three colours and a wet rag. You draw where you look and the line is there at once; the others watch it grow. A drawing stays for the next evening too, until somebody wipes it off.
@@ -1720,7 +1738,11 @@ The cabaret disables distance fog and the dust particles that follow the local p
 
 ## Christmas wardrobe
 
-Inside Starlight Cabaret, press **Esc → Skins** and choose a portrait to equip that costume. The Guests tab has fifteen characters, including Noël as Father Christmas and Yelena as the Snow Maiden. The Гостьи tab adds five more guest outfits. The DJ, operator and host tabs each have six more looks. You can preview every tab and equip the staff costumes for your assigned role. New players and players who previously selected Original start in Kaspar. Press **Back** or **Esc** to return to the pause menu. Your selection carries over to your next visit and is visible to guests with the same mod version and cosmetics enabled in ordinary hosted games. Native rooms always display the selected event costume.
+Inside Starlight Cabaret, press **Esc → Skins** and choose a portrait to equip that costume. The two guest tabs offer 30 outfits, including Noël as Father Christmas and Yelena as the Snow Maiden. Another 22 are for DJs, operators and hosts. You can preview every tab and equip the staff costumes for your assigned role.
+
+The estate’s seven secret places each hold a rare costume. A room has one of each, and each guest can claim one. Your costume stays with your profile when you return to that room.
+
+New players and players who previously selected Original start in Kaspar. Press **Back** or **Esc** to return to the pause menu. Your selection carries over to your next visit and is visible to guests with the same mod version and cosmetics enabled in ordinary hosted games. Native rooms always display the selected event costume.
 
 Lucía’s five candle flames flicker at their wicks and lean as she moves. Kaspar’s plume sways from its brass collar and settles after a stop. Finn’s bell, Lumi’s lantern and Noël’s pompom swing from their mounts. Otto’s winding key turns. Bram sheds a little flour, Sylvie’s shoes sparkle, Alba drops petals and Yelena kicks up ice crystals as they move.
 

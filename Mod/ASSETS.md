@@ -9,6 +9,10 @@
 
 This is the author's own statement about how the assets were made.
 
+## Garden of the First Sun
+
+The tree, bridges, night sky, flowers, animated Firebird and costume are original procedural models. The authoring scripts are `Authoring/dawn.py`, `dawn_bird.py` and `firebird_suit.py`. Blender renders the wardrobe portrait with `firebird_portrait.py`. The garden uses the existing Still Water and High Road shaders. The five bell tones and the bird's music are synthesized in `Mod/DawnSound.cs`.
+
 ## Kuzma and Varya’s postcard
 
 `Mod/Places/KuzmaAndVarya.jpg` is an original illustrated winter postcard generated with OpenAI ImageGen. The project’s Alba and Bram costume renders supplied the robot silhouettes. Kuzma wears a railway cap and Varya carries a lantern outside the hut. The loose card and the reading panel use the same image.
@@ -116,3 +120,11 @@ numbers here are what the records cover, not more:
 
 The terms of those services apply in addition to the MIT licence (see `LICENSE` and `THIRD_PARTY_NOTICES.md`).
 R.E.P.O. and its assets belong to semiwork and are not covered by anything in this package.
+
+## Midnight Chimes
+
+The clock plaza, snowy skyline and ticking parcel are original procedural meshes. Rebuild with `python3 -B Authoring/midnight_chimes.py` (uses `midnight_geo.py`). The second hand and shell trajectories are drawn by MidnightDial and MidnightSky. MidnightSound composes the bells, clockwork and New Year waltz at runtime. The uniform and portrait are made by `Authoring/nutcracker_suit.py` and `Authoring/nutcracker_portrait.py`. The older midnight train still uses its own `Authoring/midnight.py`.
+
+Rebuild the enamel and uniform shaders from the repository root with `python3 Authoring/Midnight/build.py /path/to/Unity`. Use the Unity 6000.3.28f1 editor executable with Windows Mono build support. A temporary Built-in Pipeline project produces `Mod/Midnight/midnight-d3d11` and `build.json`. Packaging checks the editor version and hashes of both shader sources, the editor script and the bundle.
+
+ClockEnamel reads the material number from the first UV channel and emission from vertex alpha. It shares one clipped planar reflection across the dial, limited to half the camera resolution and 896 pixels wide. MidnightLight releases the render target on exit. Sentinel uses the same hand phase and the positions and colours of the fireworks. The existing StillLand and costume materials remain available if the new shaders cannot load.

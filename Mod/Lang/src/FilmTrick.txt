@@ -1,0 +1,34 @@
+=    Стоп-кадр на {0} с • Один раз за круг
+>    Freeze the frame for {0}s • Once per loop
+= Стоп-кадр • {0} с • {1}
+> Freeze frame • {0}s • {1}
+= Останавливаем плёнку…
+> Stopping the reel…
+= Сцена спасена • Исправлено {0}/4
+> Scene saved • {0}/4 fixed
+= Обернитесь к метке
+> Turn around to find the mark
+= Метка слева
+> Look left
+= Метка справа
+> Look right
+= Подпрыгните за шляпой
+> Jump to catch the hat
+= Поймайте шляпу
+> Catch the hat
+= Постойте у фонаря
+> Stand by the lamp
+= Постойте у стрелки
+> Stand by the switch
+= Подберите розу
+> Pick up the rose
+= СТОП-КАДР\nПодпрыгните за шляпой!
+> FREEZE FRAME\nJump to catch the hat!
+= СТОП-КАДР\nПоймайте шляпу!
+> FREEZE FRAME\nCatch the hat!
+= СТОП-КАДР\nПостойте у фонаря!
+> FREEZE FRAME\nStand by the lamp!
+= СТОП-КАДР\nПостойте у стрелки!
+> FREEZE FRAME\nStand by the switch!
+= СТОП-КАДР\nПодберите розу!
+> FREEZE FRAME\nPick up the rose!

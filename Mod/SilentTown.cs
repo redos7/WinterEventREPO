@@ -25,6 +25,13 @@ namespace StarlightCabaret
             Vector3 Spot(int k) => k switch { 0 => hatT.position, 1 => Stand(new Vector3(0, 2.2f, 2.2f)), 2 => Stand(new Vector3(4.9f, 1, .7f)), _ => RoseAt };
             /// film_hat of the world, to the letter.
             static Vector3 Hat(float t) { float k = Mathf.Clamp01(t / 6); return new Vector3(5.5f - 14.5f * k, 1.75f + .45f * Mathf.Sin(t * 2.3f), .6f - 5 * k + .8f * Mathf.Sin(t * 1.1f)); }
+            Vector3 RepairAt(int k) => k switch
+            {
+                0 => Hat(at - Wrong[0, 0]),
+                1 => new Vector3(0, 0, 2.2f),
+                2 => new Vector3(4.9f, 0, .7f),
+                _ => new Vector3(-3.9f, 0, .8f)
+            };
 
             IEnumerator Build()
             {
@@ -112,7 +119,8 @@ namespace StarlightCabaret
             }
             void ClearTown()
             {
-                repairBoard = mark = null;
+                repairBoard = mark = trackLights = null;
+                dial = null; dialFace = null; dialIndices = null;
                 unlitFrame = litFrame = null;
                 Array.Clear(splices, 0, splices.Length);
                 Array.Clear(frames, 0, frames.Length);
@@ -132,7 +140,12 @@ namespace StarlightCabaret
             float at0; static readonly int[] gait = { 0, 1, 2, 1 };
             // A strip of film hanging over the barrel organ. Read from the shared round,
             // so a guest arriving between two scenes sees every repair still in force.
-            Transform repairBoard, mark;
+            Transform repairBoard, mark, trackLights;
+            Transform dial;
+            Mesh dialFace;
+            int[] dialIndices;
+            const int Divisions = 24;
+            int remaining;
             readonly Transform[] splices = new Transform[4];
             readonly MeshRenderer[] frames = new MeshRenderer[4];
             Material unlitFrame, litFrame;
@@ -193,14 +206,55 @@ namespace StarlightCabaret
                 }
                 mark = Hang("Chalk marks", Cut("Chalk marks"), ivory, root, Vector3.zero, Quaternion.identity).transform;
                 mark.gameObject.SetActive(false);
+
+                // Perforated edges and three moving chevrons, all one ink on the cobbles.
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    for (int j = -1; j <= 1; j++)
+                        Tile(new Vector3(side * .095f, 0, j * .31f), new Vector3(side * .094f, 0, -.09f), new Vector3(.021f, 0, side * .022f));
+                    for (int j = -3; j <= 3; j++)
+                        Tile(new Vector3(.26f * side, 0, j * .139f), Vector3.right * .024f, Vector3.forward * .039f);
+                }
+                trackLights = Hang("Film leader", Cut("Perforated arrows"), ivory, root, default, Quaternion.identity).transform;
+                trackLights.gameObject.SetActive(false);
+
+                // The sector above the arrested prop counts down in perforations.
+                // Two draws, the same two inks as the repair strip.
+                vertices.Add(Vector3.zero);
+                for (int i = 0; i <= Divisions; i++)
+                {
+                    float a = 2 * Mathf.PI * i / Divisions;
+                    var r = new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0);
+                    vertices.Add(.37f * r);
+                    if (i > 0) { faces.Add(0); faces.Add(i); faces.Add(i + 1); }
+                }
+                dial = Hang("Stopped projector", Cut("Clock backing"), black, root, Vector3.zero, Quaternion.identity).transform;
+                Box(-.067f, 0, .073f, .26f);
+                Box(.067f, 0, .073f, .26f);
+                for (int i = 0; i < Divisions; i++)
+                {
+                    float a = -2 * Mathf.PI * (i + .5f) / Divisions;
+                    var r = new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0);
+                    Tile(.285f * r, .022f * new Vector3(r.y, -r.x, 0), r * (i % 6 == 0 ? .046f : .029f));
+                }
+                dialFace = Cut("Four seconds");
+                dialIndices = dialFace.triangles;
+                remaining = Divisions;
+                Hang("Stop and countdown", dialFace, ivory, dial, .012f * Vector3.back, Quaternion.identity);
+                dial.gameObject.SetActive(false);
             }
 
             void ShowRepairs()
             {
                 int fault = Fault();
                 bool visible = !ending && !coloured;
+                float release = (Time.unscaledTime - fixedAt) / .62f;
+                bool mended = visible && fault < 0 && release < 1 && holdSpan > 0;
                 if (repairBoard.gameObject.activeSelf != visible) repairBoard.gameObject.SetActive(visible);
-                if (mark.gameObject.activeSelf != (fault >= 0)) mark.gameObject.SetActive(fault >= 0);
+                if (mark.gameObject.activeSelf != (fault >= 0 || mended)) mark.gameObject.SetActive(fault >= 0 || mended);
+                bool counting = visible && fault >= 0 && holdLeft > 0;
+                if (dial.gameObject.activeSelf != counting) dial.gameObject.SetActive(counting);
+                if (!counting && trackLights.gameObject.activeSelf) trackLights.gameObject.SetActive(false);
                 if (!visible) return;
                 for (int i = 0; i < frames.Length; i++)
                 {
@@ -210,29 +264,67 @@ namespace StarlightCabaret
                     if (frames[i].sharedMaterial != material) frames[i].sharedMaterial = material;
                     frames[i].transform.localScale = Vector3.one * (i == fault ? 1.035f + .045f * Mathf.Sin(at * 5) : 1);
                 }
+                if (mended)
+                {
+                    // The hat and rose have already changed hands. Close the chalk ring exactly
+                    // where the guest caught them, leaving the board's check mark in place.
+                    float r = 1 + .30f * Mathf.Sin(release * Mathf.PI) - Mathf.SmoothStep(0, 1, (release - .35f) / .65f);
+                    mark.localScale = Vector3.one * r;
+                    mark.localRotation = Quaternion.Euler(0, release * 110, 0);
+                }
                 if (fault < 0) return;
                 float age = at - Wrong[fault, 0];
-                Vector3 p = fault switch
-                {
-                    0 => Hat(age),
-                    1 => new Vector3(0, 0, 2.2f),
-                    2 => new Vector3(4.9f, 0, .7f),
-                    _ => new Vector3(-3.9f, 0, .8f)
-                };
+                Vector3 p = RepairAt(fault);
                 p.y = .045f;
                 mark.localPosition = p;
                 float radius = fault == 0 ? .62f : fault == 3 ? .78f : 1.02f;
                 mark.localScale = Vector3.one * (radius * Mathf.SmoothStep(0, 1, age * 4));
                 mark.localRotation = Quaternion.Euler(0, age * 12, 0);
+                if (!counting) return;
+                var guest = PlayerController.instance.rb.position - Stand(default);
+                guest.y = p.y + .012f;
+                var along = p - guest;
+                along.y = 0;
+                float far = along.magnitude;
+                bool guide = far > 2.9f;
+                if (trackLights.gameObject.activeSelf != guide) trackLights.gameObject.SetActive(guide);
+                if (guide)
+                {
+                    float f = Mathf.Repeat(heldFor * 1.35f, 1);
+                    trackLights.localPosition = guest + along / far * Mathf.Lerp(1.26f, Mathf.Min(4.5f, far - 1.47f), f);
+                    trackLights.localRotation = Quaternion.LookRotation(along);
+                    trackLights.localScale = Vector3.one * Mathf.Sqrt(Mathf.Max(0, Mathf.Sin(f * Mathf.PI)));
+                }
+                p.y = fault switch { 0 => Hat(age).y + .92f, 1 => 3.91f, 2 => 2.06f, _ => 1.51f };
+                dial.localPosition = p;
+                var eye = Camera.main;
+                if (eye)
+                {
+                    dial.rotation = eye.transform.rotation;
+                    float range = (dial.position - eye.transform.position).magnitude;
+                    // Keep the countdown legible from the wings and out of the way up close.
+                    dial.localScale = Vector3.one * Mathf.Clamp(range * .19f, .05f, 1.46f);
+                }
+                int bars = Mathf.CeilToInt(Divisions * Mathf.Clamp01(holdLeft / holdSpan));
+                if (bars != remaining)
+                {
+                    remaining = bars;
+                    dialFace.SetTriangles(dialIndices, 0, 12 + bars * 6, 0, false);
+                }
             }
 
             void Play()
             {
                 if (!gent) return;
-                at0 = Time.unscaledTime % 1000; float s = at;
+                float s = at;
                 bool hatOk = Right(0), lampOk = Right(1), wayOk = Right(2), roseOk = Right(3), all = ending || coloured;
+                at0 = SetTime % 1000;
                 ShowRepairs();
-                Living(); float bob = Mathf.Sin(Time.time * .7f); moonT.localRotation = Quaternion.Euler(0, 0, 3.5f * bob);
+                if (holdLeft <= 0 || !stopped)
+                {
+                    Living();
+                    moonT.localRotation = Quaternion.Euler(0, 0, 3.5f * Mathf.Sin(SetTime * .7f));
+                }
                 bool shines = all || lampOk || s < 15 || s > 34.8f; lampOn.gameObject.SetActive(shines); lampOff.gameObject.SetActive(!shines); lampLight.enabled = shines;
                 leverT.localRotation = Quaternion.Euler(0, 0, Mathf.MoveTowardsAngle(leverT.localEulerAngles.z, all || wayOk ? 24 : -24, Time.deltaTime * 160));
                 if (all) { Together(); return; }
@@ -256,6 +348,18 @@ namespace StarlightCabaret
                 bool dropped = !roseOk && s >= 29.4f;
                 roseNow = dropped ? new Vector3(-3.9f, Mathf.Lerp(1.45f, .2f, Mathf.InverseLerp(29.4f, 30, s)), .7f) : girlHere ? girl.localPosition + new Vector3(girl.localScale.x * .69f, 1.55f, -.04f) : new Vector3(-13, 1.1f, .8f);
                 roseT.gameObject.SetActive(girlHere || dropped && s < 38); roseT.localPosition = roseNow - Vector3.up * .62f; roseT.localRotation = Quaternion.Euler(0, 0, dropped ? 72 * Mathf.InverseLerp(29.4f, 30, s) : 0); if (dropped) roseT.localPosition = roseNow - new Vector3(-.58f, .06f, 0);
+                if (holdLeft > 0)
+                {
+                    Card(Fault() switch
+                    {
+                        0 when RepairAt(0).y > 1.94f => L.T("СТОП-КАДР\nПодпрыгните за шляпой!"),
+                        0 => L.T("СТОП-КАДР\nПоймайте шляпу!"),
+                        1 => L.T("СТОП-КАДР\nПостойте у фонаря!"),
+                        2 => L.T("СТОП-КАДР\nПостойте у стрелки!"),
+                        _ => L.T("СТОП-КАДР\nПодберите розу!")
+                    });
+                    return;
+                }
                 Card(s < 4.2f ? L.T("ВСТРЕЧА\nдрама в одной части") : !hatOk && s >= 8.6f && s < 12 ? L.T("«Моя шляпа!»") : !lampOk && s >= 16 && s < 19.5f ? L.T("Погас фонарь…") : !lampOk && s >= 20.6f && s < 22.6f ? L.T("Они прошли мимо друг друга.")
                     : !wayOk && s >= 23.4f && s < 26.6f ? L.T("Не на тот путь!") : !roseOk && s >= 30.6f && s < 33.8f ? L.T("Последняя роза…") : s >= 36.2f ? L.T("И так каждый вечер.") : "");
             }
@@ -307,7 +411,7 @@ namespace StarlightCabaret
             void Card(string text)
             {
                 bool show = text.Length > 0; var p = cardT.localPosition; p.y = Mathf.MoveTowards(p.y, show ? 4.0f : 13.4f, Time.unscaledDeltaTime * (show ? 11 : 9)); cardT.localPosition = p;
-                cardT.localRotation = Quaternion.Euler(0, 0, 1.1f * Mathf.Sin(Time.time * 1.7f)); if (show && said != text) { said = text; words.text = text; }
+                cardT.localRotation = Quaternion.Euler(0, 0, 1.1f * Mathf.Sin(SetTime * 1.7f)); if (show && said != text) { said = text; words.text = text; }
                 if (cardT.gameObject.activeSelf != p.y < 13.3f) cardT.gameObject.SetActive(p.y < 13.3f);
             }
         }

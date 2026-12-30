@@ -34,6 +34,7 @@ namespace StarlightCabaret
                     ringLit[k] = Stamp(LitRow + k) != 0; ringLight[k] = ringLit[k] ? 1 : 0;
                     k++;
                 }
+                BuildEchoes();
             }
             internal static float Finale => Since(FinaleRow);
             static float Progress(int begun) => begun == 0 ? 0 :
@@ -63,10 +64,12 @@ namespace StarlightCabaret
                 bool lit = Stamp(LitRow + k) != 0;
                 int begun = Stamp(BegunRow + k);
                 if (!lit) paired[k] = begun < 0;
+                Echo(k, begun);
                 if (lit && !ringLit[k] && Since(LitRow + k) < .8f)
                 {
                     var w = World(ringAt[k]);
                     RingSound(w, k);
+                    if (Answer(k) < .8f) Say("step", w, .36f, .85f);
                     if (Inside) steps[nextStep++ % steps.Length] = new Vector4(w.x, w.z, Time.timeSinceLevelLoad, 2.2f);
                 }
                 ringLit[k] = lit;
@@ -96,7 +99,15 @@ namespace StarlightCabaret
                 for (int k = 0; k < 7; k++) if (Stamp(LitRow + k) == 0 && (new Vector2(own.x, own.z) - new Vector2(ringAt[k].x, ringAt[k].z)).sqrMagnitude < reach * reach) return k;
                 return -1;
             }
-            void ClearRing() { for (int k = 0; k < 7; k++) { ringFloat[k] = null; ringPaper[k] = null; lampAt[k] = lampGlow[k] = Vector4.zero; } }
+            void ClearRing()
+            {
+                for (int k = 0; k < 7; k++)
+                {
+                    ringFloat[k] = ripples[k, 0] = ripples[k, 1] = null;
+                    ringPaper[k] = ripplePaint[k] = null;
+                    lampAt[k] = lampGlow[k] = Vector4.zero;
+                }
+            }
 
             // ---- small lights, all of them one mesh of cards turned to the eye
             const int Flies = 150, Moths = 21, Cards = Flies + Moths + 13 + 14 + 14 + 26;

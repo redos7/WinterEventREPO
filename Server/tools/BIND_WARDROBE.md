@@ -21,7 +21,7 @@ Use `bind_wardrobe.py` **once per verified legacy guest and room**, before their
    python3 bind_wardrobe.py /srv/cabaret/private "Winter Hall" confirmed.json --apply
    ```
 
-The tool matches old names case-sensitively after trimming surrounding whitespace. It rejects the batch for missing legacy records, duplicate names or IDs, or an ID already represented in that room. It updates owner numbers on the five stands, gears, tree lights, snowmen and flowers. Quest progress, claim times, outfit settings and other rooms remain intact.
+The tool matches old names case-sensitively after trimming surrounding whitespace. It rejects the batch for missing legacy records, duplicate names or IDs, or an ID already represented in that room. It updates owner numbers on the seven stands, gears, tree lights, snowmen and flowers. Quest progress, claim times, outfit settings and other rooms remain intact.
 
 The tool prints the name of a private, byte-for-byte `worlds.estate.json.*.bak` before atomically replacing `worlds.estate.json`. It leaves the main checkpoint and ledger alone. Keep the backup private. To undo before restarting, restore that backup as `worlds.estate.json` with mode 0600 while the world is stopped. After further play, restoring an old estate can overwrite new progress.
 
