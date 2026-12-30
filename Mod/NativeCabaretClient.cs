@@ -173,7 +173,7 @@ namespace StarlightCabaret
             Instance=plugin.gameObject.AddComponent<NativeCabaretClient>();
             // (2.29 rc) No server is built in: see CabaretServerConfig (cfg Host > sidecar > none).
             CabaretServerConfig.Bind(plugin.Config);Instance.enabledSetting=CabaretServerConfig.Enabled;
-            RoomPasswords.Init(plugin.Config);
+            RoomPasswords.Init(plugin.Config);PrivateFolder.TakeOverPhotos();
             // (2.25 reg) The foresight of other riders' bodies aboard the express (2.25 c) is off by default: in game it made the
             // own corrections worse near another rider (content225/motion.md, rides at 0 and 120 ms), not better.
             NativeMotionPrediction.ForeseeRiders=plugin.Config.Bind("Motion","Foresee riders aboard",false,"Experimental: predict bumping into other riders on the express. Off by default (measured worse).").Value;
@@ -392,6 +392,7 @@ namespace StarlightCabaret
             }
             else if(quietSince>=0){Debug.Log("[Native Cabaret] the world is back after "+(received-quietSince).ToString("F1")+" s quiet (spell "+quietSpells+")");quietSince=-1;}
             if(!viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated||!PlayerController.instance||!PlayerController.instance.rb)return;
+            if(WardrobeProfile.Renewed&&!Joining&&WardrobeProfile.TookNew())NoticeCards.Show(NoticeIcon.Title,L.T("Для вас создан новый профиль гостя"),L.T("Прежний на этом компьютере не открылся"),seconds:9);
             var pc=PlayerController.instance;
             if(controlled!=pc.rb||body?.Collider!=pc.col)
             {
@@ -1079,16 +1080,15 @@ namespace StarlightCabaret
             ClearJoinProperties(connection);
             string token=connection.AuthValues?.Token as string;
             string admission=null;
+            WardrobeProfile.Say=text=>Debug.Log("[Native Cabaret] "+text);
             try
             {
                 admission=await System.Threading.Tasks.Task.Run(()=>WardrobeProfile.Admission(room,token));
             }
             catch(Exception e)
             {
-                // Never bypass the handoff for a returning player. A first-time
-                // guest with no profile can still join without a wardrobe.
-                if(WardrobeProfile.HasSavedProfile)
-                    throw new CryptographicException("Saved profile unavailable",e);
+                // Nobody stays outside because of a file. (Who has signed once in this game always can again: WardrobeProfile
+                // keeps the key open, so a visit that began with a profile never comes back without it.)
                 Debug.LogWarning("[Native Cabaret] Could not sign room admission ("+e.GetType().Name+"). Joining without a profile proof.");
             }
             // Back on Unity's thread. Cancellation, timeout, another invitation
@@ -1131,11 +1131,6 @@ namespace StarlightCabaret
                     if(Current())connection.LoadBalancingPeer.SendOutgoingCommands();
                     return;
                 }
-            }
-            catch(CryptographicException)
-            {
-                if(Current())Fail(L.T("Не удалось подтвердить профиль. Проверьте свой профиль игры и повторите попытку."));
-                return;
             }
             catch(Exception e){Debug.LogWarning("[Native Cabaret] Room request failed ("+e.GetType().Name+").");}
             if(Current())Fail("Could not request native room");

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.35.0
+
+- If a friend shared a mod profile with you (as a file or a code from the mod manager), you can get in again. In 2.34.98 and 2.34.99 the shared profile also carried the friend's guest profile key. It only opens on the friend's computer, so you were left in the menu with "Couldn't verify your profile". Now you get a guest profile of your own the first time you join, and a short note in the hall says so.
+- Your key now stays on your computer: it is no longer part of a shared mod profile. The guest profile you already have moves over by itself.
+- Reinstalled Windows, or a damaged key: you get a new guest profile instead of being kept out.
+- If the key can't be read just then (a busy file, a full disk), you still get in, only without your rare costume this time.
+- Photos from the photo booth and saved room passwords no longer go along when you share a mod profile. They now lie in `BepInEx/StarlightCabaret` and move there by themselves. Music, karaoke and settings stay where they were and are shared as before.
+- Если друг поделился с вами профилем модов (файлом или кодом из менеджера модов), вы снова можете войти. В 2.34.98 и 2.34.99 вместе с таким профилем уходил и ключ гостя вашего друга. Он открывается только на компьютере друга, поэтому вы оставались в меню с надписью «Не удалось подтвердить профиль». Теперь при первом входе вам создаётся свой профиль гостя, и в зале об этом появится короткая подсказка.
+- Ваш ключ теперь остаётся на вашем компьютере: в общий профиль модов он больше не попадает. Уже созданный профиль гостя переедет сам.
+- Переустановили Windows или ключ повреждён: вам создаётся новый профиль гостя, а вход остаётся открытым.
+- Если ключ прямо сейчас не читается (файл занят, диск полон), вы всё равно войдёте, только в этот раз без редкого костюма.
+- Снимки из фотобудки и сохранённые пароли комнат больше не уходят друзьям вместе с общим профилем модов. Теперь они лежат в `BepInEx/StarlightCabaret` и переезжают туда сами. Музыка, караоке и настройки остались на месте и передаются, как раньше.
+
 ## 2.34.100
 
 - The estate now has **seven secret places**, including two new ones. Each holds a rare costume. Each guest can claim one rare costume per room.

@@ -44,5 +44,7 @@
 > Full — try again later
 = Библиотека закрыта. Обновите сервер и карту.
 > Library unavailable. The server and map need an update.
-= Не удалось подтвердить профиль. Проверьте свой профиль игры и повторите попытку.
-> Couldn't verify your profile. Check your game profile and try again.
+= Для вас создан новый профиль гостя
+> A new guest profile was made for you
+= Прежний на этом компьютере не открылся
+> The old one would not open on this computer

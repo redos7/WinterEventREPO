@@ -17,7 +17,30 @@ namespace StarlightCabaret
         internal const string Key="native_password";
         internal static bool IsRefusal(short code)=>code>=Required&&code<=Throttled;
         static ConfigFile cfg;const string Section="Room passwords";
-        internal static void Init(ConfigFile file)=>cfg=file;
+        /// Kept in a file of their own that no shared mod profile takes along (PrivateFolder). Up to 2.34.100 they stood in the
+        /// plugin's cfg: those move over once, and are gone from there only when they are safe here. No file: nothing is remembered.
+        internal static void Init(ConfigFile shared)
+        {
+            try
+            {
+                cfg=new ConfigFile(System.IO.Path.Combine(PrivateFolder.Root,"room-passwords.saved"),false){SaveOnConfigSet=false};
+                var loose=typeof(ConfigFile).GetProperty("OrphanedEntries",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public)?.GetValue(shared) as System.Collections.Generic.Dictionary<ConfigDefinition,string>;
+                if(loose==null)return;
+                var old=new System.Collections.Generic.List<ConfigDefinition>();
+                foreach(var line in loose)if(line.Key.Section==Section)old.Add(line.Key);
+                if(old.Count==0)return;
+                foreach(var key in old)
+                {
+                    var e=cfg.Bind(key,"",new ConfigDescription("Saved password for a room. PLAIN TEXT: anyone who can read this file can read it. Delete the line to forget it."));
+                    if(string.IsNullOrEmpty(e.Value))e.SetSerializedValue(loose[key]);
+                }
+                cfg.Save();
+                foreach(var key in old)loose.Remove(key);
+                shared.Save();
+                Debug.Log("[Starlight Cabaret] "+old.Count+" saved room passwords moved out of the config file");
+            }
+            catch(Exception e){Debug.LogWarning("[Starlight Cabaret] Saved room passwords: "+e.GetType().Name);}
+        }
         // One cfg key per server + room (a digest: room names may hold characters BepInEx keys may not).
         static ConfigDefinition Definition(string server,string room)
         {
@@ -32,11 +55,17 @@ namespace StarlightCabaret
         internal static string Recall(string server,string room)
         {
             if(cfg==null)return null;var e=Entry(server,room);
-            if(string.IsNullOrEmpty(e.Value)){cfg.Remove(e.Definition);cfg.Save();return null;}
+            if(string.IsNullOrEmpty(e.Value)){cfg.Remove(e.Definition);return null;}
             return e.Value;
         }
-        internal static void Remember(string server,string room,string password){if(cfg==null)return;Entry(server,room).Value=password;cfg.Save();}
-        internal static void Forget(string server,string room){if(cfg==null)return;if(cfg.Remove(Definition(server,room)))cfg.Save();}
+        internal static void Remember(string server,string room,string password){if(cfg==null)return;Entry(server,room).Value=password;Keep();}
+        internal static void Forget(string server,string room)
+        {
+            if(cfg==null)return;Entry(server,room); // (a line nobody has asked for yet is not known to Remove)
+            cfg.Remove(Definition(server,room));Keep();
+        }
+        /// A full disk or a folder without rights costs the memory of a password, never the way in.
+        static void Keep(){try{cfg.Save();}catch(Exception e){Debug.LogWarning("[Starlight Cabaret] Room password not saved: "+e.GetType().Name);}}
         /// What the window says for a refusal (the server's own text is bilingual; the window speaks the game's language).
         internal static string Reason(short code,string message)
         {
@@ -51,7 +80,7 @@ namespace StarlightCabaret
     }
 
     /// The password window. Enter = enter the room, Esc or «Назад» = back to the menu. Masked, with a show toggle and an
-    /// opt-in «remember» (kept in the plugin's cfg, plain text: the window says so).
+    /// opt-in «remember» (kept on this computer, plain text: the window says so).
     internal sealed class RoomPasswordPrompt:MonoBehaviour
     {
         /// The game's own language (Unity Localization's selected locale), else the system's.
@@ -92,7 +121,7 @@ namespace StarlightCabaret
             field=new DeskField(kit,layer,"Password field",L.T("введите пароль"),16,84,W-32-104,26,128,_=>{});field.Masked=true;field.Set(prefill??"");
             show=kit.Button(layer,L.T("Показать"),ToggleShow,.56f);kit.Place(show,W-16-96,97);
             remember=kit.Button(layer,Tick(),ToggleKeep,.56f);kit.Place(remember,16,134);
-            kit.Text("Password note",layer,16,156,W-32,13,10.5f,DeskKit.Dim).text=L.T("Сохраняется в конфиге мода открытым текстом. Без галочки не сохраняется.");
+            kit.Text("Password note",layer,16,156,W-32,13,10.5f,DeskKit.Dim).text=L.T("Хранится на этом компьютере открытым текстом. Без галочки не хранится.");
             back=popup.okButton;back.transform.SetParent(layer,false);back.maxWidth=float.PositiveInfinity;back.transform.localScale=Vector3.one*.66f;kit.Place(back,16,H-22);
             DeskKit.Rebind(back,()=>Finish(null));
             enter=kit.Button(layer,L.T("Войти"),Submit,.66f);float ew=CabaretPauseMenu.Fit(enter,kit.Type)*.66f;kit.Place(enter,W-16-ew,H-22);

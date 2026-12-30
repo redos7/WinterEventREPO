@@ -182,10 +182,6 @@ namespace StarlightCabaret
             {
                 if (!await evening.SpareEnter(this, room)) Closed ??= ("could not ask for the room", null);
             }
-            catch (System.Security.Cryptography.CryptographicException)
-            {
-                Closed ??= ("profile unavailable", L.T("Не удалось подтвердить профиль. Проверьте свой профиль игры и повторите попытку."));
-            }
             catch (Exception e) { Closed ??= (e.GetType().Name, null); }
         }
         public void OnDisconnected(DisconnectCause cause) => Closed ??= (cause.ToString(), null);

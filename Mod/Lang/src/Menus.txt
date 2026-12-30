@@ -12,8 +12,8 @@
 > type the password
 = Показать
 > Show
-= Сохраняется в конфиге мода открытым текстом. Без галочки не сохраняется.
-> Kept in the mod's config file as plain text. Not kept unless ticked.
+= Хранится на этом компьютере открытым текстом. Без галочки не хранится.
+> Kept on this computer as plain text. Not kept unless ticked.
 = Войти
 > Enter
 = Запомнить

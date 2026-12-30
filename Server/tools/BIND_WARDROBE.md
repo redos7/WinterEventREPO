@@ -3,7 +3,7 @@
 Use `bind_wardrobe.py` **once per verified legacy guest and room**, before their new profile earns any items there. A nickname alone proves nothing. Confirm the guest’s old name and their new public `wardrobe.id` through a trusted channel outside the game. A host can check old event records and contact the guest through a previously known account. Leave shared or disputed names unmapped. There is no automatic claim on login.
 
 1. Stop the world and disable automatic restarts. Run as the owner of the private state directory (0700) with Python 3 on Linux or macOS. Keep the existing `owner.lock`. Both modes take the server’s exclusive lock.
-2. Create a private UTF-8 JSON object mapping each old name to the guest’s exact 64-hex `wardrobe.id` (SHA-256 of their 256-byte public modulus). Never request or copy a private key. This example uses a dummy ID.
+2. Create a private UTF-8 JSON object mapping each old name to the guest’s exact 64-hex `wardrobe.id` (SHA-256 of their 256-byte public modulus; the file lies in `BepInEx/StarlightCabaret`, before 2.35 in `BepInEx/config/StarlightCabaret`). Never request or copy a private key. This example uses a dummy ID.
 
    ```json
    {"Mira":"40aff2e9d2d8922e47afd4648e6967497158785fbd1da870e7110266bf944880"}

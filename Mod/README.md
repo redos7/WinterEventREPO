@@ -2,6 +2,19 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.35.0
+
+- If a friend shared a mod profile with you (as a file or a code from the mod manager), you can get in again. In 2.34.98 and 2.34.99 the shared profile also carried the friend's guest profile key. It only opens on the friend's computer, so you were left in the menu with "Couldn't verify your profile". Now you get a guest profile of your own the first time you join, and a short note in the hall says so.
+- Your key now stays on your computer: it is no longer part of a shared mod profile. The guest profile you already have moves over by itself.
+- Reinstalled Windows, or a damaged key: you get a new guest profile instead of being kept out.
+- If the key can't be read just then (a busy file, a full disk), you still get in, only without your rare costume this time.
+- Photos from the photo booth and saved room passwords no longer go along when you share a mod profile. They now lie in `BepInEx/StarlightCabaret` and move there by themselves. Music, karaoke and settings stay where they were and are shared as before.
+- Если друг поделился с вами профилем модов (файлом или кодом из менеджера модов), вы снова можете войти. В 2.34.98 и 2.34.99 вместе с таким профилем уходил и ключ гостя вашего друга. Он открывается только на компьютере друга, поэтому вы оставались в меню с надписью «Не удалось подтвердить профиль». Теперь при первом входе вам создаётся свой профиль гостя, и в зале об этом появится короткая подсказка.
+- Ваш ключ теперь остаётся на вашем компьютере: в общий профиль модов он больше не попадает. Уже созданный профиль гостя переедет сам.
+- Переустановили Windows или ключ повреждён: вам создаётся новый профиль гостя, а вход остаётся открытым.
+- Если ключ прямо сейчас не читается (файл занят, диск полон), вы всё равно войдёте, только в этот раз без редкого костюма.
+- Снимки из фотобудки и сохранённые пароли комнат больше не уходят друзьям вместе с общим профилем модов. Теперь они лежат в `BepInEx/StarlightCabaret` и переезжают туда сами. Музыка, караоке и настройки остались на месте и передаются, как раньше.
+
 ## 2.34.100
 
 - The estate now has **seven secret places**, including two new ones. Each holds a rare costume. Each guest can claim one rare costume per room.
@@ -1268,7 +1281,7 @@ Your existing server address and scores are preserved.
   зимние маршруты — их нужно найти самим, а в конце ждут «Звёздные сани». Новые модели, звуки и переводы; сервер
   ведёт правила и сохраняет прохождение.
 - **Фотобудка у Зимней лавки:** с пустыми руками встаньте на красный ковёр и нажмите **E** — через три секунды общий
-  снимок; ещё одно **E** во время просмотра сохраняет PNG 1600 × 1200 в `BepInEx/config/StarlightCabaret/Photos` и
+  снимок; ещё одно **E** во время просмотра сохраняет PNG 1600 × 1200 в `BepInEx/StarlightCabaret/Photos` и
   (если сервер предлагает) отправляет фото в общий альбом гостей с никами над головами. Хозяин сервера может скрыть
   ники или весь альбом.
 - **Главный зал:** новая отделка, гирлянды, игрушки и подарки на ёлке, сцена, рампа и колонки в тон залу и под свет.
@@ -1770,11 +1783,11 @@ On the native Event Server, Rust controls the rail-guided train; in ordinary hos
 
 ## Фотобудка / Photo booth
 
-Ищите «Фотобудку» рядом с «Зимней лавкой» у станции. Освободите руки, встаньте на красный ковёр лицом к выходу и нажмите **E**. Через три секунды будка сделает общий снимок. Пока идёт шестисекундный просмотр, нажмите **E** ещё раз, чтобы сохранить PNG в `BepInEx/config/StarlightCabaret/Photos`. Чтобы отказаться от сохранения, выйдите из будки или дождитесь конца просмотра.
+Ищите «Фотобудку» рядом с «Зимней лавкой» у станции. Освободите руки, встаньте на красный ковёр лицом к выходу и нажмите **E**. Через три секунды будка сделает общий снимок. Пока идёт шестисекундный просмотр, нажмите **E** ещё раз, чтобы сохранить PNG в `BepInEx/StarlightCabaret/Photos`. Чтобы отказаться от сохранения, выйдите из будки или дождитесь конца просмотра.
 
 Когда игра предлагает отправить фото на сайт, второе нажатие **E** также сохраняет JPEG на сервере. На снимке над головой каждого гостя виден его ник. Игра учитывает высоту корон, шляп и рогов. На сайте ники появляются в тех же местах. Владелец сервера может скрыть ники или весь альбом. Любой участник может поделиться общим снимком. После сохранения можно сойти с ковра, но оставайтесь на сервере до подтверждения отправки. В одиночной игре и комнатах без серверного архива доступна только локальная копия.
 
-Look for the brass camera next to the winter market stall by the station. With empty hands, stand on the red rug facing the entrance and press **E**. The shutter fires after three seconds. Press **E** again during the six-second preview to save a 1600 × 1200 PNG in `BepInEx/config/StarlightCabaret/Photos`. Leave the booth or wait for the live preview to return to discard an unsaved photo.
+Look for the brass camera next to the winter market stall by the station. With empty hands, stand on the red rug facing the entrance and press **E**. The shutter fires after three seconds. Press **E** again during the six-second preview to save a 1600 × 1200 PNG in `BepInEx/StarlightCabaret/Photos`. Leave the booth or wait for the live preview to return to discard an unsaved photo.
 
 When the prompt offers to share the photo, the second press also sends a full-resolution JPEG to the dedicated server. Both the local PNG and the guest album show nicknames directly over each guest’s head or hat. The server keeps the clean JPEG and the nickname positions separately so the site can respect the host’s privacy settings. The server owner can hide names or the entire album. Anyone in the group can share the portrait. After saving, you can leave the rug. Stay connected until the server confirms receipt. Offline visits and rooms without an archive save locally only. Update the native world, clients and website together.
 

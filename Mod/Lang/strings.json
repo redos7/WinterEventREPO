@@ -5852,6 +5852,10 @@
    "ru": "Эта комната закрыта паролем.",
    "en": "This room is password protected."
   },
+  "menus.2f7eccb4": {
+   "ru": "Хранится на этом компьютере открытым текстом. Без галочки не хранится.",
+   "en": "Kept on this computer as plain text. Not kept unless ticked."
+  },
   "menus.329390eb": {
    "ru": "Введите пароль.",
    "en": "Type the password."
@@ -6156,6 +6160,10 @@
    "ru": "Мест нет — попробуйте позже",
    "en": "Full — try again later"
   },
+  "nativecabaretclient.66bb5822": {
+   "ru": "Для вас создан новый профиль гостя",
+   "en": "A new guest profile was made for you"
+  },
   "nativecabaretclient.676530e8": {
    "ru": "Загрузка мира…",
    "en": "Loading the world…"
@@ -6184,10 +6192,6 @@
    "ru": "Не удалось войти",
    "en": "Couldn't get in"
   },
-  "nativecabaretclient.9e1a9f75": {
-   "ru": "Не удалось подтвердить профиль. Проверьте свой профиль игры и повторите попытку.",
-   "en": "Couldn't verify your profile. Check your game profile and try again."
-  },
   "nativecabaretclient.a19a8a7a": {
    "ru": "Звёздное кабаре • миром управляет сервер",
    "en": "Starlight Cabaret • the server runs the world"
@@ -6207,6 +6211,10 @@
   "nativecabaretclient.cf27c8e7": {
    "ru": "Связь с сервером прервалась — ждём (",
    "en": "Lost the connection to the server — waiting ("
+  },
+  "nativecabaretclient.d958a2be": {
+   "ru": "Прежний на этом компьютере не открылся",
+   "en": "The old one would not open on this computer"
   },
   "nativecabaretclient.fb84e0b6": {
    "ru": "Связь прервалась. Возвращаемся… (",

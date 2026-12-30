@@ -321,7 +321,7 @@ namespace StarlightCabaret
         void Save()
         {
             try{
-                var folder=Path.Combine(BepInEx.Paths.ConfigPath,"StarlightCabaret","Photos");
+                var folder=PrivateFolder.Photos; // not in the config: that goes along in every shared mod profile
                 Directory.CreateDirectory(folder);
                 var bytes=portrait.EncodeToPNG();
                 if(bytes==null || bytes.Length==0)throw new IOException("Empty PNG");
