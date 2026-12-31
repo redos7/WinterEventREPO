@@ -640,7 +640,7 @@ namespace StarlightCabaret
             guest.Look(actor,player,attention,serverTick);
             guest.Set(fallen?pos:Sole(pos),(float)player["yaw"],velocity,(string)player["name"],guestCrouched||seated,fallen,seated,anchored);
             {var plugin=CabaretPlugin.Active;int seatIndex=player["seat"].Type==JTokenType.Integer?(int)player["seat"]:-1;
-             if(!riding&&!fallen&&seatIndex>=0&&plugin&&plugin.SeatPose(seatIndex,out var sitAt,out var sitFacing,out float sitSurface))guest.Seat(true,sitAt,sitFacing,sitSurface);else guest.Seat(false);}
+             if(!riding&&!fallen&&seatIndex>=0&&plugin&&plugin.SeatPose(seatIndex,out var sitAt,out var sitFacing,out float sitSurface))guest.Seat(true,SeatPlace.Forward(guest.Preset,seatIndex,sitAt,sitFacing),sitFacing,sitSurface);else guest.Seat(false);}
             // On foot (not seated, riding, flying or fallen): drawn where the world has them by now (NativeGuestView.Afoot).
             guest.Afoot(!fallen&&!seated&&(bool?)player["role"]?["flying"]!=true,Sole(V(player["position"])),velocity,motionTick);
             guest.Costume(Finery.Shown(player));guest.Colours((string)player["colors"]);
@@ -752,6 +752,7 @@ namespace StarlightCabaret
         /// Every sparkler burning out of a bag, short (FestiveSparks.cs).
         internal static ulong Epoch=>Active?Instance.epoch:0;
         internal static JArray Sparks=>Active?Instance.state?["sparks"] as JArray:null;
+        internal static JArray Cups=>Active?Instance.state?["cups"] as JArray:null;
         internal static JObject Festive=>Active?Instance.state?["festive"] as JObject:null;
         internal static JArray FestivePlayers=>Active?Instance.state?["players"] as JArray:null;
         internal static void FestiveAction(string action,int kind,string mode=null)
@@ -783,6 +784,7 @@ namespace StarlightCabaret
         internal static void Buy(int kind){if(Drinks?.Count>=36)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","drink_buy"},{"kind",kind}}}});}
         // What one has to spend at the stall (the server counts: three to begin with, more for finds and rooms).
         internal static int Tokens=>Active?(int?)Instance.PlayerFor(Client.LocalPlayer.ActorNumber)?["tokens"]??0:0;
+        internal static void Gulp(int drink){if(Drinks?.Count>=30)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","drink_sip"},{"drink",drink},{"gulp",true}}}});}
         internal static void Drink(string action,int drink){if(Drinks?.Count>=30)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action",action},{"drink",drink}}}});}
         internal static void Costume(int preset){if(Active)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","costume"},{"preset",preset}}}});}
         internal static bool SupportsExpressions=>Active&&Instance.PlayerFor(Client.LocalPlayer.ActorNumber)?["expressions"] is JArray;
@@ -1579,7 +1581,7 @@ namespace StarlightCabaret
         // the player chose for it (two hex digits a part, SemiFunc.CosmeticType order; two digits alone for all of it).
         // Nothing said (a 2.17 client) is the game's own default, the first colour, as the stock game gives one who has none.
         sealed class Tint{internal Renderer renderer;internal int part;internal PlayerMaterial.TintType type;internal bool fresnel;internal Material own;}
-        Tint[] tints=Array.Empty<Tint>();string colours;bool paintedGreen;static int tintsReported;
+        Tint[] tints=Array.Empty<Tint>();string colours;bool paintedGreen;Color? painted;static int tintsReported;
         static readonly int AlbedoId=Shader.PropertyToID("_AlbedoColor"),EmissionId=Shader.PropertyToID("_EmissionColor"),FresnelId=Shader.PropertyToID("_FresnelColor");
         static readonly AccessTools.FieldRef<MetaManager,int[]> Equipped=AccessTools.FieldRefAccess<MetaManager,int[]>("colorsEquipped");
         internal static string ColourCode()
@@ -1601,17 +1603,19 @@ namespace StarlightCabaret
             // costume change must repaint even if the palette code stayed the same.
             bool green = preset == GrinchPaint.Preset && outfit.Length != 0;
             code ??= "";
-            if (paintedGreen == green && code == colours) return;
+            // (Дед Мороз and Снегурочка are white under their clothes, whatever colour their wearer has.)
+            Color? paint = green ? GrinchPaint.Green : HostSuits.Guests(preset) && outfit.Length != 0 ? HostFrost.Enamel : (Color?)null;
+            if (paintedGreen == green && painted == paint && code == colours) return;
             var palette = MetaManager.instance ? MetaManager.instance.colors : null;
-            if (!green && (palette == null || palette.Count == 0)) return;
+            if (paint == null && (palette == null || palette.Count == 0)) return;
             colours = code;
-            paintedGreen = green;
+            paintedGreen = green; painted = paint;
             int Index(int part){try{int at=code.Length==2?0:part*2;if(at+2>code.Length)return 0;int i=Convert.ToInt32(code.Substring(at,2),16);return i<palette.Count?i:0;}catch(Exception){return 0;}}
             foreach(var t in tints)
             {
                 if (!t.renderer || !t.renderer.sharedMaterial) continue;
-                var c = GrinchPaint.Green;
-                if (!green)
+                var c = paint ?? default;
+                if (paint == null)
                 {
                     var semi = palette[Index(t.part)];
                     if (!semi) continue;
@@ -1630,6 +1634,8 @@ namespace StarlightCabaret
         internal void Gape(float seconds){gapeUntil=Time.unscaledTime+seconds;}float gapeUntil;
         /// Where the mouth is: under the eyes, on the front of the head, whichever way that is held.
         internal Vector3 Mouth{get{var f=Quaternion.Euler(Mathf.Clamp(shownPitch*.8f,-75,60),viewYaw,0)*Vector3.forward;return pose.Head-transform.up*.10f+f*.15f;}}
+        /// How far down this guest looks, as it is drawn (degrees).
+        internal float LookPitch=>shownPitch;
         internal void Talk(float level){talkLevel=level;talkUntil=Time.unscaledTime+.25f;}
         // A remote speaker can report zero between packets. Keep a small
         // opening through brief gaps without extending the speaking indicator.
@@ -1723,13 +1729,15 @@ namespace StarlightCabaret
             // read before the stock scripts go below.
             var tints=visual.GetComponentsInChildren<PlayerMaterial>(true).Where(m=>m.tintable&&m.GetComponent<Renderer>()).Select(m=>new Tint{renderer=m.GetComponent<Renderer>(),part=(int)m.cosmeticType,type=m.tintType,fresnel=m.tintFresnel}).ToArray();
             if(tintsReported++==0)Debug.Log("[Native Cabaret] a guest takes its colours on "+tints.Length+" parts");
-            PrepareVisual(visual);
+            var arms=AvatarArms.Read(visual);
+            PrepareVisual(visual);AvatarArms.Keep(visual,arms);
             var view=root.AddComponent<NativeGuestView>();view.device=EveningDeviceGuest.For(template,visual.transform);view.tints=tints;view.expression=face;view.talkHead=mouth;view.talkAngle=angle;view.rig=visual.transform;view.animators=visual.GetComponentsInChildren<Animator>(true);
             // An operator out of sight is switched off. Switched on again, an animator takes the pose it finds for the normal one:
             // whoever had vanished crouching or falling came back without a waist and with a flat chest, and stayed so.
             foreach(var a in view.animators){a.enabled=true;a.fireEvents=false;a.keepAnimatorStateOnDisable=true;}
             view.pose=pose;view.grabber=grabber;view.pivot=pivot;
             view.ArmsAtRest=leftArm&&rightArm;
+            view.leftArm=leftArm;view.leftRest=leftArm?leftArm.localRotation:Quaternion.identity;
             // (2.30) For the seated pose: the part that rests on a seat (the stock rig's own name).
             view.sitParts=visual.GetComponentsInChildren<Renderer>(true).Where(r=>r.name=="mesh_body_bot").ToArray();
             visual.SetActive(true);root.SetActive(true);
@@ -1796,6 +1804,9 @@ namespace StarlightCabaret
         /// Sitting, riding or fallen: what hangs loose is gathered in.
         internal bool Gathered{get;private set;}
         internal int Actor=>actor;
+        internal int Preset=>preset;
+        /// Something in the right hand, or held by its beam (HostFrost.cs: the staff and the muff give way to it).
+        internal bool HandBusy=>handBusy||Time.frameCount-festiveGripFrame<=2;bool handBusy;
         // (2.30) Seated on a chair, a bench or a log: the stock crouch the seated were drawn in hung 0.36 m over the seat (the
         // body's bottom 0.28 m up, the legs down behind it). Now the body is set down until its bottom (mesh_body_bot) is
         // on the seat's surface, measured from the furniture's meshes (VenueModel.SeatSurface); the short legs go under it.
@@ -1810,6 +1821,16 @@ namespace StarlightCabaret
         /// stand: the crouched root 0.095 m over a chair's seat, set down to 0.262 m under it).
         internal const float OwnSeatedDrop=.357f;
         internal bool ArmsAtRest{get;private set;}
+        Transform leftArm;Quaternion leftRest;
+        /// The left arm raised with something in it (a call's bell, CallSignal): 0 it hangs, 1 it is up; `wag`: degrees to and fro. Where the
+        /// hand is then and which way its thing points (up: away from the shoulder). No stock pose uses this arm, so nothing else turns it.
+        internal bool RaiseLeft(float up,float wag,out Vector3 hand,out Quaternion turn)
+        {
+            hand=transform.position;turn=transform.rotation;if(!leftArm||!leftArm.parent)return false;
+            var body=transform.rotation;leftArm.rotation=body*Quaternion.Euler(-150*up+wag*Mathf.Min(1,up*2),0,-13*up)*Quaternion.Inverse(body)*(leftArm.parent.rotation*leftRest);
+            // (the bone lies along the arm, its own +z, half a metre long; measured in the game, the mesh under it is turned)
+            hand=leftArm.TransformPoint(0,0,.505f);turn=Quaternion.LookRotation(transform.forward,leftArm.forward);if(up<=0)leftArm.localRotation=leftRest;return true;
+        }
         internal void Look(int id,JObject row,NativeAttention nearby,ulong tick)
         {
             actor=id;
@@ -1835,6 +1856,9 @@ namespace StarlightCabaret
         internal Vector3 Crown=>crown.Over(new GuestCrown.Body{rig=rig,pose=pose,jaw=talkHead,hat=Headwear,costume=preset,dressed=preset<=0||outfit.Length>0,scale=VisualScale,
             stance=fallen?3:crawl?2:lowPose?1:0,feet=fallen?middleShown+Vector3.up*followAt.y:transform.position,up=BodyUp});
         int festiveGripFrame=-10;
+        /// Where the right hand is, whatever it does.
+        internal Vector3 GripAt=>grabber.Grip;
+        /// The same for somebody who holds a thing there: the arm comes up for it, and the hand counts as busy.
         internal Vector3 FestiveGrip()
         {
             festiveGripFrame=Time.frameCount;
@@ -1853,7 +1877,7 @@ namespace StarlightCabaret
             if (selected != 0)
                 outfit = CabaretPlugin.Active?.Wardrobe?.AttachGuest(selected, rig) ?? Array.Empty<GameObject>();
             // The wardrobe quest also photographs guests without a network row.
-            if (paintedGreen || selected == GrinchPaint.Preset) Colours(colours);
+            if (painted != null || selected == GrinchPaint.Preset || HostSuits.Guests(selected)) Colours(colours);
             if (selected == 0) return;
             // Cache the hat and its moving details once per costume change.
             foreach (var part in outfit)
@@ -1955,7 +1979,7 @@ namespace StarlightCabaret
             // (2.34.24) The stock remote camera (PlayerLocalCamera.Update): eased toward each sample at 20 a second.
             if(!pitchShown){shownPitch=viewPitch;pitchShown=true;}else shownPitch=Mathf.Lerp(shownPitch,viewPitch,Mathf.Clamp01(20*dt));
             pose.Apply(actor,viewYaw,shownPitch,pace,lowPose,crawl,fallen,wasAir,held,grip,attention,Time.unscaledTime<stillUntil?0:dt);
-            bool device=this.device!=null&&!held&&!crawl&&!fallen&&!Gathered&&EveningDeviceGuest.Holds(actor);grabber.Map=device?shownPitch:(float?)null;
+            bool device=this.device!=null&&!held&&!crawl&&!fallen&&!Gathered&&EveningDeviceGuest.Holds(actor);grabber.Map=device?shownPitch:(float?)null;handBusy=held||device;
             grabber.Draw(held?prop:-1,grip,Head,LibraryGravity.Frame(transform.position)*Quaternion.Euler(shownPitch,viewYaw,0)*Vector3.forward,Time.frameCount-festiveGripFrame<=1,dt,VisualScale);this.device?.Draw(device,dt);
         }
         void MoveRoot(float dt)

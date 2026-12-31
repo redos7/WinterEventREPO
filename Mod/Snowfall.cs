@@ -102,6 +102,10 @@ namespace StarlightCabaret
                     if (cover) yield return (cover.transform, cover.sharedMesh);
         }
 
+        // Roofs that are built after the plan was begun (the grounds come in steps): the snow tunnel hands its own over, and it is laid
+        // on the plan once the tunnel stands. The mesh is in the venue's own measure.
+        static readonly List<(Mesh roof, Func<bool> stands)> late = new List<(Mesh, Func<bool>)>();
+        internal static void Also(Mesh roof, Func<bool> stands) { late.RemoveAll(q => !q.roof); late.Add((roof, stands)); }
         // The tops of everything, drawn from the venue's own meshes eight milliseconds a frame.
         IEnumerator Plan()
         {
@@ -163,6 +167,18 @@ namespace StarlightCabaret
             }
             top = plan; ready = true;
             Debug.Log("[Starlight Cabaret] Snowfall: " + Count + " flakes; the plan of roofs was drawn from " + triangles + " triangles and " + slabs + " roof slabs in " + (Time.realtimeSinceStartup - began).ToString("F1") + " s");
+            for (var pause = new WaitForSeconds(1); this; )
+            {
+                for (int k = late.Count - 1; k >= 0; k--)
+                {
+                    var (roof, stands) = late[k]; if (!roof) { late.RemoveAt(k); continue; }
+                    if (!stands()) continue;
+                    late.RemoveAt(k); var points = roof.vertices; var faces = roof.triangles;
+                    for (int f = 0; f + 2 < faces.Length; f += 3) Cover(points[faces[f]], points[faces[f + 1]], points[faces[f + 2]]);
+                    Debug.Log("[Starlight Cabaret] Snowfall: " + roof.name + " laid on the plan of roofs, " + faces.Length / 3 + " triangles");
+                }
+                yield return pause;
+            }
         }
         float Top(float x, float z)
         {

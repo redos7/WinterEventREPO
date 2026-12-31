@@ -1,10 +1,10 @@
 // Trusted control commands assign roles; player actions cannot assign them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all="snake_case")]
-pub enum StageRole { #[default] Guest, Dj, Operator, Host, Jury }
+pub enum StageRole { #[default] Guest, Dj, Operator, Host, Jury, Bartender }
 impl StageRole {
-    /// Takes part in the evening's rooms, teams and games. The jury plays like the guests between songs.
-    pub fn plays(self) -> bool { matches!(self, Self::Guest | Self::Jury) }
+    /// Takes part in the evening's rooms, teams and games. The jury plays like the guests between songs, a bartender whenever he is not at the bar (bar.rs).
+    pub fn plays(self) -> bool { matches!(self, Self::Guest | Self::Jury | Self::Bartender) }
 }
 /// (2.34.30) What `role_set` sets: the role's own switch (the operator unseen, the DJ at the desk, the host holding the
 /// microphone), the operator's flight, the operator's picture on the stage screen.
@@ -94,6 +94,8 @@ impl Room {
     pub fn set_role(&mut self,actor:i32,role:StageRole)->Result<()> {
         let p=self.players.get(&actor).ok_or("not_joined")?;
         if p.role.kind==role{return Ok(());}
+        if role==StageRole::Bartender&&!bar_on(){return Err("bar_closed".into());}
+        if role==StageRole::Bartender&&self.bartenders()>=BARTENDERS{return Err("bartenders_full".into());}
         if role==StageRole::Host{self.jail_release(actor,"freed");}
         let p=self.players.get(&actor).ok_or("not_joined")?;
         if p.role.visit.is_some(){self.role_back(actor)?;}
@@ -121,7 +123,7 @@ impl Room {
             (RoleSwitch::Primary,StageRole::Operator)=>p.role.hidden,
             (RoleSwitch::Primary,StageRole::Dj)=>p.role.at_desk,
             (RoleSwitch::Primary,StageRole::Host)=>self.microphone_owner==actor,
-            (RoleSwitch::Primary,StageRole::Guest|StageRole::Jury)=>return Err("role_required".into()),
+            (RoleSwitch::Primary,StageRole::Guest|StageRole::Jury|StageRole::Bartender)=>return Err("role_required".into()),
             (_,k) if k!=StageRole::Operator=>return Err("operator_required".into()),
             (RoleSwitch::Flight,_)=>p.role.flying,
             (RoleSwitch::Broadcast,_)=>self.broadcast==actor,
@@ -136,7 +138,7 @@ impl Room {
     fn role_primary(&mut self,actor:i32)->Result<()> {
         let p=self.players.get(&actor).ok_or("not_joined")?;
         match p.role.kind {
-            StageRole::Guest|StageRole::Jury=>return Err("role_required".into()),
+            StageRole::Guest|StageRole::Jury|StageRole::Bartender=>return Err("role_required".into()),
             StageRole::Operator=>{self.players.get_mut(&actor).unwrap().role.hidden=!p.role.hidden;},
             StageRole::Dj=>{
                 let active=p.role.at_desk;
@@ -270,10 +272,11 @@ mod dj_track_regression {
 /// Guest additions follow the existing staff IDs so saved outfits keep their roles.
 pub(crate) fn costume_allowed(preset:u8, role:StageRole)->bool {
     match preset {
-        0..=10 | 29..=43 | 45..=49 | GRINCH_PRESET => true,
+        0..=10 | 29..=43 | 45..=49 | GRINCH_PRESET | MOROZ_PRESET | MAIDEN_PRESET => true,
         11..=13 | 20..=21 | 26 => role == StageRole::Dj,
         14..=16 | 22..=23 | 27 => role == StageRole::Operator,
         17..=19 | 24..=25 | 28 => role == StageRole::Host,
+        BARTENDER_BLACK | BARTENDER_WINE => role == StageRole::Bartender,
         _ => false,
     }
 }
@@ -306,12 +309,12 @@ mod staff_wardrobe_tests {
                     assert_eq!(room.action(1,Action::Costume{preset}).is_ok(),role==required);
                 }
             }
-            for preset in (0..=10).chain(29..=43).chain(45..=49).chain([GRINCH_PRESET]) {
+            for preset in (0..=10).chain(29..=43).chain(45..=49).chain([GRINCH_PRESET, MOROZ_PRESET, MAIDEN_PRESET]) {
                 room.action(1, Action::Costume { preset }).unwrap();
                 assert_eq!(room.players[&1].costume, preset);
             }
             room.set_role(1,StageRole::Guest).unwrap();
-            assert_eq!(room.players[&1].costume, GRINCH_PRESET);
+            assert_eq!(room.players[&1].costume, MAIDEN_PRESET);
         }
         for preset in [FINERY_PRESET, MAX_COSTUME_PRESET + 1, MAX_COSTUME_PRESET + 2] {
             assert_eq!(room.action(1,Action::Costume{preset}).unwrap_err(), "invalid_costume");

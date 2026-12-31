@@ -76,9 +76,10 @@ impl Room {
         let feeding = matches!(visit, CatVisit::Feed);
         let stall = self.map.stall.as_ref().ok_or("no_stall")?;
         let p = self.players.get(&actor).ok_or("not_joined")?;
-        if p.role.flying || p.seat.is_some() || p.tumble.is_some() || p.grab.is_some() || self.festive.hand_busy(actor, self.tick) {
+        if p.role.flying || p.seat.is_some() || p.tumble.is_some() || p.grab.is_some() {
             return Err("cannot_use".into());
         }
+        if feeding && self.goods.hand(actor).is_none_or(|h| h.ware.kind != BAG_TREAT) { return Err("no_item".into()); }
         let cat = &mut self.festive.cat;
         // A simultaneous stroke is a no-op. Always let the walk advance between pauses.
         if cat.until != 0 && self.tick < cat.until + crate::ticks(1.) {
@@ -94,8 +95,7 @@ impl Room {
             return Err("out_of_reach".into());
         }
         if feeding {
-            let bag = self.festive.bags.get_mut(&actor).ok_or("no_item")?;
-            bag.treats = bag.treats.checked_sub(1).ok_or("no_item")?;
+            self.goods.finish(actor, BAG_TREAT);
         }
         cat.memory.bat_at = None;
         let mood = &mut cat.memory.mood;
@@ -170,9 +170,8 @@ mod stall_cat_tests {
             let cat = StallCat { stay, ..Default::default() };
             assert_eq!(cat.reachable(crate::ticks(2.), true).is_some(), open, "{stay:?}");
         }
-        r.festive.bags.entry(1).or_default().held = Some(0);
-        assert_eq!(r.action(1, action("cat_play")).unwrap_err(), "cannot_use");
-        r.festive.bags.remove(&1);
+        // (Something out of the bag in the hand is no hindrance to stroking a cat.)
+        r.stock_up(1, 0, 1); r.goods_take(1, 0).unwrap();
         r.action(1, action("cat_play")).unwrap();
         let state = r.festive_snapshot();
         assert_eq!(state["cat"]["playing"], true);

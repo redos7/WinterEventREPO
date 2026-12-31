@@ -138,6 +138,12 @@ namespace StarlightCabaret
             if (stepping) { pushes.Add(Guarded(routine, failed)); return; }
             var job = new Job { Name = name, Failed = failed }; job.Stack.Push(routine); jobs.AddLast(job);
         }
+        /// Runs a routine after everything that waits now, also when it is asked for from inside a step (Run would put it first).
+        internal static void Last(IEnumerator routine, string name, Action<Exception> failed = null)
+        {
+            if (routine == null) return; if (!Loading) { Drain(routine, failed); return; }
+            var job = new Job { Name = name, Failed = failed }; job.Stack.Push(routine); jobs.AddLast(job);
+        }
         static bool stepping;
         static readonly List<IEnumerator> pushes = new List<IEnumerator>();
         /// A routine whose failure is its own: reported to failed, the job it runs in goes on.

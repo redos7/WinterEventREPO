@@ -1,0 +1,19 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "StandaloneWindows64/D3D11",
+  "bundle": "5ca60cf1971f1fdeeb2ee9c69fc0e3d48b473e4169c9ae7f88a6cc89f9c2fb0d",
+  "sources": {
+    "Assets/Editor/BuildShow.cs": "0e48937fdb146fb4c0b452a95e4d183dec006d8f417ca4959157b3b71661fb73",
+    "Assets/FrostBubble.shader": "b7457a554cdd03a9d8755a8eb23a0c35ab4a99a5b0f7d897cf2ee8670adfab6c",
+    "Assets/GlassBauble.shader": "bfc9339a97abb22d0800dee1ef32bdb0a86427dc84ffa38c7d1b14961b237145",
+    "Assets/GoldenPool.shader": "9c62a6312dc6bb835947232216f9e95b8a2825c9f6202f48d7d4c4a861378bfd",
+    "Assets/GoldenRain.shader": "807c0d0f69d36b49ff0db49d62a160e5b3d4d49e201ea8d9e9b7a4104589b108",
+    "Assets/Show.cginc": "971a166587a92cbfff908df1a09c8ca40b19d3d63d88fe6637e6eea783be8439",
+    "Assets/ShowCard.shader": "f7e6f6060f88a7339a38f3ef710fff839f774642dc0c8fee07f52a695268476e",
+    "Assets/ShowFlame.shader": "5e0d31ce2bcf63800f4f7c91e37c4e41208351acd3465d9d95949e5d2d4d621b",
+    "Assets/ShowNeon.shader": "2d12c02ead1f9c9a808e7f2e05b4728990f8599034f069a65cb4f50541232640",
+    "Assets/ShowSmoke.shader": "e9e7c8065e353a6809365d5a0cb7b805398578ebdbb2a29df38faee3a313d280",
+    "Assets/ShowSolid.shader": "3e1e633e52170f9950e37f1b99dcc26259aabba1ea22b55284eaeded371f252c",
+    "Assets/SkyLantern.shader": "c99e41d0dc9ee4c22af0bb263d643d397e8e2ac14e7f29d0a95de4cdc77d645a"
+  }
+}

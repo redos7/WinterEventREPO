@@ -221,7 +221,7 @@ mod prison_life_tests {
         looking(&mut r, 1, 180., 10., 0.3);
         r.action(1, Action::PropGrab { prop: mug, point: None }).unwrap();
         looking(&mut r, 1, 180., 0., 0.3);
-        r.action(1, Action::DrinkSip { drink: 2 }).unwrap();
+        r.action(1, Action::DrinkSip { drink: 2, gulp: false }).unwrap();
         assert!(r.jail.life.shelf.iter().all(Option::is_none) && r.drinks[2].sips == CUP_SIPS - 1);
     }
     #[test]

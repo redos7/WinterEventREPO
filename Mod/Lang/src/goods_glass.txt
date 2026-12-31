@@ -1,0 +1,36 @@
+= Подойдите к ёлке в зале
+> Go up to the tree in the hall
+= Эта ветка уже занята
+> That twig is taken
+= Это чужой шар
+> That bauble is not yours
+= Мыльные пузыри
+> Soap bubbles
+= на морозе они застывают и звенят
+> in the frost they freeze and tinkle
+= Подуть
+> Blow
+= большой пузырь
+> a big one
+= Лопнуть пузырь
+> Pop the bubble
+= Ёлочный шар
+> Tree Bauble
+= с вашим именем: повесить на большую ёлку во дворе
+> with your name: hang it on the great tree in the yard
+= Выбрать шар
+> Choose your bauble
+= Повесить на ёлку
+> Hang it on the tree
+= Подарить шар
+> Give the bauble
+= Снять свой шар
+> Take your bauble down
+= Качнуть шар
+> Nudge the bauble
+= ШАР НА ЁЛКУ
+> A BAUBLE FOR THE TREE
+= на шаре: 
+> on the bauble: 
+= Готово
+> Done

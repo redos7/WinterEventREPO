@@ -149,11 +149,14 @@ namespace StarlightCabaret {
    float doorWay,open;Vector3 door;
    if(InLobby(p)){doorWay=Vector3.Distance(p,HallDoor);door=HallDoor;open=1;}
    else{var away=p-YardDoor;float beyond=away.magnitude;doorWay=6.55f+beyond;door=Vector3.Lerp(HallDoor,YardDoor,Smooth(1,6,beyond));open=Mathf.Lerp(.2f,1,Smooth(-.2f,.6f,-away.z/Mathf.Max(.01f,beyond)));}
+   float wall=1,ajar=1;if(Bar.Hears(p,out var bar,out ajar)){door=bar;doorWay=1.2f+Vector3.Distance(p,bar);open=Mathf.Lerp(.14f,1,ajar);wall=.3f;} // (in the bar: by its door, hardly through the wall)
    var pane=new Vector3(Mathf.Clamp(p.x,-7.45f,7.45f),Mathf.Clamp(p.y,0,6.9f),Mathf.Clamp(p.z,-7.45f,7.45f));float glassWay=Vector3.Distance(p,pane);
-   float d=open*Fall(doorWay),g=.4f*Fall(glassWay),e=Mathf.Max(d*d+g*g,1e-8f);
+   float d=open*Fall(doorWay),g=.4f*wall*Fall(glassWay),e=Mathf.Max(d*d+g*g,1e-8f);
    direct=1.7f*Mathf.Sqrt(e);from=(door*d*d+pane*g*g)/e;
    cutoff=Mathf.Exp((d*d*Mathf.Log(Top(9000*(.35f+.65f*open),doorWay))+g*g*Mathf.Log(Top(1700,glassWay)))/e);
    float near=Mathf.Min(doorWay,glassWay);air=1.7f*.38f*Mathf.Pow(2.5f/Mathf.Max(near,2.5f),.3f)*Smooth(1.5f,8,near);slap=.35f*direct*Smooth(4,12,near);spread=110*(1-Smooth(3,25,near));
+   // (In the bar there is no garden for it to come back from: no slap-back, and of the estate's answer only what an open door lets in.)
+   if(wall<1){slap=0;air*=.3f*open*Fall(doorWay);if(ajar<=0)air=0;}
   }
   static float Fall(float way)=>Mathf.Pow(2.5f/Mathf.Max(way,2.5f),.75f);
   static float Top(float hz,float way)=>Mathf.Max(280,hz*Mathf.Pow(2.5f/Mathf.Max(way,2.5f),.7f));

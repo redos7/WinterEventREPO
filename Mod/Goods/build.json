@@ -1,0 +1,17 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "StandaloneWindows64/D3D11",
+  "bundle": "72072b260918fc151dbd7fc98f148e65d5e22c426df9f12e2120eb5b2b41276e",
+  "sources": {
+    "Assets/Dough.shader": "c5551fe750b1085f109b5d26bbc2db94d352ed2423add414fd3bf4448444558a",
+    "Assets/Editor/GoodsBundle.cs": "141af737fe5647f12cb00372132b3a4d95bb98a262dc250f71764e88ffa46ba4",
+    "Assets/Editor/GoodsLook.cs": "35920781713fe881abd5c84820825a1e875c986bfbfd9f63467a738d3f1d24dd",
+    "Assets/Flesh.shader": "9ba601bc98a0e39c6514ca561ba9c38b8fc911fcff155ef4eb1526efb9298479",
+    "Assets/GoodsLight.cginc": "432b5cfcff792b73db55f0d12265e3fbb7ec25d3d1592e3e71f83d6223f69bf0",
+    "Assets/Nut.shader": "907b923bacc9e3b8a2fe43e172037c108d7fe3488af97c63a3d8093867c47af8",
+    "Assets/Paper.shader": "856cb9ed1d1befbe176989c08961b67e60c50e388cd0811839387b9dc4e305fe",
+    "Assets/Peel.shader": "3e2bc8e01116ff86c005c26b9cfba5c1bbea6bb9a6e26669a8cef604908f1e23",
+    "Assets/Stain.shader": "3e92550f46e9068ca59f4d23014c2bd4162d390ef3aaf8f1d99553d6af0c4241",
+    "Assets/Sugar.shader": "de3bbe27bb059dbdaeae1de526ad0af811a183e934acc74583ca737a1efd105b"
+  }
+}

@@ -42,7 +42,7 @@ The generated DLL embeds the map. The mod does not distribute any game assemblie
 
 Authoring/express_yard.py builds the exterior rail yard beyond the east gate in the garden. The full-size engine has its own Tripo bodywork. Authoring/starfall_express.py clips the fixed undercarriage and fits articulated spoked wheels, coupling rods, a pilot, coach lamps and a wreath. Mod/ExcursionTrain.cs assembles the engine, coach and headlight as a driven rigidbody and a separately guided passenger carriage. The host applies traction and braking forces, and peers receive timed motion samples. Four rider berths use room property compare-and-swap to resolve simultaneous boarding. TrainSounds.cs plays the recorded rolling loop and whistle, with short Unity AI recordings as backups. The cabaret runner uses adjacent polygons for the inlays and the stage is a single stepped shell. The painted hero meshes undergo coplanar overlap trimming during import.
 
-The Frostline Circuit shares a closed, graded centreline between the track mesh and both train bodies. The route includes a station straight, a snow cutting, a trestle above Glasswater Creek and the northern birch grove. Each fire and candle has an animated wick- or ember-anchored mesh. The tree lights run on eight emissive circuits. The sky uses a camera-centred star field with twelve independently animated banks, drifting aurora and cirrus layers, and an opaque, closed lunar mesh. Authoring/starfall_route.py builds the snow shed, ice arcade and bell crossing. Mod/CabaretLevel.cs registers the dedicated level. CabaretCartography.cs creates the native handheld map floor markers, rail outline and room volumes.
+The Frostline Circuit shares a closed, graded centreline between the track mesh and both train bodies. The route includes a station straight, a snow cutting, a trestle above Glasswater Creek and the northern birch grove. Each fire and candle has an animated wick- or ember-anchored mesh. The tree lights run on eight emissive circuits. The sky uses a camera-centred star field with twelve independently animated banks, drifting aurora and cirrus layers, and an opaque, closed lunar mesh. Authoring/starfall_route.py builds the snow shed, ice arcade and bell crossing. (The shed stays in the GLB and is switched off: see The snow tunnel.) Mod/CabaretLevel.cs registers the dedicated level. CabaretCartography.cs creates the native handheld map floor markers, rail outline and room volumes.
 
 ## Sound editing
 
@@ -67,6 +67,8 @@ To export Гринч alone, pass `-- Grinch` to the Blender build script. Use `-
 The menu and roster use the same 50-tile `Players/Christmas/SkinPortraits.png`. Keep tiles 1–49 in their original order, including the blank tile at 44. Гринч uses preset 61 and tile 50. Finery and host suits have separate portraits.
 
 To recapture the strip, include `ChristmasWardrobe/FittingPortraits.cs` in the offline player probe. Allocate a readable RGB24 atlas measuring 6400 × 128 pixels without mipmaps. For each costumed tile, call `CabaretFittingPreview.Show` with the actual preset ID, allow two frames for the rig and shaders to settle, then set the rig yaw to −9° and render the fitting camera. Read the full 384 × 400 target into a readable RGB24 texture and call `FittingPortraits.Capture(camera, rig, frame, atlas, tile)` with the one-based tile number. After all portraits, call `atlas.Apply()` and save `atlas.EncodeToPNG()`. Inspect the strip at the 46-pixel guest card size before packaging. Run `python3 Authoring/ChristmasWardrobe/check_surfaces.py` to check the exported sockets, motion groups, palettes and atlas dimensions.
+
+Дед Мороз (preset 62) and Снегурочка (63) do not use the GLB path. They are atlas suits like those of the host: `python Authoring/ChristmasWardrobe/frost_moroz.py rig.json work-dir Mod/HostSuits Authoring/HostSuitShader/Tex` writes `suit6.bin` and its four pictures, `frost_maiden.py` does the same for `suit7`. No Blender is needed, only numpy, scipy and Pillow. Then bake the bundles with `Authoring/HostSuitShader/build.py bundle`. Their menu portraits are `Mod/HostSuits/portrait6.png` and `portrait7.png`, not tiles of the strip.
 
 ### Accessory motion
 
@@ -163,6 +165,29 @@ For a visual check, watch from the north campfire, the east snowmen, the grotto 
 
 The interactive globe and game effects use the same recording bank. See
 [the recording notes](Foley/README.md) for provenance, retuning and verification.
+
+### The snow tunnel
+
+The line runs through a snow tunnel south-west of the pond, s 59.65 to 99.2 along the rail: a gabled hall that begins behind the
+sleigh's crossing, and an arcade past the great tree's square. It takes the place of the GLB's `Lantern snow shed`. The GLB
+does not change, because its hash is the map's identity for saves and clients; `Mod/SnowTunnel.cs` draws the tunnel and
+switches off the shed, eighteen spans of handrail and two line lanterns, unless the world does not list `snow_tunnel`.
+
+Run in this order from the repository root (the sheet of wood needs NumPy and Pillow):
+
+```sh
+python3 Authoring/snow_tunnel_wood.py
+python3 Authoring/snow_tunnel.py
+python3 Server/export_map.py . --props-only
+python3 Authoring/verify_tunnel.py
+python3 Authoring/verify_ground.py
+```
+
+`snow_tunnel.py` writes `Mod/Grounds/tunnel.json`, the tunnel's cells in `Server/data/snow_roofs.json`, and its banks of snow and
+strip of floor at the end of the parts `Grounds drifts` and `Grounds gallery deck` in `terrain.json`; every triangle before them keeps
+its number, and a second run gives the same files. If you run `snow_grounds.py`, run these again afterwards.
+`verify_tunnel.py` sweeps the coaches, the engine and a rider who leans 0.75 m out along the curve and fails if anything of the
+tunnel comes nearer than 0.2 m, enters the 8.4 m of clear ground round the great tree, or crowds the crossing's sign.
 
 ### Undertide
 

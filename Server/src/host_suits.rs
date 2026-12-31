@@ -120,10 +120,31 @@ mod host_suit_tests {
     }
 
     #[test]
+    fn the_winter_pair_is_for_every_guest_and_takes_the_place_of_a_host_suit() {
+        let mut r = room();
+        assert!(r.snapshot()["implemented"].as_array().unwrap().contains(&json!("frost_pair")));
+        for (actor, preset) in [(1, MOROZ_PRESET), (2, MAIDEN_PRESET), (3, MOROZ_PRESET)] {
+            wear(&mut r, actor, preset).unwrap();
+        }
+        // Two of the same are no trouble, and nothing but the costume is said of them.
+        assert_eq!((seen(&r, 1), seen(&r, 2), seen(&r, 3)), ((62, -1), (63, -1), (62, -1)));
+        let now = r.revision;
+        wear(&mut r, 1, MOROZ_PRESET).unwrap();
+        assert_eq!(r.revision, now);
+        r.set_role(1, StageRole::Host).unwrap();
+        wear(&mut r, 1, HOST_SUIT_FIRST).unwrap();
+        wear(&mut r, 1, MAIDEN_PRESET).unwrap();
+        assert_eq!(seen(&r, 1), (i64::from(MAIDEN_PRESET), 0));
+        // It needs no role, so it does not go with one.
+        r.set_role(1, StageRole::Guest).unwrap();
+        assert_eq!(seen(&r, 1), (i64::from(MAIDEN_PRESET), 0));
+    }
+
+    #[test]
     fn unknown_numbers_stay_unknown() {
         let mut r = room();
         r.set_role(1, StageRole::Host).unwrap();
-        for preset in [53, 58, 255] {
+        for preset in [53, 58, MAX_COSTUME_PRESET + 1, 255] {
             assert_eq!(wear(&mut r, 1, preset).unwrap_err(), "invalid_costume");
         }
     }

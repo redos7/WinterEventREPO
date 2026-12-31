@@ -121,7 +121,7 @@ namespace StarlightCabaret
             return Mount(neck,"Winter whiskers",V(side*.038f,.73f,.265f)-SitJoints[Neck],shape);
         }
 
-        Action<float,float> Fox(Transform parent,Vector3 at,float yaw,float size,bool greet=false)
+        Action<float,float> SeatedFox(Transform parent,Vector3 at,float yaw,float size,bool greet=false)
         {
             var root=Child(parent,"Winter fox",at);
             root.localScale=Vector3.one*size;

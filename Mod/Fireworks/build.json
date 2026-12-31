@@ -1,0 +1,23 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "StandaloneWindows64/D3D11",
+  "bundle": "9535c7adef74621f0f193d991a255c4197ebe2df5a36a2d413090289e73610b1",
+  "sources": {
+    "Assets/Editor/BuildFireworks.cs": "ff952603fb281318cfcec1be8b689ec31d755807492e0765dcf8ca3e1202edd2",
+    "Assets/Salute.cginc": "81a0a83a8b965f54cc9bf73ccbfc4684215fe058a9ad4d4ce78977714984ce82",
+    "Assets/SaluteBird.shader": "86d9553b5872d89757eca01c48641ed0a0340d8bed95a5eab47dfaeb73df6d82",
+    "Assets/SaluteFlake.shader": "a3a597348d0fb97e89557270d0917d2fb09e12df775ae9daf5dd95bf09406769",
+    "Assets/SaluteGalaxy.shader": "2034034e499be6ace5781285a5d50f2ba821ce28f734d3be11e04aa00fe6a5b4",
+    "Assets/SaluteGlow.shader": "466140edf2fc26f90a19116f99e9e5ef23eea3f2ea4879088db06bb358d5dd75",
+    "Assets/SaluteHeight.shader": "299ff1bf597b9b48cce23e3ed1c18ed9b194bc478750dfd120905a327bf8fbdf",
+    "Assets/SaluteLight.shader": "0886c12ec541b5adaa1ea5639eaf1354b1ce78ab8a393d0eab768f80f2b3ac54",
+    "Assets/SaluteSmoke.shader": "bad64fb2b5c29590bc175675da0b1a1726a11d4de1c3fdbcc87c1e939671439a",
+    "Assets/SaluteSolid.shader": "9c21284a882160ee259e54ad610a661819a8a0a370fe6b751ace1e879b3212aa",
+    "Assets/SaluteSparks.shader": "bbe3b25bb4e48683bcec4f94cf6d0f4a262cfb3bd5de3983811da93ed553d452",
+    "Assets/SaluteStar.cginc": "89d701ee526436de6f12b7b6fee07b0aaba915832e0e97df0a3374d5413f98d1",
+    "Assets/SaluteStars.shader": "81f6468a2f45066a71203917352ef5a4aa5dd4ed30a8163fa95ced6ed2116766",
+    "Assets/SaluteVeil.shader": "87b3c86df8306fd7675f16db53fd401b35530f5f88d9d13cbf0a93c528065eb1",
+    "Assets/SaluteWay.cginc": "b414ea912a1052553809ca3fa7effe6537380dd58ce7d9a48cad37df5199bb81",
+    "Assets/SaluteWheel.shader": "ad4799131d845f56590c105c83d8c0015187ec1499c4762a195e2a028abcddac"
+  }
+}

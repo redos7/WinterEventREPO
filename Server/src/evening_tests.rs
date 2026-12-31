@@ -196,15 +196,99 @@ fn an_operator_out_of_sight_and_a_muting_guest_are_not_told_apart() {
 
 #[test]
 fn a_secret_place_reads_as_any_other_outside() {
-    for (x, y, z, word) in [(0., 0.8, 0., "hall"), (2., 0.2, -50., "pond"), (26.9, 0.8, -17.1, "station"), (18., 0.8, -23., "market"), (17.2, 0.8, -30.2, "booth"), (-20., 0.8, -20., "outside"),
+    for (x, y, z, word) in [(0., 0.8, 0., "hall"), (2., 0.2, -50., "pond"), (26.9, 0.8, -17.1, "station"), (18., 0.8, -23., "market"), (17.2, 0.8, -30.2, "booth"), (12.8, 0.8, -2., "bar"), (8.1, 0.8, -1.3, "bar"), (18., 0.8, -4., "bar"), (12.8, 0.8, -7.2, "outside"), (19.6, 0.5, -1.5, "outside"), (-20., 0.8, -20., "outside"),
         (-39.4, 0.5, -63.5, "outside"), (-24., 1.9, -63.2, "outside"), (39.1, 2.5, -28.2, "outside"), (14., 5., -33., "outside"), (20., -2.5, -25., "outside"), (-170., 1., 0., "outside")] {
         assert_eq!(evening_place(Vector::new(x, y, z)), word, "{x} {y} {z}");
     }
+}
+
+fn put(r: &mut Room, actor: i32, x: f32, y: f32, z: f32) {
+    let at = r.map.point([x, y, z]);
+    let body = r.players[&actor].body;
+    r.physics.bodies[body].set_translation(at, true);
+}
+type Away = fn(&mut Room, i32);
+/// Everywhere one cannot call from, and the word for it.
+const SHUT: [(&str, &str, Away); 13] = [
+    ("secret", "the library", |r, a| { let p = r.players.get_mut(&a).unwrap(); p.doorway_at_warp = Some(p.warp); }),
+    ("train", "a berth of the train", |r, a| r.activities.berths[(a == HOST) as usize] = a),
+    ("train", "a seat of the night express", |r, a| r.activities.night.seats[(a == HOST) as usize] = a),
+    ("room", "a quest room", |r, a| r.players.get_mut(&a).unwrap().wing = Some(0)),
+    ("prison", "the mine", |r, a| r.players.get_mut(&a).unwrap().mine = true),
+    ("away", "a roof", |r, a| put(r, a, 14., 5., -33.)),
+    ("away", "a cellar", |r, a| put(r, a, 20., -2.5, -25.)),
+    ("away", "far outside", |r, a| put(r, a, -170., 1., 0.)),
+    ("away", "beside the grotto", |r, a| put(r, a, -39.4, 0.5, -63.5)),
+    ("away", "at the belfry", |r, a| put(r, a, -24., 1.9, -63.2)),
+    ("away", "at the owls' post", |r, a| put(r, a, 39.1, 2.5, -28.2)),
+    ("away", "at the forest hut", |r, a| put(r, a, -42.25, 1., 24.35)),
+    ("away", "at the wagon", |r, a| put(r, a, 36.8, 1., -59.2)),
+];
+
+#[test]
+fn a_call_from_where_nobody_can_be_led_is_refused_with_the_reason_and_nobody_hears_of_it() {
+    for (code, place, go) in SHUT {
+        let mut r = room();
+        let seen = r.revision;
+        go(&mut r, 1);
+        go(&mut r, HOST);
+        for _ in 0..3 { assert_eq!(no(&mut r, 1, json!({"op":"call","actor":2})), format!("call_from:{code}"), "{place}"); }
+        // The host's call to all, and to one, as anybody's.
+        for to in [0, 2] { assert_eq!(no(&mut r, HOST, json!({"op":"call","actor":to})), format!("call_from:{code}"), "{place}, the host to {to}"); }
+        assert_eq!((told(&r)["calls"].clone(), r.revision), (json!([]), seen), "{place}: nobody is told, not even that somebody tried");
+        assert!(r.evening.calls.is_empty() && r.evening.called.is_empty(), "{place}: no wait begins");
+        // The reason is the caller's own place, whoever is called: a prisoner, a guest in a secret place, nobody at all out there.
+        r.jail(HOST, 3, 60, 1).unwrap();
+        assert_eq!(no(&mut r, 1, json!({"op":"call","actor":3})), format!("call_from:{code}"), "{place}, to a prisoner");
+    }
+}
+
+#[test]
+fn back_among_the_guests_the_call_goes_out_at_once() {
+    for (code, place, go) in SHUT.into_iter().filter(|s| s.0 == "away") {
+        let mut r = room();
+        go(&mut r, 1);
+        assert_eq!(no(&mut r, 1, json!({"op":"call","actor":2})), format!("call_from:{code}"));
+        put(&mut r, 1, 2., 0.2, -50.);
+        say(&mut r, 1, json!({"op":"call","actor":2})).unwrap();
+        assert_eq!((told(&r)["calls"][0]["by"].clone(), told(&r)["calls"][0]["place"].clone()), (json!(1), json!("pond")), "from {place} to the pond");
+    }
     let mut r = room();
-    let p = r.players.get_mut(&1).unwrap();
-    p.doorway_at_warp = Some(p.warp);
+    r.players.get_mut(&1).unwrap().wing = Some(0);
+    assert_eq!(no(&mut r, 1, json!({"op":"call","actor":2})), "call_from:room");
+    r.players.get_mut(&1).unwrap().wing = None;
     say(&mut r, 1, json!({"op":"call","actor":2})).unwrap();
-    assert_eq!(told(&r)["calls"][0]["place"], "outside", "standing where the hall is, but in the library");
+    // The open ground itself, up to its edges, is a place to call from.
+    for (x, y, z) in [(0., 0.8, 0.), (26.9, 0.8, -17.1), (18., 0.8, -23.), (17.2, 0.8, -30.2), (-20., 0.8, -20.), (-45., 1., -30.), (48., 1., 10.), (-35., 0.5, -63.5)] {
+        let mut r = room();
+        put(&mut r, 1, x, y, z);
+        say(&mut r, 1, json!({"op":"call","actor":2})).unwrap();
+        assert_eq!(told(&r)["calls"].as_array().unwrap().len(), 1, "{x} {y} {z}");
+    }
+}
+
+#[test]
+fn a_call_to_somebody_in_a_secret_place_is_answered_as_any_other() {
+    let answer = |go: Option<Away>| {
+        let mut r = room();
+        if let Some(go) = go { go(&mut r, 2); }
+        let first = say(&mut r, 1, json!({"op":"call","actor":2}));
+        let again = no(&mut r, 1, json!({"op":"call","actor":2}));
+        let mut row = told(&r)["calls"][0].clone();
+        row["n"] = json!(0);
+        (first, again, row)
+    };
+    let plain = answer(None);
+    assert!(plain.0.is_ok() && plain.2["to"] == 2);
+    // (In the mine as a prisoner: that is known to all, and has its own answer, below.)
+    for (_, place, go) in SHUT { assert_eq!(answer(Some(go)), plain, "{place}"); }
+    // Nor does one out of sight learn anything new: nothing is said, nobody hears it.
+    let mut r = room();
+    r.set_role(5, StageRole::Operator).unwrap();
+    r.players.get_mut(&5).unwrap().role.flying = true;
+    put(&mut r, 5, 0., 9., -20.);
+    say(&mut r, 5, json!({"op":"call","actor":2})).unwrap();
+    assert_eq!(told(&r)["calls"], json!([]));
 }
 
 #[test]
@@ -294,7 +378,9 @@ fn a_prisoner_votes_and_gives_a_star_but_calls_nobody_and_is_called_by_nobody() 
     r.evening_step();
     assert_eq!(told(&r)["calls"], json!([]), "what was called before is over");
     wait(&mut r, 21.);
-    for (by, to) in [(1, 2), (2, 1)] { assert_eq!(no(&mut r, by, json!({"op":"call","actor":to})), "call_unreachable"); }
+    // From there: why not, for it is their own place; to there: the one sentence.
+    assert_eq!(no(&mut r, 1, json!({"op":"call","actor":2})), "call_from:prison");
+    assert_eq!(no(&mut r, 2, json!({"op":"call","actor":1})), "call_unreachable");
     no(&mut r, 1, json!({"op":"call"}));   // everybody at once: refused to any guest
     say(&mut r, 1, json!({"op":"tab","on":true})).unwrap();
     say(&mut r, 1, json!({"op":"vote","n":n,"answer":1})).unwrap();

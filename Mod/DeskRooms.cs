@@ -23,7 +23,7 @@ namespace StarlightCabaret
         sealed class Chip{internal RectTransform Rect;internal Image Back,Swatch;internal MenuButton Button;internal int Team;}
         const int Columns=4,CardRows=4;const float GridX=12,GridW=462,CardGap=6,CardH=60,SideX=GridX+GridW+12,SideW=W-12-SideX;
         readonly List<Card> cards=new List<Card>();readonly List<Chip> chips=new List<Chip>(),strip=new List<Chip>();
-        RectTransform grid,teamPanel,roomDetail;TextMeshProUGUI noTeams,noTeamsHint,gridCaption,teamCaption,teamLine,teamLegend,dealLine,dealCaption,goalCaption;MenuButton pagePrev,pageNext,teamName,teamHall,teamTrain,deal,midnight,reset;
+        RectTransform grid,teamPanel,roomDetail;TextMeshProUGUI noTeams,noTeamsHint,gridCaption,teamCaption,teamLine,teamLegend,dealLine,dealCaption,goalCaption;MenuButton pagePrev,pageNext,teamName,teamHall,teamTrain,deal,boardAll,midnight,reset;
         readonly MenuButton[] levels=new MenuButton[3];DeskFader dealSize;int roomPage,team=0,size=4;string gridShape,chipShape,stripShape;float gridWheelAt;Card hoveredCard;
         static int lastTeam;static bool sizeTouched;
         /// The enlarged room (-1: the grid). Kept while the desk is closed: Esc after «Туда» opens it again on this room.
@@ -61,9 +61,11 @@ namespace StarlightCabaret
             teamTrain=kit.Button(p,L.T("На поезд"),()=>Do(new JObject{{"do","send"},{"team",team},{"place","train"}}),.46f);
             float bx=x+8;bx+=kit.Place(teamName,bx,Main+132)+10;bx+=kit.Place(teamHall,bx,Main+132)+10;kit.Place(teamTrain,bx,Main+132);
             DeskKit.Box("Split",p,x+8,Main+143,w-16,1,DeskKit.Line);
-            dealCaption=kit.Text("Deal caption",p,x+8,Main+152,w-16,11,10.5f,DeskKit.Dim);dealCaption.text=L.T("РАЗДАТЬ ГОСТЕЙ ПО КОМАНДАМ");
+            dealCaption=kit.Text("Deal caption",p,x+8,Main+152,w-16,11,10.5f,DeskKit.Dim);dealCaption.text=L.T("РАЗДАТЬ ПО КОМАНДАМ");
             dealSize=new DeskFader(kit,p,"Deal size","",x+8,Main+161,w-16,12,0,7,()=>(size-1)/7f,f=>{size=1+Mathf.RoundToInt(f*7);sizeTouched=true;Refresh(true);},f=>L.T("по ")+(1+Mathf.RoundToInt(f*7))+L.T(" чел."),null,58);
             deal=kit.Button(p,L.T("Раздать"),()=>Confirmed("deal",L.T("раздать всех гостей заново по ")+size+(Teams.Length>0?L.T(" (нынешние команды распадутся)"):""),()=>Do(new JObject{{"do","deal"},{"size",size}})),.5f);
+            // (2.37) The deal moves nobody; the train is a press of its own. A world without "teams_board" gets the teams one by one.
+            boardAll=kit.Button(p,L.T("Всех на поезд"),()=>Confirmed("board",L.T("посадить в поезд все команды, кроме тех, что в комнатах"),BoardAll),.46f);
             dealLine=kit.Text("Deal line",p,x+8,Main+186,w-80,11,10.5f,DeskKit.Dim);
             kit.Text("Level caption",p,x+8,Main+204,62,11,10.5f,DeskKit.Dim).text=L.T("СЛОЖНОСТЬ");
             float lx=x+72;
@@ -113,6 +115,12 @@ namespace StarlightCabaret
             // «+30 с», «+1 мин», «+3 мин» at the right of the state's own clock (DeskTime.cs).
             dTimes=TimeButtons(roomDetail,TimeScale);foreach(var b in dTimes)dPlates[b]=new DeskPlate(b,kit.Font){Height=14,Pad=4};
             DeskKit.Show(roomDetail,false);
+        }
+        /// (2.37) Every team that waits in the hall takes its seats: one press for a world that knows it, else team by team.
+        static void BoardAll()
+        {
+            if(NativeCabaretClient.Implements("teams_board")){Do(new JObject{{"do","aboard"}});return;}
+            foreach(var t in Teams)if((string)t["place"]=="hall")Do(new JObject{{"do","send"},{"team",(int)t["id"]},{"place","train"}});
         }
         RawImage Picture(string name,Transform parent,float x,float y,float w,float h)
         {
@@ -304,6 +312,8 @@ namespace StarlightCabaret
             DeskKit.Say(dealLine,Num(guests,L.T("гость"),L.T("гостя"),L.T("гостей"))+" → "+Num(made,L.T("команда"),L.T("команды"),L.T("команд"))+(made>8?L.T(" · больше 8!"):roomMost>0&&size>roomMost?L.T(" · есть комнаты до ")+roomMost:""));
             DeskKit.Tint(dealLine,made>8||roomMost>0&&size>roomMost?Misfit:DeskKit.Dim);
             DeskKit.Relabel(deal,Sure("deal",L.T("Раздать")));kit.Place(deal,W-12-8-CabaretPauseMenu.Fit(deal,kit.Type)*.5f,Main+186);
+            bool waits=Teams.Any(t=>(string)t["place"]=="hall");DeskKit.Show(boardAll,Teams.Length>0);DeskKit.Enable(boardAll,waits);
+            DeskKit.Relabel(boardAll,Sure("board",L.T("Всех на поезд")));kit.Place(boardAll,W-12-8-CabaretPauseMenu.Fit(boardAll,kit.Type)*.46f,Main+152);
             int level=LevelOf(quest["difficulty"]);bool levelled=quest["difficulty"]!=null;
             for(int i=0;i<3;i++){DeskKit.Enable(levels[i],levelled);DeskKit.Colour(levels[i],i==level?DeskKit.Gold:new Color(.7f,.76f,.82f));}
             bool goalOpen=GoalOpen;goalFader.Visible(goalOpen);DeskKit.Enable(goalSure,goalOpen);

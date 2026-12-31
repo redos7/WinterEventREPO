@@ -56,6 +56,24 @@ namespace StarlightCabaret
             return go;
         }
 
+        /// The kit as it is carried (the one bag): seven dry logs tied with a cord, a fist and a half long.
+        internal GameObject Bundle(Transform parent)
+        {
+            var go = new GameObject("Bonfire kit"); go.transform.SetParent(parent, false); var logs = new Lathe(2);
+            for (int k = 0; k < 7; k++)
+            {
+                float a = k * Mathf.PI / 3, r = k == 6 ? 0 : .0385f; var centre = new Vector3(Mathf.Cos(a) * r, .004f * Mathf.Sin(k * 5), Mathf.Sin(a) * r); var turn = Quaternion.Euler(1.6f * Mathf.Sin(k * 3), k * 47, 1.6f * Mathf.Cos(k * 4)); var scale = new Vector3(.0195f, .088f + .006f * Mathf.Sin(k * 7), .0195f);
+                logs.Shell(Bark, centre, turn, scale, 12, .06f, (-1, .91f), (-.92f, 1), (-.1f, .94f), (.88f, 1), (1, .91f));
+                foreach (int end in new[] { -1, 1 }) logs.Shell(End, true, centre, turn * Quaternion.Euler(end > 0 ? 0 : 180, 0, 0), scale, 12, 0, (1, .91f), (1.005f, 0));
+            }
+            var body = logs.Bake("Seven dry logs"); go.AddComponent<MeshFilter>().sharedMesh = GoodsArt.Own(body); var wood = go.AddComponent<MeshRenderer>(); wood.sharedMaterials = new[] { finishes[Bark], finishes[End] };
+            // (The logs of a fire glow in their cracks; these do not burn yet.)
+            var cold = new MaterialPropertyBlock(); cold.SetColor("_EmissionColor", Color.black); wood.SetPropertyBlock(cold);
+            var cord = GoodsArt.Plain("kit cord", new Color(.78f, .63f, .40f), .12f);
+            foreach (float y in new[] { -.034f, -.027f, .029f, .036f }) { var ring = GoodsArt.Part(go.transform, "Cord", GoodsArt.Mesh("kit cord", () => GoodsArt.Ring(.0605f, .0042f)), cord); ring.transform.localPosition = new Vector3(0, y, 0); }
+            return go;
+        }
+
         static void Paint(Material mat, int kind, Color tint, List<Object> owned)
         {
             const int n = 128;

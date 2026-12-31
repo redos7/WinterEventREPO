@@ -10,7 +10,7 @@ namespace StarlightCabaret
 {
     internal sealed partial class QuestConsole
     {
-        // «Очки» → «Опрос и звёзды»: a question to everybody (answered on the device, hold Tab), and the evening's favourite.
+        // «Очки» → «Опрос и избранное»: a question to everybody (answered on the device, hold Tab), and the evening's favourite.
         // What is typed stays on this computer until it is asked, also over a closed desk.
         const int AskText=120,AskAnswer=32;
         static readonly string[] askDraft={"","","","",""};static int askSeconds=60;static string askSent;static float askSentAt=-10;
@@ -23,7 +23,7 @@ namespace StarlightCabaret
             {
                 var control=new KPlate(kit,root,label,action,width,.46f,19,kind);control.At(x,Main+y);askControls.Add(control);return control;
             }
-            kit.Text("Ask title",root,14,Main+10,200,16,15,DeskKit.Gold).text=L.T("Опрос и звёзды");
+            kit.Text("Ask title",root,14,Main+10,200,16,15,DeskKit.Gold).text=L.T("Опрос и избранное");
             askWho=kit.Text("Ask who",root,214,Main+10,360,16,12,DeskKit.Dim);
             Button(L.T("← К очкам"),()=>Show(Section.Scores),584,10,104);
             // The question.
@@ -59,7 +59,7 @@ namespace StarlightCabaret
             kit.Text("Star caption",root,362,Main+199,200,13,12,DeskKit.Gold).text=L.T("Любимец вечера");
             askStarLine=kit.Text("Star line",root,362,Main+217,316,14,12,DeskKit.Ink);
             askFavourite=kit.Text("Star winner",root,362,Main+246,316,18,15,DeskKit.Gold);
-            askStars=Button(L.T("Объявить"),()=>Confirmed("askstars",L.T("объявить любимца: после этого звёзды уже не передать"),()=>EveningAsk.Announce()),362,246,316,DeskPlate.Kind.Primary);
+            askStars=Button(L.T("Объявить"),()=>Confirmed("askstars",L.T("объявить любимца: после этого избранное уже не поменять"),()=>EveningAsk.Announce()),362,246,316,DeskPlate.Kind.Primary);
         }
         readonly KPlate[] askReady=new KPlate[4];const string AskLast="StarlightCabaret.ask";
         static string[] LastAsk{get{var all=PlayerPrefs.GetString(AskLast,"").Split('\n');return all.Length>=3&&all.Length<=5?all:null;}}
@@ -101,7 +101,7 @@ namespace StarlightCabaret
                 DeskKit.Put(askRows[i].bar.rectTransform,0,0,Mathf.Max(1,316f*votes[i]/all),21);DeskKit.Tint(askRows[i].bar,DeskKit.Faded(EveningAsk.Over&&votes[i]==most&&sum>0?DeskKit.Gold:DeskKit.Go,.40f));
             }
             var result=EveningAsk.Result;int stars=EveningAsk.Stars;
-            DeskKit.Say(askStarLine,!on?"":result!=null?L.T("Объявлено всем: ")+EveningAsk.StarsWord((int?)result["stars"]??0):stars==0?L.T("Гости ещё не отдали ни одной звезды"):L.F("Отдано звёзд: {0}. Кому — узнают все сразу.",stars));
+            DeskKit.Say(askStarLine,!on?"":result!=null?L.T("Объявлено всем: ")+EveningAsk.StarsWord((int?)result["stars"]??0):stars==0?L.T("Гости ещё никого не добавили в избранное"):L.F("Выбрали избранное: {0}. Кого — узнают все сразу.",stars));
             DeskKit.Say(askFavourite,result!=null?EveningAsk.Names(EveningAsk.Winners):"");
             askStars.Show(on&&result==null&&stars>0);askStars.Say(Sure("askstars",L.T("Объявить любимца")));
         }

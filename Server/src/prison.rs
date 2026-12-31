@@ -11,6 +11,8 @@ const PRISON_ROOM: &str = "prison";
 const PRISON_SECONDS: [u32; 6] = [60, 180, 300, 600, 1200, 1800];
 const PRISON_MOST: usize = 12;
 const PRISON_NEWS: usize = 8;
+/// Between two visits of one's own accord, seconds.
+const OWN_GAP: f64 = 15.;
 
 #[derive(Deserialize)]
 struct PrisonPlan {
@@ -68,6 +70,9 @@ struct Sentence {
     total: u64,
     cut: u64,
     rung: bool,
+    /// (2.37) They went in of their own accord, and may leave when they like.
+    #[serde(default, skip_serializing_if = "is_false")]
+    own: bool,
 }
 
 /// `new` came in under the name of a prisoner whose old connection is still here.
@@ -84,6 +89,8 @@ pub(crate) struct Jail {
     presses: std::collections::VecDeque<(i32, u32)>,
     serial: u32,
     news: std::collections::VecDeque<(u32, &'static str, String, u32, i32)>,
+    /// When somebody went in of their own accord the last time.
+    own_at: BTreeMap<i32, u64>,
     work: Work,
     finds: Finds,
     escape: Escape,
@@ -160,7 +167,7 @@ impl Room {
         }
         self.escape_return(who);
         let total = crate::ticks(seconds as f64) as u64;
-        let s = Sentence { until: self.tick + total, total, cut: 0, rung: false };
+        let s = Sentence { until: self.tick + total, total, cut: 0, rung: false, own: false };
         if !self.is_jailed(who) {
             self.king_done(who);
         }
@@ -169,6 +176,50 @@ impl Room {
             self.jail_serve(new, s);
         }
         self.jail_news("in", name, seconds, who);
+        Ok(())
+    }
+    /// (2.37) A guest goes in of their own accord, for a while, and comes out when they like. Two places stay free for the host's.
+    fn jail_self(&mut self, who: i32, seconds: u32) -> Result<()> {
+        self.quest_def()?;
+        if !PRISON_SECONDS[..4].contains(&seconds) {
+            return Err("invalid_seconds".into());
+        }
+        let p = self.players.get(&who).filter(|p| !p.removed).ok_or("not_joined")?;
+        if p.role.kind == StageRole::Host {
+            return Err("cannot_jail_host".into());
+        }
+        if self.is_jailed(who) {
+            return Err("already_jailed".into());
+        }
+        if p.wing.is_some() {
+            return Err("in_a_room".into());
+        }
+        if self.quest.party.active(who) {
+            return Err("party_running".into());
+        }
+        if self.jail.own_at.get(&who).is_some_and(|at| self.tick < at + span(OWN_GAP)) {
+            return Err("too_soon".into());
+        }
+        if self.jail.inside.len() + 2 >= PRISON_MOST {
+            return Err("jail_full".into());
+        }
+        let (name, total) = (p.name.clone(), crate::ticks(seconds as f64) as u64);
+        self.jail.own_at.insert(who, self.tick);
+        self.escape_return(who);
+        self.king_done(who);
+        self.jail_serve(who, Sentence { until: self.tick + total, total, cut: 0, rung: false, own: true });
+        self.jail_news("in", name, seconds, who);
+        Ok(())
+    }
+    /// Out again, by the door: only who came of their own accord, and not out of the middle of an escape.
+    fn jail_self_out(&mut self, who: i32) -> Result<()> {
+        if !self.jail.inside.get(&who).ok_or("not_jailed")?.own {
+            return Err("not_of_own_accord".into());
+        }
+        if self.jail.escape.runs(who) || self.escape_crawls(who) || self.jail.stows(who) {
+            return Err("not_now".into());
+        }
+        self.jail_release(who, "left");
         Ok(())
     }
     fn jail_free(&mut self, by: i32, who: i32) -> Result<()> {
@@ -351,7 +402,7 @@ impl Room {
             && !matches!(action, Action::PropGrab { .. } | Action::PropRelease | Action::PropThrow { .. } | Action::PropDistance { .. }
                 | Action::FestiveUse { .. } | Action::DrinkSip { .. } | Action::DrinkSplash { .. } | Action::Expression { .. } | Action::Costume { .. }
                 | Action::Colors { .. } | Action::Screen { .. }
-                | Action::Quest { command: QuestCommand::Ping { .. } | QuestCommand::Ledger { .. } | QuestCommand::JailWork { .. }
+                | Action::Quest { command: QuestCommand::Ping { .. } | QuestCommand::Ledger { .. } | QuestCommand::JailWork { .. } | QuestCommand::JailOut
                     // The poll and the star are theirs too; calls are refused in evening.rs.
                     | QuestCommand::Evening { .. } })
     }
@@ -374,6 +425,8 @@ impl Room {
         known.push(json!("jail"));
         // Twenty and thirty minutes.
         known.push(json!("jail_long"));
+        // Of one's own accord.
+        known.push(json!("jail_self"));
         // The mine of 2.34.92: glints, clean blows, cracks where one struck.
         known.push(json!("mine2"));
         known.push(json!("escape"));
@@ -389,7 +442,7 @@ impl Room {
         known.push(json!("charms"));
         // Lamps, firecrackers, the pick of the heart, the cart that grows, the canary, the slate of the day (prison_growth.rs).
         known.push(json!("growth"));
-        let inside: serde_json::Map<String, Value> = self.jail.inside.iter().map(|(a, s)| (a.to_string(), json!([s.until, s.total]))).collect();
+        let inside: serde_json::Map<String, Value> = self.jail.inside.iter().map(|(a, s)| (a.to_string(), if s.own { json!([s.until, s.total, true]) } else { json!([s.until, s.total]) })).collect();
         let mut block = json!({"inside": inside, "news": self.jail.news});
         self.work_put(&mut block);
         self.finds_put(&mut block);

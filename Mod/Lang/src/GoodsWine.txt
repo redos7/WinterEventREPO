@@ -1,0 +1,12 @@
+= Бутылка игристого
+> Bottle of sparkling wine
+= открыть и разлить друзьям
+> open it and pour for friends
+= Открыть
+> Open
+= Поставить пустую
+> Set the empty one down
+= встряхнуть
+> shake
+= налить, глядя на бокал
+> pour, looking at a glass

@@ -183,7 +183,7 @@ impl Room {
     // ---- what is brought
     /// To be eaten or drunk: a cup, a marshmallow on its stick, a gingerbread.
     fn giftable(&self, prop: usize) -> bool {
-        self.drinks.iter().any(|d| d.prop == prop) || self.festive.items.get(&prop).is_some_and(|i| i.kind == MARSHMALLOW && i.owner == 0)
+        self.drinks.iter().any(|d| d.prop == prop) || self.festive.items.get(&prop).is_some_and(|i| i.kind == MARSHMALLOW)
             || self.treat_of(prop).is_some()
     }
     fn treat_of(&self, prop: usize) -> Option<usize> {

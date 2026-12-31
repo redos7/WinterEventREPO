@@ -304,7 +304,7 @@ namespace StarlightCabaret
         internal void Bind(int who, MenuSlider volume, MenuButton button, TextMeshProUGUI name, TextMeshProUGUI role, TextMeshProUGUI score, TextMeshProUGUI ping, TextMeshProUGUI loss, TextMeshProUGUI place, Image stripe, Image band, Image talk, CabaretRoster owner)
         { actor=who;slider=volume;template=button;nameText=name;roleText=role;scoreText=score;pingText=ping;lossText=loss;placeText=place;this.stripe=stripe;this.band=band;this.talk=talk;roster=owner; }
         static void Host(JObject command)=>NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",command}});
-        internal static string RoleName(string kind)=>kind=="host"?L.T("Ведущий"):kind=="dj"?"DJ":kind=="operator"?L.T("Оператор"):kind=="jury"?L.T("Жюри"):L.T("Гость");
+        internal static string RoleName(string kind)=>kind=="host"?L.T("Ведущий"):kind=="dj"?"DJ":kind=="operator"?L.T("Оператор"):kind=="jury"?L.T("Жюри"):kind=="bartender"?L.T("Бармен"):L.T("Гость");
         void Update()
         {
             if(!slider)return;
@@ -333,7 +333,7 @@ namespace StarlightCabaret
             string where=PlayerList.Where(p);
             bool host=Hosting(me);
             DeskKit.Say(placeText,host||me&&kind=="host"?"":where);
-            string line=(kind=="guest"?(team==0?L.T("Гость"):PlayerList.Short(PlayerList.TeamLabel(teams,team),14)):RoleName(kind)+(kind=="jury"&&team!=0?" · "+PlayerList.Short(PlayerList.TeamLabel(teams,team),8):""))+(me?L.T(" · вы"):"")+((host||me&&kind=="host")&&where.Length>0?" · "+where:"")+(all<100?" · "+(all==0?L.T("Заглушён"):L.T("Всем ")+all+"%"):"");
+            string line=(kind=="guest"?(team==0?L.T("Гость"):PlayerList.Short(PlayerList.TeamLabel(teams,team),14)):RoleName(kind)+(kind is "jury" or "bartender"&&team!=0?" · "+PlayerList.Short(PlayerList.TeamLabel(teams,team),8):""))+(me?L.T(" · вы"):"")+((host||me&&kind=="host")&&where.Length>0?" · "+where:"")+(all<100?" · "+(all==0?L.T("Заглушён"):L.T("Всем ")+all+"%"):"");
             DeskKit.Say(roleText,line);DeskKit.Tint(roleText,all<100?new Color(1,.65f,.4f):colour);
             DeskKit.Tint(stripe,kind=="guest"?DeskKit.TeamColour(team):colour);
             DeskKit.Tint(band,me?DeskKit.Faded(DeskKit.Gold,.13f):kind!="guest"?DeskKit.PanelHi:Index%2==0?DeskKit.Panel:DeskKit.Faded(DeskKit.Panel,.025f));
@@ -613,7 +613,7 @@ namespace StarlightCabaret
                 if(nameLabel){string name=NativeCabaretClient.Active?NativeCabaretClient.NameFor(player.ActorNumber):player.NickName;if(string.IsNullOrWhiteSpace(name))name=string.IsNullOrWhiteSpace(player.NickName)?$"Player {player.ActorNumber}":player.NickName;nameLabel.text=name+(player.IsLocal?" (you)":"");}
                 var nativeRow=row.GetComponent<NativeRosterRow>();if(nativeRow)nativeRow.Index=i;
                 var avatarImage=row.transform.Find("Avatar")?.GetComponent<RawImage>();
-                if(avatarImage){int preset=NativeCabaretClient.Active?NativeCabaretClient.CostumeFor(player.ActorNumber):0;if(player.IsLocal&&preset==0){int selected=CabaretPlugin.Active?.Wardrobe?.Selected??1;preset=ChristmasWardrobe.Allowed(selected)?selected:1;}bool suit=HostSuits.Is(preset),fine=suit||FineryKin.Any(preset);if(!FineryKin.IsPortrait(avatarImage.texture)&&!HostSuits.IsPortrait(avatarImage.texture))avatarSheet=avatarImage.texture;if(fine)avatarImage.texture=suit?HostSuits.Portrait(preset):FineryKin.Portrait(preset);else if(avatarSheet)avatarImage.texture=avatarSheet;int index=ChristmasWardrobe.PortraitIndex(preset);avatarImage.uvRect=fine?new Rect(0,0,1,1):new Rect((float)index/ChristmasWardrobe.Pictured,0,1f/ChristmasWardrobe.Pictured,1);}
+                if(avatarImage){int preset=NativeCabaretClient.Active?NativeCabaretClient.CostumeFor(player.ActorNumber):0;if(player.IsLocal&&preset==0){int selected=CabaretPlugin.Active?.Wardrobe?.Selected??1;preset=ChristmasWardrobe.Allowed(selected)?selected:1;}bool suit=HostSuits.Is(preset),bar=BarOutfits.Is(preset),fine=suit||bar||FineryKin.Any(preset);if(!FineryKin.IsPortrait(avatarImage.texture)&&!HostSuits.IsPortrait(avatarImage.texture)&&!BarOutfits.IsPortrait(avatarImage.texture))avatarSheet=avatarImage.texture;if(fine)avatarImage.texture=suit?HostSuits.Portrait(preset):bar?BarOutfits.Portrait(preset):FineryKin.Portrait(preset);else if(avatarSheet)avatarImage.texture=avatarSheet;int index=ChristmasWardrobe.PortraitIndex(preset);avatarImage.uvRect=fine?new Rect(0,0,1,1):new Rect((float)index/ChristmasWardrobe.Pictured,0,1f/ChristmasWardrobe.Pictured,1);}
                 var rect = (RectTransform)row.transform;
                 rect.anchorMin = rect.anchorMax = new Vector2(.5f, 1f);
                 // The stock row is drawn left of its own middle (the portrait hangs out to the left); in the list it is

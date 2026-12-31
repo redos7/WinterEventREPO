@@ -157,7 +157,7 @@ namespace StarlightCabaret
             var root=Room("Watchmaker",V(0,0,-38.99f));
             var village=rail.Village;
             var keeper=Attendant(village,V(-.353f,.193f,.478f),31,.151f,Red,false);
-            var fox=Fox(village,V(.269f,.193f,.437f),-34,.207f);
+            var fox=SeatedFox(village,V(.269f,.193f,.437f),-34,.207f);
             yield return null;
             var s=new Shape();
             for(int i=-1;i<=1;i+=2){

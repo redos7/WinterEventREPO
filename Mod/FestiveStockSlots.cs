@@ -72,7 +72,7 @@ namespace StarlightCabaret
         void LateUpdate()
         {
             var inventory = Inventory.instance;
-            bool available = inventory && FestiveShop.PhysicalStock;
+            bool available = inventory && FestiveShop.PhysicalStock && FestiveShop.Older;
             for (int slot = 0; slot < SlotCount; ++slot)
             {
                 var e = entries[slot];
@@ -115,6 +115,7 @@ namespace StarlightCabaret
         [HarmonyPatch(typeof(InventorySpot),"AttemptEquipItem"), HarmonyPrefix]
         static bool Store(InventorySpot __instance)
         {
+            if (BagBar.Mine) return false; // (its digit is the bar's: GoodsKeys.cs)
             if (!live || !FestiveShop.PhysicalStock) return true;
             int prop = NativeProps.InHand;
             if (prop < 0 || FestiveShop.WorldItem(prop) == null) return true;

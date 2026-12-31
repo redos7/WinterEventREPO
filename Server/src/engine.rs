@@ -89,7 +89,7 @@ pub enum Command {
         #[serde(default)]
         reconnect: bool,
     },
-    Role { room: String, actor: i32, role: crate::world::StageRole },
+    Role { room: String, actor: i32, role: RoleWord },
     /// Trusted control only: every prop back to its authored place.
     PropsReset {
         room: String,
@@ -101,6 +101,16 @@ pub enum Command {
     },
     Status,
     Ping,
+}
+/// What the control says a role is. Every adapter there is hands the panel's «role» on as it stands, so the panel's test run of New Year comes this way too, for actor 0,
+/// who is nobody: no adapter had to be changed for it on the last day of the year. Anywhere else these two words are no role.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(untagged)]
+pub enum RoleWord { Role(crate::world::StageRole), NewYear(NewYearWord) }
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+pub enum NewYearWord {
+    #[serde(rename = "new_year_test:on")] On,
+    #[serde(rename = "new_year_test:off")] Off,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -159,7 +169,7 @@ impl Engine {
         if state.schema != 1 || state.map_sha256 != self.map.glb_sha256 || state.rooms.len() > 16 {
             return Err("state_map_incompatible".into());
         }
-        let EstateFile { rooms: mut estates, back: mut lost, mut jail, mut sparklers, .. } = read_estate(&estate_path(path));
+        let EstateFile { rooms: mut estates, back: mut lost, mut jail, mut sparklers, mut goods, mut bar, mut trees, mut fox, mut presents, .. } = read_estate(&estate_path(path));
         for saved in state.rooms {
             if self.rooms.contains_key(&saved.room) {
                 return Err("duplicate_saved_room".into());
@@ -181,6 +191,11 @@ impl Engine {
             room.lost_load(lost.remove(&room.room).unwrap_or_default());
             room.jail_load(jail.remove(&room.room).unwrap_or_default());
             room.gift_sparklers_load(sparklers.remove(&room.room).unwrap_or_default());
+            room.goods_load(goods.remove(&room.room).unwrap_or_default());
+            room.bar_load(bar.remove(&room.room).unwrap_or_default());
+            room.tree_load(trees.remove(&room.room));
+            room.fox_load(fox.remove(&room.room).unwrap_or_default());
+            room.presents_load(presents.remove(&room.room).unwrap_or_default());
             self.rooms.insert(room.room.clone(), room);
         }
         // (2.31) The score ledger lives beside the checkpoint (an older world never reads it); a missing or unreadable
@@ -257,7 +272,7 @@ impl Engine {
     pub fn screen_sync(&mut self) {
         let Self { screen, rooms, .. } = self;
         let Some(link) = screen.as_mut() else { return };
-        link.want(rooms.values().flat_map(|r| r.screen_wanted()).collect());
+        link.want(rooms.values().flat_map(|r| r.screen_wanted()).collect(), rooms.values().flat_map(|r| r.screen_cards()).collect());
         if let Some(status) = link.latest() {
             let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0., |d| d.as_secs_f64());
             for room in rooms.values_mut() {
@@ -439,7 +454,15 @@ impl Engine {
                 self.dirty = true;
                 Ok(ack)
             }
-            Command::Role { room, actor, role } => { let r = self.room(&room)?; r.set_role(actor, role)?; Ok(r.snapshot()) },
+            Command::Role { room, actor, role } => {
+                let r = self.room(&room)?;
+                match role {
+                    RoleWord::Role(role) => r.set_role(actor, role)?,
+                    RoleWord::NewYear(word) if actor == 0 => r.year_test(word == NewYearWord::On)?,
+                    RoleWord::NewYear(_) => return Err("invalid_role".into()),
+                }
+                Ok(r.snapshot())
+            }
             Command::PropsReset { room } => {
                 let r = self.room(&room)?;
                 r.props_reset();
@@ -499,6 +522,21 @@ pub struct EstateFile {
     /// Gifted sparklers beyond the six a name that the save itself holds (festive_gifts.rs).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub sparklers: BTreeMap<String, BTreeMap<String, u8>>,
+    /// The newer goods of the stall in bags, hands and round necks, and the fortunes read (goods.rs).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub goods: BTreeMap<String, crate::world::SavedGoods>,
+    /// The bar's switch, jar and tower (bar.rs).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bar: BTreeMap<String, crate::world::SavedBar>,
+    /// The great tree: its lights as the host left them, and what hangs on it (great_tree.rs).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub trees: BTreeMap<String, crate::world::SavedTree>,
+    /// Whom the fox trusts, and how much (fox.rs). An older world passes over it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fox: BTreeMap<String, crate::world::SavedFox>,
+    /// Who has opened which present under the great tree, and when the next is theirs (presents.rs). An older world passes over it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub presents: BTreeMap<String, crate::world::SavedPresents>,
 }
 pub fn read_estate(path: &Path) -> EstateFile {
     let read = || -> Result<EstateFile> {
@@ -545,6 +583,33 @@ pub fn read_ledger(path: &Path) -> LedgerFile {
         eprintln!("ledger_unreadable: {e} (starting with no history)");
         LedgerFile::default()
     })
+}
+
+#[cfg(test)]
+mod new_year_word_tests {
+    use super::*;
+    /// The panel's test run of New Year comes as a role for nobody, the way every adapter hands a role on. (The room's own clock stands on a summer's day: world/new_year.rs.)
+    #[test]
+    fn the_panels_two_words_are_for_actor_nought_alone() {
+        let mut e = Engine::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let mut call = |c: Value| -> Value { serde_json::from_slice(&e.reply(&serde_json::to_vec(&json!({"v":1,"id":3,"command":c})).unwrap(), 1 << 20)).unwrap() };
+        let role = |actor: i32, role: &str| json!({"op":"role","room":"r","actor":actor,"role":role});
+        call(json!({"op":"create","room":"r"}));
+        call(json!({"op":"open","room":"r","open":true}));
+        assert_eq!(call(role(0, "new_year_test:on"))["error"], "new_year_nobody");
+        call(json!({"op":"join","room":"r","actor":1,"name":"a"}));
+        // Nobody's role can be that, and nobody has another.
+        assert_eq!(call(role(1, "new_year_test:on"))["error"], "invalid_role");
+        assert!(!call(role(0, "host"))["error"].is_null());
+        for word in ["new_year_test", "new_year_test:", "New_Year_Test:on", "On", ""] { assert_eq!(call(role(0, word))["error"], "invalid_request", "{word}"); }
+        let reply = call(role(0, "new_year_test:on"));
+        assert!(reply["error"].is_null() && reply["data"]["new_year"][4] == true, "{reply}");
+        assert_eq!(call(role(0, "new_year_test:on"))["error"], "new_year_test_runs");
+        // A real role is given meanwhile as always.
+        assert_eq!(call(role(1, "bartender"))["data"]["players"][0]["role"]["kind"], "bartender");
+        assert_eq!(call(role(0, "new_year_test:off"))["data"]["new_year"][4], false);
+        assert!(call(role(0, "new_year_test:off"))["error"].is_null(), "stopped twice is stopped");
+    }
 }
 
 #[cfg(test)]

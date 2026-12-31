@@ -286,7 +286,7 @@ namespace StarlightCabaret
             bool free=Cursor.lockState==CursorLockMode.Locked||DjDesk.Shown;if(!free)return;
             if(Input.GetKeyDown(KeyCode.Space)||Pad.Down(PadKey.DeckPlay))Toggle(Live);
             if(Input.GetKeyDown(KeyCode.N)||Pad.Down(PadKey.DeckNext))Next();
-            if(Input.GetKeyDown(KeyCode.M)||Pad.Down(PadKey.DeckMic))MicToggle();
+            if(Input.GetKeyDown(KeyCode.M)&&!EveningDevice.Open||Pad.Down(PadKey.DeckMic))MicToggle();
             // The arrows move the menu's selection while the desk's page is open; the sliders are there for the mouse.
             if(DjDesk.Shown)return;
             float dx=(Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.LeftArrow)?1:0),dy=(Input.GetKey(KeyCode.UpArrow)?1:0)-(Input.GetKey(KeyCode.DownArrow)?1:0);

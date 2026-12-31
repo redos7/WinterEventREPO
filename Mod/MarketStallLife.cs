@@ -185,8 +185,10 @@ namespace StarlightCabaret
                 if (boardPrices[k] != price) changed = true;
                 boardPrices[k] = price;
             }
+            // The newer goods have a page of their own; the board changes over by itself.
+            int newer = 17; foreach (var g in Goods.OnSale) newer = newer * 31 + g.Kind * 7 + Goods.Price(g.Kind); if (newer != boardGoods) changed = true;
             if (!changed) return;
-            boardKinds = count;
+            boardKinds = count; boardGoods = newer;
             var text = new StringBuilder();
             void Heading(string title) => text.Append("<color=#FFD17C><b>").Append(title).Append(L.T("<pos=79%>МОН.</b></color>"));
             void Row(string name, int price)
@@ -203,7 +205,25 @@ namespace StarlightCabaret
                 Heading(L.T("С СОБОЙ"));
                 for (int k = 0; k < count; k++) Row(FestiveShop.Names[k], boardPrices[k]);
             }
-            menu.text = text.ToString();
+            boardPages[0] = text.ToString(); text.Clear();
+            // (By the stall's own departments, else twenty lines would stand under one heading: treats and what is for the evening, then the fireworks.)
+            void Part(string title, int department)
+            {
+                var its = Goods.OnSale.Where(g => CabaretStallMenu.DepartmentOf(g.Kind) == department).ToList(); if (its.Count == 0) return;
+                if (text.Length > 0) text.Append('\n'); Heading(title); foreach (var g in its) Row(g.Name, Goods.Price(g.Kind));
+            }
+            Part(L.T("УГОЩЕНИЯ"), 0); Part(L.T("Для вечера").ToUpperInvariant(), 1); boardPages[1] = text.ToString(); text.Clear();
+            Part(L.T("Фейерверки").ToUpperInvariant(), 2); boardPages[2] = text.ToString(); if (boardPages[boardPage].Length == 0) boardPage = 0;
+            menu.text = boardPages[boardPage];
+        }
+        readonly string[] boardPages = { "", "", "" }; int boardPage, boardGoods; float boardTurn;
+        /// Every ten seconds the next page: the chalk fades out and in.
+        void TurnBoard()
+        {
+            if (!menu || boardPages[1].Length == 0 && boardPages[2].Length == 0) { if (menu) menu.alpha = 1; return; }
+            const float Each = 10, Fade = .55f; boardTurn += Time.deltaTime;
+            if (boardTurn >= Each) { boardTurn = 0; do boardPage = (boardPage + 1) % boardPages.Length; while (boardPages[boardPage].Length == 0); menu.text = boardPages[boardPage]; }
+            menu.alpha = Mathf.SmoothStep(0, 1, Mathf.Min(boardTurn, Each - boardTurn) / Fade);
         }
 
         GameObject Child(string name, Vector3 at) { var go = new GameObject(name); go.transform.SetParent(transform, false); go.transform.localPosition = at; return go; }
@@ -397,7 +417,7 @@ namespace StarlightCabaret
         {
             float t = Time.time, n = Mathf.PerlinNoise(t * 3.1f, seed), quick = Mathf.Sin(t * 13.7f + seed) * .5f + .5f;
             if (Time.unscaledTime >= nextSale) Sales();
-            if (Time.unscaledTime >= nextBoardCheck) UpdateBoard();
+            if (Time.unscaledTime >= nextBoardCheck) UpdateBoard(); TurnBoard();
             flare = Mathf.Max(0, flare - Time.deltaTime * 1.6f);
             if (halos && bodyDraw && bodyDraw.isVisible && Time.unscaledTime >= nextTwinkle) Twinkle(t);
             if (bell) { float e = t - rungAt, k = Mathf.Exp(-e * 3.2f); bell.localRotation = e < 1.8f ? bellRest * Quaternion.Euler(Mathf.Sin(e * 26f) * 16f * k, 0, Mathf.Sin(e * 21f) * 9f * k) : bellRest; }

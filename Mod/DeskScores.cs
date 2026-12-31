@@ -21,7 +21,7 @@ namespace StarlightCabaret
         }
 
         // ======== «Очки»: the table, the hunt, the board on the stage screen, the rooms just played
-        DeskRows scoreRows,resultRows,markRows;TextMeshProUGUI marksCaption;TextMeshProUGUI scoreCaption,huntLine,boardLine;DeskFader hideCount;MenuButton scoreHistory,hide,huntHint,huntStop,huntClear,board,zero,zeroRecords,zeroAlltime,petards,setScore;DeskField scoreField;int scoreActor;string scoreTyped="";readonly List<MenuButton> fightButtons=new List<MenuButton>();TextMeshProUGUI fightLine,petardLine;int hideN=3;
+        DeskRows scoreRows,resultRows,markRows;TextMeshProUGUI marksCaption;TextMeshProUGUI scoreCaption,huntLine,boardLine;DeskFader hideCount;MenuButton scoreHistory,hide,huntHint,huntStop,huntClear,board,zero,zeroRecords,zeroAlltime,petards,saluteSwitch,cardSwitch,setScore;DeskField scoreField;int scoreActor;string scoreTyped="";readonly List<MenuButton> fightButtons=new List<MenuButton>();TextMeshProUGUI fightLine,petardLine,saluteLine,cardLine;int hideN=3;
         const float ScoreW=400;
         void BuildScores(RectTransform root)
         {
@@ -56,16 +56,20 @@ namespace StarlightCabaret
             // SnowFight.Set = {"action":"quest","command":{"do":"snow_fight","level":0..3}}, state snow.fight; players only) and the firecrackers (red/225-petards,
             // FestiveShop.PetardsAllow = festive_use kind 4 enable/disable, state festive.petards.off). Each is shown greyed on a world without it.
             DeskKit.Box("Split",root,x+8,Main+170,w-16,1,DeskKit.Line);
-            kit.Text("Fun caption",root,x+8,Main+179,118,11,10.5f,DeskKit.Dim).text=L.T("ЗАБАВЫ ВЕЧЕРА");
+            kit.Text("Fun caption",root,x+8,Main+177,118,11,10.5f,DeskKit.Dim).text=L.T("ЗАБАВЫ ВЕЧЕРА");
             partyOpen=kit.Button(root,L.T("Прятки и салки"),()=>Show(Section.Party),.46f);
-            kit.Place(partyOpen,x+w-8-CabaretPauseMenu.Fit(partyOpen,kit.Type)*.46f,Main+179);
-            askOpen=kit.Button(root,L.T("Опрос и звёзды"),()=>Show(Section.Ask),.46f);
-            kit.Place(askOpen,x+w-8-CabaretPauseMenu.Fit(partyOpen,kit.Type)*.46f-14-CabaretPauseMenu.Fit(askOpen,kit.Type)*.46f,Main+179);
-            fightLine=kit.Text("Fight line",root,x+8,Main+194,w-16,12,11,DeskKit.Ink);
+            kit.Place(partyOpen,x+w-8-CabaretPauseMenu.Fit(partyOpen,kit.Type)*.46f,Main+177);
+            askOpen=kit.Button(root,L.T("Опрос и избранное"),()=>Show(Section.Ask),.46f);
+            kit.Place(askOpen,x+w-8-CabaretPauseMenu.Fit(partyOpen,kit.Type)*.46f-14-CabaretPauseMenu.Fit(askOpen,kit.Type)*.46f,Main+177);
+            fightLine=kit.Text("Fight line",root,x+8,Main+190,w-16,12,11,DeskKit.Ink);
             float fx=x+100;string[] levels={L.T("нет"),L.T("редко"),L.T("обычно"),L.T("часто")};
-            for(int i=0;i<4;i++){int level=i;var b=kit.Button(root,levels[i],()=>SnowFight.Set(level),.44f);fx+=kit.Place(b,fx,Main+200)+10;fightButtons.Add(b);}
-            petardLine=kit.Text("Petard line",root,x+8,Main+214,w-100,12,11,DeskKit.Ink);
+            for(int i=0;i<4;i++){int level=i;var b=kit.Button(root,levels[i],()=>SnowFight.Set(level),.44f);fx+=kit.Place(b,fx,Main+196)+10;fightButtons.Add(b);}
+            petardLine=kit.Text("Petard line",root,x+8,Main+205,w-100,12,11,DeskKit.Ink);
             petards=kit.Button(root,L.T("Запретить"),()=>{bool off=(bool?)NativeCabaretClient.Festive?["petards"]?["off"]==true;FestiveShop.PetardsAllow(!Wanted.Not("petards",!off));},.44f);
+            // And the guests' own fireworks (Server/src/goods_salute.rs): one switch for all that burns with powder.
+            saluteLine=kit.Text("Salute line",root,x+8,Main+217,w-100,12,11,DeskKit.Ink);saluteSwitch=kit.Button(root,L.T("Запретить"),()=>SaluteTime.Allow(Wanted.Not("salutes",SaluteTime.Allowed)),.44f);
+            // The stall's postcards (their words are the guests' own): off for the evening, or on again.
+            cardLine=kit.Text("Postcard line",root,x+8,Main+229,w-100,12,11,DeskKit.Ink);cardSwitch=kit.Button(root,L.T("Запретить"),()=>PostcardKind.Allow(Wanted.Not("postcards",PostcardKind.Allowed)),.44f);
             DeskKit.Box("Danger",root,x+6,Foot-40,w-12,28,new Color(1f,.35f,.3f,.08f));
             // Three scopes (2.25, owner): points only; points and every record; only the all-time records (points and the evening's records stay).
             zero=kit.Button(root,L.T("Сбросить очки"),()=>Confirmed("scores",L.T("обнулить очки всех игроков (рекорды останутся)"),()=>Do(new JObject{{"do","scores_reset"}})),.44f);
@@ -153,7 +157,11 @@ namespace StarlightCabaret
             var petard=NativeCabaretClient.Festive?["petards"];bool? off=(bool?)petard?["off"];
             DeskKit.Say(petardLine,off==null?L.T("Петарды: нет на этом сервере"):off==true?L.T("Петарды: запрещены на этот вечер"):L.T("Петарды: разрешены"));
             DeskKit.Tint(petardLine,off==null?DeskKit.Dim:off==true?Misfit:DeskKit.Ink);
-            DeskKit.Show(petards,off!=null);DeskKit.Relabel(petards,off==true?L.T("Разрешить"):L.T("Запретить"));kit.Place(petards,x+w-8-CabaretPauseMenu.Fit(petards,kit.Type)*.44f,Main+220);
+            DeskKit.Show(petards,off!=null);DeskKit.Relabel(petards,off==true?L.T("Разрешить"):L.T("Запретить"));kit.Place(petards,x+w-8-CabaretPauseMenu.Fit(petards,kit.Type)*.44f,Main+207);
+            bool sky=SaluteTime.Allowed;DeskKit.Show(saluteLine,SaluteTime.Known);DeskKit.Say(saluteLine,sky?L.T("Фейерверки гостей: разрешены"):L.T("Фейерверки гостей: запрещены"));DeskKit.Tint(saluteLine,sky?DeskKit.Ink:Misfit);
+            DeskKit.Show(saluteSwitch,SaluteTime.Known);DeskKit.Relabel(saluteSwitch,sky?L.T("Запретить"):L.T("Разрешить"));kit.Place(saluteSwitch,x+w-8-CabaretPauseMenu.Fit(saluteSwitch,kit.Type)*.44f,Main+219);
+            bool known=PostcardKind.Known,allowed=PostcardKind.Allowed;DeskKit.Show(cardLine,known);DeskKit.Say(cardLine,allowed?L.T("Открытки из лавки: разрешены"):L.T("Открытки из лавки: запрещены на этот вечер"));DeskKit.Tint(cardLine,allowed?DeskKit.Ink:Misfit);
+            DeskKit.Show(cardSwitch,known);DeskKit.Relabel(cardSwitch,allowed?L.T("Запретить"):L.T("Разрешить"));kit.Place(cardSwitch,x+w-8-CabaretPauseMenu.Fit(cardSwitch,kit.Type)*.44f,Main+231);
         }
         void RefreshMarks(JObject[] teams)
         {

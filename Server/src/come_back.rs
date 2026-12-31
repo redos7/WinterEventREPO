@@ -42,6 +42,10 @@ pub struct Lost {
     at: u64,
     #[serde(default)]
     role: StageRole,
+    /// A bartender. Never said in `role`: a world from before the bar does not know that word and would refuse the whole side file, bags,
+    /// sentences and progress with it. It takes him for a guest.
+    #[serde(default, skip_serializing_if = "is_false")]
+    bartender: bool,
     #[serde(default)]
     costume: u8,
     #[serde(default)]
@@ -51,6 +55,10 @@ pub struct Lost {
     place: Option<[f32; 3]>,
     #[serde(default)]
     seat: Option<usize>,
+    /// A seat of the bar, by itself: a world from before it drops the whole record of whoever sat on a seat it does not know,
+    /// and passes over this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bar_seat: Option<usize>,
     /// The role's switches: operator unseen or flying, DJ at the desk, the operator's picture on the screen.
     #[serde(default)]
     hidden: bool,
@@ -85,11 +93,13 @@ impl Room {
             back: p.back.clone(),
             name: p.name.clone(),
             at: self.tick,
-            role: p.role.kind,
+            role: if p.role.kind == StageRole::Bartender { StageRole::Guest } else { p.role.kind },
+            bartender: p.role.kind == StageRole::Bartender,
             costume: p.costume,
             colors: p.colors.clone(),
             place: place.map(|at| (at - Vector::from_array(self.map.origin)).to_array()),
-            seat: p.seat,
+            seat: p.seat.filter(|s| *s < SEATS_BEFORE_BAR),
+            bar_seat: p.seat.filter(|s| *s >= SEATS_BEFORE_BAR),
             hidden: p.role.hidden,
             flying: p.role.flying,
             desk: p.role.at_desk,
@@ -152,7 +162,9 @@ impl Room {
             *id == actor || d.x * d.x + d.z * d.z >= 0.44 * 0.44 || d.y.abs() > 2.
         })
     }
-    fn lost_restore(&mut self, actor: i32, l: Lost) {
+    fn lost_restore(&mut self, actor: i32, mut l: Lost) {
+        // (Two others may have taken over the bar meanwhile.)
+        if l.bartender && l.role == StageRole::Guest && bar_on() && self.bartenders() < BARTENDERS { l.role = StageRole::Bartender; }
         let p = self.players.get_mut(&actor).unwrap();
         p.role = StageRoleState { kind: l.role, hidden: l.hidden && l.role == StageRole::Operator, ..Default::default() };
         if costume_allowed(l.costume, l.role) {
@@ -185,7 +197,7 @@ impl Room {
         }
         let Some(place) = place.filter(|at| self.lost_clear(actor, *at) && !self.beyond(*at)) else { return };
         self.warp(actor, place + Vector::Y * 0.02, None);
-        if let Some(seat) = l.seat {
+        if let Some(seat) = l.seat.or(l.bar_seat) {
             let _ = self.action(actor, Action::Sit { seat });
         }
         // What the role was doing goes on, where nobody else does it by now.
@@ -231,8 +243,10 @@ impl Room {
     }
     pub(crate) fn lost_load(&mut self, saved: Vec<Lost>) {
         let seats = self.seats.len();
-        self.lost = saved.into_iter().take(512).filter(|l| l.back.len() >= 32 && l.back.len() <= 64 && l.name.len() <= 192 && l.colors.len() <= 64
-            && l.ago < crate::ticks(LOST_KEPT) as u64 && l.place.is_none_or(|p| p.iter().all(|v| v.is_finite())) && l.seat.is_none_or(|s| s < seats)).collect();
+        // (Whoever sat or stood in the bar when it was there comes back without that seat and place if it is switched off now, and is otherwise who they were.)
+        let known = |mut l: Lost| { if !bar_on() { l.bar_seat = None; l.place = l.place.filter(|p| !bar_ground(Vector::new(p[0], p[1] - 0.85, p[2]))); } l };
+        self.lost = saved.into_iter().take(512).map(known).filter(|l| l.back.len() >= 32 && l.back.len() <= 64 && l.name.len() <= 192 && l.colors.len() <= 64
+            && l.ago < crate::ticks(LOST_KEPT) as u64 && l.place.is_none_or(|p| p.iter().all(|v| v.is_finite())) && l.seat.or(l.bar_seat).is_none_or(|s| s < seats)).collect();
         // A record may be older than the room: the count runs on from what it had.
         for l in &mut self.lost {
             l.at = self.tick.saturating_sub(l.ago);

@@ -1107,9 +1107,9 @@ mod prison_ways_tests {
             if let Some(e) = r.jail.escape.run.as_mut() {
                 e.who.get_mut(&1).unwrap().left = long;
                 let until = e.until;
-                *r.jail.inside.get_mut(&1).unwrap() = Sentence { until: until + long, total: long, cut: 0, rung: false };
+                *r.jail.inside.get_mut(&1).unwrap() = Sentence { until: until + long, total: long, cut: 0, rung: false, own: false };
             } else {
-                *r.jail.inside.get_mut(&1).unwrap() = Sentence { until: tick + long, total: long, cut: 0, rung: false };
+                *r.jail.inside.get_mut(&1).unwrap() = Sentence { until: tick + long, total: long, cut: 0, rung: false, own: false };
             }
             let mut n = evening(0);
             n.jail_load(serde_json::from_value(serde_json::to_value(r.jail_saved()).unwrap()).unwrap());
@@ -1177,7 +1177,8 @@ mod prison_ways_tests {
     #[test]
     fn a_hunter_gets_there_in_time() {
         let ways: [(&str, &[[f32; 2]]); 2] = [
-            ("cellar", &[[8., -20.3], [15., -20.3], [24.5, -15.], [24.5, -6.], [16., 3.], [11.5, 2.6]]),
+            // (Round the bar: past its porch and the bench under its windows, and along its northern wall.)
+            ("cellar", &[[8., -20.3], [15., -20.3], [24.5, -15.], [24.5, -6.], [21.2, -3.6], [18.7, -1.], [18.5, 1.4], [17.95, 3.2], [17.95, 5.3], [15.2, 6.2], [11.5, 6.3]]),
             ("shed", &[[8., -20.3], [15.4, -20.4], [16.2, -28.2], [22.6, -28.4], [25.6, -28.8], [25.4, -37.]]),
         ];
         for (name, path) in ways {

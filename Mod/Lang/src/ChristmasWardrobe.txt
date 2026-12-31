@@ -126,3 +126,9 @@
 > Grinch
 = Похититель Рождества
 > Christmas Thief
+= Дед Мороз
+> Ded Moroz
+= Хозяин зимы
+> Master of Winter
+= Внучка Деда Мороза
+> Granddaughter of Ded Moroz

@@ -131,7 +131,7 @@ namespace StarlightCabaret
             if (stairFloor.activeSelf == inside) return;
             stairFloor.SetActive(inside);
             if (snowFloor) snowFloor.enabled = !inside;
-            if (cutBank && bank) bank.sharedMesh = inside ? cutBank : fullBank;
+            if (cutBank && bank) bank.sharedMesh = inside ? cutBank : GreatTree.Lies(fullBank);
         }
 
         // A glazed sector covers the last part of the first revolution.

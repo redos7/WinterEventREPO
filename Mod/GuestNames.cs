@@ -81,6 +81,10 @@ namespace StarlightCabaret
                     float along = (x + y - 10) * .707f, across = Mathf.Abs(x - y) * .707f;
                     return Mathf.Abs(along) <= 2.6f && across <= 4.4f || Mathf.Abs(along) <= 3.4f && across >= 3.6f && across <= 5.6f ||
                            along >= 0 && along <= 13 && across <= 1.4f;
+                case "bartender":
+                    // A cocktail glass: the open cone, its stem, the foot; an olive on a pick.
+                    float mid = Mathf.Abs(x - 8.5f);
+                    return y >= 8 && y <= 15 && mid <= (y - 7) * .95f && !(y >= 11.5f && y <= 13.5f && mid <= (y - 9.5f) * .8f) || mid <= .8f && y >= 2 && y <= 8 || mid <= 3.8f && y >= .8f && y <= 2.2f || Oval((x-13.5f)/1.7f, (y-16.5f)/1.7f);
                 default:
                     return false;
             }
@@ -88,7 +92,7 @@ namespace StarlightCabaret
 
         Sprite RoleIcon(string role)
         {
-            if (role is not ("host" or "dj" or "operator" or "jury")) return null;
+            if (role is not ("host" or "dj" or "operator" or "jury" or "bartender")) return null;
             if (icons.TryGetValue(role, out var sprite)) return sprite;
 
             // Tint the white shape with the nickname color. Keep the lower shadow black.

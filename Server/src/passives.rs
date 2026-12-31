@@ -67,6 +67,7 @@ impl Player {
 
 impl Room {
     fn passive_of(&self, actor: i32, p: &Player) -> u8 {
+        if self.moon_hops(actor, p) { return PASSIVE_LIGHTS_DIM; }
         if p.finery_on == 0 || p.wing.is_some() || p.role.flying || p.removed
             || self.quest.party.active(actor)
             || self.quest_playing(actor)
@@ -90,11 +91,12 @@ impl Room {
     /// At the head of every step, before anybody moves.
     fn passives_tick(&mut self) {
         let mut changed = false;
-        let now: Vec<(i32, u8)> = self.players.iter().filter(|(_, p)| p.finery_on > 0 || p.passive > 0).map(|(a, p)| (*a, self.passive_of(*a, p))).collect();
+        let now: Vec<(i32, u8)> = self.players.iter().filter(|(a, p)| p.finery_on > 0 || p.passive > 0 || self.bar.glows.contains_key(a)).map(|(a, p)| (*a, self.passive_of(*a, p))).collect();
         for (actor, passive) in now {
             let p = self.players.get_mut(&actor).unwrap();
             changed |= p.passive != passive;
             p.passive = passive;
+            if passive == PASSIVE_LIGHTS_DIM && p.finery_on == 0 { self.bar.hopped.insert(actor); }
         }
         // Each sparkler that was given longer, on its own: as long as anybody's once the owner has something else on, or plays.
         for k in 0..self.festive.events.len() {

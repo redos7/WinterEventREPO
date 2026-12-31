@@ -74,7 +74,7 @@ namespace StarlightCabaret
             Vector3 hall = world - CabaretPlugin.Origin;
             float blend = 1 - Mathf.Exp(-16 * Time.unscaledDeltaTime);
             float pane = StagePA.Inside(hall);
-            float walls = StagePA.InLobby(hall) || StagePA.InWing() ? 1 : 0;
+            float walls = StagePA.InLobby(hall) || StagePA.InWing() ? 1 : Bar.Indoors(hall);
             glass = Mathf.Lerp(glass, pane, blend);
             enclosed = Mathf.Lerp(enclosed, walls, blend);
             foreach (var voice in voices)

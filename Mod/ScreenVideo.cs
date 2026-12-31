@@ -44,7 +44,7 @@ namespace StarlightCabaret {
   internal void Bind(Transform stageRoot){stage=stageRoot;Instance=this;cache=Path.Combine(Application.temporaryCachePath,"StarlightCabaret-screen");try{if(Directory.Exists(cache))Directory.Delete(cache,true);}catch{}}
   void Update(){
    var world=NativeCabaretClient.Viewing?NativeCabaretClient.World:null;var play=world?["screen_play"] as JObject;
-   ScreenStatus.Tick();Warm();
+   ScreenStatus.Tick();ScreenWishes.Tick();Warm();
    if(play==null||!(play["have"] is JArray)){Off();Able();return;}
    int it=(int)play["item"];string baseUrl=(string)play["base"]??"",key=(string)play["key"]??"";seg=(double?)play["seg"]??2;duration=(double?)play["duration"]??0;
    if(it!=item||key!=streamKey||baseUrl!=streamBase){
@@ -271,6 +271,10 @@ namespace StarlightCabaret {
    if(cardItem!=it){cardItem=it;cardShare=0;card.Fresh();}
    var song=Karaoke.RunSong;bool sung=song!=null&&(int?)song["item"]==it;
    string heading=sung?L.T("Караоке"):L.T("Сейчас на экране"),name=sung?Karaoke.Title(song):(string)play["title"]??"",doing=L.T("Готовим к показу"),below="";
+   // (2.37) A link's own picture and title from the first moment on; what goes well is said in one calm line.
+   string source=(string)play["source"];bool link=source=="youtube"||source=="vk";if(link&&!sung){name=ScreenWishes.Line(name);if(name.Length==0)name=ScreenWishes.Nameless(source);}
+   bool failed=ScreenStatus.Supported&&ScreenStatus.Error(it)!=null;card.Still(link&&!failed&&(bool?)play["poster"]==true?VideoPosters.Get((string)play["id"]):null);
+   string Loading(){int part=Mathf.RoundToInt(cardShare*20)*5;return L.T("Загружаем…")+(part>0?" "+Mathf.Min(part,99)+" %":"");}
    var after=ScreenConsole.NextItem;if(after>0&&!sung){string next=(string)(NativeCabaretClient.World?["screen"]?["queue"] as JArray)?.FirstOrDefault(q=>(int)q["item"]==after)?["title"];if(!string.IsNullOrWhiteSpace(next))below=L.T("Дальше: ")+next;}
    string error=ScreenStatus.Supported?ScreenStatus.Error(it):null;
    if(error!=null){card.Say(L.T("Не получилось"),name,ScreenConsole.Why(error),-1,below,false);return;}
@@ -281,11 +285,12 @@ namespace StarlightCabaret {
     doing=ScreenStatus.Singer!=0&&ScreenStatus.Singer!=CabaretNetwork.Actor?L.T("Ждём певца: ")+ScreenStatus.Name(ScreenStatus.Singer):late.Length>0?L.T("Ждём: ")+ScreenStatus.Names(late):L.T("Сейчас начнём");cardShare=1;}
    else if(waiting&&!ScreenStatus.Gate){
     var work=ScreenStatus.Work(it);string server=ScreenStatus.Doing(work);if(server.Length>0)doing=char.ToUpper(server[0])+server.Substring(1);
-    if((string)work?["phase"]=="download")cardShare=Mathf.Max(cardShare,.7f*((int?)work["pct"]??0)/100);}
+    if((string)work?["phase"]=="download")cardShare=Mathf.Max(cardShare,.7f*((int?)work["pct"]??0)/100);
+    if(link&&((int?)work?["tries"]??0)==0&&(string)work?["phase"]!="wait")doing=Loading();}
    else{
     // (Its own share of the way: all of it when the server had the video ready.)
     float from=cardShare>=.7f?.7f:0;cardShare=Mathf.Max(cardShare,from+(1-from)*here/100f);
-    if(sung&&here>=100&&hint.Length==0)doing=L.T("Поёт ")+(string)Karaoke.Run?["name"];else if(here>0&&here<100)doing+=" · "+here+" %";works=here<100;}
+    if(sung&&here>=100&&hint.Length==0)doing=L.T("Поёт ")+(string)Karaoke.Run?["name"];else if(link&&here<100)doing=Loading();else if(here>0&&here<100)doing+=" · "+here+" %";works=here<100;}
    if(hint.Length>0&&here<100)below=hint;
    card.Say(heading,name,doing,cardShare,below,works);
   }

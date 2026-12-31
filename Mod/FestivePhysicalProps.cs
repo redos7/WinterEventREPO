@@ -28,12 +28,12 @@ namespace StarlightCabaret
         internal static JToken WorldItem(int prop)
         {
             var item=FindItem(prop);
-            return (int?)item?["owner"]==0?item:null;
+            return item!=null&&((int?)item["owner"]??0)==0?item:null; // (only an older world names owners: the one bag holds no props)
         }
         internal static JToken StoredItem(int slot)
         {
             if(NativeCabaretClient.Festive?["items"] is JArray items)
-                foreach(var item in items)if((int)item["slot"]==slot&&(int)item["owner"]==CabaretNetwork.Actor)return item;
+                foreach(var item in items)if((int?)item["slot"]==slot&&(int?)item["owner"]==CabaretNetwork.Actor)return item;
             return null;
         }
         static bool Burning(JObject state,int prop)
@@ -48,8 +48,10 @@ namespace StarlightCabaret
         readonly Dictionary<int,HandView> physicalViews=new Dictionary<int,HandView>();
 
         void Awake(){shop=this;}
+        internal static void Say(string words){if(shop)shop.Notice(words);}
         internal static void Order(int kind)
         {
+            if(!Older){if(Classic.OfProp(kind)is var k)Goods.Buy(k);return;}
             if(!shop||!PhysicalStock)return;
             if(kind==TrainTicket)
             {
@@ -131,7 +133,7 @@ namespace StarlightCabaret
             var gesture=PropThrow.Available?PropThrow.Hand(input,key,.45f):PropThrow.Gesture.None;
             if(canUse&&(PropThrow.Available?gesture==PropThrow.Gesture.Tap:pressed))
             {physicalUseFrame=Time.frameCount;physicalUseProp=prop;}
-            hint=gesture==PropThrow.Gesture.Gathering?PropThrow.Gathering(key):action+(PropThrow.Available?L.T("   •   держать ")+key+L.T("  Бросить"):"")+(lit?"":L.T("   •   клавиша слота  Убрать"));
+            hint=gesture==PropThrow.Gesture.Gathering?PropThrow.Gathering(key):action+(PropThrow.Available?Older?L.T("   •   держать ")+key+L.T("  Бросить"):"   •   "+L.T("удерживать — ")+L.T("бросить"):"")+(lit?"":Older?L.T("   •   клавиша слота  Убрать"):GoodsStage.AwayGrabbed());
             return true;
         }
         int physicalUseFrame=-1,physicalUseProp=-1;
@@ -145,8 +147,10 @@ namespace StarlightCabaret
         // 2.25: the roast the world reports for each marshmallow (FireWorld fills it from festive.heat).
         internal static readonly Dictionary<int,float> FireRoast=new Dictionary<int,float>();
         internal static Transform ActiveModel(int prop)=>shop?shop.PhysicalFestiveModel(prop):null;
-        static string RoastStage(float r)=>r>=1f?L.T("подгорел"):r>=.65f?L.T("румяный"):r>=.35f?L.T("золотистый"):r>.04f?L.T("теплеет"):L.T("белый");
+        internal static string RoastStage(float r)=>r>=1f?L.T("подгорел"):r>=.65f?L.T("румяный"):r>=.35f?L.T("золотистый"):r>.04f?L.T("теплеет"):L.T("белый");
         // Whether the world can light a sparkler here: a fire's flame, a lit candle or another burning sparkler near it.
+        internal static bool FlameNear(Vector3 at){if(at==flameAsked&&Time.unscaledTime<flameUntil)return flameThere;if(Time.unscaledTime<flameUntil)return flameThere;flameAsked=at;flameUntil=Time.unscaledTime+.12f;return flameThere=NativeCabaretClient.Festive is JObject state&&NearFlame(state,at);}
+        static Vector3 flameAsked;static float flameUntil;static bool flameThere;
         static bool NearFlame(JObject state,Vector3 at)
         {
             if(state?["heat"]?["fires"] is JArray fires)
@@ -177,7 +181,7 @@ namespace StarlightCabaret
             foreach(var item in items)
             {
                 int prop=(int)item["prop"],kind=(int)item["kind"];
-                if((int)item["owner"]!=0||((uint)kind>=Names.Length&&kind!=TrainTicket))continue;
+                if(((int?)item["owner"]??0)!=0||((uint)kind>=Names.Length&&kind!=TrainTicket))continue;
                 var root=NativeProps.Claim(prop,out _);if(!root)continue;
                 int look=kind==TrainTicket?FestiveItemArt.TrainTicket:kind==Petard?PetardLook(state,prop):kind;
                 if(!physicalViews.TryGetValue(prop,out var view)||!view.Model||view.Model.transform.parent!=root||view.Kind!=look)
@@ -228,8 +232,14 @@ namespace StarlightCabaret
                     "item_lit"=>L.T("Дождитесь, пока огонь догорит"), "drop_blocked"=>L.T("Освободите место перед собой"),
                     "no_aim"=>L.T("Посмотрите на свободное место перед собой"), "already_holding"=>L.T("Сначала освободите руку"),
                     "out_of_reach"=>L.T("Подойдите ближе"),
+                    "needs_fire"=>L.T("Поднесите маршмеллоу к огню"),"drink_out"=>L.T("Все чашки этого напитка сейчас у гостей — он подождёт в инвентаре"),
                     "needs_flame"=>askedKind==1?L.T("Подойдите ближе"):L.T("Поднесите фитиль к огню или к бенгальскому огню"),
                     "sparkler_lit"=>L.T("Дождитесь, пока огонь догорит"), // (an older world only)
+                    "no_tree"=>L.T("Подойдите к ёлке в зале"), "twig_taken"=>L.T("Эта ветка уже занята"), "not_yours"=>L.T("Это чужой шар"),
+                    "present_later"=>L.T("Этот подарок ждёт другого гостя: ваш следующий чуть позже"), "present_sat"=>L.T("На подарке сидят"), "present_wait"=>L.T("Сейчас под ёлку положат новые подарки — секунду"), "present_bag"=>L.T("Инвентарь полон: подарок подождёт, пока в нём найдётся место"),
+                    "lantern_needs_sky"=>L.T("Фонарику нужно открытое небо — выйдите на улицу"), "fountain_no_room"=>L.T("Здесь фонтану тесно — найдите ровное место на улице или под высоким потолком"),
+                    "postcards_off"=>L.T("Открытки на этот вечер отключены ведущим"), "postcard_empty"=>L.T("Напишите хотя бы слово"), "postcard_too_long"=>L.T("Слова не помещаются на открытке"),
+                    "salutes_off"=>L.T("Фейерверки гостей на этот вечер отключены ведущим"), "salute_needs_sky"=>L.T("Фейерверку нужно открытое небо — выйдите на улицу, подальше от крыш и деревьев"), "salute_no_room"=>L.T("Здесь тесно — найдите ровное место на улице"),
                     "petards_off"=>L.T("Петарды на этот вечер отключены ведущим"), "petards_here"=>L.T("Здесь петарды зажигать нельзя"),
                     "shared_item"=>L.T("Сначала остальные должны отпустить предмет"),
                     "prop_busy"=>L.T("Предмет держит другой игрок"), "festive_cooldown"=>L.T("Дождитесь окончания эффекта"),

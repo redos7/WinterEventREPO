@@ -61,8 +61,20 @@ What failed on the evenings of December 2026 and what is done about it:
 - Segments are served in pieces (`Range`). In front of a web server: pass `/screen/` through, and keep visitors'
   addresses for it out of the access log.
 
-Tests: `python3 -m unittest test_robust test_vk test_screen_scheduling test_plex_cache`; the player's side against bad
+Tests: `python3 -m unittest test_cards test_robust test_vk test_screen_scheduling test_plex_cache`; the player's side against bad
 lines: `net_test/` with `fault_proxy.py` (freezes every connection after 16 kB, loses packets, slow, silent for 20 s).
+
+## Cards: title and picture before the video (2.37)
+
+Copy `screen_cards.py` beside `screen_fetcher.py` (and `plex_library.py`). Without it the fetcher runs as before, without
+cards: the queue then has its titles when the facts are there, and the suggestions stand without a title or picture.
+
+- For every YouTube/VK id in the queue, and for what the guests suggest (`cards` in requests.json, no download of those):
+  `cards` in status.json and `<cache>/public/<id>-card/poster.jpg`, served under `/screen/` as the segments are (nothing to change
+  at the edge). At most 640x360 and 80 KB, made anew by ffmpeg; kept a week, evicted with the video.
+- YouTube: oembed and i.ytimg.com by `/usr/bin/curl` through the source's ordinary ways out, never a paid one. It does not say how
+  long a video is: a YouTube suggestion has no length until the host takes it. VK: one yt-dlp lookup a suggestion.
+- World and fetcher may be renewed in either order. The world without the suggestions: `RED_SCREEN_WISHES=off` in its environment.
 
 ## LaunchAgent: `~/Library/LaunchAgents/org.example.screen-fetcher.plist`
 

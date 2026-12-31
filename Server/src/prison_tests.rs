@@ -243,6 +243,64 @@ mod prison_tests {
         assert!(!r.is_jailed(1) && !r.is_jailed(2) && in_hall(&r, 1) && in_hall(&r, 2), "a reset frees all");
     }
     #[test]
+    fn into_the_train_go_whole_teams_as_long_as_there_are_seats() {
+        let mut r = evening(26);
+        r.quest_command(HOST, QuestCommand::Deal { size: 4 }).unwrap();
+        run(&mut r, 0.3);
+        let aboard = |r: &Room| (1..=26).filter(|a| r.activities.berths.contains(a)).count();
+        assert_eq!(aboard(&r), 0, "the deal moves nobody");
+        r.quest_command(HOST, QuestCommand::Aboard).unwrap();
+        run(&mut r, 0.3);
+        // Twenty seats: five teams of four sit, the two others stay where they are.
+        assert_eq!(aboard(&r), 20);
+        for team in 1..=7u8 {
+            let of = r.quest.members(team);
+            let sit = of.iter().filter(|a| r.activities.berths.contains(a)).count();
+            assert_eq!(sit, if team <= 5 { of.len() } else { 0 }, "team {team}");
+        }
+        assert!(r.quest_command(HOST, QuestCommand::Aboard).is_ok(), "those who sit are no fault");
+    }
+    #[test]
+    fn a_guest_goes_in_of_his_own_accord_and_comes_out_when_he_likes() {
+        let mut r = evening(14);
+        let me = |seconds| QuestCommand::JailMe { seconds };
+        assert!(r.snapshot()["implemented"].as_array().unwrap().contains(&json!("jail_self")));
+        assert_eq!(refused(r.quest_command(HOST, me(300))), "cannot_jail_host");
+        assert_eq!(refused(r.quest_command(1, me(1800))), "invalid_seconds");
+        assert_eq!(refused(r.quest_command(1, QuestCommand::JailOut)), "not_jailed");
+        r.quest_command(1, me(300)).unwrap();
+        run(&mut r, 1.);
+        assert!(r.is_jailed(1) && r.players[&1].mine);
+        assert_eq!(r.snapshot()["jail"]["inside"]["1"][2], json!(true), "told as of his own accord");
+        assert_eq!(refused(r.quest_command(1, me(300))), "already_jailed");
+        // Out by himself, into the hall; not in again at once.
+        r.quest_command(1, QuestCommand::JailOut).unwrap();
+        run(&mut r, 0.3);
+        assert!(!r.is_jailed(1) && in_hall(&r, 1));
+        assert_eq!(refused(r.quest_command(1, me(60))), "too_soon");
+        run(&mut r, 16.);
+        r.quest_command(1, me(60)).unwrap();
+        // The time runs out as any other.
+        run(&mut r, 62.);
+        assert!(!r.is_jailed(1) && in_hall(&r, 1));
+        // Whom the host sends stays, also when he had come by himself before.
+        r.quest_command(2, me(60)).unwrap();
+        jail(&mut r, 2, 600).unwrap();
+        assert_eq!(refused(r.quest_command(2, QuestCommand::JailOut)), "not_of_own_accord");
+        assert!(r.snapshot()["jail"]["inside"]["2"].as_array().unwrap().len() == 2);
+        // From a quest room nobody goes; two places stay free for the host.
+        r.quest_command(HOST, QuestCommand::Assign { actor: 3, team: 1 }).unwrap();
+        r.quest_command(HOST, QuestCommand::Start { team: 1, room: "wardrobe".into() }).unwrap();
+        run(&mut r, 1.);
+        assert_eq!(refused(r.quest_command(3, me(60))), "in_a_room");
+        for a in 4..=12 {
+            r.quest_command(a, me(300)).unwrap();
+        }
+        assert_eq!(refused(r.quest_command(13, me(300))), "jail_full");
+        jail(&mut r, 13, 60).unwrap();
+        jail(&mut r, 14, 60).unwrap();
+    }
+    #[test]
     fn a_deal_leaves_no_team_too_big_for_a_prisoner_to_come_back_to() {
         let mut r = evening(7);
         r.quest_command(HOST, QuestCommand::Deal { size: 3 }).unwrap();
@@ -436,7 +494,9 @@ mod prison_tests {
         r.physics.bodies[r.players[&1].body].set_translation(at, true);
         run(&mut r, 0.5);
         r.action(1, Action::FestiveBuy { kind: TRAIN_TICKET, physical: true }).unwrap();
-        let prop = r.festive.items.values().find(|i| i.kind == TRAIN_TICKET).unwrap().prop;
+        // One in the hand is none in the prison, and one that lies there is no way out either.
+        assert_eq!(r.held(1), Some(BAG_TICKET));
+        let prop = r.put_out(1, BAG_TICKET);
         jail(&mut r, 1, 600).unwrap();
         run(&mut r, 0.3);
         let front = r.physics.bodies[r.players[&1].body].translation() + Vector::new(0., 0.2, 0.9);

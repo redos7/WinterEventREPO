@@ -53,6 +53,8 @@ namespace StarlightCabaret
         // The cut vessel: the model's own vertices, the fills and the inner wall after them; opaque and clear triangles.
         internal Vector3[] Vertices,Normals;internal Vector2[] Uv;internal int[] Opaque,Clear;
         internal Floater Raft;
+        /// The garnish taken apart: every marshmallow, berry and sprig by itself, whole all round.
+        internal Floater[] Loose=Array.Empty<Floater>();
         /// Garnish triangles left with the vessel because they reach over its rim.
         internal int Rim;
         /// The painted drink seen from above, Paint×Paint texels over ±PaintRadius about the axis.
@@ -62,36 +64,15 @@ namespace StarlightCabaret
         internal float Bottom,Full,RadiusMost;
         // The inner wall as a table over height, and the volume under each height.
         const int Steps=256;readonly float[] radius=new float[Steps+1],volume=new float[Steps+1];float step;
-        // The stock cocktail keeps its contents until one spill. A world-level plane in a tilted,
-        // nearly full bowl would otherwise hide most of the drink before the server empties it.
-        // Cache how far a surface of each volume can lean relative to these particular walls.
-        const int FillSteps=48;
-        readonly float[] maxLean=new float[FillSteps+1];
-        internal LiquidShape(int kind)
-        {
-            K=Kinds[kind];Table();
-            for(int i=0;i<=FillSteps;i++)
-            {
-                float v=Full*i/FillSteps,lo=0,hi=76*Mathf.Deg2Rad;
-                for(int j=0;j<13;j++)
-                {
-                    float a=(lo+hi)*.5f;
-                    var n=new Vector3(Mathf.Sin(a),Mathf.Cos(a),0);
-                    if(Volume(n,Brim(n,n.x))>=v)lo=a;else hi=a;
-                }
-                maxLean[i]=lo;
-            }
-        }
+        internal LiquidShape(int kind){K=Kinds[kind];Table();}
         float Brim(Vector3 n,float horizontal)=>n.y*K.Lip-horizontal*R(K.Lip)-.0005f;
-        internal Vector3 ContainedNormal(Vector3 localUp,float fill)
+        /// The surface's normal in the vessel's frame, no steeper than the plane can still be cut and drawn (78 degrees).
+        internal static Vector3 Drawable(Vector3 localUp)
         {
-            float f=Mathf.Clamp01(fill)*FillSteps;
-            int i=Mathf.Min((int)f,FillSteps-1);
-            float limit=Mathf.Lerp(maxLean[i],maxLean[i+1],f-i),y=Mathf.Cos(limit);
-            if(localUp.y>=y)return localUp;
+            const float Sin=.9781f,Cos=.2079f;
+            if(localUp.y>=Cos)return localUp;
             var across=new Vector3(localUp.x,0,localUp.z);
-            if(across.sqrMagnitude<1e-10f)return Vector3.up;
-            return across.normalized*Mathf.Sin(limit)+Vector3.up*y;
+            return across.sqrMagnitude<1e-10f?Vector3.up:across.normalized*Sin+Vector3.up*Cos;
         }
 
         // ---- the inner wall and the volume it holds
@@ -275,14 +256,15 @@ namespace StarlightCabaret
         }
         /// Float at the original painted position when possible. In shallow liquid, slide toward
         /// the deep side or rest against the bowl instead of shrinking as the last sip drains.
-        internal Vector3 RaftAt(Vector3 n,float d,bool any,Quaternion rotation,out float scale)
+        internal Vector3 RaftAt(Vector3 n,float d,bool any,Quaternion rotation,out float scale)=>FloatAt(Raft,Raft.Anchor*(R(Mathf.Max(Bottom,(any?d/n.y:Bottom)-.0005f))/R(K.Level)),n,d,any,rotation,out scale);
+        /// The same for any one thing in the drink, wanted at a place across the surface (about the axis).
+        internal Vector3 FloatAt(Floater f,Vector2 at,Vector3 n,float d,bool any,Quaternion rotation,out float scale)
         {
-            var f=Raft;scale=1;
+            scale=1;
             if(!any){n=Vector3.up;d=Bottom;}
             Span<Vector3> hull=stackalloc Vector3[f.Hull.Length];
             for(int i=0;i<hull.Length;i++)hull[i]=rotation*f.Hull[i];
             float level=d/n.y-.0005f;
-            var at=f.Anchor*(R(Mathf.Max(Bottom,level))/R(K.Level));
             var target=new Vector3(at.x,level-(n.x*at.x+n.z*at.y)/n.y,at.y);
             var axis=new Vector3(K.Axis,0,0);
             if(any&&Fits(hull,target))return axis+target;
@@ -405,7 +387,7 @@ namespace StarlightCabaret
                 if(piece.Count<8){foreach(int t in piece)role[t]=1;continue;}
                 raft.AddRange(piece);top=Mathf.Max(top,high);
             }
-            if(raft.Count>0)Raft=Float(raft,vertices,normals,uv,triangles,top);
+            if(raft.Count>0){Raft=Float(raft,vertices,normals,uv,triangles,top);Loose=TakeApart(raft,vertices,normals,uv,triangles,weld,atlas);}
             PaintLid(vertices,normals,uv,triangles,role,atlas);
             // The kept shell, its small holes closed (where garnish was cut from it), the inner wall, and for a glass the clear part apart.
             var outV=new List<Vector3>(vertices);var outN=new List<Vector3>(normals);var outUv=new List<Vector2>(uv);var opaque=new List<int>();var clear=new List<int>();
@@ -453,6 +435,73 @@ namespace StarlightCabaret
                 f.Reach=Mathf.Max(f.Reach,new Vector2(f.Vertices[dst].x,f.Vertices[dst].z).magnitude);
             }
             f.Height=top-K.Garnish;f.Upright=f.Height>.03f&&f.Height>f.Reach;
+            f.Hull=Outermost(f);
+            return f;
+        }
+        // The models' garnish is one skin over everything that floats. It is told apart by its paint (the rosemary is green) and by
+        // place (so many heaps as one counts by eye), each piece then closed where it hung on its neighbour or on the drink.
+        Floater[] TakeApart(List<int> raft,Vector3[] v,Vector3[] n,Vector2[] uv,int[] tri,int[] weld,Func<Vector2,Color> atlas)
+        {
+            int count=raft.Count;var label=new int[count];var mid=new Vector3[count];int heaps=K.Name=="Cocoa"?3:K.Name=="Berry"?2:1,first=0;
+            var rest=new List<int>();
+            for(int i=0;i<count;i++)
+            {
+                int t=raft[i];mid[i]=Centre(v,tri,t);
+                if(K.Name=="Berry"){var c=atlas((uv[tri[t*3]]+uv[tri[t*3+1]]+uv[tri[t*3+2]])/3f);if(c.g>c.r*.95f){first=1;continue;}}
+                rest.Add(i);
+            }
+            if(heaps+first<2||rest.Count<heaps*8)return new[]{Closed(raft,v,n,uv,tri,weld)};
+            // The heaps' middles: begun far from one another, then each moved to the middle of what is nearest to it.
+            var at=new Vector3[heaps];at[0]=mid[rest[0]];
+            for(int h=1;h<heaps;h++){float far=-1;foreach(int i in rest){float d=float.MaxValue;for(int g=0;g<h;g++)d=Mathf.Min(d,(mid[i]-at[g]).sqrMagnitude);if(d>far){far=d;at[h]=mid[i];}}}
+            for(int pass=0;pass<40;pass++)
+            {
+                var sum=new Vector3[heaps];var many=new int[heaps];
+                foreach(int i in rest){int best=0;for(int h=1;h<heaps;h++)if((mid[i]-at[h]).sqrMagnitude<(mid[i]-at[best]).sqrMagnitude)best=h;label[i]=best+first;sum[best]+=mid[i];many[best]++;}
+                for(int h=0;h<heaps;h++)if(many[h]>0)at[h]=sum[h]/many[h];
+            }
+            // A ragged edge between two of them is smoothed: a triangle goes with most of its neighbours.
+            var on=new Dictionary<int,List<int>>();for(int i=0;i<count;i++)for(int k=0;k<3;k++){int w=weld[tri[raft[i]*3+k]];if(!on.TryGetValue(w,out var l))on[w]=l=new List<int>();l.Add(i);}
+            for(int pass=0;pass<3;pass++)
+            {
+                var next=(int[])label.Clone();var votes=new int[heaps+first];
+                for(int i=0;i<count;i++){Array.Clear(votes,0,votes.Length);for(int k=0;k<3;k++)foreach(int j in on[weld[tri[raft[i]*3+k]]])votes[label[j]]++;int best=label[i];for(int h=0;h<votes.Length;h++)if(votes[h]>votes[best])best=h;next[i]=best;}
+                label=next;
+            }
+            var made=new List<Floater>();
+            for(int h=0;h<heaps+first;h++){var own=new List<int>();for(int i=0;i<count;i++)if(label[i]==h)own.Add(raft[i]);if(own.Count>=8)made.Add(Closed(own,v,n,uv,tri,weld));}
+            return made.ToArray();
+        }
+        // One piece with its holes closed by a shallow bulge (its underside, and where it touched another).
+        Floater Closed(List<int> piece,Vector3[] v,Vector3[] n,Vector2[] uv,int[] tri,int[] weld)
+        {
+            float top=0;foreach(int t in piece)for(int k=0;k<3;k++)top=Mathf.Max(top,v[tri[t*3+k]].y);
+            var f=Float(piece,v,n,uv,tri,top);
+            var once=new Dictionary<(int,int),(int a,int b)>();
+            for(int i=0;i<piece.Count;i++)for(int k=0;k<3;k++)
+            {
+                int a=weld[tri[piece[i]*3+k]],b=weld[tri[piece[i]*3+(k+1)%3]];
+                if(!once.Remove((b,a)))once[(a,b)]=(i*3+k,i*3+(k+1)%3);
+            }
+            var next=new Dictionary<int,(int to,int a,int b)>();foreach(var e in once)next[e.Key.Item1]=(e.Key.Item2,e.Value.a,e.Value.b);
+            var vs=new List<Vector3>(f.Vertices);var ns=new List<Vector3>(f.Normals);var us=new List<Vector2>(f.Uv);var ts=new List<int>(f.Triangles);var body=Vector3.zero;foreach(var p in f.Vertices)body+=p;body/=f.Vertices.Length;
+            while(next.Count>0)
+            {
+                int start=-1;foreach(int k in next.Keys){start=k;break;}
+                var loop=new List<(int a,int b)>();int at=start;while(next.TryGetValue(at,out var s)){next.Remove(at);loop.Add((s.a,s.b));at=s.to;if(at==start)break;}
+                if(loop.Count<2)continue;
+                var middle=Vector3.zero;foreach(var e in loop)middle+=f.Vertices[e.a];middle/=loop.Count;float wide=0;foreach(var e in loop)wide+=(f.Vertices[e.a]-middle).magnitude;wide/=loop.Count;
+                var away=middle-body;away=away.sqrMagnitude>1e-10f?away.normalized:Vector3.down;var tip=middle+away*wide*.45f;int c=vs.Count;vs.Add(tip);ns.Add(away);us.Add(f.Uv[loop[0].a]);
+                foreach(var e in loop)
+                {
+                    int i=vs.Count;vs.Add(f.Vertices[e.b]);vs.Add(f.Vertices[e.a]);
+                    ns.Add((f.Normals[e.b]+away).normalized);ns.Add((f.Normals[e.a]+away).normalized);us.Add(f.Uv[e.b]);us.Add(f.Uv[e.a]);ts.Add(i);ts.Add(i+1);ts.Add(c);
+                }
+            }
+            f.Vertices=vs.ToArray();f.Normals=ns.ToArray();f.Uv=us.ToArray();f.Triangles=ts.ToArray();f.Hull=Outermost(f);return f;
+        }
+        static Vector3[] Outermost(Floater f)
+        {
             // Sample the outermost points from around the sides and diagonally underneath.
             // The low corners can hit the curved foot long before the widest points touch a wall.
             var hull=new List<Vector3>();
@@ -467,8 +516,7 @@ namespace StarlightCabaret
                 foreach(var q in f.Vertices){float s=Vector3.Dot(q,way);if(s>best){best=s;pick=q;}}
                 if(!hull.Contains(pick))hull.Add(pick);
             }
-            f.Hull=hull.ToArray();
-            return f;
+            return hull.ToArray();
         }
         // Rasterise the lid's paint from above, leaving the garnish on its own moving mesh.
         void PaintLid(Vector3[] vertices,Vector3[] normals,Vector2[] uv,int[] triangles,byte[] role,Func<Vector2,Color> atlas)

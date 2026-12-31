@@ -95,7 +95,7 @@ namespace StarlightCabaret {
     case "screen_operator":return L.T("На экране трансляция оператора — её снимает оператор");
     case "screen_video":return L.T("На экране видео ведущего — его снимает ведущий");
     case "invalid_seek":case "invalid_volume":return L.T("Сервер не принял команду");
-    default:return null;
+    default:return ScreenWishes.Refusal(code);
    }
   }
  }

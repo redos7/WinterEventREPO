@@ -1,0 +1,102 @@
+= Видео VK
+> VK video
+= Видео YouTube
+> YouTube video
+= Скопируйте ссылку YouTube или VK
+> Copy a YouTube or VK link first
+= Скопируйте ссылку YouTube
+> Copy a YouTube link first
+= Следующее видео — через 
+> Next video in 
+= Три ваших видео уже ждут ведущего
+> Three of your videos already wait for the host
+= Предложений уже много — попробуйте позже
+> There are plenty of suggestions — try later
+= Это видео вы уже предложили
+> You have already suggested this video
+= Это видео сегодня не покажут
+> This video won't be shown tonight
+= Ведущий сейчас не принимает предложения
+> The host takes no suggestions right now
+= Ведущий сейчас не принимает
+> The host takes none right now
+= Этого предложения уже нет
+> This suggestion is gone
+= Ведущий уже решил
+> The host has already decided
+= ждёт ведущего
+> waits for the host
+= в очереди
+> in the queue
+= на экране
+> on the screen
+= не сегодня
+> not tonight
+= показали
+> shown
+= Гости предложили 
+> Guests suggest 
+= новое видео|новых видео|новых видео
+> new video|new videos
+= «Сцена» → «Предложения»
+> "Stage" → "Suggestions"
+= Ваше видео в очереди
+> Your video is in the queue
+= Ваше видео на экране
+> Your video is on the screen
+= Ваше видео не показать
+> Your video can't be shown
+= Отправляем…
+> Sending…
+= Забрали: 
+> Taken back: 
+= Забрали
+> Taken back
+= Ведущий увидит ваше видео
+> The host will see your video
+= Предложить видео
+> Suggest a video
+= предложить видео
+> suggest a video
+= Мои видео: 
+> My videos: 
+= ссылка YouTube или VK из буфера
+> a copied YouTube or VK link
+= ссылка YouTube из буфера
+> a copied YouTube link
+= Ваши видео появятся здесь. На экран их ставит ведущий.
+> Your videos will be listed here. The host puts them on the screen.
+= забрать выбранное
+> take this one back
+= назад к сцене
+> back to the stage
+= Предложения
+> Suggestions
+= Принимать: да
+> Take them: yes
+= Принимать: нет
+> Take them: no
+= Убрать все
+> Clear all
+= ответить «не сегодня» на все предложения гостей
+> answer "not tonight" to all the guests' suggestions
+= Нет
+> No
+= На экран
+> On screen
+= В очередь
+> Queue
+= ← Фильмы
+> ← Films
+= Предложения гостей
+> Guests' suggestions
+= ПРЕДЛОЖЕНИЯ ГОСТЕЙ · 
+> GUESTS' SUGGESTIONS · 
+= Пока ничего не предложили. Гость держит Tab: «Сцена» → «Предложить видео».
+> Nothing suggested yet. A guest holds Tab: "Stage" → "Suggest a video".
+= Предложения закрыты: гости не могут их присылать.
+> Suggestions are closed: guests can't send any.
+=  — предложили: 
+>  — suggested by: 
+= Загружаем…
+> Loading…

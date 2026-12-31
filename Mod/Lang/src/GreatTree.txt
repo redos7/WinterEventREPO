@@ -1,0 +1,104 @@
+= Свечи
+> Candles
+= Звёзды
+> Stars
+= Дыхание
+> Breathing
+= Спираль к звезде
+> Spiral to the star
+= Волны
+> Waves
+= Светопад
+> Falling light
+= Цветные ленты
+> Ribbons of colour
+= Догонялки
+> Chase
+= Сердце
+> Heartbeat
+= Северное сияние
+> Northern lights
+= Искры
+> Sparks
+= Под музыку сцены
+> To the stage music
+= «2027»
+> “2027”
+= Тихое золото
+> Quiet gold
+= Старое стекло
+> Old glass
+= Лёд
+> Ice
+= Рубин и золото
+> Ruby and gold
+= Красное и белое
+> Red and white
+= Северная ночь
+> Northern night
+= Свои у каждого узора
+> Each pattern's own
+= КАК ГОРЯТ ГИРЛЯНДЫ БОЛЬШОЙ ЁЛКИ
+> HOW THE GREAT TREE'S LIGHTS PLAY
+= ЦВЕТА
+> COLOURS
+= Темп
+> Pace
+= очень тихо
+> very slow
+= спокойно
+> calm
+= обычный
+> normal
+= живее
+> lively
+= бодро
+> brisk
+= Яркость
+> Light
+= ночник
+> night light
+= мягко
+> soft
+= обычная
+> normal
+= ярко
+> bright
+= праздник
+> festive
+= Включить «Вечер»
+> Start “Evening”
+= Идёт программа «Вечер»
+> “Evening” is playing
+= ЗАЖЕЧЬ ВСЕМ ВМЕСТЕ
+> LIGHT IT TOGETHER
+= Зажечь ёлку
+> Light the tree
+= Отменить
+> Call off
+= ёлка погаснет, все соберутся у рычага
+> the tree goes dark, everybody gathers at the lever
+= Двор темнеет…
+> The yard grows dark…
+= Ждёт рук на рычаге: 
+> Waiting for hands on the lever: 
+= Все считают!
+> Everybody counts!
+= Свет поднимается к звезде
+> The light climbs to the star
+= Сегодня её уже зажигали
+> Already lit this evening
+= Сегодня её ещё не зажигали
+> Not lit yet this evening
+= Висит игрушек: 
+> Ornaments up: 
+=  из 
+>  of 
+= Снять всё
+> Take all down
+= все игрушки гостей исчезнут с ёлки
+> all the guests' ornaments leave the tree
+= Большая ёлка
+> Great tree
+= Ёлка
+> Tree

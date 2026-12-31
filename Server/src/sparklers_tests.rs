@@ -17,7 +17,8 @@ fn stand(r: &mut Room, a: i32, at: [f32; 3], yaw: f32, pitch: f32) {
 fn act(r: &mut Room, a: i32, mode: &str) -> Result<()> {
     r.action(a, serde_json::from_value(json!({"action":"festive_use","kind":SPARKLER,"mode":mode})).unwrap())
 }
-fn give(r: &mut Room, a: i32, n: u8) { r.festive.bags.entry(a).or_default().counts[SPARKLER] = n; }
+const ONE: u8 = SPARKLER as u8;
+fn give(r: &mut Room, a: i32, n: usize) { r.stock_up(a, ONE, n); }
 fn hands(r: &Room, a: i32) -> Vec<u8> { let mut h: Vec<_> = r.festive.events.iter().filter(|e| e.actor == a && e.kind == SPARKLER && e.until > r.tick).map(|e| e.hand).collect(); h.sort(); h }
 const HALL: [f32; 3] = [0., 0.85, -5.];
 /// Open snow west of the stall (the bonfire tests stand here too).
@@ -32,9 +33,9 @@ fn any_number_burns_one_in_each_hand_and_the_rest_put_down() {
         give(&mut r, 1, 10);
         act(&mut r, 1, "equip").unwrap();
         act(&mut r, 1, "use").unwrap();
-        assert_eq!((hands(&r, 1), r.festive.bags[&1].held), (vec![IN_LEFT], Some(SPARKLER)), "the next is in the hand already");
+        assert_eq!((hands(&r, 1), r.held(1)), (vec![IN_LEFT], Some(ONE)), "the next is in the hand already");
         act(&mut r, 1, "use").unwrap();
-        assert_eq!((hands(&r, 1), r.festive.bags[&1].held), (vec![IN_LEFT, IN_RIGHT], None));
+        assert_eq!((hands(&r, 1), r.held(1)), (vec![IN_LEFT, IN_RIGHT], None));
         for n in 3..=10 {
             act(&mut r, 1, "equip").unwrap();
             act(&mut r, 1, "use").unwrap();
@@ -97,10 +98,10 @@ fn the_stall_never_runs_out_and_the_bag_never_fills_with_them() {
         r.action(1, serde_json::from_value(json!({"action":"festive_buy","physical":true,"kind":SPARKLER})).unwrap()).unwrap();
         assert_eq!(r.tokens(1), before - 2 * n, "two coins each");
     }
-    assert!(r.festive.bags[&1].counts[SPARKLER] >= 54);
-    // The other goods have their six places still.
-    for _ in 0..6 { r.festive_buy(1, 0).unwrap(); }
-    assert_eq!(r.festive_buy(1, 0).unwrap_err(), "bag_full");
+    assert_eq!(r.has(1, ONE), 60);
+    // Nor with anything else (until 2.36.1 six places for the other goods).
+    for _ in 0..12 { r.festive_buy(1, 0).unwrap(); }
+    assert_eq!(r.has(1, 0), 12);
 }
 #[test]
 fn a_physical_one_lights_by_the_key_beside_burning_ones_and_still_by_touch() {
@@ -112,7 +113,7 @@ fn a_physical_one_lights_by_the_key_beside_burning_ones_and_still_by_touch() {
     all.truncate(2);
     let hold = r.physics.bodies[r.players[&1].body].translation() + Vector::new(0., 0.4, 2.6);
     for (n, &p) in all.iter().enumerate() {
-        r.festive.items.insert(p, FestiveItem { prop: p, kind: SPARKLER, owner: 0, slot: -1, world_tick: r.tick, toasted: false, roast_start: None, cook: 0 });
+        r.festive.items.insert(p, FestiveItem { prop: p, kind: SPARKLER, world_tick: r.tick, toasted: false, roast_start: None, cook: 0 });
         r.festive_place(p, Pose::from_translation(hold + Vector::X * 0.08 * n as f32), true);
     }
     r.step();
@@ -154,5 +155,5 @@ fn only_a_client_gone_mad_meets_the_guard() {
     for _ in 0..SPARKLER_FLOOD { act(&mut r, 1, "equip").unwrap(); act(&mut r, 1, "use").unwrap(); }
     act(&mut r, 1, "equip").unwrap();
     assert_eq!(act(&mut r, 1, "use").unwrap_err(), "cannot_use");
-    assert_eq!(r.festive.bags[&1].counts[SPARKLER], 200 - SPARKLER_FLOOD as u8, "and it costs nothing");
+    assert_eq!(r.has(1, ONE), 200 - SPARKLER_FLOOD, "and it costs nothing");
 }

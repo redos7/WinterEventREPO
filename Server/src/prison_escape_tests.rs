@@ -482,7 +482,7 @@ mod prison_escape_tests {
         type Set = fn(&mut Room);
         let cases: [(&str, Set, bool); 7] = [
             ("a guest", |_| {}, true),
-            ("a fugitive", |r| { r.jail.escape.run.as_mut().unwrap().who.insert(2, Runner { left: 1, ..Default::default() }); r.jail.inside.insert(2, Sentence { until: 1 << 40, total: 1, cut: 0, rung: false }); }, false),
+            ("a fugitive", |r| { r.jail.escape.run.as_mut().unwrap().who.insert(2, Runner { left: 1, ..Default::default() }); r.jail.inside.insert(2, Sentence { until: 1 << 40, total: 1, cut: 0, rung: false, own: false }); }, false),
             ("the DJ", |r| { r.leave(102).unwrap(); r.set_role(2, StageRole::Dj).unwrap(); }, false),
             ("one of a team in a room", |r| { r.quest_command(HOST, QuestCommand::Assign { actor: 2, team: 1 }).unwrap(); r.quest_command(HOST, QuestCommand::Assign { actor: 3, team: 1 }).unwrap(); r.quest_command(HOST, QuestCommand::Start { team: 1, room: "wardrobe".into() }).unwrap(); let at = r.map.point([0., 0., 0.]) + far(); r.warp(2, at, None); }, false),
             ("somebody lying down", |r| { r.input(2, Input { seq: 90000, tumble: true, ..Default::default() }).unwrap(); r.step(); }, false),

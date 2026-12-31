@@ -30,7 +30,7 @@ namespace StarlightCabaret
             L.T("Щелкунчик-капельмейстер"), L.T("Пряничный пекарь"), L.T("Звёздная хористка"), L.T("Балерина-драже"), L.T("Заводной игрушечник"),
             L.T("Олений глашатай"), L.T("Фонарщица сияния"), L.T("Цветочница"), L.T("Рождественский дед"), L.T("Снегурочка"),
         };
-        static readonly string[] TabNames = { L.T("Гости"), L.T("Гостьи"), "DJ", L.T("Оператор"), L.T("Ведущий") };
+        static readonly string[] TabNames = { L.T("Гости"), L.T("Гостьи"), "DJ", L.T("Оператор"), L.T("Ведущий"), L.T("Бармен") };
         int[][] Pages;
         static int[][] PublicPages() => Enumerable.Range(0, TabNames.Length).Select(tab =>
             Enumerable.Range(0, ChristmasWardrobe.Options.Count)
@@ -89,7 +89,9 @@ namespace StarlightCabaret
             this.popup = popup;
             var own = Enumerable.Range(1, ChristmasWardrobe.Options.Count).Where(p => FineryKin.Any(p) && ChristmasWardrobe.Allowed(p) && FineryKin.Drawable(p)).Select(p => p - 1).ToArray();
             var suits = HostSuits.Known ? Enumerable.Range(HostSuits.First - 1, HostSuits.Count).ToArray() : Array.Empty<int>();
-            Pages = PublicPages().Select((page, tab) => tab == 0 ? page.Concat(own).ToArray() : tab == ChristmasWardrobe.Category(HostSuits.First) ? page.Concat(suits).ToArray() : page).ToArray();
+            // The winter pair stands first in the guests' rack.
+            var frost = Enumerable.Range(HostSuits.Frost, HostSuits.Pair).Where(ChristmasWardrobe.Allowed).Select(p => p - 1).ToArray();
+            Pages = PublicPages().Select((page, tab) => tab == 0 ? frost.Concat(page).Concat(own).ToArray() : tab == ChristmasWardrobe.Category(HostSuits.First) ? page.Concat(suits).ToArray() : page).ToArray();
             var page = menuPage = popup.GetComponent<MenuPage>();
             popup.bodyTextMesh.raycastTarget = false;
             // Stretch the native sliced dialog behind the grid. Keep its sprite, tint and scaling.
@@ -209,9 +211,9 @@ namespace StarlightCabaret
         static string Plain(string marked) => marked.Replace("<mark=#000000C0>", "").Replace("</mark>", "").Trim();
         Texture Picture(int preset, out Rect part)
         {
-            bool suit = HostSuits.Is(preset), own = suit || FineryKin.Any(preset);
+            bool suit = HostSuits.Is(preset), bar = BarOutfits.Is(preset), own = suit || bar || FineryKin.Any(preset);
             part = own ? new Rect(0, 0, 1, 1) : new Rect((float)ChristmasWardrobe.PortraitIndex(preset) / ChristmasWardrobe.Pictured, 0, 1f / ChristmasWardrobe.Pictured, 1);
-            return suit ? HostSuits.Portrait(preset) : own ? FineryKin.Portrait(preset) : portraits;
+            return suit ? HostSuits.Portrait(preset) : bar ? BarOutfits.Portrait(preset) : own ? FineryKin.Portrait(preset) : portraits;
         }
 
         void BuildPreview(MenuButton template)

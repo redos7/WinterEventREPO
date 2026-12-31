@@ -410,6 +410,17 @@ namespace StarlightCabaret
             }
             return false;
         }
+        /// The carriage somebody rides in, and in its own metres where on the bench they sit (the seat's surface).
+        internal bool BenchOf(int id,out Transform car,out Vector3 at)
+        {
+            car=null;at=default;var room=Current;if(room==null)return false;
+            for(int i=0;i<Slots;i++)if(room.CustomProperties[Slot(i)] is int owner&&owner==id)
+            {
+                var body=CarBody(i/4);if(!body||!body.gameObject.activeInHierarchy)return false;
+                car=body.transform;at=Berths[i%4];at.y=1.429f;return true;
+            }
+            return false;
+        }
         Vector3 RiderPoint()
         {
             var pose=CarPose(CarPosition(berth/4));

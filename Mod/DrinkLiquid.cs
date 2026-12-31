@@ -22,30 +22,42 @@ namespace StarlightCabaret
         internal static float Cost,Worst;internal static int Rebuilt,Moving;static float worstSince;
         /// Rebuild every cup that changed, seen or not, near or far (the worst case, for measuring it).
         internal static bool Unculled;
-        /// The server's count of sips left (0 to 3).
-        int Sips=3;
-        internal int Remaining=>Sips;
+        /// What the world says is in it (a part of a full drink), and what is still to be made up of the difference to what is drawn.
+        float told=1,owed;DrinkPour pour;
+        // What has run over the lip here all in all, and what it was a moment ago: the world's word is about then.
+        float ran;readonly float[] pastRan=new float[64],pastTime=new float[64];int past;
+        internal float Remaining=>fill;
+        /// It runs over its lip: from where, how fast, how much of a full drink, in what time.
+        internal static Action<DrinkLiquid,Vector3,Vector3,float,float> Runs;
         internal bool SpilledEmpty {get;private set;}
         internal sealed class Look
         {
-            internal LiquidShape Shape;internal Material Surface,Body,Finish,Remains,Steam,Bubble,Drink;internal Mesh Raft,Dregs,Volume;
+            internal LiquidShape Shape;internal Material Surface,Body,Finish,Remains,Steam,Bubble,Drink;internal Mesh Dregs,Volume;internal Mesh[] Loose;
             internal int[] SurfaceTriangles,BandTriangles;internal MaterialPropertyBlock Light;
         }
-        Look look;LiquidShape shape;Mesh mesh;MeshRenderer drawn;Renderer vessel;Transform raft;GameObject dregs;
+        Look look;LiquidShape shape;Mesh mesh;MeshRenderer drawn;Renderer vessel;GameObject dregs;
         Vector3[] vertices,normals,side,sideNormals;Vector2[] uv;readonly float[] reach=new float[LiquidShape.ReachLength];
         // The slope of the surface off level (x and z of its normal over its y, in the world) and how fast it changes.
         Vector2 tilt,spin;Vector3 middle,rough,smoothed,up;Transform carrier;
-        float fill=1,fromFill,transition,plane,builtFill=-1;Vector2 builtTilt;Quaternion builtTurn;bool built;int lastSips=3,order;
-        Vector3 raftBase;bool ridingRipple;
+        float fill=1,plane,builtFill=-1;Vector2 builtTilt;Quaternion builtTurn;bool built;int order;
+        bool ridingRipple;
+        // What floats in it, one by one: where across the surface (about the axis, in the vessel's frame), how it drifts and turns.
+        sealed class Topping { internal Transform At;internal LiquidShape.Floater Body;internal Vector2 P,V;internal float Yaw,Turning,Small=1;internal Vector3 Base;internal bool Gone;internal int From=-1,Which; }
+        Topping[] toppings=Array.Empty<Topping>();bool drifting;
+        /// One goes over the lip: which mesh, from where, how it lay, how fast.
+        internal static Action<DrinkLiquid,Mesh,Material,Vector3,Quaternion,Vector3> Falls;
         static int count;
         // ---- drawn by the GPU: the block of this cup's own values, and what goes in it
         bool gpu;MaterialPropertyBlock block;Vector4 ripA,ripB,stir;bool blockDirty=true;float nextFizzRing;
         static readonly int PlaneId=Shader.PropertyToID("_Plane"),RipAId=Shader.PropertyToID("_RipA"),RipBId=Shader.PropertyToID("_RipB"),StirId=Shader.PropertyToID("_Stir");
         /// The local hand has less jitter than an interpolated remote prop.
         internal bool Held;
+        /// In somebody's hand, or just out of it: a hand is steady (pour.rs).
+        internal float SteadyUntil=-1;
+        Vector3 pushed;
         internal void Init(Look look)
         {
-            this.look=look;shape=look.Shape;order=count++;
+            this.look=look;shape=look.Shape;order=count++;pour=DrinkPour.Of(Array.IndexOf(LiquidShape.Kinds,shape.K));
             var go=new GameObject("Liquid");go.transform.SetParent(transform,false);
             vessel=GetComponent<Renderer>();
             if(look.Drink&&look.Volume)
@@ -70,10 +82,12 @@ namespace StarlightCabaret
         }
         void InitRest()
         {
-            if(look.Raft)
+            toppings=new Topping[look.Loose.Length];
+            for(int i=0;i<toppings.Length;i++)
             {
-                var f=new GameObject("Garnish");f.transform.SetParent(transform,false);f.AddComponent<MeshFilter>().sharedMesh=look.Raft;
-                var fr=f.AddComponent<MeshRenderer>();fr.sharedMaterial=look.Finish;Dress(fr);raft=f.transform;
+                var f=new GameObject("Garnish");f.transform.SetParent(transform,false);f.AddComponent<MeshFilter>().sharedMesh=look.Loose[i];
+                var fr=f.AddComponent<MeshRenderer>();fr.sharedMaterial=look.Finish;Dress(fr);var body=shape.Loose[i];
+                toppings[i]=new Topping{At=f.transform,Body=body,P=body.Anchor};
             }
             // What is left in an emptied cup: a film of the drink at the bottom (and its name is what the checks look for).
             dregs=new GameObject("Empty");dregs.transform.SetParent(transform,false);dregs.AddComponent<MeshFilter>().sharedMesh=look.Dregs;
@@ -83,22 +97,110 @@ namespace StarlightCabaret
             if(shape.K.Air==2&&look.Bubble)Fizzing();
             Build();
         }
+        /// Things of other drinks that came over with a stream (the world's list of [kind, which]).
+        internal static Func<int,Look> LookOf;
+        internal void Strangers(Newtonsoft.Json.Linq.JArray list)
+        {
+            int have=0;foreach(var o in toppings)if(o.From>=0)have++;int want=list?.Count??0;if(have==0&&want==0)return;
+            bool same=have==want;if(same){int k=0;foreach(var o in toppings)if(o.From>=0){if((int)list[k][0]!=o.From||(int)list[k][1]!=o.Which){same=false;break;}k++;}}
+            if(same)return;
+            var now=new List<Topping>();var old=new List<Topping>();foreach(var o in toppings)(o.From>=0?old:now).Add(o);
+            for(int k=0;k<want;k++)
+            {
+                int kind=(int)list[k][0],which=(int)list[k][1];int at=old.FindIndex(o=>o.From==kind&&o.Which==which);
+                if(at>=0){now.Add(old[at]);old.RemoveAt(at);continue;}
+                var from=LookOf?.Invoke(kind);if(from==null||which>=from.Loose.Length)continue;
+                var f=new GameObject("Garnish");f.transform.SetParent(transform,false);f.AddComponent<MeshFilter>().sharedMesh=from.Loose[which];var fr=f.AddComponent<MeshRenderer>();fr.sharedMaterial=from.Finish;Dress(fr);
+                now.Add(new Topping{At=f.transform,Body=from.Shape.Loose[which],P=UnityEngine.Random.insideUnitCircle*.01f,From=kind,Which=which});Kick(UnityEngine.Random.insideUnitCircle*.5f);
+            }
+            foreach(var o in old)Destroy(o.At.gameObject);
+            toppings=now.ToArray();built=false;
+        }
+        /// Marshmallows get smaller in a hot drink, once somebody has taken the cup up.
+        void Melt(float dt)
+        {
+            if(shape.K.Air!=1||fill<.05f||SteadyUntil<0)return;
+            foreach(var o in toppings)if(!o.Gone&&(o.From==0||o.From<0&&shape.K.Name=="Cocoa")&&o.Small>.62f){o.Small-=dt*.0016f;}
+        }
+        /// Which of them are still in the cup, by the world's word. One that is gone went over the lip, unless `drunk` or not seen.
+        internal void Toppings(int left,bool flung,bool eaten=false)
+        {
+            for(int i=0;i<toppings.Length;i++)
+            {
+                var o=toppings[i];if(o.From>=0)continue;bool gone=(left>>i&1)==0;if(gone==o.Gone)continue;
+                o.Gone=gone;o.At.gameObject.SetActive(!gone);
+                if(!gone){o.Small=1;o.P=o.Body.Anchor;o.V=Vector2.zero;o.Yaw=o.Turning=0;continue;}
+                if(!eaten&&transform.gameObject.activeInHierarchy)Falls?.Invoke(this,look.Loose[i],look.Finish,o.At.position,o.At.rotation,smoothed+UnityEngine.Random.insideUnitSphere*(flung?.8f:.15f));
+            }
+            built=false;
+        }
+        // They go with the drink: its surface runs to and fro under a swing, round with the cup, and toward the lip when it pours.
+        // The wall and one another they only touch.
+        void Drift(float dt,Vector3 turned,float toLip,Vector3 lipWay)
+        {
+            if(toppings.Length==0||dt<=0)return;
+            var local=transform.InverseTransformDirection(new Vector3(spin.x,0,spin.y));float level=Mathf.Clamp(Level,shape.Bottom,shape.K.Lip),wide=Mathf.Max(.004f,shape.R(level)),deep=level-shape.Bottom;
+            var pull=transform.InverseTransformDirection(lipWay);bool moves=false;
+            for(int i=0;i<toppings.Length;i++)
+            {
+                var o=toppings[i];if(o.Gone)continue;
+                float edge=1-Mathf.Clamp01(o.P.sqrMagnitude/(wide*wide))*.8f;
+                // (The first mode moves the surface sideways by about a third of the depth for every unit of slope.)
+                var flow=-new Vector2(local.x,local.z)*(deep*.34f*edge)+new Vector2(pull.x,pull.z)*(toLip*.22f);
+                o.V+=(flow-o.V)*(1-Mathf.Exp(-dt*7));o.V*=Mathf.Exp(-dt*.5f);
+                o.Turning+=(Vector2.Dot(new Vector2(-o.P.y,o.P.x),o.V)*9000-o.Turning)*(1-Mathf.Exp(-dt*1.6f));o.Turning=Mathf.Clamp(o.Turning,-160,160);
+                o.P+=o.V*dt;o.Yaw+=o.Turning*dt;
+                float room=Mathf.Max(0,wide-o.Body.Reach*.93f),far=o.P.magnitude;
+                if(far>room&&far>1e-5f){var side=o.P/far;o.P=side*room;float into=Vector2.Dot(o.V,side);if(into>0)o.V-=side*into*1.25f;}
+                for(int j=0;j<i;j++)
+                {
+                    var q=toppings[j];if(q.Gone)continue;var apart=o.P-q.P;float d=apart.magnitude,need=(o.Body.Reach+q.Body.Reach)*.78f;if(d>=need||d<1e-5f)continue;
+                    var way=apart/d;float half=Mathf.Min((need-d)*.5f,dt*.25f);o.P+=way*half;q.P-=way*half;float meet=Vector2.Dot(o.V-q.V,way);if(meet<0){o.V-=way*meet*.6f;q.V+=way*meet*.6f;}
+                }
+                if(o.V.sqrMagnitude>1e-7f||Mathf.Abs(o.Turning)>.4f)moves=true;
+            }
+            drifting=moves;
+        }
         // The meshes are this cup's own (DrinkModels' assets are shared by kind).
         void OnDestroy(){if(mesh)Destroy(mesh);if(fizz)Destroy(fizz);}
         // A spill is a single authoritative transition, even off camera. A last sip leaves
         // the garnish behind; the cocktail's spill takes the floating garnish out with it.
-        internal void SetContents(int remaining,bool spilled,bool snap)
+        /// `burst`: it left the cup as one, this very moment (a throw).
+        internal void SetContents(float amount,bool spilled,bool snap,bool burst,float age)
         {
-            Sips=Mathf.Clamp(remaining,0,3);
-            spilled&=Sips==0;
-            if(!snap&&spilled==SpilledEmpty)return;
-            SpilledEmpty=spilled;fill=Sips/3f;lastSips=Sips;
+            spilled&=amount<=0;
+            if(!snap&&!burst&&spilled==SpilledEmpty)
+            {
+                if(amount==told)return;
+                // The world's word is as old as the way here: held against what was drawn then, the difference made up softly.
+                bool sip=amount<told&&told-amount>.1f&&lastRun<Time.time-1.5f;
+                told=amount;owed=Mathf.Max(0,told-(ran-RanAt(Time.time-age)))-fill;lastTold=Time.time;Sipped=sip;
+                if(sip){Kick(UnityEngine.Random.insideUnitCircle*.75f);Ring(UnityEngine.Random.insideUnitCircle*.01f,.0016f);}
+                return;
+            }
+            // It ran out here a moment ago as well: nothing is left to be hidden at once.
+            if(!snap&&!burst&&spilled&&fill>.02f){told=0;owed=-fill;if(fill>.05f)return;}
+            told=amount;owed=0;SpilledEmpty=spilled;fill=amount;
             ResetMotion();
-            if(raft)raft.gameObject.SetActive(!spilled);
-            dregs.SetActive(!spilled&&Sips==0);
+            if(spilled)Toppings(0,burst);else if(snap||amount>=1)Toppings(~0,false);
+            dregs.SetActive(!spilled&&amount<=0);
             if(spilled)drawn.enabled=false;
             else Build();
         }
+        float lastRun=-9,lastTold=-9;
+        /// The last word was a sip of whoever holds it (read once).
+        internal bool Sipped;
+        internal DrinkPour Vessel=>pour;
+        internal bool RanLately=>Time.time-lastRun<1.6f;
+        float RanAt(float when)
+        {
+            for(int i=1;i<=pastRan.Length;i++){int k=(past-i+pastRan.Length*2)%pastRan.Length;if(pastTime[k]==0)break;if(pastTime[k]<=when)return pastRan[k];}
+            return ran;
+        }
+        /// Swallowed here and now by whoever holds it; the world's word comes a moment later.
+        internal void Swallow(float part){owed-=Mathf.Min(part,Mathf.Max(0,fill+owed));}
+        /// Something is poured in here: a part of this vessel's full drink.
+        internal void TakeIn(float part){if(SpilledEmpty){SpilledEmpty=false;fill=0;told=0;owed=0;}fill+=part;ran-=part;Kick(UnityEngine.Random.insideUnitCircle*Mathf.Min(.5f,part*20));}
         void ResetMotion()
         {
             ripA=ripB=stir=Vector4.zero;blockDirty=true;ridingRipple=false;
@@ -129,7 +231,7 @@ namespace StarlightCabaret
         {
             if(!gpu)return;var r=new Vector4(at.x,at.y,Time.timeSinceLevelLoad,height);
             // Into whichever ring is older (or over).
-            if(ripA.z<=ripB.z)ripA=r;else ripB=r;blockDirty=true;ridingRipple=raft;
+            if(ripA.z<=ripB.z)ripA=r;else ripB=r;blockDirty=true;ridingRipple=toppings.Length>0;
         }
 
         // ---- every cup, once a frame (DrinkModels.Frame)
@@ -151,25 +253,17 @@ namespace StarlightCabaret
         }
         void Step(float dt,Vector3 eye,int frame)
         {
-            if(SpilledEmpty||(fill==0&&Sips==0))return;
+            if(SpilledEmpty||(fill==0&&told==0&&owed<=0))return;
             var t=transform;
-            // Sips and refills ease between levels. A spill already hid the whole drink in SetContents.
-            float target=Sips/3f;
-            if(Sips!=lastSips)
+            // (Nothing has moved for a while and the two still differ: a refused sip, a spill only one of them saw.)
+            if(owed==0&&Mathf.Abs(fill-told)>.006f&&Time.time-Mathf.Max(lastRun,lastTold)>1.6f)owed=told-fill;
+            // Sips, refills and whatever this mod judged otherwise than the world are made up softly.
+            if(owed!=0)
             {
                 if(fill==0)ResetMotion();
-                if(Sips<lastSips&&Sips>0)
-                {
-                    Kick(UnityEngine.Random.insideUnitCircle*.75f);
-                    Ring(UnityEngine.Random.insideUnitCircle*.01f,.0016f);
-                }
-                fromFill=fill;transition=0;lastSips=Sips;
-            }
-            if(fill!=target)
-            {
-                float rate=target<fromFill?(Sips==0?4f:1.4f):1.8f;
-                transition+=dt/Mathf.Max(.16f,Mathf.Abs(target-fromFill)/rate);
-                fill=transition>=1?target:Mathf.SmoothStep(fromFill,target,transition);
+                float move=Mathf.Abs(owed)<.0015f?owed:owed*(1-Mathf.Exp(-dt*6));
+                owed-=move;fill=Mathf.Max(0,fill+move);
+                if(told<=0&&fill<.004f)fill=owed=0;
             }
             if(dregs.activeSelf!=(fill==0))dregs.SetActive(fill==0);
             // Finish emptying even off camera. There's no spring or surface to update until a refill.
@@ -194,13 +288,34 @@ namespace StarlightCabaret
                     var before=smoothed;
                     smoothed=v+(smoothed-v+(rough-v)*span)*decay;
                     rough=v+(rough-v)*decay;
-                    var dv=smoothed-before;
+                    var dv=smoothed-before;pushed=dv/dt;
                     // A jolt (set down hard, knocked, stopped short) sends a ring across from the side it was struck.
                     float jolt=dv.magnitude/dt;if(gpu&&jolt>14&&Time.timeSinceLevelLoad-Mathf.Max(ripA.z,ripB.z)>.25f){var local=t.InverseTransformDirection(dv).normalized;Ring(new Vector2(local.x,local.z)*shape.R(shape.K.Level)*.7f,Mathf.Clamp(jolt*.00005f,.0004f,.0022f));}
                     Slosh(dt,dv,turned-up);
                 }
             }
-            middle=now;up=turned;
+            middle=now;up=turned;float toLip=0;Vector3 lipWay=Vector3.zero;
+            // What stands over the lowest point of the lip runs off (pour.rs, the same rule).
+            if(dt>0&&(now-eye).sqrMagnitude<900)
+            {
+                bool steady=Time.time<SteadyUntil;var level=steady?Vector3.up:new Vector3(tilt.x,1,tilt.y).normalized;float lean=Vector3.Angle(turned,level)*Mathf.Deg2Rad;
+                float runs=pour.Runs(fill,lean,dt),slop=steady&&runs<=0?Mathf.Min(fill,pour.Slops(fill,pushed.magnitude)*dt):0;runs+=slop;
+                // (By its swing alone, not by how the cup leans, only a splash without the world's word: a shaky pose is no spill.)
+                if(runs>0&&!steady&&pour.Flow(fill,Vector3.Angle(turned,Vector3.up)*Mathf.Deg2Rad)<=0)runs=Mathf.Min(runs,Mathf.Max(0,fill-(told-.04f)));
+                if(runs>0)
+                {
+                    var side=slop>0?turned*Vector3.Dot(pushed,turned)-pushed:turned*Vector3.Dot(turned,level)-level;side=side.sqrMagnitude>1e-8f?side.normalized:t.right;
+                    float over=Mathf.Sqrt(Mathf.Clamp01(pour.Flow(fill,lean)*.45f));
+                    toLip=over;lipWay=side;
+                    var lip=t.TransformPoint(new Vector3(shape.K.Axis,shape.K.Lip,0))+side*shape.R(shape.K.Lip);
+                    fill=Mathf.Max(0,fill-runs);ran+=runs;lastRun=Time.time;
+                    Runs?.Invoke(this,lip,smoothed+(slop>0?turned*.9f+side*.7f:(Vector3.down+side*.9f).normalized*1.1f*(.25f+.75f*over)),runs,dt);
+                    if(fill<.015f){fill=0;}
+                }
+            }
+            if((now-eye).sqrMagnitude<36)Drift(dt,turned,toLip,lipWay);else drifting=false;
+            Melt(dt);
+            pastRan[past]=ran;pastTime[past]=Time.time;past=(past+1)%pastRan.Length;
             bool restless=tilt.sqrMagnitude>1e-8f||spin.sqrMagnitude>1e-6f;if(restless)Moving++;
             if(gpu)
             {
@@ -212,7 +327,7 @@ namespace StarlightCabaret
             // Rebuilt only when something changed enough to see (a sixteenth of a degree of slope, a sixth of a degree of
             // turn), and only if it can be seen; beyond six metres every other frame, beyond twenty every fourth.
             var turn=t.rotation;
-            bool changed=!built||fill!=builtFill||(tilt-builtTilt).sqrMagnitude>1e-6f||Mathf.Abs(Quaternion.Dot(turn,builtTurn))<.999999f;
+            bool changed=!built||drifting||fill!=builtFill||(tilt-builtTilt).sqrMagnitude>1e-6f||Mathf.Abs(Quaternion.Dot(turn,builtTurn))<.999999f;
             if(!changed&&!blockDirty&&!ridingRipple)return;
             if(!Unculled&&built)
             {
@@ -225,11 +340,14 @@ namespace StarlightCabaret
             // The GPU animates the waves. Only move the garnish while a ring passes under it.
             if(ridingRipple)
             {
-                var at=new Vector2(raftBase.x-shape.K.Axis,raftBase.z);
                 ridingRipple=Time.timeSinceLevelLoad-Mathf.Max(ripA.z,ripB.z)<3;
-                float lift=ridingRipple?.8f*(RingHeight(at,ripA)+RingHeight(at,ripB)):0;
-                lift=Mathf.Clamp(lift,-LiquidShape.GarnishDip,.0016f)*Mathf.Clamp01(fill/.18f);
-                raft.localPosition=raftBase+Vector3.up*lift;
+                foreach(var o in toppings)
+                {
+                    if(o.Gone)continue;var at=new Vector2(o.Base.x-shape.K.Axis,o.Base.z);
+                    float lift=ridingRipple?.8f*(RingHeight(at,ripA)+RingHeight(at,ripB)):0;
+                    lift=Mathf.Clamp(lift,-LiquidShape.GarnishDip,.0016f)*Mathf.Clamp01(fill/.18f);
+                    o.At.localPosition=o.Base+Vector3.up*lift;
+                }
             }
         }
         void Slosh(float dt,Vector3 dv,Vector3 turn)
@@ -261,10 +379,13 @@ namespace StarlightCabaret
         {
             var t=transform;Rebuilt++;built=true;builtFill=fill;builtTilt=tilt;builtTurn=t.rotation;
             float volume=shape.Full*fill;
-            // The whole sip count must fit below the lowest lip until the spill event.
-            // Both renderers and the garnish follow this same volume-preserving plane.
+            // Both renderers and the garnish follow this same volume-preserving plane. What does not fit under the lip is
+            // running over it (Step); a cup on its side keeps its last drops along its lower wall.
             var local=Quaternion.Inverse(t.rotation)*new Vector3(tilt.x,1,tilt.y).normalized;
-            var n=shape.ContainedNormal(local,fill);
+            // (A wave runs up to the lip and not through it: only as far as the cup itself leans, or as the drink has room.)
+            float leans=Vector3.Angle(t.up,Vector3.up)*Mathf.Deg2Rad,most=Mathf.Max(leans,pour.Lean(fill)+.03f),off=Mathf.Acos(Mathf.Clamp(local.y,-1,1));
+            if(off>most){var across=new Vector3(local.x,0,local.z);if(across.sqrMagnitude>1e-10f)local=across.normalized*Mathf.Sin(most)+Vector3.up*Mathf.Cos(most);}
+            var n=LiquidShape.Drawable(local);
             bool any=volume>shape.Full*.004f;
             if(any){plane=shape.Plane(n,volume,plane!=0?plane:shape.LevelOf(volume)*n.y,out _);if(!gpu)any=shape.Surface(n,plane,shape.K.Glass?-.0006f:.0004f,vertices,uv,side,sideNormals,reach);}
             if(drawn.enabled!=any)drawn.enabled=any;
@@ -384,16 +505,17 @@ namespace StarlightCabaret
             }
             fizz.vertices=fizzAt;fizz.colors32=fizzTint;
         }
-        // The garnish rides the surface (LiquidShape.RaftAt); lying pieces lie on its slope, sticks lean only a little with it.
+        // Each rides the surface where it is; lying pieces lie on its slope, a sprig leans only a little with it.
         void Float(Vector3 n,bool any)
         {
-            if(!raft)return;
             float follow=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.004f,.18f,fill));
-            var rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(Vector3.up,n),follow*(shape.Raft.Upright?.4f:1f));
-            raftBase=shape.RaftAt(n,plane,any,rotation,out float scale);
-            raft.localPosition=raftBase;
-            raft.localRotation=rotation;
-            raft.localScale=Vector3.one*scale;
+            foreach(var o in toppings)
+            {
+                if(o.Gone)continue;
+                var rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(Vector3.up,n),follow*(o.Body.Upright?.4f:1f))*Quaternion.AngleAxis(o.Yaw,Vector3.up);
+                o.Base=shape.FloatAt(o.Body,o.P,n,plane,any,rotation,out float scale);
+                o.At.localPosition=o.Base;o.At.localRotation=rotation;o.At.localScale=Vector3.one*(scale*o.Small);
+            }
         }
     }
 }

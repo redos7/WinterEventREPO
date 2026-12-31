@@ -65,7 +65,10 @@ namespace StarlightCabaret
 
         static TMP_FontAsset GameFace()
         {
-            if (!gameLooked || !game) { gameLooked = true; game = Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t => t.font).FirstOrDefault(f => f); }
+            if (!gameLooked || !game) { gameLooked = true;
+                // (The one most of the game's words are set in: the first that came was another one in every game.)
+                game = Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t => t.font).Where(f => f && !f.name.StartsWith("Festive ", StringComparison.Ordinal)).GroupBy(f => f).OrderByDescending(g => g.Count()).ThenBy(g => g.Key.name, StringComparer.Ordinal).Select(g => g.Key).FirstOrDefault();
+            }
             return game;
         }
 

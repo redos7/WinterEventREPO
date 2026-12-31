@@ -15,8 +15,6 @@ const FESTIVE_OUTLET: [f32; 5] = [0.116, 0.179, 0.069, 0.141, PETARD_FUSE_TIP];
 struct FestiveItem {
     prop: usize,
     kind: usize,
-    owner: i32, // nonzero only in inventory; the prop stream carries the grabber's identity
-    slot: i32,
     world_tick: u64, // wait for a physics sample at least this recent before showing the prop
     toasted: bool,
     roast_start: Option<u64>,
@@ -72,92 +70,26 @@ impl Room {
         }
     }
     fn festive_reset_props(&mut self) {
-        // Admin reset touches the world only. A slotted purchase keeps its owner and state.
-        self.festive.items.retain(|_, item| item.owner != 0);
+        // Admin reset touches the world only; what lay about goes home to whoever had it last.
+        for prop in self.festive.items.keys().copied().collect::<Vec<_>>() { self.goods_home(prop); }
+        self.festive.items.clear();
         self.festive.events.retain(|e| e.prop.is_none());
         self.festive_stock();
     }
-    fn festive_drop_slots(&mut self, actor: i32) {
-        let Some(p) = self.players.get(&actor) else { return };
-        let at = self.physics.bodies[p.body].translation();
-        let owned: Vec<_> = self.festive.items.values().filter(|i| i.owner == actor).map(|i| (i.prop, i.slot)).collect();
-        for (prop, slot) in owned {
-            let i = self.festive.items.get_mut(&prop).unwrap();
-            i.owner = 0; i.slot = -1; i.world_tick = self.tick;
-            // Drop inside the space the departing capsule has just vacated.
-            self.festive_place(prop, Pose::from_translation(at + Vector::X * ((slot-1) as f32 * 0.14)), true);
-        }
-    }
-    fn festive_order(&mut self, actor: i32, kind: usize) -> Result<()> {
-        if kind == TRAIN_TICKET { return self.train_ticket_order(actor); }
-        let price = *FESTIVE_PRICES.get(kind).ok_or("invalid_festive")?;
-        let stall = self.map.stall.as_ref().ok_or("no_stall")?;
-        let p = self.players.get(&actor).ok_or("not_joined")?;
-        let at = self.physics.bodies[p.body].translation();
-        if p.seat.is_some() || p.tumble.is_some() || at.distance(self.map.point(stall.counter)) > STALL_REACH {
-            return Err("out_of_reach".into());
-        }
-        // The host's gift pool (festive_gifts.rs) is not for sale.
-        let free = (0..self.props.len()).find(|&i| self.map.festive_kind(i) == Some(kind) && !self.festive.items.contains_key(&i) && !self.map.gift_pool.goods.contains(&i));
-        // The physical sparklers are few (prop ids are one byte on the wire), so once they are all out, or the counter is
-        // full, the stall sells one into the bag at the same price. There is no end to those.
-        let spot = self.stall_serving_spot(at, None);
-        if kind == SPARKLER && (free.is_none() || spot.is_none()) { return self.festive_buy(actor, kind); }
-        let prop = free.ok_or("festive_sold_out")?;
-        if kind == PETARD { self.petard_can_sell()?; }
-        let spot = spot.ok_or("counter_full")?;
-        if self.tokens(actor) < price { return Err("no_tokens".into()); }
-        for _ in 0..price { self.token_spend(actor)?; }
-        self.festive_place(prop, Pose::from_translation(spot + Vector::Y*(FESTIVE_EXTENTS[kind][0]+0.01)), true);
-        self.festive.items.insert(prop, FestiveItem { prop, kind, owner:0, slot:-1, world_tick:self.tick, toasted:false, roast_start:None, cook:0 });
-        if kind == PETARD { self.festive.petards.packs.insert(prop, PETARD_PACK); }
-        self.revision += 1;
-        Ok(())
-    }
-    fn festive_item_action(&mut self, actor:i32, kind:usize, mode:FestiveMode, prop:usize, slot:Option<usize>) -> Result<()> {
+    fn festive_item_action(&mut self, actor:i32, kind:usize, mode:FestiveMode, prop:usize) -> Result<()> {
         let item = self.festive.items.get(&prop).ok_or("no_item")?;
         if item.kind != kind { return Err("invalid_festive".into()); }
         let p = self.players.get(&actor).ok_or("not_joined")?;
-        // (A sparkler comes out of its slot on the train too: into the hand, not into the air of a moving carriage.)
-        let riding = self.activities.riding(&actor);
-        if p.tumble.is_some() || p.role.flying || riding && !(kind == SPARKLER && matches!(mode, FestiveMode::Take)) { return Err("cannot_use".into()); }
+        if p.tumble.is_some() || p.role.flying || self.activities.riding(&actor) { return Err("cannot_use".into()); }
         let holding = p.grab.as_ref().is_some_and(|g| g.prop == prop);
-        if !matches!(mode, FestiveMode::Take) && (!holding || item.owner != 0) { return Err("not_holding_item".into()); }
+        if !holding { return Err("not_holding_item".into()); }
         // Storing or consuming a shared unit would take it out of the other hands.
         if holding && self.prop_holders(prop).any(|other| other != actor) { return Err("shared_item".into()); }
         if self.festive.events.iter().any(|e| e.kind == SPARKLER && e.prop == Some(prop) && self.tick < e.until) || self.petard_lit_prop(prop) {
             return Err("item_lit".into());
         }
         match mode {
-            FestiveMode::Store => {
-                let slot = slot.filter(|s| *s < FESTIVE_SLOTS).ok_or("invalid_slot")? as i32;
-                if self.festive.items.values().any(|i| i.owner == actor && i.slot == slot) || self.gift_in_slot(actor, slot as usize).is_some() { return Err("slot_full".into()); }
-                // A gift taken out goes back as a gift: its prop returns to the pool.
-                if self.map.gift_pool.goods.contains(&prop) { return self.gift_store_back(actor, prop, slot as usize); }
-                let i = self.festive.items.get_mut(&prop).unwrap();
-                i.owner = actor; i.slot = slot; i.roast_start = None;
-                self.festive_park(prop);
-            }
-            FestiveMode::Take => {
-                let slot = slot.filter(|s| *s < FESTIVE_SLOTS).ok_or("invalid_slot")? as i32;
-                if item.owner != actor || item.slot != slot { return Err("slot_changed".into()); }
-                let busy = self.festive.hand_busy(actor, self.tick);
-                if p.grab.is_some() || busy && kind != SPARKLER { return Err("already_holding".into()); }
-                let pose = match self.take_pose(actor, prop) {
-                    Ok(pose) if !riding && !busy => pose,
-                    // In a crowd there is no room before one's eyes: a sparkler comes into the hand (sparklers.rs).
-                    _ if kind == SPARKLER => {
-                        self.sparkler_to_hand(actor, false)?;
-                        self.festive.items.remove(&prop);
-                        self.festive_park(prop);
-                        self.revision += 1;
-                        return Ok(());
-                    }
-                    other => other?,
-                };
-                let i = self.festive.items.get_mut(&prop).unwrap(); i.owner = 0; i.slot = -1; i.world_tick = self.tick;
-                self.festive_place(prop, pose, true);
-            }
+            FestiveMode::Store => self.goods_keep(actor)?,
             FestiveMode::Activate if kind == TRAIN_TICKET => {
                 // No way out of a sealed quest via a ticket brought in from outside.
                 if p.wing.is_some() || p.mine || self.is_jailed(actor) { return Err("ticket_in_quest".into()); }
@@ -204,12 +136,19 @@ impl Room {
         self.revision += 1;
         Ok(())
     }
-    /// Where an item taken out of a slot appears: in front of the eyes, clear of everything.
+    /// Where a cup out of the bag appears: before the eyes, else a little higher or to a side, clear of everything (a full hall).
     fn take_pose(&self, actor: i32, prop: usize) -> Result<Pose> {
+        let mut said = Ok(Pose::IDENTITY);
+        for (yaw, pitch) in [(0., 0.), (0., -28.), (32., -8.), (-32., -8.), (32., -34.), (-32., -34.), (0., -58.)] {
+            match self.take_pose_at(actor, prop, yaw, pitch) { Ok(pose) => return Ok(pose), Err(e) => if said.is_ok() { said = Err(e); } }
+        }
+        said
+    }
+    fn take_pose_at(&self, actor: i32, prop: usize, turn: f32, tilt: f32) -> Result<Pose> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let input = p.input.as_ref().filter(|_| self.tick.saturating_sub(p.input_tick) <= INPUT_FRESH).ok_or("no_aim")?;
         let eye = self.eye(p);
-        let way = aim(input.yaw, input.pitch);
+        let way = aim(input.yaw + turn, (input.pitch + tilt).clamp(-85., 85.));
         let filter = QueryFilter::default().exclude_collider(p.collider).exclude_sensors();
         let shape = self.map.props[prop].shape.half_extent();
         let reach = self.physics.cast_ray(&Ray::new(eye, way), 1.15, true, filter).map_or(1.15, |(_, d)| d - shape.y - 0.04);
@@ -228,8 +167,8 @@ impl Room {
             let body = &self.physics.bodies[self.props[item.prop].body];
             // Bounds recovery puts a lost prop back in underground stock. Release the paid
             // unit there too, so a lost item or litter cannot permanently exhaust a kind.
-            if item.owner == 0 && (body.translation().distance(self.props[item.prop].home.translation) < 0.05 ||
-                self.props[item.prop].still > CUP_TIDY_TICKS) {
+            if body.translation().distance(self.props[item.prop].home.translation) < 0.05 ||
+                self.props[item.prop].still > CUP_TIDY_TICKS {
                 abandoned.push(item.prop);
                 continue;
             }
@@ -241,17 +180,15 @@ impl Room {
             self.revision += 1;
         }
         for prop in abandoned {
-            self.festive.items.remove(&prop);
-            self.festive.events.retain(|e| e.prop != Some(prop) || e.kind != SPARKLER);
-            self.festive_park(prop);
-            self.revision += 1;
+            self.goods_home(prop); // (nobody has picked it up)
         }
     }
+    #[cfg(test)]
     // Cups and festive purchases share one counter. A skewer stands higher than a cup,
     // so test horizontal clearance and height separately.
     fn stall_serving_spot(&self, buyer:Vector, ignore:Option<usize>) -> Option<Vector> {
         self.map.stall.as_ref()?.serve.iter().map(|p| self.map.point(*p)).filter(|s| {
-            self.drinks.iter().map(|d| d.prop).chain(self.festive.items.values().filter(|i| i.owner==0).map(|i| i.prop)).all(|i| {
+            self.drinks.iter().map(|d| d.prop).chain(self.festive.items.values().map(|i| i.prop)).all(|i| {
                 let d = self.physics.bodies[self.props[i].body].translation()-*s;
                 Some(i)==ignore || d.y.abs()>0.4 || d.x*d.x+d.z*d.z>0.22*0.22
             })
@@ -272,13 +209,14 @@ mod festive_prop_tests {
         for _ in 0..crate::ticks(1.) {r.step();}
         r
     }
+    /// Bought, and set down before the buyer: a prop of the world.
     fn order(r:&mut Room, kind:usize) -> Result<usize> {
-        let before:Vec<_>=r.festive.items.keys().copied().collect();
         r.action(1, serde_json::from_value(json!({"action":"festive_buy","physical":true,"kind":kind})).unwrap())?;
-        Ok(*r.festive.items.keys().find(|k| !before.contains(k)).unwrap())
+        let eye=r.eye(&r.players[&1]); aim_at(r,1,eye-Vector::X);
+        Ok(r.put_out(1, kind as u8))
     }
-    fn act(r:&mut Room, actor:i32, kind:usize, prop:usize, mode:&str, slot:usize) -> Result<()> {
-        r.action(actor,serde_json::from_value(json!({"action":"festive_use","kind":kind,"prop":prop,"slot":slot,"mode":mode})).unwrap())
+    fn act(r:&mut Room, actor:i32, kind:usize, prop:usize, mode:&str) -> Result<()> {
+        r.action(actor,serde_json::from_value(json!({"action":"festive_use","kind":kind,"prop":prop,"mode":mode})).unwrap())
     }
     fn aim_at(r:&mut Room, actor:i32, at:Vector) {
         let p=&r.players[&actor];
@@ -295,41 +233,60 @@ mod festive_prop_tests {
         r.step(); r.step();
         r.action(actor,Action::PropGrab{prop,point:None}).unwrap();
     }
-    fn take(r:&mut Room, kind:usize, prop:usize, slot:usize) -> Result<()> {
-        let eye=r.eye(&r.players[&1]); aim_at(r,1,eye-Vector::X);
-        act(r,1,kind,prop,"take",slot)
-    }
+    fn go(r:&mut Room, a:i32, k:Value) -> Result<()> { r.action(a, serde_json::from_value(json!({"action":"quest","command":{"do":"goods","k":k}})).unwrap()) }
     #[test]
-    fn each_purchase_is_shared_physics_and_round_trips_through_one_real_slot() {
+    fn each_purchase_becomes_shared_physics_when_it_is_thrown_and_goes_back_into_a_bag() {
         for kind in 0..4 {
-            let mut r=room(); let prop=order(&mut r,kind).unwrap();
+            let mut r=room();
+            go(&mut r,1,json!({"op":"buy","kind":kind})).unwrap();
             assert_eq!(r.tokens(1),3-FESTIVE_PRICES[kind]);
-            assert!(r.festive.bags.is_empty());
+            assert!(r.festive.items.is_empty() && r.held(1)==Some(kind as u8), "in the hand it is no prop");
+            let eye=r.eye(&r.players[&1]); aim_at(&mut r,1,eye-Vector::X);
+            go(&mut r,1,json!({"op":"throw","strength":1.})).unwrap();
+            let prop=*r.festive.items.keys().next().unwrap();
             assert_eq!(r.prop_defs()[prop]["kind"],FESTIVE_KINDS[kind]);
             let body=r.props[prop].body;assert_eq!(r.physics.bodies[body].body_type(),RigidBodyType::Dynamic);
-            for _ in 0..crate::ticks(0.5) {r.step();}
+            assert!(r.physics.bodies[body].linvel().length()>10. && r.goods.hand(1).is_none());
+            assert_eq!(go(&mut r,1,json!({"op":"throw","strength":1.})).unwrap_err(),"not_holding_item","thrown once");
+            // Before the feet again, it is taken up with the grabber and put away.
+            let at=r.eye(&r.players[&1])-Vector::X*0.9; r.festive_place(prop,Pose::from_translation(at),true);
             grab(&mut r,1,prop);
-            assert_eq!(act(&mut r,2,kind,prop,"store",1).unwrap_err(),"not_holding_item");
+            assert_eq!(act(&mut r,2,kind,prop,"store").unwrap_err(),"not_holding_item");
             // A helper needs a fresh aim and the same reach check as the first player.
             assert_eq!(r.action(2,Action::PropGrab{prop,point:None}).unwrap_err(),"no_aim");
-            assert_eq!(act(&mut r,1,kind,prop,"store",3).unwrap_err(),"invalid_slot");
-            act(&mut r,1,kind,prop,"store",1).unwrap();
+            go(&mut r,1,json!({"op":"keep"})).unwrap();
             assert!(r.players[&1].grab.is_none() && r.players[&1].hand_prop.is_none());
-            let item=r.festive_snapshot()["items"][0].clone();assert_eq!((item["owner"].as_i64(),item["slot"].as_i64()),(Some(1),Some(1)));
-            assert!(r.physics.bodies[body].is_fixed());
+            assert!(r.physics.bodies[body].is_fixed() && r.festive.items.is_empty() && r.has(1,kind as u8)==1);
             assert_eq!(r.action(2,Action::PropGrab{prop,point:None}).unwrap_err(),"no_item");
-            assert_eq!(act(&mut r,2,kind,prop,"take",1).unwrap_err(),"slot_changed");
-            assert_eq!(take(&mut r,kind,prop,2).unwrap_err(),"slot_changed");
-            take(&mut r,kind,prop,1).unwrap();
-            assert_eq!(take(&mut r,kind,prop,1).unwrap_err(),"slot_changed");
-            grab(&mut r,1,prop);
-            r.action(1, Action::PropThrow{strength:1.,aim:None}).unwrap();
-            assert!(r.physics.bodies[body].linvel().length()>10.);
-            assert!(r.players[&1].grab.is_none());
-            assert_eq!(r.festive.items.len(),1);
-            assert_eq!(r.festive.items[&prop].owner,0);
-            assert_eq!(act(&mut r,1,kind,prop,"activate",0).unwrap_err(),"not_holding_item");
+            assert_eq!(go(&mut r,1,json!({"op":"keep"})).unwrap_err(),"not_holding_item");
         }
+    }
+    /// Nobody's throw is refused because others' lie about, and what nobody picks up is not lost.
+    #[test]
+    fn what_lies_the_longest_goes_home_when_the_props_run_out_and_everything_after_a_while() {
+        let mut r=room();
+        let most=FESTIVE_PER_KIND+GIFT_POOL_GOODS;
+        r.stock_up(1,0,most+2); r.stock_up(2,0,1);
+        let first=r.put_out(2,0);
+        for _ in 0..50 { r.step(); }
+        for n in 0..most-1 { let p=r.put_out(1,0); let at=r.physics.bodies[r.props[p].body].translation()+Vector::Y*(1.+n as f32); r.physics.bodies[r.props[p].body].set_translation(at,true); }
+        assert_eq!((r.festive.items.len(),r.has(2,0)),(most,0));
+        r.props[first].still=500;
+        assert_eq!(r.put_out(1,0),first,"the one that lay longest is thrown again");
+        assert_eq!((r.has(2,0),r.has(1,0),r.festive.items.len()),(1,2,most),"and its guest has it back");
+        // Two minutes untouched: home, also to somebody who has left meanwhile.
+        r.leave(1).unwrap();
+        for p in r.festive.items.keys().copied().collect::<Vec<_>>() { r.props[p].still=CUP_TIDY_TICKS+1; }
+        r.festive_props_step();
+        assert!(r.festive.items.is_empty() && r.goods.out.is_empty());
+        r.join(5,"guest 1".into()).unwrap();
+        assert_eq!(r.has(5,0),2+most);
+        // Whoever picks it up has it.
+        let p=r.put_out(2,0); let yaw=0.;
+        r.players.get_mut(&5).unwrap().grab=Some(Grab{prop:p,local_point:Vector::ZERO,surface:Vector::ZERO,distance:1.,yaw,rotation:Rotation::IDENTITY,force:Vector::ZERO,torque:Vector::ZERO,pulled:None});
+        r.goods_out_step(); r.players.get_mut(&5).unwrap().grab=None;
+        r.goods_home(p);
+        assert_eq!((r.has(2,0),r.has(5,0)),(0,3+most));
     }
     #[test]
     fn purchased_items_can_be_carried_together_but_cannot_be_stolen_from_shared_hands() {
@@ -343,28 +300,27 @@ mod festive_prop_tests {
         grab(&mut r, 1, prop);
         grab(&mut r, 2, prop);
         assert_eq!(r.prop_holders(prop).count(), 2);
-        assert_eq!(act(&mut r, 1, 0, prop, "store", 0).unwrap_err(), "shared_item");
-        assert_eq!(act(&mut r, 2, 0, prop, "activate", 0).unwrap_err(), "shared_item");
+        assert_eq!(act(&mut r, 1, 0, prop, "store").unwrap_err(), "shared_item");
+        assert_eq!(act(&mut r, 2, 0, prop, "activate").unwrap_err(), "shared_item");
         let v = r.physics.bodies[body].linvel();
         r.action(1, Action::PropThrow { strength: 1., aim: None }).unwrap();
         assert_eq!(r.physics.bodies[body].linvel(), v);
         assert_eq!(r.prop_holders(prop).collect::<Vec<_>>(), vec![2]);
-        act(&mut r, 2, 0, prop, "store", 1).unwrap();
-        assert_eq!(r.festive.items[&prop].owner, 2);
+        act(&mut r, 2, 0, prop, "store").unwrap();
+        assert_eq!((r.has(2, 0), r.festive.items.len()), (1, 0));
         assert_eq!(r.prop_holders(prop).count(), 0);
     }
     #[test]
-    fn stores_are_atomic_and_departing_guest_leaves_a_single_recoverable_prop() {
-        let mut r=room();let prop=order(&mut r,0).unwrap();let second=order(&mut r,2).unwrap();
-        grab(&mut r,1,prop);act(&mut r,1,0,prop,"store",0).unwrap();
-        grab(&mut r,1,second);
-        assert_eq!(act(&mut r,1,2,second,"store",0).unwrap_err(),"slot_full");
-        assert_eq!(r.players[&1].grab.as_ref().unwrap().prop,second);
+    fn whoever_leaves_with_one_in_the_hands_lets_it_go_once() {
+        let mut r=room();let prop=order(&mut r,0).unwrap();
+        r.stock_up(1,2,1);
+        grab(&mut r,1,prop);
         r.leave(1).unwrap();
-        for i in [prop,second] {
-            assert_eq!(r.festive.items[&i].owner,0);assert_eq!(r.festive.items[&i].slot,-1);
-            assert_eq!(r.physics.bodies[r.props[i].body].body_type(),RigidBodyType::Dynamic);
-        }
+        assert_eq!((r.festive.items.len(),r.physics.bodies[r.props[prop].body].body_type()),(1,RigidBodyType::Dynamic));
+        assert_eq!(r.goods.kept["guest 1"].sealed,BTreeMap::from([(2,1)]));
+        // A save of this moment has both, and nothing twice.
+        let saved=r.goods_saved();
+        assert_eq!(saved.bags["guest 1"].sealed,BTreeMap::from([(0,1),(2,1)]));
     }
     #[test]
     fn sparks_follow_a_thrown_prop_until_server_expiry_and_paper_is_consumed_once() {
@@ -372,16 +328,16 @@ mod festive_prop_tests {
             let mut r=room();let prop=order(&mut r,kind).unwrap();grab(&mut r,1,prop);
             let b=&r.physics.bodies[r.props[prop].body];let up=*b.rotation()*Vector::Y;
             let tip=b.translation()+up*FESTIVE_OUTLET[kind];
-            act(&mut r,1,kind,prop,"activate",0).unwrap();
+            act(&mut r,1,kind,prop,"activate").unwrap();
             let ev=&r.festive.events[0];assert_eq!(ev.prop,Some(prop));assert_eq!(ev.up,Some(up.to_array()));
             assert!(Vector::from_array(ev.at).distance(tip)<0.001);
             if kind==SPARKLER {
-                assert_eq!(act(&mut r,1,kind,prop,"store",0).unwrap_err(),"item_lit");
+                assert_eq!(act(&mut r,1,kind,prop,"store").unwrap_err(),"item_lit");
                 r.action(1,Action::PropThrow{strength:1.,aim:None}).unwrap();
                 assert!(r.festive.items.contains_key(&prop));
                 r.leave(1).unwrap();assert_eq!(r.festive.events.len(),1);
                 r.tick+=crate::ticks(12.);r.festive_step();assert!(r.festive.events.is_empty());
-            } else {assert!(act(&mut r,1,kind,prop,"activate",0).is_err());assert_eq!(r.festive.events.len(),1);}
+            } else {assert!(act(&mut r,1,kind,prop,"activate").is_err());assert_eq!(r.festive.events.len(),1);}
             assert!(r.festive.items.is_empty());assert!(r.physics.bodies[r.props[prop].body].is_fixed());
         }
     }
@@ -414,9 +370,11 @@ mod festive_prop_tests {
                 // Taken off the counter, so the next buyer has room.
                 physical.push((a,p)); let pb=r.props[p].body; r.physics.bodies[pb].set_body_type(RigidBodyType::Fixed,true);
                 r.physics.bodies[pb].set_translation(r.map.point([0.,30.,0.])+Vector::X*physical.len() as f32,true);
-            } else { assert_eq!(r.festive.bags[&a].counts[SPARKLER],1); }
+            } else { assert_eq!(r.has(a,SPARKLER as u8),1); }
         }
-        assert_eq!(physical.len(),6); assert_eq!(r.festive.bags.values().filter(|b| b.counts[SPARKLER]==1).count(),24);
+        assert!(physical.is_empty(),"nobody's stands on the counter any more");
+        for a in 1..=6 { let p=r.put_out(a,SPARKLER as u8); physical.push((a,p)); let pb=r.props[p].body; r.physics.bodies[pb].set_body_type(RigidBodyType::Fixed,true); r.physics.bodies[pb].set_translation(r.map.point([0.,30.,0.])+Vector::X*a as f32,true); }
+        assert_eq!((1..=30).filter(|&a| r.has(a,SPARKLER as u8)==1).count(),24);
         // The six physical ones lit by their buyers; the others light their hand ones at the fire.
         let core=r.fire_core(2);
         for (n,&(a,p)) in physical.iter().enumerate() {
@@ -437,7 +395,7 @@ mod festive_prop_tests {
         eprintln!("thirty sparklers: {bytes} bytes of festive events");
         assert!(bytes<6000);
         // A popper still goes off among them (the paper cap counts paper only).
-        r.festive.bags.entry(1).or_default().counts[0]=1;
+        r.stock_up(1,0,1);
         bag(&mut r,1,0,"equip").unwrap(); bag(&mut r,1,0,"use").unwrap();
         // All burn their full twelve seconds; then the physical ones are back on sale.
         r.tick+=crate::ticks(11.9); r.festive_step(); assert_eq!(burning(&r),30);
@@ -447,20 +405,21 @@ mod festive_prop_tests {
     #[test]
     fn physical_marshmallow_needs_continuous_heat_and_keeps_its_roast_through_storage() {
         let mut r=room();let k=MARSHMALLOW;let prop=order(&mut r,k).unwrap();grab(&mut r,1,prop);
-        assert_eq!(act(&mut r,1,k,prop,"activate",0).unwrap_err(),"out_of_reach");
+        assert_eq!(act(&mut r,1,k,prop,"activate").unwrap_err(),"out_of_reach");
         let body=r.props[prop].body;let fire=r.map.point(r.map.fires[0]);
         r.physics.bodies[body].set_translation(fire+Vector::Y*0.3,true);
-        act(&mut r,1,k,prop,"activate",0).unwrap();
+        act(&mut r,1,k,prop,"activate").unwrap();
         r.action(1,Action::PropRelease).unwrap();r.tick+=crate::ticks(3.);r.festive_step();
         assert!(r.festive.items[&prop].roast_start.is_none() && !r.festive.items[&prop].toasted);
         // Bring the skewer back for a second cook, using the actual grab again.
         let eye=r.eye(&r.players[&1]);r.physics.bodies[body].set_translation(eye-Vector::X,true);grab(&mut r,1,prop);
-        r.physics.bodies[body].set_translation(fire+Vector::Y*0.3,true);act(&mut r,1,k,prop,"activate",0).unwrap();
+        r.physics.bodies[body].set_translation(fire+Vector::Y*0.3,true);act(&mut r,1,k,prop,"activate").unwrap();
         r.tick+=crate::ticks(3.);r.festive_step();assert!(r.festive.items[&prop].toasted);
-        act(&mut r,1,k,prop,"store",2).unwrap();r.props_reset();
-        assert!(r.festive.items[&prop].toasted);take(&mut r,k,prop,2).unwrap();grab(&mut r,1,prop);
-        act(&mut r,1,k,prop,"activate",0).unwrap();
+        act(&mut r,1,k,prop,"store").unwrap();r.props_reset();
+        let prop=r.put_out(1,k as u8);assert!(r.festive.items[&prop].toasted);
+        for _ in 0..2 {r.step();} let eye=r.eye(&r.players[&1]);r.physics.bodies[r.props[prop].body].set_translation(eye-Vector::X,true);grab(&mut r,1,prop);
+        act(&mut r,1,k,prop,"activate").unwrap();
         assert_eq!(r.festive.events[0].kind,3);assert_eq!(r.festive.events[0].prop,Some(prop));
-        assert!(r.festive.items.is_empty());assert!(act(&mut r,1,k,prop,"activate",0).is_err());
+        assert!(r.festive.items.is_empty());assert!(act(&mut r,1,k,prop,"activate").is_err());
     }
 }

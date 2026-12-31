@@ -63,7 +63,7 @@ namespace StarlightCabaret
             internal const float Glide = 4, Hold = 9.5f, Pull = 4, Near = .95f, Down = 2.2f, Edge = .55f;
             internal Vector4[] Samples, Pads;
             internal Vector2[] Stars;
-            string[] land, ground;
+            string[] land, ground, barLand, barGround;
             int left, front, columns;
 
             internal static RoadPlan Read()
@@ -80,6 +80,8 @@ namespace StarlightCabaret
                     left = (int)j["corner"][0], front = (int)j["corner"][1],
                 };
                 p.columns = p.ground[0].Length;
+                // Where the bar stands nobody is put down (Server/src/bar_place.rs): the rows as they are with it.
+                p.barLand = (string[])p.land.Clone(); p.barGround = (string[])p.ground.Clone(); foreach (var row in Bar.Plan["land"]) { p.barLand[(int)row[0]] = (string)row[1]; p.barGround[(int)row[0]] = (string)row[2]; }
                 return p;
             }
 
@@ -129,8 +131,8 @@ namespace StarlightCabaret
             {
                 int cx = Mathf.FloorToInt(x) - left, cz = Mathf.FloorToInt(z) - front, c = Mathf.Clamp(cx, 0, columns - 1), r = Mathf.Clamp(cz, 0, land.Length - 1);
                 int Letter(string s, int i) => s[i] == '~' ? '\\' : s[i];
-                int a = Letter(land[r], 2 * c) - 80, b = Letter(land[r], 2 * c + 1) - 80;
-                float height = (Letter(ground[r], c) - 48) / 10f - .4f;
+                bool bar = Bar.Supported; string cells = (bar ? barLand : land)[r]; int a = Letter(cells, 2 * c) - 80, b = Letter(cells, 2 * c + 1) - 80;
+                float height = (Letter((bar ? barGround : ground)[r], c) - 48) / 10f - .4f;
                 way = Vector2.zero; far = 0;
                 if (a == 0 && b == 0 && c == cx && r == cz) return height;
                 float tx = left + c + .5f + a - x, tz = front + r + .5f + b - z;

@@ -160,7 +160,7 @@ namespace StarlightCabaret
         bool Own(Collider c)
         {
             var pc=PlayerController.instance;var avatar=PlayerAvatar.instance;
-            return !c||c.isTrigger||Places.OtherFloor(c,OnHigh)||passing||(pc&&(c==pc.col||c.transform.IsChildOf(pc.transform)))||(avatar&&c.transform.IsChildOf(avatar.transform));
+            return !c||c.isTrigger||NativeProps.OwnCup(c)||Places.OtherFloor(c,OnHigh)||passing||(pc&&(c==pc.col||c.transform.IsChildOf(pc.transform)))||(avatar&&c.transform.IsChildOf(avatar.transform));
         }
         bool Cast(Vector3 center,float half,Vector3 movement,out RaycastHit closest)
         {

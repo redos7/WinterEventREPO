@@ -741,6 +741,46 @@
     "en": "Christmas Thief",
     "ru": "Похититель Рождества"
    }
+  },
+  {
+   "key": "moroz",
+   "file": "skin-moroz.webp",
+   "fallback": "skin-moroz.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Ded Moroz — Master of Winter costume",
+    "ru": "Дед Мороз — костюм «Хозяин зимы»"
+   },
+   "name": {
+    "en": "Ded Moroz",
+    "ru": "Дед Мороз"
+   },
+   "role": {
+    "en": "Master of Winter",
+    "ru": "Хозяин зимы"
+   }
+  },
+  {
+   "key": "snegurochka",
+   "file": "skin-snegurochka.webp",
+   "fallback": "skin-snegurochka.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Snow Maiden — Granddaughter of Ded Moroz costume",
+    "ru": "Снегурочка — костюм «Внучка Деда Мороза»"
+   },
+   "name": {
+    "en": "Snow Maiden",
+    "ru": "Снегурочка"
+   },
+   "role": {
+    "en": "Granddaughter of Ded Moroz",
+    "ru": "Внучка Деда Мороза"
+   }
   }
  ]
 }

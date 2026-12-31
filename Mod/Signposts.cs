@@ -35,6 +35,8 @@ namespace StarlightCabaret
                 case "market": return L.T("Рынок");
                 case "booth": return L.T("Фотобудка");
                 case "pond": return L.T("Пруд");
+                case "bar": return L.T("Бар"); // (on the bar's own post, Bar.Post)
+                case "tree": return L.T("Ёлка"); // (on the great tree's own post, GreatTree.Post)
                 default: throw new ArgumentException("no such place on a signpost: " + place);
             }
         }

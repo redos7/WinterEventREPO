@@ -1386,7 +1386,7 @@ mod foot_stride_edges {
     fn every_chair(starts: usize) -> (usize, usize, f32, Vec<String>, Room) {
         let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
         let backs: Vec<_> = map.colliders.iter().filter(|c| c.name.contains("hair back") && !c.name.contains("Grounds")).cloned().collect();
-        assert_eq!(backs.len(), 36);
+        assert_eq!(backs.len(), 36 + 9, "the hall's, and those of the bar");
         let mut r = Room::new("chairs".into(), map.clone(), 1).unwrap();
         r.open = true;
         r.join(1, "p".into()).unwrap();

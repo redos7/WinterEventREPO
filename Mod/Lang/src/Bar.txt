@@ -1,0 +1,12 @@
+= бар
+> bar
+= в бар
+> to the bar
+= табурет у стойки
+> a bar stool
+= стул
+> a chair
+= диван
+> the sofa
+= Бар
+> Bar

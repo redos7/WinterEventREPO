@@ -517,7 +517,7 @@ impl Room {
             }
             // Keep one visitor through a pass. Only a substantially nearer guest
             // can attract attention while the cat is still approaching.
-            let treats = self.festive.bags.get(&id).is_some_and(|b| b.treats > 0);
+            let treats = self.goods.bags.get(&id).is_some_and(|b| b.has(BAG_TREAT) || b.hand.as_ref().is_some_and(|h| h.ware.kind == BAG_TREAT));
             let rank = distance - if id == fav { 1.7 } else { 0. } - if treats { 0.5 } else { 0. } - 1.1 * self.festive.cat.memory.bond(id);
             let idle = id == fav && bored && only.is_none() && velocity.length() < 0.24;
             if rank < score || idle {

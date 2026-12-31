@@ -12,7 +12,7 @@ namespace StarlightCabaret
         internal static int TreatPrice => (int?)NativeCabaretClient.Festive?["cat_treat_price"] ?? 0;
         internal static Texture2D TreatIcon => Picture(Names.Length+1);
         static int Treats(JToken bag) => (int?)bag?["treats"] ?? 0;
-        internal static bool HasTreat => Treats(MyBag(NativeCabaretClient.Festive)) > 0;
+        internal static bool HasTreat => !Older ? GoodsStage.Mine.Bag.ContainsKey(Classic.Treat) : Treats(MyBag(NativeCabaretClient.Festive)) > 0;
         const int Confetti=2, Marshmallow=3;
         const float FireReach=2.22f, RoastSeconds=3f;
 
@@ -49,6 +49,10 @@ namespace StarlightCabaret
         readonly List<int> gone=new List<int>();
         string bagNotice;float noticeUntil;int useFrame=-1,useKind;
 
+        /// A world of before the one bag (2.36.1 and older): only there do the list at the upper right, its keys 5 to 0 and the stock slots of
+        /// FestiveStockSlots.cs still work, for a mod may be newer than the world for an evening. To be taken out with the next world.
+        internal static bool Older=>!NativeCabaretClient.Implements("one_bag");
+
         // ---- the bag on a gamepad (2.34.34): its lines are walked with the bumpers and the chosen one is pressed, instead of a
         // digit for each. A line is a key and whether Shift goes with it.
         static readonly List<(KeyCode key,bool shift,string text)> bagLines=new List<(KeyCode,bool,string)>();static int bagAt,bagHeld=-1;
@@ -71,13 +75,13 @@ namespace StarlightCabaret
         }
         static void PadWalk(JObject state)
         {
-            if(!Pad.On)return;ReadBag(state);if(bagLines.Count<2||Karaoke.CanVote)return;
+            if(!Pad.On||!Older)return;ReadBag(state);if(bagLines.Count<2||Karaoke.CanVote)return;
             int by=Pad.Down(PadKey.BagNext)?1:Pad.Down(PadKey.BagPrev)?-1:0;if(by!=0)bagAt=(bagAt+by+bagLines.Count)%bagLines.Count;
         }
         /// The chosen line of the bag was pressed on the pad, and this is its key.
         internal static bool BagPress(KeyCode key,bool shift=false)=>bagLines.Count>0&&bagLines[bagAt].key==key&&bagLines[bagAt].shift==shift&&Pad.Down(PadKey.Bag);
         /// The chosen line, for the pad's card (null: the bag is empty).
-        internal static string PadBag=>Pad.On&&bagLines.Count>0?bagLines[bagAt].text:null;
+        internal static string PadBag=>Older&&Pad.On&&bagLines.Count>0?bagLines[bagAt].text:null;
 
         string BagLabel(JObject state)
         {
@@ -101,20 +105,20 @@ namespace StarlightCabaret
                 if(k==Marshmallow&&Cooked(bag)>0&&Cooked(bag)<count&&!Toasted(bag))
                     text.Append(L.T("Shift+9  Взять поджаренный\n"));
             }
-            if(FreeSparklers){if(OwnSparkInHand)text.Append(Units(bag,1)>0?"Shift+7  ":"7  ").Append(L.T("Поставить горящий огонь")).Append('\n');}
+            if(!Older){}else if(FreeSparklers){if(OwnSparkInHand)text.Append(Units(bag,1)>0?"Shift+7  ":"7  ").Append(L.T("Поставить горящий огонь")).Append('\n');}
             else if(HandSparklers&&Held(bag)!=1&&OwnHandSparkler(state))text.Append(L.T("7  Потушить бенгальский огонь\n"));
             if(Treats(bag)>0)text.Append(L.T("5  Угостить кота")).Append(" ×").Append(Treats(bag)).Append('\n');
             if(Kits(bag)>0)text.Append(L.T("0  Развести костёр (5 мин)")).Append(" ×").Append(Kits(bag)).Append('\n');
             if(Time.unscaledTime<noticeUntil)text.Append(bagNotice);
             return text.ToString();
         }
-        void Notice(string msg){bagNotice=msg;noticeUntil=Time.unscaledTime+2;}
+        void Notice(string msg){if(!Older&&BagBar.Mine){BagBar.Say(msg);return;}bagNotice=msg;noticeUntil=Time.unscaledTime+2;}
 
         void Hotkeys(JObject state)
         {
             if(!WorldKeys.Live||MenuManager.instance&&Current(MenuManager.instance)||
                !PlayerController.instance||!PlayerController.instance.isActiveAndEnabled||!PlayerAvatar.instance||SemiFunc.IsSpectating()||Time.unscaledTime<nextKey)return;
-            var bag=MyBag(state);int stock=StockKinds;
+            if(!Older)return;var bag=MyBag(state);int stock=StockKinds;
             PadWalk(state);if(Karaoke.Judging)return;
             var keyboard=UnityEngine.InputSystem.Keyboard.current;
             if(Kits(bag)>0 && (BagPress(KeyCode.Alpha0)||Input.GetKeyDown(KeyCode.Alpha0)||Input.GetKeyDown(KeyCode.Keypad0)||
@@ -218,7 +222,7 @@ namespace StarlightCabaret
         {
             hint="";if(!input||StockKinds<=Marshmallow||StageRoles.Flying||QuestRooms.PromptFrame>=Time.frameCount-1)return false;
             if(PhysicalStock&&PhysicalUse(input,pressed,key,out hint))return true;
-            var state=NativeCabaretClient.Festive;var bag=MyBag(state);int held=Held(bag);
+            if(!Older)return false;var state=NativeCabaretClient.Festive;var bag=MyBag(state);int held=Held(bag);
             if(held!=0&&held!=1&&held!=Marshmallow)return false;
             if(held==Marshmallow&&!Toasted(bag))
             {
@@ -242,7 +246,7 @@ namespace StarlightCabaret
         /// Where a burning hand sparkler is: in the other hand while this hand holds something (2.34.28), else in this one.
         bool LitHandPose(int actor,out Vector3 grip,out Quaternion rotation)
         {
-            bool busy=Held(MyBagOf(actor))>=0||actor==CabaretNetwork.Actor&&(NativeProps.InHand>=0||PhysGrabber.instance&&PhysGrabber.instance.grabbed);
+            bool busy=(GoodsStage.Active?GoodsStage.Has(actor).Hand!=null:Held(MyBagOf(actor))>=0)||actor==CabaretNetwork.Actor&&(NativeProps.InHand>=0||PhysGrabber.instance&&PhysGrabber.instance.grabbed);
             return !busy||!HandSparklers?TryHandPose(actor,out grip,out rotation):LeftHandPose(actor,out grip,out rotation);
         }
         bool LeftHandPose(int actor,out Vector3 grip,out Quaternion rotation)
@@ -270,6 +274,7 @@ namespace StarlightCabaret
         bool TryHandPose(int actor,out Vector3 grip,out Quaternion rotation)
         {
             grip=default;rotation=Quaternion.identity;
+            if(GoodsStage.Active&&GoodsStage.Instance.Pose(actor,out var held,true)){grip=held.Grip-held.Turn*Vector3.up*.05f;rotation=held.Turn;return true;} // (where the one bag shows it: GoodsClassics.cs)
             if(actor==CabaretNetwork.Actor)
             {
                 var eye=Camera.main;if(!eye||!PlayerController.instance||!PlayerAvatar.instance||SemiFunc.IsSpectating())return false;
@@ -336,7 +341,7 @@ namespace StarlightCabaret
             foreach(int actor in gone)RemoveHand(actor);
         }
         /// What a guest holds out of the bag, as drawn (null: nothing); for the small ones (GuestLikeness.cs).
-        internal static Transform InHandOf(int actor)=>shop&&shop.hands.TryGetValue(actor,out var view)&&view.Model&&view.Model.activeInHierarchy?view.Model.transform:null;
+        internal static Transform InHandOf(int actor)=>GoodsStage.Active?GoodsStage.InHand(actor):shop&&shop.hands.TryGetValue(actor,out var view)&&view.Model&&view.Model.activeInHierarchy?view.Model.transform:null;
         void RemoveHand(int actor)
         {
             var go=hands[actor].Model;go.SetActive(false);Destroy(go);hands.Remove(actor);

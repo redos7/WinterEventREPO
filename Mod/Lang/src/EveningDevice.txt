@@ -53,7 +53,7 @@
 = Вы на месте
 > You are there
 = за камерой
-> behind the camera
+> at the camera
 = След погас
 > The trail is out
 = Сначала выберите гостя
@@ -62,12 +62,6 @@
 > That is you
 = След ведёт: 
 > Trail to: 
-= Себе звезду не дают
-> Not to yourself
-= Звезда снова у вас
-> Your star is back
-= Ваша звезда: 
-> Your star: 
 = ГОСТИ
 > GUESTS
 = СЦЕНА
@@ -83,7 +77,7 @@
 = позвать всех
 > call everybody
 = это вы
-> you
+> this is you
 = ведущий
 > host
 = диджей
@@ -138,8 +132,6 @@
 > answer · 
 = крестовина: выбрать
 > D-pad: pick
-= Опрос и звёзды
-> Poll and stars
 = Вопрос всем гостям
 > A question to all guests
 = впишите вопрос…
@@ -158,8 +150,6 @@
 > Favourite of the night
 = Объявить
 > Announce
-= объявить любимца: после этого звёзды уже не передать
-> announce the favourite: no star can be moved after that
 = Опросы недоступны на этом сервере
 > No polls on this server
 = Ответить могут {0} из {1}
@@ -184,18 +174,12 @@
 > left: 
 = Объявлено всем: 
 > Announced to all: 
-= Гости ещё не отдали ни одной звезды
-> No star has been given yet
-= Отдано звёзд: {0}. Кому — узнают все сразу.
-> Stars given: {0}. To whom, everybody learns at once.
 = Объявить любимца
 > Announce the favourite
 =  и 
 >  and 
 = Гостя уже зовут
 > The guest is being called already
-= Звёзды уже подсчитаны
-> The stars are counted already
 = Итог опроса: 
 > Poll result: 
 = голосов: 
@@ -218,36 +202,22 @@
 > mute calls
 = Сейчас не найти
 > Not to be found now
-= звезда|звезды|звёзд
-> star|stars
 =  м
 >  m
 = Позвали всех
 > Called everybody
 = Позвали: 
 > Called: 
-= Звезда отдана: 
-> Star given: 
 = Кого ищете?
 > Looking for somebody?
 = крестовина: выбрать гостя
 > D-pad: pick a guest
 = колесо: выбрать гостя
 > wheel: pick a guest
-= позвать всех ко мне
-> call everybody to me
 = это вы: друзья видят вас в этом списке
 > this is you, as your friends see you
-= погасить след
-> put trail out
-= забрать звезду
-> take star back
-= дать звезду
-> give a star
 = не слышать
 > mute calls
-= Идите по огонькам: 
-> Follow the lights: 
 = Идёт игра: искать и звать нельзя
 > A game is on: no search, no calls
 = отпустите 
@@ -262,8 +232,6 @@
 > yours: 
 = Ваш ответ: 
 > Your answer: 
-= ответить
-> answer
 = вы
 > you
 = Что дальше?
@@ -296,7 +264,63 @@
 > Good
 = Хочется другого
 > Something else, please
-= другая страница
-> next page
 = на экран: 
 > on screen: 
+= позвать всех
+> call everybody
+= избранное
+> favourite
+= В избранном: 
+> Favourite: 
+= Убрано из избранного
+> No longer your favourite
+= Себя в избранное не добавить
+> Not yourself
+= Избранное уже подсчитано
+> The favourites are counted already
+= Опрос и избранное
+> Poll and favourites
+= объявить любимца: после этого избранное уже не поменять
+> announce the favourite: nobody can change theirs after that
+= Гости ещё никого не добавили в избранное
+> Nobody has a favourite yet
+= Выбрали избранное: {0}. Кого — узнают все сразу.
+> Favourites chosen: {0}. Whom, everybody learns at once.
+= в избранном у 
+> favourite of 
+= гостя|гостей|гостей
+> guest|guests
+= позвали
+> called
+= крестовина и
+> D-pad and
+= цифра или колесо и
+> digit, or wheel and
+= идём · 
+> go · 
+= ищу дорогу…
+> searching…
+= идите за звездой
+> follow the star
+=  видит, что вы зовёте
+>  sees you calling
+= Из тюрьмы никого не позвать
+> No calls out of the prison
+= Из тюрьмы никого не найти
+> No finding anybody from the prison
+= Из поезда не позвать: сначала сойдите
+> No calls from the train: get off first
+= Из поезда не найти: сначала сойдите
+> No finding from the train: get off first
+= Из комнаты не позвать: выйдите к гостям
+> No calls from a puzzle room: join the guests
+= Из комнаты не найти: выйдите к гостям
+> No finding from a puzzle room: join the guests
+= Место тайное: позвать отсюда нельзя
+> A secret place: no calls from here
+= Место тайное: найти отсюда нельзя
+> A secret place: no finding from here
+= Здесь не позвать: выйдите во двор или в зал
+> No calls from here: go to the yard or the hall
+= Здесь не найти: выйдите во двор или в зал
+> No finding from here: go to the yard or the hall

@@ -28,6 +28,9 @@ namespace StarlightCabaret
         internal static string[] Answers(JObject p) => (p?["answers"] as JArray)?.Select(a => Titles.Plain((string)a)).ToArray() ?? Array.Empty<string>();
         internal static int[] Votes(JObject p) => (p?["votes"] as JArray)?.Select(v => (int)v).ToArray() ?? Array.Empty<int>();
         internal static float Left => Poll == null ? 0 : Seconds((ulong?)Poll["until"] ?? 0);
+        /// How much of its time an open question still has (1 .. 0): of the longest I have seen it have, the world tells only its end.
+        internal static float Share => whole > 0 && wholeOf == PollN ? Mathf.Clamp01(Left / whole) : 1;
+        static float whole; static int wholeOf;
         static string votedIn; static int votedN, voted = -1;
         internal static int Mine => votedN == PollN && votedN != 0 && votedIn == Evening ? voted : -1;
         /// The shares are for whoever has answered, for the host, and for everybody at the end.
@@ -89,9 +92,42 @@ namespace StarlightCabaret
             Send(new JObject { { "op", "mute" }, { "actor", actor }, { "on", on } }); return on;
         }
         /// Seconds until I may call them (0: everybody) again, as far as my own calls and the world's answers tell.
-        internal static int CallWait(int actor) { float now = Time.unscaledTime, until = Mathf.Max(nextAny, actor == 0 ? nextAll : nextOne.TryGetValue(actor, out float t) ? t : 0); return until > now ? Mathf.CeilToInt(until - now) : 0; }
-        static float nextAny, nextAll; static readonly Dictionary<int, float> nextOne = new(); static int calledLast;
-        internal static void Call(int actor) { calledLast = actor; float now = Time.unscaledTime; nextAny = now + 20; if (actor == 0) nextAll = now + 120; else nextOne[actor] = now + 60; sentAt = Time.unscaledTime; Send(new JObject { { "op", "call" }, { "actor", actor } }); }
+        internal static int CallWait(int actor) { float now = Time.unscaledTime, until = Longest(actor).until; return until > now ? Mathf.CeilToInt(until - now) : 0; }
+        /// How much of that wait is over (0 .. 1).
+        internal static float CallFilled(int actor) { var (from, until) = Longest(actor); return until > from ? Mathf.Clamp01((Time.unscaledTime - from) / (until - from)) : 1; }
+        static (float from, float until) Longest(int actor) { var one = actor == 0 ? nextAll : nextOne.TryGetValue(actor, out var t) ? t : default; return one.until > nextAny.until ? one : nextAny; }
+        static (float from, float until) nextAny, nextAll; static readonly Dictionary<int, (float from, float until)> nextOne = new(); static int calledLast;
+        /// My own call to them is out, and the world has not refused it.
+        internal static bool Called(int actor) => called.Contains(actor) && (actor == 0 ? nextAll : nextOne.TryGetValue(actor, out var t) ? t : default).until > Time.unscaledTime;
+        static readonly HashSet<int> called = new();
+        static void Wait(int actor, float until) { called.Remove(actor); var was = actor == 0 ? nextAll : nextOne.TryGetValue(actor, out var t) ? t : default; var now = (was.until > Time.unscaledTime ? was.from : Time.unscaledTime, until); if (actor == 0) nextAll = now; else nextOne[actor] = now; }
+        /// For what is seen of a call in the world (CallSignal): I call (an actor; 0: everybody), somebody calls me (the world's own row:
+        /// n, by, to, place, tick); whoever is not heard is not told.
+        internal static event Action<int> Calling; internal static event Action<JObject> CalledMe;
+        internal static void Call(int actor) { calledLast = actor; called.Add(actor); float now = Time.unscaledTime; nextAny = (now, now + 20); if (actor == 0) nextAll = (now, now + 120); else nextOne[actor] = (now, now + 60); sentAt = Time.unscaledTime; Send(new JObject { { "op", "call" }, { "actor", actor } }); Calling?.Invoke(actor); CallSignal.Rang(actor); }
+        /// Why one can neither call nor look for anybody from where one stands oneself, in the world's own words (evening.rs evening_shut);
+        /// null: one can. One's own place is no secret to oneself; of the other one's place nothing is ever said.
+        internal static string ShutHere
+        {
+            get
+            {
+                var me = StageRoles.Mine; if (me == null || (bool?)me["role"]?["hidden"] == true || StageRoles.Flying) return null; var wing = me["wing"];
+                if (Shut(Me) || Prison.Title(wing) != null) return "prison"; if ((bool?)me["riding"] == true) return "train";
+                if (wing != null && wing.Type != JTokenType.Null) return "room"; if ((bool?)me["doorway"] == true) return "secret";
+                return EveningPlaces.Public(me) ? null : "away";
+            }
+        }
+        /// The same said to the guest: what is wrong, and what to do.
+        internal static string WhyNot(string code, bool call) => code switch
+        {
+            "prison" => call ? L.T("Из тюрьмы никого не позвать") : L.T("Из тюрьмы никого не найти"),
+            "train" => call ? L.T("Из поезда не позвать: сначала сойдите") : L.T("Из поезда не найти: сначала сойдите"),
+            "room" => call ? L.T("Из комнаты не позвать: выйдите к гостям") : L.T("Из комнаты не найти: выйдите к гостям"),
+            "secret" => call ? L.T("Место тайное: позвать отсюда нельзя") : L.T("Место тайное: найти отсюда нельзя"),
+            _ => call ? L.T("Здесь не позвать: выйдите во двор или в зал") : L.T("Здесь не найти: выйдите во двор или в зал")
+        };
+        /// The world would not have the call after all: whoever shows it takes it back.
+        internal static event Action<int> NotCalled;
         /// The world would not have it: why, once.
         static float sentAt = -100, errorSeen;
         internal static string Refused()
@@ -99,13 +135,17 @@ namespace StarlightCabaret
             string e = NativeCabaretClient.LastError; float at = NativeCabaretClient.LastErrorAt;
             if (e == null || at == errorSeen || at < Mathf.Max(sentAt, starAt) - .1f || Time.unscaledTime - at > 2) return null;
             errorSeen = at;
-            if (e.StartsWith("call_wait:", StringComparison.Ordinal) && int.TryParse(e.Substring(10), out int wait)) { if (calledLast == 0) nextAll = at + wait; else nextOne[calledLast] = at + wait; }
+            if (e.StartsWith("call_wait:", StringComparison.Ordinal) && int.TryParse(e.Substring(10), out int wait)) Wait(calledLast, at + wait);
             if (e.StartsWith("call_wait:", StringComparison.Ordinal)) return L.T("Позвать снова через ") + e.Substring(10) + L.T(" с");
-            if (e == "call_busy") { nextOne[calledLast] = at + 15; }
+            if (e == "call_busy") Wait(calledLast, at + 15);
             if (e == "call_busy") return L.T("Гостя уже зовут");
+            // (From where I stand it cannot be called: no wait has begun, neither there nor here.)
+            bool from = e.StartsWith("call_from:", StringComparison.Ordinal); if (from) { nextAny = default; if (calledLast == 0) nextAll = default; else nextOne.Remove(calledLast); }
+            if (from || e == "call_unreachable" || e == "party_running") called.Remove(calledLast); if (from || e.StartsWith("call_", StringComparison.Ordinal) || e == "party_running") NotCalled?.Invoke(calledLast);
+            if (from) return WhyNot(e.Substring(10), true);
             if (e == "call_unreachable") return L.T("Сейчас не найти");
             if (e == "party_running") return L.T("Пока идёт игра, никого не зовут");
-            if (e == "stars_announced") { starName = null; return L.T("Звёзды уже подсчитаны"); }
+            if (e == "stars_announced") { starName = null; return L.T("Избранное уже подсчитано"); }
             return null;
         }
 
@@ -120,7 +160,7 @@ namespace StarlightCabaret
             bool first = heardIn != Evening; heardIn = Evening; if (first) heardPoll = heardOver = heardCall = heardResult = 0;
             // The host has begun another evening: nobody has given a star in it.
             if (starName != null && Stars == 0 && Time.unscaledTime - starAt > 4) starName = null;
-            var p = Poll; int n = PollN;
+            var p = Poll; int n = PollN; if (wholeOf != n || Left > whole) { wholeOf = n; whole = Left; }
             if (p != null && n != heardPoll) { heardPoll = n; if (!Over && MayVote) NoticeCards.Show(NoticeIcon.Stage, L.T("Ведущий спрашивает"), EveningDevice.KeyName + L.T(" — ответить"), key: "ask", seconds: 8); else if (Over) heardOver = n; }
             if (p != null && Over && n != heardOver)
             {
@@ -142,10 +182,10 @@ namespace StarlightCabaret
                 int cn = (int)c["n"], by = (int)c["by"], to = (int)c["to"]; if (cn <= heardCall && !first) continue; heardCall = Mathf.Max(heardCall, cn);
                 if (by == Me || to != 0 && to != Me || RawName(by) == null || Shut(Me)) continue;
                 calledMe.Add(RawName(by)); if (Muted(by)) continue;
-                last = c; lastIn = Evening; if (Age(c["tick"]) > 8) continue;
+                last = c; lastIn = Evening; if (Age(c["tick"]) > 8) continue; CalledMe?.Invoke(c);
                 NoticeCards.Show(NoticeIcon.Mail, PlayerList.DisplayName(by, RawName(by)) + L.T(" зовёт ") + EveningPlaces.Towards(CallPlace), EveningDevice.KeyName + L.T(" — показать дорогу"), key: "call" + by, seconds: 8);
             }
         }
-        internal static string StarsWord(int n) => L.N(n, L.T("звезда|звезды|звёзд"));
+        internal static string StarsWord(int n) => L.T("в избранном у ") + L.N(n, L.T("гостя|гостей|гостей"));
     }
 }

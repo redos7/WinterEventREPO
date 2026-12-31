@@ -46,7 +46,9 @@ namespace StarlightCabaret
         {
             var visual = Instantiate(template, transform, false);
             paint = new GrinchPaint(visual);
+            var arms = AvatarArms.Read(visual);
             NativeGuestView.PrepareVisual(visual);
+            AvatarArms.Keep(visual, arms);
             rig = visual.transform;
             rig.localPosition = Vector3.zero;
             rig.localRotation = Quaternion.Euler(0, desiredYaw, 0);

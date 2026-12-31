@@ -12,7 +12,7 @@ if quest_path.exists():
  quest=json.loads(quest_path.read_text());base=len(props)
  props=props+json.loads((pathlib.Path(__file__).parent/'data/quest_props.json').read_text())
  for room in quest['rooms']:room['props']=[base+i for i in room['props']]
-def collision_mesh(doc,binary,node,omit=(),cut=None):
+def collision_mesh(doc,binary,node,omit=(),cuts=()):
  """Mirror the triangles the venue loader gives Unity after its terrain cuts."""
  name=node['name']
  def accessor(index):
@@ -30,12 +30,12 @@ def collision_mesh(doc,binary,node,omit=(),cut=None):
    bases[pos]=len(vertices)
    vertices += [[p[0]+translation[0],p[1]+translation[1],-p[2]-translation[2]] for p in accessor(pos)]
   indices=[i[0]+bases[pos] for i in accessor(primitive['indices'])]
-  if cut and slot==cut['slot']:
+  for cut in sorted((c for c in cuts if c['slot']==slot),key=lambda c:-c['start']):
    span=slice(cut['start'],cut['start']+cut['count'])
    # Check the actual bar before opening the path, even if the GLB is reordered.
    for axis in (0,2):
     coords=[vertices[i][axis] for i in indices[span]]
-    assert abs((min(coords)+max(coords))/2-cut['center'][axis])<.01
+    assert abs((min(coords)+max(coords))/2-cut['center'][axis])<cut.get('reach',.01)
    del indices[span]
   triangles += [[indices[i],indices[i+2],indices[i+1]] for i in range(0,len(indices),3)]
  return dict(name=name,vertices=vertices,triangles=triangles)
@@ -161,16 +161,37 @@ def dress(m):
  rails=[c for c in doc['scenes'][0]['extras']['colliders'] if c['name']=='Trestle handrail']
  gap,=[i for i,c in enumerate(rails) if math.hypot(c['center'][0]+3.37,c['center'][2]-16.28)<.1]
  crossing=rails.pop(gap)
- m['colliders'].extend(rails);added.extend(rails)
+ # Beside the rails inside the snow tunnel: its own walls stand there now (the client keeps the bars for a world without `snow_tunnel`).
+ tunnel=json.loads((pathlib.Path(__file__).resolve().parents[1]/'Mod/Grounds/tunnel.json').read_text());track=m['express_path'];along=[0.]
+ for a,b2 in zip(track,track[1:]+track[:1]):along.append(along[-1]+math.dist(a,b2))
+ def inside(c,beyond=0.):
+  i=min(range(len(track)),key=lambda i:math.hypot(track[i][0]-c['center'][0],track[i][2]-c['center'][2]))
+  return tunnel['span'][0]-beyond<along[i]<tunnel['span'][1]+beyond and math.hypot(track[i][0]-c['center'][0],track[i][2]-c['center'][2])<3.4
+ walled=[c for c in rails if inside(c,1.2)];tunnelRails=[]
+ m['colliders'].extend(c for c in rails if c not in walled);added.extend(dict(c,unless='snow_tunnel') if c in walled else c for c in rails)
+ # The old shed's posts are in the GLB, whose hash is the map's identity; the tunnel's posts and walls in their place.
+ m['colliders']=[c for c in m['colliders'] if c.get('name')!='Snow shed pier' and not c.get('name','').startswith('Snow tunnel ')]
+ for c in doc['scenes'][0]['extras']['colliders']:
+  if c['name']=='Snow shed pier':gone.append(dict(name=c['name'],center=c['center']));added.append(dict(c,unless='snow_tunnel'))
+ for box in tunnel['colliders']:m['colliders'].append(box);added.append(dict(box,needs='snow_tunnel'))
  for name,omit in surfaces.items():
   node=next(n for n in nodes if n.get('name')==name)
-  cut=None
+  removed=[]
   if name=='Trestle towers and windbreaks':
    primitives=doc['meshes'][node['mesh']]['primitives']
    slot,=[i for i,p in enumerate(primitives) if doc['materials'][p['material']]['name']=='Bronze']
    count,remainder=divmod(doc['accessors'][primitives[slot]['indices']]['count'],len(rails)+1)
    assert not remainder and count==60
-   railCut=cut=dict(mesh=node['mesh'],slot=slot,start=gap*count,count=count,center=crossing['center'])
+   railCut=dict(mesh=node['mesh'],slot=slot,start=gap*count,count=count,center=crossing['center']);removed=[railCut]
+   # The snow tunnel (Authoring/snow_tunnel.py) has walls where the handrails stood from s 74 on: their bars and posts leave
+   # the mesh. scenic_line.build emits a chestnut post and a bronze bar for each box, in the same order; the numbers are the GLB's own.
+   posts,=[i for i,p in enumerate(primitives) if doc['materials'][p['material']]['name']=='Chestnut']
+   assert doc['accessors'][primitives[posts]['indices']]['count']==count*(len(rails)+1)
+   for i,c in enumerate(rails):
+    if c not in walled:continue
+    n=i+(i>=gap)
+    for s in (slot,posts):tunnelRails.append(dict(mesh=node['mesh'],slot=s,start=n*count,count=count,center=c['center'],reach=2.4))
+   removed+=tunnelRails
   if name=='Glasswater creek and moraine':
    # Same material split as Grounds.Glasswater. A single hard collider
    # swallowed every snow step on the ridge above the southern railway.
@@ -186,7 +207,7 @@ def dress(m):
     m['meshes'].append(dict(name=label,snow=soft,vertices=[part['vertices'][i] for i in used],
                             triangles=[[remap[i] for i in t] for t in part['triangles']]))
   else:
-   m['meshes'].append(collision_mesh(doc,glb[28+size:],node,omit,cut))
+   m['meshes'].append(collision_mesh(doc,glb[28+size:],node,omit,removed))
  m['colliders']=[c for c in m['colliders'] if not c['name'].startswith('Fixture ')]
  for box in furniture():
   m['colliders'].append(box);added.append(box)
@@ -291,7 +312,9 @@ def dress(m):
  for x,y,z in layout.get('line_lamps',[]):
   # LineLanterns extends each pole right down to the snow under the trestle.
   bottom=min(y-1.6,ground-.08);top=y+2.4
-  box=dict(name='Grounds line lantern',center=[x,round((bottom+top)/2,3),z],size=[.15,round(top-bottom,3),.15],yaw=0.0);m['colliders'].append(box);added.append(box)
+  box=dict(name='Grounds line lantern',center=[x,round((bottom+top)/2,3),z],size=[.15,round(top-bottom,3),.15],yaw=0.0)
+  if inside(box):added.append(dict(box,unless='snow_tunnel'))     # (the tunnel has lamps of its own)
+  else:m['colliders'].append(box);added.append(box)
  for tree in layout['trees']:
   box=dict(name='Grounds spruce',center=[tree['at'][0],1.0,tree['at'][1]],size=[.38,2.6,.38],yaw=0.0);m['colliders'].append(box);added.append(box)
  # The places off the paths (Authoring/places.py -> Mod/Places/places.json; Mod/Places.cs draws them): their walls,
@@ -381,7 +404,7 @@ def dress(m):
  field=lambda c:drawn.get(tuple(c['center']),c['size'])
  m['snow']=[dict(min=[round(c['center'][0]-field(c)[0]/2,3),round(c['center'][2]-field(c)[2]/2,3)],max=[round(c['center'][0]+field(c)[0]/2,3),round(c['center'][2]+field(c)[2]/2,3)],top=round(c['center'][1]+c['size'][1]/2,3)) for c in m['colliders'] if c.get('name') in ('Inner snowfield','Outer snowfield','Courtyard floor') and not c.get('yaw')]
  out=pathlib.Path(__file__).resolve().parents[1]/'Mod/Venue/extras.json';out.parent.mkdir(exist_ok=True)
- out.write_text(json.dumps(dict(colliders=added,replaced=replaced,gone=gone,surface=surface,cuts=cuts,ice=m['ice'],seats=outdoor,cups=cups,stall=stall,snow=m['snow'],deck=edits,railCut=railCut),separators=(',',':'))+'\n')
+ out.write_text(json.dumps(dict(colliders=added,replaced=replaced,gone=gone,surface=surface,cuts=cuts,ice=m['ice'],seats=outdoor,cups=cups,stall=stall,snow=m['snow'],deck=edits,railCut=railCut,tunnelRails=tunnelRails),separators=(',',':'))+'\n')
  print(len(m['ice']),'sheet of ice,',len(outdoor),'seats out of doors,',len(snowmen),'snowmen on',len(m['snow']),'fields of snow')
  print(len(added),'colliders beyond the GLB:',sum(1 for c in added if c['name']=='Tree trunk'),'tree trunks,',sum(1 for c in added if c['name']=='Tree gap'),'gaps between them closed,',sum(1 for c in added if c['name'].startswith('Grounds ')) ,'on the grounds, stairwells',cuts)
 if a.props_only:

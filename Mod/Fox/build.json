@@ -1,0 +1,12 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "StandaloneWindows64/D3D11",
+  "bundle": "66ce85061ba396650a7596c59a7a4885f50b37f68b706bb0041fa4c8179c454f",
+  "sources": {
+    "Assets/Editor/FoxBundle.cs": "858450d3caaab5a309e5f46047e240560fa0082c4942f43830de51782a0996b2",
+    "Assets/Fox.cginc": "9846a04892be7bd09a7a250d791965ae31abaf4c988cc0ae9c910a147b6ce9ac",
+    "Assets/FoxEye.shader": "74d8366b9808cf16850b11e195a0c6e17f09cc547e01255669bcc8e1eaa6e3e6",
+    "Assets/FoxFur.shader": "fe10454774380105d14f8b54d5b374e498529d098cca890043e672c90083e572",
+    "Assets/FoxSkin.shader": "69e5841b24a1b46488cd9600315057b65936f4506c4dcd98bc5c40861254d156"
+  }
+}

@@ -100,7 +100,7 @@ namespace StarlightCabaret
             Vector2 pond = new Vector2((float)layout["pond"]["at"][0], (float)layout["pond"]["at"][1]); float rx = (float)layout["pond"]["rx"], rz = (float)layout["pond"]["rz"];
             using (LoadTrace.Mark("grounds pond")) Pond(pond, rx, rz, layout["pond"]["shore"].Select(f => (float)f).ToArray(), lamps.Where(l => Mathf.Pow((l.x - pond.x) / (rx + 2.2f), 2) + Mathf.Pow((l.y - pond.y) / (rz + 2.2f), 2) < 1).ToList());
             yield return null;
-            using (LoadTrace.Mark("grounds lamp posts")) LampPosts(lamps);
+            using (LoadTrace.Mark("grounds lamp posts")) { var own = lamps.FindAll(l => GreatTree.OnSquare(l) || Bar.OnPlot(l)); LampPosts(lamps.FindAll(l => !GreatTree.OnSquare(l) && !Bar.OnPlot(l))); foreach (var l in own) LampPosts(new List<Vector2> { l }); } // (one that may have to make way for the great tree's square or for the bar is a piece of its own)
             yield return null;
             using (LoadTrace.Mark("grounds line lanterns")) if (layout["line_lamps"] is JArray line) LineLanterns(line);
             yield return null;
@@ -321,6 +321,14 @@ namespace StarlightCabaret
                 var collider = solid.AddComponent<MeshCollider>(); collider.sharedMesh = mesh; owned.Add(solid);
                 if ((bool?)part["snow"] == true) RegisterSnow(collider, transform);
                 yield return null;
+            }
+            // The train's snow tunnel, and what the old shed had of snow and ice for a world without it.
+            var tunnel = SnowTunnel.Build(transform, estate, terrain["shed"] as JArray, Paint, like, bounce, owned);
+            while (true)
+            {
+                try { if (!tunnel.MoveNext()) break; }
+                catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Snow tunnel not drawn: " + e.GetType().Name + " " + e.Message + " " + e.StackTrace); break; }
+                yield return tunnel.Current;
             }
         }
         // The top of the ground under a point of the world (2.25, for footprints and whatever else lies on the snow): the
@@ -595,18 +603,23 @@ namespace StarlightCabaret
                     if (profile[j + 1].r < .001f) shape.Tri(m, P(a, profile[j]), P(a, profile[j + 1]), P(b, profile[j])); else shape.Quad(m, P(a, profile[j]), P(a, profile[j + 1]), P(b, profile[j + 1]), P(b, profile[j]));
                 }
             }
+            var along = shape; ClockTower.Shape old = null;
             foreach (var place in places)
             {
                 var foot = new Vector3((float)place[0], (float)place[1], (float)place[2]);
+                bool inside = SnowTunnel.Covers(estate, foot);          // (the tunnel has lamps of its own: these two stand there only in an older world)
+                shape = inside ? old ??= new ClockTower.Shape() : along;
                 Ring("Iron", foot, new[] { (Mathf.Min(-1.6f, ground - foot.y - .08f), .075f), (1.78f, .06f), (1.82f, .19f), (1.84f, 0f) }, 7);
                 Ring(glass, foot + Vector3.up * 1.82f, new[] { (0f, .13f), (.34f, .19f) }, 6);
                 Ring("Iron", foot + Vector3.up * 2.14f, new[] { (0f, .15f), (0f, .23f), (.08f, .22f), (.22f, .05f), (.30f, 0f) }, 6);
                 Ring("Fresh snow", foot + Vector3.up * 2.20f, new[] { (0f, .235f), (.05f, .21f), (.13f, .10f), (.17f, 0f) }, 6, .3f);
                 var lamp = new GameObject("Line lantern").AddComponent<Light>(); lamp.transform.SetParent(transform, false); lamp.transform.localPosition = foot + Vector3.up * 2.0f;
                 lamp.type = LightType.Point; lamp.color = new Color(1f, .68f, .38f); lamp.intensity = 1.5f * NightLevels.LampsOutdoors; lamp.range = 6.5f; lamp.shadows = LightShadows.None;
+                if (inside) estate.TunnelOld.Add(lamp.gameObject);
                 LineLights.Add((lamp, foot + Vector3.up * 2.0f, lamp.intensity)); Lamps++;
             }
-            if (places.Count > 0) Show("Line lanterns", shape, true);
+            if (old != null) estate.TunnelOld.Add(Show("Line lanterns by the snow shed", old, true).gameObject);
+            if (places.Count > 0) Show("Line lanterns", along, true);
         }
 
         // ---- generated models

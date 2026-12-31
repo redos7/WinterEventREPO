@@ -18,7 +18,10 @@ from winter_men import build_finn, build_otto
 from winter_women import build_alba, build_lumi
 from father_christmas import build_noel
 from snow_maiden import build_yelena
-from staff import BUILDERS as STAFF_BUILDERS
+from staff import BUILDERS as STAGE_BUILDERS
+from staff_bartender import BUILDERS as BAR_BUILDERS
+
+STAFF_BUILDERS = {**STAGE_BUILDERS, **BAR_BUILDERS}
 from guest_cozy import build_mochi, build_cocoa
 from guest_spruce import build_spruce
 from guest_woodland import build_gingersnap, build_bandit
@@ -98,7 +101,7 @@ def export(name):
         build_footwear(name.lower())
     deps = bpy.context.evaluated_depsgraph_get()
     meshes = sorted((o for o in bpy.context.scene.objects if o.type == 'MESH'), key=lambda o: o.name)
-    required = set(ANCHORS) if name == 'Grinch' else set(ANCHORS) - ARM_REST.keys()
+    required = set(ANCHORS) if name == 'Grinch' or name in BAR_BUILDERS else set(ANCHORS) - ARM_REST.keys()
     assert {o['socket'] for o in meshes} == required, name
     palette = sorted({s.material for o in meshes for s in o.material_slots}, key=lambda m: m.name)
     paint_index = {m.name: i for i, m in enumerate(palette)}

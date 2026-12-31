@@ -1,0 +1,17 @@
+# The living fox of the estate (Mod/Fox.cs)
+= Откопать своё
+> Dig up what is yours
+= Разрыть снег
+> Dig in the snow
+= Она ещё не берёт с руки. Присядьте и не двигайтесь
+> She does not take food from a hand yet. Crouch and keep still
+= Угостить лису
+> Offer it to the fox
+= Лиса вас ещё не знает. Присядьте тихо
+> The fox does not know you yet. Crouch quietly
+= Она привыкает к вам. Не спешите
+> She is getting used to you. Take your time
+= Гладить рано. Угостите её
+> Too soon to stroke her. Offer her something to eat
+= Погладить лису
+> Stroke the fox

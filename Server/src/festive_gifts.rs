@@ -64,11 +64,6 @@ struct GiftDesk {
     serial: u64,
     presses: std::collections::VecDeque<(i32, u32)>,
     last: BTreeMap<i32, u64>,
-    /// First-pass bag gifts of people who have left, by name.
-    kept: BTreeMap<String, [u8; 4]>,
-    /// Gifts in the slots of those here, and waiting for those who left, by name.
-    slots: BTreeMap<i32, GiftSlots>,
-    kept_slots: BTreeMap<String, GiftSlots>,
     /// Recent take-outs: who, which prop, when (the client grabs it).
     handed: std::collections::VecDeque<(i32, usize, u64)>,
 }
@@ -106,34 +101,13 @@ impl Map {
     }
 }
 
-/// How many of these take a place in the bag.
-fn gifts_with_room(gifts: &[u8; 4]) -> u32 { gifts.iter().enumerate().filter(|(k, _)| *k != SPARKLER).map(|(_, n)| u32::from(*n)).sum() }
-
-impl FestiveBag {
-    // A gift goes first: a guest holding a bought and a gifted unit keeps the refundable one.
-    fn spend_gift(&mut self, kind: usize) { self.gifted[kind] = self.gifted[kind].saturating_sub(1); }
-    // Toasted marshmallows count as used, gifted ones first.
-    fn cooked_gifts(&self) -> u8 { self.cooked.min(self.gifted[MARSHMALLOW]) }
-    fn refund(&self) -> u32 {
-        let cost: u32 = self.counts.iter().zip(self.gifted).zip(FESTIVE_PRICES).map(|((n, g), p)| u32::from(n.saturating_sub(g)) * p).sum();
-        u32::from(self.kits) * BONFIRE_PRICE + u32::from(self.treats) * CAT_TREAT_PRICE
-            + cost.saturating_sub(u32::from(self.cooked - self.cooked_gifts()) * FESTIVE_PRICES[MARSHMALLOW])
-    }
-    fn unused_gifts(&self) -> [u8; 4] {
-        // (2.25 int: the bag has a 5th kind since red/225-petards; firecrackers are never gifted, and the saved gifts
-        // keep their 4 goods, so checkpoints of either branch load.)
-        let mut g = [0u8; 4];
-        g.copy_from_slice(&self.gifted[..4]);
-        g[MARSHMALLOW] -= self.cooked_gifts();
-        g
-    }
-}
-
 impl Room {
     #[allow(clippy::too_many_arguments)]
     fn festive_gift(&mut self, actor: i32, kind: usize, count: u8, to: GiftTo, team: u8, target: i32, press: u32) -> Result<()> {
         if self.players.get(&actor).ok_or("not_joined")?.role.kind != StageRole::Host { return Err("host_required".into()); }
-        if kind >= GIFT_KINDS || (kind >= GIFT_DRINK && self.map.gift_pool.cups.is_empty()) || self.map.gift_pool.goods.is_empty() { return Err("invalid_festive".into()); }
+        if good(kind).is_some_and(|g| poured(g.kind)) { return Err("not_for_sale".into()); }
+        // (What has no price lies in the baskets under the great tree for everybody and is nobody's gift.)
+        if good(kind).is_none_or(|g| g.price == 0) || self.map.gift_pool.goods.is_empty() { return Err("invalid_festive".into()); }
         if !(1..=GIFT_MOST).contains(&count) { return Err("invalid_count".into()); }
         // A double click, or the transport repeating a command: the press has been served.
         if self.festive.gift.presses.contains(&(actor, press)) { return Ok(()); }
@@ -158,7 +132,6 @@ impl Room {
             if n < count { short += 1; }
             given.push(who);
         }
-        if given.is_empty() { return Err("gift_slots_full".into()); }
         let desk = &mut self.festive.gift;
         desk.serial += 1;
         desk.notes.retain(|n| n.until > self.tick);
@@ -174,180 +147,8 @@ impl Room {
     fn festive_gift_notes(&self) -> Vec<&GiftNote> {
         self.festive.gift.notes.iter().filter(|n| n.until > self.tick).collect()
     }
-    /// Somebody leaves: what they were given and have not used waits under their name.
-    fn festive_gifts_keep(&mut self, actor: i32, bag: &FestiveBag) {
-        let left = bag.unused_gifts();
-        if left == [0; 4] { return; }
-        let Some(name) = self.players.get(&actor).map(|p| p.name.clone()) else { return };
-        let kept = &mut self.festive.gift.kept;
-        if !kept.contains_key(&name) && kept.len() >= GIFT_NAMES { return; }
-        let slot = kept.entry(name).or_default();
-        for k in 0..4 { slot[k] = slot[k].saturating_add(left[k]); }
-        slot[SPARKLER] = slot[SPARKLER].min(SPARKLER_PURSE);
-        // Never more than a bag holds (sparklers take no room in it).
-        while gifts_with_room(slot) > 6 { if let Some(k) = (0..4).rev().find(|&k| k != SPARKLER && slot[k] > 0) { slot[k] -= 1; } }
-    }
-    /// Somebody comes in: gifts kept under their name are back in their bag.
-    fn festive_gifts_rejoin(&mut self, actor: i32) {
-        let Some(name) = self.players.get(&actor).map(|p| p.name.clone()) else { return };
-        if let Some(slots) = self.festive.gift.kept_slots.remove(&name) {
-            for unit in slots.into_iter().flatten() { self.gift_land(actor, unit); }
-        }
-        let Some(kept) = self.festive.gift.kept.remove(&name) else { return };
-        let bag = self.festive.bags.entry(actor).or_default();
-        for k in 0..4 {
-            let room = if k == SPARKLER { SPARKLER_PURSE.saturating_sub(bag.counts[k]) } else { 6u8.saturating_sub(bag.units()) };
-            let n = kept[k].min(room);
-            bag.counts[k] += n;
-            bag.gifted[k] += n;
-        }
-    }
-    /// The checkpoint: gifts waiting for people who left, and the unused gifts in the bags of those here. The save
-    /// itself holds six a name (an older world drops an entry of more); the sparklers beyond that go into the side file.
-    fn festive_gifts_saved(&self) -> (BTreeMap<String, [u8; 4]>, BTreeMap<String, u8>) {
-        let mut all = self.festive.gift.kept.clone();
-        for (actor, bag) in &self.festive.bags {
-            let left = bag.unused_gifts();
-            let Some(p) = self.players.get(actor) else { continue };
-            if left == [0; 4] { continue; }
-            let slot = all.entry(p.name.clone()).or_default();
-            for k in 0..4 { slot[k] = slot[k].saturating_add(left[k]); }
-        }
-        let mut more = BTreeMap::new();
-        for (name, slot) in &mut all {
-            while gifts_with_room(slot) > 6 { if let Some(k) = (0..4).rev().find(|&k| k != SPARKLER && slot[k] > 0) { slot[k] -= 1; } }
-            let beyond = slot[SPARKLER].saturating_sub(6 - gifts_with_room(slot) as u8);
-            slot[SPARKLER] -= beyond;
-            if beyond > 0 { more.insert(name.clone(), beyond); }
-        }
-        (all, more)
-    }
-    fn festive_gifts_restore(&mut self, gifts: BTreeMap<String, [u8; 4]>) {
-        // A damaged entry is dropped, not the room.
-        self.festive.gift.kept = gifts.into_iter()
-            .filter(|(name, g)| name.chars().count() <= 64 && g.iter().map(|n| u32::from(*n)).sum::<u32>() <= 6)
-            .take(GIFT_NAMES).collect();
-    }
-    /// The side file's part (engine.rs, EstateFile): an older world passes over it.
-    pub(crate) fn gift_sparklers_saved(&self) -> BTreeMap<String, u8> { self.festive_gifts_saved().1 }
-    pub(crate) fn gift_sparklers_load(&mut self, sparklers: BTreeMap<String, u8>) {
-        for (name, n) in sparklers.into_iter().filter(|(name, _)| name.chars().count() <= 64).take(GIFT_NAMES) {
-            let slot = &mut self.festive.gift.kept.entry(name).or_default()[SPARKLER];
-            *slot = slot.saturating_add(n).min(SPARKLER_PURSE);
-        }
-    }
-
-    // ---- 2.25: gifts in the stock inventory slots
-    /// THE place that decides where a gift lands: the recipient's first free stock slot (1-3, the game's own
-    /// inventory). A slot holds either a stored item (a purchase, festive_props.rs) or a gift. To give into
-    /// the carried bag instead (the owner's option Б), change only this function.
-    fn gift_land(&mut self, who: i32, unit: GiftUnit) -> bool {
-        let Some(slot) = (0..FESTIVE_SLOTS).find(|&s| self.gift_in_slot(who, s).is_none() &&
-            !self.festive.items.values().any(|i| i.owner == who && i.slot == s as i32)) else {
-            // Three in the slots already: sparklers go on into the bag.
-            let more = usize::from(unit.kind) == SPARKLER && self.sparkler_to_bag(who, true);
-            if more { self.revision += 1; }
-            return more;
-        };
-        self.festive.gift.slots.entry(who).or_default()[slot] = Some(unit);
-        self.revision += 1;
-        true
-    }
-    fn gift_in_slot(&self, who: i32, slot: usize) -> Option<GiftUnit> {
-        self.festive.gift.slots.get(&who).and_then(|s| s.get(slot).copied().flatten())
-    }
-    fn gift_clear(&mut self, who: i32, slot: usize) {
-        if let Some(s) = self.festive.gift.slots.get_mut(&who) {
-            s[slot] = None;
-            if s.iter().all(Option::is_none) { self.festive.gift.slots.remove(&who); }
-        }
-    }
-    /// Out of the slot into the hand: a prop from the pool, put where a stored purchase would be taken out.
-    fn gift_take(&mut self, actor: i32, kind: usize, slot: Option<usize>) -> Result<()> {
-        let slot = slot.filter(|s| *s < FESTIVE_SLOTS).ok_or("invalid_slot")?;
-        let unit = self.gift_in_slot(actor, slot).filter(|u| usize::from(u.kind) == kind).ok_or("slot_changed")?;
-        let p = self.players.get(&actor).ok_or("not_joined")?;
-        let spark = kind == SPARKLER; // (On the train too, and with one in the hand: the next goes into the bag behind it.)
-        if p.tumble.is_some() || p.role.flying || self.activities.riding(&actor) && !spark { return Err("cannot_use".into()); }
-        if p.grab.is_some() || self.festive.hand_busy(actor, self.tick) && !spark { return Err("already_holding".into()); }
-        if spark {
-            self.sparkler_to_hand(actor, true)?;
-            self.gift_clear(actor, slot);
-            self.revision += 1;
-            return Ok(());
-        }
-        let prop = if kind < GIFT_DRINK {
-            self.map.gift_pool.goods.iter().skip(kind * GIFT_POOL_GOODS).take(GIFT_POOL_GOODS).copied()
-                .find(|i| !self.festive.items.contains_key(i))
-        } else {
-            let first = self.map.cups();
-            (0..self.map.gift_pool.cups.len()).filter(|j| j % CUP_KINDS.len() == kind - GIFT_DRINK).map(|j| first + j)
-                .find(|&d| self.drinks.get(d).is_some_and(|c| self.physics.bodies[self.props[c.prop].body].is_fixed() && self.prop_holders(c.prop).next().is_none()))
-                .map(|d| self.drinks[d].prop)
-        }.ok_or("gift_pool_busy")?;
-        let pose = self.take_pose(actor, prop)?;
-        if kind < GIFT_DRINK {
-            self.festive.items.insert(prop, FestiveItem { prop, kind, owner: 0, slot: -1, world_tick: self.tick, toasted: unit.toasted, roast_start: None, cook: 0 });
-            self.festive_place(prop, pose, true);
-        } else {
-            let d = self.drinks.iter().position(|c| c.prop == prop).unwrap();
-            self.props[prop].still = 0;
-            let body = &mut self.physics.bodies[self.props[prop].body];
-            body.set_body_type(RigidBodyType::Dynamic, true);
-            body.set_position(pose, true);
-            body.set_linvel(Vector::ZERO, true);
-            body.set_angvel(Vector::ZERO, true);
-            let c = &mut self.drinks[d];
-            c.sips = CUP_SIPS; c.spilled_empty = false; c.flight = None; c.idle = 0; c.bought = actor; c.serial += 1;
-        }
-        self.gift_clear(actor, slot);
-        let handed = &mut self.festive.gift.handed;
-        handed.push_back((actor, prop, self.tick));
-        // (As many as the pool has, taken out in one moment: whoever is not told of theirs does not catch it.)
-        if handed.len() > GIFT_POOL_GOODS * GIFT_DRINK + GIFT_POOL_CUPS * CUP_KINDS.len() { handed.pop_front(); }
-        self.revision += 1;
-        Ok(())
-    }
-    /// A good from the pool stored again: a gift in the slot once more, its prop back in the pool.
-    fn gift_store_back(&mut self, actor: i32, prop: usize, slot: usize) -> Result<()> {
-        let item = self.festive.items.remove(&prop).ok_or("no_item")?;
-        self.festive_park(prop);
-        self.festive.gift.slots.entry(actor).or_default()[slot] = Some(GiftUnit { kind: item.kind as u8, toasted: item.toasted });
-        self.revision += 1;
-        Ok(())
-    }
-    /// Somebody leaves: the gifts in their slots wait under their name.
-    fn gift_slots_keep(&mut self, actor: i32) {
-        let Some(slots) = self.festive.gift.slots.remove(&actor) else { return };
-        let Some(name) = self.players.get(&actor).map(|p| p.name.clone()) else { return };
-        let kept = &mut self.festive.gift.kept_slots;
-        if !kept.contains_key(&name) && kept.len() >= GIFT_NAMES { return; }
-        let mine = kept.entry(name).or_default();
-        for unit in slots.into_iter().flatten() {
-            if let Some(free) = mine.iter_mut().find(|s| s.is_none()) { *free = Some(unit); }
-        }
-    }
-    fn gift_slots_saved(&self) -> BTreeMap<String, GiftSlots> {
-        let mut all = self.festive.gift.kept_slots.clone();
-        for (actor, slots) in &self.festive.gift.slots {
-            let Some(p) = self.players.get(actor) else { continue };
-            let mine = all.entry(p.name.clone()).or_default();
-            for unit in slots.iter().flatten() {
-                if let Some(free) = mine.iter_mut().find(|s| s.is_none()) { *free = Some(*unit); }
-            }
-        }
-        all
-    }
-    fn gift_slots_restore(&mut self, slots: BTreeMap<String, GiftSlots>) {
-        self.festive.gift.kept_slots = slots.into_iter()
-            .filter(|(name, s)| name.chars().count() <= 64 && s.iter().flatten().all(|u| usize::from(u.kind) < GIFT_KINDS))
-            .take(GIFT_NAMES).collect();
-    }
-    /// [actor, slot, kind, toasted] for each gift in a slot of somebody here.
-    fn gift_slots_snapshot(&self) -> Vec<[i64; 4]> {
-        self.festive.gift.slots.iter().flat_map(|(a, s)| s.iter().enumerate()
-            .filter_map(move |(i, u)| u.map(|u| [i64::from(*a), i as i64, i64::from(u.kind), i64::from(u.toasted)]))).collect()
-    }
+    /// A gift lands in the one bag (goods.rs), whoever they are and however many get one.
+    fn gift_land(&mut self, who: i32, unit: GiftUnit) -> bool { self.goods_land(who, unit.kind.into()) }
     /// [actor, prop, tick] of the last few take-outs.
     fn gift_handed(&self) -> Vec<[i64; 3]> {
         self.festive.gift.handed.iter().filter(|h| self.tick < h.2 + crate::ticks(GIFT_HANDED))
@@ -371,8 +172,8 @@ mod festive_gift_tests {
         r.action(1, serde_json::from_value(json!({"action":"quest","command":msg})).unwrap())
     }
     fn wait(r: &mut Room) { r.tick += crate::ticks(GIFT_SPACING); }
-    fn slots(r: &Room, a: i32) -> [i32; 3] { [0, 1, 2].map(|s| r.gift_in_slot(a, s).map_or(-1, |u| i32::from(u.kind))) }
-    fn bag(r: &Room, a: i32) -> [u8; 4] { r.festive.bags.get(&a).map_or([0; 4], |b| { let mut c = [0; 4]; c.copy_from_slice(&b.counts[..4]); c }) }
+    /// [popper, sparkler, confetti, marshmallow] of this guest.
+    fn bag(r: &Room, a: i32) -> [usize; 4] { [0, 1, 2, 3].map(|k| r.has(a, k)) }
     fn parked(r: &Room) -> bool {
         r.map.gift_pool.goods.iter().chain(&r.map.gift_pool.cups).all(|&p| r.physics.bodies[r.props[p].body].is_fixed())
     }
@@ -388,253 +189,233 @@ mod festive_gift_tests {
         let p = &r.players[&a]; let d = at - r.eye(p);
         r.input(a, Input { seq: p.last_seq + 1, yaw: d.x.atan2(d.z).to_degrees(), pitch: (-d.y).atan2((d.x*d.x + d.z*d.z).sqrt()).to_degrees(), ..Default::default() }).unwrap();
     }
-    fn take(r: &mut Room, a: i32, kind: usize, slot: usize) -> Result<usize> {
-        r.action(a, serde_json::from_value(json!({"action":"festive_use","mode":"take","kind":kind,"slot":slot})).unwrap())?;
-        Ok(r.festive.gift.handed.back().unwrap().1)
-    }
+    fn go(r: &mut Room, a: i32, k: Value) -> Result<()> { r.action(a, serde_json::from_value(json!({"action":"quest","command":{"do":"goods","k":k}})).unwrap()) }
+    fn take(r: &mut Room, a: i32, kind: usize) -> Result<()> { go(r, a, json!({"op":"take","kind":kind})) }
+    /// A drink out of the bag: which cup it came in.
+    fn cup(r: &mut Room, a: i32, kind: usize) -> Result<usize> { take(r, a, kind)?; Ok(r.festive.gift.handed.back().unwrap().1) }
     fn grab(r: &mut Room, a: i32, prop: usize) {
         let at = r.physics.bodies[r.props[prop].body].translation(); look(r, a, at); r.step();
         r.action(a, Action::PropGrab { prop, point: None }).unwrap();
     }
     // Out of the way, so the next one taken out has room.
-    fn away(r: &mut Room, prop: usize) { let b = r.props[prop].body; let at = r.physics.bodies[b].translation(); r.physics.bodies[b].set_translation(at + Vector::Y * 4., true); }
+    fn away(r: &mut Room, prop: usize) { r.cup_let_go(prop); let b = r.props[prop].body; let at = r.physics.bodies[b].translation(); r.physics.bodies[b].set_translation(at + Vector::Y * 4., true); }
 
     #[test]
     fn host_only_and_validated() {
         let mut r = room(2);
         let msg = json!({"action":"quest","command":{"do":"gift","kind":0,"to":"all","press":1}});
         assert_eq!(r.action(2, serde_json::from_value(msg).unwrap()).unwrap_err(), "host_required");
-        assert_eq!(gift(&mut r, GIFT_KINDS, 1, "all", json!({}), 2).unwrap_err(), "invalid_festive");
+        assert_eq!(gift(&mut r, 14, 1, "all", json!({}), 2).unwrap_err(), "invalid_festive");
         assert_eq!(gift(&mut r, 0, 0, "all", json!({}), 3).unwrap_err(), "invalid_count");
         assert_eq!(gift(&mut r, 0, 4, "all", json!({}), 4).unwrap_err(), "invalid_count");
         assert_eq!(gift(&mut r, 0, 1, "player", json!({"actor":77}), 5).unwrap_err(), "target_not_joined");
         assert_eq!(gift(&mut r, 0, 1, "team", json!({"team":9}), 6).unwrap_err(), "invalid_team");
         assert_eq!(gift(&mut r, 0, 1, "team", json!({"team":3}), 7).unwrap_err(), "nobody_to_gift");
-        assert!(r.festive.gift.slots.is_empty(), "a refusal gives nothing");
+        assert!(r.goods.bags.is_empty(), "a refusal gives nothing");
         assert!(serde_json::from_value::<Action>(json!({"action":"quest","command":{"do":"gift","kind":0,"to":"everyone","press":1}})).is_err());
     }
     #[test]
-    fn everybody_here_gets_it_in_the_stock_slots_free_with_no_body_in_the_world() {
+    fn everybody_here_gets_it_free_with_no_body_in_the_world_and_no_end_to_it() {
         let mut r = room(42);
         assert_eq!((r.map.gift_pool.goods.len(), r.map.gift_pool.cups.len()), (12, 12));
         assert!(r.props.len() <= MAX_PROPS && r.props.len() < 256, "the prop stream names a prop with one byte");
         let coins: Vec<u32> = (1..=43).map(|a| r.tokens(a)).collect();
         gift(&mut r, 2, 3, "all", json!({}), 10).unwrap();
-        for a in 1..=43 { assert_eq!(slots(&r, a), [2, 2, 2]); assert_eq!(bag(&r, a), [0; 4]); }
+        for a in 1..=43 { assert_eq!(bag(&r, a), [0, 0, 3, 0]); }
         assert_eq!((1..=43).map(|a| r.tokens(a)).collect::<Vec<_>>(), coins, "no coins taken");
         assert!(r.festive.items.is_empty() && parked(&r), "no prop in the world, none from the shelf");
-        let snap = r.festive_snapshot();
-        assert_eq!(snap["gift_slots"].as_array().unwrap().len(), 129);
-        assert_eq!(snap["gift_slots"][0], json!([1, 0, 2, 0]));
-        let note = &snap["gifts"][0];
+        let note = &r.festive_snapshot()["gifts"][0];
         assert_eq!((note["given"].as_array().unwrap().len(), note["full"].as_array().unwrap().len(), note["kind"].as_u64()), (43, 0, Some(2)));
-        wait(&mut r);
-        assert_eq!(gift(&mut r, 0, 1, "all", json!({}), 11).unwrap_err(), "gift_slots_full");
-    }
-    #[test]
-    fn the_first_free_slot_and_nobody_without_one() {
-        let mut r = room(3);
-        // Guest 2 has a bought popper stored in slot 1, guest 3 three gifts already.
-        let bought = (0..r.props.len()).find(|&i| r.map.festive_kind(i) == Some(0) && !r.map.gift_pool.goods.contains(&i)).unwrap();
-        r.festive.items.insert(bought, FestiveItem { prop: bought, kind: 0, owner: 2, slot: 0, world_tick: 0, toasted: false, roast_start: None, cook: 0 });
-        gift(&mut r, 1, 3, "player", json!({"actor":3}), 1).unwrap();
-        wait(&mut r);
-        gift(&mut r, 3, 3, "all", json!({}), 2).unwrap();
-        assert_eq!((slots(&r, 2), slots(&r, 3), slots(&r, 4)), ([-1, 3, 3], [1, 1, 1], [3, 3, 3]));
-        let note = &r.festive_snapshot()["gifts"][1];
-        assert_eq!((note["full"].clone(), note["short"].clone(), note["given"].as_array().unwrap().len()), (json!([3]), json!(1), 3));
-        // A purchase cannot be stored where a gift is.
-        ready(&mut r, 4); let (b, s) = (bought, 0);
-        r.festive.items.get_mut(&b).unwrap().owner = 0; r.festive.items.get_mut(&b).unwrap().slot = -1;
-        r.festive_place(b, Pose::from_translation(r.eye(&r.players[&4]) - Vector::X * 0.7), true);
-        grab(&mut r, 4, b);
-        assert_eq!(r.action(4, serde_json::from_value(json!({"action":"festive_use","mode":"store","kind":0,"prop":b,"slot":s})).unwrap()).unwrap_err(), "slot_full");
+        // (Until 2.36.1 three slots were the end of it.)
+        for (n, k) in [0, 3, 6, 0].into_iter().enumerate() { wait(&mut r); gift(&mut r, k, 3, "all", json!({}), 11 + n as u32).unwrap(); }
+        for a in 1..=43 { assert_eq!((bag(&r, a), r.has(a, 6)), ([6, 0, 3, 3], 3)); }
+        assert!(r.festive.gift.notes.iter().all(|n| n.full.is_empty() && n.short == 0));
     }
     #[test]
     fn the_same_press_gives_once_and_presses_are_spaced() {
         let mut r = room(3);
         gift(&mut r, 0, 1, "all", json!({}), 42).unwrap();
         gift(&mut r, 0, 1, "all", json!({}), 42).unwrap();
-        assert_eq!(slots(&r, 2), [0, -1, -1]);
+        assert_eq!(r.has(2, 0), 1);
         assert_eq!(gift(&mut r, 0, 1, "all", json!({}), 43).unwrap_err(), "gift_too_soon");
         wait(&mut r);
         gift(&mut r, 0, 1, "all", json!({}), 43).unwrap();
         wait(&mut r);
         gift(&mut r, 0, 1, "all", json!({}), 42).unwrap();
-        assert_eq!(slots(&r, 2), [0, 0, -1], "an old press repeated late is still the same press");
+        assert_eq!(r.has(2, 0), 2, "an old press repeated late is still the same press");
     }
     #[test]
     fn one_player_or_one_team_only() {
         let mut r = room(4);
         for (a, t) in [(2, 1), (3, 1), (4, 2)] { r.quest_command(1, QuestCommand::Assign { actor: a, team: t }).unwrap(); }
         gift(&mut r, 1, 1, "team", json!({"team":1}), 1).unwrap();
-        assert_eq!([slots(&r, 2)[0], slots(&r, 3)[0], slots(&r, 4)[0], slots(&r, 5)[0]], [1, 1, -1, -1]);
+        assert_eq!([2, 3, 4, 5].map(|a| r.has(a, 1)), [1, 1, 0, 0]);
         wait(&mut r);
         gift(&mut r, GIFT_DRINK + 2, 1, "player", json!({"actor":5}), 2).unwrap();
-        assert_eq!([slots(&r, 1)[0], slots(&r, 4)[0], slots(&r, 5)[0]], [-1, -1, 6]);
+        assert_eq!([1, 4, 5].map(|a| r.has(a, 6)), [0, 0, 1]);
         assert_eq!(r.festive_snapshot()["gifts"][1]["to"], "player");
     }
+    /// RED's rule: three gifts of a kind out at once in the whole room, in hands or lying about; who has bought one takes that out.
     #[test]
-    fn a_good_taken_out_comes_from_the_pool_which_caps_how_many_are_out() {
-        let mut r = room(4);
+    fn three_gifts_of_a_kind_are_out_at_once_and_the_fourth_waits() {
+        let mut r = room(5);
         gift(&mut r, 0, 3, "all", json!({}), 1).unwrap();
-        ready(&mut r, 2);
-        assert_eq!(take(&mut r, 2, 1, 0).unwrap_err(), "slot_changed", "the kind must be the slot's");
-        let mut out = vec![];
-        for s in 0..3 { let p = take(&mut r, 2, 0, s).unwrap(); out.push(p); away(&mut r, p); }
-        assert!(out.iter().all(|p| r.map.gift_pool.goods[..3].contains(p)));
-        assert_eq!(r.festive.items[&out[0]].owner, 0);
-        assert_eq!(r.festive_snapshot()["handed"].as_array().unwrap().len(), 3);
-        assert_eq!(slots(&r, 2), [-1, -1, -1]);
-        ready(&mut r, 3);
-        assert_eq!(take(&mut r, 3, 0, 0).unwrap_err(), "gift_pool_busy");
-        assert_eq!(slots(&r, 3), [0, 0, 0], "refused: the gift stays in the slot");
-        // One popped: its prop is back in the pool, and the next one can come out.
-        let p = out[0]; let front = r.eye(&r.players[&2]) - Vector::X * 0.7; let b = r.props[p].body; r.physics.bodies[b].set_translation(front, true);
-        ready(&mut r, 2); grab(&mut r, 2, p);
-        r.action(2, serde_json::from_value(json!({"action":"festive_use","mode":"activate","kind":0,"prop":p})).unwrap()).unwrap();
-        assert!(r.physics.bodies[r.props[p].body].is_fixed());
-        ready(&mut r, 3);
-        assert_eq!(take(&mut r, 3, 0, 0).unwrap(), p);
-        // The stall's own six poppers are still all for sale.
-        let shelf = (0..r.props.len()).filter(|&i| r.map.festive_kind(i) == Some(0) && !r.map.gift_pool.goods.contains(&i) && !r.festive.items.contains_key(&i)).count();
-        assert_eq!(shelf, FESTIVE_PER_KIND);
+        for a in [2, 3, 4] { ready(&mut r, a); take(&mut r, a, 0).unwrap(); }
+        assert_eq!(take(&mut r, 5, 0).unwrap_err(), "gift_pool_busy");
+        assert_eq!(r.has(5, 0), 3, "refused: the gift stays in the bag");
+        // Thrown it is still out; stowed it is not.
+        go(&mut r, 2, json!({"op":"throw","strength":0.})).unwrap();
+        assert_eq!((r.goods.gifts_out(0), take(&mut r, 5, 0).unwrap_err().as_str()), (3, "gift_pool_busy"));
+        go(&mut r, 3, json!({"op":"stow"})).unwrap();
+        take(&mut r, 5, 0).unwrap();
+        // One of one's own comes out always.
+        r.stock_up(6, 0, 1);
+        take(&mut r, 6, 0).unwrap();
+        assert!(!r.goods.hand(6).unwrap().ware.gift);
+        // Popped, it is gone, and the next gift waits for its turn like everybody's.
+        go(&mut r, 5, json!({"op":"use"})).unwrap();
+        assert_eq!((r.has(5, 0), r.goods.gifts_out(0)), (2, 3), "the next one of the same guest took its place");
     }
     #[test]
-    fn a_gift_stored_again_is_a_gift_and_keeps_its_roast() {
+    fn a_gift_picked_up_and_put_away_again_is_a_gift_and_keeps_its_roast() {
         let mut r = room(1);
         gift(&mut r, MARSHMALLOW, 1, "all", json!({}), 1).unwrap();
         ready(&mut r, 2);
-        let p = take(&mut r, 2, MARSHMALLOW, 0).unwrap();
+        let p = r.put_out(2, MARSHMALLOW as u8);
+        for _ in 0..2 { r.step(); }
+        r.fires.roast.insert(p, Roast { level: 0.5, ..Default::default() });
         r.festive.items.get_mut(&p).unwrap().toasted = true;
+        let front = r.eye(&r.players[&2]) - Vector::X * 0.7; let b = r.props[p].body; r.physics.bodies[b].set_translation(front, true);
         grab(&mut r, 2, p);
-        r.action(2, serde_json::from_value(json!({"action":"festive_use","mode":"store","kind":MARSHMALLOW,"prop":p,"slot":2})).unwrap()).unwrap();
-        assert_eq!(r.gift_in_slot(2, 2), Some(GiftUnit { kind: 3, toasted: true }));
+        go(&mut r, 2, json!({"op":"keep"})).unwrap();
         assert!(!r.festive.items.contains_key(&p) && parked(&r) && r.players[&2].grab.is_none());
-        let q = take(&mut r, 2, MARSHMALLOW, 2).unwrap();
-        assert!(r.festive.items[&q].toasted);
+        take(&mut r, 2, MARSHMALLOW).unwrap();
+        let w = &r.goods.hand(2).unwrap().ware;
+        assert_eq!((w.gift, w.phase), (true, 10));
+        assert!(r.goods.out.is_empty());
     }
     #[test]
-    fn a_gifted_drink_is_a_full_cup_from_the_pool_and_the_stall_keeps_its_six() {
+    fn a_gifted_drink_is_a_full_cup_from_the_pool_and_two_of_a_kind_are_out() {
         let mut r = room(3);
         let kind = 3;
         gift(&mut r, GIFT_DRINK + kind, 1, "all", json!({}), 1).unwrap();
-        let stall_cup = r.map.drinks.len() + kind;
         ready(&mut r, 2);
-        let p = take(&mut r, 2, GIFT_DRINK + kind, 0).unwrap();
+        let p = cup(&mut r, 2, GIFT_DRINK + kind).unwrap();
         let d = r.drinks.iter().position(|c| c.prop == p).unwrap();
-        assert!(d >= r.map.cups() && d % 6 == kind, "a pool cup of that drink");
-        assert_eq!((r.drinks[d].sips, r.drinks[d].bought), (CUP_SIPS, 2));
-        assert!(r.physics.bodies[r.props[r.drinks[stall_cup].prop].body].is_fixed(), "the stall's cup is not touched");
-        grab(&mut r, 2, p);
+        assert!(!r.map.table_drink(d) && d % 6 == kind, "a cup in stock of that drink");
+        assert_eq!((r.drinks[d].sips, r.drinks[d].bought, r.has(2, 7)), (CUP_SIPS, 2, 0));
+        assert_eq!(r.players[&2].grab.as_ref().map(|g| g.prop), Some(p), "in the hand from the first moment, not falling before it");
+        for _ in 0..crate::ticks(0.6) { r.step(); }
+        assert_eq!((r.players[&2].grab.as_ref().map(|g| g.prop), r.drinks[d].sips), (Some(p), CUP_SIPS), "and nothing is spilled by it");
+        r.action(2, Action::PropGrab { prop: p, point: None }).unwrap(); // (its guest's own grabber gets there later)
         r.tick += crate::ticks(2.); // (the sip spacing counts from the world's start)
-        r.action(2, Action::DrinkSip { drink: d }).unwrap();
+        r.action(2, Action::DrinkSip { drink: d, gulp: false }).unwrap();
+        // Put away as it is, and out again as it was.
+        go(&mut r, 2, json!({"op":"keep"})).unwrap();
+        assert!(r.players[&2].grab.is_none() && r.physics.bodies[r.props[p].body].is_fixed());
+        assert_eq!((r.goods.bags[&2].open[0].0.uses, r.drinks[d].sips), (CUP_SIPS - 1, CUP_SIPS), "the cup itself went home full");
+        ready(&mut r, 2);
+        let p = cup(&mut r, 2, GIFT_DRINK + kind).unwrap(); let d = r.drinks.iter().position(|c| c.prop == p).unwrap();
         assert_eq!(r.drinks[d].sips, CUP_SIPS - 1);
-        ready(&mut r, 3); let p3 = take(&mut r, 3, GIFT_DRINK + kind, 0).unwrap(); away(&mut r, p3);
+        away(&mut r, p);
+        ready(&mut r, 3); let p3 = cup(&mut r, 3, GIFT_DRINK + kind).unwrap(); away(&mut r, p3);
         ready(&mut r, 4);
-        assert_eq!(take(&mut r, 4, GIFT_DRINK + kind, 0).unwrap_err(), "gift_pool_busy", "two cups of a kind out at most");
-        // Drunk up and put down: tidied home like the stall's cups, and the pool has it again.
-        if r.players[&2].grab.is_some() { r.action(2, Action::PropRelease).unwrap(); }
-        assert!(r.prop_holders(p).next().is_none());
+        assert_eq!(cup(&mut r, 4, GIFT_DRINK + kind).unwrap_err(), "gift_pool_busy", "two cups of a kind out at most");
+        assert_eq!(r.has(4, 7), 1);
+        // Drunk up and put down: tidied home, and the next gift can come out.
         r.drinks[d].sips = 0; r.drinks[d].idle = CUP_REFILL_TICKS + 1;
-        r.props_tidy();
+        r.props_tidy(); r.goods_out_step();
         assert!(r.physics.bodies[r.props[p].body].is_fixed() && r.drinks[d].sips == CUP_SIPS);
         ready(&mut r, 4);
-        assert_eq!(take(&mut r, 4, GIFT_DRINK + kind, 0).unwrap(), p);
-        // The stall still sells its cup of that kind.
-        let b = r.players[&3].body; let c = r.map.point(r.map.stall.as_ref().unwrap().counter); r.physics.bodies[b].set_translation(c, true);
-        r.action(3, Action::DrinkBuy { kind }).unwrap();
+        cup(&mut r, 4, GIFT_DRINK + kind).unwrap();
+        // Nobody who buys one waits for a cup of others: at the worst it stays in the bag.
+        let c = r.map.point(r.map.stall.as_ref().unwrap().counter);
+        for a in [1, 3] { let b = r.players[&a].body; r.physics.bodies[b].set_translation(c, true); }
+        for a in [1, 3] { let (t, n) = (r.tokens(a), r.has(a, 7)); r.action(a, Action::DrinkBuy { kind }).unwrap(); assert_eq!(r.tokens(a), t - 1); assert!(r.has(a, 7) > n || r.festive.gift.handed.back().unwrap().0 == a); }
     }
     #[test]
-    fn gifts_wait_for_those_who_leave_and_survive_a_world_restart() {
+    fn gifts_wait_for_those_who_leave_and_an_older_world_reads_them() {
         let mut r = room(2);
         let unmarked = r.evening_mark();
         gift(&mut r, 1, 2, "all", json!({}), 1).unwrap();
         assert_ne!(unmarked, r.evening_mark(), "a gift makes the checkpoint due");
         r.leave(3).unwrap();
-        assert!(!r.festive.gift.slots.contains_key(&3));
+        assert!(!r.goods.bags.contains_key(&3));
+        // In the save itself stands what 2.36.1 understands of it.
         let saved = serde_json::to_value(r.saved()).unwrap();
         let two = json!([{"kind":1},{"kind":1},null]);
         assert_eq!(saved["gift_slots"], json!({"Host":two,"guest 2":two,"guest 3":two}));
-        let mut back = Room::restore(serde_json::from_value(saved).unwrap(), r.map.clone(), 2).unwrap();
+        // Read without the side file (as from 2.36.1): everybody has theirs.
+        let mut back = Room::restore(serde_json::from_value(saved.clone()).unwrap(), r.map.clone(), 2).unwrap();
+        back.goods_load(SavedGoods::default());
         back.join(5, "guest 3".into()).unwrap();
-        assert_eq!(slots(&back, 5), [1, 1, -1]);
+        assert_eq!(bag(&back, 5), [0, 2, 0, 0]);
         back.join(6, "late".into()).unwrap();
-        assert_eq!(slots(&back, 6), [-1; 3], "late joiners get nothing");
+        assert_eq!(bag(&back, 6), [0; 4], "late joiners get nothing");
+        // Read with it: the side file is the whole of it, and nothing comes twice.
+        let mut back = Room::restore(serde_json::from_value(saved).unwrap(), r.map.clone(), 2).unwrap();
+        back.gift_sparklers_load(r.gift_sparklers_saved());
+        back.goods_load(serde_json::from_value(serde_json::to_value(r.goods_saved()).unwrap()).unwrap());
+        back.join(5, "guest 3".into()).unwrap();
+        assert_eq!(bag(&back, 5), [0, 2, 0, 0]);
         // A world without gifts writes the checkpoint 2.24 reads.
         let plain = serde_json::to_value(room(1).saved()).unwrap();
         assert!(plain.get("gifts").is_none() && plain.get("gift_slots").is_none());
         // A damaged entry is dropped, not the room.
         let mut bad = plain.clone();
         bad["gift_slots"] = json!({"x":[{"kind":99},null,null]});
-        assert!(Room::restore(serde_json::from_value(bad).unwrap(), r.map.clone(), 3).unwrap().festive.gift.kept_slots.is_empty());
+        assert!(Room::restore(serde_json::from_value(bad).unwrap(), r.map.clone(), 3).unwrap().goods.kept.is_empty());
     }
     #[test]
-    fn first_pass_bag_gifts_still_load_into_the_bag() {
+    fn slots_and_bag_of_an_older_save_are_all_in_the_one_bag() {
         let mut old = serde_json::to_value(room(1).saved()).unwrap();
-        old["gifts"] = json!({"guest 4":[1,0,2,0]});
+        old["gifts"] = json!({"guest 4":[1,3,2,0]});
+        old["gift_slots"] = json!({"guest 4":[{"kind":3,"toasted":true},{"kind":7},{"kind":1}]});
         let mut r = Room::restore(serde_json::from_value(old).unwrap(), Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap()), 2).unwrap();
+        r.gift_sparklers_load(BTreeMap::from([("guest 4".to_string(), 20)]));
+        r.goods_load(SavedGoods::default());
         r.join(4, "guest 4".into()).unwrap();
-        assert_eq!(bag(&r, 4), [1, 0, 2, 0]);
-        assert_eq!(slots(&r, 4), [-1; 3]);
-        // Leaving refunds no coin for them and keeps them by name, as in the first pass.
+        assert_eq!((bag(&r, 4), r.has(4, 7)), ([1, 24, 2, 1], 1));
+        assert!(f32::from(r.goods.bags[&4].open[0].0.phase) / ROAST_STEPS >= ROAST_GOLDEN, "the toasted one is toasted");
         let coins = r.tokens(4);
         r.leave(4).unwrap();
-        assert_eq!(r.festive.gift.kept["guest 4"], [1, 0, 2, 0]);
         r.join(9, "guest 4".into()).unwrap();
-        assert_eq!((bag(&r, 9), r.tokens(9)), ([1, 0, 2, 0], coins));
+        assert_eq!((bag(&r, 9), r.has(9, 7), r.tokens(9)), ([1, 24, 2, 1], 1, coins));
     }
     #[test]
-    fn past_the_three_slots_sparklers_go_into_the_bag_and_nothing_else_does() {
-        let mut r = room(2);
-        gift(&mut r, 0, 3, "all", json!({}), 1).unwrap();
-        wait(&mut r);
-        gift(&mut r, SPARKLER, 3, "all", json!({}), 2).unwrap();
-        for a in 1..=3 { assert_eq!((slots(&r, a), bag(&r, a)), ([0, 0, 0], [0, 3, 0, 0])); }
-        let note = &r.festive_snapshot()["gifts"][1];
-        assert_eq!((note["given"].as_array().unwrap().len(), note["full"].as_array().unwrap().len(), note["short"].clone()), (3, 0, json!(0)));
-        wait(&mut r);
-        assert_eq!(gift(&mut r, 2, 1, "all", json!({}), 3).unwrap_err(), "gift_slots_full");
-        // They were never paid for: leaving brings no coins, and they wait by name.
-        let coins = r.tokens(2);
-        r.leave(2).unwrap();
-        r.join(9, "guest 2".into()).unwrap();
-        assert_eq!((slots(&r, 9), bag(&r, 9), r.tokens(9)), ([0, 0, 0], [0, 3, 0, 0], coins));
-    }
-    #[test]
-    fn a_gifted_sparkler_comes_out_of_its_slot_into_the_hand() {
+    fn a_gifted_sparkler_comes_into_the_hand_and_the_next_behind_it() {
         let mut r = room(5);
         gift(&mut r, SPARKLER, 3, "all", json!({}), 1).unwrap();
-        let msg = |s: usize| serde_json::from_value::<Action>(json!({"action":"festive_use","mode":"take","kind":SPARKLER,"slot":s})).unwrap();
-        // Out of the slot into the hand, and the next one into the bag behind it. No prop of the pool moves.
-        r.action(3, msg(0)).unwrap();
-        assert_eq!((slots(&r, 3), bag(&r, 3), r.festive.bags[&3].held), ([-1, 1, 1], [0, 1, 0, 0], Some(SPARKLER)));
-        r.action(3, msg(1)).unwrap();
-        assert_eq!((slots(&r, 3), bag(&r, 3), r.festive.bags[&3].held), ([-1, -1, 1], [0, 2, 0, 0], Some(SPARKLER)));
-        assert_eq!(r.action(3, msg(1)).unwrap_err(), "slot_changed", "a second press takes nothing twice");
-        for _ in 0..2 { r.action(3, serde_json::from_value(json!({"action":"festive_use","mode":"use","kind":SPARKLER})).unwrap()).unwrap(); }
-        assert_eq!((bag(&r, 3), r.festive.sparklers_burning(3, r.tick)), ([0; 4], 2));
+        take(&mut r, 3, SPARKLER).unwrap();
+        assert_eq!((bag(&r, 3), r.held(3)), ([0, 3, 0, 0], Some(SPARKLER as u8)));
+        for _ in 0..2 { go(&mut r, 3, json!({"op":"use"})).unwrap(); }
+        assert_eq!((bag(&r, 3), r.festive.sparklers_burning(3, r.tick)), ([0, 1, 0, 0], 2));
+        // Everybody at once: no rule of three for these.
+        for a in [1, 2, 4, 5, 6] { take(&mut r, a, SPARKLER).unwrap(); }
+        assert!(parked(&r) && r.festive.items.is_empty());
         // With a prop in the hand there is no hand: said as before, and nothing is lost.
+        go(&mut r, 4, json!({"op":"stow"})).unwrap();
         let cup = r.drinks[0].prop;
         r.players.get_mut(&4).unwrap().grab = Some(Grab { prop: cup, local_point: Vector::ZERO, surface: Vector::ZERO, distance: 1., yaw: 0., rotation: Rotation::IDENTITY, force: Vector::ZERO, torque: Vector::ZERO, pulled: None });
-        assert_eq!(r.action(4, msg(0)).unwrap_err(), "already_holding");
-        assert_eq!(slots(&r, 4), [1, 1, 1]);
-        assert!(parked(&r) && r.festive.items.is_empty());
+        assert_eq!(take(&mut r, 4, SPARKLER).unwrap_err(), "already_holding");
+        assert_eq!(bag(&r, 4), [0, 3, 0, 0]);
     }
     #[test]
-    fn everything_the_pool_has_taken_out_at_once_is_told_to_everybody() {
+    fn every_cup_taken_out_at_once_is_told_to_everybody() {
         let mut r = room(20);
-        let kinds: Vec<usize> = [0, CONFETTI, MARSHMALLOW].into_iter().flat_map(|k| [k; GIFT_POOL_GOODS]).chain((0..6).flat_map(|k| [GIFT_DRINK + k; GIFT_POOL_CUPS])).collect();
-        assert_eq!(kinds.len(), 21);
+        let kinds: Vec<usize> = (0..6).flat_map(|k| [GIFT_DRINK + k; GIFT_POOL_CUPS]).collect();
         for (a, &k) in (1..).zip(&kinds) {
             assert!(r.gift_land(a, GiftUnit { kind: k as u8, toasted: false }));
-            let at = r.map.point([(a % 4) as f32 * 2.8 - 3.6, 0.85, -2.2 - (a / 4) as f32 * 1.1]);
+            // (Rows of the hall with nothing before anybody's eyes.)
+            let b = a + 9;
+            let at = r.map.point([(b % 4) as f32 * 2.8 - 3.6, 0.85, -2.2 - (b / 4) as f32 * 1.1]);
             r.physics.bodies[r.players[&a].body].set_translation(at, true);
         }
+        for a in 13..=21 { let at = r.map.point([20., 0.85, -20. - a as f32]); r.physics.bodies[r.players[&a].body].set_translation(at, true); }
         r.step();
-        for a in 1..=21 { let at = r.eye(&r.players[&a]) - Vector::X; look(&mut r, a, at); }
-        for (a, &k) in (1..).zip(&kinds) { r.action(a, serde_json::from_value(json!({"action":"festive_use","mode":"take","kind":k,"slot":0})).unwrap()).unwrap(); }
-        assert_eq!(r.festive_snapshot()["handed"].as_array().unwrap().len(), 21);
+        for a in 1..=12 { let at = r.eye(&r.players[&a]) - Vector::X; look(&mut r, a, at); }
+        for (a, &k) in (1..).zip(&kinds) { take(&mut r, a, k).unwrap(); }
+        assert_eq!(r.festive_snapshot()["handed"].as_array().unwrap().len(), 12);
     }
     #[test]
     fn the_note_expires() {

@@ -833,10 +833,10 @@ namespace StarlightCabaret
         }
 
         // (2.41) The roofs that are only drawn (no collider: a ray cannot find them), found by the snow audit: the line's
-        // lantern snow shed, the south wing's eaves over the courtyard's edge, the station canopy, the lodge's and the
+        // lantern snow shed or the snow tunnel in its place (one of the two is there), the south wing's eaves over the courtyard's edge, the station canopy, the lodge's and the
         // greenhouse's buildings and the wrecked boxcar. Their faces that look up or down (not walls) are laid onto a half-metre
         // grid seen from above, each cell keeping the heights of the faces over it; sheltered under any face 1-14 m over the snow.
-        static readonly string[] DrawnRoofs = { "Lantern snow shed", "15 | South wing architecture", "32 | Station canopy and clock tower", "Place lodge building", "Place greenhouse building", "Grounds BoxcarWreck" };
+        static readonly string[] DrawnRoofs = { "Lantern snow shed", "Tunnel roof snow", "15 | South wing architecture", "32 | Station canopy and clock tower", "Place lodge building", "Place greenhouse building", "Grounds BoxcarWreck" };
         readonly Dictionary<long, List<float>> roofCells = new Dictionary<long, List<float>>();
         int roofsFound; float nextRoofLook; int roofLooks;
         internal static int ShelterCells;

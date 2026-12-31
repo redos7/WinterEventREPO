@@ -70,7 +70,7 @@ impl Room {
 
     fn place_bonfire(&mut self, actor: i32) -> Result<()> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
-        if !self.festive.bags.get(&actor).is_some_and(|b| b.kits > 0) {
+        if self.goods.hand(actor).is_none_or(|h| h.ware.kind != BAG_KIT) {
             return Err("no_item".into());
         }
         if !p.grounded
@@ -79,7 +79,6 @@ impl Room {
             || p.grab.is_some()
             || p.tumble.is_some()
             || self.activities.riding(&actor)
-            || self.festive.hand_busy(actor, self.tick)
         {
             return Err("cannot_use".into());
         }
@@ -133,7 +132,7 @@ impl Room {
             {
                 continue;
             }
-            self.festive.bags.get_mut(&actor).unwrap().kits -= 1;
+            self.goods.finish(actor, BAG_KIT);
             self.festive.serial += 1;
             self.festive.bonfires.push(Bonfire {
                 id: self.festive.serial,

@@ -16,7 +16,7 @@ namespace StarlightCabaret
     // same room: each popper then holds less, and the oldest paper on the floor goes first.
     internal sealed class PartyPoppers
     {
-        internal enum Filling { Gold, Streamers, Flakes, Hearts, Stars, Sweet, Butterflies, Handful }
+        internal enum Filling { Gold, Streamers, Flakes, Hearts, Stars, Sweet, Butterflies, Handful, Foil }
         const int Heaps = 8, Pieces = 460, Strips = 34, Points = 12, Voices = 10;
         const float Wind = .27f, Seg = .16f;
         enum Is : byte { Gone, Air, Lies, Worn }
@@ -88,6 +88,8 @@ namespace StarlightCabaret
             pulls.Add(p); Hold(p, 0);
             if (sound) Say(wind, at, .22f, id);
         }
+        /// A small handful of gold foil out of an opened present (GreatTreePresents.cs).
+        internal void Foil(ulong id, Vector3 at) => Burst(id, Filling.Foil, at, Quaternion.identity, 0);
         GameObject New()
         {
             var model = art.Model(0, owner);
@@ -189,10 +191,11 @@ namespace StarlightCabaret
                     Sheets(34, .65f, 3, 8, .013f, .7f, Leaf, .8f, .12f, 22, Gold, Violet);
                     for (int i = 0; i < Mathf.Max(6, 15 * full); i++) Butterfly(h, at, Way(.9f, 1.6f, 3.4f), ground, now, new[] { Violet, Rose, Ice, Gold, Mint }[i % 5]);
                     break;
+                case Filling.Foil: Sheets(30, .85f, .9f, 2.5f, .013f, .55f, Leaf, 1, .16f, 8, Gold, Gold, Pale); Sheets(16, .9f, .8f, 2.2f, .008f, 1, Dot, 1, .20f, 7, Gold, Pale); break;
                 case Filling.Handful: Sheets(58, .95f, 1.6f, 4.2f, .026f, 1, Flake, .2f, .06f, 28, Snow, Ice, Snow); Sheets(36, 1, 1.5f, 4.2f, .010f, 1, Dot, 1, .14f, 24, Silver, Ice, Pale); Sheets(16, .9f, 1.5f, 3.8f, .015f, .6f, Leaf, .9f, .1f, 24, Silver, Pale); break;
             }
             // Smoke, a small one, with the wind of the crack in it.
-            if (what != Filling.Handful)
+            if (what < Filling.Handful)
             {
                 if (!smoke) { smoke = FestiveEffects.Layer(owner, "Popper smoke", 160); effects.PrepareSmoke(smoke); }
                 effects.PopperPuff(smoke, at, up, room);
@@ -203,8 +206,8 @@ namespace StarlightCabaret
             {
                 var g = pair.Value; if (!g || !g.Valid || !g.gameObject.activeInHierarchy) continue;
                 var d = g.Head - at; float far = d.magnitude;
-                if (what != Filling.Handful && far < 4.2f && pair.Key != actor) g.Blink(.16f + .05f * (float)dice.NextDouble());
-                else if (what != Filling.Handful && pair.Key == actor) g.Blink(.12f);
+                if (what < Filling.Handful && far < 4.2f && pair.Key != actor) g.Blink(.16f + .05f * (float)dice.NextDouble());
+                else if (what < Filling.Handful && pair.Key == actor) g.Blink(.12f);
             }
             h.BoundsAt = 0; h.Draw.enabled = true;
         }

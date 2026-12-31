@@ -142,7 +142,8 @@ namespace StarlightCabaret
                 {
                     switch(stage)
                     {
-                        case 0:Stage();began=Time.unscaledTime;stage=1;break;
+                        // A costume that is still being read would stand there in its cover, and that is another answer to the riddle.
+                        case 0:if(Time.realtimeSinceStartup-start<25&&order.Any(HostSuits.Awaited))break;Stage();began=Time.unscaledTime;stage=1;break;
                         // The faces take a moment to settle (NativeGuestExpression eases them), the costumes' cloth to hang.
                         case 1:if(Time.unscaledTime-began>=1.8f)stage=2;break;
                         case 2:Take();stage=3;break;

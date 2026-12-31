@@ -95,7 +95,7 @@ namespace StarlightCabaret
                 foreach (var paint in paints) { if (paint && paint.name == "Fresh snow") capPaint = paint; if (paint && paint.name == "Frost tips") boughPaint = paint; }
                 ShedFx.Bind(capPaint, drift, boughPaint);
                 if (!struck) { struck = true; SnowBurst.Struck += ShedFx.Hit; }
-                foreach (Transform child in grounds) if (child.name == "Grounds snow caps" || child.name == "Grounds icicles" || child.name == "Grounds eave snow") { Extras.Add(child.gameObject); child.gameObject.AddComponent<SnowShedding>(); }
+                foreach (Transform child in grounds) if (child.name == "Grounds snow caps" || child.name == "Grounds icicles" || child.name == "Grounds eave snow" || child.name == "Grounds tunnel icicles" || child.name == "Grounds tunnel eave snow") { Extras.Add(child.gameObject); child.gameObject.AddComponent<SnowShedding>(); }
                 var warm = new GameObject("Warm light on snow"); warm.transform.SetParent(grounds, false); warm.AddComponent<WarmLights>(); Extras.Add(warm);
                 foreach (var paint in paints)
                 {
@@ -139,7 +139,7 @@ namespace StarlightCabaret
         void Start()
         {
             var filter = GetComponent<MeshFilter>(); if (!filter || !filter.sharedMesh) { enabled = false; return; }
-            mesh = filter.sharedMesh; mesh.MarkDynamic(); rest = mesh.vertices; now = (Vector3[])rest.Clone(); icicles = name == "Grounds icicles"; eave = name == "Grounds eave snow";
+            mesh = filter.sharedMesh; mesh.MarkDynamic(); rest = mesh.vertices; now = (Vector3[])rest.Clone(); icicles = name.EndsWith("icicles", StringComparison.Ordinal); eave = name.EndsWith("eave snow", StringComparison.Ordinal);
             gone = new float[icicles ? rest.Length / 6 : rest.Length];
             SnowBurst.Struck += Hit;
             if (icicles) ice = GetComponent<MeshRenderer>().sharedMaterial;

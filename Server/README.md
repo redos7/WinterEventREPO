@@ -184,9 +184,19 @@ Update the Rust world and all clients together to 2.27.0. The «Гостьи» t
 
 Penny, Runa, Clementine, Bijou and Dasha use IDs 45–49. Worlds up to 2.34.54 reject 45–49, so update the world before or together with the clients.
 
+### 2.37.0
+
+Update the world and the clients together. The world names what it can do in `implemented`: `goods` and `one_bag` (the stall's goods and the one bag), `great_tree`, `fox`, `snow_tunnel`, `frost_pair` (Дед Мороз and Снегурочка, guest IDs 62 and 63). A client shows a piece only if the world names it, so an older world keeps the old bag, the old shed on the line and the old fox beside the sleigh.
+
+Saves go both ways with 2.36. What is new lies in `worlds.estate.json` (`goods`, `trees`, `fox`), which an older world passes over. The map's GLB is unchanged. Rebuild both adapters: they publish `native_costume_max=63` now.
+
+A test run of New Year begins with `{"op":"role","room":…,"actor":0,"role":"new_year_test:on"}` and stops with `new_year_test:off`. The panel sends it as an ordinary role command, so no adapter has to know it; for any other actor these words are refused. `new_year` in the snapshot tells `[tick, year, by itself, the evening's own midnight, a test runs, the moment in seconds since 1970, why no test can begin now]`. Nothing of a test is saved, and a test ends a minute before the real midnight at the latest.
+
 Гринч uses guest ID 61. Update the Rust world and clients together so everyone can solve the wardrobe quest. The world advertises `grinch` in `implemented` and both adapters publish `native_costume_max=61`.
 
-The wardrobe quest draws from 31 public outfits (1–10, 29–43, 45–49 and 61). The transport still forwards the same `costume` action. Staff suits, the prison robe and earned outfits retain their existing permissions.
+Дед Мороз and Снегурочка use guest IDs 62 and 63 and need no role. The world advertises `frost_pair` in `implemented`, and both adapters publish `native_costume_max=63`. A client that meets a world without `frost_pair` keeps the choice and wears Noël (9) or Yelena (10) instead.
+
+The wardrobe quest draws from 33 public outfits (1–10, 29–43, 45–49 and 61–63). The transport still forwards the same `costume` action. Staff suits, the prison robe and earned outfits retain their existing permissions.
 
 ## Stage wardrobe in 2.22.0
 
@@ -312,7 +322,7 @@ finale. Subsequent rides replay it after a tour of the three roofs.
 ## Scope / verification
 
 Implemented: capsule movement/collision, server-authoritative crouch/stand with
-ceiling clearance, sprint, chairs, 31 public and 22 staff costumes,
+ceiling clearance, sprint, chairs, 33 public and 22 staff costumes,
 gifts, festival, Midnight Post, encore, Winterglass puzzles, train and timed
 kinematic colliders. Geometry includes323 oriented boxes and3 authored meshes
 (2439triangles) from this repository's GLB. Native physics is not a PhysX clone.

@@ -4,7 +4,7 @@
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>StarlightCabaret</AssemblyName>
-    <Version>2.36.2</Version>
+    <Version>2.37.0</Version>
     <Deterministic>true</Deterministic>
     <!-- The debug file is named in the DLL by its path: keep the builder's own folders out of what is published. -->
     <PathMap>$(MSBuildProjectDirectory)=/StarlightCabaret</PathMap>
@@ -16,6 +16,10 @@
   <ItemGroup>
     <Reference Include="$(GameManaged)/UnityEngine*.dll;$(GameManaged)/Newtonsoft.Json.dll;$(GameManaged)/Unity.TextMeshPro.dll;$(GameManaged)/Unity.InputSystem.dll;$(GameManaged)/PhotonUnityNetworking.dll;$(GameManaged)/PhotonRealtime.dll;$(GameManaged)/Photon3Unity3D.dll;$(GameManaged)/PhotonVoice.dll;$(GameManaged)/PhotonVoice.API.dll;$(GameManaged)/Assembly-CSharp.dll;$(BepInExCore)/0Harmony.dll;$(BepInExCore)/BepInEx.dll"><Private>false</Private></Reference>
     <EmbeddedResource Include="../Audio/*.wav" LogicalName="CabaretAudio.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Goods/*.bin;Goods/*.png" LogicalName="Goods.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Goods/goods-d3d11" LogicalName="CabaretShaders.goods" Condition="Exists('Goods/goods-d3d11')" />
+    <EmbeddedResource Include="Fox/strands.png" LogicalName="Fox.strands.png" />
+    <EmbeddedResource Include="Fox/fox-d3d11" LogicalName="CabaretShaders.fox" Condition="Exists('Fox/fox-d3d11')" />
     <EmbeddedResource Include="StageProps/*.glb" LogicalName="StageProps.%(Filename)%(Extension)" />
     <EmbeddedResource Include="TreeDecor/*.glb" LogicalName="TreeDecor.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Venue/rooms.json" LogicalName="RoomDetail.json" />
@@ -27,6 +31,8 @@
     <EmbeddedResource Include="Grounds/layout.json" LogicalName="GroundsLayout.json" />
     <EmbeddedResource Include="Grounds/terrain.json" LogicalName="GroundsTerrain.json" />
     <EmbeddedResource Include="Grounds/crawlway.json" LogicalName="GroundsCrawlway.json" />
+    <EmbeddedResource Include="Grounds/tunnel.json" LogicalName="GroundsTunnel.json" />
+    <EmbeddedResource Include="Grounds/TunnelWood.png" LogicalName="GroundsTunnelWood.png" />
     <EmbeddedResource Include="Places/winterplaces.bin" LogicalName="Places.winterplaces" />
     <EmbeddedResource Include="Places/moondoor.bin" LogicalName="Places.moondoor" />
     <EmbeddedResource Include="Places/songbird.bin" LogicalName="Places.songbird" />
@@ -38,6 +44,7 @@
     <EmbeddedResource Include="Finery/portrait5.png" LogicalName="FineryKin.portrait5" />
     <EmbeddedResource Include="Places/midnight.bin" LogicalName="Midnight.plaza" />
     <EmbeddedResource Include="Midnight/midnight-d3d11" LogicalName="CabaretShaders.midnight" />
+    <EmbeddedResource Include="GuideStar/guide-d3d11" LogicalName="CabaretShaders.guide" />
     <EmbeddedResource Include="Finery/kin6.bin" LogicalName="FineryKin.suit6" />
     <EmbeddedResource Include="Finery/portrait6.png" LogicalName="FineryKin.portrait6" />
     <EmbeddedResource Include="Places/places.json" LogicalName="Places.json" />
@@ -86,6 +93,16 @@
     <EmbeddedResource Include="Finery/kin4.bin" LogicalName="FineryKin.suit4" />
     <EmbeddedResource Include="Finery/portrait4.png" LogicalName="FineryKin.portrait4" />
     <EmbeddedResource Include="Finery/frames.png" LogicalName="FineryKin.frames" />
+    <EmbeddedResource Include="../Server/data/great_tree.json" LogicalName="GreatTree.plan.json" />
+    <EmbeddedResource Include="GreatTree/*.png;GreatTree/toys*;GreatTree/great-tree*;GreatTree/*.wav" LogicalName="GreatTree.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="StallShow/*.jpg;StallShow/*.png;StallShow/*.bin;StallShow/show-d3d11" LogicalName="StallShow.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Fireworks/*.jpg;Fireworks/fireworks.bin;Fireworks/fireworks-d3d11" LogicalName="Fireworks.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../Server/data/bar.json" LogicalName="Bar.plan.json" />
+    <EmbeddedResource Include="Bar/bar.bin;Bar/script.bin;Bar/*.jpg;Bar/*.png" LogicalName="Bar.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Bar/lounge-1.ogg" LogicalName="Bar.lounge-1.ogg" Condition="Exists('Bar/lounge-1.ogg')" />
+    <EmbeddedResource Include="Bar/lounge-2.ogg" LogicalName="Bar.lounge-2.ogg" Condition="Exists('Bar/lounge-2.ogg')" />
+    <EmbeddedResource Include="Bar/lounge-3.ogg" LogicalName="Bar.lounge-3.ogg" Condition="Exists('Bar/lounge-3.ogg')" />
+    <EmbeddedResource Include="Bar/bar-d3d11" LogicalName="Bar.bar-d3d11" Condition="Exists('Bar/bar-d3d11')" />
     <EmbeddedResource Include="Bonfire/bonfire-d3d11" LogicalName="CabaretShaders.bonfire" />
     <EmbeddedResource Include="FestiveShaders/starlight-festive-d3d11" LogicalName="CabaretShaders.festive" />
     <EmbeddedResource Include="LetteringShaders/starlight-lettering-d3d11" LogicalName="CabaretShaders.lettering" />
@@ -99,6 +116,7 @@
     <EmbeddedResource Include="../Server/data/library_stairs.json" LogicalName="MoonDoor.stairs" />
     <EmbeddedResource Include="../Server/data/clock_tunnel.json" LogicalName="MoonDoor.wheel" />
     <EmbeddedResource Include="../Server/data/hour_workshop.json" LogicalName="MoonDoor.workshop" />
+    <EmbeddedResource Include="CocktailShaders/cocktail-d3d11" LogicalName="CabaretShaders.cocktail" Condition="Exists('CocktailShaders/cocktail-d3d11')" />
     <EmbeddedResource Include="LiquidShaders/starlight-liquid-d3d11" LogicalName="CabaretShaders.liquid" />
     <EmbeddedResource Include="FestiveSurfaces/*.png" LogicalName="FestiveSurfaces.%(Filename)%(Extension)" />
     <EmbeddedResource Include="FestiveFonts/*.ttf" LogicalName="FestiveFonts.%(Filename)%(Extension)" />
@@ -109,6 +127,7 @@
     <EmbeddedResource Include="NoticeArt/*.png" LogicalName="NoticeArt.%(Filename)%(Extension)" />
     <EmbeddedResource Include="JoinArt/*.png;JoinArt/*.wav" LogicalName="JoinArt.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../Players/Christmas/*.glb" LogicalName="Wardrobe.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="BarOutfits/*.png" LogicalName="BarOutfits.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../Players/Christmas/SkinPortraits.png" LogicalName="Wardrobe.SkinPortraits.png" />
     <EmbeddedResource Include="Quest/stationmaster.bin" LogicalName="QuestStationmaster.bin" />
     <EmbeddedResource Include="Quest/wing.json" LogicalName="QuestWing.json" Condition="Exists('Quest/wing.json')" />

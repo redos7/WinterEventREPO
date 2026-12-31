@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod train_ticket_tests {
     use super::*;
-    use FestiveMode::{Activate, Store, Take};
+    use FestiveMode::{Activate, Store};
 
     fn room() -> Room {
         let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
@@ -19,11 +19,12 @@ mod train_ticket_tests {
     fn buy(r: &mut Room) -> Result<usize> {
         let order = json!({"action":"festive_buy","physical":true,"kind":5});
         r.action(1, serde_json::from_value(order).unwrap())?;
-        Ok(r.festive.items.values().find(|i| i.kind == TRAIN_TICKET).unwrap().prop)
+        Ok(r.has(1, BAG_TICKET))
     }
 
-    fn ticket(prop: usize, mode: FestiveMode, slot: usize) -> Action {
-        Action::FestiveUse { kind: TRAIN_TICKET, mode: Some(mode), prop: Some(prop), slot: Some(slot) }
+    fn go(r: &mut Room, a: i32, k: Value) -> Result<()> { r.action(a, serde_json::from_value(json!({"action":"quest","command":{"do":"goods","k":k}})).unwrap()) }
+    fn ticket(prop: usize, mode: FestiveMode) -> Action {
+        Action::FestiveUse { kind: TRAIN_TICKET, mode: Some(mode), prop: Some(prop), slot: None }
     }
 
     fn grab(r: &mut Room, actor: i32, prop: usize) {
@@ -40,7 +41,7 @@ mod train_ticket_tests {
     }
 
     #[test]
-    fn only_the_ticket_window_accepts_one_coin_for_a_physical_ticket() {
+    fn only_the_ticket_window_accepts_one_coin_for_a_ticket() {
         let mut r = room();
         let station = r.map.point(r.map.rail_stations[0]);
         let stall = r.map.point(r.map.stall.as_ref().unwrap().counter);
@@ -51,88 +52,62 @@ mod train_ticket_tests {
             }
         }
         assert!(r.action(1, Action::FestiveBuy { kind: 0, physical: true }).is_err());
-        assert!(r.action(1, Action::FestiveBuy { kind: TRAIN_TICKET, physical: false }).is_err());
         let shortcut = json!({"action":"festive_use","kind":5,"mode":"use"});
         assert!(r.action(1, serde_json::from_value(shortcut).unwrap()).is_err());
         assert_eq!((r.tokens(1), r.tokens(2)), (3, 3));
-        assert!(r.festive.items.is_empty() && r.festive.bags.is_empty());
+        assert!(r.festive.items.is_empty() && r.goods.bags.is_empty());
         r.token_spend(1).unwrap();
         r.token_spend(1).unwrap();
-        let prop = buy(&mut r).unwrap();
-        assert_eq!(r.tokens(1), 0);
+        assert_eq!(buy(&mut r).unwrap(), 1);
+        assert_eq!((r.tokens(1), r.held(1)), (0, Some(BAG_TICKET)), "over the desk into the hand");
         assert_eq!(buy(&mut r).unwrap_err(), "no_tokens");
-        assert_eq!(r.festive.items.len(), 1);
-        assert_eq!(r.map.festive_kind(prop), Some(TRAIN_TICKET));
-        let body = &r.physics.bodies[r.props[prop].body];
-        assert_eq!(body.body_type(), RigidBodyType::Dynamic);
-        assert!(body.translation().distance(station) < 2.);
+        assert!(r.festive.ticket_at > 0);
     }
 
     #[test]
-    fn only_the_holder_can_store_and_only_the_owner_can_retrieve_a_ticket() {
+    fn a_ticket_waits_in_the_bag_and_takes_its_guest_to_the_train() {
         let mut r = room();
-        // A host gift numbered 5 is a drink. It shares slot capacity with the ticket.
+        // A gift numbered 5 is a drink, and no ticket.
         r.set_role(2, StageRole::Host).unwrap();
         let gift = json!({"action":"quest","command":{"do":"gift","kind":5,"to":"player","actor":1,"press":1}});
         r.action(2, serde_json::from_value(gift).unwrap()).unwrap();
-        let prop = buy(&mut r).unwrap();
-        assert_eq!(r.action(1, ticket(prop, Activate, 0)).unwrap_err(), "not_holding_item");
-        grab(&mut r, 1, prop);
-        let fake = json!({"action":"festive_use","kind":0,"prop":prop,"mode":"activate"});
-        assert_eq!(r.action(1, serde_json::from_value(fake).unwrap()).unwrap_err(), "invalid_festive");
-        assert_eq!(r.action(2, ticket(prop, Activate, 0)).unwrap_err(), "not_holding_item");
-        assert_eq!(r.action(1, ticket(prop, Store, 0)).unwrap_err(), "slot_full");
-        r.action(1, ticket(prop, Store, 1)).unwrap();
-        let item = &r.festive.items[&prop];
-        assert_eq!((item.owner, item.slot), (1, 1));
-        assert!(r.players[&1].grab.is_none() && r.physics.bodies[r.props[prop].body].is_fixed());
-        assert_eq!(r.action(2, Action::PropGrab { prop, point: None }).unwrap_err(), "no_item");
-        assert_eq!(r.action(2, ticket(prop, Take, 1)).unwrap_err(), "slot_changed");
-        assert_eq!(r.action(1, ticket(prop, Take, 0)).unwrap_err(), "slot_changed");
-        assert!(r.action(1, ticket(prop, Activate, 1)).is_err());
-        let seq = r.players[&1].last_seq + 1;
-        r.input(1, Input { seq, ..Default::default() }).unwrap();
-        r.action(1, ticket(prop, Take, 1)).unwrap();
-        assert_eq!(r.action(1, ticket(prop, Take, 1)).unwrap_err(), "slot_changed");
-        grab(&mut r, 1, prop);
+        buy(&mut r).unwrap();
+        assert_eq!((r.has(1, 5), r.has(1, BAG_TICKET)), (1, 1));
+        go(&mut r, 1, json!({"op":"stow"})).unwrap();
+        assert_eq!(go(&mut r, 1, json!({"op":"use"})).unwrap_err(), "not_holding_item");
+        go(&mut r, 1, json!({"op":"take","kind":BAG_TICKET})).unwrap();
         r.players.get_mut(&1).unwrap().wing = Some(0);
-        assert_eq!(r.action(1, ticket(prop, Activate, 0)).unwrap_err(), "ticket_in_quest");
-        assert_eq!(r.players[&1].grab.as_ref().unwrap().prop, prop);
-        assert!(!r.activities.riding(&1));
+        assert_eq!(go(&mut r, 1, json!({"op":"use"})).unwrap_err(), "ticket_in_quest");
+        assert!(r.held(1) == Some(BAG_TICKET) && !r.activities.riding(&1));
         r.players.get_mut(&1).unwrap().wing = None;
         let old_warp = r.players[&1].warp;
-        r.action(1, ticket(prop, Activate, 0)).unwrap();
+        go(&mut r, 1, json!({"op":"use"})).unwrap();
         assert_eq!(r.players[&1].warp, old_warp.wrapping_add(1));
         assert!(r.activities.berths.contains(&1));
-        assert!(r.players[&1].grab.is_none() && !r.festive.items.contains_key(&prop));
-        assert_eq!(r.gift_in_slot(1, 0).unwrap().kind, 5);
-        assert_eq!(r.tokens(1), 2);
+        assert_eq!((r.has(1, BAG_TICKET), r.has(1, 5), r.tokens(1)), (0, 1, 2));
     }
 
     #[test]
-    fn simultaneous_orders_need_separate_spaces_and_shared_hands_cannot_redeem() {
+    fn one_set_down_is_anybodys_and_shared_hands_can_neither_redeem_nor_keep_it() {
         let mut r = room();
         let next = r.physics.bodies[r.players[&1].body].translation() + Vector::X * 0.75;
         r.physics.bodies[r.players[&2].body].set_translation(next, true);
-        let order = || Action::FestiveBuy { kind: TRAIN_TICKET, physical: true };
-        let prop = buy(&mut r).unwrap();
-        r.action(1, order()).unwrap();
-        r.action(1, order()).unwrap();
-        assert_eq!(r.action(2, order()).unwrap_err(), "counter_full");
-        assert_eq!((r.tokens(1), r.tokens(2)), (0, 3));
-        let spots: Vec<_> = r.festive.items.keys().map(|&i| r.physics.bodies[r.props[i].body].translation()).collect();
-        assert_eq!(spots.len(), 3);
-        for (i, at) in spots.iter().enumerate() {
-            assert!(spots[..i].iter().all(|other| at.distance(*other) >= TICKET_SIZE[0]));
-        }
-        for _ in 0..crate::ticks(0.5) { r.step(); }
-        let y = r.physics.bodies[r.props[prop].body].translation().y - r.map.origin[1];
-        assert!((y - 1.265).abs() < 0.02, "resting height {y}");
+        buy(&mut r).unwrap();
+        let prop = r.put_out(1, BAG_TICKET);
+        assert_eq!(r.has(1, BAG_TICKET), 0);
+        for _ in 0..crate::ticks(0.8) { r.step(); }
+        assert_eq!(r.action(1, ticket(prop, Activate)).unwrap_err(), "not_holding_item");
         grab(&mut r, 1, prop);
+        let fake = json!({"action":"festive_use","kind":0,"prop":prop,"mode":"activate"});
+        assert_eq!(r.action(1, serde_json::from_value(fake).unwrap()).unwrap_err(), "invalid_festive");
         grab(&mut r, 2, prop);
-        assert_eq!(r.action(1, ticket(prop, Activate, 0)).unwrap_err(), "shared_item");
-        assert_eq!(r.action(2, ticket(prop, Store, 0)).unwrap_err(), "shared_item");
+        assert_eq!(r.action(1, ticket(prop, Activate)).unwrap_err(), "shared_item");
+        assert_eq!(r.action(2, ticket(prop, Store)).unwrap_err(), "shared_item");
         assert_eq!(r.prop_holders(prop).count(), 2);
+        r.action(1, Action::PropRelease).unwrap();
+        r.action(2, ticket(prop, Store)).unwrap();
+        assert_eq!((r.has(2, BAG_TICKET), r.has(1, BAG_TICKET)), (1, 0));
+        assert!(r.players[&2].grab.is_none() && r.physics.bodies[r.props[prop].body].is_fixed() && r.festive.items.is_empty());
     }
 
     #[test]
@@ -148,12 +123,13 @@ mod train_ticket_tests {
         r.action(2, Action::Property {
             key: "StarlightCabaret.loop.direction".into(), expected: json!(0), value: json!(-2)
         }).unwrap();
-        let prop = buy(&mut r).unwrap();
+        buy(&mut r).unwrap();
+        let prop = r.put_out(1, BAG_TICKET);
         for _ in 0..crate::ticks(1.) { r.step(); }
         assert!(r.activities.speed > 0.12);
         grab(&mut r, 1, prop);
         let mut riders = r.activities.berths;
-        assert_eq!(r.action(1, ticket(prop, Activate, 0)).unwrap_err(), "train_full");
+        assert_eq!(r.action(1, ticket(prop, Activate)).unwrap_err(), "train_full");
         assert_eq!(r.activities.berths, riders);
         assert_eq!(r.players[&1].grab.as_ref().unwrap().prop, prop);
         assert!(r.festive.items.contains_key(&prop));

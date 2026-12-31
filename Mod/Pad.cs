@@ -265,6 +265,7 @@ namespace StarlightCabaret
             }
             else if(Karaoke.CanReact){yield return (B(PadKey.Applause),L.T("Аплодисменты"));yield return (B(PadKey.Cheer),L.T("Браво"));}
             if(Karaoke.CanVote)yield return (B(PadKey.BagPrev)+" / "+B(PadKey.BagNext),L.T("Оценка: меньше / больше")+(Karaoke.VoteFor(Karaoke.RunN)>0?"  ·  "+Karaoke.VoteFor(Karaoke.RunN):""));
+            else if(GoodsStage.PadSays is string bag){yield return (B(PadKey.BagPrev)+" / "+B(PadKey.BagNext),L.T("Выбрать в инвентаре"));yield return (B(PadKey.Bag),bag);}
             else if(FestiveShop.PadBag!=null){yield return (B(PadKey.BagPrev)+" / "+B(PadKey.BagNext),L.T("Выбрать в сумке"));yield return (B(PadKey.Bag),FestiveShop.PadBag);}
             if(Time.frameCount-secondFrame<=2)yield return (B(PadKey.Second),L.T("Второе действие рядом"));
             if(role=="host")yield return (B(PadKey.Role),L.T("Взять или вернуть микрофон"));

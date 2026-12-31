@@ -34,7 +34,7 @@ fn holder(r: &mut Room, a: i32, drink: usize) {
     body.set_translation(at, true);
     body.set_rotation(rotation, true);
 }
-/// Tips a cup with its lip here, running out the way it leans, and lets the world look once.
+/// Tips a cup with its lip here, running out the way it leans, and holds it so until it is empty.
 fn pour(r: &mut Room, drink: usize, lip: Vector, lean: Vector, pace: Vector) {
     let kind = drink % 6;
     let (h, w) = CUP_LIP[kind];
@@ -42,11 +42,16 @@ fn pour(r: &mut Room, drink: usize, lip: Vector, lean: Vector, pace: Vector) {
     let turn = Rotation::from_axis_angle(axis, 1.75);
     let up = turn * Vector::Y;
     let radial = (up * up.y - Vector::Y).normalize();
-    let body = &mut r.physics.bodies[r.props[r.drinks[drink].prop].body];
-    body.set_rotation(turn, true);
-    body.set_translation(lip - up * (h - CUP_SHAPE[kind].0) - radial * w, true);
-    body.set_linvel(pace, true);
-    r.drinks_step();
+    for _ in 0..crate::ticks(4.) {
+        let body = &mut r.physics.bodies[r.props[r.drinks[drink].prop].body];
+        body.set_rotation(turn, true);
+        body.set_translation(lip - up * (h - CUP_SHAPE[kind].0) - radial * w, true);
+        body.set_linvel(pace, true);
+        body.set_angvel(Vector::ZERO, true);
+        r.drinks_step();
+        if r.drinks[drink].sips == 0 { return; }
+    }
+    panic!("drink {drink} has not run out: {}", r.drinks[drink].amount);
 }
 fn mouth(r: &Room, a: i32) -> Vector { r.mouth(&r.players[&a]).0 }
 
@@ -61,10 +66,10 @@ fn all_six_are_drunk_from_over_ones_own_open_mouth() {
         pour(&mut r, drink, lip, Vector::NEG_Z, Vector::ZERO);
         let d = &r.drinks[drink];
         let g = d.gulp.unwrap_or_else(|| panic!("drink {drink} missed"));
-        assert_eq!((g.actor, g.of, d.sips, d.spilt), (1, 3, 0, 1));
+        assert_eq!((g.actor, g.of, d.sips, d.spilt), (1, 3, 0, 0));
         assert!(g.sips >= 2, "most of it: {g:?}");
         // Once: what is drunk is not there to sip.
-        assert_eq!(r.drink_sip(1, drink).unwrap_err(), "drink_empty");
+        assert_eq!(r.drink_sip(1, drink, false).unwrap_err(), "drink_empty");
         assert_eq!(r.drinks[drink].serial, 0, "it is no sip");
         assert_eq!(r.tokens(1), 3);
     }
@@ -77,7 +82,7 @@ fn a_miss_to_the_side_and_the_back_of_the_head_are_spills_as_before() {
     holder(&mut r, 1, 0);
     let lip = mouth(&r, 1) + Vector::new(0.75, 0.4, 0.);
     pour(&mut r, 0, lip, Vector::X, Vector::ZERO);
-    assert_eq!((r.drinks[0].gulp, r.drinks[0].spilt, r.drinks[0].sips), (None, 1, 0));
+    assert_eq!((r.drinks[0].gulp, r.drinks[0].spilt, r.drinks[0].sips), (None, 0, 0));
     // From behind, over the crown, and level with it.
     for (up, back) in [(0.35, 0.45), (0.05, 0.6)] {
         let mut r = room(1);
@@ -85,7 +90,7 @@ fn a_miss_to_the_side_and_the_back_of_the_head_are_spills_as_before() {
         holder(&mut r, 1, 0);
         let head = r.mouth(&r.players[&1]).2;
         pour(&mut r, 0, head + Vector::new(0., up, -back), Vector::Z, Vector::Z * 1.5);
-        assert_eq!((r.drinks[0].gulp, r.drinks[0].spilt), (None, 1), "{up} {back}");
+        assert_eq!((r.drinks[0].gulp, r.drinks[0].spilt), (None, 0), "{up} {back}");
     }
 }
 #[test]

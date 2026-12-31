@@ -29,7 +29,7 @@ namespace StarlightCabaret {
   internal static Vector3 V(JToken p)=>p is JArray a&&a.Count==3?new Vector3((float)a[0],(float)a[1],(float)a[2]):Vector3.zero;
   // When a role key was last pressed: a refusal soon after it is said on the help line (the desk may be closed).
   static float KeyAt=-100;
-  internal static void Keys(bool accepting){if(!Supported||!accepting||Time.unscaledTime<nextKey)return;string role=(string)Mine?["role"]?["kind"]??"guest";string action=null;
+  internal static void Keys(bool accepting){if(!Supported||!accepting||EveningDevice.Open||Time.unscaledTime<nextKey)return;string role=(string)Mine?["role"]?["kind"]??"guest";string action=null;
    // The old Input and the game's Input System both: whichever is live on this machine.
    var keys=UnityEngine.InputSystem.Keyboard.current;bool Down(KeyCode legacy,UnityEngine.InputSystem.Key key)=>Input.GetKeyDown(legacy)||keys!=null&&keys[key].wasPressedThisFrame;
    bool powers=!PlayerList.Plays(role);if(powers&&Down(KeyCode.F,UnityEngine.InputSystem.Key.F))action="primary";
@@ -154,6 +154,7 @@ namespace StarlightCabaret {
     line=L.T("Оператор")+(shown==me?L.T(" · <color=#FF6A5A>В ЭФИРЕ</color>"):"")+(following>0?L.T(" · слежу за ")+PlayerList.Short(Clean(NativeCabaretClient.NameFor(following)??(L.T("игроком ")+following)),16):"")+(flying?L.T(" · [Пробел/Ctrl] выше/ниже"):"")
      +"\n[F] "+(hidden?L.T("показаться"):L.T("скрыться"))+" · [Q] "+(flying?L.T("сесть"):L.T("полёт"))+" · [R] "+(shown==me?L.T("снять"):L.T("в эфир"))+" · "+RoleDesk.Hint(role);}
    else if(role=="host")line=L.T("Ведущий")+((int?)stage?["microphone"]==me?L.T(" · микрофон у вас · [F] вернуть"):L.T(" · [F] взять микрофон"))+" · "+RoleDesk.Hint(role);
+   else if(role=="bartender")return BarWorld.Supported?L.T("Бармен · за стойкой: карта коктейлей"):"";
    else return role=="jury"&&Karaoke.Supported?L.T("Жюри · после каждой песни поставьте оценку от 1 до 10"):"";
    float since=Time.unscaledTime-NativeCabaretClient.LastErrorAt;
    if(NativeCabaretClient.LastErrorAt>=KeyAt&&NativeCabaretClient.LastErrorAt-KeyAt<3&&since<4)line+="\n<color=#FF8C66>"+Clean(QuestConsole.Refusal(NativeCabaretClient.LastError))+"</color>";
@@ -161,15 +162,21 @@ namespace StarlightCabaret {
   float nextHelp;string help="";
   void Update(){string role=NativeCabaretClient.Viewing&&Supported?(string)Mine?["role"]?["kind"]:"guest";
    if(role!="dj"&&Time.unscaledTime>=nextHelp){nextHelp=Time.unscaledTime+.2f;help=Pad.Once(Pad.Hint(Help(role),true));}else if(role=="dj")help=L.T("Диджей");
-   if(!helpLabel&&(help.Length>0||role=="dj")){var go=new GameObject("Stage role controls",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));go.layer=5;go.transform.SetParent(transform,false);go.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;go.GetComponent<Canvas>().sortingOrder=5;var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;var text=new GameObject("Controls",typeof(RectTransform),typeof(TextMeshProUGUI));text.layer=5;text.transform.SetParent(go.transform,false);helpLabel=text.GetComponent<TextMeshProUGUI>();var template=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().FirstOrDefault(t=>t!=helpLabel&&t.font);if(template)helpLabel.font=template.font;helpLabel.fontSize=18;helpLabel.color=new Color(.9f,.83f,.65f);helpLabel.raycastTarget=false;var rect=helpLabel.rectTransform;rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.zero;rect.anchoredPosition=new Vector2(24,64);rect.sizeDelta=new Vector2(490,96);helpLabel.enableAutoSizing=true;helpLabel.fontSizeMin=11;helpLabel.fontSizeMax=18;helpLabel.alignment=TextAlignmentOptions.BottomLeft;helpLabel.textWrappingMode=TextWrappingModes.NoWrap;helpLabel.overflowMode=TextOverflowModes.Overflow;}
+   bool mixes=NativeCabaretClient.Viewing&&BarHud.Wanted(role);
+   if(!helpLabel&&(help.Length>0||role=="dj"||mixes)){var go=new GameObject("Stage role controls",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));go.layer=5;go.transform.SetParent(transform,false);go.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;go.GetComponent<Canvas>().sortingOrder=5;var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;var text=new GameObject("Controls",typeof(RectTransform),typeof(TextMeshProUGUI));text.layer=5;text.transform.SetParent(go.transform,false);helpLabel=text.GetComponent<TextMeshProUGUI>();var prompt=ItemInfoUI.instance?ItemInfoUI.instance.GetComponent<TextMeshProUGUI>():null;var template=prompt&&prompt.font?prompt:Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().FirstOrDefault(t=>t!=helpLabel&&t.font);if(template)helpLabel.font=DjHud.Alphabet(template.font);helpLabel.fontSize=18;helpLabel.color=new Color(.9f,.83f,.65f);helpLabel.raycastTarget=false;var rect=helpLabel.rectTransform;rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.zero;rect.anchoredPosition=new Vector2(24,64);rect.sizeDelta=new Vector2(490,96);helpLabel.enableAutoSizing=true;helpLabel.fontSizeMin=11;helpLabel.fontSizeMax=18;helpLabel.alignment=TextAlignmentOptions.BottomLeft;helpLabel.textWrappingMode=TextWrappingModes.NoWrap;helpLabel.overflowMode=TextOverflowModes.Overflow;}
    // The DJ's help line and level are their HUD's (DjHud); the other roles keep the line here.
    bool dj=role=="dj";
    if(dj&&hud==null&&helpLabel)hud=new DjHud(helpLabel);
-   hud?.Frame(dj);
-   // (While the desk is open its own rows say all this, and its «Назад» sits where the line is.)
-   if(helpLabel&&!dj){helpLabel.text=help;helpLabel.enabled=help.Length>0&&!QuestConsole.DeskOpen;}
+   // (The DJ may read the bar's page as well: its panel stands where theirs does.)
+   hud?.Frame(dj&&!BarHud.Stands);
+   // The bartender's panel; whoever mixes for himself has it too.
+   if(mixes&&barHud==null&&helpLabel)barHud=new BarHud(helpLabel);
+   barHud?.Frame();
+   if(dj&&BarHud.Stands&&helpLabel)helpLabel.enabled=false;
+   // (While the desk is open its own rows say all this, and its «Назад» sits where the line is; the desks for the bauble and the card have theirs there too.)
+   if(helpLabel&&!dj){helpLabel.text=help;helpLabel.enabled=help.Length>0&&!BarHud.Stands&&!QuestConsole.DeskOpen&&!BaubleDesk.Shown&&!PostcardDesk.Shown;}
   }
-  DjHud hud;
+  DjHud hud;BarHud barHud;
   internal static float MeterShown{get;set;}
   // ---- the evening's scores on the stage screen, when the host asks for them
   // Eight rows in letters one can read from the last table (0.38 m: 9 of the 423 lines the game draws); who else has points is

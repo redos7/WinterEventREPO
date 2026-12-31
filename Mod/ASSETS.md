@@ -25,9 +25,36 @@ The tree, bridges, night sky, flowers, animated Firebird and costume are origina
 
 `Authoring/ChristmasWardrobe/grinch.py` builds the wearable geometry in Blender using a user-supplied image of the 2018 character as a visual reference. The menu portrait and gallery card show the exported costume fitted to the game avatar.
 
+## Дед Мороз and Снегурочка
+
+`Authoring/ChristmasWardrobe/frost_moroz.py` and `frost_maiden.py` sculpt both costumes with numpy: cloth hung by the project’s own solver, needlework, fur, hair and ice drawn by code. The reference is a concept drawing made for this project. Meshes, atlases and portraits are in `Mod/HostSuits` (`suit6`, `suit7`), the painted sources in `Authoring/HostSuitShader/Tex`.
+
 ## Cat biscuit
 
 `Mod/CatTreatArt.cs` generates the fish-shaped biscuit mesh and its baked crust texture at runtime. The market icon and the feeding animation use the same model.
+
+## Sky lantern, golden fountain, glasses “2027” and postcard
+
+`Authoring/StallShow/models.py` models all four (`Mod/StallShow/show.bin`) with NumPy in Blender. Blender’s cloth simulation crumples the lantern’s paper.
+No outside models are used. `Authoring/StallShow/paint.py` draws the lantern’s skyline and stars, the fountain’s label and the card’s inside, back and
+gold foil as SVG, sets them with headless Chrome in the open fonts of `Mod/FestiveFonts`, and computes the paper fibres, creases and normal maps with NumPy.
+The shaders are in `Authoring/StallShow/Assets`; `build.py` bakes the Windows bundle.
+
+The six cover pictures (`Authoring/StallShow/covers`, cut to `Mod/StallShow/card-1.jpg` … `card-6.jpg`) are illustrations generated with OpenAI ImageGen
+(`gpt-image-2`). The references were the project’s own pictures from `ServerHost/web/assets/art`.
+
+`Authoring/StallShow/sounds.py` makes the twelve `Audio/show_*.wav`. `show_warm`, `show_rain`, `show_burst`, `show_dies`, `show_on`, `show_neon`,
+`show_digit` and `show_pen` are synthesized. `show_open` and `show_go` also use the project’s take `stall-paper-rustle.wav`, `show_leaf` and `show_shut`
+use `foley-page.wav`, and `show_leaf` uses `winter-room-paper.wav`.
+
+## Soap bubbles and glass tree baubles
+
+`Authoring/StallShow/baubles.py` builds the eight bauble forms, cap, ribbon, soap ring and flask (`Mod/StallShow/glass.bin`) from distance fields and
+curves with NumPy, with no outside models. The bubbles are made at run time. `Authoring/StallShow/paint.py` grows the ice flowers (`Mod/StallShow/frost.jpg`).
+The names on the baubles are set at run time in Marck Script (SIL Open Font License, `Mod/FestiveFonts`).
+
+`Authoring/StallShow/sounds.py` synthesizes `Audio/show_dip.wav`, `show_puff`, `show_breath`, `show_plop`, `show_stand`, `show_tinkle`, `show_ting`,
+`show_hang` and `show_crash` without recordings.
 
 ## Portable bonfire
 
@@ -140,3 +167,69 @@ The clock plaza, snowy skyline and ticking parcel are original procedural meshes
 Rebuild the enamel and uniform shaders from the repository root with `python3 Authoring/Midnight/build.py /path/to/Unity`. Use the Unity 6000.3.28f1 editor executable with Windows Mono build support. A temporary Built-in Pipeline project produces `Mod/Midnight/midnight-d3d11` and `build.json`. Packaging checks the editor version and hashes of both shader sources, the editor script and the bundle.
 
 ClockEnamel reads the material number from the first UV channel and emission from vertex alpha. It shares one clipped planar reflection across the dial, limited to half the camera resolution and 896 pixels wide. MidnightLight releases the render target on exit. Sentinel uses the same hand phase and the positions and colours of the fireworks. The existing StillLand and costume materials remain available if the new shaders cannot load.
+
+## Treats of the New Year stall
+
+The mandarin with its peel and segments, the fortune cookie with its slip, the rooster lollipop, the sushki and the chestnuts in their paper bag (`Mod/Goods/goods.bin`) are original shapes, computed from distance fields and folded sheets by `Authoring/Goods/models.py`; no scan, no photograph and no generated model is in them. Their surface sheets (`Mod/Goods/*.png`) are painted by rule by `Authoring/Goods/sheets.py`, the print on the bag among them (its letters are set in Georgia). The twenty `Audio/goods_*.wav` are synthesised by `Authoring/Goods/sounds.py` from noise and small resonances. Rebuild all three with `python3 Authoring/Goods/build.py art` and `python3 Authoring/Goods/sounds.py` (numpy, scipy, Pillow).
+
+Their shaders (light through peel, pulp, sugar and paper) are built with `python3 Authoring/Goods/build.py bundle`, Unity 6000.3.28f1 with Windows build support, into `Mod/Goods/goods-d3d11`; `Mod/Goods/build.json` names the sources. `build.py look` draws stills with the same shaders and the mod's own `GoodsModels.cs`.
+
+The 64 fortunes (`Mod/GoodsFortunes.cs`) were written for the estate, in Russian and English.
+
+## The guests' own fireworks
+
+The Roman candle, the five rockets, the fire wheel on its post, the box of 36 and the little foot for hard ground (`Mod/Fireworks/fireworks.bin`) are modelled by rule in `Authoring/GuestFireworks/models.py` with the geometry kit of the stall's other show pieces; no scan and no generated model is in them. The pictures on their labels (`Authoring/GuestFireworks/labels/*.jpg`) were drawn by an image model (OpenAI `gpt-image-2`) after our own descriptions; `Authoring/GuestFireworks/labels.py` sets frames, names and small print round them in the mod's open fonts (Ruslan Display, Lobster) and works out where the ink is gold (`labels.jpg`, `labels-f.jpg`, `labels-n.jpg`). The twenty-three `Audio/salute_*.wav` are synthesised by `Authoring/GuestFireworks/sounds.py` from noise, tones and small resonances; nothing in them is recorded.
+
+What is seen in the sky has no pictures at all: `Authoring/GuestFireworks/Assets/Salute*.shader` work out every star, tail, spark, feather and fold from the room's clock. They are built with `python3 Authoring/GuestFireworks/build.py /path/to/Unity` (6000.3.28f1 with Windows build support) into `Mod/Fireworks/fireworks-d3d11`; `Mod/Fireworks/build.json` names the sources.
+
+## The guiding star and the call
+
+The star, its footsteps of light, the ring round a friend and the hand bell with its handle and ribbon are made in code (`Mod/GuideLook.cs`, `Mod/GuideStar.cs`); nothing is imported. Their shaders are in `Authoring/GuideStar/Assets`; `python3 Authoring/GuideStar/build.py /path/to/Unity` (editor 6000.3.28f1 with Windows build support) bakes them into `Mod/GuideStar/guide-d3d11`. The three sounds (`foley-callbell`, `foley-guidechime`, `foley-guideway`) are reckoned by `Authoring/GuideStar/sounds.py` from the modes of a small bell and of glass; no recording and no generator is behind them.
+
+## The great tree outdoors
+
+But for the fourteen glass figures nothing here comes from an image generator, and nothing from outside. `Authoring/GreatTree/needles.py` draws the needle sheet (`Mod/GreatTree/needles*.png`) needle by
+needle from one seed. Boughs, bulbs, wires, the oak stage, presents, star, baskets and ornaments are grown by rule in `Mod/GreatTree*.cs`; `Authoring/GreatTree/solid.py`
+writes what of it is solid (`Server/data/great_tree.json`, read by the world and the mod). The shaders are in `Authoring/GreatTree/Assets`; `build.py` bakes the Windows bundle.
+
+The fourteen blown glass figures (`Mod/GreatTree/toys.bin`, `toys.jpg`, `toys-n.jpg`) were designed for the estate on one drawing, `Authoring/GreatTree/toys/sheet.png`, made with OpenAI
+`gpt-image-2` after our own description, without any reference picture. No generated or scanned model is in them: `Authoring/GreatTree/toys/toys.py` cuts each out, fills its outline
+with air as a glass blower's mould of two halves does, turns balls, icicle, balloon, caps and loops, and lays the drawing on them. Cut drops, pearl chain, velvet ribbon and stained lanterns are made by rule
+in `Mod/GreatTreeToys.cs` and `Authoring/GreatTree/Assets/TreeToy.shader`.
+
+`Authoring/GreatTree/sounds.py` makes `Audio/tree_tenth.wav` and `tree_basket.wav` with the tools of the stall's show pieces; all are synthesised, no recording is used.
+
+The count, the finale and the small show (`Mod/GreatTree/tree_*.wav`, stereo, 48 kHz) are a piece of our own for orchestra and glass: `Authoring/GreatTree/finale_music.py` renders it, with the
+bells, the room and the blow of `count3.py`; `finale_sounds.py` cuts it to the tree's timetable and makes the hush, the lever and the small show. The orchestra's instruments are the sound font
+MuseScore_General (MIT licence): FluidR3, Copyright (c) 2000-02 Frank Wen; FluidR3Mono, Copyright (c) 2014-17 Michael Cowgill; adaptation for MuseScore_General, Copyright (c) 2018-19
+S. Christian Collins; Temple Blocks, Copyright (c) 2002 Ethan Winer; Drumline Cymbals, Copyright (c) 2016 Michael Schorsch. Only sounds rendered with it are shipped, not the font. No voice, no words, no known tune.
+
+## The living fox
+
+The sculpt is a generation of our own by Meshy 7.5 through its API (30 credits) from three reference pictures made with OpenAI ImageGen after the estate's earlier sleigh fox. Mesh, eyes, lids, mouth, teeth, collar, bell, skeleton and the lie of the fur are fitted by `Authoring/fox/build.py` into `Mod/Grounds/Fox.glb`; the hairs (`Mod/Fox/strands.png`) are computed. Her voice (`Audio/fox-*.wav`) is synthesised by `Authoring/fox/voice.py`, without any recording. The shaders in `Mod/Fox/fox-d3d11` are built from `Authoring/fox/Shaders`. Hashes and steps: `Authoring/fox/README.md`.
+
+## The bar (cocktails, tools, sounds, the bartender)
+- Ten glasses, their garnish, the tools in the bartender's hands: arithmetic at run time (`Mod/CocktailShapes.cs`, `Mod/BarMix.cs`), no model files.
+- Drinks, mist and flame: our own shaders (`Authoring/Cocktails/Assets`, built by `CocktailBundle`), after the idea of the sparkling wine's bottle.
+- 22 sounds `Audio/bar_*.wav`: synthesised by `Authoring/Cocktails/sounds.py`, no recordings.
+- Outfits `BartenderBlack`, `BartenderWine`: built in Blender by `Authoring/ChristmasWardrobe/staff_bartender.py`.
+
+## The bar «Полярная звезда»
+
+Everything of the bar is original and made by the scripts in `Authoring/Bar`; no generated model, picture or recording is in it.
+
+- Measures, colliders, seats and lamps: `plan.py` writes `bar.json` (the same file is read by the server, `Server/data/bar.json`). Run it after every change of a measure.
+- Shapes: `shapes.py`, `room.py`, `goods.py`, `outside.py` (arithmetic only: lathes, mouldings, boxes). The neon «Бар» in the passage is traced from the letters of Marck Script.
+- The sign over the back bar bears the server's name (the one the lobby shows), so it is not among the packed shapes: `script.py` traces the middle line of 407 letters of Marck Script, with their widths and pairs, into `Mod/Bar/script.bin` (44 KB); `Mod/BarScript.cs` lays a name out and bends the tubes when the bar stands or the name changes. `ci/sign-tests` checks it and writes signs that `still.py` can draw (`SIGN=a.sign`). The light on wall and beam stays the one baked with «Полярная звезда».
+- Light: `ray.py` works it out for every corner (straight from the lamps, then thrown back twice); `pack.py` writes `Mod/Bar/bar.bin`, `round.jpg` (the room all round, for reflections), `sheet.jpg` and `ferns.png`.
+  `verify.py` finds faces that look the wrong way, `still.py` draws stills without Unity.
+- Labels, menu, dials and frost: `sheet.py`. All names on labels are invented. The eight framed photographs are toned prints of this project's own published pictures (`Map/*.jpg`, `Map/Starlight-Cabaret-Depot.png`).
+  Fonts: those of `Mod/FestiveFonts` (SIL Open Font License 1.1).
+- Shaders: `Authoring/Bar/Assets`, built for Windows/D3D11 with `python3 Authoring/Bar/build.py /path/to/Unity` into `Mod/Bar/bar-d3d11`.
+- Music (`Mod/Bar/lounge-1.ogg`, `-2`, `-3`, played one after another by `Mod/BarMusic.cs`), not ours:
+  - "Cool Vibes" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, https://creativecommons.org/licenses/by/4.0/
+  - "Bossa Antigua" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, https://creativecommons.org/licenses/by/4.0/
+  - "Vibing Over Venus" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, https://creativecommons.org/licenses/by/4.0/
+
+  Changed: the silence at the ends cut, the level evened, re-encoded; in the game they fade in and out.
+- The record of our own (`Mod/BarRecord.cs`) is an original piece, made by the program; it plays when none of those files is in the package. The other sounds in the bar are recordings the mod already has.

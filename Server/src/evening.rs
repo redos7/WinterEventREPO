@@ -10,7 +10,9 @@
 // are away. Stars and the open poll are kept in the ledger's side file (`evening`), which an older world ignores and drops.
 //
 // Nobody learns from an answer what they may not know: a call to an operator out of sight, or from one, is answered as any
-// other and goes nowhere; the place a call comes from is one of a few public words, and every other place is "outside".
+// other and goes nowhere, and one to somebody in a secret place comes back as any other. The caller's OWN place is no secret to
+// them: from where no friend could be led to, a call is refused with the reason (`call_from:…`), nobody hears of it and no
+// wait begins. So the place a call comes from is always public: one of a few words, else "outside".
 
 const ASK_TEXT: usize = 120;
 const ASK_ANSWER: usize = 32;
@@ -124,12 +126,32 @@ pub(crate) struct Evening {
 fn evening_place(p: Vector) -> &'static str {
     if !(-1.1..=3.4).contains(&p.y) { return "outside"; }
     if p.x.abs() <= 7.5 && p.z.abs() <= 7.5 { return "hall"; }
+    if in_bar(p - Vector::Y * 0.85) { return "bar"; }
     if (-9. ..=13.).contains(&p.x) && (-57. ..=-42.6).contains(&p.z) { return "pond"; }
     let near = |x: f32, z: f32, reach: f32| (p.x - x).hypot(p.z - z) < reach;
     if near(17.2, -30.15, 4.) { "booth" } else if (p.x - 20.5).hypot(p.z + 25.) < 9. && (p.x - 20.5).hypot(p.z + 25.) <= (p.x - 26.88).hypot(p.z + 17.1) { "market" } else if near(26.88, -17.1, 9.) { "station" } else { "outside" }
 }
 
+/// The places one finds by oneself, on open ground: nobody is led there, nobody calls from there (the client's EveningPlaces.Found).
+const FOUND: [[f32; 2]; 5] = [[-42.25, 24.35], [36.8, -59.2], [-39.4, -63.5], [-24., -63.2], [39.1, -28.2]];
+/// The estate's open ground and the hall (the client's EveningPlaces.Open).
+fn evening_open(p: Vector) -> bool {
+    (-46. ..=49.).contains(&p.x) && (-70. ..=33.).contains(&p.z) && (-1.1..=3.4).contains(&p.y) && FOUND.iter().all(|s| (p.x - s[0]).hypot(p.z - s[1]) >= 3.6)
+}
+
 impl Room {
+    /// Why nobody can be called from where they stand, in a word; None: they can. Near a place one finds by oneself it is "away",
+    /// as on a roof: a passer-by must not learn from it that there is something to find.
+    fn evening_shut(&self, actor: i32) -> Option<&'static str> {
+        let p = &self.players[&actor];
+        // Out of sight: answered as any other, told to nobody (evening_call).
+        if p.role.hidden || p.role.flying { return None; }
+        if self.is_jailed(actor) || p.mine { return Some("prison"); }
+        if self.activities.riding(&actor) || self.jail.stows(actor) { return Some("train"); }
+        if p.wing.is_some() { return Some("room"); }
+        if p.in_doorway() { return Some("secret"); }
+        (!evening_open(self.physics.bodies[p.body].translation() - self.map.point([0.; 3]))).then_some("away")
+    }
     pub(crate) fn evening_command(&mut self, actor: i32, command: EveningCommand) -> Result<()> {
         let kind = self.players.get(&actor).filter(|p| !p.removed).ok_or("not_joined")?.role.kind;
         // What is kept is written soon after (engine/checkpoint.rs marks).
@@ -233,8 +255,10 @@ impl Room {
         if self.evening_quiet() { return Err("party_running".into()); }
         if to == actor { return Err("call_self".into()); }
         if to != 0 && !self.players.get(&to).is_some_and(|p| !p.removed) { return Err("target_not_joined".into()); }
+        // Their own place first: it depends on nobody else, so it says nothing of the one who is called.
+        if let Some(why) = self.evening_shut(actor) { return Err(format!("call_from:{why}")); }
         // The mine is known to all, and nobody comes or goes.
-        if self.is_jailed(actor) || self.is_jailed(to) { return Err("call_unreachable".into()); }
+        if self.is_jailed(to) { return Err("call_unreachable".into()); }
         let now = self.tick;
         let since = |s: f64, at: u64| now < at + crate::ticks(s);
         let left = |s: f64, at: u64| ((at + crate::ticks(s) - now) as f32 / crate::TICK_HZ as f32).ceil() as u32;

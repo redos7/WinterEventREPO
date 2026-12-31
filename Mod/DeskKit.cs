@@ -260,6 +260,8 @@ namespace StarlightCabaret
         internal string Value{get;private set;}="";internal bool Focused{get;private set;}bool hovering;float blink;
         /// Shown as asterisks (the room password window).
         internal bool Masked;
+        /// Of a longer text only the end that fits is shown, so many letters (0: all of it).
+        internal int Window;string Fits(string s)=>Window>0&&s.Length>Window?"…"+s.Substring(s.Length-Window):s;
         internal static DeskField Typing;
         /// The frame a field let go of the keyboard: the Esc that did it must not also close the desk.
         internal static int ReleasedFrame=-10;
@@ -282,7 +284,7 @@ namespace StarlightCabaret
         void Paint()
         {
             bool focused=Focused||PadKeyboard.For(Area);string caret=focused&&(Time.unscaledTime*2%2)<1.2f?"|":" ";
-            DeskKit.Say(text,Value.Length==0&&!focused?hint:(Masked?new string('*',Value.Length):Value)+(focused?caret:""));DeskKit.Tint(text,Value.Length==0&&!focused?DeskKit.Dim:DeskKit.Ink);
+            DeskKit.Say(text,Value.Length==0&&!focused?hint:(Masked?new string('*',Value.Length):Fits(Value))+(focused?caret:""));DeskKit.Tint(text,Value.Length==0&&!focused?DeskKit.Dim:DeskKit.Ink);
             DeskKit.Tint(edge,focused?DeskKit.Gold:hovering?new Color(1,1,1,.35f):DeskKit.Line);
         }
         internal void Frame()
@@ -322,8 +324,8 @@ namespace StarlightCabaret
     /// outside its buttons selects it; a row may be dragged (to a team chip, a room card).
     internal sealed class DeskRows
     {
-        internal struct Item{internal string Key,Text,Tag;internal Color? Colour;internal (string label,UnityAction action)[] Buttons;internal Action Select;internal bool Selected;internal object Drag;internal string Poster;internal Color? Swatch;/** The player's title, beside the words. */internal Titles.Title Title;}
-        sealed class Row{internal RectTransform Rect;internal Image Shade;internal TextMeshProUGUI Text,Tag;internal List<MenuButton> Buttons=new List<MenuButton>();internal string Shape;internal Item Item;internal RawImage Poster;internal string PosterUrl;internal Image Swatch;}
+        internal struct Item{internal string Key,Text,Tag;internal Color? Colour;internal (string label,UnityAction action)[] Buttons;internal Action Select;internal bool Selected;internal object Drag;internal string Poster;/** (2.37) A video's id for its wide picture; "": none, its stand-in. */internal string Still;internal Color? Swatch;/** The player's title, beside the words. */internal Titles.Title Title;}
+        sealed class Row{internal RectTransform Rect;internal Image Shade;internal TextMeshProUGUI Text,Tag;internal List<MenuButton> Buttons=new List<MenuButton>();internal string Shape;internal Item Item;internal RawImage Poster,Still;internal string PosterUrl;internal Image Swatch;}
         readonly DeskKit kit;internal readonly RectTransform Area;readonly float rowHeight,textSize,buttonScale,tagWidth,columnWidth;readonly int visible,perColumn;readonly List<Row> rows=new List<Row>();
         internal int From;internal int Count{get;private set;}List<Item> items=new List<Item>();internal string Empty="";TextMeshProUGUI empty,more;bool hovering;
         internal Action<object,string> BeginDrag;internal Action Changed;
@@ -347,7 +349,7 @@ namespace StarlightCabaret
             {
                 int at=From+i;bool has=at<Count;
                 if(!has){if(i<rows.Count&&rows[i].Rect)DeskKit.Show(rows[i].Rect,false);continue;}
-                var item=items[at];string shape=string.Join("|",item.Buttons?.Select(b=>b.label)??Enumerable.Empty<string>())+"|"+(item.Poster!=null)+(item.Swatch!=null);
+                var item=items[at];string shape=string.Join("|",item.Buttons?.Select(b=>b.label)??Enumerable.Empty<string>())+"|"+(item.Poster!=null)+(item.Swatch!=null)+(item.Still!=null);
                 while(rows.Count<=i)rows.Add(new Row());var row=rows[i];
                 if(!row.Rect||row.Shape!=shape){Build(row,i,item,shape);rebuilt=true;}
                 DeskKit.Show(row.Rect,true);row.Item=item;if(item.Select!=null||item.Buttons==null||item.Buttons.Length==0)PadSpot.Make(row.Rect,null,new Vector2(5,rowHeight/2));
@@ -356,6 +358,7 @@ namespace StarlightCabaret
                 for(int k=0;k<row.Buttons.Count&&item.Buttons!=null&&k<item.Buttons.Length;k++)DeskKit.Rebind(row.Buttons[k],item.Buttons[k].action);
                 if(row.Swatch)DeskKit.Tint(row.Swatch,item.Swatch??Color.clear);
                 if(row.Poster&&row.PosterUrl!=item.Poster){row.PosterUrl=item.Poster;Poster(row);}
+                if(row.Still){var t=VideoPosters.Or(item.Still.Length>0?item.Still:null);if(row.Still.texture!=t)QuestConsole.Fill(row.Still,t);}
             }
             if(rebuilt)Changed?.Invoke();
         }
@@ -366,7 +369,7 @@ namespace StarlightCabaret
         }
         void Build(Row row,int i,Item item,string shape)
         {
-            if(row.Rect)UnityEngine.Object.Destroy(row.Rect.gameObject);row.Buttons.Clear();row.Shape=shape;row.Poster=null;row.PosterUrl=null;row.Swatch=null;
+            if(row.Rect)UnityEngine.Object.Destroy(row.Rect.gameObject);row.Buttons.Clear();row.Shape=shape;row.Poster=row.Still=null;row.PosterUrl=null;row.Swatch=null;
             float w=columnWidth;
             // «Quest row»: the name the release probes look rows up by.
             row.Rect=DeskKit.Node("Quest row",Area,(i/perColumn)*(columnWidth+8),(i%perColumn)*rowHeight,w,rowHeight);
@@ -381,6 +384,7 @@ namespace StarlightCabaret
             float left=6;
             if(item.Swatch!=null){row.Swatch=DeskKit.Box("Swatch",row.Rect,0,0,4,rowHeight,item.Swatch.Value);left+=3;}
             if(item.Poster!=null){var p=new GameObject("Film poster",typeof(RectTransform),typeof(RawImage));p.transform.SetParent(row.Rect,false);DeskKit.Put((RectTransform)p.transform,4,1,(rowHeight-2)*.68f,rowHeight-2);row.Poster=p.GetComponent<RawImage>();row.Poster.raycastTarget=false;left+=(rowHeight-2)*.68f+4;}
+            if(item.Still!=null){float sw=(rowHeight-2)*16/9;var p=new GameObject("Video picture",typeof(RectTransform),typeof(RawImage));p.transform.SetParent(row.Rect,false);DeskKit.Put((RectTransform)p.transform,2,1,sw,rowHeight-2);row.Still=p.GetComponent<RawImage>();row.Still.raycastTarget=false;left+=sw;}
             if(tagWidth>0){row.Tag=kit.Text("Tag",row.Rect,right-tagWidth,rowHeight/2,tagWidth,rowHeight-2,textSize-1,DeskKit.Dim,TextAlignmentOptions.Right);right-=tagWidth+6;}
             DeskKit.Put(row.Text.rectTransform,left,rowHeight/2-(rowHeight-2)/2-6,right-left,rowHeight-2+12);
         }

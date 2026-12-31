@@ -181,7 +181,7 @@
   }
 
   // ---------------------------------------------------------------- costumes
-  var SKINS_TOTAL = 53;   // costumes in the mod; the page shows the portraits it has art for
+  var SKINS_TOTAL = 55;   // costumes in the mod; the page shows the portraits it has art for
   function renderSkins() {
     var line = $('lineup');
     clear(line);
@@ -522,7 +522,7 @@
     var mod = str(v.mod, 32), world = str(v.world, 16);
     return mod ? (world ? mod + ' · ' + world : mod) : world;
   }
-  var ROLE_KEYS = { host: 'role.host', dj: 'role.dj', operator: 'role.operator', jury: 'role.jury', guest: 'role.guest' };
+  var ROLE_KEYS = { host: 'role.host', dj: 'role.dj', operator: 'role.operator', jury: 'role.jury', bartender: 'role.bartender', guest: 'role.guest' };
   var WHERE_KEYS = { hall: 'where.hall', room: 'where.room', outside: 'where.outside', train: 'where.train' };
   var SRC = { youtube: 'YouTube', vk: 'VK Video', plex: 'Plex' };
 
@@ -615,7 +615,7 @@
       return { name: str(x.name, 32) || '?', title: title, role: ROLE_KEYS[x.role] ? x.role : 'guest', team: team,
         where: WHERE_KEYS[x.where] ? x.where : null, score: num(x.score) || 0 };
     });
-    var rank = { host: 0, dj: 1, operator: 2, jury: 3, guest: 4 };
+    var rank = { host: 0, dj: 1, operator: 2, jury: 3, bartender: 4, guest: 5 };
     rows.sort(function (a, b) {
       return (rank[a.role] - rank[b.role]) || (b.score - a.score) || a.name.localeCompare(b.name);
     });

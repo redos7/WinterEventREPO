@@ -165,24 +165,33 @@ fn a_press_just_before_landing_jumps_on_landing() {
 
 #[test]
 fn broadcaster_camera_input_is_not_a_world_revision() {
-    let mut r = Room::new("screen".into(), Arc::new(map()), 1).unwrap();
-    r.open = true;
-    r.join(1, "operator".into()).unwrap();
-    r.join(2, "guest".into()).unwrap();
-    for _ in 0..red_native_world::ticks(2.) {
-        r.step();
-    }
-    r.set_role(1, StageRole::Operator).unwrap();
-    r.action(1, Action::RoleBroadcast).unwrap();
-    let before = r.revision;
-    for seq in 1..=90u32 {
-        r.input(1, Input { seq, pitch: seq as f32 / 3., fov: 60., yaw: seq as f32, ..Default::default() }).unwrap();
-        r.input(2, Input { seq, ..Default::default() }).unwrap();
-        r.step();
-    }
+    // The same room twice, one seed: in one the operator's camera moves, in the other it stands. (Since the fox lives, the world has news of its own while nobody does anything:
+    // what the camera adds to them is told here, and that is nothing.)
+    let play = |moving: bool| {
+        let mut r = Room::new("screen".into(), Arc::new(map()), 1).unwrap();
+        r.open = true;
+        r.join(1, "operator".into()).unwrap();
+        r.join(2, "guest".into()).unwrap();
+        for _ in 0..red_native_world::ticks(2.) {
+            r.step();
+        }
+        r.set_role(1, StageRole::Operator).unwrap();
+        r.action(1, Action::RoleBroadcast).unwrap();
+        let before = r.revision;
+        for seq in 1..=90u32 {
+            let (pitch, yaw) = if moving { (seq as f32 / 3., seq as f32) } else { (0., 0.) };
+            r.input(1, Input { seq, pitch, fov: 60., yaw, ..Default::default() }).unwrap();
+            r.input(2, Input { seq, ..Default::default() }).unwrap();
+            r.step();
+        }
+        let rise = r.revision - before;
+        (r, rise)
+    };
+    let ((mut r, with), (_, without)) = (play(true), play(false));
     // Not a single revision: the adapter answers each with the whole room to clients of the first protocol. The
     // published "look" (2.34.19, others' heads) changes on the row and rides the adapter's once-a-second state.
-    assert_eq!(r.revision, before, "camera motion must not force state resends");
+    assert_eq!(with, without, "camera motion must not force state resends");
+    assert!(without < 10, "a quiet room has little to tell in a second and a half: {without}");
     assert_eq!(r.snapshot()["players"][0]["look"], 30, "the operator's look is on the row all the same");
     // The pose itself is still canonical for the periodic snapshot and the
     // transport's small pose event.

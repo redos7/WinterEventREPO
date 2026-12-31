@@ -59,6 +59,7 @@ namespace StarlightCabaret
         string room;
         Recorder recorder;
         readonly Dictionary<Speaker,int> speakers=new Dictionary<Speaker,int>();
+        readonly Dictionary<int,float> walls=new Dictionary<int,float>();
         static readonly AccessTools.FieldRef<DataDirector,bool> Muted=AccessTools.FieldRefAccess<DataDirector,bool>("toggleMute");
         static readonly AccessTools.FieldRef<SessionManager,string> Device=AccessTools.FieldRefAccess<SessionManager,string>("micDeviceCurrent");
         string selectedDevice;float nextDeviceCheck;
@@ -88,7 +89,7 @@ namespace StarlightCabaret
             var source=go.AddMapSound(MapBus.Voice);source.SetAudible(false);source.spatialBlend=1;source.rolloffMode=AudioRolloffMode.Linear;source.minDistance=1.5f;source.maxDistance=28;source.dopplerLevel=0;source.playOnAwake=false;
             if(data is Props metadata&&metadata["volume"] is int gain)source.volume=Mathf.Clamp01(gain*.01f);
             var speaker=go.AddComponent<Speaker>();speakers[speaker]=playerId;
-            speaker.OnRemoteVoiceRemoveAction+=s=>{speakers.Remove(s);if(s)Destroy(s.gameObject);};return speaker;
+            speaker.OnRemoteVoiceRemoveAction+=s=>{speakers.Remove(s);walls.Remove(playerId);if(s)Destroy(s.gameObject);};return speaker;
         }
         protected override void Update()
         {
@@ -105,13 +106,17 @@ namespace StarlightCabaret
                 // (2.35) The glass between us: the voice comes from where the guest is seen, through a filter.
                 Vector3 heardAt=default;bool giant=false,through=view&&Places.VoiceThrough(entry.Key.transform.position,out heardAt,out giant);
                 if(through)entry.Key.transform.position=heardAt;
+                // The bar's wall: who stands on its other side is heard dull and low while its door is shut, and as ever through the open one. (Not who speaks by the hall's loudspeakers: those know the door.)
+                float leaf=1;if(!through&&view&&!StageRoles.Amplified(actor)&&StagePA.Ears() is {} ears&&ears&&Bar.Between(ears.position-CabaretPlugin.Origin,view.position-CabaretPlugin.Origin,out float ajar,out _))leaf=ajar;
+                if(!walls.TryGetValue(entry.Value,out float wall))wall=leaf;walls[entry.Value]=wall=Mathf.MoveTowards(wall,leaf,Time.unscaledDeltaTime*4);
                 var muffle=entry.Key.GetComponent<AudioLowPassFilter>();
-                if(through&&!muffle)muffle=entry.Key.gameObject.AddComponent<AudioLowPassFilter>();
-                if(muffle){muffle.enabled=through&&giant;muffle.cutoffFrequency=780;}
+                if((through||wall<1)&&!muffle)muffle=entry.Key.gameObject.AddComponent<AudioLowPassFilter>();
+                // (Once made it stays switched on and only its corner glides: switching a filter clicks. 800 Hz behind the shut door.)
+                if(muffle){bool open=!through&&wall>=1;muffle.enabled=!open||muffle.enabled&&muffle.cutoffFrequency<21000;muffle.cutoffFrequency=through?giant?780:22000:800*Mathf.Pow(22000f/800,wall);}
                 var thin=entry.Key.GetComponent<AudioHighPassFilter>();
                 if(through&&!giant&&!thin)thin=entry.Key.gameObject.AddComponent<AudioHighPassFilter>();
                 if(thin){thin.enabled=through&&!giant;thin.cutoffFrequency=1300;}
-                pa.Trim=LocalGain(actor)*HostGain(actor)*HostHall.VoiceGain(actor)*(view?Places.FilmVoice(view.position):1);pa.Frame(actor);
+                pa.Trim=LocalGain(actor)*HostGain(actor)*HostHall.VoiceGain(actor)*(view?Places.FilmVoice(view.position):1)*Mathf.Lerp(.35f,1,wall);pa.Frame(actor);
                 // The server sends a voice only to its zone. Somebody who becomes audible again after a silence (walked into
                 // my room, or their room went on the stage screen) would otherwise be mute for up to 2.5 s: see Resync.
                 bool audible=Audible(actor);if(audible&&(!heard.TryGetValue(entry.Value,out bool was)||!was))Resync(entry.Value);heard[entry.Value]=audible;
@@ -165,6 +170,11 @@ namespace StarlightCabaret
         /// «Тише для всех»: the host's setting for a player, from the server (0..1).
         internal static float HostGain(int actor)=>Mathf.Clamp01(((int?)StageRoles.Player(actor)?["gain"]??100)*.01f);
         /// How loud somebody is right now, as I hear them (my own microphone for myself): 0..1.
+        /// While the whole estate bows its head for the great tree (GreatTree.Bow: the listener's own volume goes down) the guests' voices stay as they are.
+        internal static void OverBow(bool on)
+        {
+            foreach(var voice in UnityEngine.Object.FindObjectsByType<Speaker>(UnityEngine.FindObjectsSortMode.None))if(voice&&voice.GetComponent<AudioSource>() is {} source&&source)source.ignoreListenerVolume=on;
+        }
         internal float LevelOf(int actor)
         {
             if(actor==CabaretNetwork.Actor)return LocalLevel;

@@ -185,6 +185,14 @@ namespace StarlightCabaret
             return weights;
         }
 
+        /// Four numbers a vertex, the first three a direction (which way hair lies, how long it is).
+        internal Vector4[] Directions(int accessor)
+        {
+            var (p, count, step) = Access(accessor, 16); var v = new Vector4[count];
+            for (int i = 0; i < count; i++, p += step) v[i] = new Vector4(BitConverter.ToSingle(buffer, p), BitConverter.ToSingle(buffer, p + 4), -BitConverter.ToSingle(buffer, p + 8), BitConverter.ToSingle(buffer, p + 12));
+            return v;
+        }
+
         /// (2.34.33) What FillMesh gives a one-primitive mesh, as arrays: no Unity call, so a worker may read it.
         internal (Vector3[] vertices, Vector3[] normals, Vector2[] uv, int[] triangles) MeshArrays(int meshIndex)
         {

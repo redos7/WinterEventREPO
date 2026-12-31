@@ -30,9 +30,30 @@ namespace StarlightCabaret
             fill=new Mesh{name="Stage card bar"};made.Add(fill);barFill=Paint("Fill",fill,2515,Gold);
             if(!star){star=new Texture2D(64,64,TextureFormat.RGBA32,true){name="Stage card star",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};star.SetPixels32(Points(64));star.Apply(true,true);}
             var point=GameObject.CreatePrimitive(PrimitiveType.Quad);point.name="Star";UnityEngine.Object.Destroy(point.GetComponent<Collider>());point.transform.SetParent(root.transform,false);point.transform.localPosition=At(640,100);point.transform.localScale=Vector3.one*.27f;
-            var shine=new Material(Shader.Find("Sprites/Default")){mainTexture=star,color=Gold,renderQueue=2511};made.Add(shine);var pr=point.GetComponent<Renderer>();pr.sharedMaterial=shine;pr.shadowCastingMode=ShadowCastingMode.Off;pr.receiveShadows=false;
+            var shine=new Material(Shader.Find("Sprites/Default")){mainTexture=star,color=Gold,renderQueue=2512};made.Add(shine);var pr=point.GetComponent<Renderer>();pr.sharedMaterial=shine;pr.shadowCastingMode=ShadowCastingMode.Off;pr.receiveShadows=false;
             kicker=Line("Kicker",At(640,165),.235f,Gold);title=Line("Title",At(640,302),.42f,Cream);status=Line("Status",At(640,508),.285f,Cream);after=Line("After",At(640,618),.20f,Dim);after.rectTransform.sizeDelta=new Vector2(LowWide,.5f);after.overflowMode=TextOverflowModes.Ellipsis;
+            // (2.37) The video's own picture inside the gold line, darker where words stand on it.
+            still=new GameObject("Still");still.transform.SetParent(root.transform,false);still.transform.localPosition=Vector3.back*.008f;stillMesh=new Mesh{name="Stage card still"};made.Add(stillMesh);still.AddComponent<MeshFilter>().sharedMesh=stillMesh;
+            stillInk=new Material(Shader.Find("Sprites/Default")){color=new Color(1,1,1,0),renderQueue=2511};made.Add(stillInk);var sr=still.AddComponent<MeshRenderer>();sr.sharedMaterial=stillInk;sr.shadowCastingMode=ShadowCastingMode.Off;sr.receiveShadows=false;still.SetActive(false);
             root.SetActive(false);
+        }
+        readonly GameObject still;readonly Mesh stillMesh;readonly Material stillInk;Texture stillOf;float stillOpen;
+        // How bright the picture is from top to bottom (y of the 720): heading, title, bar and what is going on stay readable on any of them.
+        static readonly (float y,float light)[] Light={(47,.60f),(130,.52f),(205,.46f),(330,.40f),(440,.42f),(540,.38f),(673,.30f)};
+        /// The picture behind the words; null: only the velvet.
+        internal void Still(Texture t)
+        {
+            if(stillOf==t&&(t||!still.activeSelf))return;stillOf=t;if(!t){still.SetActive(false);stillOpen=0;return;}
+            const float left=47,right=1233,top=47,low=673;float have=(float)t.width/t.height,want=(right-left)/(low-top),wide=1,high=1,inset=0;
+            // Cut to the frame when it is about as wide; an upright one stands in the middle, whole.
+            if(have>=want)wide=want/have;else if(have>1.2f)high=have/want;else inset=(right-left-(low-top)*have)/2;
+            int n=Light.Length;var v=new Vector3[n*2];var u=new Vector2[n*2];var c=new Color[n*2];var tri=new int[(n-1)*6];
+            for(int i=0;i<n;i++)
+            {
+                float y=Light[i].y,k=(low-y)/(low-top);for(int j=0;j<2;j++){v[i*2+j]=At(j==0?left+inset:right-inset,y);u[i*2+j]=new Vector2(.5f+(j-.5f)*wide,.5f+(k-.5f)*high);c[i*2+j]=new Color(Light[i].light,Light[i].light,Light[i].light,1);}
+                if(i>0){int a=i*6-6,b=i*2-2;tri[a]=b;tri[a+1]=b+1;tri[a+2]=b+2;tri[a+3]=b+2;tri[a+4]=b+1;tri[a+5]=b+3;}
+            }
+            stillMesh.Clear();stillMesh.vertices=v;stillMesh.uv=u;stillMesh.colors=c;stillMesh.triangles=tri;stillMesh.RecalculateBounds();stillInk.mainTexture=t;still.SetActive(true);
         }
         TextMeshPro Line(string name,Vector3 at,float capital,Color colour)
         {
@@ -61,7 +82,7 @@ namespace StarlightCabaret
             share=part;busy=works;
         }
         /// Only the line of what is going on, low, below the words of a song that runs without a picture.
-        internal void Say(string doing,string below){Set(kicker,"",TextWide);if(saidTitle!=""){saidTitle="";title.text="";}Set(status,doing,TextWide);Set(after,below,TextWide);share=-1;busy=false;late=1;}
+        internal void Say(string doing,string below){Still(null);Set(kicker,"",TextWide);if(saidTitle!=""){saidTitle="";title.text="";}Set(status,doing,TextWide);Set(after,below,TextWide);share=-1;busy=false;late=1;}
         void Set(TextMeshPro t,string text,float wide)
         {
             text??="";if(t.text==text)return;float unit=StageScreen.Capital(t.font),most=(t==kicker?.235f:.20f)/unit;
@@ -92,13 +113,14 @@ namespace StarlightCabaret
         static bool Has(TMP_FontAsset face,string text){foreach(char c in text)if(!char.IsWhiteSpace(c)&&!face.HasCharacter(c,false,true))return false;return true;}
 
         /// It turns to something else: quiet again, a title and nothing more.
-        internal void Fresh(){shownAt=Time.unscaledTime;late=0;filled=-1;}
+        internal void Fresh(){shownAt=Time.unscaledTime;late=0;filled=-1;Still(null);}
         internal void Show(bool on){if(!root||up==on)return;up=on;root.SetActive(on);if(on)Fresh();}
         /// Every frame while it is up. The bar and what is going on come only when it takes a moment: most cards are a title and nothing else.
         internal void Tick(bool now=false)
         {
             if(!up)return;float dt=Mathf.Min(Time.unscaledDeltaTime,.1f);
             late=now?1:Mathf.MoveTowards(late,Time.unscaledTime-shownAt>.8f?1:0,dt/.3f);
+            if(still.activeSelf){stillOpen=Mathf.MoveTowards(stillOpen,1,dt/.5f);Fade(stillInk,stillOpen*stillOpen*(3-2*stillOpen));}
             StageVeil.Dim(kicker);StageVeil.Dim(title);StageVeil.Dim(status,late);StageVeil.Dim(after,late);
             bool has=share>=0;if(bar.activeSelf!=has)bar.SetActive(has);
             if(has)

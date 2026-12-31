@@ -12,21 +12,27 @@ namespace StarlightCabaret
     // Four costumes of the host's that move: the angel, the demon, the king, the lady (the world's side: Server/src/host_suits.rs).
     // Drawn as the single ones are (FineryModel), but anybody who is the host may have them. Each is read from the disk the
     // first time somebody in the room has it on, or looks at it in the wardrobe. What only one pair of them does is in
-    // HostAngel.cs, HostDemon.cs, HostKing.cs and HostGowns.cs.
+    // HostAngel.cs, HostDemon.cs, HostKing.cs and HostGowns.cs. Two more are for every guest: Дед Мороз and Снегурочка (HostFrost.cs).
     internal static class HostSuits
     {
         internal const int First = 54, Count = 4, Angel = 0, Demon = 1, King = 2, Lady = 3;
         /// The prison's robe is made and moves as they do, but is nobody's to choose (PrisonRobe.cs).
         internal const int Robe = 4;
+        /// Дед Мороз and Снегурочка: presets of their own, no role needed.
+        internal const int Moroz = 5, Maiden = 6, Frost = 62, Pair = 2;
         sealed class Suit { internal FineryModel Model; internal HostChains.Plan Chains; internal Texture2D Portrait; internal readonly List<Texture2D> Pictures = new(); internal bool Failed, Coming; internal FineryModel Making; internal AssetBundleCreateRequest Opening; }
-        static readonly Suit[] suits = { new(), new(), new(), new(), new() };
+        static readonly Suit[] suits = { new(), new(), new(), new(), new(), new(), new() };
         /// What an older client, or an older server, has instead (HOST_SUIT_COVERS).
-        static readonly int[] covers = { 19, 18, 25, 28 };
+        static readonly int[] covers = { 19, 18, 25, 28, 0, 9, 10 };
         static bool shaders;
 
-        internal static bool Is(int preset) => preset >= First && preset < First + Count;
+        internal static bool Is(int preset) => preset >= First && preset < First + Count || Guests(preset);
+        internal static bool Guests(int preset) => preset >= Frost && preset < Frost + Pair;
+        static int KindOf(int preset) => Guests(preset) ? Moroz + preset - Frost : preset - First;
         internal static bool Known => NativeCabaretClient.Implements("host_suits");
-        internal static int Cover(int preset) => covers[preset - First];
+        /// Whether this server lets anybody have it on (their role is another question).
+        internal static bool KnownTo(int preset) => Guests(preset) ? !NativeCabaretClient.Active || NativeCabaretClient.Implements("frost_pair") : Known;
+        internal static int Cover(int preset) => covers[KindOf(preset)];
         /// The preset of the one somebody has on, or 0.
         internal static int On(JObject row) { int k = Known ? (int?)row?["host_suit"] ?? 0 : 0; return k > 0 && k <= Count && Ready(First + k - 1) ? First + k - 1 : 0; }
 
@@ -38,10 +44,10 @@ namespace StarlightCabaret
         }
         internal static Texture2D Portrait(int preset)
         {
-            var suit = suits[preset - First];
+            var suit = suits[KindOf(preset)];
             if (suit.Portrait) return suit.Portrait;
             suit.Portrait = new Texture2D(2, 2, TextureFormat.RGB24, false) { name = "Host suit portrait", wrapMode = TextureWrapMode.Clamp };
-            if (Bytes("portrait" + (preset - First + 1) + ".png") is { } bytes) ImageConversion.LoadImage(suit.Portrait, bytes, true);
+            if (Bytes("portrait" + (KindOf(preset) + 1) + ".png") is { } bytes) ImageConversion.LoadImage(suit.Portrait, bytes, true);
             return suit.Portrait;
         }
         internal static bool IsPortrait(Texture t) { if (t) foreach (var s in suits) if (ReferenceEquals(t, s.Portrait)) return true; return false; }
@@ -53,10 +59,12 @@ namespace StarlightCabaret
         /// everybody in the room sees it for the first time at the same moment.
         internal static bool Ready(int preset)
         {
-            var suit = suits[preset - First]; if (suit.Model != null) return true;
-            if (!suit.Failed && !suit.Coming) { suit.Coming = true; Loader.Go(Come(preset - First, suit)); }
+            var suit = suits[KindOf(preset)]; if (suit.Model != null) return true;
+            if (!suit.Failed && !suit.Coming) { suit.Coming = true; Loader.Go(Come(KindOf(preset), suit)); }
             return false;
         }
+        /// On its way: whoever shows it in a picture that others will read waits for it (QuestPhoto.cs), or its cover would be taken for it.
+        internal static bool Awaited(int preset) => Is(preset) && !Ready(preset) && !suits[KindOf(preset)].Failed;
         sealed class Loader : MonoBehaviour
         {
             static Loader one;
@@ -111,16 +119,18 @@ namespace StarlightCabaret
             // Wool and soot: nothing of the robe glows.
             // The robe: wool catches the light along its edges, so that a prisoner stands out from a dark wall and from the night. Warm,
             // because the mine's grade takes more of the red than of the blue.
+            // Ice: the hall's bloom is quick to burn it white; blue in its depths, and the facets stay to be seen.
+            if (kind >= Moroz) { lit.SetVector("_GlowGain", new Vector4(.50f, .78f, 1.05f, 1)); lit.SetVector("_FrostGlow", Vector4.one); }
             if (kind == Robe) { lit.SetTexture("_Glow", Texture2D.blackTexture); lit.SetColor("_SheenTint", new Color(1.35f, 1.05f, .78f)); }
         }
 
         internal static GameObject[] Attach(int preset, Func<string, Transform> mountFor, Transform body, bool own)
         {
             var near = new List<Renderer>(); var far = new List<Renderer>();
-            var roots = suits[preset - First].Model.Attach(mountFor, LayerMask.NameToLayer("PlayerVisuals"), near, far);
+            var roots = suits[KindOf(preset)].Model.Attach(mountFor, LayerMask.NameToLayer("PlayerVisuals"), near, far);
             foreach (var root in roots)
                 if (root.transform.parent.name == "Cosmetic Parent - Body Top")
-                    root.AddComponent<HostSuitDrive>().Configure(preset - First, body, near, far, own);
+                    root.AddComponent<HostSuitDrive>().Configure(KindOf(preset), body, near, far, own);
             return roots;
         }
         internal static void Dispose()
@@ -147,7 +157,7 @@ namespace StarlightCabaret
         static readonly int ClockId = Shader.PropertyToID("_Clock"), SwayId = Shader.PropertyToID("_Sway"), HemId = Shader.PropertyToID("_Hem"), FloorId = Shader.PropertyToID("_Floor"),
             TuckId = Shader.PropertyToID("_Tuck"), LiveId = Shader.PropertyToID("_Live"), FillId = Shader.PropertyToID("_Fill");
         /// How heavy the cloth of each is: how far it trails, and how far it opens in the air.
-        static readonly float[] trail = { 1.05f, 1.15f, .62f, .90f, .95f }, billow = { 1f, 1f, .55f, .80f, .85f };
+        static readonly float[] trail = { 1.05f, 1.15f, .62f, .90f, .95f, .75f, .85f }, billow = { 1f, 1f, .55f, .80f, .85f, .6f, .8f };
         List<Renderer> near, far;
         MaterialPropertyBlock block; HostSuitPart part; HostChains chains;
         bool sampled, looked, hidden; float asked, tuck, lag, lagging, bell, belling, rush, seed;
@@ -175,6 +185,8 @@ namespace StarlightCabaret
         /// The picture just began, or jumped: nothing may trail across the room.
         internal bool Fresh { get; private set; }
         internal List<Renderer> Now => Distant ? far : near;
+        /// How far the mouth stands open, for what hangs from the jaw.
+        internal void Stir(float open) { if (chains != null) chains.Stir = open; }
         internal bool Visible { get { foreach (var r in Now) if (r) return r.enabled && !r.forceRenderingOff && r.gameObject.activeInHierarchy; return false; } }
 
         internal void Configure(int kind, Transform wearer, List<Renderer> close, List<Renderer> away, bool own)
@@ -184,7 +196,7 @@ namespace StarlightCabaret
             Shown = GetComponentInParent<CabaretFittingPreview>();
             clear = HostSuits.Model(kind).Clear; Levels();
             chains = HostChains.Make(HostSuits.Chains(kind), wearer, transform);
-            part = kind == HostSuits.Angel ? (HostSuitPart)new HostAngel() : kind == HostSuits.Demon ? new HostDemon(kind) : kind == HostSuits.King ? new HostKing() : kind == HostSuits.Robe ? new PrisonRobePart() : new HostGowns(kind);
+            part = kind == HostSuits.Angel ? (HostSuitPart)new HostAngel() : kind == HostSuits.Demon ? new HostDemon(kind) : kind == HostSuits.King ? new HostKing() : kind == HostSuits.Robe ? new PrisonRobePart() : kind == HostSuits.Moroz ? new HostMoroz(kind) : kind == HostSuits.Maiden ? new HostMaiden(kind) : new HostGowns(kind);
         }
         Material clear;
         /// The coarse mesh throws the shadow of the fine one too: nobody can tell, and it is a tenth of the work. (One's own is
@@ -197,6 +209,7 @@ namespace StarlightCabaret
         }
         /// Somebody sees it, a mirror or a lamp too.
         bool Seen() { foreach (var r in near) if (r && r.isVisible) return true; foreach (var r in far) if (r && r.isVisible) return true; return Guest && Time.frameCount - Guest.SmallAt < 3; }
+        float hung; Vector3 gone;
         void OnEnable() => sampled = false;
         void OnDisable() { part?.Hidden(); chains?.Forget(); }
         void OnDestroy() => part?.Gone();
@@ -229,11 +242,12 @@ namespace StarlightCabaret
             }
             bell = Mathf.Clamp(bell, -.3f, .75f); rush = Mathf.Lerp(rush, Gathered ? 0 : Mathf.Clamp01((-here.y - 1.5f) / 5), 1 - Mathf.Exp(-8 * dt));
             sway = Vector3.ClampMagnitude(sway, .44f); hem = Vector3.ClampMagnitude(hem, .32f); lag = Mathf.Clamp(lag, -.8f, .8f);
-            if (Time.unscaledTime > asked) { asked = Time.unscaledTime + .2f; Gathered = Low(); }
+            if (Time.unscaledTime > asked) { asked = Time.unscaledTime + .2f; Gathered = Low(); } else if (Guest && part is HostFrost) Gathered = Guest.Gathered;
             tuck = Fresh ? Gathered ? 1 : 0 : Mathf.MoveTowards(tuck, Gathered ? 1 : 0, dt * 4);
 
             var eye = Camera.main; Away = eye ? Vector3.Distance(eye.transform.position, transform.position) : 0;
-            bool now = !Own && Away > (Kind == HostSuits.Robe ? 5.2f : FarAt) + (Distant ? -1 : 1);
+            // More than four of the frost pair in the picture (a whole table may dress up as them): then the fine mesh is for the nearest.
+            bool crowd = part is HostFrost && !Own && HostFrost.Seen > 4, now = !Own && Away > (Kind == HostSuits.Robe ? 5.2f : crowd ? 5 : FarAt) + (Distant ? -1 : 1);
             if (now != Distant) { Distant = now; Levels(); }
             if (Time.frameCount % 5 == 0 || Fresh) unseen = !Own && !Seen();
 
@@ -245,7 +259,8 @@ namespace StarlightCabaret
             block.SetVector(FloorId, ground); block.SetVector(TuckId, new Vector4(Tuck, bell, .018f * rush, 0));
             // Upright and gathered in: they sit, and the seat is where the trunk ends.
             float over = Vector3.Dot(transform.position - at, Body.up) / Mathf.Max(transform.lossyScale.y, .05f), seat = Gathered && Vector3.Dot(transform.up, Body.up) > .7f ? over - .30f : -1;
-            chains?.Tick(block, dt, Fresh, step, Gathered, seat, !Own && (unseen || Away > StillAt));
+            if (chains != null && crowd && !Fresh && !unseen && Away > 3.2f && Away <= StillAt && hung < .06f && (Time.frameCount + GetInstanceID() & 1) != 0) { hung += dt; gone += step; chains.Keep(block); }
+            else { chains?.Tick(block, dt + hung, Fresh, step + gone, Gathered, seat, !Own && (unseen || Away > StillAt)); hung = 0; gone = default; }
             part.Tick(this, dt, block);
             foreach (var r in Now) if (r) r.SetPropertyBlock(block);
             if (!Distant && !Own && !Shown) foreach (var r in far) if (r && r.enabled) r.SetPropertyBlock(block);

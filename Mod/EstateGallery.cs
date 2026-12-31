@@ -53,7 +53,7 @@ namespace StarlightCabaret
                 if(route>=0 && guideAge<45)hint=L.T("По огонькам → ")+routes[route]+"     "+hint;
                 return true;
             }
-            if(freeHands && (pos-foxAt-Y*.63f).sqrMagnitude<1.7f && foxPet.Available &&
+            if(!Fox.Alive && freeHands && (pos-foxAt-Y*.63f).sqrMagnitude<1.7f && foxPet.Available &&
                 !StageRoles.Flying && NativeProps.InHand<0 && !(PhysGrabber.instance && PhysGrabber.instance.grabbed)){
                 // The sleigh tag and fox overlap. Let the player choose by
                 // looking at the tag even when the fox is closer behind them.

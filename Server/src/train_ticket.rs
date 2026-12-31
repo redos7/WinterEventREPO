@@ -21,40 +21,16 @@ impl Map {
 }
 
 impl Room {
-    fn train_ticket_order(&mut self, actor: i32) -> Result<()> {
+    /// Tickets are sold at the booking window only.
+    fn ticket_window(&self, actor: i32) -> Result<()> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let at = self.physics.bodies[p.body].translation();
-        let press = self.map.point(self.map.rail_stations[0]);
-        let clerk = press - Vector::X * 0.74;
+        let clerk = self.map.point(self.map.rail_stations[0]) - Vector::X * 0.74;
         if p.seat.is_some() || p.tumble.is_some() || p.wing.is_some() || self.activities.riding(&actor)
             || at.z <= clerk.z - 0.15 || at.distance(clerk) > 1.85
         {
             return Err("out_of_reach".into());
         }
-        if self.tokens(actor) == 0 { return Err("no_tokens".into()); }
-        let prop = (0..self.props.len()).find(|&i| {
-            self.map.festive_kind(i) == Some(TRAIN_TICKET) && !self.festive.items.contains_key(&i)
-        }).ok_or("festive_sold_out")?;
-
-        // The front lip of the oak counter is clear of the brass punch, papers and ink pad.
-        // Check the complete space down to the counter, including tickets sold on this same tick.
-        let size = Vector::from_array(TICKET_SIZE) * 0.5;
-        let space = SharedShape::cuboid(size.x + 0.01, size.y + 0.005, size.z + 0.01);
-        let spot = [-0.50, -0.87, 0.82].into_iter()
-            .map(|dx| press + Vector::new(dx, -0.172, -0.23))
-            .find(|&pos| {
-                self.physics.intersect_shape(Pose::from_translation(pos), space.as_ref(), QueryFilter::default().exclude_sensors()).next().is_none()
-            }).ok_or("counter_full")?;
-
-        self.token_spend(actor)?;
-        // The customer faces -Z. Print the card upright from their side of the desk.
-        self.festive_place(prop, Pose::from_parts(spot, Rotation::from_rotation_y(std::f32::consts::PI)), true);
-        self.festive.items.insert(prop, FestiveItem {
-            prop, kind: TRAIN_TICKET, owner: 0, slot: -1, world_tick: self.tick,
-            toasted: false, roast_start: None, cook: 0,
-        });
-        self.festive.ticket_at = Activities::clock(self.tick);
-        self.revision += 1;
         Ok(())
     }
 }

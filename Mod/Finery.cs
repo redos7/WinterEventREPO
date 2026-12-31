@@ -33,7 +33,7 @@ namespace StarlightCabaret
         /// The costume to draw on somebody.
         internal static int Shown(JObject row) => PrisonRobe.On(row) is > 0 and var robe ? robe : Chosen(row);
         /// What they have chosen, whatever is over it now (their picture in the lists).
-        internal static int Chosen(JObject row) => Told(row) > 1 && Ready ? Preset : FineryKin.On(row) is > 0 and var kin ? kin : HostSuits.On(row) is > 0 and var suit ? suit : (int?)row?["costume"] ?? 0;
+        internal static int Chosen(JObject row) => Told(row) > 1 && Ready ? Preset : FineryKin.On(row) is > 0 and var kin ? kin : HostSuits.On(row) is > 0 and var suit ? suit : HostSuits.Drawn((int?)row?["costume"] ?? 0);
         internal static string Name => Text("name");
         internal static string Card => Text("card");
         internal static string Role => Text("role");

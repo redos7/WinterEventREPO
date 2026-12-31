@@ -57,16 +57,12 @@ const PETARD_BANGS_KEPT: usize = 12;
 struct Petards {
     /// Host's switch for the evening.
     off: bool,
-    /// Unopened packets: prop -> crackers in it.
-    packs: BTreeMap<usize, u8>,
     lit: Vec<PetardLit>,
     bangs: Vec<PetardBang>,
     cooldown: BTreeMap<i32, u64>,
     /// Who was knocked down by a bang, when (PETARD_DOWN_CALM).
     downed: BTreeMap<i32, u64>,
     serial: u64,
-    /// The last packet each player opened (prop kept in hand and the two others), for clients' little show.
-    opened: BTreeMap<i32, PetardOpened>,
 }
 #[derive(Serialize, Clone)]
 struct PetardLit { n: u64, prop: usize, actor: i32, start: u64, until: u64,
@@ -84,8 +80,6 @@ struct PetardBang { n: u64, lit: u64, at: [f32; 3], tick: u64,
     shoved: Vec<i32>,
     /// Who was knocked down by it (the holder of a cracker gone off in the hand too).
     downed: Vec<i32> }
-#[derive(Serialize, Clone)]
-struct PetardOpened { tick: u64, kept: usize, others: Vec<usize> }
 
 impl Map {
     /// After the firewood, before the ticket pool. Older prop ids do not move.
@@ -113,15 +107,9 @@ fn petard_hash(n: u64) -> u64 { n.wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_lef
 
 impl Room {
     fn petard_lit_prop(&self, prop: usize) -> bool { self.festive.petards.lit.iter().any(|l| l.prop == prop) }
+    #[cfg(test)]
     fn petard_free_props(&self) -> Vec<usize> {
         (0..self.props.len()).filter(|&i| self.map.festive_kind(i) == Some(PETARD) && !self.festive.items.contains_key(&i)).collect()
-    }
-    /// A packet is sold only while its three crackers are all in stock (an unopened one still owes two).
-    fn petard_can_sell(&self) -> Result<()> {
-        if self.festive.petards.off { return Err("petards_off".into()); }
-        let owed: usize = self.festive.petards.packs.values().map(|n| usize::from(n.saturating_sub(1))).sum();
-        if self.petard_free_props().len() < PETARD_PACK as usize + owed { return Err("festive_sold_out".into()); }
-        Ok(())
     }
     fn petard_fuse_tip(&self, prop: usize) -> Vector {
         let b = &self.physics.bodies[self.props[prop].body];
@@ -176,36 +164,11 @@ impl Room {
     }
     /// Activate on a held firecracker item: open a packet, or light a cracker whose fuse is at a flame.
     fn petard_activate(&mut self, actor: i32, prop: usize) -> Result<()> {
-        if let Some(&left) = self.festive.petards.packs.get(&prop) { return self.petard_open(actor, prop, left); }
         let tip = self.petard_fuse_tip(prop);
         let at = self.physics.bodies[self.players[&actor].body].translation();
         self.petard_rules(actor, at)?;
         if !self.petard_flame_at(tip, PETARD_ASK_MARGIN, Some(prop)) { return Err("needs_flame".into()); }
         self.petard_light(prop, actor, PETARD_FUSE);
-        Ok(())
-    }
-    fn petard_open(&mut self, actor: i32, prop: usize, left: u8) -> Result<()> {
-        let others: Vec<usize> = self.petard_free_props().into_iter().take(usize::from(left.saturating_sub(1))).collect();
-        if others.len() + 1 < usize::from(left) { return Err("festive_sold_out".into()); }
-        self.festive.petards.packs.remove(&prop);
-        let body = &self.physics.bodies[self.props[prop].body];
-        let (from, turn) = (body.translation(), *body.rotation());
-        let p = &self.players[&actor];
-        let feet = self.physics.bodies[p.body].translation() - Vector::Y * p.half();
-        // (2.25 int: a slot holding a host's gift is taken too — red/225-gift's slots 1-3 are the same three.)
-        let mut free: Vec<i32> = (0..FESTIVE_SLOTS as i32).filter(|s| !self.festive.items.values().any(|i| i.owner == actor && i.slot == *s) && self.gift_in_slot(actor, *s as usize).is_none()).collect();
-        for (k, &q) in others.iter().enumerate() {
-            let slot = if free.is_empty() { -1 } else { free.remove(0) };
-            self.festive.items.insert(q, FestiveItem { prop: q, kind: PETARD, owner: if slot < 0 { 0 } else { actor }, slot, world_tick: self.tick, toasted: false, roast_start: None, cook: 0 });
-            if slot >= 0 { self.festive_park(q); continue; }
-            // No room in the pockets: it falls out of the torn paper, beside the hand, and rolls to the feet.
-            let side = turn * Vector::X * if k == 0 { 0.07 } else { -0.07 };
-            self.festive_place(q, Pose::from_parts(from + side, turn), true);
-            let v = side * 6. - Vector::Y * 0.3 + (feet - from).with_y(0.).normalize_or_zero() * 0.4;
-            self.physics.bodies[self.props[q].body].set_linvel(v, true);
-        }
-        self.festive.petards.opened.insert(actor, PetardOpened { tick: self.tick, kept: prop, others });
-        self.revision += 1;
         Ok(())
     }
     /// Host's switch: off puts out every lit fuse (a fizzle) and stops sales and lighting for the evening.
@@ -222,12 +185,10 @@ impl Room {
 
     fn petard_step(&mut self) {
         let items = &self.festive.items;
-        self.festive.petards.packs.retain(|p, _| items.contains_key(p));
-        self.festive.petards.lit.retain(|l| items.get(&l.prop).is_some_and(|i| i.owner == 0));
+        self.festive.petards.lit.retain(|l| items.contains_key(&l.prop));
         let keep = crate::ticks(3.);
         let tick = self.tick;
         self.festive.petards.bangs.retain(|b| tick.saturating_sub(b.tick) < keep);
-        self.festive.petards.opened.retain(|_, o| tick.saturating_sub(o.tick) < keep);
         let calm = crate::ticks(PETARD_DOWN_CALM);
         self.festive.petards.downed.retain(|_, t| tick.saturating_sub(*t) < calm);
         // What it would do if it banged now, for clients to play the right one on time.
@@ -242,7 +203,7 @@ impl Room {
         // Unlit crackers in the world whose fuse end touches a flame catch (thrown into the campfire, held to a
         // friend's sparkler or a lit fuse). Packets are sealed in paper and do not.
         let unlit: Vec<usize> = self.festive.items.values()
-            .filter(|i| i.kind == PETARD && i.owner == 0 && !self.festive.petards.packs.contains_key(&i.prop) && !self.petard_lit_prop(i.prop))
+            .filter(|i| i.kind == PETARD && !self.petard_lit_prop(i.prop))
             .map(|i| i.prop).collect();
         for prop in unlit {
             if !self.petard_flame_at(self.petard_fuse_tip(prop), 0., Some(prop)) { continue; }
@@ -260,11 +221,15 @@ impl Room {
     }
 
     fn petard_bang(&mut self, l: PetardLit, forced: Option<&'static str>) {
+        let hand = self.prop_holders(l.prop).next().unwrap_or(0);
+        self.petard_bang_in(l, forced, hand);
+    }
+    /// `hand`: who holds it as it goes off (0: nobody).
+    fn petard_bang_in(&mut self, l: PetardLit, forced: Option<&'static str>, hand: i32) {
         let prop = l.prop;
         let at = self.physics.bodies[self.props[prop].body].translation();
         let muffle = self.petard_muffle(at);
         let kind = forced.unwrap_or(if l.dud || matches!(muffle, Some("ice" | "stage")) { "fizzle" } else if muffle.is_some() { "thump" } else { "bang" });
-        let hand = self.prop_holders(prop).next().unwrap_or(0);
         let (mut shoved, mut downed) = (Vec::new(), Vec::new());
         if kind != "fizzle" {
             let power = if kind == "thump" { PETARD_MUFFLED } else { 1. };
@@ -272,6 +237,7 @@ impl Room {
             self.petard_kick_props(at, prop, power);
             self.petard_snow(at, power);
             self.cat_hears(at, 0.95 * power);
+            self.fox_hears(at, power, l.actor);
             // (2.25 int, PETARDS.md: a bang blows out a candle within 1.2 m; fire.rs relights it from a sparkler.)
             for i in 0..self.fires.state.len() {
                 if self.fire_defs_cache()[i].kind == FireKind::Candle && self.fires.state[i].out.is_none() && self.fire_foot(i).distance(at) < 1.2 * power {
@@ -284,7 +250,7 @@ impl Room {
             downed.extend(d);
             // The next ones along a chain.
             let mut near: Vec<(f32, usize)> = self.festive.items.values()
-                .filter(|i| i.kind == PETARD && i.owner == 0 && i.prop != prop && !self.festive.petards.packs.contains_key(&i.prop) && !self.petard_lit_prop(i.prop))
+                .filter(|i| i.kind == PETARD && i.prop != prop && !self.petard_lit_prop(i.prop))
                 .map(|i| (self.physics.bodies[self.props[i.prop].body].translation().distance(at), i.prop))
                 .filter(|(d, _)| *d < PETARD_CHAIN_REACH).collect();
             near.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -424,9 +390,7 @@ impl Room {
 
     fn petard_snapshot(&self) -> Value {
         let s = &self.festive.petards;
-        let packs: Vec<[usize; 2]> = s.packs.iter().map(|(p, n)| [*p, usize::from(*n)]).collect();
-        let opened: Vec<Value> = s.opened.iter().map(|(a, o)| json!({"actor":a,"tick":o.tick,"kept":o.kept,"others":o.others})).collect();
-        json!({"off":s.off,"packs":packs,"lit":s.lit,"bangs":s.bangs,"opened":opened,"fuse":PETARD_FUSE})
+        json!({"off":s.off,"lit":s.lit,"bangs":s.bangs,"fuse":PETARD_FUSE})
     }
 }
 
@@ -445,19 +409,15 @@ mod petard_tests {
         r
     }
     fn secs(r: &mut Room, s: f64) { for _ in 0..crate::ticks(s) { r.step(); } }
-    fn act(r: &mut Room, actor: i32, prop: usize, mode: &str, slot: usize) -> Result<()> {
-        r.action(actor, serde_json::from_value(json!({"action":"festive_use","kind":PETARD,"prop":prop,"slot":slot,"mode":mode})).unwrap())
+    fn act(r: &mut Room, actor: i32, prop: usize, mode: &str) -> Result<()> {
+        r.action(actor, serde_json::from_value(json!({"action":"festive_use","kind":PETARD,"prop":prop,"mode":mode})).unwrap())
     }
     fn aim_at(r: &mut Room, actor: i32, at: Vector) {
         let p = &r.players[&actor];
         let d = at - r.eye(p);
         r.input(actor, Input { seq: p.last_seq + 1, yaw: d.x.atan2(d.z).to_degrees(), pitch: (-d.y).atan2((d.x * d.x + d.z * d.z).sqrt()).to_degrees(), ..Default::default() }).unwrap();
     }
-    fn buy(r: &mut Room) -> Result<usize> {
-        let before: Vec<_> = r.festive.items.keys().copied().collect();
-        r.action(1, serde_json::from_value(json!({"action":"festive_buy","physical":true,"kind":PETARD})).unwrap())?;
-        Ok(*r.festive.items.keys().find(|k| !before.contains(k)).unwrap())
-    }
+    fn go(r: &mut Room, a: i32, k: Value) -> Result<()> { r.action(a, serde_json::from_value(json!({"action":"quest","command":{"do":"goods","k":k}})).unwrap()) }
     fn grab(r: &mut Room, actor: i32, prop: usize) {
         let at = r.physics.bodies[r.props[prop].body].translation();
         aim_at(r, actor, at); r.step();
@@ -474,7 +434,7 @@ mod petard_tests {
     /// A single cracker of player 1's, lying in the world at `at`.
     fn single(r: &mut Room, at: Vector) -> usize {
         let q = r.petard_free_props()[0];
-        r.festive.items.insert(q, FestiveItem { prop: q, kind: PETARD, owner: 0, slot: -1, world_tick: r.tick, toasted: false, roast_start: None, cook: 0 });
+        r.festive.items.insert(q, FestiveItem { prop: q, kind: PETARD, world_tick: r.tick, toasted: false, roast_start: None, cook: 0 });
         r.festive_place(q, Pose::from_translation(at), true);
         q
     }
@@ -494,47 +454,59 @@ mod petard_tests {
     }
 
     #[test]
-    fn a_packet_is_bought_opened_into_one_in_hand_and_two_in_pockets_and_refunds_nothing_once_opened() {
+    fn three_are_bought_at_once_and_sixty_guests_may_have_theirs() {
         let mut r = room();
-        let pack = buy(&mut r).unwrap();
-        assert_eq!(r.tokens(1), 20 + 3 - 2);
-        assert_eq!(r.festive.petards.packs[&pack], 3);
-        secs(&mut r, 0.5);
-        grab(&mut r, 1, pack);
-        act(&mut r, 1, pack, "activate", 0).unwrap();
-        assert!(r.festive.petards.packs.is_empty());
-        let mine: Vec<_> = r.festive.items.values().filter(|i| i.owner == 1).map(|i| i.slot).collect();
-        assert_eq!(mine, vec![0, 1], "two into the free slots");
-        assert_eq!(r.players[&1].grab.as_ref().unwrap().prop, pack, "one stays in the hand");
-        // Pockets nearly full (two taken, one left): of the next packet one goes in, one falls out beside the hand.
-        r.action(1, Action::PropRelease).unwrap();
-        let other = buy(&mut r).unwrap(); secs(&mut r, 0.5);
-        grab(&mut r, 1, other);
-        act(&mut r, 1, other, "activate", 0).unwrap();
-        assert_eq!(r.festive.items.values().filter(|i| i.owner == 1).count(), 3);
-        let fell: Vec<_> = r.festive.items.values().filter(|i| i.kind == PETARD && i.owner == 0 && i.prop != pack && i.prop != other).map(|i| i.prop).collect();
-        assert_eq!(fell.len(), 1);
-        assert!(r.physics.bodies[r.props[fell[0]].body].is_dynamic());
-        // Leaving drops what is in the pockets into the world as usual; the spent coins stay spent (opened).
-        r.leave(1).unwrap();
-        assert!(r.festive.items.values().all(|i| i.owner == 0));
+        go(&mut r, 1, json!({"op":"buy","kind":BAG_CRACKER})).unwrap();
+        assert_eq!((r.tokens(1), r.has(1, BAG_CRACKER), r.held(1)), (20 + 3 - 2, 3, Some(BAG_CRACKER)));
+        assert!(r.festive.items.is_empty(), "no prop is used up by having them");
+        // (Until 2.36.1 the fifth packet of the whole house was refused: twelve props.)
+        for _ in 0..8 { go(&mut r, 1, json!({"op":"buy","kind":BAG_CRACKER})).unwrap(); }
+        assert_eq!(r.has(1, BAG_CRACKER), 27);
+        r.festive.petards.off = true;
+        assert_eq!(go(&mut r, 1, json!({"op":"buy","kind":BAG_CRACKER})).unwrap_err(), "petards_off");
     }
 
+    /// Lit at a flame in the hand, thrown with the fuse it has left; kept too long it goes off there; put away it is not.
     #[test]
-    fn a_packet_opened_beside_a_host_gift_does_not_put_a_cracker_into_the_gifts_slot() {
-        // 2.25 int: red/225-gift's gifts and these pockets are the same three slots.
+    fn one_in_the_hand_is_lit_and_thrown_or_goes_off_there() {
         let mut r = room();
-        let mut slots: crate::world::GiftSlots = Default::default();
-        slots[0] = Some(crate::world::GiftUnit { kind: 0, toasted: false });
-        r.festive.gift.slots.insert(1, slots);
-        let pack = buy(&mut r).unwrap();
-        secs(&mut r, 0.5);
-        grab(&mut r, 1, pack);
-        act(&mut r, 1, pack, "activate", 0).unwrap();
-        let mut mine: Vec<_> = r.festive.items.values().filter(|i| i.owner == 1).map(|i| i.slot).collect();
-        mine.sort();
-        assert_eq!(mine, vec![1, 2], "the crackers go round the gift");
-        assert!(r.gift_in_slot(1, 0).is_some(), "the gift stays");
+        r.stock_up(1, BAG_CRACKER, 3);
+        let fire = r.fire_core(2);
+        let far = field(&r) + Vector::new(3., 1., 0.);
+        go(&mut r, 1, json!({"op":"take","kind":BAG_CRACKER})).unwrap();
+        stand(&mut r, 1, far); aim_at(&mut r, 1, far + Vector::X);
+        assert_eq!(go(&mut r, 1, json!({"op":"use"})).unwrap_err(), "needs_flame");
+        let light = |r: &mut Room| {
+            stand(r, 1, fire + Vector::new(0.55, -0.6, 0.)); aim_at(r, 1, fire); r.step();
+            r.festive.petards.cooldown.clear();
+            go(r, 1, json!({"op":"use"})).unwrap();
+        };
+        light(&mut r);
+        assert!(r.festive.petards.lit.is_empty() && r.goods.hand(1).unwrap().ware.phase == 1, "it burns in the hand");
+        stand(&mut r, 1, far); aim_at(&mut r, 1, far + Vector::new(4., 1., 0.));
+        r.players.get_mut(&1).unwrap().thrown = None;
+        secs(&mut r, 1.);
+        go(&mut r, 1, json!({"op":"use"})).unwrap();
+        assert!(r.goods.hand(1).is_none());
+        let l = r.festive.petards.lit[0].clone();
+        assert!((l.until - r.tick) as f64 <= crate::ticks(PETARD_FUSE - 1.) as f64 + 1., "with what is left of its fuse");
+        secs(&mut r, 2.2);
+        assert_eq!((r.festive.petards.bangs.len(), r.festive.petards.bangs[0].hand), (1, 0));
+        // Held to the end.
+        go(&mut r, 1, json!({"op":"take","kind":BAG_CRACKER})).unwrap();
+        light(&mut r);
+        stand(&mut r, 1, far);
+        secs(&mut r, PETARD_FUSE + 0.1);
+        assert_eq!(r.festive.petards.bangs.last().unwrap().hand, 1);
+        assert!(r.goods.hand(1).is_none() && r.festive.items.is_empty());
+        // The key that puts away drops a burning one.
+        r.festive.petards.downed.clear();
+        r.players.get_mut(&1).unwrap().tumble = None; r.players.get_mut(&1).unwrap().knocked = None;
+        go(&mut r, 1, json!({"op":"take","kind":BAG_CRACKER})).unwrap();
+        light(&mut r);
+        r.players.get_mut(&1).unwrap().thrown = None;
+        go(&mut r, 1, json!({"op":"stow"})).unwrap();
+        assert_eq!((r.has(1, BAG_CRACKER), r.festive.petards.lit.len()), (0, 1));
     }
 
     #[test]
@@ -559,20 +531,23 @@ mod petard_tests {
     }
 
     #[test]
-    fn sold_out_keeps_three_for_every_packet_and_the_host_switch_stops_sales() {
+    fn the_hosts_switch_ends_the_selling_the_lighting_and_every_fuse() {
         let mut r = room();
-        for _ in 0..4 { buy(&mut r).unwrap(); }
-        let balance = r.tokens(1);
-        assert_eq!(buy(&mut r).unwrap_err(), "festive_sold_out", "4 packets owe all 12");
-        assert_eq!(r.tokens(1), balance);
-        let mut r = room();
-        assert_eq!(r.action(1, serde_json::from_value(json!({"action":"festive_use","kind":4,"mode":"disable"})).unwrap()).unwrap_err(), "host_required");
-        r.players.get_mut(&1).unwrap().role.kind = StageRole::Host;
-        r.action(1, serde_json::from_value(json!({"action":"festive_use","kind":4,"mode":"disable"})).unwrap()).unwrap();
-        assert_eq!(buy(&mut r).unwrap_err(), "petards_off");
-        assert_eq!(r.festive_snapshot()["petards"]["off"], true);
-        r.action(1, serde_json::from_value(json!({"action":"festive_use","kind":4,"mode":"enable"})).unwrap()).unwrap();
-        buy(&mut r).unwrap();
+        go(&mut r, 1, json!({"op":"buy","kind":BAG_CRACKER})).unwrap();
+        let allow = |r: &mut Room, actor: i32, mode: &str| r.action(actor, serde_json::from_value(json!({"action":"festive_use","kind":PETARD,"mode":mode})).unwrap());
+        assert_eq!(allow(&mut r, 1, "disable").unwrap_err(), "host_required");
+        r.set_role(2, StageRole::Host).unwrap();
+        let at = field(&r) + Vector::Y * 0.3;
+        let q = single(&mut r, at);
+        r.petard_light(q, 1, 9.);
+        allow(&mut r, 2, "disable").unwrap();
+        assert!(r.festive.petards.lit.is_empty() && r.festive.petards.bangs.last().unwrap().kind == "fizzle");
+        assert_eq!(go(&mut r, 1, json!({"op":"buy","kind":BAG_CRACKER})).unwrap_err(), "petards_off");
+        assert_eq!(r.has(1, BAG_CRACKER), 3, "what one has stays");
+        assert!(r.goods_prices().as_array().unwrap().iter().all(|p| p[0] != BAG_CRACKER));
+        allow(&mut r, 2, "enable").unwrap();
+        go(&mut r, 1, json!({"op":"buy","kind":BAG_CRACKER})).unwrap();
+        assert_eq!(r.has(1, BAG_CRACKER), 6);
     }
 
     #[test]
@@ -582,13 +557,13 @@ mod petard_tests {
         let q = single(&mut r, fire + Vector::new(2.5, 0.3, 0.));
         stand(&mut r, 1, fire + Vector::new(3.0, 0.2, 0.)); secs(&mut r, 0.3);
         grab(&mut r, 1, q);
-        assert_eq!(act(&mut r, 1, q, "activate", 0).unwrap_err(), "needs_flame");
+        assert_eq!(act(&mut r, 1, q, "activate").unwrap_err(), "needs_flame");
         // Held to the fire.
         let b = r.props[q].body; r.physics.bodies[b].set_translation(fire + Vector::new(0.45, 0.1, 0.), true);
-        act(&mut r, 1, q, "activate", 0).unwrap();
+        act(&mut r, 1, q, "activate").unwrap();
         let lit = r.festive.petards.lit[0].clone();
         assert_eq!(lit.until - lit.start, crate::ticks(PETARD_FUSE));
-        assert_eq!(act(&mut r, 1, q, "store", 0).unwrap_err(), "item_lit");
+        assert_eq!(act(&mut r, 1, q, "store").unwrap_err(), "item_lit");
         r.action(1, Action::PropThrow { strength: 0.6, aim: None }).unwrap();
         let bangs = r.festive.petards.bangs.len();
         for _ in 0..crate::ticks(PETARD_FUSE) - 2 { r.step(); }
@@ -615,7 +590,7 @@ mod petard_tests {
         let at = field(&r) + Vector::Y * 0.4;
         // A lit sparkler event at a prop's tip (as festive_props makes it).
         let spark = (0..r.props.len()).find(|&i| r.map.festive_kind(i) == Some(SPARKLER)).unwrap();
-        r.festive.items.insert(spark, FestiveItem { prop: spark, kind: SPARKLER, owner: 0, slot: -1, world_tick: r.tick, toasted: false, roast_start: None, cook: 0 });
+        r.festive.items.insert(spark, FestiveItem { prop: spark, kind: SPARKLER, world_tick: r.tick, toasted: false, roast_start: None, cook: 0 });
         r.festive_place(spark, Pose::from_translation(at), true);
         r.physics.bodies[r.props[spark].body].set_gravity_scale(0., true);
         r.festive.serial += 1;

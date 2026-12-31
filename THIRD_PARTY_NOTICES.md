@@ -14,6 +14,7 @@ Licence information comes from the components’ own licence files, SPDX headers
 | physx-sys 0.8.2 (Embark Studios) | `Server/vendor/physx-sys/` | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Rust bindings, vendored; see `Server/vendor/README.md` |
 | NVIDIA PhysX 4.1.2 (branch 4.1, commit a2c0428) | `Server/vendor/physx-sys/PhysX/` | BSD-3-Clause (`LICENSE-BSD`, © 2019 NVIDIA Corporation) | the crate's `LICENSE` file states the combination: `(MIT OR Apache-2.0) AND BSD-3-Clause` |
 | Fonts: Lobster, Ruslan Display, PT Sans Narrow, Yeseva One, Neucha, Playfair Display SC, Marck Script, Pacifico | `Mod/FestiveFonts/` (embedded unmodified in the mod DLL) | SIL Open Font License 1.1 | full texts and copyright lines in `Mod/FestiveFonts/LICENSES.txt` |
+| Music: "Cool Vibes", "Bossa Antigua", "Vibing Over Venus" by Kevin MacLeod (incompetech.com) | `Mod/Bar/lounge-1.ogg`, `lounge-2.ogg`, `lounge-3.ogg` (embedded in the mod DLL) | Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/ | changed: silence at the ends cut, level evened, re-encoded |
 | Patches to Luxon / Luxon Server | `ServerHost/adapter/patches/` | BSD-3-Clause (the licence of the projects they change) | changes made for this server |
 
 ## Fetched while building (not stored in this repository)
@@ -63,6 +64,6 @@ Not fetched by this project's builds: sanmake (disabled), embedresource (Windows
 ## Generated assets
 
 Models, textures, images and sounds under `Players/`, `Tripo/`, `Map/`, `Audio/`, `Mod/` and `Authoring/` were made by
-the author, several with generation services (Tripo, Meshy, ElevenLabs via Unity AI and others; provenance files such as
+the author (except what the table above names), several with generation services (Tripo, Meshy, ElevenLabs via Unity AI and others; provenance files such as
 `*.unityai.json` and `Authoring/*/sources.json` record them). The terms of those services apply in addition to the MIT
 licence.

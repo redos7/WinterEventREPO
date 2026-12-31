@@ -12,8 +12,8 @@ namespace StarlightCabaret
     {
         internal const int GiftDrink=4,GiftKinds=GiftDrink+6;
         internal static bool GiftSlots=>NativeCabaretClient.Implements("gift_slots");
-        internal static string GiftName(int kind)=>kind>=0&&kind<GiftDrink?Names[kind]:kind>=GiftDrink&&kind<GiftKinds?CabaretDrinks.Russian[kind-GiftDrink]:L.T("подарок");
-        internal static Texture2D GiftPicture(int kind)=>kind<GiftDrink?Picture(kind):CabaretDrinks.DrinkPicture(kind-GiftDrink);
+        internal static string GiftName(int kind)=>Goods.Name(kind)??(kind>=0&&kind<GiftDrink?Names[kind]:kind>=GiftDrink&&kind<GiftKinds?CabaretDrinks.Russian[kind-GiftDrink]:L.T("подарок"));
+        internal static Texture2D GiftPicture(int kind)=>kind>=Goods.First||Goods.Picture(kind)?Goods.Picture(kind):kind<GiftDrink?Picture(kind):CabaretDrinks.DrinkPicture(kind-GiftDrink);
         // The gift in one of my slots: its kind and whether it is toasted, or -1.
         internal static int GiftInSlot(int slot,int actor,out bool toasted)
         {
@@ -25,6 +25,7 @@ namespace StarlightCabaret
         // How many of an actor's three slots are free (stored purchases and gifts both fill one).
         internal static int FreeSlots(JObject festive,int actor)
         {
+            if(!Older)return 3; // (one bag has room for everything)
             int used=0;
             if(festive?["items"] is JArray items)used+=items.Count(i=>(int)i["owner"]==actor&&(int)i["slot"]>=0);
             if(festive?["gift_slots"] is JArray rows)used+=rows.Count(r=>(int)r[0]==actor);
@@ -34,7 +35,9 @@ namespace StarlightCabaret
         /// hand like one out of the bag. And a gift of them finds a place always: past the three slots in the bag.
         internal static bool FreeGiftSparklers=>NativeCabaretClient.Implements("free_gift_sparklers");
         /// Whether a gift of this kind has a place with this guest.
-        internal static bool GiftFits(int kind,int freeSlots)=>freeSlots>0||kind==1&&FreeGiftSparklers;
+        internal static bool GiftFits(int kind,int freeSlots)=>!Older||kind>=Goods.First||freeSlots>0||kind==1&&FreeGiftSparklers;
+        /// The newer goods ask by themselves (Goods.cs); a refusal is told with the shop's own.
+        internal static void Asked(){if(shop)shop.requestAt=Time.unscaledTime;}
         internal static void HandFull(){if(shop)shop.Notice(L.T("Сначала освободите руку"));}
         int takeBag=-1; // sparklers in my bag when one was asked for out of a slot (-1: none was)
         // It has come into the hand or the bag instead of the air before me: nothing to catch any more.
@@ -43,6 +46,8 @@ namespace StarlightCabaret
             var bag=MyBag(state);if(takeBag<0||Units(bag,1)<=takeBag)return false;
             takeBag=-1;if(Held(bag)!=1)Notice(L.T("Бенгальский огонь в сумке  •  7  взять в руку"));return true;
         }
+        /// A drink is on its way out of the bag: its cup is taken hold of as soon as the world says which one it is.
+        internal static void ExpectCup(){if(!shop)return;shop.takeGiftSlot=99;shop.takeGiftAt=Time.unscaledTime;shop.takeGiftTick=NativeCabaretClient.FestiveTick;shop.takeBag=-1;}
         int takeGiftSlot=-1;float takeGiftAt;ulong takeGiftTick;
         internal static void TakeGift(int slot,int kind)
         {
@@ -52,8 +57,25 @@ namespace StarlightCabaret
             NativeCabaretClient.PropAction(new JObject{{"action","festive_use"},{"mode","take"},{"kind",kind},{"slot",slot}});
         }
         // The world says which prop it handed me; grab it like a stored purchase taken out.
+        int keptCup=-1;float keptAt,keptLost;bool keptSeen;
+        /// The game's grabber lets go of what it was made to hold after a moment unless the button is held. A digit is a digit for
+        /// everything in the bar: the cup stays, until its digit is pressed again, it is thrown, or one takes hold of it oneself.
+        void KeepCup()
+        {
+            if(keptCup<0)return;bool held=NativeProps.InHand==keptCup;keptSeen|=held;keptLost=held?0:keptLost+Mathf.Min(Time.unscaledDeltaTime,.1f);
+            // (A hitch, or a word of the world's on its way, is no letting go: for half a second it is taken back, a long frame counted as a short one.)
+            bool gone=!held&&(keptSeen?keptLost>.6f:Time.unscaledTime-keptAt>3);
+            // (The world holds it already; if our own grabber cannot get there, it is set down again.)
+            if(!held&&!keptSeen&&Time.unscaledTime-keptAt>3)NativeCabaretClient.PropAction(new JObject{{"action","prop_release"}});
+            if(SemiFunc.InputHold(InputKey.Grab)||Cursor.visible||!PlayerAvatar.instance||SemiFunc.IsSpectating()||gone||!NativeProps.Hold(keptCup))LetCup();
+        }
+        /// The world has put this cup into my hand, and the game's own grabber is still on its way to it.
+        internal static bool CupComing(int prop)=>shop&&(shop.takeGiftSlot==99||shop.keptCup==prop);
+        /// From here on the game's own rule holds again: what no button holds is let go.
+        internal static void LetCup(){if(shop)shop.keptCup=-1;if(PhysGrabber.instance)PhysGrabber.instance.OverrideGrab(null,0);}
         void GiftTakeFrame(JObject state)
         {
+            KeepCup();
             if(takeGiftSlot<0)return;
             if(CameToHand(state)){takeGiftSlot=-1;return;}
             if(Time.unscaledTime>takeGiftAt+3||Cursor.visible||Cursor.lockState!=CursorLockMode.Locked||!PlayerAvatar.instance||SemiFunc.IsSpectating()||PhysGrabber.instance&&PhysGrabber.instance.grabbed)
@@ -61,7 +83,7 @@ namespace StarlightCabaret
             if(!(state?["handed"] is JArray handed))return;
             int me=CabaretNetwork.Actor;
             foreach(var h in handed)
-                if((int)h[0]==me&&(ulong)h[2]+(ulong)NativeCabaretClient.TickHz>=takeGiftTick&&NativeProps.GrabRetrieved((int)h[1])){Debug.Log("[Cabaret] GIFT TAKE grabbing prop "+h[1]);takeGiftSlot=-1;return;}
+                if((int)h[0]==me&&(ulong)h[2]+(ulong)NativeCabaretClient.TickHz>=takeGiftTick&&NativeProps.GrabRetrieved((int)h[1])){Debug.Log("[Cabaret] GIFT TAKE grabbing prop "+h[1]);if(takeGiftSlot==99){keptCup=(int)h[1];keptAt=Time.unscaledTime;keptSeen=false;keptLost=0;NativeProps.Hold(keptCup);}takeGiftSlot=-1;return;}
         }
         readonly HashSet<ulong> giftsSeen=new HashSet<ulong>();
         void GiftNotices(JObject state)
@@ -74,10 +96,15 @@ namespace StarlightCabaret
                 ulong id=(ulong)note["id"];if(!giftsSeen.Add(id))continue;
                 // A note seen late (the hall just loaded) is not news any more.
                 if(tick>(ulong)note["tick"]+(ulong)(NativeCabaretClient.TickHz*3))continue;
-                int kind=(int)note["kind"],count=(int)note["count"];if(kind<0||kind>=GiftKinds)continue;
+                int kind=(int)note["kind"],count=(int)note["count"];if(kind<0||kind>=GiftKinds&&Goods.Of(kind)==null)continue;
                 bool got=((JArray)note["given"]).Any(a=>(int)a==me),full=((JArray)note["full"]).Any(a=>(int)a==me);
                 string from=(int)note["by"]==me?L.T("Подарок себе"):L.T("Ведущий подарил вам");
                 bool slots=GiftSlots;
+                if(!Older||kind>=Goods.First)
+                {
+                    string digit=BagBar.DigitOf(kind);if(got)NoticeCards.Show(NoticeIcon.Gift,from,GiftName(kind)+(count>1?" ×"+count:"")+(Pad.On||digit.Length==0?L.T(" · в инвентаре"):L.T(" · в инвентаре, клавиша ")+digit));
+                    continue;
+                }
                 if(got)
                 {
                     int mine=0;for(int s=0;s<3;s++)if(GiftInSlot(s,me,out _)==kind)mine++;

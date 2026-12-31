@@ -94,7 +94,7 @@
 > teams of 
 = Показать
 > Show
-= РАЗДАТЬ ГОСТЕЙ ПО КОМАНДАМ
+= РАЗДАТЬ ПО КОМАНДАМ
 > SPLIT GUESTS INTO TEAMS
 = ИДЁТ 
 > RUNNING 
@@ -134,6 +134,12 @@
 > from 
 = На поезд
 > To the train
+= Всех на поезд
+> All to the train
+= посадить в поезд все команды, кроме тех, что в комнатах
+> seat every team in the train, but those in a room
+= Нет команд, которые можно посадить в поезд
+> There is no team to seat in the train
 = КОМНАТЫ
 > ROOMS
 = закончить финал «
@@ -210,3 +216,31 @@
 > after 
 = пропустить «
 > skip "
+= по собственному желанию
+> of their own accord
+= насиделся
+> had enough of it
+= Вы уже в тюрьме
+> You are in prison already
+= Сначала закончите комнату
+> Finish the room first
+= Вас посадил ведущий: выпустит он или время
+> The host put you here: he lets you out, or the time does
+= Не сейчас
+> Not now
+= Выходим на свободу
+> Out into the open
+= Сначала доиграйте
+> Finish the game first
+= Точно? Нажмите ещё раз. Выйти можно в любой момент
+> Sure? Press once more. You can leave at any moment
+= Добро пожаловать за решётку
+> Welcome behind bars
+= на свободу
+> get out
+= точно?
+> sure?
+= в тюрьму
+> to prison
+= это вы
+> this is you

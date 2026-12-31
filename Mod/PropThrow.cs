@@ -41,6 +41,14 @@ namespace StarlightCabaret
         void Awake() { instance = this; Throws = 0; LastStrength = -1; }
         void OnDestroy() { if (instance == this) instance = null; if (ring) Destroy(ring); if (whoosh) Destroy(whoosh); }
 
+        /// Whether the use key is down, on either of the game's input paths.
+        internal static bool Down(bool input,KeyCode key)
+        {
+            var kb=UnityEngine.InputSystem.Keyboard.current;
+            return input&&!WorldKeys.Typing&&(Holding??(Pad.KeyHeld(key)||kb!=null&&Enum.TryParse(key.ToString(),out UnityEngine.InputSystem.Key k)&&k!=UnityEngine.InputSystem.Key.None&&kb[k].isPressed));
+        }
+        /// The key means something else for as long as it is held (one drinks): nothing is gathered, and letting go throws nothing.
+        internal static void Leave(){if(!instance)return;instance.Cancel();instance.wasDown=false;}
         /// The use key while something is in the hand, once a frame. A press shorter than `grace` is a tap (a sip,
         /// for a cup); held longer, it gathers a throw, and letting go throws.
         internal static Gesture Hand(bool input, KeyCode key, float grace)
@@ -55,7 +63,7 @@ namespace StarlightCabaret
             bool keyDown = Pad.KeyHeld(key) || kb != null && Enum.TryParse(key.ToString(), out UnityEngine.InputSystem.Key k) && k != UnityEngine.InputSystem.Key.None && kb[k].isPressed;
             int hand = NativeProps.InHand; bool down = input && !WorldKeys.Typing && (Holding ?? keyDown);
             bool pressed = down && !self.wasDown; self.wasDown = down;
-            if (hand < 0 || !input || !Available) { self.Cancel(); return Gesture.None; }
+            if (hand < 0 || !input || !Available || EveningDevice.Open) { self.Cancel(); return Gesture.None; }   // (E turns the device's page then)
             // (A quest room's button or hidden thing in reach has the key: QuestRooms says so in the prompt a frame on.)
             if (pressed && QuestRooms.PromptFrame >= Time.frameCount - 1) { self.Cancel(); return Gesture.None; }
             if (pressed) { self.pressedAt = Time.unscaledTime; self.prop = hand; self.full = false; self.charge = 0; }
@@ -84,6 +92,8 @@ namespace StarlightCabaret
             return true;
         }
         internal static string Gathering(KeyCode key) => L.T("Отпустите ") + key + "   " + (instance && instance.full ? L.T("Бросить изо всех сил") : L.T("Бросить"));
+        /// The same ring and strain for what is no prop (GoodsKeys.cs); 0: let go.
+        internal static void Strain(float charge) { var self = instance; if (!self) return; self.charge = charge; if (charge > 0) self.Gather(); else self.full = false; }
         void Cancel() { pressedAt = -1; prop = -1; charge = 0; }
 
         // ---- gathering: the beam strains and the ring fills
@@ -180,6 +190,7 @@ namespace StarlightCabaret
                 // again for a moment, the hand is free for anything else a little sooner. (NativeProps then tells the
                 // server the hold has ended; the throw has ended it already, or, refused, it is let go as ever.)
                 var held = Grabbed(grabber); if (held) held.OverrideGrabDisable(1.2f);
+                FestiveShop.LetCup(); grabber.OverrideGrab(null, 0); // (a cup out of the bag is held by itself: FestiveGifts.cs)
                 grabber.ReleaseObject(-1, .3f);
             }
             try { if (GameDirector.instance && GameDirector.instance.CameraImpact) GameDirector.instance.CameraImpact.Shake(.5f + strength * 1.5f, .08f); } catch (Exception) { }

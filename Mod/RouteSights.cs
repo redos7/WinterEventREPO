@@ -20,7 +20,7 @@ namespace StarlightCabaret
     //   carry, set down or throw. Those about are told who caught it and how many bags have been caught.
     // - Bell boards by the line in the north-east: a snowball that bursts on one rings it, for everybody, and is counted; thrown
     //   from the moving train it pays the thrower a coin (three a ride at most, each board once), shown as coins are.
-    // - The snow shed in the south: the engine whistles as it goes in, and inside it the train's sounds ring as in a tunnel.
+    // - The snow tunnel in the south (SnowTunnel): the engine whistles before it goes in, and all through it the train's sounds ring.
     // - The village of Ledyanka beyond the western bank: lit windows, smoking chimneys, people at their doors who wave when the
     //   train goes by.
     // Everything is shown only near where one is (the village within 110 m of the camera, the crane and boards within 70 m);
@@ -32,7 +32,8 @@ namespace StarlightCabaret
         internal static readonly Vector2 VillageWindow = new Vector2(104, 160);
         internal const float MailS = 204, MailSide = -1.35f, MailUp = 1.95f, MailReach = 2.6f;
         internal static readonly Vector3[] Targets = { new Vector3(221, -5.2f, 1.6f), new Vector3(229, 5.4f, 1.9f), new Vector3(237, -5.6f, 1.7f), new Vector3(245, 5.0f, 1.8f) };
-        const float ShedFrom = 64, ShedTo = 82;
+        // The snow tunnel (SnowTunnel), or the short shed of a world without it.
+        float ShedFrom => SnowTunnel.Stands ? SnowTunnel.From : 65.5f; float ShedTo => SnowTunnel.Stands ? SnowTunnel.To : 81.4f;
         internal static readonly Vector3 VillageAt = new Vector3(-49, 0, -24);
         // route.rs: CRATES (where a packed ball lies, coach frame), CRATE_REACH, CORD (the handle at rest), CORD_GIVE.
         internal static readonly Vector3[] Crates = { new Vector3(.58f, 1.70f, -2.02f), new Vector3(-.58f, 1.70f, 2.02f) };
@@ -49,7 +50,7 @@ namespace StarlightCabaret
         GameObject crane; internal GameObject village; readonly Transform[] bells = new Transform[4]; readonly GameObject[] boards = new GameObject[4];
         readonly List<(Transform arm, Transform neck, float phase)> wavers = new List<(Transform, Transform, float)>();
         ParticleSystem sparks, smoke; AudioSource ding, hand; AudioClip dingClip, coinClip, cordClip, mailClip;
-        AudioReverbZone shed;
+        AudioReverbZone shed; Transform echo;
         int seenWhistle = -1, seenShow = -1, seenMail = -1; readonly int[] seenRing = { -1, -1, -1, -1 };
         float lastS, shedWhistleAt = -100; bool built;
         // The route's props (route_world.rs): a cord handle a coach, then the bag; dressed once the props are there.
@@ -187,8 +188,8 @@ namespace StarlightCabaret
             ding = Voice(transform, Vector3.zero, 4, 45, .5f);
             hand = Voice(transform, Vector3.zero, 2, 25, .7f); coinClip = Clip("route-coin-reward"); cordClip = Clip("route-cord-pull"); mailClip = Clip("route-mail-grab");
             dingClip = EventFoley.Effect("board",owned);
-            var shedGo = new GameObject("Route snow shed echo"); shedGo.transform.SetParent(transform, false); shedGo.transform.localPosition = track.At((ShedFrom + ShedTo) / 2);
-            shed = shedGo.AddComponent<AudioReverbZone>(); shed.reverbPreset = AudioReverbPreset.StoneCorridor; shed.minDistance = 7; shed.maxDistance = 11;
+            var shedGo = new GameObject("Route snow shed echo"); shedGo.transform.SetParent(transform, false); shedGo.transform.localPosition = track.At((ShedFrom + ShedTo) / 2); echo = shedGo.transform;
+            shed = shedGo.AddComponent<AudioReverbZone>(); shed.reverbPreset = AudioReverbPreset.StoneCorridor; shed.minDistance = 3.4f; shed.maxDistance = 8;
             lastS = train.TravelDistance; built = true;
             Debug.Log("[Starlight Cabaret] Route sights: mail crane at " + MailS + " m, " + Targets.Length + " bell boards, village of " + houses + " houses with " + wavers.Count + " people at their doors, " + Built + " triangles in all; bell sparks " + (sparks ? "ready" : "without a shader"));
         }
@@ -467,10 +468,19 @@ namespace StarlightCabaret
             Passenger();
         }
 
-        // The engine whistles as it goes into the snow shed (each client at the same point of the line).
+        // The engine whistles before it goes into the snow tunnel, on the sleigh's crossing (each client at the same point of the line).
         void Shed(float s)
         {
-            if (Speed > .6f && track.Delta(lastS, s) > 0 && track.Delta(lastS, ShedFrom - 3) >= 0 && track.Delta(s, ShedFrom - 3) < 0 && Time.time - shedWhistleAt > 10)
+            float call = ShedFrom - (SnowTunnel.Stands ? 9.5f : 3);
+            // The echo goes with whoever listens, along the middle of the tunnel: as strong at its ends as in its middle, and gone a few steps outside.
+            var ears = Camera.main;
+            if (echo && ears)
+            {
+                var at = root.InverseTransformPoint(ears.transform.position); float near = 1e9f, where = (ShedFrom + ShedTo) / 2;
+                for (float q = ShedFrom + 2; q <= ShedTo - 2; q += 1.5f) { float d = (track.At(q) - at).sqrMagnitude; if (d < near) { near = d; where = q; } }
+                echo.localPosition = track.At(where) + Vector3.up * 2;
+            }
+            if (Speed > .6f && track.Delta(lastS, s) > 0 && track.Delta(lastS, call) >= 0 && track.Delta(s, call) < 0 && Time.time - shedWhistleAt > 10)
             { shedWhistleAt = Time.time; var sounds = root.GetComponentInChildren<TrainSounds>(); if (sounds) sounds.Blow(); }
         }
 

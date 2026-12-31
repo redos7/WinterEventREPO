@@ -99,19 +99,19 @@ fn gifted_sparklers_beyond_what_a_save_holds_wait_in_the_side_file() {
     let count = |r: &mut Room, actor: i32, name: &str| {
         r.join(actor, name.into()).unwrap();
         let s = r.snapshot();
-        let bag = s["festive"]["bags"].as_array().unwrap().iter().find(|b| b["actor"] == actor).map_or(0, |b| b["counts"][1].as_u64().unwrap());
-        (bag, s["festive"]["gift_slots"].as_array().unwrap().iter().filter(|g| g[0] == actor).count())
+        let row = s["players"].as_array().unwrap().iter().find(|p| p["actor"] == actor).unwrap()["goods"].clone();
+        row[2].as_array().unwrap().iter().find(|b| b[0] == 1).map_or(0, |b| b[1].as_u64().unwrap())
     };
     let mut back = engine();
     back.load(&state).unwrap();
     let r = back.rooms.get_mut("estate").unwrap();
-    assert_eq!(count(r, 7, "guest"), (12, 3), "all fifteen are there again");
-    assert_eq!(count(r, 8, "gone"), (12, 3));
+    assert_eq!(count(r, 7, "guest"), 15, "all fifteen are there again");
+    assert_eq!(count(r, 8, "gone"), 15);
     // Without the side file (an older world has written the save): what the save holds.
     std::fs::remove_file(estate_path(&state)).unwrap();
     let mut fresh = engine();
     fresh.load(&state).unwrap();
-    assert_eq!(count(fresh.rooms.get_mut("estate").unwrap(), 7, "guest"), (6, 3));
+    assert_eq!(count(fresh.rooms.get_mut("estate").unwrap(), 7, "guest"), 9);
     let _ = std::fs::remove_dir_all(&dir);
 }
 fn check(r: &Room) {

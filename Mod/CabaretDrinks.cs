@@ -29,7 +29,7 @@ namespace StarlightCabaret
         {
             internal ulong Tick;
             internal double Lead,Due;
-            internal int Sips;
+            internal float Amount;
             internal Spill Prepared;
         }
         PendingSpill[] pendingSpill;
@@ -44,6 +44,10 @@ namespace StarlightCabaret
         internal const int GiftCups=12;static CabaretDrinks live;
         Transform[] thirds=Array.Empty<Transform>();int Later=>places.Length+Stock+GiftCups;
         Transform Home(int i)=>i<places.Length?places[i]:thirds[i-Later];
+        /// A vessel of its own, full (for its picture in the bar: BagBar.cs).
+        internal static GameObject Vessel(int kind,Transform parent)=>live?.models.Create(kind,parent);
+        /// Which of the six drinks this prop is a cup of, or -1.
+        internal static int KindOfProp(int prop){var state=NativeCabaretClient.Drinks;if(prop<0||state==null)return -1;for(int i=0;i<state.Count;i++)if((int?)state[i]?["prop"]==prop)return i%6;return -1;}
         internal static Texture2D DrinkPicture(int kind)=>live!=null&&kind>=0&&kind<Stock?live.Picture(kind):null;
         internal CabaretDrinks(VenueModel hall)
         {
@@ -76,7 +80,9 @@ namespace StarlightCabaret
             // can be less than one frame left to prepare the very first pour.
             try
             {
-                SpillPaint();
+                streams=new DrinkStreams(hall.Root.transform,SpillPaint(),models.Pouring);DrinkLiquid.Runs=RunsOver;DrinkLiquid.Falls=(from,mesh,skin,at,turn,pace)=>streams?.Drop(mesh,skin,at,turn,pace);
+                DrinkLiquid.LookOf=models.Look;
+                running=new DrinkSounds(hall.Root.transform,owned);
                 splashSound=EventFoley.Effect("splash",owned);
                 pourSound=EventFoley.Effect("pour",owned);
             }
@@ -96,19 +102,22 @@ namespace StarlightCabaret
                 // A baseline, sip and spill can all arrive before the first render.
                 // Only an observed increment is a new event for this client.
                 if(live.spilt[i]<0)live.spilt[i]=previous;
-                int poured=Mathf.Clamp((int?)before[i]["sips"]??0,0,3);
+                float poured=live.liquids?[i]?live.liquids[i].Remaining:Mathf.Clamp((int?)before[i]["sips"]??0,0,3)/3f;
                 // A reliable patch may be sent several ticks after the release.
                 // Keep the server's deadline, including negative lead on a late patch.
                 var at=after[i]["spill_at"];
                 double lead=at?.Type==JTokenType.Integer
                     ? Math.Min(MaxSpillDelay,((double)at-tick)/NativeCabaretClient.TickHz) : SpillDelay;
                 live.pendingSpill[i].Prepared?.Dispose();
-                live.pendingSpill[i]=new PendingSpill{Tick=tick,Lead=lead,Sips=poured};
+                live.pendingSpill[i]=new PendingSpill{Tick=tick,Lead=lead,Amount=poured};
             }
         }
         // ---- what the server says, shown
         internal void Frame()
         {
+            // Only the cups whose thirds do not say it all are listed (pour.rs cup_rows).
+            var told=NativeCabaretClient.Cups;if(!ReferenceEquals(told,amountsFrom)){amountsFrom=told;amounts.Clear();if(told!=null)foreach(var r in told)amounts[(int)r[0]]=r;}
+            float way=(NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0)/2000f+.03f;
             var state=NativeCabaretClient.Drinks;bool live=state!=null&&state.Count>=places.Length&&state[0] is JObject first&&first["prop"]!=null;
             for(int i=0;i<vessels.Length;i++)
             {
@@ -146,9 +155,9 @@ namespace StarlightCabaret
                         ? Time.realtimeSinceStartupAsDouble : NativeProps.PresentationTime(pending.Tick,pending.Lead);
                     if(pending.Prepared==null&&d["spill"] is JArray where&&where.Count==6)
                     {
-                        int poured=pending.Sips>0?pending.Sips:liquids[i].Remaining;
+                        float poured=pending.Amount>0?pending.Amount:liquids[i].Remaining;
                         pending.Prepared=Prepare(i%6,where,(bool?)d["thrown"]==true,
-                            unchecked(i*397^count),poured>0?poured/3f:1f,pending.Due,d["gulp"]);
+                            unchecked(i*397^count),poured>0?Mathf.Clamp01(poured):1f,pending.Due,d["gulp"]);
                     }
                     // Present on the nearest frame. Never use half a hitch as the
                     // tolerance and never move the flight's original start time.
@@ -158,7 +167,17 @@ namespace StarlightCabaret
                 else pending.Prepared?.Dispose();
                 // Older worlds have the event counter but no cause for an already-empty cup.
                 bool emptyBySpill=(bool?)d?["spilled_empty"]??(sips==0&&(newSpill||liquids[i].SpilledEmpty));
-                liquids[i].SetContents(sips,emptyBySpill,d!=null&&spilt[i]<0);
+                amounts.TryGetValue(i,out var row);
+                liquids[i].SetContents(sips==0?0:row!=null?(int)row[1]/1000f:sips/3f,emptyBySpill,d!=null&&spilt[i]<0,newSpill,way);
+                if(d!=null&&sips>0)liquids[i].Toppings(row is JArray told4&&told4.Count>3?(int)told4[3]:~0,false,!liquids[i].RanLately);
+                liquids[i].Strangers(row is JArray told5&&told5.Count>4&&sips>0?told5[4] as JArray:null);
+                if(liquids[i].Sipped)
+                {
+                    // Somebody else drinks: heard and seen at their mouth.
+                    liquids[i].Sipped=false;int who=(int?)d?["owner"]??0;
+                    if(who!=0&&who!=CabaretNetwork.Actor)swallows.Add(new Swallow{Actor=who,Left=1,Next=Time.realtimeSinceStartupAsDouble+.12});
+                }
+                if(((int?)d?["owner"]??0)!=0)liquids[i].SteadyUntil=Time.time+1.5f;
                 liquids[i].Held=root&&prop>=0&&prop==NativeProps.InHand;
                 // As with the Martini, only the host can empty a glass. A predicted hand pose can
                 // cross the limit and be corrected without a spill. Play each confirmed event once.
@@ -185,8 +204,102 @@ namespace StarlightCabaret
             // In the face: the world goes the colour of the drink for a moment.
             if(Time.realtimeSinceStartupAsDouble<wetUntil){try{var c=Liquid[wetKind];PostProcessing.Instance.VignetteOverride(new Color(c.r*.6f,c.g*.6f,c.b*.6f),.75f,.35f,3f,2f,.1f,hall.Root);}catch(Exception){}}
             Swallows();
+            streams?.Frame(Mathf.Min(Time.deltaTime,.05f));running?.Frame();RunsCost=(float)runs.Elapsed.TotalMilliseconds;runs.Reset();
             for(int k=spills.Count-1;k>=0;k--)if(!spills[k].Tick()){spills[k].Dispose();spills.RemoveAt(k);}
             models.Frame();
+        }
+        // ---- a drink running over a lip (DrinkLiquid says from where and how much)
+        readonly Dictionary<int,JToken> amounts=new Dictionary<int,JToken>();JArray amountsFrom;DrinkStreams streams;DrinkSounds running;
+        Color ColourOf(int i)
+        {
+            if(!amounts.TryGetValue(i,out var r)||!(r is JArray a)||a.Count<3||!(a[2] is JArray mix)||mix.Count!=6)return Liquid[i%6];
+            var c=Color.clear;float all=0;for(int k=0;k<6;k++){float part=(int)mix[k];c+=Liquid[k]*part;all+=part;}
+            return all>0?c/all:Liquid[i%6];
+        }
+        // A mouth the stream passes close by, its holder's first (mouthful.rs: MOUTH_WIDE, and one's own wider the further one looks up).
+        bool Lips(int cup,Vector3 a,Vector3 b,out Vector3 lips,out int who)
+        {
+            lips=default;who=0;var state=NativeCabaretClient.Drinks;int holder=(int?)(state!=null&&cup<state.Count?state[cup]["owner"]:null)??0;
+            bool Near(int actor,float wide,out Vector3 at)
+            {
+                if(!Mouth(actor,out at))return false;
+                var run=b-a;var close=a+run*Mathf.Clamp01(Vector3.Dot(at-a,run)/Mathf.Max(run.sqrMagnitude,1e-8f));return (close-at).sqrMagnitude<wide*wide;
+            }
+            if(holder!=0&&Near(holder,.19f+(holder==CabaretNetwork.Actor?.27f*Mathf.Clamp01(-NativeCabaretClient.InputPitch/50f):.12f),out lips)){who=holder;return true;}
+            if(holder!=CabaretNetwork.Actor&&Near(CabaretNetwork.Actor,.19f,out lips)){who=CabaretNetwork.Actor;return true;}
+            var guests=NativeCabaretClient.Guests;if(guests!=null)foreach(var g in guests)if(g.Key!=holder&&g.Value&&(g.Value.transform.position-a).sqrMagnitude<4&&Near(g.Key,.19f,out lips)){who=g.Key;return true;}
+            return false;
+        }
+        float swallowed;
+        void Drunk(int who,float part)
+        {
+            swallowed+=part;if(swallowed<.14f)return;swallowed=0;
+            swallows.Add(new Swallow{Actor=who,Left=1,Next=Time.realtimeSinceStartupAsDouble+.15});
+        }
+        // Where the stream of a cup ends, looked for eight times a second: a mouth, a cup, or neither (then it finds its own ground).
+        sealed class Aim{internal float Asked=-9;internal int Cup=-1,Who;internal bool Mouth;}
+        readonly Dictionary<int,Aim> aims=new Dictionary<int,Aim>();internal static float RunsCost;static readonly System.Diagnostics.Stopwatch runs=new System.Diagnostics.Stopwatch();
+        void RunsOver(DrinkLiquid from,Vector3 lip,Vector3 pace,float part,float dt)
+        {
+            int i=Array.IndexOf(liquids,from);if(i<0||streams==null)return;runs.Start();
+            float volume=part*DrinkPour.Of(i%6).Full,full=-1;Vector3? into=null;
+            if(!aims.TryGetValue(i,out var aim))aims[i]=aim=new Aim();
+            if(Time.time-aim.Asked>.12f){aim.Asked=Time.time;Find(i,lip,pace,aim);}
+            if(aim.Mouth&&Mouth(aim.Who,out var lips)){into=lips;Drunk(aim.Who,part);}
+            else if(aim.Cup>=0&&vessels[aim.Cup])
+            {
+                var t=vessels[aim.Cup].transform;var k=LiquidShape.Kinds[aim.Cup%6];into=t.TransformPoint(new Vector3(k.Axis,k.Lip-.02f,0));
+                liquids[aim.Cup].TakeIn(volume/DrinkPour.Of(aim.Cup%6).Full);full=liquids[aim.Cup].Remaining;
+            }
+            var colour=ColourOf(i);colour.a=i%6==0||i%6==1?1:i%6==4?.45f:.82f;streams.Run(i,lip,pace,volume,colour,dt,into);
+            running?.Hear(i,into??lip,volume/Mathf.Max(dt,.004f),full,vessels[i].transform.up.y<.1f);
+            runs.Stop();
+        }
+        // ---- a bottle poured by somebody (GoodsWine.cs; the world: goods_wine.rs): where it goes is what its holder looks at
+        internal static bool Wine(int actor,Vector3 eye,Vector3 look,Vector3 lip,Vector3 pace,float volume,float dt,out bool own)
+        {
+            own=false;var c=live;if(c==null||c.streams==null||c.liquids==null)return false;
+            Vector3? into=null;float best=.24f,full=-1;int cup=-1,who=0;
+            float Off(Vector3 at){var to=at-eye;float along=Vector3.Dot(to,look);return along<.35f||along>2.3f?9:(to-look*along).magnitude;}
+            if(look.y>.242f){own=true;if(Mouth(actor,out var lips)){into=lips;who=actor;}}
+            else
+            {
+                for(int j=0;j<c.liquids.Length;j++)
+                {
+                    var v=c.vessels[j];if(!v||!v.activeInHierarchy||v.transform.up.y<.8f||(v.transform.position-eye).sqrMagnitude>7)continue;
+                    var k=LiquidShape.Kinds[j%6];float d=Off(v.transform.TransformPoint(new Vector3(k.Axis,k.Lip,0)));if(d<best){best=d;cup=j;}
+                }
+                var guests=NativeCabaretClient.Guests;if(guests!=null)foreach(var g in guests)if(g.Key!=actor&&g.Value&&(g.Value.transform.position-eye).sqrMagnitude<9&&Mouth(g.Key,out var at)){float d=Off(at);if(d<best){best=d;cup=-1;who=g.Key;into=at;}}
+                if(actor!=CabaretNetwork.Actor&&Mouth(CabaretNetwork.Actor,out var mine)){float d=Off(mine);if(d<best){cup=-1;who=CabaretNetwork.Actor;into=mine;}}
+                if(cup>=0){var t=c.vessels[cup].transform;var k=LiquidShape.Kinds[cup%6];into=t.TransformPoint(new Vector3(k.Axis,k.Lip-.02f,0));c.liquids[cup].TakeIn(volume/DrinkPour.Of(cup%6).Full);full=c.liquids[cup].Remaining;who=0;}
+            }
+            if(who!=0)c.Drunk(who,volume/DrinkPour.Of(4).Full);
+            var colour=Liquid[4];colour.a=.45f;c.streams.Run(1000+actor,lip,pace,volume,colour,dt,into);c.running?.Hear(1000+actor,into??lip,volume/Mathf.Max(dt,.004f),full,true);
+            return cup>=0||who!=0;
+        }
+        /// Foam out of a neck: `strong` of a shaken bottle.
+        internal static void Foam(int actor,Vector3 lip,Vector3 pace,float volume,float dt){live?.streams?.Run(2000+actor,lip,pace,volume,new Color(1f,.965f,.88f,1f),dt,null);}
+        internal static void Cork(Mesh mesh,Material skin,Vector3 at,Quaternion turn,Vector3 pace,float shaken){live?.streams?.Drop(mesh,skin,at,turn,pace);live?.running?.Pop(at,shaken);}
+        readonly List<int> nearCups=new List<int>();
+        void Find(int i,Vector3 lip,Vector3 pace,Aim aim)
+        {
+            aim.Mouth=false;aim.Cup=-1;nearCups.Clear();
+            for(int j=0;j<liquids.Length;j++)
+            {
+                if(j==i||!vessels[j]||!vessels[j].activeInHierarchy)continue;var at=vessels[j].transform.position;float x=at.x-lip.x,z=at.z-lip.z;if(x*x+z*z<.8f&&at.y<lip.y)nearCups.Add(j);
+            }
+            var a=lip;var v=pace;
+            for(int n=0;n<40;n++)
+            {
+                v+=Vector3.down*(9.81f*.02f);var b=a+v*.02f;
+                if(n<26&&Lips(i,a,b,out _,out int who)){aim.Mouth=true;aim.Who=who;return;}
+                foreach(int j in nearCups)
+                {
+                    var t=vessels[j].transform;var k=LiquidShape.Kinds[j%6];var mouth=t.TransformPoint(new Vector3(k.Axis,k.Lip,0));float above=Vector3.Dot(a-mouth,t.up),below=Vector3.Dot(b-mouth,t.up);
+                    if(t.up.y<.35f||above<0||below>=0)continue;var at=Vector3.Lerp(a,b,above/(above-below));if((at-mouth).magnitude<=k.Wall[k.Wall.Length-1]){aim.Cup=j;return;}
+                }
+                a=b;
+            }
         }
         // ---- a drink into a mouth (the server says whose and how much: mouthful.rs)
         sealed class Swallow{internal int Actor,Left;internal double Next;}
@@ -456,6 +569,40 @@ namespace StarlightCabaret
             }
             catch(Exception e){Debug.LogWarning("[Starlight Cabaret] Drink sound: "+e.Message);return null;}
         }
+        // Looking up and holding the key one drinks, gulp after gulp, for as long as it is held and there is something left: the
+        // cup comes to the mouth and leans as far as what is left in it asks for. Begun so, it never turns into a throw.
+        const float LooksUp=-14f,GulpEvery=.5f;const float GulpPart=1f/6;
+        bool keyWas,toMouth,atIt;float keyAt,nextGulp;int drinkFrame=-9;
+        bool Drinks(bool input,KeyCode key,int mine,int sips,out string hint)
+        {
+            hint="";if(Time.frameCount-drinkFrame>1){keyWas=toMouth=atIt=false;NativeProps.AtMouth=0;}
+            drinkFrame=Time.frameCount;
+            bool down=PropThrow.Down(input,key),up=NativeCabaretClient.InputPitch<LooksUp;
+            if(down&&!keyWas){keyAt=Time.unscaledTime;toMouth=atIt=false;}
+            float held=Time.unscaledTime-keyAt;
+            // (Looked up just after the press: still a wish to drink, as long as no throw is being gathered.)
+            if(down&&!toMouth&&up&&sips>0&&held<SipWindow)toMouth=true;
+            var liquid=liquids[mine];
+            if(down&&toMouth&&!atIt&&held>.2f){atIt=true;nextGulp=Time.unscaledTime+.3f;}
+            if(down&&atIt&&sips>0&&Time.unscaledTime>=nextGulp)
+            {
+                nextGulp=Time.unscaledTime+GulpEvery;NativeCabaretClient.Gulp(mine);liquid.Swallow(GulpPart);
+                swallows.Add(new Swallow{Actor=CabaretNetwork.Actor,Left=1,Next=Time.realtimeSinceStartupAsDouble+.06});
+            }
+            bool drinks=down&&toMouth;
+            // Two degrees short of running over: it touches the lip and is drunk, not poured.
+            float tip=Mathf.Clamp(liquid.Vessel.Lean(Mathf.Max(.02f,liquid.Remaining))*Mathf.Rad2Deg-2f,6f,82f);
+            float soft=1-Mathf.Exp(-Time.unscaledDeltaTime*9);
+            NativeProps.AtMouth=Mathf.MoveTowards(NativeProps.AtMouth,drinks&&atIt?1:0,Time.unscaledDeltaTime*(drinks&&atIt?2.8f:2.6f));
+            NativeProps.MouthTip=Mathf.Lerp(NativeProps.MouthTip,atIt&&drinks&&NativeProps.AtMouth>.7f?tip:0,soft);
+            bool tapped=!down&&keyWas&&toMouth&&!atIt;keyWas=down;
+            if(tapped&&sips>0){NativeCabaretClient.Drink("drink_sip",mine);liquid.Swallow(1f/3);}
+            if(!down&&!tapped&&!(up&&sips>0)){toMouth=false;return false;}
+            if(down&&!toMouth)return false;
+            PropThrow.Leave();if(!down)toMouth=false;
+            hint=sips>0?key+"   "+L.T("Глоток")+" ("+sips+")   •   "+L.T("удерживать — ")+L.T("пить"):L.T("Пусто");
+            return true;
+        }
         // A tap takes a sip. Holding the key throws the cup, whose tilt and speed can spill it.
         // On 2.17 worlds the same hold throws the contents directly.
         const float SipWindow=.45f;
@@ -469,9 +616,11 @@ namespace StarlightCabaret
             int sips=(int?)state[mine]["sips"]??0;
             if(PropThrow.Available)
             {
+                if(Drinks(input,key,mine,sips,out hint))return true;
                 var gesture=PropThrow.Hand(input,key,sips>0?SipWindow:0);
-                if(gesture==PropThrow.Gesture.Tap&&sips>0)NativeCabaretClient.Drink("drink_sip",mine);
-                hint=Russian[mine%6]+(gesture==PropThrow.Gesture.Gathering?"  •  "+PropThrow.Gathering(key):sips>0?"  •  "+key+L.T(": глоток (осталось ")+sips+L.T(")  •  держать ")+key+L.T(": бросить"):L.T("  •  пусто  •  держать ")+key+L.T(": бросить"));
+                if(gesture==PropThrow.Gesture.Tap&&sips>0){NativeCabaretClient.Drink("drink_sip",mine);liquids[mine].Swallow(1f/3);}
+                // (The same form as every hint of a thing in the hand: GoodsKeys.cs.)
+                hint=gesture==PropThrow.Gesture.Gathering?PropThrow.Gathering(key):(sips>0?key+"   "+L.T("Глоток")+" ("+sips+")":L.T("Пусто"))+"   •   "+L.T("удерживать — ")+(sips>0?L.T("бросить, глядя вверх — пить"):L.T("бросить"));
                 return true;
             }
             hint=Russian[mine%6]+(sips>0?"  •  "+key+L.T(": глоток (осталось ")+sips+L.T(")  •  держать ")+key+L.T(": выплеснуть"):L.T("  •  пусто — на столе наполнится снова"));
@@ -520,6 +669,6 @@ namespace StarlightCabaret
             finally{RenderTexture.active=before;if(target)RenderTexture.ReleaseTemporary(target);if(stage)UnityEngine.Object.DestroyImmediate(stage);}
             return pictures[kind];
         }
-        public void Dispose(){if(live==this)live=null;models.Dispose();if(pendingSpill!=null)foreach(var p in pendingSpill)p.Prepared?.Dispose();foreach(var s in spills)s.Dispose();spills.Clear();foreach(var o in owned)if(o)UnityEngine.Object.Destroy(o);owned.Clear();}
+        public void Dispose(){if(live==this){live=null;DrinkLiquid.Runs=null;DrinkLiquid.Falls=null;DrinkLiquid.LookOf=null;}streams?.Dispose();running?.Dispose();models.Dispose();if(pendingSpill!=null)foreach(var p in pendingSpill)p.Prepared?.Dispose();foreach(var s in spills)s.Dispose();spills.Clear();foreach(var o in owned)if(o)UnityEngine.Object.Destroy(o);owned.Clear();}
     }
 }

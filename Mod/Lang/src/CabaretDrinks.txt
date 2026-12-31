@@ -26,3 +26,11 @@
 >  — on the counter, take it
 =    Лавка: напитки и праздник   •   у вас
 >    Shop: drinks and festive things   •   you have
+= : глоток (
+> : sip (
+= )  •  держать: бросить, вверх: пить
+> )  •  hold: throw, looking up: drink
+= )  •  держать: пить
+> )  •  hold: drink
+=   •  пусто
+>   •  empty

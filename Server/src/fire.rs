@@ -118,6 +118,9 @@ struct Fires {
     pinned: std::collections::BTreeSet<usize>,
     /// Drinks' spill counters last seen.
     spills: Vec<u32>,
+    /// What ran over a lip in this tick: from where, which way, how much of a full drink (pour.rs). And the last hiss of it.
+    poured: Vec<(Vector, Vector, f32)>,
+    hissed: u64,
     events: Vec<FireEvent>,
     serial: u32,
 }
@@ -236,6 +239,7 @@ impl Room {
         self.fire_snow(dt);
         self.fire_logs(dt);
         self.fire_roast(dt);
+        self.roast_hands(dt);
         self.fire_sparklers();
         self.fire_candles();
         self.fire_splashes();
@@ -412,7 +416,7 @@ impl Room {
     }
 
     fn fire_roast(&mut self, dt: f32) {
-        let props: Vec<usize> = self.festive.items.values().filter(|i| i.kind == MARSHMALLOW && i.owner == 0).map(|i| i.prop).collect();
+        let props: Vec<usize> = self.festive.items.values().filter(|i| i.kind == MARSHMALLOW).map(|i| i.prop).collect();
         self.fires.roast.retain(|p, _| props.contains(p));
         for prop in props {
             let body = &self.physics.bodies[self.props[prop].body];
@@ -518,7 +522,7 @@ impl Room {
         true
     }
     fn fire_sparklers(&mut self) {
-        let sparklers: Vec<usize> = self.festive.items.values().filter(|i| i.kind == SPARKLER && i.owner == 0).map(|i| i.prop).collect();
+        let sparklers: Vec<usize> = self.festive.items.values().filter(|i| i.kind == SPARKLER).map(|i| i.prop).collect();
         self.fires.burnt.retain(|p, _| sparklers.contains(p));
         for prop in sparklers {
             let tip = self.sparkler_tip(prop);
@@ -577,6 +581,21 @@ impl Room {
     }
 
     fn fire_splashes(&mut self) {
+        for (from, way, out) in std::mem::take(&mut self.fires.poured) {
+            for i in 0..self.fires.state.len() {
+                let kind = self.fire_defs_cache()[i].kind;
+                if matches!(kind, FireKind::Stove) || self.fire_level(i) < FIRE_OUT { continue; }
+                // A stream falls where gravity takes it.
+                let hit = (0..=14).map(|t| t as f32 * 0.06).map(|t| from + way * t - Vector::Y * 4.905 * t * t).find(|p| self.fire_in_bed(i, *p, 0.05));
+                let Some(p) = hit else { continue };
+                if kind == FireKind::Candle { self.fires.state[i].out = Some(self.tick); self.fire_event("snuff", p, 0.05, Some(i)); }
+                else {
+                    self.fire_wet(i, SPLASH_WET * out);
+                    if self.tick >= self.fires.hissed + crate::ticks(0.4) { self.fires.hissed = self.tick; self.fire_event("hiss", p, 0.15, Some(i)); }
+                }
+                break;
+            }
+        }
         if self.fires.spills.len() != self.drinks.len() {
             self.fires.spills = self.drinks.iter().map(|d| d.spilt).collect();
             return;
@@ -647,7 +666,7 @@ mod fire_tests {
     fn item(r: &mut Room, kind: usize, at: Vector) -> usize {
         let prop = (0..r.props.len()).find(|&i| r.map.festive_kind(i) == Some(kind) && !r.festive.items.contains_key(&i)).unwrap();
         r.festive_place(prop, Pose::from_translation(at), true);
-        r.festive.items.insert(prop, FestiveItem { prop, kind, owner: 0, slot: -1, world_tick: r.tick, toasted: false, roast_start: None, cook: 0 });
+        r.festive.items.insert(prop, FestiveItem { prop, kind, world_tick: r.tick, toasted: false, roast_start: None, cook: 0 });
         prop
     }
     /// Keep an item where it is against gravity (as a hand would), for `s` seconds.
@@ -934,7 +953,7 @@ mod fire_tests {
         r.input(1, Input { seq: pl.last_seq + 1, yaw: d.x.atan2(d.z).to_degrees(), pitch: (-d.y).atan2((d.x * d.x + d.z * d.z).sqrt()).to_degrees(), ..Default::default() }).unwrap();
         r.step();
         r.action(1, Action::PropGrab { prop: m, point: None }).unwrap();
-        r.festive_item_action(1, MARSHMALLOW, FestiveMode::Activate, m, None).unwrap();
+        r.festive_item_action(1, MARSHMALLOW, FestiveMode::Activate, m).unwrap();
         let eat = r.fires.events.iter().find(|e| e.kind == "eat").expect("eaten");
         assert!(eat.size >= ROAST_GOLDEN && eat.size < ROAST_BROWN);
         assert!(!r.festive.items.contains_key(&m));

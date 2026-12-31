@@ -122,7 +122,7 @@ mod passives_tests {
 
     /// Guest `actor`'s hand sparkler, lit: how many seconds it burns, `then` done after five of them.
     fn burns(r: &mut Room, actor: i32, then: impl Fn(&mut Room)) -> f32 {
-        r.festive.bags.entry(actor).or_default().counts[SPARKLER] = 1;
+        r.stock_up(actor, SPARKLER as u8, 1);
         let core = r.fire_core(2);
         let body = r.players[&actor].body;
         let foot = r.fire_foot(2);
@@ -171,7 +171,7 @@ mod passives_tests {
         let prop = (0..r.props.len()).find(|&i| r.map.festive_kind(i) == Some(SPARKLER)).unwrap();
         let at = r.physics.bodies[r.players[&1].body].translation() + Vector::Y * 3.;
         r.festive_place(prop, Pose::from_translation(at), true);
-        r.festive.items.insert(prop, FestiveItem { prop, kind: SPARKLER, owner: 0, slot: -1, world_tick: r.tick, toasted: false, roast_start: None, cook: 0 });
+        r.festive.items.insert(prop, FestiveItem { prop, kind: SPARKLER, world_tick: r.tick, toasted: false, roast_start: None, cook: 0 });
         assert!(r.sparkler_light(prop, 1));
         let (start, until) = (r.festive.events[0].start, r.festive.events[0].until);
         assert_eq!(until - start, crate::ticks(18.));
@@ -197,7 +197,7 @@ mod passives_tests {
         for (kind, seconds) in [(0, 18.), (2, 12.)] {
             let mut r = room(1, SNOW);
             dress(&mut r, 1, kind);
-            r.festive.bags.entry(1).or_default().counts[SPARKLER] = 3;
+            r.stock_up(1, SPARKLER as u8, 3);
             let mut lit = vec![];
             for _ in 0..3 {
                 r.action(1, serde_json::from_value(json!({"action":"festive_use","kind":SPARKLER,"mode":"equip"})).unwrap()).unwrap();

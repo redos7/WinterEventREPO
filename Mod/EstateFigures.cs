@@ -83,7 +83,8 @@ namespace StarlightCabaret
         void Courtyard()
         {
             var court=Room("Sleigh",foxAt);
-            var fox=Fox(court,O,135,FoxScale,true);
+            var fox=SeatedFox(court,O,135,FoxScale,true);
+            var figure=court.Find("Winter fox");
             var wink=Flurry(court,V(0,.76f,0),.56f,.56f,Lit,12);
             // Anchor both ends of the previously free-hanging strings to the ground.
             var stakes=new Shape();
@@ -96,6 +97,8 @@ namespace StarlightCabaret
             Mount(court,"Festoon end posts",O,stakes);
             scenes.Add((court,_=>{
                 float delighted=foxPlaying ? 0 : Pulse(foxAge,2.8f);
+                // Where the world knows the living fox, the figure is put away (Fox.cs).
+                bool alive=Fox.Alive;if(figure.gameObject.activeSelf==alive)figure.gameObject.SetActive(!alive);if(alive){Show(wink,false);return;}
                 fox(RoomSeconds,delighted);
                 Show(wink,delighted>0);wink.localScale=Vector3.one*delighted;wink.localRotation=Quaternion.Euler(0,foxAge*87,0);
             }));

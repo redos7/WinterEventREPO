@@ -362,13 +362,15 @@ impl Room {
         }
         let festive = self.festive.items.get(&prop);
         if self.map.festive_kind(prop).is_some() {
-            if !festive.is_some_and(|i| i.owner == 0) { return Err("no_item".into()); }
+            if festive.is_none() { return Err("no_item".into()); }
         }
         // (Seated in the train one may take a ball of snow, the whistle cord or the mail bag: route_world.rs.)
         if (p.seat.is_some() && !self.seat_holdable(prop)) || (self.activities.riding(&actor) && !self.route_holdable(prop)) {
             return Err("already_seated".into());
         }
-        if p.grab.is_some() || self.festive.hand_busy(actor, self.tick) {
+        // (A cup out of the bag is in the hand already when its guest's own grabber gets there: goods_classics.rs.)
+        if p.grab.as_ref().is_some_and(|g| g.prop == prop) { return Ok(()); }
+        if p.grab.is_some() {
             return Err("already_holding".into());
         }
         let holders = self.prop_holders(prop).count();
@@ -553,7 +555,9 @@ impl Room {
             let body = &self.physics.bodies[self.props[g.prop].body];
             let point = body.translation() + *body.rotation() * g.local_point;
             let eye = self.eye(p);
-            if self.tick.saturating_sub(p.input_tick) > HOLD_SILENCE
+            // (What came out of the guest's own bag hangs there somewhat longer: one long frame must not spill it.)
+            let silence = if self.goods.out.contains_key(&g.prop) { HOLD_SILENCE * 5 / 2 } else { HOLD_SILENCE };
+            if self.tick.saturating_sub(p.input_tick) > silence
                 || p.input.is_none()
                 || p.role.flying
                 || (p.seat.is_some() && !self.seat_holdable(g.prop))
@@ -774,10 +778,7 @@ impl Room {
             body.set_angvel(Vector::ZERO, true);
         }
         for d in &mut self.drinks {
-            d.sips = CUP_SIPS;
-            d.spilled_empty = false;
-            d.idle = 0;
-            d.flight = None;
+            d.fill();
         }
         self.stall_stock();
         self.festive_reset_props();

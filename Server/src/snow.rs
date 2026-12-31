@@ -910,6 +910,7 @@ impl Room {
             p.by = by;
             let at = Vector::from_array(p.at);
             self.cat_snowed(at, by);
+            self.fox_snowed(at, by);
         }
     }
     /// A puff of snow (`kind` 0) or a lump broken (`kind` 1 to 3, how hard, into `pieces`), told to clients.

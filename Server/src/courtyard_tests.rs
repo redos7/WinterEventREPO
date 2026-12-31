@@ -6,9 +6,10 @@ const FIRE: [f32; 2] = [-4.9, -18.3];
 fn estate() -> Map {
     Map::read(include_bytes!("../data/cabaret.json")).unwrap()
 }
-/// The four seats round the fire: the last in the list.
+/// The four seats round the fire: the last of the map's own (those of the bar come after them, bar.rs).
 fn logs(map: &Map) -> std::ops::Range<usize> {
-    map.seats.len() - 4..map.seats.len()
+    assert_eq!(map.seats.len(), SEATS_BEFORE_BAR + 20, "the map's seats, then the bar's");
+    SEATS_BEFORE_BAR - 4..SEATS_BEFORE_BAR
 }
 fn from_fire(p: [f32; 3]) -> f32 {
     ((p[0] - FIRE[0]).powi(2) + (p[2] - FIRE[1]).powi(2)).sqrt()
@@ -197,6 +198,6 @@ fn an_evening_saved_before_loads_with_the_new_cups_and_logs() {
     }
     let saved = serde_json::to_vec(&before.saved()).unwrap();
     let after = Room::restore(serde_json::from_slice(&saved).unwrap(), Arc::new(estate()), 2).unwrap();
-    assert_eq!((after.drinks.len(), after.seats.len(), after.props.len()), (54, 51, MAX_PROPS));
+    assert_eq!((after.drinks.len(), after.seats.len(), after.props.len()), (54, 51 + 20, MAX_PROPS));
     assert_eq!(serde_json::to_value(after.saved()).unwrap()["evening"], serde_json::from_slice::<Value>(&saved).unwrap()["evening"]);
 }

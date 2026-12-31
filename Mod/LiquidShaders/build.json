@@ -1,9 +1,11 @@
 {
   "editor": "6000.3.28f1",
   "target": "StandaloneWindows64/D3D11",
-  "bundle": "2af056d317362e22c88a791e5697b954c83d0d7b9a7d51798ec5ae10cdf0e76e",
+  "bundle": "b7618e0ee85a98bec8114da86da80bae29bdfbd0d7d428b02f6fad9dcd6f69a7",
   "sources": {
-    "Assets/Editor/LiquidBundle.cs": "4e95b74878469e1a64c526391e5cb13fc04d9052b5e37e9774bdc8fb850e87de",
+    "Assets/Bottle.shader": "3d4fa1145f205b5fd864c645329b6eab754363c4ba946ec1e5fe4db0436aef38",
+    "Assets/Bottle.shader.meta": "c164ac7af14b1b79758734f06546ebaa1a487c9ae66246acf8310d979175bde4",
+    "Assets/Editor/LiquidBundle.cs": "1ce39cdc9d5cfd061220b8bcf85c90faf7e732a77117db26fdd5ca07fb723a0e",
     "Assets/Editor/LiquidBundle.cs.meta": "5db8e71ea2202ef7e76b4b30228cbd4f3171b23bf4b6797dc697eaf7bd7ffc71",
     "Assets/Editor.meta": "4aa2d2c17db845091f05b0cae0374fdfd3f5720ee052e1f30632eb21456e9f1c",
     "Assets/Liquid.cginc": "501b998b768afc92dad727c72b6923065fa0a914263334ad2c9fe1c7d3883c7f",

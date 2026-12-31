@@ -50,8 +50,12 @@ impl Game {
             self.r.step();
         }
     }
+    /// (2.37) A deal moves nobody any more; the evenings below begin with the dealt teams in the train, as the host's next press puts them.
     fn host(&mut self, command: QuestCommand) -> Result<(), String> {
-        self.r.action(HOST, Action::Quest { command })
+        let deal = matches!(command, QuestCommand::Deal { .. });
+        self.r.action(HOST, Action::Quest { command })?;
+        if deal { let _ = self.r.action(HOST, Action::Quest { command: QuestCommand::Aboard }); }
+        Ok(())
     }
     fn snap(&self) -> Value {
         self.r.snapshot()
@@ -231,6 +235,36 @@ fn pays(level: Difficulty, limit: u32, used: u32, mistakes: u32) -> i64 {
 }
 
 #[test]
+fn a_deal_moves_nobody_and_the_train_is_a_press_of_its_own() {
+    let mut g = Game::new(8);
+    let press = |g: &mut Game, command: QuestCommand| g.r.action(HOST, Action::Quest { command });
+    let riding = |g: &Game| (1..=8).filter(|a| g.player(*a)["riding"] == true).count();
+    let before: Vec<_> = (1..=8).map(|a| g.at(a)).collect();
+    assert_eq!(press(&mut g, QuestCommand::Aboard).unwrap_err(), "no_free_team");
+    assert_eq!(g.r.action(1, Action::Quest { command: QuestCommand::Aboard }).unwrap_err(), "host_required");
+    press(&mut g, QuestCommand::Deal { size: 4 }).unwrap();
+    g.wait(15);
+    assert_eq!(riding(&g), 0, "nobody was put into the train by the deal");
+    for a in 1..=8 {
+        let (p, q) = (before[a as usize - 1], g.at(a));
+        assert!((p[0] - q[0]).hypot(p[2] - q[2]) < 0.6, "{a} was moved by the deal: {p:?} -> {q:?}");
+    }
+    assert!(g.snap()["implemented"].as_array().unwrap().contains(&json!("teams_board")));
+    press(&mut g, QuestCommand::Aboard).unwrap();
+    g.wait(5);
+    assert_eq!(riding(&g), 8);
+    // Dealt anew they stay in their seats, too; the team that plays is left alone.
+    press(&mut g, QuestCommand::Deal { size: 4 }).unwrap();
+    assert_eq!(riding(&g), 8);
+    press(&mut g, QuestCommand::Start { team: 1, room: "wardrobe".into() }).unwrap();
+    g.wait(5);
+    press(&mut g, QuestCommand::Aboard).unwrap();
+    g.wait(5);
+    let teams = g.snap()["quest"]["teams"].clone();
+    assert_eq!((teams[0]["place"].clone(), teams[1]["place"].clone()), (json!("wardrobe"), json!("train")));
+}
+
+#[test]
 fn only_the_host_runs_the_evening_and_teams_are_dealt() {
     let mut g = Game::new(8);
     assert_eq!(g.r.action(1, Action::Quest { command: QuestCommand::Deal { size: 4 } }).unwrap_err(), "host_required");
@@ -305,7 +339,7 @@ fn wardrobe_is_solved_by_costumes_and_a_shared_face() {
     let costumes: Vec<u8> = state["costumes"].as_array().unwrap().iter().map(|c| c.as_u64().unwrap() as u8).collect();
     let face = state["face"].as_u64().unwrap() as usize;
     assert_eq!(costumes.len(), 4);
-    assert!(costumes.iter().all(|&id| matches!(id, 1..=10 | 29..=43 | 45..=49 | 61)), "wardrobe must not require staff-only skins: {costumes:?}");
+    assert!(costumes.iter().all(|&id| matches!(id, 1..=10 | 29..=43 | 45..=49 | 61..=63)), "wardrobe must not require staff-only skins: {costumes:?}");
     assert!(costumes.windows(2).all(|w| w[0] < w[1]) && (1..=6).contains(&face));
     for (actor, costume) in (1..=4).zip(&costumes) {
         g.r.action(actor, Action::Costume { preset: *costume }).unwrap();

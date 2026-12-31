@@ -94,11 +94,21 @@ fn maps_without_props_are_unchanged_and_authored_props_rest_asleep() {
 }
 
 #[test]
+fn a_second_thing_waits_for_a_free_hand() {
+    let mut r = room(vec![crate_ahead(1., 1.6), crate_ahead(1., 2.4)], 1);
+    tick(&mut r, 1, &[(1, 0., 0.)]);
+    r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap();
+    assert_eq!(r.action(1, Action::PropGrab { prop: 1, point: None }).unwrap_err(), "already_holding");
+    assert_eq!(player(&r, 0)["grab"], 0);
+}
+
+#[test]
 fn light_prop_is_lifted_follows_the_aim_and_is_released() {
     let mut r = room(vec![crate_ahead(1., 1.6)], 1);
     tick(&mut r, 1, &[(1, 0., 0.)]);
     r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap();
-    assert_eq!(r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap_err(), "already_holding");
+    // (Asked for once more it stays in the hand: a cup out of the bag is there before its guest's own grabber says so. Another thing has to wait: a_second_thing_waits_for_a_free_hand.)
+    r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap();
     assert_eq!(player(&r, 0)["grab"], 0);
     let mut seq = hold(&mut r, 2, 75, &[(1, 0., 0.)]);
     let eye = [0., py(&r, 0) + 0.65, -68. + ARRIVAL_Z as f64];

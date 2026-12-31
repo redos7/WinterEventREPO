@@ -44,6 +44,7 @@ namespace StarlightCabaret
         internal float Purr { get; private set; }
         internal StallCat(Transform parent, List<Object> owned) => rig = new StallCatRig(parent, owned);
 
+        internal Vector3 HeadAt => rig.Head.position;
         internal void BeginGuests()
         {
             gazeScore = closest = 2.15f * 2.15f;
@@ -475,11 +476,11 @@ namespace StarlightCabaret
             bool offer = RoomCat && FestiveShop.HasTreat;
             hint = cooling ? (feeding ? L.T("Кот ест…") : playing ? L.T("Кот играет…") : L.T("Мур-р-р…")) : key + L.T("   Погладить кота")
                 + (space ? "    •    " + playKey + L.T("   Клубок") : "")
-                + (offer ? "    •    " + L.T("5  Угостить кота") : "");
+                + (offer ? "    •    " + (FestiveShop.Older ? L.T("5  Угостить кота") : BagBar.DigitOf(Classic.Treat) + "  " + Goods.Name(Classic.Treat)) : "");
             if (space) Pad.OfferSecond();
             bool play = space && playPressed && !pressed;
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
-            bool feed = offer && !Karaoke.Judging && !WorldKeys.Typing && !pressed && !play && (FestiveShop.BagPress(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)
+            bool feed = offer && FestiveShop.Older && !Karaoke.Judging && !WorldKeys.Typing && !pressed && !play && (FestiveShop.BagPress(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)
                 || keyboard != null && (keyboard.digit5Key.wasPressedThisFrame || keyboard.numpad5Key.wasPressedThisFrame));
             if ((pressed || play || feed) && !waiting)
             {

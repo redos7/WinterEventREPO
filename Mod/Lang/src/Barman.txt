@@ -1,0 +1,250 @@
+= Бармен
+> Bartender
+= бармен
+> bartender
+= БАРМЕН
+> BARTENDER
+= Полярная звезда
+> Polar Star
+= Северное сияние
+> Northern lights
+= Золотая полночь
+> Golden Midnight
+= Огненный снег
+> Fire Snow
+= Снежная королева
+> Snow Queen
+= Жар-птица
+> Firebird
+= Туман над прудом
+> Mist on the Pond
+= Мандариновый джаз
+> Mandarin Jazz
+= Лунное молоко
+> Moon Milk
+= Сюрприз бармена
+> Bartender's Surprise
+= звезда изо льда, дыхание искрится
+> a star of ice, your breath sparkles
+= слои бродят, ленты света на плечах
+> wandering layers, ribbons of light round your shoulders
+= сусальное золото и пять последних ударов часов
+> gold leaf and the last five strokes of the clock
+= голубой огонёк на пене, один огненный выдох
+> a blue flame on the foam, one breath of fire
+= иней цветёт на бокале и на вас
+> frost blooms on the glass and on you
+= рассвет в бокале, искры на каждом шагу
+> sunrise in a glass, embers at every step
+= туман течёт через край и идёт за вами
+> mist runs over the rim and follows you
+= колотый лёд, шаги звучат как щётка по барабану
+> crushed ice, your steps sound like a brush on a drum
+= рисунок на пене, десять секунд лунной походки
+> a picture in the foam, ten seconds of moon steps
+= что нальют, то и будет
+> you get what you are poured
+= Сделать глоток
+> Take a sip
+= пить до дна
+> drink it up
+= Угостить коктейлем
+> Offer the cocktail
+= Поставить бокал
+> Set the glass down
+= Положить лёд
+> Add ice
+= Налить до черты
+> Pour up to the line
+= Взболтать, двигая мышью
+> Shake: move the mouse
+= Размешать
+> Stir
+= Процедить
+> Strain
+= Украсить
+> Garnish
+= Последний штрих
+> The last touch
+= Пустить бокал по стойке
+> Slide the glass along the bar
+= Поставить на стойку
+> Set it on the bar
+=  ждёт гостя: 
+>  is waiting for 
+= Взять 
+> Take 
+= Взять бокал с башни
+> Take a glass from the tower
+= Карта коктейлей
+> Cocktail card
+= Оставить монету бармену
+> Leave a coin for the bartender
+= Бармен скоро вернётся
+> The bartender will be back soon
+= Вылить
+> Pour away
+= Смешать
+> Mix
+= Башня бокалов
+> Tower of glasses
+= тридцать бокалов для всего зала, раз за вечер
+> thirty glasses for the whole hall, once an evening
+= Коктейли не продаются и не дарятся: их наливает бармен
+> Cocktails are neither sold nor given as gifts: the bartender pours them
+= Такого коктейля нет в карте
+> There is no such cocktail on the card
+= Наливает только бармен
+> Only a bartender pours
+= За стойкой уже два бармена
+> There are two bartenders already
+= Для этого нужно встать за стойку
+> Step behind the bar for this
+= За стойкой уже смешивают четверо
+> Four are mixing at the bar already
+= Начните коктейль заново
+> Start the cocktail again
+= Этот бокал ждёт своего гостя
+> This glass is waiting for its guest
+= Здесь уже стоит бокал
+> A glass stands here already
+= Это ваши чаевые
+> These are your own tips
+= Банка полна
+> The jar is full
+= Башню бокалов строят раз за вечер
+> The tower of glasses is built once an evening
+= Башня бокалов уже стоит
+> The tower of glasses stands already
+= Башня ещё наполняется
+> The tower is still filling
+= Вы уже взяли бокал с этой башни
+> You have had your glass from this tower
+= Башни бокалов сейчас нет
+> There is no tower of glasses now
+= Бармен · за стойкой: карта коктейлей
+> Bartender · behind the bar: the cocktail card
+= Самообслуживание в баре
+> Self-service at the bar
+= Полночь
+> Midnight
+= Бармен · чёрный жилет
+> Bartender · black waistcoat
+= Глинтвейн
+> Mulled wine
+= Бармен · винный жилет
+> Bartender · wine red waistcoat
+= Бар сегодня закрыт
+> The bar is closed tonight
+= Меню
+> Menu
+= Скажите бармену, что вам приготовить
+> Tell the bartender what you would like
+= Ледяной тоник
+> Icy tonic
+= Голубой лимонад
+> Blue lemonade
+= Сироп фиалки
+> Violet syrup
+= Мятный сироп
+> Mint syrup
+= Ночная черника
+> Midnight blueberry
+= Золотое игристое
+> Golden fizz
+= Кокосовые сливки
+> Coconut cream
+= Морозный личи
+> Frosty lychee
+= Манго-апельсин
+> Mango and orange
+= Сок клюквы
+> Cranberry juice
+= Сок мандарина
+> Mandarin juice
+= Ванильное молоко
+> Vanilla milk
+= Малиновый сироп
+> Raspberry syrup
+= Тархун с лаймом
+> Tarragon and lime
+= Бокал
+> Glass
+= Колотый лёд
+> Crushed ice
+= Лёд
+> Ice
+= Взбить
+> Shake
+= Звезда изо льда
+> Star of ice
+= Карамбола
+> Starfruit
+= Стрелка часов
+> Clock hand
+= Бенгальский огонёк
+> Sparkler
+= Кувшинка
+> Water lily
+= Мандарин и мята
+> Mandarin and mint
+= Зонтик
+> Umbrella
+= Морозное дыхание
+> Frosty breath
+= Блёстки сияния
+> Northern glitter
+= Сусальное золото
+> Gold leaf
+= Живой огонь
+> Live flame
+= Дымка
+> Mist
+= Рисунок на пене
+> Picture in the foam
+= Готово
+> Done
+= БАР
+> BAR
+= Встаньте за стойку
+> Step behind the bar
+= Выбор убран
+> Put back
+= Выбрано: 
+> Chosen: 
+= Выбрано
+> Chosen
+= Построить башню
+> Build the tower
+= Убрать выбор
+> Put it back
+= выбрать другой
+> choose another
+= закрыть
+> close
+= колесо: листать
+> wheel: browse
+= крестовина: листать
+> d-pad: browse
+= 5 минуточек
+> Five More Minutes
+= Приятная эротика
+> Pleasant Erotica
+= тихое «Z-z-z» и облачка, а потом будильник
+> a soft Z-z-z and little clouds, then the alarm
+= неоновые сердечки и лепестки, щёки горят
+> neon hearts and petals, blushing cheeks
+= Цветочный мёд
+> Flower honey
+= Лавандовое молоко
+> Lavender milk
+= Вишня без градуса
+> Zero-proof cherry
+= Зефирная подушка
+> Marshmallow pillow
+= Лепесток розы
+> Rose petal
+= Будильник
+> Alarm clock
+= Розовый неон
+> Pink neon

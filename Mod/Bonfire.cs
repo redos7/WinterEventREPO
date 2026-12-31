@@ -13,6 +13,7 @@ namespace StarlightCabaret
         float placementAt = -1;
         BonfireArt pit;
         BonfireArt Pit => pit ??= new BonfireArt(owned);
+        internal static GameObject KitBundle(Transform parent) => shop.Pit.Bundle(parent);
 
         readonly Dictionary<ulong, (GameObject body, FireFx fx)> burning = new();
         readonly List<ulong> expired = new();

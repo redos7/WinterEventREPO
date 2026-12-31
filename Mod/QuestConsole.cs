@@ -17,7 +17,7 @@ namespace StarlightCabaret
     // by a player who has the role; the server checks the role again on every command.
     internal sealed partial class QuestConsole : MonoBehaviour
     {
-        internal enum Section{People,Stage,Scores,Shop,Camera,Rooms,Karaoke,History,Party,Ask}
+        internal enum Section{People,Stage,Scores,Shop,Camera,Rooms,Karaoke,History,Party,Ask,Tree}
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage,MenuPage> Under=HarmonyLib.AccessTools.FieldRefAccess<MenuPage,MenuPage>("pageUnderThisPage");
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         // Menu units: the panel takes nearly all of the menu canvas (about 720 by 405).
@@ -106,6 +106,7 @@ namespace StarlightCabaret
         {
             var choices=host?new List<(Section,string)>{(Section.Rooms,L.T("Комнаты")),(Section.People,L.T("Люди")),(Section.Stage,L.T("Сцена")),(Section.Scores,L.T("Очки"))}:new List<(Section,string)>{(Section.Camera,L.T("Камеры"))};
             if(host&&ShopSupported)choices.Add((Section.Shop,L.T("Лавка")));
+            if(host&&TreeSupported)choices.Add((Section.Tree,L.T("Ёлка")));
             // 2.31: the karaoke evening, on a world that has it.
             if(host&&Karaoke.Supported)choices.Add((Section.Karaoke,L.T("Караоке")));
             float x=150;
@@ -113,8 +114,37 @@ namespace StarlightCabaret
             {
                 var b=kit.Button(layer,label,()=>Show(s),.62f);float bw=kit.Place(b,x,17);tabX[s]=(x,bw);x+=bw+18;tabs.Add((s,b));
             }
+            // The two keys that go from section to section stand at the two ends of the line, as on the device in the hand.
+            if(tabs.Count>1){for(int i=0;i<2;i++)ends[i]=EndCap(i,i==0?"Key to the left":"Key to the right",i==0?150-EndRoom:x-10);x+=EndRoom-6;SayEnds();}
             // The hall count at the right starts after the last section name.
             if(hall&&x-6>W-250)DeskKit.Put(hall.rectTransform,x-6,17-7.5f-6,W-16-(x-6),27);
+        }
+        const float EndSize=.6f,EndRoom=44*EndSize+7;readonly TextMeshProUGUI[] ends=new TextMeshProUGUI[2];readonly Image[] endFrame=new Image[2],endMouse=new Image[2];int endsSaid=-1;
+        TextMeshProUGUI EndCap(int i,string name,float x)
+        {
+            // The device's own hint, 44 by 30 made a little smaller: the same frame, the same letter in the same face, the same mouse.
+            const float s=EndSize;endFrame[i]=DeskKit.Box(name+" frame",layer,x,17-15*s,44*s,30*s,DeskKit.Ink);endFrame[i].sprite=EveningInk.Frame;
+            endMouse[i]=DeskKit.Box(name+" mouse",layer,x+7*s,17-10.5f*s,15*s,21*s,DeskKit.Ink);endMouse[i].sprite=EveningInk.Mouse(2);
+            var t=kit.Text(name,layer,x,17,44*s,30*s,23*s,DeskKit.Ink,TextAlignmentOptions.Center);t.font=EveningDevice.Face();return t;
+        }
+        /// As the last device used has them: Q and E, the mouse's two side buttons, the pad's bumpers.
+        void SayEnds()
+        {
+            if(!ends[0])return;int how=Pad.On?2+(int)Pad.Kind:EveningDevice.ByMouse?1:0;if(how==endsSaid)return;endsSaid=how;
+            for(int i=0;i<2;i++)
+            {
+                DeskKit.Say(ends[i],how>1?Pad.Word(i==0?"leftShoulder":"rightShoulder"):how==1?i==0?"4":"5":i==0?"Q":"E");
+                endMouse[i].enabled=how==1;ends[i].margin=how!=1?Vector4.zero:new Vector4(20*EndSize,0,0,0);
+            }
+        }
+        /// Q or E is down on a desk with sections: it turned the section, and its letter begins no search (RoleDesk.Held).
+        internal static bool Turning
+        {
+            get
+            {
+                if(!DeskOpen||Shown.tabs.Count<2)return false;var keys=UnityEngine.InputSystem.Keyboard.current;
+                return Input.GetKey(KeyCode.Q)||Input.GetKey(KeyCode.E)||keys!=null&&(keys.qKey.isPressed||keys.eKey.isPressed);
+            }
         }
         readonly Dictionary<Section,(float x,float w)> tabX=new Dictionary<Section,(float,float)>();Image tabMark;
         RectTransform Root(Section s)
@@ -127,6 +157,7 @@ namespace StarlightCabaret
                 case Section.Stage:BuildStage(r);break;
                 case Section.Scores:BuildScores(r);break;
                 case Section.Shop:BuildShop(r);break;
+                case Section.Tree:BuildTree(r);break;
                 case Section.Rooms:BuildRooms(r);break;
                 case Section.Karaoke:BuildKaraoke(r);break;
                 case Section.History:BuildHistory(r);break;
@@ -137,7 +168,7 @@ namespace StarlightCabaret
             return r;
         }
         /// Section names in Russian; translated when shown (the language can change while the game runs).
-        static readonly Dictionary<Section,string> Names=new Dictionary<Section,string>{{Section.People,"Люди"},{Section.Ask,"Опрос и звёзды"},{Section.Stage,"Сцена"},{Section.Scores,"Очки"},{Section.Shop,"Лавка"},{Section.Camera,"Камеры"},{Section.Karaoke,"Караоке"},{Section.History,"История очков"},{Section.Rooms,"Комнаты"},{Section.Party,"Прятки и салки"}}; // loc:keep (L.T in Show)
+        static readonly Dictionary<Section,string> Names=new Dictionary<Section,string>{{Section.People,"Люди"},{Section.Ask,"Опрос и избранное"},{Section.Stage,"Сцена"},{Section.Scores,"Очки"},{Section.Shop,"Лавка"},{Section.Tree,"Большая ёлка"},{Section.Camera,"Камеры"},{Section.Karaoke,"Караоке"},{Section.History,"История очков"},{Section.Rooms,"Комнаты"},{Section.Party,"Прятки и салки"}}; // loc:keep (L.T in Show)
         internal void Show(Section s)
         {
             if(DeskField.Typing!=null)DeskField.Typing.Focus(false);
@@ -177,6 +208,7 @@ namespace StarlightCabaret
                 case Section.Stage:FrameStage();break;
                 case Section.Scores:FrameScores();break;
                 case Section.Shop:FrameShop();break;
+                case Section.Tree:FrameTree();break;
                 case Section.Rooms:FrameRooms();break;
                 case Section.Karaoke:FrameKaraoke();break;
                 case Section.History:FrameHistory();break;
@@ -193,12 +225,20 @@ namespace StarlightCabaret
         }
         void Keys()
         {
-            if(Typing)return;
+            SayEnds();if(Typing)return;
             var keys=UnityEngine.InputSystem.Keyboard.current;
             bool Down(KeyCode legacy,UnityEngine.InputSystem.Key key)=>Input.GetKeyDown(legacy)||keys!=null&&keys[key].wasPressedThisFrame;
             if(!SemiFunc.NoTextInputsActive())return;
             for(int i=0;i<tabs.Count&&i<9;i++)
                 if(tabs.Count>1&&(Down(KeyCode.Alpha1+i,UnityEngine.InputSystem.Key.Digit1+i)||Down(KeyCode.Keypad1+i,UnityEngine.InputSystem.Key.Numpad1+i))&&tabs[i].section!=section){Show(tabs[i].section);return;}
+            // Q and E, the mouse's two side buttons: the section before and the one after, round and round (a pad's bumpers: PadPage.Tab).
+            var mouse=UnityEngine.InputSystem.Mouse.current;
+            int side=tabs.Count<2?0:mouse!=null&&mouse.backButton.wasPressedThisFrame?-1:mouse!=null&&mouse.forwardButton.wasPressedThisFrame?1:0;bool byMouse=side!=0;if(tabs.Count>1&&!byMouse)side=Down(KeyCode.Q,UnityEngine.InputSystem.Key.Q)?-1:Down(KeyCode.E,UnityEngine.InputSystem.Key.E)?1:0;
+            if(side!=0)
+            {
+                EveningDevice.ByMouse=byMouse;SayEnds();int now=tabs.FindIndex(t=>t.section==section);if(now<0)now=tabs.FindIndex(t=>t.section==Section.Scores);
+                Show(tabs[(now+side+tabs.Count)%tabs.Count].section);return;
+            }
             // PgUp/PgDn: the room cards, the list or the posters of the section a page on.
             int turn=Down(KeyCode.PageDown,UnityEngine.InputSystem.Key.PageDown)?1:Down(KeyCode.PageUp,UnityEngine.InputSystem.Key.PageUp)?-1:0;
             if(turn!=0)Turn(turn);
@@ -248,7 +288,7 @@ namespace StarlightCabaret
         }
         void Refresh(bool force)
         {
-            if(host)RefreshHostBar();else RefreshOperatorBar();
+            if(host){RefreshHostBar();MarkWishes();}else RefreshOperatorBar();
             if(fireworks)
             {
                 int seconds=Mathf.CeilToInt(HallFireworks.Remaining);
@@ -262,6 +302,7 @@ namespace StarlightCabaret
                 case Section.Stage:RefreshStage(force);break;
                 case Section.Scores:RefreshScores(force);break;
                 case Section.Shop:RefreshShop(force);break;
+                case Section.Tree:RefreshTree(force);break;
                 case Section.Rooms:RefreshRooms(force);break;
                 case Section.Karaoke:RefreshKaraoke(force);break;
                 case Section.History:RefreshHistory(force);break;
@@ -337,6 +378,7 @@ namespace StarlightCabaret
         // ---- words
         internal static string Refusal(string code)
         {
+            if(BarWorld.Refusal(code) is {} bar)return bar;
             switch(code)
             {
                 case "team_too_small":return L.T("В команде слишком мало игроков для этой комнаты");
@@ -345,6 +387,7 @@ namespace StarlightCabaret
                 case "room_busy":return L.T("Комната занята");
                 case "team_is_playing":return L.T("Команда сейчас в комнате");
                 case "train_full":return L.T("В поезде не хватает мест");
+                case "no_free_team":return L.T("Нет команд, которые можно посадить в поезд");
                 case "train_away":return L.T("Поезд не на перроне — дождитесь его");
                 case "voyage_running":return L.T("Идёт «Ночной рейс» — поезд занят");
                 case "hunt_running":return L.T("Поиск уже идёт");
@@ -362,6 +405,8 @@ namespace StarlightCabaret
                 case "too_many_teams":return L.T("Получается больше восьми команд — увеличьте размер");
                 case "fireworks_duration":return L.T("Выберите от 8 до 60 секунд");
                 case "fireworks_running":return L.T("Салют уже идёт");
+                case "new_year_soon":return L.T("До Нового года меньше двух минут: ёлка зажжётся сама");
+                case "tree_busy":return L.T("Ёлку уже зажигают");
                 case "host_required":return L.T("Нужна роль ведущего");
                 case "coins_none":return L.T("У игрока нет монет — забирать нечего");
                 case "coins_wallet_full":return L.T("Кошелёк полон (999 монет)");

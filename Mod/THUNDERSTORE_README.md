@@ -22,7 +22,7 @@
 <td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/74df93bb7baca4ae7ed6260a903211bd803834b4/docs/gifs/fireworks.gif" width="480" alt="Fireworks above friends in the snow"><br><b>Fireworks</b> over the whole estate</td>
 </tr>
 <tr>
-<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/74df93bb7baca4ae7ed6260a903211bd803834b4/docs/gifs/costumes.gif" width="480" alt="Three guests change costumes"><br><b>53 costumes</b>: 31 for every guest, 22 for hosts, DJs and operators</td>
+<td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/74df93bb7baca4ae7ed6260a903211bd803834b4/docs/gifs/costumes.gif" width="480" alt="Three guests change costumes"><br><b>55 costumes</b>: 33 for every guest, 22 for hosts, DJs and operators</td>
 <td align="center"><img src="https://raw.githubusercontent.com/redos7/WinterEventREPO/74df93bb7baca4ae7ed6260a903211bd803834b4/docs/gifs/cat.gif" width="480" alt="The cat rolls on its back"><br><b>A cat</b> lives at the market</td>
 </tr>
 <tr>
@@ -36,6 +36,8 @@
 </table>
 
 You can also take the train around the estate or squeeze into the photo booth with friends.
+
+The market stall sells things to share and things that burn: mandarins and hot chestnuts, sky lanterns, glowing "2027" glasses, and nine fireworks you launch yourself. By the pond stands a great tree. Hang an ornament on it, or ride the basket on its rope up to the star. A fox roams the snow. Sit still and she may come closer.
 
 ## Seven secret places
 
@@ -79,4 +81,4 @@ One Linux machine with a public address is enough; the game itself is not needed
 
 ## Credits
 
-Made by redos7, code under the MIT licence. 3D models were generated with Meshy and Tripo, sounds with Unity AI. Every picture on this page was filmed in the game. This is a fan-made mod, not affiliated with semiwork, the makers of R.E.P.O.
+Made by redos7, code under the MIT licence. 3D models were generated with Meshy and Tripo, sounds with Unity AI. Music in the bar: "Cool Vibes", "Bossa Antigua" and "Vibing Over Venus" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License, https://creativecommons.org/licenses/by/4.0/; silence at the ends cut, level evened, re-encoded. Every picture on this page was filmed in the game. This is a fan-made mod, not affiliated with semiwork, the makers of R.E.P.O.

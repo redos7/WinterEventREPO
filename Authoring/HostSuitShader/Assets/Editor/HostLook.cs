@@ -22,7 +22,7 @@ public static class HostLook
         PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
         PlayerSettings.SetGraphicsAPIs(target, new[] { GraphicsDeviceType.Direct3D11 });
         Directory.CreateDirectory("Bundles");
-        var map = new AssetBundleBuild { assetBundleName = "host-suits-d3d11", assetNames = new[] { "Assets/HostSuit.shader", "Assets/HostSuitClear.shader", "Assets/HostSuitGlow.shader", "Assets/HostAtlas.shader", "Assets/HostGown.shader", "Assets/HostDemon.shader", "Assets/HostDemonFire.shader", "Assets/HostKing.shader" }.Where(File.Exists).ToArray() };
+        var map = new AssetBundleBuild { assetBundleName = "host-suits-d3d11", assetNames = new[] { "Assets/HostSuit.shader", "Assets/HostSuitClear.shader", "Assets/HostSuitGlow.shader", "Assets/HostAtlas.shader", "Assets/HostGown.shader", "Assets/HostDemon.shader", "Assets/HostDemonFire.shader", "Assets/HostKing.shader", "Assets/HostFrost.shader" }.Where(File.Exists).ToArray() };
         if (!BuildPipeline.BuildAssetBundles("Bundles", new[] { map }, BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.StrictMode, target)) throw new Exception("bundle failed");
         Pictures(target);
         foreach (var n in map.assetNames) foreach (var e in ShaderUtil.GetShaderMessages(AssetDatabase.LoadAssetAtPath<Shader>(n))) Debug.Log("SHADER " + n + " " + e.severity + " " + e.message + " " + e.line);
@@ -99,7 +99,7 @@ public static class HostLook
     static void Uniforms(IEnumerable<Renderer> all, float unused)
     {
         var p = new MaterialPropertyBlock(); bool low = pose == 3;
-        p.SetFloat("_Clock", clock); p.SetFloat("_Live", live); p.SetVector("_KingLight", new Vector4(.80f, .31f, 1, .83f)); p.SetVector("_KingFur", new Vector4(0, .10f * drag, -.45f * drag, .02f));
+        p.SetFloat("_Clock", clock); p.SetFloat("_Live", live); p.SetVector("_KingLight", new Vector4(.80f, .31f, 1, .83f)); p.SetVector("_KingFur", new Vector4(0, .10f * drag, -.45f * drag, .02f)); p.SetVector("_FrostFur", new Vector4(0, .10f * drag, -.45f * drag, .02f)); p.SetVector("_FrostGlow", Vector4.one);
         p.SetVector("_Sway", new Vector4(0, .05f * drag, -.26f * drag, .3f * drag)); p.SetVector("_Hem", new Vector4(0, 0, -.2f * drag, .014f));
         p.SetVector("_Floor", new Vector4(0, 1, 0, .876f)); p.SetVector("_Tuck", new Vector4(low ? 1 : 0, pose == 1 ? .35f : 0, 0, 0));
         p.SetVector("_WingS", new Vector4(.1105f, 1.150f - .876f, -.330f)); p.SetVector("_WingE", new Vector4(.3705f, 1.345f - .876f, -.400f)); p.SetVector("_WingW", new Vector4(.5525f, 1.595f - .876f, -.440f));
@@ -158,7 +158,7 @@ public static class HostLook
         Vector3 Ring(float deg, float d, float y) => new Vector3(Mathf.Sin(deg * Mathf.Deg2Rad) * d, y, Mathf.Cos(deg * Mathf.Deg2Rad) * d);
         foreach (var k in Environment.GetEnvironmentVariable("FINERY_KINDS").Split(','))
         {
-            StarlightCabaret.FineryModel model; using (var f = File.OpenRead(data + "/suit" + k + ".bin")) model = new StarlightCabaret.FineryModel(f, null, S(File.Exists(data + "/suit" + k + "_albedo.png") ? k == "3" ? "HostKing" : "HostAtlas" : "HostSuit"), S("HostSuitGlow"), S("HostSuitClear")); Atlas(model.Lit, data + "/suit" + k);
+            StarlightCabaret.FineryModel model; using (var f = File.OpenRead(data + "/suit" + k + ".bin")) model = new StarlightCabaret.FineryModel(f, null, S(File.Exists(data + "/suit" + k + "_albedo.png") ? k == "3" ? "HostKing" : k == "6" || k == "7" ? "HostFrost" : "HostAtlas" : "HostSuit"), S("HostSuitGlow"), S("HostSuitClear")); Atlas(model.Lit, data + "/suit" + k);
             Light("studio"); var suit = Suit(model, rig, Vector3.zero, 0); drag = 0; Uniforms(suit, 0);
             if (env.Contains("far")) { Light("hall"); Save(k + "-far", new[] { 3f, 8f, 25f }.Select(d => Shot(Ring(195, d, 1.5f), mid, 60, 640, 420, dark)).ToArray()); Light("studio"); }
             Vector3 up_ = new Vector3(0, 1.10f, 0); var night_ = new Color(.012f, .012f, .014f);

@@ -1,0 +1,26 @@
+= До Нового года 
+> New Year in 
+= минута|минуты|минут
+> minute|minutes
+= Встречаем у большой ёлки
+> We meet at the great tree
+= С Новым {0} годом!
+> Happy New Year {0}!
+= До Нового года меньше двух минут: ёлка зажжётся сама
+> Less than two minutes to New Year: the tree will light itself
+= Ёлку уже зажигают
+> The tree is being lit already
+= Новый год по Москве: сама
+> New Year, Moscow time: by itself
+= Новый год по Москве: только вручную
+> New Year, Moscow time: by hand only
+= , через 
+> , in 
+=  дн
+>  d
+=  ч 
+>  h 
+=  мин
+>  min
+= Вкл
+> On

@@ -10,7 +10,9 @@ namespace StarlightCabaret
     internal static class LiquidShaders
     {
         static bool attempted;
-        static Shader opaque,glass;
+        static Shader opaque,glass,bottle;
+        /// The bottle's own (Bottle.shader), or null.
+        internal static Shader Bottle{get{For(false);return bottle&&bottle.isSupported?bottle:null;}}
         /// The shader for a kind's drink (in a glass or in an opaque vessel), or null.
         internal static Shader For(bool inGlass)
         {
@@ -32,6 +34,7 @@ namespace StarlightCabaret
                 if(!bundle)return;
                 opaque=bundle.LoadAsset<Shader>("Assets/Liquid.shader");
                 glass=bundle.LoadAsset<Shader>("Assets/LiquidGlass.shader");
+                bottle=bundle.LoadAsset<Shader>("Assets/Bottle.shader");
                 Debug.Log("[Starlight Cabaret] Liquid shaders: "+(opaque&&opaque.isSupported)+", "+(glass&&glass.isSupported));
             }
             catch(Exception error){Debug.LogWarning("[Starlight Cabaret] Liquid shaders: "+error.Message);}

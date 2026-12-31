@@ -182,29 +182,30 @@ fn christmas_wardrobe_is_bounded_per_real_human() {
     r.join(1, "first".into()).unwrap();
     r.join(2, "second".into()).unwrap();
     assert!(r.snapshot()["implemented"].as_array().unwrap().contains(&serde_json::json!("grinch")));
-    for preset in (0..=10).chain(29..=43).chain(45..=49).chain([61]) {
+    assert!(r.snapshot()["implemented"].as_array().unwrap().contains(&serde_json::json!("frost_pair")));
+    for preset in (0..=10).chain(29..=43).chain(45..=49).chain(61..=63) {
         r.action(1, Action::Costume { preset }).unwrap();
         assert_eq!(r.snapshot()["players"][0]["costume"], preset);
         assert_eq!(r.snapshot()["players"][1]["costume"], 0);
     }
-    // The last four are the host's own suits (host_suits.rs).
-    for preset in (11..=28).chain(54..=57) {
+    // The last ones are the host's own suits (host_suits.rs) and the bartender's two (bar.rs).
+    for preset in (11..=28).chain(54..=57).chain(64..=65) {
         assert_eq!(
             r.action(1, Action::Costume { preset }).unwrap_err(),
             "costume_role_required"
         );
     }
-    for preset in std::iter::once(44).chain(50..=53).chain(58..=60).chain(62..=u8::MAX) {
+    for preset in std::iter::once(44).chain(50..=53).chain(58..=60).chain(66..=u8::MAX) {
         assert_eq!(r.action(1, Action::Costume { preset }).unwrap_err(), "invalid_costume");
     }
-    assert_eq!(r.snapshot()["players"][0]["costume"], 61);
+    assert_eq!(r.snapshot()["players"][0]["costume"], 63);
     assert_eq!(
         r.action(3, Action::Costume { preset: 1 }).unwrap_err(),
         "not_joined"
     );
     r.join(3, "later".into()).unwrap();
     let late = r.snapshot();
-    assert_eq!(late["players"][0]["costume"], 61);
+    assert_eq!(late["players"][0]["costume"], 63);
     assert_eq!(late["players"][2]["costume"], 0);
     r.leave(1).unwrap();
     assert_eq!(r.snapshot()["players"][1]["costume"], 0);

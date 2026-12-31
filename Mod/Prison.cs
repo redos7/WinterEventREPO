@@ -47,6 +47,13 @@ namespace StarlightCabaret
             until = (ulong)row[0]; total = (ulong)row[1];
             return true;
         }
+        /// (2.37) Of one's own accord: in for five minutes, and out when one likes.
+        internal const int OwnMinutes = 5;
+        internal static bool OwnKnown => NativeCabaretClient.Implements("jail_self");
+        internal static bool Own(int actor) => State?["inside"]?[actor.ToString()] is JArray row && row.Count > 2 && (bool)row[2];
+        internal static bool Sits(int actor) => Sentence(actor, out _, out _);
+        internal static void GoIn() => NativeCabaretClient.AnyAction(new JObject { { "action", "quest" }, { "command", new JObject { { "do", "jail_me" }, { "seconds", OwnMinutes * 60 } } } });
+        internal static void GoOut() => NativeCabaretClient.AnyAction(new JObject { { "action", "quest" }, { "command", new JObject { { "do", "jail_out" } } } });
         /// What a number one past the last quest room is called.
         internal static string Title(JToken wing)
             => Known && wing != null && wing.Type == JTokenType.Integer && (int)wing == ((NativeCabaretClient.QuestDefs?["rooms"] as JArray)?.Count ?? -1) ? L.T("Тюрьма") : null;

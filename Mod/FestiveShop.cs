@@ -43,9 +43,9 @@ namespace StarlightCabaret
         const int SparkFull=12;const float SparkFloor=.5f;
         readonly HashSet<ulong> seen=new HashSet<ulong>(), live=new HashSet<ulong>(), sounded=new HashSet<ulong>();
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
-        AudioClip pop,ignite,spark,paper;FestiveEffects effects;FestiveItemArt art;PartyPoppers poppers;internal static PartyPoppers Poppers=>shop?shop.poppers:null;VenueModel hall;bool active;float nextKey;
+        AudioClip pop,ignite,spark,paper;FestiveEffects effects;FestiveItemArt art;PartyPoppers poppers;internal static PartyPoppers Poppers=>shop?shop.poppers:null;internal static FestiveItemArt Art=>shop?shop.art:null;VenueModel hall;bool active;float nextKey;
         static Texture2D[] icons;
-        GameObject hudRoot;TextMeshProUGUI hud;static FestiveShop shown;
+        GameObject hudRoot;TextMeshProUGUI hud,hudShade;Material hudDark;static FestiveShop shown;
         internal static float BagBottom=>shown&&shown.hud&&shown.hudRoot.activeInHierarchy?150+shown.hud.preferredHeight:0;
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         internal static Texture2D Picture(int kind)=>icons!=null&&kind>=0&&kind<icons.Length?icons[kind]:null;
@@ -187,6 +187,7 @@ namespace StarlightCabaret
                 s.Sound.volume=.20f*s.Gain*Mathf.SmoothStep(0,1,opening)*Mathf.SmoothStep(0,1,Mathf.Clamp01(remaining/.72f));
             }
         }
+        internal static void Foil(ulong id,Vector3 at){if(shop)shop.poppers?.Foil(id,at);}
         /// A popper pulled or a handful of confetti thrown: PartyPoppers.cs.
         void Pop(int kind,ulong id,int actor,int physical,Vector3 at,JArray axis,bool sound)
         {
@@ -242,8 +243,11 @@ namespace StarlightCabaret
                 hudRoot=new GameObject("Festive bag HUD",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));hudRoot.transform.SetParent(transform,false);var canvas=hudRoot.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=15;var scaler=hudRoot.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;
                 var go=new GameObject("Bag",typeof(RectTransform),typeof(TextMeshProUGUI));go.transform.SetParent(hudRoot.transform,false);hud=go.GetComponent<TextMeshProUGUI>();hud.font=font;hud.fontSize=17;hud.alignment=TextAlignmentOptions.TopRight;hud.raycastTarget=false;hud.color=new Color(1,.88f,.58f);hud.textWrappingMode=TextWrappingModes.NoWrap;
                 var r=hud.rectTransform;r.anchorMin=r.anchorMax=new Vector2(1,1);r.pivot=new Vector2(1,1);r.anchoredPosition=new Vector2(-24,-150);r.sizeDelta=new Vector2(415,125);
+                // Gold on moonlit snow is hardly read: the same words behind, dark, wider and soft at the edge.
+                hudShade=Instantiate(hud,hudRoot.transform,false);hudShade.name="Bag shade";hudShade.transform.SetAsFirstSibling();hudShade.color=new Color(.01f,.012f,.03f,.88f);hudShade.rectTransform.anchoredPosition=new Vector2(-23,-151.4f);
+                hudDark=Own(new Material(hud.fontSharedMaterial){name="Bag shade"});if(hudDark.HasProperty("_FaceDilate"))hudDark.SetFloat("_FaceDilate",.55f);if(hudDark.HasProperty("_OutlineSoftness"))hudDark.SetFloat("_OutlineSoftness",.62f);hudShade.fontSharedMaterial=hudDark;hudShade.UpdateMeshPadding();
             }
-            if(hud){shown=this;hud.text=text.ToUpperInvariant();hudRoot.SetActive(text.Length>0);}
+            if(hud){shown=this;hud.text=text.ToUpperInvariant();if(hudShade&&hudShade.text!=hud.text)hudShade.text=hud.text;hudRoot.SetActive(text.Length>0);}
         }
         System.Collections.IEnumerator BuildIcons()
         {

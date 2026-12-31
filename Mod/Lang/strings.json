@@ -60,6 +60,542 @@
    "ru": "   Звон   •   ",
    "en": "   Ring   •   "
   },
+  "bar.103f2305": {
+   "ru": "бар",
+   "en": "bar"
+  },
+  "bar.1f374d1c": {
+   "ru": "диван",
+   "en": "the sofa"
+  },
+  "bar.70654144": {
+   "ru": "Бар",
+   "en": "Bar"
+  },
+  "bar.7aa8b500": {
+   "ru": "в бар",
+   "en": "to the bar"
+  },
+  "bar.7f237f72": {
+   "ru": "табурет у стойки",
+   "en": "a bar stool"
+  },
+  "bar.b7723ce9": {
+   "ru": "стул",
+   "en": "a chair"
+  },
+  "barman.019ecd82": {
+   "ru": "Заказать коктейль",
+   "en": "Order a cocktail"
+  },
+  "barman.04c6788d": {
+   "ru": "тридцать бокалов для всего зала, раз за вечер",
+   "en": "thirty glasses for the whole hall, once an evening"
+  },
+  "barman.05ae4c11": {
+   "ru": "БАРМЕН",
+   "en": "BARTENDER"
+  },
+  "barman.06877c47": {
+   "ru": "Коктейли не продаются и не дарятся: их наливает бармен",
+   "en": "Cocktails are neither sold nor given as gifts: the bartender pours them"
+  },
+  "barman.08b49b7a": {
+   "ru": "Мандарин и мята",
+   "en": "Mandarin and mint"
+  },
+  "barman.08f53605": {
+   "ru": "Бокал",
+   "en": "Glass"
+  },
+  "barman.0996c907": {
+   "ru": "Взбить",
+   "en": "Shake"
+  },
+  "barman.0c5f7c31": {
+   "ru": "Убрать выбор",
+   "en": "Put it back"
+  },
+  "barman.0d165aaf": {
+   "ru": "Встаньте за стойку",
+   "en": "Step behind the bar"
+  },
+  "barman.0dc79e2a": {
+   "ru": "Снежная королева",
+   "en": "Snow Queen"
+  },
+  "barman.0e08a3a6": {
+   "ru": "Этот бокал ждёт своего гостя",
+   "en": "This glass is waiting for its guest"
+  },
+  "barman.0f8765a9": {
+   "ru": "Положить лёд",
+   "en": "Add ice"
+  },
+  "barman.12286d47": {
+   "ru": "Мандариновый джаз",
+   "en": "Mandarin Jazz"
+  },
+  "barman.144d1e6c": {
+   "ru": "БАР",
+   "en": "BAR"
+  },
+  "barman.14efbd47": {
+   "ru": "Голубой лимонад",
+   "en": "Blue lemonade"
+  },
+  "barman.160c8546": {
+   "ru": "колесо: листать",
+   "en": "wheel: browse"
+  },
+  "barman.16acec2d": {
+   "ru": "Бар сегодня закрыт",
+   "en": "The bar is closed tonight"
+  },
+  "barman.171afb14": {
+   "ru": "Такого коктейля нет в карте",
+   "en": "There is no such cocktail on the card"
+  },
+  "barman.194fa31e": {
+   "ru": "Малиновый сироп",
+   "en": "Raspberry syrup"
+  },
+  "barman.1956f6d3": {
+   "ru": "Бармен скоро вернётся",
+   "en": "The bartender will be back soon"
+  },
+  "barman.1b5fc825": {
+   "ru": "Башня ещё наполняется",
+   "en": "The tower is still filling"
+  },
+  "barman.1bc23ebd": {
+   "ru": "Самообслуживание в баре",
+   "en": "Self-service at the bar"
+  },
+  "barman.1c7e8c07": {
+   "ru": "Процедить",
+   "en": "Strain"
+  },
+  "barman.1cf3f041": {
+   "ru": "Скажите бармену, что вам приготовить",
+   "en": "Tell the bartender what you would like"
+  },
+  "barman.1fa26040": {
+   "ru": "Взять бокал с башни",
+   "en": "Take a glass from the tower"
+  },
+  "barman.1fbb0388": {
+   "ru": "Карамбола",
+   "en": "Starfruit"
+  },
+  "barman.2380c324": {
+   "ru": "Кокосовые сливки",
+   "en": "Coconut cream"
+  },
+  "barman.26ce46a6": {
+   "ru": "Цветочный мёд",
+   "en": "Flower honey"
+  },
+  "barman.28ce1d84": {
+   "ru": "Золотое игристое",
+   "en": "Golden fizz"
+  },
+  "barman.310c19f1": {
+   "ru": "Изменить заказ",
+   "en": "Change your order"
+  },
+  "barman.316b43e6": {
+   "ru": "Ванильное молоко",
+   "en": "Vanilla milk"
+  },
+  "barman.318098f8": {
+   "ru": "Живой огонь",
+   "en": "Live flame"
+  },
+  "barman.31a3d9b2": {
+   "ru": " ждёт гостя: ",
+   "en": " is waiting for "
+  },
+  "barman.31dfbb3c": {
+   "ru": "Ледяной тоник",
+   "en": "Icy tonic"
+  },
+  "barman.349397d1": {
+   "ru": "туман течёт через край и идёт за вами",
+   "en": "mist runs over the rim and follows you"
+  },
+  "barman.374048f1": {
+   "ru": "тихое «Z-z-z» и облачка, а потом будильник",
+   "en": "a soft Z-z-z and little clouds, then the alarm"
+  },
+  "barman.3b6b8c65": {
+   "ru": "Манго-апельсин",
+   "en": "Mango and orange"
+  },
+  "barman.3d4ebee8": {
+   "ru": "Дымка",
+   "en": "Mist"
+  },
+  "barman.3e9ed01f": {
+   "ru": "Сок клюквы",
+   "en": "Cranberry juice"
+  },
+  "barman.3ef8b742": {
+   "ru": "Выбрано: ",
+   "en": "Chosen: "
+  },
+  "barman.43db1a96": {
+   "ru": "Башня бокалов",
+   "en": "Tower of glasses"
+  },
+  "barman.46ef8852": {
+   "ru": "Банка полна",
+   "en": "The jar is full"
+  },
+  "barman.4777f8bb": {
+   "ru": "Украсить",
+   "en": "Garnish"
+  },
+  "barman.4c09c672": {
+   "ru": "Поставить на стойку",
+   "en": "Set it on the bar"
+  },
+  "barman.4c6e014f": {
+   "ru": "Размешать",
+   "en": "Stir"
+  },
+  "barman.4c9fbe50": {
+   "ru": "За стойкой уже два бармена",
+   "en": "There are two bartenders already"
+  },
+  "barman.4f532bec": {
+   "ru": "Морозный личи",
+   "en": "Frosty lychee"
+  },
+  "barman.52e3dbed": {
+   "ru": "выбрать другой",
+   "en": "choose another"
+  },
+  "barman.544f0a4b": {
+   "ru": "Начните коктейль заново",
+   "en": "Start the cocktail again"
+  },
+  "barman.5c27dd5f": {
+   "ru": "голубой огонёк на пене, один огненный выдох",
+   "en": "a blue flame on the foam, one breath of fire"
+  },
+  "barman.5f448527": {
+   "ru": "Туман над прудом",
+   "en": "Mist on the Pond"
+  },
+  "barman.5f65009d": {
+   "ru": "Это ваши чаевые",
+   "en": "These are your own tips"
+  },
+  "barman.5f75577e": {
+   "ru": "Сок мандарина",
+   "en": "Mandarin juice"
+  },
+  "barman.630a6c49": {
+   "ru": "Приятная эротика",
+   "en": "Pleasant Erotica"
+  },
+  "barman.642f0ecf": {
+   "ru": "Заказать",
+   "en": "Order"
+  },
+  "barman.654c60a3": {
+   "ru": "Бармен",
+   "en": "Bartender"
+  },
+  "barman.6a5d232f": {
+   "ru": "За стойкой уже смешивают четверо",
+   "en": "Four are mixing at the bar already"
+  },
+  "barman.6ab07f67": {
+   "ru": "Построить",
+   "en": "Build"
+  },
+  "barman.6b259a00": {
+   "ru": "Поставить бокал",
+   "en": "Set the glass down"
+  },
+  "barman.6d978cec": {
+   "ru": "Налить до черты",
+   "en": "Pour up to the line"
+  },
+  "barman.6e6ad8d5": {
+   "ru": "Для этого нужно встать за стойку",
+   "en": "Step behind the bar for this"
+  },
+  "barman.712ad958": {
+   "ru": "Сделать глоток",
+   "en": "Take a sip"
+  },
+  "barman.77bebdbc": {
+   "ru": "пить до дна",
+   "en": "drink it up"
+  },
+  "barman.7846d284": {
+   "ru": "Вылить",
+   "en": "Pour away"
+  },
+  "barman.79b58638": {
+   "ru": "Рисунок на пене",
+   "en": "Picture in the foam"
+  },
+  "barman.7c95a505": {
+   "ru": "крестовина: листать",
+   "en": "d-pad: browse"
+  },
+  "barman.7f25dcc9": {
+   "ru": "Башню бокалов строят раз за вечер",
+   "en": "The tower of glasses is built once an evening"
+  },
+  "barman.80675a71": {
+   "ru": "слои бродят, ленты света на плечах",
+   "en": "wandering layers, ribbons of light round your shoulders"
+  },
+  "barman.8155177b": {
+   "ru": "5 минуточек",
+   "en": "Five More Minutes"
+  },
+  "barman.826c23ae": {
+   "ru": "Лепесток розы",
+   "en": "Rose petal"
+  },
+  "barman.82d371eb": {
+   "ru": "Взболтать, двигая мышью",
+   "en": "Shake: move the mouse"
+  },
+  "barman.85974181": {
+   "ru": "рассвет в бокале, искры на каждом шагу",
+   "en": "sunrise in a glass, embers at every step"
+  },
+  "barman.861eba28": {
+   "ru": "Стрелка часов",
+   "en": "Clock hand"
+  },
+  "barman.88e0fdf3": {
+   "ru": "Угостить коктейлем",
+   "en": "Offer the cocktail"
+  },
+  "barman.89f4d641": {
+   "ru": "Зефирная подушка",
+   "en": "Marshmallow pillow"
+  },
+  "barman.8b8ddac6": {
+   "ru": "Бенгальский огонёк",
+   "en": "Sparkler"
+  },
+  "barman.8e96c4f7": {
+   "ru": "Последний штрих",
+   "en": "The last touch"
+  },
+  "barman.9150e8bf": {
+   "ru": "Бармен · за стойкой: карта коктейлей и заказы гостей",
+   "en": "Bartender · behind the bar: the cocktail card and the guests' orders"
+  },
+  "barman.9566a9b8": {
+   "ru": "Золотая полночь",
+   "en": "Golden Midnight"
+  },
+  "barman.98304fdc": {
+   "ru": "Здесь уже стоит бокал",
+   "en": "A glass stands here already"
+  },
+  "barman.9851d0ff": {
+   "ru": "неоновые сердечки и лепестки, щёки горят",
+   "en": "neon hearts and petals, blushing cheeks"
+  },
+  "barman.99a62c7d": {
+   "ru": "Башня бокалов уже стоит",
+   "en": "The tower of glasses stands already"
+  },
+  "barman.99f21ae9": {
+   "ru": "рисунок на пене, десять секунд лунной походки",
+   "en": "a picture in the foam, ten seconds of moon steps"
+  },
+  "barman.9cf2955f": {
+   "ru": "Зонтик",
+   "en": "Umbrella"
+  },
+  "barman.9f6b7ee3": {
+   "ru": "Сироп фиалки",
+   "en": "Violet syrup"
+  },
+  "barman.a2c85b09": {
+   "ru": "Кувшинка",
+   "en": "Water lily"
+  },
+  "barman.a3296576": {
+   "ru": "Вы уже взяли бокал с этой башни",
+   "en": "You have had your glass from this tower"
+  },
+  "barman.a3e1c2c5": {
+   "ru": "Сюрприз бармена",
+   "en": "Bartender's Surprise"
+  },
+  "barman.a4f9982a": {
+   "ru": "Пустить бокал по стойке",
+   "en": "Slide the glass along the bar"
+  },
+  "barman.a67a0e5b": {
+   "ru": "колесо",
+   "en": "wheel"
+  },
+  "barman.a9642c89": {
+   "ru": "Сусальное золото",
+   "en": "Gold leaf"
+  },
+  "barman.a9839cf3": {
+   "ru": "Морозное дыхание",
+   "en": "Frosty breath"
+  },
+  "barman.aa635dae": {
+   "ru": "Башни бокалов сейчас нет",
+   "en": "There is no tower of glasses now"
+  },
+  "barman.ac5976c9": {
+   "ru": "иней цветёт на бокале и на вас",
+   "en": "frost blooms on the glass and on you"
+  },
+  "barman.b466a759": {
+   "ru": "бармен",
+   "en": "bartender"
+  },
+  "barman.b62bb646": {
+   "ru": "Звезда изо льда",
+   "en": "Star of ice"
+  },
+  "barman.b8604fdb": {
+   "ru": "Карта коктейлей",
+   "en": "Cocktail card"
+  },
+  "barman.ba916e67": {
+   "ru": "Лавандовое молоко",
+   "en": "Lavender milk"
+  },
+  "barman.bce1786a": {
+   "ru": "Закрыть меню",
+   "en": "Close the menu"
+  },
+  "barman.bff6ddde": {
+   "ru": "Вишня без градуса",
+   "en": "Zero-proof cherry"
+  },
+  "barman.c154d97b": {
+   "ru": "Бармен · чёрный жилет",
+   "en": "Bartender · black waistcoat"
+  },
+  "barman.c5bc5e58": {
+   "ru": "Тархун с лаймом",
+   "en": "Tarragon and lime"
+  },
+  "barman.c7e431e6": {
+   "ru": "Колотый лёд",
+   "en": "Crushed ice"
+  },
+  "barman.cbbf6282": {
+   "ru": "закрыть",
+   "en": "close"
+  },
+  "barman.d516aa94": {
+   "ru": "колотый лёд, шаги звучат как щётка по барабану",
+   "en": "crushed ice, your steps sound like a brush on a drum"
+  },
+  "barman.d6920aa3": {
+   "ru": "Полярная звезда",
+   "en": "Polar Star"
+  },
+  "barman.d7999c5a": {
+   "ru": "Выбор убран",
+   "en": "Put back"
+  },
+  "barman.d84fdf09": {
+   "ru": "Построить башню",
+   "en": "Build the tower"
+  },
+  "barman.d8d99095": {
+   "ru": "Наливает только бармен",
+   "en": "Only a bartender pours"
+  },
+  "barman.da075bc6": {
+   "ru": "Огненный снег",
+   "en": "Fire Snow"
+  },
+  "barman.db06b8dc": {
+   "ru": "Блёстки сияния",
+   "en": "Northern glitter"
+  },
+  "barman.db60d411": {
+   "ru": "Оставить монету бармену",
+   "en": "Leave a coin for the bartender"
+  },
+  "barman.dcfb915d": {
+   "ru": "Жар-птица",
+   "en": "Firebird"
+  },
+  "barman.dd203abf": {
+   "ru": "Выбрано",
+   "en": "Chosen"
+  },
+  "barman.dd904beb": {
+   "ru": "Меню",
+   "en": "Menu"
+  },
+  "barman.dd96e3aa": {
+   "ru": "Бармен · винный жилет",
+   "en": "Bartender · wine red waistcoat"
+  },
+  "barman.e1f58778": {
+   "ru": "Лунное молоко",
+   "en": "Moon Milk"
+  },
+  "barman.eb47a525": {
+   "ru": "сусальное золото и пять последних ударов часов",
+   "en": "gold leaf and the last five strokes of the clock"
+  },
+  "barman.ec4ae4ae": {
+   "ru": "Розовый неон",
+   "en": "Pink neon"
+  },
+  "barman.f60bb5f7": {
+   "ru": "выбрать",
+   "en": "choose"
+  },
+  "barman.f8327428": {
+   "ru": "Мятный сироп",
+   "en": "Mint syrup"
+  },
+  "barman.f869c61b": {
+   "ru": "Взять ",
+   "en": "Take "
+  },
+  "barman.fa00f4d4": {
+   "ru": "Будильник",
+   "en": "Alarm clock"
+  },
+  "barman.fa56db81": {
+   "ru": "Смешать",
+   "en": "Mix"
+  },
+  "barman.fb7a019d": {
+   "ru": "звезда изо льда, дыхание искрится",
+   "en": "a star of ice, your breath sparkles"
+  },
+  "barman.fd6453d8": {
+   "ru": "что нальют, то и будет",
+   "en": "you get what you are poured"
+  },
+  "barman.fe52885e": {
+   "ru": "Бармен · за стойкой: карта коктейлей",
+   "en": "Bartender · behind the bar: the cocktail card"
+  },
+  "barman.ffb85e93": {
+   "ru": "Ночная черника",
+   "en": "Midnight blueberry"
+  },
   "bonfire.kit": {
    "ru": "Набор для костра",
    "en": "Bonfire kit"
@@ -160,13 +696,25 @@
    "ru": "Остаться",
    "en": "Stay"
   },
+  "cabaretdrinks.044ad519": {
+   "ru": ")  •  держать: пить",
+   "en": ")  •  hold: drink"
+  },
   "cabaretdrinks.09560f27": {
    "ru": "Глинтвейн",
    "en": "Mulled wine"
   },
+  "cabaretdrinks.1fefe0cf": {
+   "ru": ")  •  держать: бросить, вверх: пить",
+   "en": ")  •  hold: throw, looking up: drink"
+  },
   "cabaretdrinks.322a2294": {
    "ru": "Какао с маршмеллоу",
    "en": "Cocoa with marshmallows"
+  },
+  "cabaretdrinks.366d5e8a": {
+   "ru": ": пить",
+   "en": ": drink"
   },
   "cabaretdrinks.37a8e297": {
    "ru": "Латте",
@@ -188,6 +736,10 @@
    "ru": "  •  пусто  •  держать ",
    "en": "  •  empty  •  hold "
   },
+  "cabaretdrinks.74eb7b3d": {
+   "ru": ": глоток (",
+   "en": ": sip ("
+  },
   "cabaretdrinks.81fcffbb": {
    "ru": "   Лавка: напитки и праздник   •   у вас ",
    "en": "   Shop: drinks and festive things   •   you have "
@@ -200,6 +752,10 @@
    "ru": "Игристое",
    "en": "Sparkling wine"
   },
+  "cabaretdrinks.97930318": {
+   "ru": "  •  пусто",
+   "en": "  •  empty"
+  },
   "cabaretdrinks.994b17d6": {
    "ru": " — на прилавке, берите",
    "en": " — on the counter, take it"
@@ -207,6 +763,10 @@
   "cabaretdrinks.b17350ea": {
    "ru": ": выплеснуть",
    "en": ": splash"
+  },
+  "cabaretdrinks.b47396df": {
+   "ru": ": бросить, глядя вверх: пить",
+   "en": ": throw, looking up: drink"
   },
   "cabaretdrinks.da44b8df": {
    "ru": ": глоток (осталось ",
@@ -572,6 +1132,10 @@
    "ru": "   •   праздничные вещи: клавиши 6 / 7 / 8",
    "en": "   •   festive items: keys 6 / 7 / 8"
   },
+  "cabaretstallmenu.e5be6ca7": {
+   "ru": "сразу в руку, а если занята — в инвентарь",
+   "en": "straight into your hand, or into your inventory if it is full"
+  },
   "cat.bag": {
    "ru": "   •   Печенье и набор для костра попадут в сумку",
    "en": "   •   Cat biscuits and bonfire kits go in your bag"
@@ -632,6 +1196,10 @@
    "ru": "Конферансье",
    "en": "Compère"
   },
+  "christmaswardrobe.2b615553": {
+   "ru": "Внучка Деда Мороза",
+   "en": "Granddaughter of Ded Moroz"
+  },
   "christmaswardrobe.2d4558a3": {
    "ru": "Дива",
    "en": "Diva"
@@ -671,6 +1239,10 @@
   "christmaswardrobe.40b7eaaa": {
    "ru": "DJ · морская дива",
    "en": "DJ · sea diva"
+  },
+  "christmaswardrobe.417759b4": {
+   "ru": "Хозяин зимы",
+   "en": "Master of Winter"
   },
   "christmaswardrobe.47151657": {
    "ru": "Снежная зайка",
@@ -767,6 +1339,10 @@
   "christmaswardrobe.b56cfc53": {
    "ru": "Ведущий · белые крылья",
    "en": "Host · white wings"
+  },
+  "christmaswardrobe.b7126787": {
+   "ru": "Дед Мороз",
+   "en": "Ded Moroz"
   },
   "christmaswardrobe.bc3ad52e": {
    "ru": "Новогодний мандарин",
@@ -1040,6 +1616,10 @@
    "ru": " очк.",
    "en": " pts"
   },
+  "deskevening.00ff9db5": {
+   "ru": "по собственному желанию",
+   "en": "of their own accord"
+  },
   "deskevening.03498e39": {
    "ru": "Пауза",
    "en": "Pause"
@@ -1064,9 +1644,17 @@
    "ru": "Команд пока нет",
    "en": "No teams yet"
   },
+  "deskevening.0f487355": {
+   "ru": "Точно? Нажмите ещё раз. Выйти можно в любой момент",
+   "en": "Sure? Press once more. You can leave at any moment"
+  },
   "deskevening.11b3ee56": {
    "ru": "Подсказка",
    "en": "Hint"
+  },
+  "deskevening.153e01d2": {
+   "ru": "Не сейчас",
+   "en": "Not now"
   },
   "deskevening.17eb912d": {
    "ru": " (нынешние команды распадутся)",
@@ -1104,6 +1692,10 @@
    "ru": " · авто",
    "en": " · auto"
   },
+  "deskevening.2384bce5": {
+   "ru": "РАЗДАТЬ ПО КОМАНДАМ",
+   "en": "SPLIT GUESTS INTO TEAMS"
+  },
   "deskevening.283ebc50": {
    "ru": "Имя…",
    "en": "Name…"
@@ -1136,6 +1728,10 @@
    "ru": "СЛОЖНОСТЬ",
    "en": "DIFFICULTY"
   },
+  "deskevening.3c867a27": {
+   "ru": "Вас посадил ведущий: выпустит он или время",
+   "en": "The host put you here: he lets you out, or the time does"
+  },
   "deskevening.3e1c9552": {
    "ru": "решили",
    "en": "solved"
@@ -1148,6 +1744,10 @@
    "ru": "Квест недоступен на этом сервере",
    "en": "The quest isn't available on this server"
   },
+  "deskevening.4830e8cb": {
+   "ru": "Вы уже в тюрьме",
+   "en": "You are in prison already"
+  },
   "deskevening.4857342a": {
    "ru": " · без команды ",
    "en": " · no team "
@@ -1155,6 +1755,10 @@
   "deskevening.4b2851d0": {
    "ru": "белые — в зале · голубые — в поезде · жёлтые — в комнате",
    "en": "white — in the hall · blue — on the train · yellow — in a room"
+  },
+  "deskevening.4d9bba5e": {
+   "ru": "посадить в поезд все команды, кроме тех, что в комнатах",
+   "en": "seat every team in the train, but those in a room"
   },
   "deskevening.4fa61c3a": {
    "ru": "СВОБОДНА",
@@ -1224,6 +1828,10 @@
    "ru": "по ",
    "en": "teams of "
   },
+  "deskevening.7743df09": {
+   "ru": "это вы",
+   "en": "this is you"
+  },
   "deskevening.7788a11e": {
    "ru": "Показать",
    "en": "Show"
@@ -1272,6 +1880,10 @@
    "ru": "ош. ",
    "en": "err "
   },
+  "deskevening.900257d2": {
+   "ru": "насиделся",
+   "en": "had enough of it"
+  },
   "deskevening.91e69b5d": {
    "ru": "гостя",
    "en": "guests"
@@ -1284,9 +1896,17 @@
    "ru": "время вышло",
    "en": "out of time"
   },
+  "deskevening.94ae9faa": {
+   "ru": "Всех на поезд",
+   "en": "All to the train"
+  },
   "deskevening.9da68dc6": {
    "ru": "в зале ",
    "en": "in the hall "
+  },
+  "deskevening.a0cdb40c": {
+   "ru": "в тюрьму",
+   "en": "to prison"
   },
   "deskevening.a27078a9": {
    "ru": "в очереди ",
@@ -1320,6 +1940,10 @@
    "ru": "КОМАНДЫ — выберите или тяните на комнату",
    "en": "TEAMS — pick one or drag it onto a room"
   },
+  "deskevening.ad4a14a0": {
+   "ru": "точно?",
+   "en": "sure?"
+  },
   "deskevening.ad623278": {
    "ru": "гостей в зале: ",
    "en": "guests in the hall: "
@@ -1327,6 +1951,10 @@
   "deskevening.b43a77c9": {
    "ru": "время",
    "en": "time"
+  },
+  "deskevening.b5fcc4bf": {
+   "ru": "Выходим на свободу",
+   "en": "Out into the open"
   },
   "deskevening.b602c57d": {
    "ru": "пропуск",
@@ -1339,6 +1967,10 @@
   "deskevening.b822c335": {
    "ru": "совет ",
    "en": "tip "
+  },
+  "deskevening.b8c6a2fc": {
+   "ru": "Нет команд, которые можно посадить в поезд",
+   "en": "There is no team to seat in the train"
   },
   "deskevening.bb03845b": {
    "ru": "яркость ",
@@ -1376,6 +2008,10 @@
    "ru": "Старт",
    "en": "Start"
   },
+  "deskevening.c76a90f1": {
+   "ru": "Сначала доиграйте",
+   "en": "Finish the game first"
+  },
   "deskevening.c7839563": {
    "ru": "Сброс вечера",
    "en": "Reset evening"
@@ -1404,6 +2040,10 @@
    "ru": ", цель ",
    "en": ", goal "
   },
+  "deskevening.d1e95d8a": {
+   "ru": "Добро пожаловать за решётку",
+   "en": "Welcome behind bars"
+  },
   "deskevening.d52b22b9": {
    "ru": " · поиск ",
    "en": " · search "
@@ -1419,6 +2059,10 @@
   "deskevening.d9e1e3d3": {
    "ru": "гость",
    "en": "guest"
+  },
+  "deskevening.dbd98f97": {
+   "ru": "на свободу",
+   "en": "get out"
   },
   "deskevening.e0e7e3b4": {
    "ru": " — раздайте их ниже ↓",
@@ -1447,6 +2091,10 @@
   "deskevening.f1ac9fdc": {
    "ru": "часы ",
    "en": "clock "
+  },
+  "deskevening.f44b86a0": {
+   "ru": "Сначала закончите комнату",
+   "en": "Finish the room first"
   },
   "deskevening.f6e3f0a8": {
    "ru": "в ",
@@ -3232,10 +3880,6 @@
    "ru": "крестовина: выбрать гостя",
    "en": "D-pad: pick a guest"
   },
-  "eveningdevice.05082868": {
-   "ru": "объявить любимца: после этого звёзды уже не передать",
-   "en": "announce the favourite: no star can be moved after that"
-  },
   "eveningdevice.05a9e4f3": {
    "ru": "Отсюда след не ведёт",
    "en": "No trail from here"
@@ -3244,9 +3888,9 @@
    "ru": "ответ…",
    "en": "answer…"
   },
-  "eveningdevice.08d2d30c": {
-   "ru": "забрать звезду",
-   "en": "take star back"
+  "eveningdevice.07d74e4f": {
+   "ru": "в избранном у ",
+   "en": "favourite of "
   },
   "eveningdevice.0a8656ce": {
    "ru": "Позвали всех",
@@ -3268,9 +3912,17 @@
    "ru": "Объявлено всем: ",
    "en": "Announced to all: "
   },
+  "eveningdevice.120b41c1": {
+   "ru": "Из тюрьмы никого не позвать",
+   "en": "No calls out of the prison"
+  },
   "eveningdevice.15417b7f": {
    "ru": "-й из ",
    "en": " of "
+  },
+  "eveningdevice.15e3571c": {
+   "ru": "избранное",
+   "en": "favourite"
   },
   "eveningdevice.164e1902": {
    "ru": "ОПРОС",
@@ -3284,6 +3936,14 @@
    "ru": "Спойте первым: Esc, «Караоке»",
    "en": "Sing first: Esc, Karaoke"
   },
+  "eveningdevice.19d69c20": {
+   "ru": "В избранном: ",
+   "en": "Favourite: "
+  },
+  "eveningdevice.1a516dfe": {
+   "ru": "крестовина и",
+   "en": "D-pad and"
+  },
   "eveningdevice.1b782968": {
    "ru": "идти",
    "en": "go"
@@ -3296,10 +3956,6 @@
    "ru": "Как вам?",
    "en": "How is it?"
   },
-  "eveningdevice.1d0fc871": {
-   "ru": "погасить след",
-   "en": "put trail out"
-  },
   "eveningdevice.1d942297": {
    "ru": "Караоке: вы ",
    "en": "Karaoke: you are no. "
@@ -3308,13 +3964,21 @@
    "ru": "Отлично",
    "en": "Great"
   },
+  "eveningdevice.223d68de": {
+   "ru": "Опрос и избранное",
+   "en": "Poll and favourites"
+  },
+  "eveningdevice.242fce01": {
+   "ru": "цифра или колесо и",
+   "en": "digit, or wheel and"
+  },
   "eveningdevice.26103ad1": {
    "ru": "не слышать",
    "en": "mute calls"
   },
-  "eveningdevice.265f674a": {
-   "ru": "ответить",
-   "en": "answer"
+  "eveningdevice.267a584c": {
+   "ru": "Из поезда не найти: сначала сойдите",
+   "en": "No finding from the train: get off first"
   },
   "eveningdevice.2706f986": {
    "ru": "Любимец вечера",
@@ -3328,10 +3992,6 @@
    "ru": "Вопрос всем гостям",
    "en": "A question to all guests"
   },
-  "eveningdevice.282bc724": {
-   "ru": "дать звезду",
-   "en": "give a star"
-  },
   "eveningdevice.2a22b6ab": {
    "ru": "Итог · голосов: ",
    "en": "Result · votes: "
@@ -3340,9 +4000,9 @@
    "ru": "Пока идёт игра, никого не ищут",
    "en": "No searching while a game is on"
   },
-  "eveningdevice.2d83f5f3": {
-   "ru": "Ваша звезда: ",
-   "en": "Your star: "
+  "eveningdevice.2d750c5a": {
+   "ru": "Здесь не найти: выйдите во двор или в зал",
+   "en": "No finding from here: go to the yard or the hall"
   },
   "eveningdevice.2dc18ff5": {
    "ru": "След ведёт: ",
@@ -3352,9 +4012,21 @@
    "ru": "звать",
    "en": "call"
   },
+  "eveningdevice.3288b210": {
+   "ru": "Из тюрьмы никого не найти",
+   "en": "No finding anybody from the prison"
+  },
+  "eveningdevice.33c5ad61": {
+   "ru": "объявить любимца: после этого избранное уже не поменять",
+   "en": "announce the favourite: nobody can change theirs after that"
+  },
   "eveningdevice.35f47c7b": {
    "ru": "за камерой",
-   "en": "behind the camera"
+   "en": "at the camera"
+  },
+  "eveningdevice.3654354c": {
+   "ru": "ЛКМ",
+   "en": "LMB"
   },
   "eveningdevice.36fa3f68": {
    "ru": "убрать",
@@ -3364,9 +4036,9 @@
    "ru": "впишите вопрос…",
    "en": "type a question…"
   },
-  "eveningdevice.3f29e342": {
-   "ru": "Звезда отдана: ",
-   "en": "Star given: "
+  "eveningdevice.40f6f844": {
+   "ru": "Себя в избранное не добавить",
+   "en": "Not yourself"
   },
   "eveningdevice.44ea8198": {
    "ru": "Ответить могут {0} из {1}",
@@ -3380,6 +4052,10 @@
    "ru": "След погас",
    "en": "The trail is out"
   },
+  "eveningdevice.486019ad": {
+   "ru": " видит, что вы зовёте",
+   "en": " sees you calling"
+  },
   "eveningdevice.48a54304": {
    "ru": "Впишите вопрос",
    "en": "Type a question"
@@ -3387,6 +4063,10 @@
   "eveningdevice.4b05846d": {
    "ru": "Пока идёт игра, никого не зовут",
    "en": "No calls while a game is on"
+  },
+  "eveningdevice.4d072b50": {
+   "ru": "гостя|гостей|гостей",
+   "en": "guest|guests"
   },
   "eveningdevice.4d21db9a": {
    "ru": "отпустите ",
@@ -3399,6 +4079,10 @@
   "eveningdevice.50277554": {
    "ru": "позвать всех",
    "en": "call everybody"
+  },
+  "eveningdevice.505ee42b": {
+   "ru": "Избранное уже подсчитано",
+   "en": "The favourites are counted already"
   },
   "eveningdevice.50df0f4d": {
    "ru": "Игра",
@@ -3444,6 +4128,10 @@
    "ru": "Гости отвечают, держа Tab. Вы видите голоса сразу.",
    "en": "Guests answer holding Tab. You see the votes at once."
   },
+  "eveningdevice.6254b70c": {
+   "ru": "Место тайное: найти отсюда нельзя",
+   "en": "A secret place: no finding from here"
+  },
   "eveningdevice.636b65e0": {
    "ru": "Квест-комнаты",
    "en": "Quest rooms"
@@ -3459,6 +4147,10 @@
   "eveningdevice.66d92c6b": {
    "ru": "В очереди караоке: ",
    "en": "In the karaoke queue: "
+  },
+  "eveningdevice.67998e46": {
+   "ru": "позвали",
+   "en": "called"
   },
   "eveningdevice.6eb176ba": {
    "ru": "ответ, если нужен…",
@@ -3476,17 +4168,9 @@
    "ru": "к фотобудке",
    "en": "to the photo booth"
   },
-  "eveningdevice.72144d66": {
-   "ru": "Гости ещё не отдали ни одной звезды",
-   "en": "No star has been given yet"
-  },
   "eveningdevice.72e0023e": {
    "ru": "Снова слышно: ",
    "en": "Heard again: "
-  },
-  "eveningdevice.739dda97": {
-   "ru": "звезда|звезды|звёзд",
-   "en": "star|stars"
   },
   "eveningdevice.74cfbc05": {
    "ru": "Позвали: ",
@@ -3496,13 +4180,13 @@
    "ru": "Нужно хотя бы два ответа",
    "en": "At least two answers are needed"
   },
-  "eveningdevice.7743df09": {
-   "ru": "это вы",
-   "en": "you"
-  },
   "eveningdevice.78c8ce56": {
    "ru": "Как вам вечер?",
    "en": "How do you like the evening?"
+  },
+  "eveningdevice.7906448d": {
+   "ru": "Из поезда не позвать: сначала сойдите",
+   "en": "No calls from the train: get off first"
   },
   "eveningdevice.7b721e1a": {
    "ru": " и ",
@@ -3524,9 +4208,17 @@
    "ru": "Туда след не ведёт",
    "en": "The trail does not lead there"
   },
+  "eveningdevice.876cfeaa": {
+   "ru": "Из комнаты не позвать: выйдите к гостям",
+   "en": "No calls from a puzzle room: join the guests"
+  },
   "eveningdevice.892c52a2": {
    "ru": "крестовина: выбрать",
    "en": "D-pad: pick"
+  },
+  "eveningdevice.8b52dbb0": {
+   "ru": "Место тайное: позвать отсюда нельзя",
+   "en": "A secret place: no calls from here"
   },
   "eveningdevice.8d31c37e": {
    "ru": "Позвать снова через ",
@@ -3536,13 +4228,13 @@
    "ru": "Пока ничего не спрашивали",
    "en": "Nothing asked yet"
   },
+  "eveningdevice.8e38c2f0": {
+   "ru": "идём · ",
+   "en": "go · "
+  },
   "eveningdevice.8fd61383": {
    "ru": "Все гости",
    "en": "Everybody"
-  },
-  "eveningdevice.90b64c4d": {
-   "ru": "Звезда снова у вас",
-   "en": "Your star is back"
   },
   "eveningdevice.936d3557": {
    "ru": "Очередь караоке пуста",
@@ -3552,17 +4244,13 @@
    "ru": " — показать дорогу",
    "en": " to see the way"
   },
-  "eveningdevice.98de9e63": {
-   "ru": "Опрос и звёзды",
-   "en": "Poll and stars"
-  },
-  "eveningdevice.9971ef11": {
-   "ru": "здесь сегодня",
-   "en": "here tonight"
-  },
   "eveningdevice.9bdd79d9": {
    "ru": "пока ничего",
    "en": "nothing yet"
+  },
+  "eveningdevice.9c04d90d": {
+   "ru": "Здесь не позвать: выйдите во двор или в зал",
+   "en": "No calls from here: go to the yard or the hall"
   },
   "eveningdevice.9c2625c9": {
    "ru": "к пруду",
@@ -3584,6 +4272,10 @@
    "ru": "СЦЕНА",
    "en": "STAGE"
   },
+  "eveningdevice.a3fb1deb": {
+   "ru": "Выбрали избранное: {0}. Кого — узнают все сразу.",
+   "en": "Favourites chosen: {0}. Whom, everybody learns at once."
+  },
   "eveningdevice.a742936a": {
    "ru": "снова слышать",
    "en": "hear again"
@@ -3591,10 +4283,6 @@
   "eveningdevice.a7f99f0e": {
    "ru": "в зал",
    "en": "to the hall"
-  },
-  "eveningdevice.a838efc9": {
-   "ru": "Отдано звёзд: {0}. Кому — узнают все сразу.",
-   "en": "Stars given: {0}. To whom, everybody learns at once."
   },
   "eveningdevice.a891efa9": {
    "ru": "Сцена пока свободна",
@@ -3607,14 +4295,6 @@
   "eveningdevice.ae769aae": {
    "ru": "Можно передумать · ",
    "en": "You may change it · "
-  },
-  "eveningdevice.b2a82c4f": {
-   "ru": "Идите по огонькам: ",
-   "en": "Follow the lights: "
-  },
-  "eveningdevice.b7e4d87c": {
-   "ru": "другая страница",
-   "en": "next page"
   },
   "eveningdevice.b9a7c82c": {
    "ru": "Спросить всех",
@@ -3640,10 +4320,6 @@
    "ru": "ДАЛЬШЕ",
    "en": "NEXT"
   },
-  "eveningdevice.c07819d7": {
-   "ru": "позвать всех ко мне",
-   "en": "call everybody to me"
-  },
   "eveningdevice.c294e390": {
    "ru": "найти",
    "en": "find"
@@ -3668,6 +4344,10 @@
    "ru": "Прошлый",
    "en": "Last one"
   },
+  "eveningdevice.ce80cf8b": {
+   "ru": "идите за звездой",
+   "en": "follow the star"
+  },
   "eveningdevice.d190e14f": {
    "ru": "к себе",
    "en": "over"
@@ -3675,10 +4355,6 @@
   "eveningdevice.d659d2b0": {
    "ru": "на вокзал",
    "en": "to the station"
-  },
-  "eveningdevice.d69e64f8": {
-   "ru": "Себе звезду не дают",
-   "en": "Not to yourself"
   },
   "eveningdevice.d882948d": {
    "ru": "Опросы недоступны на этом сервере",
@@ -3688,9 +4364,17 @@
    "ru": "Любимец вечера: ",
    "en": "Favourite of the night: "
   },
+  "eveningdevice.dc9db68f": {
+   "ru": "Из комнаты не найти: выйдите к гостям",
+   "en": "No finding from a puzzle room: join the guests"
+  },
   "eveningdevice.dd9e3960": {
    "ru": " зовёт ",
    "en": " calls you "
+  },
+  "eveningdevice.df999fac": {
+   "ru": "ищу дорогу…",
+   "en": "searching…"
   },
   "eveningdevice.e1747a27": {
    "ru": "колесо: выбрать",
@@ -3703,6 +4387,10 @@
   "eveningdevice.e32ccdb5": {
    "ru": "Что дальше?",
    "en": "What next?"
+  },
+  "eveningdevice.e4c3d0d4": {
+   "ru": "Гости ещё никого не добавили в избранное",
+   "en": "Nobody has a favourite yet"
   },
   "eveningdevice.e6a105af": {
    "ru": "позвать",
@@ -3736,6 +4424,10 @@
    "ru": "на экране · пауза",
    "en": "on screen · paused"
   },
+  "eveningdevice.f3503a3e": {
+   "ru": "Убрано из избранного",
+   "en": "No longer your favourite"
+  },
   "eveningdevice.f4148a78": {
    "ru": "рынок",
    "en": "market"
@@ -3751,10 +4443,6 @@
   "eveningdevice.fd780049": {
    "ru": " — ответить",
    "en": " to answer"
-  },
-  "eveningdevice.fdc2b70a": {
-   "ru": "Звёзды уже подсчитаны",
-   "en": "The stars are counted already"
   },
   "eveningdevice.fe325a68": {
    "ru": "на рынок",
@@ -4348,6 +5036,38 @@
    "en": "Light hung • Walk three laps against the hands for the gear",
    "ru": "Огонёк горит • За шестерёнкой пройдите три круга против стрелок"
   },
+  "fox.0027d12d": {
+   "ru": "Угостить лису",
+   "en": "Offer it to the fox"
+  },
+  "fox.13eb3527": {
+   "ru": "Разрыть снег",
+   "en": "Dig in the snow"
+  },
+  "fox.23ee5a99": {
+   "ru": "Откопать своё",
+   "en": "Dig up what is yours"
+  },
+  "fox.88cb6268": {
+   "ru": "Она привыкает к вам. Не спешите",
+   "en": "She is getting used to you. Take your time"
+  },
+  "fox.88dc0cef": {
+   "ru": "Она ещё не берёт с руки. Присядьте и не двигайтесь",
+   "en": "She does not take food from a hand yet. Crouch and keep still"
+  },
+  "fox.c5d61f34": {
+   "ru": "Лиса вас ещё не знает. Присядьте тихо",
+   "en": "The fox does not know you yet. Crouch quietly"
+  },
+  "fox.d8c4e22c": {
+   "ru": "Гладить рано. Угостите её",
+   "en": "Too soon to stroke her. Offer her something to eat"
+  },
+  "fox.fd27c8c9": {
+   "ru": "Погладить лису",
+   "en": "Stroke the fox"
+  },
   "gamepad.01001c26": {
    "ru": "Правый стик — обзор     ",
    "en": "Right stick to pan     "
@@ -4643,6 +5363,1306 @@
   "glasstrick.e6e898d9": {
    "ru": "Встаньте в полный рост, чтобы завести часы",
    "en": "Stand upright to wind your watch"
+  },
+  "goods.00f25313": {
+   "ru": "Новый год начнётся с хорошего знакомства.",
+   "en": "The new year will begin with a good new friend."
+  },
+  "goods.019fc1ac": {
+   "ru": "Очистить и съесть",
+   "en": "Peel and eat"
+  },
+  "goods.033f4930": {
+   "ru": "на шею: друзья откусывают тоже",
+   "en": "wear it: friends may bite one off too"
+  },
+  "goods.039e9a91": {
+   "ru": "Сделайте шаг навстречу, и дорога станет вдвое короче.",
+   "en": "Take one step towards it and the way grows half as long."
+  },
+  "goods.042b6883": {
+   "ru": "Откусить сушку",
+   "en": "Bite one off"
+  },
+  "goods.05b7cc64": {
+   "ru": "В новом году вас ждёт тёплый шарф и ещё более тёплая компания.",
+   "en": "A warm scarf awaits you this year, and even warmer company."
+  },
+  "goods.080672b1": {
+   "ru": "   Удерживать — ",
+   "en": "   Hold to "
+  },
+  "goods.0a749469": {
+   "ru": "Самый важный подарок не нужно заворачивать.",
+   "en": "The most important gift needs no wrapping."
+  },
+  "goods.0a99704a": {
+   "ru": "Хорошая новость уже в пути. Сова немного устала.",
+   "en": "Good news is on its way. The owl is a little tired."
+  },
+  "goods.0c3d85d1": {
+   "ru": "Мандарин",
+   "en": "Mandarin"
+  },
+  "goods.112625fb": {
+   "ru": "дёрнуть за нитку: хлопок и серпантин",
+   "en": "pull the string: a bang and streamers"
+  },
+  "goods.144bebf1": {
+   "ru": "Петушок на палочке",
+   "en": "Rooster lollipop"
+  },
+  "goods.14b05432": {
+   "ru": "Тепло, которое вы дарите, вернётся к вам в январе.",
+   "en": "The warmth you give away will come back to you in January."
+  },
+  "goods.1b8c656d": {
+   "ru": "Это печенье выбрало вас само.",
+   "en": "This cookie chose you itself."
+  },
+  "goods.1c843223": {
+   "ru": "Обнимите того, кто стоит ближе. Если это ёлка, осторожно.",
+   "en": "Hug whoever stands nearest. If it is the tree, be careful."
+  },
+  "goods.20b3380c": {
+   "ru": "  • есть ",
+   "en": "  • have "
+  },
+  "goods.20f0ed4b": {
+   "ru": "Завтрак завтра будет поздним и прекрасным.",
+   "en": "Tomorrow's breakfast will be late and wonderful."
+  },
+  "goods.210451a6": {
+   "ru": "Взять дольку",
+   "en": "Take a segment"
+  },
+  "goods.21f8533c": {
+   "ru": "Угостить каштаном",
+   "en": "Offer a chestnut"
+  },
+  "goods.28087358": {
+   "ru": "Вас ждёт дорога. Возьмите бутерброд.",
+   "en": "A journey awaits you. Take a sandwich."
+  },
+  "goods.29185497": {
+   "ru": "поджечь, бросить и отойти",
+   "en": "light it, throw it, step back"
+  },
+  "goods.29dbc9b9": {
+   "ru": "Взять половинку",
+   "en": "Take a half"
+  },
+  "goods.2ccecc10": {
+   "ru": "Будьте как чайник: пусть кипит, а вы пойте.",
+   "en": "Be like a kettle: when it boils, sing."
+  },
+  "goods.2fcb633a": {
+   "ru": " у ",
+   "en": " from "
+  },
+  "goods.35e59c5a": {
+   "ru": "Всё, что потерялось в этом году, найдётся под диваном.",
+   "en": "Everything lost this year will turn up under the sofa."
+  },
+  "goods.3859923f": {
+   "ru": "Связка сушек",
+   "en": "String of sushki"
+  },
+  "goods.39ac5b3f": {
+   "ru": "Сегодня можно всё, что не разбудит сову.",
+   "en": "Tonight anything goes that does not wake the owl."
+  },
+  "goods.39bce4b4": {
+   "ru": "В вашем году будет тринадцать месяцев радости.",
+   "en": "Your year will have thirteen months of joy."
+  },
+  "goods.41a43414": {
+   "ru": "костёр на пять минут, погреться всем",
+   "en": "a bonfire for five minutes, warmth for all"
+  },
+  "goods.42c087be": {
+   "ru": "Ваше терпение вознаградят. Может быть, даже сегодня.",
+   "en": "Your patience will be rewarded. Perhaps even tonight."
+  },
+  "goods.45944e50": {
+   "ru": "Отдать мандарин",
+   "en": "Hand over the mandarin"
+  },
+  "goods.49532cd1": {
+   "ru": "Ваш смех сегодня слышно до самой станции.",
+   "en": "Tonight your laugh can be heard all the way to the station."
+  },
+  "goods.49d2aabc": {
+   "ru": "Лизнуть",
+   "en": "Lick"
+  },
+  "goods.4c8906f1": {
+   "ru": "Угостить половинкой",
+   "en": "Offer a half"
+  },
+  "goods.4dd29e15": {
+   "ru": "Предсказание: ",
+   "en": "Fortune of "
+  },
+  "goods.5159db60": {
+   "ru": "Отдать печенье",
+   "en": "Hand over the cookie"
+  },
+  "goods.5232f64f": {
+   "ru": "ляжет в сумку, место есть у всех · на руках в зале сразу до трёх",
+   "en": "goes into the bag, room for everyone · up to three out in the hall at once"
+  },
+  "goods.5276211d": {
+   "ru": "Не верьте предсказаниям. Кроме этого.",
+   "en": "Do not believe in fortunes. Except this one."
+  },
+  "goods.52d11b69": {
+   "ru": "Скоро кто-то скажет вам спасибо за мелочь, о которой вы забыли.",
+   "en": "Soon someone will thank you for a small thing you have forgotten."
+  },
+  "goods.539d684c": {
+   "ru": "Ваш следующий бросок снежка войдёт в историю.",
+   "en": "Your next snowball will go down in history."
+  },
+  "goods.5f059636": {
+   "ru": "Печенье с предсказанием",
+   "en": "Fortune cookie"
+  },
+  "goods.6109ec10": {
+   "ru": "Вам к лицу и колпак, и корона.",
+   "en": "A party hat suits you, and so does a crown."
+  },
+  "goods.653e9ec3": {
+   "ru": "Тот, кого вы ждёте, тоже ищет вас в толпе.",
+   "en": "The one you are waiting for is looking for you in the crowd too."
+  },
+  "goods.65d4c92c": {
+   "ru": "Почистить",
+   "en": "Peel"
+  },
+  "goods.68b750f9": {
+   "ru": "Старый друг напишет первым. Или напишите вы.",
+   "en": "An old friend will write first. Or you could."
+  },
+  "goods.6a00d5de": {
+   "ru": "Напитки и угощения",
+   "en": "Drinks and treats"
+  },
+  "goods.72ff3555": {
+   "ru": "Угостить долькой",
+   "en": "Offer a segment"
+  },
+  "goods.7e0a5da3": {
+   "ru": "Отдать связку",
+   "en": "Hand over the string"
+  },
+  "goods.8188d82e": {
+   "ru": "Снег растает, а друзья останутся.",
+   "en": "The snow will melt, your friends will stay."
+  },
+  "goods.85501338": {
+   "ru": "Кот из лавки думает о вас хорошо. Но вслух не скажет.",
+   "en": "The stall cat thinks well of you. He will never say so."
+  },
+  "goods.856ea3e0": {
+   "ru": "греют руки, хватит на компанию",
+   "en": "they warm your hands, enough to share"
+  },
+  "goods.872b43ac": {
+   "ru": "Сегодня вам простят любой танец.",
+   "en": "Tonight you will be forgiven any dance."
+  },
+  "goods.87b36caa": {
+   "ru": "  •  надето",
+   "en": "  •  worn"
+  },
+  "goods.87d454a4": {
+   "ru": "Скажите «да» следующему приглашению.",
+   "en": "Say yes to the next invitation."
+  },
+  "goods.8a50cb0c": {
+   "ru": "Не бойтесь темноты: в ней лучше видно огни.",
+   "en": "Do not fear the dark: it is where lights show best."
+  },
+  "goods.8bc43025": {
+   "ru": "Большие дела начинаются с маленького печенья.",
+   "en": "Great things begin with a small cookie."
+  },
+  "goods.8c0950ae": {
+   "ru": "Разломить",
+   "en": "Break it"
+  },
+  "goods.8c4e49cc": {
+   "ru": "Поделитесь мандарином, и год поделится с вами.",
+   "en": "Share your mandarin and the year will share with you."
+  },
+  "goods.8c966ced": {
+   "ru": "Съесть дольку",
+   "en": "Eat a segment"
+  },
+  "goods.8d9beb0c": {
+   "ru": "кружка встанет на прилавок",
+   "en": "a mug set on the counter for you"
+  },
+  "goods.8ddff3e5": {
+   "ru": "леденец, на котором можно свистеть",
+   "en": "a sugar rooster you can whistle on"
+  },
+  "goods.926cf2aa": {
+   "ru": "бросить",
+   "en": "throw"
+  },
+  "goods.92a5ea6f": {
+   "ru": "Вы на верном пути. Просто он немного заснежен.",
+   "en": "You are on the right path. It is just a little snowed over."
+  },
+  "goods.93196dbb": {
+   "ru": "Фейерверки",
+   "en": "Fireworks"
+  },
+  "goods.95f2f2cd": {
+   "ru": "Кто-то в этом зале рад, что вы пришли.",
+   "en": "Someone in this hall is glad you came."
+  },
+  "goods.970a2c3c": {
+   "ru": "угостить кота у лавки",
+   "en": "a treat for the stall cat"
+  },
+  "goods.989a87c1": {
+   "ru": "Впереди много хорошего. Запаситесь печеньем.",
+   "en": "There is much good ahead. Stock up on cookies."
+  },
+  "goods.990c6ab9": {
+   "ru": "Пусть вам снятся поезда, которые приходят вовремя.",
+   "en": "May you dream of trains that come on time."
+  },
+  "goods.996afbbe": {
+   "ru": "Горячие каштаны",
+   "en": "Hot chestnuts"
+  },
+  "goods.9dc848c3": {
+   "ru": "надеть на шею",
+   "en": "put it round your neck"
+  },
+  "goods.9f202da6": {
+   "ru": "Сегодня хороший вечер, чтобы помириться.",
+   "en": "Tonight is a good evening to make up."
+  },
+  "goods.a03162ca": {
+   "ru": "Отпустить записку",
+   "en": "Let the slip go"
+  },
+  "goods.a034fef0": {
+   "ru": "Не спешите: самое вкусное подают в конце.",
+   "en": "Do not hurry: the best is served last."
+  },
+  "goods.a0898d14": {
+   "ru": "В этом году вам повезёт в игре, в дружбе и в очереди.",
+   "en": "This year you will be lucky at games, in friendship and in queues."
+  },
+  "goods.a1fc3f62": {
+   "ru": "В новом году вы выучите новое слово и новый танец.",
+   "en": "This year you will learn a new word and a new dance."
+  },
+  "goods.a37eaf2b": {
+   "ru": "Взять каштан",
+   "en": "Take a chestnut"
+  },
+  "goods.a3e93300": {
+   "ru": "Ваши мечты просят не откладывать их на понедельник.",
+   "en": "Your dreams ask not to be put off until Monday."
+  },
+  "goods.a64f1865": {
+   "ru": "Ошибка, которой вы боитесь, станет лучшей историей вечера.",
+   "en": "The mistake you fear will become the best story of the evening."
+  },
+  "goods.a679a9ee": {
+   "ru": "В этом году у вас всё сойдётся: и планы, и носки.",
+   "en": "Everything will match this year: your plans and your socks."
+  },
+  "goods.a704fae2": {
+   "ru": "Ваша звезда уже взошла. Она просто очень далеко паркуется.",
+   "en": "Your star has already risen. It just parks very far away."
+  },
+  "goods.a982467f": {
+   "ru": "Счастье любит, когда ему оставляют место за столом.",
+   "en": "Happiness likes to have a place kept for it at the table."
+  },
+  "goods.ab476f7c": {
+   "ru": "Разгрызть",
+   "en": "Crunch it"
+  },
+  "goods.abaccc45": {
+   "ru": "Одно доброе слово сегодня стоит трёх монет.",
+   "en": "One kind word tonight is worth three coins."
+  },
+  "goods.ae0f7588": {
+   "ru": "удерживать — ",
+   "en": "hold to "
+  },
+  "goods.b0c95f1e": {
+   "ru": "поджарить у огня и съесть",
+   "en": "toast it at a fire and eat it"
+  },
+  "goods.b198179e": {
+   "ru": "Вы ещё станцуете с ведущим.",
+   "en": "You will yet dance with the host."
+  },
+  "goods.b3480217": {
+   "ru": "Чудеса случаются после полуночи. Не ложитесь рано.",
+   "en": "Wonders happen after midnight. Do not go to bed early."
+  },
+  "goods.b3e3e053": {
+   "ru": "Маленький огонёк видно за десять вёрст. Светите.",
+   "en": "A small light is seen from miles away. Shine."
+  },
+  "goods.b6aa70a3": {
+   "ru": "Вы нравитесь людям больше, чем вам кажется.",
+   "en": "People like you more than you think."
+  },
+  "goods.ba743517": {
+   "ru": "Ваша смелость больше, чем кажется вашим коленям.",
+   "en": "Your courage is bigger than your knees believe."
+  },
+  "goods.bd5a90e3": {
+   "ru": "Не всё золото, что блестит. Иногда это бенгальский огонь.",
+   "en": "All that glitters is not gold. Sometimes it is a sparkler."
+  },
+  "goods.c24143c3": {
+   "ru": "Отдать петушка",
+   "en": "Hand over the rooster"
+  },
+  "goods.c2fa5b3d": {
+   "ru": "В феврале вы вспомните этот вечер и улыбнётесь в автобусе.",
+   "en": "In February you will remember this evening and smile on a bus."
+  },
+  "goods.c470ff41": {
+   "ru": "горсть бумажного снега",
+   "en": "a handful of paper snow"
+  },
+  "goods.c5130541": {
+   "ru": "Ваше желание услышано. Его передают по инстанциям.",
+   "en": "Your wish has been heard. It is going through the proper channels."
+  },
+  "goods.c57cfd84": {
+   "ru": "Ваш вкус безупречен: вы выбрали это печенье.",
+   "en": "Your taste is flawless: you chose this cookie."
+  },
+  "goods.c78ef867": {
+   "ru": "Для вечера",
+   "en": "For the evening"
+  },
+  "goods.c79d1e95": {
+   "ru": "   •   угощения — сразу в руку, остальное ждёт на прилавке или в сумке",
+   "en": "   •   treats go straight to your hand, the rest waits on the counter or in the bag"
+  },
+  "goods.cab9790d": {
+   "ru": "Ваше предсказание",
+   "en": "Your fortune"
+  },
+  "goods.ce9f5461": {
+   "ru": "Кто споёт первым, тому подпоют все.",
+   "en": "Whoever sings first will have everyone sing along."
+  },
+  "goods.cf6d183e": {
+   "ru": "Кто загадал шёпотом, у того сбудется громко.",
+   "en": "What is wished in a whisper comes true out loud."
+  },
+  "goods.d1d06c7f": {
+   "ru": "Удача идёт к вам пешком: не уходите слишком быстро.",
+   "en": "Luck is coming to you on foot, so do not leave too quickly."
+  },
+  "goods.d4bd2a09": {
+   "ru": "Угостить сушкой",
+   "en": "Offer one"
+  },
+  "goods.d50bd65f": {
+   "ru": "УГОЩЕНИЯ",
+   "en": "TREATS"
+  },
+  "goods.d6025c49": {
+   "ru": "Тот, кто смеётся рядом с вами, запомнит этот вечер.",
+   "en": "Whoever is laughing beside you will remember this evening."
+  },
+  "goods.de15fab1": {
+   "ru": "горит двенадцать секунд, втыкается в снег",
+   "en": "burns for twelve seconds, stands in the snow"
+  },
+  "goods.e6f44461": {
+   "ru": "Ваш снеговик гордится вами.",
+   "en": "Your snowman is proud of you."
+  },
+  "goods.e8406249": {
+   "ru": "Ещё товары",
+   "en": "More goods"
+  },
+  "goods.eb84a505": {
+   "ru": "То, что вы считаете странным в себе, кому-то дороже всего.",
+   "en": "What you find odd in yourself is what someone treasures most."
+  },
+  "goods.ebf9673d": {
+   "ru": " · в сумке, клавиша 4",
+   "en": " · in your bag, key 4"
+  },
+  "goods.ed4a9e4a": {
+   "ru": "Ночь коротка, зато песен много.",
+   "en": "The night is short, but there are many songs."
+  },
+  "goods.ee2c30ec": {
+   "ru": "Скоро вы найдёте то, что искали. Проверьте второй карман.",
+   "en": "You will soon find what you were looking for. Check the other pocket."
+  },
+  "goods.eeafefab": {
+   "ru": "Сегодня звёзды советуют добавку.",
+   "en": "Tonight the stars recommend a second helping."
+  },
+  "goods.f0ab8e68": {
+   "ru": "Съесть половинку",
+   "en": "Eat a half"
+  },
+  "goods.f0c8aa51": {
+   "ru": "Вы чей-то любимый голос в этом зале.",
+   "en": "You are somebody's favourite voice in this hall."
+  },
+  "goods.f10069e4": {
+   "ru": "Вселенная готовит вам сюрприз. Она плохо хранит секреты.",
+   "en": "The universe is planning you a surprise. It is bad at keeping secrets."
+  },
+  "goods.f2cc5374": {
+   "ru": "Здесь было другое предсказание, но это лучше.",
+   "en": "There was another fortune here, but this one is better."
+  },
+  "goods.f51a681f": {
+   "ru": "свистеть",
+   "en": "whistle"
+  },
+  "goods.fc2b766b": {
+   "ru": "почистить, поделиться или бросить",
+   "en": "peel it, share it or throw it"
+  },
+  "goods.fe3783ed": {
+   "ru": "разломить и прочесть всем вокруг",
+   "en": "break it and read it to everyone near"
+  },
+  "goods_glass.12b935dd": {
+   "ru": "на шаре: ",
+   "en": "on the bauble: "
+  },
+  "goods_glass.19b2e082": {
+   "ru": "ШАР НА ЁЛКУ",
+   "en": "A BAUBLE FOR THE TREE"
+  },
+  "goods_glass.1e894ede": {
+   "ru": "Выбрать шар",
+   "en": "Choose your bauble"
+  },
+  "goods_glass.24cae076": {
+   "ru": "Снять свой шар",
+   "en": "Take your bauble down"
+  },
+  "goods_glass.54cc1c29": {
+   "ru": "Подарить шар",
+   "en": "Give the bauble"
+  },
+  "goods_glass.646ad2c9": {
+   "ru": "Это чужой шар",
+   "en": "That bauble is not yours"
+  },
+  "goods_glass.7a440ca2": {
+   "ru": "с вашим именем: повесить на ёлку в зале",
+   "en": "with your name on it, for the tree in the hall"
+  },
+  "goods_glass.a04438c3": {
+   "ru": "Лопнуть пузырь",
+   "en": "Pop the bubble"
+  },
+  "goods_glass.af0e9f36": {
+   "ru": "Эта ветка уже занята",
+   "en": "That twig is taken"
+  },
+  "goods_glass.b50d3dcd": {
+   "ru": "Качнуть шар",
+   "en": "Nudge the bauble"
+  },
+  "goods_glass.b9bab2ed": {
+   "ru": "на морозе они застывают и звенят",
+   "en": "in the frost they freeze and tinkle"
+  },
+  "goods_glass.c0b93e93": {
+   "ru": "большой пузырь",
+   "en": "a big one"
+  },
+  "goods_glass.c66ee6c4": {
+   "ru": "с вашим именем: повесить на большую ёлку во дворе",
+   "en": "with your name: hang it on the great tree in the yard"
+  },
+  "goods_glass.d8403305": {
+   "ru": "Подуть",
+   "en": "Blow"
+  },
+  "goods_glass.f6e3d8ca": {
+   "ru": "Повесить на ёлку",
+   "en": "Hang it on the tree"
+  },
+  "goods_glass.f91ea7ea": {
+   "ru": "Подойдите к ёлке в зале",
+   "en": "Go up to the tree in the hall"
+  },
+  "goods_glass.fac1b5e2": {
+   "ru": "Мыльные пузыри",
+   "en": "Soap bubbles"
+  },
+  "goods_salute.3adf0934": {
+   "ru": "«Жар-птица»",
+   "en": "Firebird"
+  },
+  "goods_salute.4053c03f": {
+   "ru": "Фейерверки гостей: разрешены",
+   "en": "Guests' fireworks: allowed"
+  },
+  "goods_salute.4bdc594e": {
+   "ru": "огромный цветок меняет цвет",
+   "en": "a huge flower that changes colour"
+  },
+  "goods_salute.58f276d4": {
+   "ru": "ледяной кристалл осыпается снегом",
+   "en": "an ice crystal that falls as snow"
+  },
+  "goods_salute.5ab7981c": {
+   "ru": "золотые нити до самого снега",
+   "en": "golden threads down to the snow"
+  },
+  "goods_salute.5de16c98": {
+   "ru": "Батарея «2027»",
+   "en": "Battery 2027"
+  },
+  "goods_salute.5fd8b573": {
+   "ru": "минута сияния над крышами",
+   "en": "a minute of glow over the roofs"
+  },
+  "goods_salute.6fe2b590": {
+   "ru": "Фейерверку нужно открытое небо — выйдите на улицу, подальше от крыш и деревьев",
+   "en": "A firework needs the open sky: step outside, away from roofs and trees"
+  },
+  "goods_salute.717058d0": {
+   "ru": "взлетает волчком и раскрывается звёздами",
+   "en": "takes off as a whirligig and opens into stars"
+  },
+  "goods_salute.79f7ddc5": {
+   "ru": "Воткнуть в снег и поджечь",
+   "en": "Stick it in the snow and light it"
+  },
+  "goods_salute.867fee2d": {
+   "ru": "«Северное сияние»",
+   "en": "Northern lights"
+  },
+  "goods_salute.8f75858e": {
+   "ru": "Фейерверки гостей на этот вечер отключены ведущим",
+   "en": "The host has switched the guests' fireworks off for this evening"
+  },
+  "goods_salute.90c8ed16": {
+   "ru": "Фейерверки гостей: запрещены",
+   "en": "Guests' fireworks: off"
+  },
+  "goods_salute.94b309c2": {
+   "ru": "восемь огней — держать и целиться",
+   "en": "eight balls of light: hold it and aim"
+  },
+  "goods_salute.95a039e4": {
+   "ru": "Здесь тесно — найдите ровное место на улице",
+   "en": "Too tight here: find a level spot outside"
+  },
+  "goods_salute.9c86f7f5": {
+   "ru": "Цельтесь в небо",
+   "en": "Aim at the sky"
+  },
+  "goods_salute.a9c5181d": {
+   "ru": "«Снежинка»",
+   "en": "Snowflake"
+  },
+  "goods_salute.baf85eb5": {
+   "ru": "Римская свеча",
+   "en": "Roman candle"
+  },
+  "goods_salute.c39c6134": {
+   "ru": "восемь огромных шаров разом",
+   "en": "eight huge balls at once"
+  },
+  "goods_salute.cfcaae0d": {
+   "ru": "облетит весь двор",
+   "en": "flies one round over the yard"
+  },
+  "goods_salute.d8bf56b4": {
+   "ru": "Поджечь свечу",
+   "en": "Light the candle"
+  },
+  "goods_salute.ec314d91": {
+   "ru": "Ракета «Хризантема»",
+   "en": "Chrysanthemum rocket"
+  },
+  "goods_salute.ef200753": {
+   "ru": "Отдать свечу",
+   "en": "Give the candle"
+  },
+  "goods_salute.f213fe74": {
+   "ru": "«Залп»",
+   "en": "Salvo"
+  },
+  "goods_salute.f53d41b6": {
+   "ru": "Отдать: ",
+   "en": "Give: "
+  },
+  "goods_salute.f8c38f0d": {
+   "ru": "«Галактика»",
+   "en": "Galaxy"
+  },
+  "goods_salute.f9adcb34": {
+   "ru": "36 залпов и год в небе",
+   "en": "36 shots and the year in the sky"
+  },
+  "goods_salute.fb06619c": {
+   "ru": "«Золотая ива»",
+   "en": "Golden willow"
+  },
+  "goods_salute.fcb3340d": {
+   "ru": "кольца огня и корона",
+   "en": "rings of fire and a crown"
+  },
+  "goods_salute.fd89328c": {
+   "ru": "«Огненное колесо»",
+   "en": "Fire wheel"
+  },
+  "goods_show.02c34d1e": {
+   "ru": "Очки «2027»",
+   "en": "“2027” glasses"
+  },
+  "goods_show.0a18e60e": {
+   "ru": "переписать",
+   "en": "write it again"
+  },
+  "goods_show.0e2e661c": {
+   "ru": "Отдать чистую открытку",
+   "en": "Hand over the blank card"
+  },
+  "goods_show.103cad7d": {
+   "ru": "Отдать фонтан",
+   "en": "Hand over the fountain"
+  },
+  "goods_show.143a8be0": {
+   "ru": "Здесь фонтану тесно — найдите ровное место на улице или под высоким потолком",
+   "en": "No room for a fountain here: find level ground outside or a high ceiling"
+  },
+  "goods_show.1bcbad27": {
+   "ru": "Напишите хотя бы слово",
+   "en": "Write at least a word"
+  },
+  "goods_show.1c07b832": {
+   "ru": "Поджечь фитиль",
+   "en": "Light the fuse"
+  },
+  "goods_show.2dd337bf": {
+   "ru": "Небесный фонарик",
+   "en": "Sky lantern"
+  },
+  "goods_show.3446734d": {
+   "ru": "поставить в снег и поджечь",
+   "en": "set it in the snow and light it"
+  },
+  "goods_show.3b451679": {
+   "ru": "Загадайте желание…",
+   "en": "Make a wish…"
+  },
+  "goods_show.3b69672f": {
+   "ru": "Подарить открытку",
+   "en": "Give the postcard"
+  },
+  "goods_show.3dfb70e9": {
+   "ru": "выбрать картинку, написать и подарить",
+   "en": "pick a picture, write it and give it"
+  },
+  "goods_show.46bdc8b8": {
+   "ru": "Отдать фонарик",
+   "en": "Hand over the lantern"
+  },
+  "goods_show.50b9425a": {
+   "ru": "НОВОГОДНЯЯ ОТКРЫТКА",
+   "en": "NEW YEAR POSTCARD"
+  },
+  "goods_show.57a8204c": {
+   "ru": "Открытка",
+   "en": "Postcard"
+  },
+  "goods_show.5d635a8c": {
+   "ru": "Открыть и прочесть",
+   "en": "Open and read"
+  },
+  "goods_show.61474143": {
+   "ru": "Отдать очки",
+   "en": "Hand over the glasses"
+  },
+  "goods_show.7234eb5e": {
+   "ru": "Золотой фонтан",
+   "en": "Golden fountain"
+  },
+  "goods_show.7b04213a": {
+   "ru": "Открытки из лавки: запрещены на этот вечер",
+   "en": "Postcards from the stall: off for this evening"
+  },
+  "goods_show.7d77253f": {
+   "ru": "Поставить и поджечь",
+   "en": "Set it down and light it"
+  },
+  "goods_show.9a14fef3": {
+   "ru": "Открытки на этот вечер отключены ведущим",
+   "en": "The host has switched postcards off for this evening"
+  },
+  "goods_show.a6931ea4": {
+   "ru": "Надеть очки",
+   "en": "Put the glasses on"
+  },
+  "goods_show.b34e1676": {
+   "ru": "поставить, не зажигая",
+   "en": "set it down unlit"
+  },
+  "goods_show.b5854e3e": {
+   "ru": "Фонарику нужно открытое небо — выйдите на улицу",
+   "en": "A sky lantern needs the open sky, step outside"
+  },
+  "goods_show.c78adf6d": {
+   "ru": "Подписать открытку",
+   "en": "Write the postcard"
+  },
+  "goods_show.cc889292": {
+   "ru": "Фонарик наполняется тёплым воздухом. Загадайте желание…",
+   "en": "The lantern is filling with warm air. Make a wish…"
+  },
+  "goods_show.ced3dd5d": {
+   "ru": "Подписать",
+   "en": "Sign it"
+  },
+  "goods_show.d3059217": {
+   "ru": "светятся до конца вечера, а в полночь мигают",
+   "en": "glow all evening and blink at midnight"
+  },
+  "goods_show.d8d3aa66": {
+   "ru": "Слова не помещаются на открытке",
+   "en": "The words do not fit on the card"
+  },
+  "goods_show.dd23b4d7": {
+   "ru": "загадать желание и отпустить в небо",
+   "en": "make a wish and let it go"
+  },
+  "goods_show.e09a0ac8": {
+   "ru": "Зажечь фонарик",
+   "en": "Light the lantern"
+  },
+  "goods_show.f0aed370": {
+   "ru": "Открытки из лавки: разрешены",
+   "en": "Postcards from the stall: allowed"
+  },
+  "goods_show.fbd765c2": {
+   "ru": "Отпустить с желанием",
+   "en": "Let it go with your wish"
+  },
+  "goods_show.fc203ba6": {
+   "ru": "ваши слова",
+   "en": "your words"
+  },
+  "goods_show.fd7db081": {
+   "ru": "пока без огня",
+   "en": "leave it unlit"
+  },
+  "goodswine.4b2732e8": {
+   "ru": "Поставить пустую",
+   "en": "Set the empty one down"
+  },
+  "goodswine.72ca3b29": {
+   "ru": "налить, глядя на бокал",
+   "en": "pour, looking at a glass"
+  },
+  "goodswine.783c22dd": {
+   "ru": "встряхнуть",
+   "en": "shake"
+  },
+  "goodswine.9bc61312": {
+   "ru": "Бутылка игристого",
+   "en": "Bottle of sparkling wine"
+  },
+  "goodswine.da5e6bc1": {
+   "ru": "открыть и разлить друзьям",
+   "en": "open it and pour for friends"
+  },
+  "greattree.08e0ba34": {
+   "ru": "очень тихо",
+   "en": "very slow"
+  },
+  "greattree.0e46a56d": {
+   "ru": "Искры",
+   "en": "Sparks"
+  },
+  "greattree.1814030f": {
+   "ru": "Рубин и золото",
+   "en": "Ruby and gold"
+  },
+  "greattree.1b20f749": {
+   "ru": "ЦВЕТА",
+   "en": "COLOURS"
+  },
+  "greattree.2226af1b": {
+   "ru": "Тёплый белый",
+   "en": "Warm white"
+  },
+  "greattree.28e260de": {
+   "ru": "ёлка погаснет, все соберутся у рычага",
+   "en": "the tree goes dark, everybody gathers at the lever"
+  },
+  "greattree.2c43cbc3": {
+   "ru": "Спираль к звезде",
+   "en": "Spiral to the star"
+  },
+  "greattree.311ddb79": {
+   "ru": "Дыхание",
+   "en": "Breathing"
+  },
+  "greattree.33a891bd": {
+   "ru": "спокойно",
+   "en": "calm"
+  },
+  "greattree.34e4d9d8": {
+   "ru": "Программа идёт сама",
+   "en": "Programme runs by itself"
+  },
+  "greattree.3eacf9a7": {
+   "ru": "«2027»",
+   "en": "“2027”"
+  },
+  "greattree.402e3d81": {
+   "ru": "Догонялки",
+   "en": "Chase"
+  },
+  "greattree.416d8995": {
+   "ru": "Программа сама",
+   "en": "Programme by itself"
+  },
+  "greattree.511b461f": {
+   "ru": "ночник",
+   "en": "night light"
+  },
+  "greattree.521b7f86": {
+   "ru": "Двор темнеет…",
+   "en": "The yard grows dark…"
+  },
+  "greattree.555ad1c0": {
+   "ru": "Отменить",
+   "en": "Call off"
+  },
+  "greattree.5713c620": {
+   "ru": "живее",
+   "en": "lively"
+  },
+  "greattree.5ee927e4": {
+   "ru": "Снять всё",
+   "en": "Take all down"
+  },
+  "greattree.616f4b8a": {
+   "ru": "Лёд",
+   "en": "Ice"
+  },
+  "greattree.61b6550d": {
+   "ru": "Ждёт рук на рычаге: ",
+   "en": "Waiting for hands on the lever: "
+  },
+  "greattree.623e7c2d": {
+   "ru": "обычная",
+   "en": "normal"
+  },
+  "greattree.62401b40": {
+   "ru": "все игрушки гостей исчезнут с ёлки",
+   "en": "all the guests' ornaments leave the tree"
+  },
+  "greattree.62eea0b9": {
+   "ru": "Висит игрушек: ",
+   "en": "Ornaments up: "
+  },
+  "greattree.6a5ae34d": {
+   "ru": "Включить «Вечер»",
+   "en": "Start “Evening”"
+  },
+  "greattree.6b2bd3fc": {
+   "ru": "Ёлка",
+   "en": "Tree"
+  },
+  "greattree.6eadd564": {
+   "ru": "бодро",
+   "en": "brisk"
+  },
+  "greattree.7b599394": {
+   "ru": "Свет поднимается к звезде",
+   "en": "The light climbs to the star"
+  },
+  "greattree.7c3d8caf": {
+   "ru": "Яркость",
+   "en": "Light"
+  },
+  "greattree.8fe077d4": {
+   "ru": "Сердце",
+   "en": "Heartbeat"
+  },
+  "greattree.913ff8d8": {
+   "ru": "Сегодня её ещё не зажигали",
+   "en": "Not lit yet this evening"
+  },
+  "greattree.99ffabcc": {
+   "ru": "Сегодня её уже зажигали",
+   "en": "Already lit this evening"
+  },
+  "greattree.9b232e4f": {
+   "ru": "ЗАЖЕЧЬ ВСЕМ ВМЕСТЕ",
+   "en": "LIGHT IT TOGETHER"
+  },
+  "greattree.9e410620": {
+   "ru": "Цветные ленты",
+   "en": "Ribbons of colour"
+  },
+  "greattree.a5b5ae32": {
+   "ru": "Красное и белое",
+   "en": "Red and white"
+  },
+  "greattree.aa9d6d87": {
+   "ru": "Большая ёлка",
+   "en": "Great tree"
+  },
+  "greattree.aabb792e": {
+   "ru": "Зажечь ёлку",
+   "en": "Light the tree"
+  },
+  "greattree.ac16f0c9": {
+   "ru": "Северная ночь",
+   "en": "Northern night"
+  },
+  "greattree.b049aa9b": {
+   "ru": "Тихое золото",
+   "en": "Quiet gold"
+  },
+  "greattree.b3cbea65": {
+   "ru": "Под музыку сцены",
+   "en": "To the stage music"
+  },
+  "greattree.b8e4aedb": {
+   "ru": "праздник",
+   "en": "festive"
+  },
+  "greattree.bab8c614": {
+   "ru": "Зимний вечер",
+   "en": "Winter evening"
+  },
+  "greattree.c45d5bc4": {
+   "ru": "Свои у каждого узора",
+   "en": "Each pattern's own"
+  },
+  "greattree.cc32b393": {
+   "ru": "Звёзды",
+   "en": "Stars"
+  },
+  "greattree.d10d4a00": {
+   "ru": "Включить программу",
+   "en": "Start the programme"
+  },
+  "greattree.d4753c75": {
+   "ru": "Старое стекло",
+   "en": "Old glass"
+  },
+  "greattree.df03d946": {
+   "ru": "Северное сияние",
+   "en": "Northern lights"
+  },
+  "greattree.e0d826c0": {
+   "ru": "Темп",
+   "en": "Pace"
+  },
+  "greattree.e2934030": {
+   "ru": "Свечи",
+   "en": "Candles"
+  },
+  "greattree.e537b8e2": {
+   "ru": "Пряник",
+   "en": "Gingerbread"
+  },
+  "greattree.ed62a860": {
+   "ru": "Идёт программа «Вечер»",
+   "en": "“Evening” is playing"
+  },
+  "greattree.effe69d3": {
+   "ru": "Светопад",
+   "en": "Falling light"
+  },
+  "greattree.f29679ba": {
+   "ru": "Все считают!",
+   "en": "Everybody counts!"
+  },
+  "greattree.f40084ad": {
+   "ru": "Волны",
+   "en": "Waves"
+  },
+  "greattree.f4e3d0aa": {
+   "ru": "КАК ГОРЯТ ГИРЛЯНДЫ БОЛЬШОЙ ЁЛКИ",
+   "en": "HOW THE GREAT TREE'S LIGHTS PLAY"
+  },
+  "greattreehands.07f635a0": {
+   "ru": "Полуночный шар",
+   "en": "Midnight ball"
+  },
+  "greattreehands.0d30528e": {
+   "ru": "Посмотрите на свободную ветку поближе",
+   "en": "Look at a free bough close by"
+  },
+  "greattreehands.2e1fdeee": {
+   "ru": "Мишура",
+   "en": "Tinsel"
+  },
+  "greattreehands.3442c10b": {
+   "ru": "Паровозик",
+   "en": "Little locomotive"
+  },
+  "greattreehands.3bf23628": {
+   "ru": "Робот",
+   "en": "Robot"
+  },
+  "greattreehands.40f52bbe": {
+   "ru": "Снять свою игрушку",
+   "en": "Take down your ornament"
+  },
+  "greattreehands.538e0de3": {
+   "ru": "Место этой игрушке — на большой ёлке во дворе",
+   "en": "This belongs on the great tree in the yard"
+  },
+  "greattreehands.5c8ba636": {
+   "ru": "Ёлочная игрушка",
+   "en": "Tree ornament"
+  },
+  "greattreehands.5db687df": {
+   "ru": "Подарить игрушку",
+   "en": "Give the ornament"
+  },
+  "greattreehands.6c24da0f": {
+   "ru": "Спуститься и выйти",
+   "en": "Come down and step out"
+  },
+  "greattreehands.6e3cd9ea": {
+   "ru": "из корзин под большой ёлкой: повесить на ветку",
+   "en": "from the baskets under the great tree: hang it on a bough"
+  },
+  "greattreehands.71e2571e": {
+   "ru": "Взять из корзины",
+   "en": "Take from the basket"
+  },
+  "greattreehands.7248f637": {
+   "ru": "Качнуть игрушку",
+   "en": "Set it swinging"
+  },
+  "greattreehands.74c85413": {
+   "ru": "Крутить ворот: опустить друга",
+   "en": "Turn the crank: let your friend down"
+  },
+  "greattreehands.82d568fd": {
+   "ru": "Рубиновый шар",
+   "en": "Ruby ball"
+  },
+  "greattreehands.83b8cd33": {
+   "ru": "вперёд — вверх, назад — вниз",
+   "en": "forward goes up, back goes down"
+  },
+  "greattreehands.91dde75a": {
+   "ru": "Встать в корзину: поднимет к верхним веткам",
+   "en": "Step into the basket: up to the high boughs"
+  },
+  "greattreehands.9a5970e3": {
+   "ru": "Лисичка",
+   "en": "Sleeping fox"
+  },
+  "greattreehands.9a71e516": {
+   "ru": "Воздушный шар",
+   "en": "Balloon"
+  },
+  "greattreehands.a2b31403": {
+   "ru": "Бумажная звезда",
+   "en": "Paper star"
+  },
+  "greattreehands.a475e913": {
+   "ru": "Выйти из корзины",
+   "en": "Step out of the basket"
+  },
+  "greattreehands.ac1ebb5e": {
+   "ru": "Маска",
+   "en": "Mask"
+  },
+  "greattreehands.afbc2989": {
+   "ru": "Крутить ворот: поднять друга",
+   "en": "Turn the crank: lift your friend"
+  },
+  "greattreehands.c387d624": {
+   "ru": "Щелкунчик",
+   "en": "Nutcracker"
+  },
+  "greattreehands.c767c2de": {
+   "ru": "Без пяти двенадцать",
+   "en": "Five to twelve"
+  },
+  "greattreehands.c7b24c98": {
+   "ru": "Стеклянный шар",
+   "en": "Glass ball"
+  },
+  "greattreehands.d52ce0f5": {
+   "ru": "Свеча на прищепке",
+   "en": "Candle on a clip"
+  },
+  "greattreehands.db100836": {
+   "ru": "Шишка",
+   "en": "Pine cone"
+  },
+  "greattreehands.dbfd88b5": {
+   "ru": "Бант",
+   "en": "Bow"
+  },
+  "greattreehands.e08fe911": {
+   "ru": "Взяться за рычаг: вместе легче",
+   "en": "Take the lever: easier together"
+  },
+  "greattreehands.e558fb6e": {
+   "ru": "Месяц",
+   "en": "Moon"
+  },
+  "greattreehands.e8be7985": {
+   "ru": "Домик в шаре",
+   "en": "House in a globe"
+  },
+  "greattreehands.e91123f0": {
+   "ru": "Отпустить ворот",
+   "en": "Let go of the crank"
+  },
+  "greattreehands.f8e72475": {
+   "ru": "Деревянная птица",
+   "en": "Wooden bird"
+  },
+  "greattreehands.fc194bc7": {
+   "ru": "Отпустить рычаг",
+   "en": "Let go of the lever"
+  },
+  "greattreepresents.01f09d6c": {
+   "ru": "руки заняты: он в инвентаре",
+   "en": "your hands are full: it is in your inventory"
+  },
+  "greattreepresents.0276b0fd": {
+   "ru": "мыльные пузыри",
+   "en": "soap bubbles"
+  },
+  "greattreepresents.0d674b90": {
+   "ru": "Вы достаёте из подарка ",
+   "en": "Out of the present you take "
+  },
+  "greattreepresents.1e14e6c3": {
+   "ru": "Этот подарок ждёт другого гостя: ваш следующий чуть позже",
+   "en": "This one is for another guest: your next one comes a little later"
+  },
+  "greattreepresents.2171aa5d": {
+   "ru": "горячие каштаны",
+   "en": "hot chestnuts"
+  },
+  "greattreepresents.23b12f5d": {
+   "ru": "связку сушек",
+   "en": "a string of sushki"
+  },
+  "greattreepresents.29889786": {
+   "ru": "небесный фонарик",
+   "en": "a sky lantern"
+  },
+  "greattreepresents.2dc4ab71": {
+   "ru": "печенье с предсказанием",
+   "en": "a fortune cookie"
+  },
+  "greattreepresents.54153cb3": {
+   "ru": "На подарке сидят",
+   "en": "Somebody is sitting on this present"
+  },
+  "greattreepresents.5d324832": {
+   "ru": "фейерверк: ",
+   "en": "a firework: "
+  },
+  "greattreepresents.71b21efb": {
+   "ru": "руки заняты: он в инвентаре, клавиша ",
+   "en": "your hands are full: it is in your inventory, key "
+  },
+  "greattreepresents.7f6aed07": {
+   "ru": "Под ёлкой лежит подарок для вас",
+   "en": "There is a present for you under the tree"
+  },
+  "greattreepresents.8b862936": {
+   "ru": "следующий подарок через ",
+   "en": "your next present in "
+  },
+  "greattreepresents.8d8cd21b": {
+   "ru": "открыть новогодний",
+   "en": "open the New Year one"
+  },
+  "greattreepresents.96d89d0e": {
+   "ru": "Сейчас под ёлку положат новые подарки — секунду",
+   "en": "New presents are just being put under the tree — one second"
+  },
+  "greattreepresents.9c6ebae1": {
+   "ru": "ёлочный шар со своим именем",
+   "en": "a glass bauble with their own name"
+  },
+  "greattreepresents.a0cb0796": {
+   "ru": "золотой фонтан",
+   "en": "a golden fountain"
+  },
+  "greattreepresents.a1856fdf": {
+   "ru": "открыть",
+   "en": "open it"
+  },
+  "greattreepresents.b1f1e444": {
+   "ru": "Инвентарь полон: подарок подождёт, пока в нём найдётся место",
+   "en": "Your inventory is full: the present will wait until there is room"
+  },
+  "greattreepresents.b620e253": {
+   "ru": "мандарин",
+   "en": "a mandarin"
+  },
+  "greattreepresents.bf9ea296": {
+   "ru": "хлопушку",
+   "en": "a party popper"
+  },
+  "greattreepresents.c0e2fbd6": {
+   "ru": " достаёт из подарка ",
+   "en": " takes out of the present "
+  },
+  "greattreepresents.cfbcf95d": {
+   "ru": "бенгальский огонь",
+   "en": "a sparkler"
+  },
+  "greattreepresents.d69d4fc6": {
+   "ru": "следующий подарок меньше чем через минуту",
+   "en": "your next present in less than a minute"
+  },
+  "greattreepresents.dbfac6fb": {
+   "ru": "открытку",
+   "en": "a postcard"
+  },
+  "greattreepresents.dfa2069a": {
+   "ru": "новогодний, у большой ёлки во дворе",
+   "en": "for New Year, by the great tree in the yard"
+  },
+  "greattreepresents.dff667a9": {
+   "ru": "Встряхнуть подарок",
+   "en": "Shake the present"
+  },
+  "greattreepresents.e3e51c0a": {
+   "ru": "очки «2027»",
+   "en": "“2027” glasses"
+  },
+  "greattreepresents.f0a475cb": {
+   "ru": "петушка на палочке",
+   "en": "a rooster lollipop"
   },
   "halllightscenes.0a7c9dbb": {
    "ru": "шар и цветные лучи, весело",
@@ -6228,6 +8248,54 @@
    "ru": "Связь прервалась. Возвращаемся… (",
    "en": "The connection was lost. Coming back… ("
   },
+  "newyear.04530f57": {
+   "ru": " мин",
+   "en": " min"
+  },
+  "newyear.1589166c": {
+   "ru": " ч ",
+   "en": " h "
+  },
+  "newyear.15e72eeb": {
+   "ru": "До Нового года меньше двух минут: ёлка зажжётся сама",
+   "en": "Less than two minutes to New Year: the tree will light itself"
+  },
+  "newyear.25c1133d": {
+   "ru": "Новый год по Москве: только вручную",
+   "en": "New Year, Moscow time: by hand only"
+  },
+  "newyear.27b3a26e": {
+   "ru": ", через ",
+   "en": ", in "
+  },
+  "newyear.5e515ec5": {
+   "ru": "Новый год по Москве: сама",
+   "en": "New Year, Moscow time: by itself"
+  },
+  "newyear.615528d8": {
+   "ru": "До Нового года ",
+   "en": "New Year in "
+  },
+  "newyear.85298b2a": {
+   "ru": "С Новым {0} годом!",
+   "en": "Happy New Year {0}!"
+  },
+  "newyear.9e1a9743": {
+   "ru": "Встречаем у большой ёлки",
+   "en": "We meet at the great tree"
+  },
+  "newyear.a60b4b83": {
+   "ru": "Вкл",
+   "en": "On"
+  },
+  "newyear.f4f57e1d": {
+   "ru": "Ёлку уже зажигают",
+   "en": "The tree is being lit already"
+  },
+  "newyear.fcd7a7a9": {
+   "ru": " дн",
+   "en": " d"
+  },
   "nutcracker.43bb1455": {
    "ru": "Ваши прыжки в этом круге {0}/2",
    "en": "Your jumps this round {0}/2"
@@ -6247,6 +8315,146 @@
   "nutcracker.fa1ec6b4": {
    "ru": "Перепрыгивайте стрелку между золотыми кольцами. Каждый удачный прыжок даёт один удар курантов из двенадцати. Стражем станет тот, кто первым перепрыгнет стрелку дважды и останется на площади ещё 4 секунды после начала салюта.",
    "en": "Jump over the clock hand between the golden rings. Each successful jump rings one of twelve chimes. The first guest to clear the hand twice and stay in the square for the first 4 seconds of the fireworks becomes the Sentinel."
+  },
+  "one_bag.09d2e40f": {
+   "ru": "Взять: ",
+   "en": "Take: "
+  },
+  "one_bag.0bda8747": {
+   "ru": "поджечь от огня и бросить",
+   "en": "light it at a flame and throw it"
+  },
+  "one_bag.160ed067": {
+   "ru": "место в экспрессе",
+   "en": "a seat on the express"
+  },
+  "one_bag.17911849": {
+   "ru": "Отдать",
+   "en": "Give it"
+  },
+  "one_bag.26954abb": {
+   "ru": "дёрнуть за верёвочку: бумажный салют",
+   "en": "pull the string for a burst of paper"
+  },
+  "one_bag.2b35e71f": {
+   "ru": "Глоток",
+   "en": "Sip"
+  },
+  "one_bag.2c28f34e": {
+   "ru": "развести на улице, горит пять минут",
+   "en": "light it outdoors, burns for five minutes"
+  },
+  "one_bag.3b973365": {
+   "ru": "Воткнуть горящий огонь",
+   "en": "Plant the burning sparkler"
+  },
+  "one_bag.50ef8787": {
+   "ru": "место есть у всех",
+   "en": "everybody has room for it"
+  },
+  "one_bag.60fe88d0": {
+   "ru": "Использовать билет и сесть в поезд",
+   "en": "Use the ticket and board the train"
+  },
+  "one_bag.64cb3631": {
+   "ru": "МЕСТО У ПОЛУЧАТЕЛЕЙ",
+   "en": "ROOM THEY HAVE"
+  },
+  "one_bag.6e6dd38a": {
+   "ru": "по 3",
+   "en": "3 each"
+  },
+  "one_bag.70f9bc3c": {
+   "ru": "место есть у всех · на руках в зале сразу до трёх",
+   "en": "everybody has room for it · up to three out in the hall at once"
+  },
+  "one_bag.710a8273": {
+   "ru": "место есть у всех · на руках в зале сразу до двух",
+   "en": "everybody has room for it · up to two out in the hall at once"
+  },
+  "one_bag.7d2dee07": {
+   "ru": "Развести костёр",
+   "en": "Light a bonfire"
+  },
+  "one_bag.840fccb0": {
+   "ru": "Выбрать в инвентаре",
+   "en": "Choose in the inventory"
+  },
+  "one_bag.87e7bef9": {
+   "ru": " · подарок ложится в инвентарь к каждому",
+   "en": " · a gift goes into each guest's inventory"
+  },
+  "one_bag.8970897c": {
+   "ru": "Подарок ложится в инвентарь к каждому, монеты не тратятся.",
+   "en": "A gift goes into each guest's inventory and costs no coins."
+  },
+  "one_bag.9071069e": {
+   "ru": "По 3",
+   "en": "3 each"
+  },
+  "one_bag.94ce02f7": {
+   "ru": "горит двенадцать секунд, можно воткнуть в снег",
+   "en": "burns for twelve seconds, stands in snow"
+  },
+  "one_bag.970a2c3c": {
+   "ru": "угостить кота у лавки",
+   "en": "a treat for the cat at the stall"
+  },
+  "one_bag.9f94a415": {
+   "ru": "горсть снежинок над головой",
+   "en": "a handful of snowflakes overhead"
+  },
+  "one_bag.a3a21fe1": {
+   "ru": "Зажечь от огня",
+   "en": "Light it at the flame"
+  },
+  "one_bag.a5212444": {
+   "ru": "глоток за глотком, или одним махом",
+   "en": "sip by sip, or all at once"
+  },
+  "one_bag.a9a2ccaa": {
+   "ru": "воткнуть горящий",
+   "en": "plant the burning one"
+  },
+  "one_bag.ac970f4e": {
+   "ru": "Рыбка для кота",
+   "en": "Fish for the cat"
+  },
+  "one_bag.ae2cc50e": {
+   "ru": "бросить, глядя вверх — пить",
+   "en": "throw it, looking up drink"
+  },
+  "one_bag.b320c767": {
+   "ru": "выбран в «Людях»",
+   "en": "picked in People"
+  },
+  "one_bag.b5fd4d5c": {
+   "ru": "Бросить!",
+   "en": "Throw it!"
+  },
+  "one_bag.bfcfa9db": {
+   "ru": "Костёр",
+   "en": "Bonfire"
+  },
+  "one_bag.c5512e45": {
+   "ru": " · в инвентаре, клавиша ",
+   "en": " · in your inventory, key "
+  },
+  "one_bag.d53a7024": {
+   "ru": "подрумянить у огня",
+   "en": "toast it by a fire"
+  },
+  "one_bag.d9e250dc": {
+   "ru": " · в инвентаре",
+   "en": " · in your inventory"
+  },
+  "one_bag.fa40370c": {
+   "ru": "Все чашки этого напитка сейчас у гостей — он подождёт в инвентаре",
+   "en": "Every cup of this drink is out with guests, it will wait in your inventory"
+  },
+  "one_bag.ff14df15": {
+   "ru": "пить",
+   "en": "drink"
   },
   "owldelivery.01e4705e": {
    "ru": "   Поставить совиную печать",
@@ -10908,6 +13116,202 @@
    "ru": "Это видео показать не получается",
    "en": "This video can't be shown"
   },
+  "screenwishes.03b53774": {
+   "ru": "Три ваших видео уже ждут ведущего",
+   "en": "Three of your videos already wait for the host"
+  },
+  "screenwishes.0b90f208": {
+   "ru": "Ведущий сейчас не принимает",
+   "en": "The host takes none right now"
+  },
+  "screenwishes.0dfffbde": {
+   "ru": "Видео YouTube",
+   "en": "YouTube video"
+  },
+  "screenwishes.0f879a84": {
+   "ru": "Видео VK",
+   "en": "VK video"
+  },
+  "screenwishes.21810d0d": {
+   "ru": "новое видео|новых видео|новых видео",
+   "en": "new video|new videos"
+  },
+  "screenwishes.289ac763": {
+   "ru": "← Фильмы",
+   "en": "← Films"
+  },
+  "screenwishes.2b6fa68f": {
+   "ru": "Ваши видео появятся здесь. На экран их ставит ведущий.",
+   "en": "Your videos will be listed here. The host puts them on the screen."
+  },
+  "screenwishes.34eff724": {
+   "ru": "не сегодня",
+   "en": "not tonight"
+  },
+  "screenwishes.4cbdc4d6": {
+   "ru": "Отправляем…",
+   "en": "Sending…"
+  },
+  "screenwishes.551b1be3": {
+   "ru": "Ваше видео не показать",
+   "en": "Your video can't be shown"
+  },
+  "screenwishes.597957ff": {
+   "ru": "Предложения закрыты: гости не могут их присылать.",
+   "en": "Suggestions are closed: guests can't send any."
+  },
+  "screenwishes.5c8dd3fc": {
+   "ru": "Скопируйте ссылку YouTube",
+   "en": "Copy a YouTube link first"
+  },
+  "screenwishes.60a36a16": {
+   "ru": "ответить «не сегодня» на все предложения гостей",
+   "en": "answer \"not tonight\" to all the guests' suggestions"
+  },
+  "screenwishes.64770a0d": {
+   "ru": "Этого предложения уже нет",
+   "en": "This suggestion is gone"
+  },
+  "screenwishes.6cfe1fdc": {
+   "ru": "ссылка YouTube из буфера",
+   "en": "a copied YouTube link"
+  },
+  "screenwishes.6dc15ea3": {
+   "ru": "Скопируйте ссылку YouTube или VK",
+   "en": "Copy a YouTube or VK link first"
+  },
+  "screenwishes.73e13fec": {
+   "ru": "Забрали",
+   "en": "Taken back"
+  },
+  "screenwishes.762bc9b2": {
+   "ru": "Ваше видео на экране",
+   "en": "Your video is on the screen"
+  },
+  "screenwishes.7d9cbacb": {
+   "ru": " — предложили: ",
+   "en": " — suggested by: "
+  },
+  "screenwishes.7f068f0d": {
+   "ru": "Ведущий сейчас не принимает предложения",
+   "en": "The host takes no suggestions right now"
+  },
+  "screenwishes.80e3ef29": {
+   "ru": "Предложения гостей",
+   "en": "Guests' suggestions"
+  },
+  "screenwishes.81e54bd8": {
+   "ru": "в очереди",
+   "en": "in the queue"
+  },
+  "screenwishes.838e783b": {
+   "ru": "Пока ничего не предложили. Гость держит Tab: «Сцена» → «Предложить видео».",
+   "en": "Nothing suggested yet. A guest holds Tab: \"Stage\" → \"Suggest a video\"."
+  },
+  "screenwishes.8639a1aa": {
+   "ru": "Принимать: нет",
+   "en": "Take them: no"
+  },
+  "screenwishes.8c313d31": {
+   "ru": "показали",
+   "en": "shown"
+  },
+  "screenwishes.90584e90": {
+   "ru": "Убрать все",
+   "en": "Clear all"
+  },
+  "screenwishes.90d58b79": {
+   "ru": "Мои видео: ",
+   "en": "My videos: "
+  },
+  "screenwishes.92870d36": {
+   "ru": "Гости предложили ",
+   "en": "Guests suggest "
+  },
+  "screenwishes.92cdf790": {
+   "ru": "Принимать: да",
+   "en": "Take them: yes"
+  },
+  "screenwishes.96c20b4c": {
+   "ru": "Ведущий увидит ваше видео",
+   "en": "The host will see your video"
+  },
+  "screenwishes.a3588780": {
+   "ru": "Это видео сегодня не покажут",
+   "en": "This video won't be shown tonight"
+  },
+  "screenwishes.a69bada2": {
+   "ru": "Предложений уже много — попробуйте позже",
+   "en": "There are plenty of suggestions — try later"
+  },
+  "screenwishes.adcb6775": {
+   "ru": "Предложить видео",
+   "en": "Suggest a video"
+  },
+  "screenwishes.af272c67": {
+   "ru": "ссылка YouTube или VK из буфера",
+   "en": "a copied YouTube or VK link"
+  },
+  "screenwishes.b00e2401": {
+   "ru": "Загружаем…",
+   "en": "Loading…"
+  },
+  "screenwishes.b4e7b577": {
+   "ru": "забрать выбранное",
+   "en": "take this one back"
+  },
+  "screenwishes.c0354074": {
+   "ru": "Следующее видео — через ",
+   "en": "Next video in "
+  },
+  "screenwishes.c307ad54": {
+   "ru": "На экран",
+   "en": "On screen"
+  },
+  "screenwishes.c3dc81fb": {
+   "ru": "Ваше видео в очереди",
+   "en": "Your video is in the queue"
+  },
+  "screenwishes.c42a7ae9": {
+   "ru": "Это видео вы уже предложили",
+   "en": "You have already suggested this video"
+  },
+  "screenwishes.cc07b307": {
+   "ru": "Предложения",
+   "en": "Suggestions"
+  },
+  "screenwishes.cc198438": {
+   "ru": "ПРЕДЛОЖЕНИЯ ГОСТЕЙ · ",
+   "en": "GUESTS' SUGGESTIONS · "
+  },
+  "screenwishes.d03730bb": {
+   "ru": "ждёт ведущего",
+   "en": "waits for the host"
+  },
+  "screenwishes.d11db4d0": {
+   "ru": "на экране",
+   "en": "on the screen"
+  },
+  "screenwishes.d86f732b": {
+   "ru": "назад к сцене",
+   "en": "back to the stage"
+  },
+  "screenwishes.e1c0dcf5": {
+   "ru": "предложить видео",
+   "en": "suggest a video"
+  },
+  "screenwishes.e8bef585": {
+   "ru": "«Сцена» → «Предложения»",
+   "en": "\"Stage\" → \"Suggestions\""
+  },
+  "screenwishes.f56d175e": {
+   "ru": "Забрали: ",
+   "en": "Taken back: "
+  },
+  "screenwishes.f923278e": {
+   "ru": "Ведущий уже решил",
+   "en": "The host has already decided"
+  },
   "silentfilm.044ece05": {
    "ru": "«Моя шляпа!»",
    "en": "\"My hat!\""
@@ -11420,6 +13824,10 @@
    "ru": "   Оставить огонёк",
    "en": "   Leave a light"
   },
+  "tunnel.cbbb573b": {
+   "ru": "ТУННЕЛЬ «МЕТЕЛИЦА»",
+   "en": "BLIZZARD TUNNEL"
+  },
   "water.jump": {
    "ru": "Прыгни в воду",
    "en": "Jump into the water"
@@ -11569,8 +13977,8 @@
    "en": "Two lanterns outside the little cabaret. They were waiting for someone."
   },
   "world.57c311fa": {
-   "ru": "На открытке два робота у сторожки. У Кузьмы на фуражке звезда, а Варя держит фонарик. На обороте написано «Ёлка, 19.. Кузьма и Варя».",
-   "en": "Two robots by the railway hut. Kuzma wears a star on his cap. Varya holds the lantern. The back of the card reads \"Christmas tree, 19.. Kuzma and Varya.\""
+   "ru": "Фотография: обходчик у сторожки, рядом — девочка с фонарём. На обороте: «Ёлка, 19.. Кузьма и Варя».",
+   "en": "A photograph: the lineman by his hut, a girl with a lantern beside him. On the back: \"Christmas tree, 19.. Kuzma and Varya.\""
   },
   "world.58e3334d": {
    "ru": " вошёл в комнату",
@@ -11759,6 +14167,10 @@
   "world.cf445860": {
    "ru": "Билетная касса",
    "en": "Ticket Office"
+  },
+  "world.cfe5d82e": {
+   "ru": "На открытке два робота у сторожки. У Кузьмы на фуражке звезда, а Варя держит фонарик. На обороте написано «Ёлка, 19.. Кузьма и Варя».",
+   "en": "Two robots by the railway hut. Kuzma wears a star on his cap. Varya holds the lantern. The back of the card reads \"Christmas tree, 19.. Kuzma and Varya.\""
   },
   "world.d0037fa5": {
    "ru": "Маршмеллоу",

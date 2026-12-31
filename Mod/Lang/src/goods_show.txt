@@ -1,0 +1,66 @@
+= Открытки из лавки: разрешены
+> Postcards from the stall: allowed
+= Открытки из лавки: запрещены на этот вечер
+> Postcards from the stall: off for this evening
+= Фонарику нужно открытое небо — выйдите на улицу
+> A sky lantern needs the open sky, step outside
+= Здесь фонтану тесно — найдите ровное место на улице или под высоким потолком
+> No room for a fountain here: find level ground outside or a high ceiling
+= Открытки на этот вечер отключены ведущим
+> The host has switched postcards off for this evening
+= Напишите хотя бы слово
+> Write at least a word
+= Слова не помещаются на открытке
+> The words do not fit on the card
+= Небесный фонарик
+> Sky lantern
+= загадать желание и отпустить в небо
+> make a wish and let it go
+= Зажечь фонарик
+> Light the lantern
+= Отпустить с желанием
+> Let it go with your wish
+= Загадайте желание…
+> Make a wish…
+= Отдать фонарик
+> Hand over the lantern
+= Золотой фонтан
+> Golden fountain
+= поставить в снег и поджечь
+> set it in the snow and light it
+= Поставить и поджечь
+> Set it down and light it
+= пока без огня
+> leave it unlit
+= Отдать фонтан
+> Hand over the fountain
+= Поджечь фитиль
+> Light the fuse
+= Очки «2027»
+> “2027” glasses
+= светятся до конца вечера, а в полночь мигают
+> glow all evening and blink at midnight
+= Надеть очки
+> Put the glasses on
+= Отдать очки
+> Hand over the glasses
+= Открытка
+> Postcard
+= выбрать картинку, написать и подарить
+> pick a picture, write it and give it
+= Подписать открытку
+> Write the postcard
+= Открыть и прочесть
+> Open and read
+= переписать
+> write it again
+= Отдать чистую открытку
+> Hand over the blank card
+= Подарить открытку
+> Give the postcard
+= НОВОГОДНЯЯ ОТКРЫТКА
+> NEW YEAR POSTCARD
+= ваши слова
+> your words
+= Подписать
+> Sign it

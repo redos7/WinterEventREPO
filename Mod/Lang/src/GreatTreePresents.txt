@@ -1,0 +1,60 @@
+= хлопушку
+> a party popper
+= бенгальский огонь
+> a sparkler
+= мандарин
+> a mandarin
+= печенье с предсказанием
+> a fortune cookie
+= петушка на палочке
+> a rooster lollipop
+= связку сушек
+> a string of sushki
+= горячие каштаны
+> hot chestnuts
+= небесный фонарик
+> a sky lantern
+= золотой фонтан
+> a golden fountain
+= очки «2027»
+> “2027” glasses
+= открытку
+> a postcard
+= мыльные пузыри
+> soap bubbles
+= ёлочный шар со своим именем
+> a glass bauble with their own name
+= фейерверк: 
+> a firework: 
+= Вы достаёте из подарка 
+> Out of the present you take 
+=  достаёт из подарка 
+>  takes out of the present 
+= руки заняты: он в инвентаре
+> your hands are full: it is in your inventory
+= руки заняты: он в инвентаре, клавиша 
+> your hands are full: it is in your inventory, key 
+= Под ёлкой лежит подарок для вас
+> There is a present for you under the tree
+= новогодний, у большой ёлки во дворе
+> for New Year, by the great tree in the yard
+= Встряхнуть подарок
+> Shake the present
+= открыть новогодний
+> open the New Year one
+= открыть
+> open it
+= следующий подарок меньше чем через минуту
+> your next present in less than a minute
+= следующий подарок через 
+> your next present in 
+= минуту|минуты|минут
+> minute|minutes
+= Этот подарок ждёт другого гостя: ваш следующий чуть позже
+> This one is for another guest: your next one comes a little later
+= На подарке сидят
+> Somebody is sitting on this present
+= Сейчас под ёлку положат новые подарки — секунду
+> New presents are just being put under the tree — one second
+= Инвентарь полон: подарок подождёт, пока в нём найдётся место
+> Your inventory is full: the present will wait until there is room

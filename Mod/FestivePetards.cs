@@ -16,7 +16,7 @@ namespace StarlightCabaret
     // of dulled hearing close by, and soot at the screen's edge for whoever it went off on. No full-screen flash.
     internal sealed partial class FestiveShop
     {
-        const int Petard=4;
+        internal const int Petard=4;
         // Model space of the single cracker (Authoring/petard225/firecracker_blender.py): the fuse from the tube's
         // top to its end, and where its end leans.
         const float FuseBase=.031f,FuseTop=.0637f;

@@ -46,6 +46,10 @@ edge's nginx caches it, see the 2.19 notes).
 import argparse, base64, hashlib, http.server, json, math, os, random, re, shutil, signal, socket, struct, subprocess, sys, threading, time, urllib.request
 from pathlib import Path
 from plex_library import PlexLibrary
+try:
+    from screen_cards import Cards  # titles and pictures before the video (2.37); without the file the fetcher does without
+except Exception:
+    Cards = None
 
 VK_ID = r'vk-?[1-9][0-9]{0,14}_[1-9][0-9]{0,14}'
 IDS = r'(?:[A-Za-z0-9_-]{11}|plex[0-9]{10}|%s)' % VK_ID
@@ -60,7 +64,7 @@ STALL = 8.  # seconds without a byte before a download is taken up another way (
 STARTUP = 20.
 TRIES = 14  # of one half of a video, before the host is told it cannot be had
 SLICE = 6  # up to 12 seconds at a time when screens share the encoder
-SERVED = re.compile(r'^/screen/(%s-[a-z0-9]{1,16})/((?:[vl]\d{5}\.webm|a\d{5}\.opk))$' % IDS)
+SERVED = re.compile(r'^/screen/(%s-[a-z0-9]{1,16})/((?:[vl]\d{5}\.webm|a\d{5}\.opk)|poster\.jpg)$' % IDS)
 ERRORS = {'live', 'upcoming', 'age_restricted', 'private', 'members_only', 'unavailable', 'too_long', 'download_failed', 'convert_failed', 'no_space', 'timeout', 'failed', 'no_formats', 'geo_blocked', 'plex_unavailable', 'plex_unsupported', 'login_required', 'unreachable', 'site_refused', 'stalled', 'bot_check'}
 # Refusals no other way changes: the host is told at once. The rest is tried again another way.
 FINAL = {'live', 'upcoming', 'age_restricted', 'private', 'members_only', 'too_long', 'geo_blocked', 'plex_unavailable', 'plex_unsupported', 'no_space'}
@@ -1285,6 +1289,7 @@ class Fetcher:
         self.tools = Tools(a)
         self.exits = read_exits(a, self.cache / 'traffic.json')
         self.checking = False
+        self.cards = Cards(self, sys.modules[Fetcher.__module__]) if Cards else None
         self.roomy = True  # the disk and the cache's cap leave room to make the queue ready whole
 
     # ---- the world's side
@@ -1300,6 +1305,9 @@ class Fetcher:
                     place, again = w.get('place'), w.get('again')
                     places[vid] = min(places.get(vid, 9999), place if type(place) is int and 0 <= place < 9999 else 9999)
                     agains[vid] = max(agains.get(vid, 0), again if type(again) is int and 0 <= again < 1 << 31 else 0)
+            if self.cards:
+                only = data.get('cards')
+                self.cards.wished = [v for v in only[:60] if isinstance(v, str) and ID.match(v) and not v.startswith('plex')] if isinstance(only, list) else []
         except FileNotFoundError:
             wanted, places, agains = [], {}, {}
         except Exception as e:
@@ -1370,6 +1378,8 @@ class Fetcher:
             body = {'films': self.plex.catalog(), 'schema': 2, 'alive': now, 'base': self.a.base_url, 'bases': getattr(self.a, 'base_urls', None) or [], 'videos': videos, 'sources': ['youtube', 'vk']}
             if any(e.paid and e.spent() for e in self.exits['youtube']):
                 body['spare_used'] = True
+            if self.cards:
+                body['cards'] = self.cards.told()
             self.changed = False
             self.last_written = now
         write_json(self.screen / 'status.json', body)
@@ -1802,7 +1812,7 @@ class Fetcher:
         def size(path):
             return sum(f.stat().st_size for f in path.rglob('*') if f.is_file()) if path.exists() else 0
         with self.lock:
-            wanted = {vid for vid, _, _ in self.wanted}
+            wanted = {vid for vid, _, _ in self.wanted} | set(self.cards.wished if self.cards else ())
             busy = {self.run.v.id} if self.run else set()
         known = {}
         for folder in (self.cache / 'public').iterdir():
@@ -1828,6 +1838,8 @@ class Fetcher:
             total -= sizes[vid]
             with self.lock:
                 self.videos.pop(vid, None)
+                if self.cards:
+                    self.cards.forget(vid)
             log(vid, 'evicted from the cache (%.0f MB)' % (sizes[vid] / 1e6))
 
     def serve(self, where):
@@ -1881,7 +1893,7 @@ class Fetcher:
                     return
                 # A segment never changes once it is there: a client may take it in pieces, over as many connections as it needs.
                 self.send_response(206 if span else 200)
-                self.send_header('Content-Type', 'video/webm' if path.suffix == '.webm' else 'application/octet-stream')
+                self.send_header('Content-Type', 'video/webm' if path.suffix == '.webm' else 'image/jpeg' if path.suffix == '.jpg' else 'application/octet-stream')
                 self.send_header('Content-Length', str(len(data)))
                 self.send_header('Accept-Ranges', 'bytes')
                 if span:
@@ -1956,6 +1968,11 @@ class Fetcher:
                 self.plan()
             except Exception as e:
                 log('plan failed:', type(e).__name__, str(e)[:200])
+            if self.cards:
+                try:
+                    self.cards.plan()
+                except Exception as e:
+                    log('cards failed:', type(e).__name__, str(e)[:200])
             try:
                 self.write_status()
             except OSError as e:

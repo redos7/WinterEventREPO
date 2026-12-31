@@ -19,7 +19,7 @@ namespace StarlightCabaret
         internal static bool Fill;
         internal static int Count=>Fill?3:1;
         internal static bool Supported=>FestiveShop.GiftSlots;
-        internal readonly struct Good{internal readonly int Kind,Price;internal readonly string Name;internal bool Drink=>Kind>=FestiveShop.GiftDrink;internal Good(int kind,string name,int price){Kind=kind;Name=name;Price=price;}}
+        internal readonly struct Good{internal readonly int Kind,Price;internal readonly string Name;internal bool Drink=>Kind>=FestiveShop.GiftDrink&&Kind<Goods.First;internal Good(int kind,string name,int price){Kind=kind;Name=name;Price=price;}}
         /// Everything the stall gives: the four goods, then the six drinks (a cup costs one coin at the counter).
         internal static Good[] Catalog()
         {
@@ -27,6 +27,7 @@ namespace StarlightCabaret
             // (2.25 int: the stall's 5th good, firecrackers, is not giftable: the world's gift kind 4 is the first drink.)
             for(int k=0;k<FestiveShop.Names.Length&&k<FestiveShop.GiftDrink;k++)list.Add(new Good(k,FestiveShop.Names[k],prices!=null&&k<prices.Count?(int)prices[k]:0));
             for(int d=0;d<CabaretDrinks.Russian.Length&&d<6;d++)list.Add(new Good(FestiveShop.GiftDrink+d,CabaretDrinks.Russian[d],1));
+            foreach(var k in Goods.OnSale)list.Add(new Good(k.Kind,k.Name,Goods.Price(k.Kind)));
             return list.ToArray();
         }
         static JArray Players=>NativeCabaretClient.World?["players"] as JArray;
@@ -54,7 +55,7 @@ namespace StarlightCabaret
         // «команде 2» for a team without a name, «команде «Лисы»» for a named one.
         static string TeamWord(Func<int,string> teamLabel){string t=teamLabel(Team);string w=L.T("команда ");return t.StartsWith(w)?L.T("команде ")+t.Substring(w.Length):L.T("команде «")+t+(L.Ru?L.Close:"”");}
         internal static string Whom(Func<int,string> teamLabel,int n)=>Target==To.All?L.T("всем в зале: ")+People(n):Target==To.Team?TeamWord(teamLabel)+": "+People(n):Name(Player);
-        internal static string Amount=>Fill?L.T("сколько влезет, до 3"):L.T("по 1");
+        internal static string Amount=>Fill?FestiveShop.Older?L.T("сколько влезет, до 3"):L.T("по 3"):L.T("по 1");
         /// The «Точно?» line: what this press will do.
         internal static string Preview(int kind,JObject[] teams,Func<int,string> teamLabel)
         {
@@ -78,7 +79,7 @@ namespace StarlightCabaret
         /// The desk rebuilds its rows when this changes: slots filling, a gift's note, the choice.
         internal static string Signature(string extra)=>Target+"|"+Team+"|"+Player+"|"+Fill+"|"+extra+"|"+Supported+"|"+
             (NativeCabaretClient.Festive?["gift_slots"]?.ToString(Newtonsoft.Json.Formatting.None).GetHashCode()??0)+"|"+
-            (NativeCabaretClient.Festive?["items"] as JArray)?.Count(i=>(int)i["owner"]!=0)+"|"+(NativeCabaretClient.Festive?["gifts"] as JArray)?.Count;
+            (NativeCabaretClient.Festive?["items"] as JArray)?.Count(i=>((int?)i["owner"]??0)!=0)+"|"+(NativeCabaretClient.Festive?["gifts"] as JArray)?.Count;
         internal static string Refusal(string code)
         {
             switch(code)
@@ -107,18 +108,18 @@ namespace StarlightCabaret
             if(teams.Length>0)targets.Add((Target==To.Team?L.T("Другой команде"):L.T("Команде"),()=>{if(Target==To.Team){var ids=teams.Select(t=>(int)t["id"]).OrderBy(x=>x).ToArray();Team=ids[(Array.IndexOf(ids,Team)+1)%ids.Length];}else{Target=To.Team;Team=Team==0?(int)teams[0]["id"]:Team;}picking=false;refresh();}));
             targets.Add((picking?L.T("Отмена"):L.T("Игроку…"),()=>{picking=!picking;refresh();}));
             lines.Add((L.T("Кому: ")+(picking?L.T("выберите игрока в списке"):Whom(teamLabel,whom.Length))+(full>0&&!picking?L.T(" · нет места у ")+full:""),targets.ToArray()));
-            lines.Add((L.T("Сколько: ")+(Fill?L.T("сколько влезет, до 3"):L.T("по 1"))+L.T(" · подарок ложится в свободный слот инвентаря (1–3); у кого все 3 заняты — пропуск"),
-                new (string,UnityAction)[]{("×1",()=>{Fill=false;refresh();}),(L.T("До 3"),()=>{Fill=true;refresh();})}));
+            lines.Add((L.T("Сколько: ")+Amount+(FestiveShop.Older?L.T(" · подарок ложится в свободный слот инвентаря (1–3); у кого все 3 заняты — пропуск"):L.T(" · подарок ложится в инвентарь к каждому")),
+                new (string,UnityAction)[]{("×1",()=>{Fill=false;refresh();}),(FestiveShop.Older?L.T("До 3"):"×3",()=>{Fill=true;refresh();})}));
             pinned=2;
             if(picking)
             {
                 // The same search and order as the Players tab: staff first, then by name.
                 lines.Add((filter.Length>0?L.T("Поиск: «")+filter+L.Close:L.T("Найти игрока по имени"),filter.Length>0?new (string,UnityAction)[]{(L.T("Найти…"),()=>ask(L.T("Найти игрока"),filter,s=>{filter=s;refresh();})),(L.T("Сбросить"),()=>{filter="";refresh();})}:new (string,UnityAction)[]{(L.T("Найти…"),()=>ask(L.T("Найти игрока"),filter,s=>{filter=s;refresh();}))}));pinned=3;
-                int Rank(JToken p){string k=(string)p["role"]?["kind"]??"guest";return k=="host"?0:k=="operator"?1:k=="dj"?2:k=="jury"?3:4;}
+                int Rank(JToken p){string k=(string)p["role"]?["kind"]??"guest";return k=="host"?0:k=="operator"?1:k=="dj"?2:k=="jury"?3:k=="bartender"?4:5;}
                 var shown=(Players?.Cast<JObject>()??Enumerable.Empty<JObject>()).Where(p=>filter.Length==0||Name((int)p["actor"]).IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0)
                     .OrderBy(Rank).ThenBy(p=>Name((int)p["actor"]),StringComparer.CurrentCultureIgnoreCase).ToArray();
                 if(shown.Length==0)lines.Add((L.T("  Никого с таким именем"),none));
-                foreach(var p in shown){int actor=(int)p["actor"];lines.Add((Name(actor)+L.T(" · свободно слотов: ")+FreeSlots(actor)+L.T(" из 3"),new (string,UnityAction)[]{(L.T("Выбрать"),()=>{Target=To.Player;Player=actor;picking=false;refresh();})}));}
+                foreach(var p in shown){int actor=(int)p["actor"];lines.Add((Name(actor)+(FestiveShop.Older?L.T(" · свободно слотов: ")+FreeSlots(actor)+L.T(" из 3"):""),new (string,UnityAction)[]{(L.T("Выбрать"),()=>{Target=To.Player;Player=actor;picking=false;refresh();})}));}
                 return L.T("Лавка · кому подарить");
             }
             string verb=Target==To.All?L.T("Выдать всем"):Target==To.Team?L.T("Выдать команде"):L.T("Выдать игроку");

@@ -427,6 +427,20 @@ fn default_fireworks_seconds() -> u8 { 16 }
 pub enum QuestCommand {
     PartyOpen { mode: String, seconds: u32 },
     PartyJoin { join: bool },
+    /// The newer goods of the stall (goods.rs).
+    Goods { k: crate::world::GoodsAct },
+    /// The bar (bar.rs).
+    Bar { k: crate::world::BarAct },
+    /// The fox of the estate: food, a stroke, digging up what she took (fox.rs).
+    Fox { k: crate::world::FoxOp },
+    /// The host's switch for the postcards of the stall.
+    Postcards { allow: bool },
+    /// And for the guests' own fireworks.
+    Salutes { allow: bool },
+    /// The great tree outdoors (great_tree.rs).
+    Tree { k: crate::world::TreeAct },
+    /// The presents under it (presents.rs).
+    Present { k: crate::world::PresentAct },
     PartyStart { actors: Vec<i32> },
     PartyCatch { target: i32 },
     /// The sender can see the opening of this crossing. The wire field
@@ -439,8 +453,11 @@ pub enum QuestCommand {
     /// than an action of its own: the installed adapter passes on only the actions it knows.
     Visit { room: String },
     Back,
-    /// Split everybody without a stage role into teams of `size`, in join order.
+    /// Split everybody without a stage role into teams of `size`, in join order. (2.37) Nobody is moved: each stays where they are.
     Deal { size: u8 },
+    /// (2.37) Every team that is not in a room takes its seats in the train, whole teams only, in the teams' order as long as there
+    /// are seats. Clients send it only when the snapshot's `implemented` has "teams_board".
+    Aboard,
     Rename { team: u8, name: String },
     /// Move a whole team: "hall" or "train".
     Send { team: u8, place: String },
@@ -502,6 +519,9 @@ pub enum QuestCommand {
     /// The prison (prison.rs): 60, 180, 300 or 600 `seconds` in the mine; `press` as for gifts.
     Jail { actor: i32, seconds: u32, press: u32 },
     JailFree { actor: i32 },
+    /// (2.37) A guest for himself: in for `seconds` (60, 180, 300, 600), and out again when he likes. With "jail_self" in `implemented`.
+    JailMe { seconds: u32 },
+    JailOut,
     /// Whether there is a way out of it this evening (prison_escape.rs).
     JailEscape { on: bool },
     /// Everything off the slate in the mine (prison_chalk.rs).
@@ -1206,6 +1226,11 @@ impl Room {
         let score = self.quest.scores.get(&actor);
         (TOKENS_AT_THE_DOOR + score.map_or(0, |s| 2 * s.finds + s.rooms + s.coins)).saturating_sub(score.map_or(0, |s| s.spent))
     }
+    /// One more coin in somebody's purse (an old find of the fox's).
+    pub(crate) fn coin_given(&mut self, actor: i32) {
+        let Some(name) = self.players.get(&actor).map(|p| p.name.clone()) else { return };
+        self.quest.scores.entry(actor).or_insert(Score { name, ..Default::default() }).coins += 1;
+    }
     pub(crate) fn token_spend(&mut self, actor: i32) -> Result<()> {
         if self.tokens(actor) == 0 {
             return Err("no_tokens".into());
@@ -1232,6 +1257,13 @@ impl Room {
     pub fn quest_command(&mut self, actor: i32, command: QuestCommand) -> Result<()> {
         match command {
             QuestCommand::PartyJoin { join } => return self.party_join(actor, join),
+            QuestCommand::Goods { k } => return self.goods_command(actor, k),
+            QuestCommand::Bar { k } => return self.bar_command(actor, k),
+            QuestCommand::Fox { k } => return self.fox_command(actor, k),
+            QuestCommand::Postcards { allow } => return self.postcards_allow(actor, allow),
+            QuestCommand::Salutes { allow } => return self.salutes_allow(actor, allow),
+            QuestCommand::Tree { k } => return self.tree_act(actor, k),
+            QuestCommand::Present { k } => return self.present_act(actor, k),
             QuestCommand::PartyCatch { target } => return self.party_catch(actor, target),
             QuestCommand::RoleSet { what, on } => return self.role_set(actor, what, on),
             QuestCommand::FloorReady { begun, swap: deadline } => {
@@ -1254,6 +1286,12 @@ impl Room {
         }
         if let QuestCommand::JailWork { k } = command {
             return self.jail_work(actor, k);
+        }
+        if let QuestCommand::JailMe { seconds } = command {
+            return self.jail_self(actor, seconds);
+        }
+        if matches!(command, QuestCommand::JailOut) {
+            return self.jail_self_out(actor);
         }
         if let QuestCommand::JailVisit { actor: whom } = command {
             return self.jail_call(actor, whom);
@@ -1284,7 +1322,7 @@ impl Room {
             if conflict { return Err("party_running".into()); }
         }
         match command {
-            QuestCommand::PartyJoin { .. } | QuestCommand::PartyCatch { .. } | QuestCommand::FloorReady { .. } | QuestCommand::RoleSet { .. } => unreachable!("handled above"),
+            QuestCommand::Goods { .. } | QuestCommand::Bar { .. } | QuestCommand::Fox { .. } | QuestCommand::Postcards { .. } | QuestCommand::Tree { .. } | QuestCommand::Present { .. } | QuestCommand::Salutes { .. } | QuestCommand::PartyJoin { .. } | QuestCommand::PartyCatch { .. } | QuestCommand::FloorReady { .. } | QuestCommand::RoleSet { .. } => unreachable!("handled above"),
             QuestCommand::PartyOpen { mode, seconds } => {
                 self.quest_def()?;
                 if self.quest.hunt.as_ref().is_some_and(|h| h.over == 0) {
@@ -1339,20 +1377,28 @@ impl Room {
                         self.quest.teams.insert(who, team);
                     }
                 }
-                // Teams that have not played yet wait on the train; the hall is for those back
-                // from a room. A team that does not fit as a whole stays where it is.
+            }
+            QuestCommand::Aboard => {
+                let (mut teams, mut seated) = (0, 0);
                 for team in 1..=MAX_TEAMS as u8 {
                     let members = self.free_members(team);
-                    let room = self.activities.berths.iter().filter(|b| **b == 0 || members.contains(b)).count();
-                    if members.is_empty() || room < members.len() {
+                    if members.is_empty() || self.quest.running(team).is_some() || members.iter().any(|a| self.quest.party.active(*a)) {
+                        continue;
+                    }
+                    teams += 1;
+                    // A team that does not fit as a whole stays where it is.
+                    if self.activities.berths.iter().filter(|b| **b == 0 || members.contains(b)).count() < members.len() {
                         continue;
                     }
                     for who in members {
                         if !self.activities.berths.contains(&who) {
-                            let _ = self.quest_to_train(who);
+                            self.quest_to_train(who)?;
                         }
                     }
+                    seated += 1;
                 }
+                if teams == 0 { return Err("no_free_team".into()); }
+                if seated == 0 { return Err("train_full".into()); }
             }
             QuestCommand::Rename { team, name } => {
                 if !team_ok(team) || name.chars().count() > 24 || name.chars().any(char::is_control) {
@@ -1441,6 +1487,7 @@ impl Room {
             QuestCommand::Reset => {
                 self.quest_def()?;
                 self.evening_clear();
+                self.wishes_clear();
                 self.hour.forget_laps();
                 self.jail_release_all();
                 for index in 0..self.quest.runs.len() {
@@ -1597,6 +1644,8 @@ impl Room {
             QuestCommand::JailWipe => return self.slate_wipe(actor),
             QuestCommand::Remove { actor: who, reason } => self.kick(actor, who, &reason)?,
             QuestCommand::JailWork { k } => return self.jail_work(actor, k),
+            QuestCommand::JailMe { seconds } => return self.jail_self(actor, seconds),
+            QuestCommand::JailOut => return self.jail_self_out(actor),
             QuestCommand::JailVisit { actor: who } => return self.jail_call(actor, who),
             QuestCommand::Ping { ms, loss, .. } => return self.ping_report(actor, ms, loss),
             QuestCommand::Ledger { before, name } => return self.ledger_request(actor, before, name),

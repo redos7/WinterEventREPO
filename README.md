@@ -101,6 +101,8 @@ cargo build --release     # target/release/red-native-world
 
 Код — MIT (`LICENSE`). Сторонние компоненты и их лицензии — `THIRD_PARTY_NOTICES.md`.
 
+Музыка в баре: "Cool Vibes", "Bossa Antigua", "Vibing Over Venus" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License, https://creativecommons.org/licenses/by/4.0/ (убрана тишина по краям, выровнена громкость, пережато).
+
 ---
 
 ## English summary
@@ -121,4 +123,4 @@ your game and BepInEx; world — `cd Server && cargo test --release && cargo bui
 check`; packages — `python3 ci/package.py [--build]` → `dist/`. Releases: bump the version in the csproj and the
 `BepInPlugin` attribute, write the notes, commit the tested DLL to `ci/plugin/`, push to `main`; CI packages it.
 
-License: MIT; third-party notices in `THIRD_PARTY_NOTICES.md`.
+License: MIT; third-party notices in `THIRD_PARTY_NOTICES.md`. Music in the bar: "Cool Vibes", "Bossa Antigua" and "Vibing Over Venus" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License, https://creativecommons.org/licenses/by/4.0/.

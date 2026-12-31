@@ -595,6 +595,7 @@ namespace StarlightCabaret
             // The camera's view as four sides and a front (a lamp's halo may still show when the lamp itself is just outside).
             Vector3 ahead = cam.transform.forward; float tall = Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad), broad = tall * cam.aspect, tallOut = Mathf.Sqrt(1 + tall * tall) * 1.2f, broadOut = Mathf.Sqrt(1 + broad * broad) * 1.2f;
             Vector3 eyeHome = eye - home; quads = halos = 0; bool eyeOdd = cam.orthographic; float zoom = Mathf.Min(1, 2 * tall); int turn8 = Time.frameCount & 7; var hall = HallLightScenes.Garlands();
+            bool dims = GreatTree.Dims;
             for (int i = 0; i < lamps.Length; i++)
             {
                 ref var lamp = ref lamps[i]; float size = lamp.Size, light = 1; Vector3 at;
@@ -652,6 +653,8 @@ namespace StarlightCabaret
                         break;
                 }
                 if (scene[i] > 1) light = HallLightScenes.Sprite(scene[i], light);
+                // While the great tree is counted down and lit the yard's lights belong to it (GreatTree.YardAt).
+                if (dims && scene[i] == 0 && (lamp.Kind == Kind.String || lamp.Kind == Kind.Lantern || lamp.Kind == Kind.Glass)) light *= GreatTree.YardAt(at);
                 if (lamp.Kind == Kind.String && level.Length > 0) { byte now = (byte)(Mathf.Clamp01(light) * 255 + .5f); if (level[lamp.Bulb] != now) { level[lamp.Bulb] = now; levelsNew = true; } }
                 if (!seen) continue;
                 float far = (at - eye).magnitude; if (far > 140f || light <= .01f && lamp.Kind != Kind.String) continue;

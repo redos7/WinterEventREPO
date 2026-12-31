@@ -16,6 +16,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest.mock import patch
@@ -214,6 +215,7 @@ class CommandOutcome(unittest.TestCase):
 class Roles(unittest.TestCase):
     def test_every_role_can_be_picked_and_is_named_in_both_languages(self):
         self.assertIn("jury", panel.ROLES)
+        self.assertIn("bartender", panel.ROLES)
         picker = re.search(r"\.\.\.\[([^\]]*)\]\.map\(v=>\{const o=h\('option'", panel.PAGE).group(1)
         self.assertEqual(sorted(re.findall(r"'(\w+)'", picker)), sorted(panel.ROLES))
         names = re.findall(r"roles:\{([^}]*)\}", panel.PAGE)
@@ -242,6 +244,53 @@ class PageControls(unittest.TestCase):
         self.assertIn('id="create-btn" data-cmd="1" disabled', panel.PAGE)
         room = script[script.index("function renderRoom"):script.index("function renderConn")]
         self.assertEqual(len(re.findall(r"h\('(?:button|select)',", room)), len(re.findall(r"h\('(?:button|select)',cmd\(", room)))
+
+
+class NewYear(unittest.TestCase):
+    """The test run of New Year: what the page is told, and how the command travels (Server/src/new_year.rs, engine.rs RoleWord)."""
+    NOW = 1_798_700_000
+
+    def rooms(self, compact, full=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            control = Path(tmp)
+            if full is not None:
+                (control / "state.json").write_text(json.dumps(full))
+            panel.YEARS.update(seen=None, rooms={})
+            with patch.object(panel, "CONTROL", control), patch.object(panel, "snapshot", return_value=compact), patch.object(panel, "processes", return_value={}), \
+                 patch.object(panel, "binaries", return_value={}), patch.object(panel, "checkpoint_age", return_value=1), patch.object(panel.time, "time", return_value=self.NOW):
+                return [r["new_year"] for r in panel.summary()["rooms"]]
+
+    def state(self, told):
+        state = fake_state(timestamp=self.NOW)
+        state["rooms"][1]["native_world"]["new_year"] = told
+        return state
+
+    def test_the_moment_is_told_by_the_worlds_own_word(self):
+        self.assertEqual(self.rooms(self.state([5, 2027, True, 0, False, self.NOW + 22320.04, ""])), [None, {"left": 22320.0, "year": 2027, "on": True, "test": False, "why": ""}])
+        self.assertEqual(self.rooms(self.state([5, 2027, True, 0, True, self.NOW - 12, "new_year_test_runs"]))[1], {"left": -12, "year": 2027, "on": True, "test": True, "why": "new_year_test_runs"})
+
+    def test_a_world_without_it_has_no_box(self):
+        for told in (None, [5, 2027, True, 0], [0, 0, True, 0, False, 0, ""], "x", {}, [1, 2, 3, 4, 5, None, 7]):
+            self.assertEqual(self.rooms(self.state(told)), [None, None], told)
+        self.assertEqual(self.rooms(fake_state(timestamp=self.NOW)), [None, None], "and no full state either")
+
+    def test_the_quick_summary_leaves_it_to_the_full_state(self):
+        self.assertEqual(self.rooms(fake_state(timestamp=self.NOW), full=self.state([5, 2027, True, 0, False, self.NOW + 60, "new_year_near"]))[1]["why"], "new_year_near")
+
+    def test_every_reason_has_words_in_both_languages(self):
+        world = (HERE.parents[1] / "Server" / "src" / "new_year.rs").read_text()
+        reasons = set(re.findall(r'"(new_year_[a-z_]+)"', world[world.index("fn year_test_refused"):world.index("fn year_test_over")]))
+        self.assertEqual(reasons, {"new_year_near", "new_year_off", "new_year_nobody", "new_year_test_runs"})
+        for words in re.findall(r"\n err:\{([^}]*)\}", panel.PAGE):
+            self.assertEqual(set(re.findall(r"(\w+):'", words)), reasons)
+        self.assertEqual(len(re.findall(r"\n err:\{", panel.PAGE)), 2)
+
+    def test_the_two_words_are_the_engines(self):
+        engine = (HERE.parents[1] / "Server" / "src" / "engine.rs").read_text()
+        for word in ("new_year_test:on", "new_year_test:off"):
+            self.assertIn('rename = "%s"' % word, engine)
+            self.assertIn('"%s"' % word, (HERE / "panel.py").read_text())
+            self.assertNotIn(word, panel.ROLES)
 
 
 class PublicStatus(unittest.TestCase):
@@ -663,6 +712,34 @@ class Http(PanelServer):
         self.assertEqual(r.status, 403, "cross-origin")
         r, _ = self.req("POST", "/admin/api/command", json.dumps({"action": "rm -rf"}), dict(jar, Origin=ORIGIN, **{"X-Admin-Token": csrf}))
         self.assertEqual(r.status, 400, "token accepted, unknown command refused")
+        # The test run of New Year goes out as a role for nobody; nobody can send such a role himself.
+        inbox, outbox = Path(self.tmp.name) / "control" / "inbox", Path(self.tmp.name) / "control" / "outbox"
+        sent = []
+
+        def adapter(answer):
+            for _ in range(200):
+                for f in inbox.glob("*.json"):
+                    sent.append(json.loads(f.read_text()))
+                    f.unlink()
+                    (outbox / f.name).write_text(json.dumps(answer))
+                    return
+                time.sleep(.02)
+
+        def command(body, answer=None):
+            t = threading.Thread(target=adapter, args=(answer,)) if answer else None
+            if t:
+                t.start()
+            r, data = self.req("POST", "/admin/api/command", json.dumps(body), dict(jar, Origin=ORIGIN, **{"X-Admin-Token": csrf}))
+            if t:
+                t.join()
+            return r.status, json.loads(data)
+        who = {"room": "x", "app": "a", "version": "v"}
+        self.assertEqual(command({"action": "new_year_test", "on": True, "actor": 7, **who}, {"ok": True}), (200, {"ok": True, "error": ""}))
+        self.assertEqual(command({"action": "new_year_test", "on": False, **who}, {"ok": False, "error": "new_year_near"}), (409, {"ok": False, "error": "new_year_near"}))
+        self.assertEqual(sent, [{"action": "role", "actor": 0, "role": "new_year_test:on", **who}, {"action": "role", "actor": 0, "role": "new_year_test:off", **who}])
+        for bad in ({"action": "new_year_test"}, {"action": "new_year_test", "on": 1}, {"action": "new_year_test", "on": "true"}, {"action": "role", "actor": 0, "role": "new_year_test:on"}):
+            self.assertEqual(command({**bad, **who})[0], 400, bad)
+        self.assertEqual((len(sent), list(inbox.iterdir())), (2, []))
         r, _ = self.req("POST", "/admin/logout", "", dict(jar, Origin=ORIGIN, **{"X-Admin-Token": csrf}))
         self.assertEqual(r.status, 204)
         self.assertIn("Max-Age=0", r.getheader("Set-Cookie"))

@@ -31,7 +31,7 @@ namespace StarlightCabaret
         readonly Dictionary<int, List<Spark>> handsOf = new();
         int HeldBy(int actor)
         {
-            var state = NativeCabaretClient.Festive;
+            if (GoodsStage.Active) return GoodsStage.Has(actor).Hand?.Kind ?? -1; var state = NativeCabaretClient.Festive;
             if (!ReferenceEquals(state, heldFrom))
             {
                 heldFrom = state; heldOf.Clear();
@@ -186,6 +186,7 @@ namespace StarlightCabaret
         /// A bagged sparkler's burning end near a point (anybody's).
         bool SparkNear(Vector3 at, float reach) { foreach (var s in sparks.Values) if (s.Shown && (s.Tip - at).magnitude < reach) return true; return false; }
         bool OwnSparkInHand { get { foreach (var s in sparks.Values) if (s.Actor == CabaretNetwork.Actor && s.Hand != 0) return true; return false; } }
+        internal static bool OwnSpark => shop && FreeSparklers && shop.OwnSparkInHand;
         void PlantSpark()
         {
             requestAt = Time.unscaledTime; nextKey = Time.unscaledTime + .25f;

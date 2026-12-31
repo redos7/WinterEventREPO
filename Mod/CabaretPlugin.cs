@@ -11,7 +11,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.36.2")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.37.0")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -66,12 +66,12 @@ namespace StarlightCabaret
             catPlay=Config.Bind("Controls","Play with cat",KeyCode.H,"Offer yarn to the stall cat or toss a snowball to the sleigh fox with empty hands.");
             desk=Config.Bind("Controls","Role panel",KeyCode.K,"Open and close the panel of your role: the host's, the operator's or the DJ's desk.");
             L.Bind(Config);
-            Active=this;gameObject.AddComponent<Pad>();gameObject.AddComponent<EveningDevice>();gameObject.AddComponent<PadMenu>();NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");LoadTrace.Install(gameObject,patches);HallStaging.Install(gameObject,patches);patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
+            Active=this;gameObject.AddComponent<Pad>();gameObject.AddComponent<EveningDevice>();gameObject.AddComponent<CallSignal>();gameObject.AddComponent<NewYearNight>();gameObject.AddComponent<PadMenu>();NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");LoadTrace.Install(gameObject,patches);HallStaging.Install(gameObject,patches);patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
             patches.PatchAll(typeof(SnowPrints));
             patches.PatchAll(typeof(LibraryGravity));Prison.CalmThumb(patches);
             patches.PatchAll(typeof(StockLibraryGravity));patches.PatchAll(typeof(EveningLevelCaption));
             if(L.Debug)patches.PatchAll(typeof(LocTextWatch));
-            patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(NativePropImpacts));patches.PatchAll(typeof(FestiveStockSlots));patches.PatchAll(typeof(CabaretSocialMode));
+            patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(NativePropImpacts));patches.PatchAll(typeof(FestiveStockSlots));patches.PatchAll(typeof(BagBarOccupied));patches.PatchAll(typeof(BagFaces));patches.PatchAll(typeof(CabaretSocialMode));
             patches.PatchAll(typeof(CabaretPauseMenu));patches.PatchAll(typeof(CabaretUiAudio));patches.PatchAll(typeof(NativeVoicePresentation));patches.PatchAll(typeof(NativeExpressionSync));
             patches.PatchAll(typeof(ChristmasWardrobe));patches.PatchAll(typeof(CabaretMenuPointer));patches.PatchAll(typeof(CabaretMenuSliderPointer));patches.PatchAll(typeof(CabaretPlatePointer));
             CabaretLevel.Register(RunManager.instance);
@@ -136,7 +136,7 @@ namespace StarlightCabaret
                     yield return null;
                     using(LoadTrace.Mark("build "+"DrinkPresentation")){root.AddComponent<DrinkPresentation>().Drinks=drinks;}
                     yield return null;
-                    using(LoadTrace.Mark("build "+"FestiveShop")){festivities=root.AddComponent<FestiveShop>();festivities.Bind(hall);root.AddComponent<FestiveStockSlots>();}
+                    using(LoadTrace.Mark("build "+"FestiveShop")){festivities=root.AddComponent<FestiveShop>();festivities.Bind(hall);root.AddComponent<FestiveStockSlots>();root.AddComponent<GoodsStage>().Bind(hall);root.AddComponent<BagBar>();}
                     yield return null;
                     using(LoadTrace.Mark("build "+"StageRoles")){root.AddComponent<StageRoles>().Bind(hall);}
                     yield return null;
@@ -155,6 +155,8 @@ namespace StarlightCabaret
                     using(LoadTrace.Mark("build "+"HallLightScenes")){root.AddComponent<HallLightScenes>().Bind(hall);}
                     yield return null;
                     using(LoadTrace.Mark("build "+"Grounds")){root.AddComponent<Grounds>().Bind(hall);}
+                    using(LoadTrace.Mark("build "+"Bar")){root.AddComponent<Bar>().Bind(hall);}
+                    using(LoadTrace.Mark("build "+"GreatTree")){root.AddComponent<GreatTree>().Bind(hall);root.AddComponent<GreatTreePresents>().Bind(hall);}
                     yield return null;
                     using(LoadTrace.Mark("build "+"CourtFire")){HallStaging.Run(CourtFire.Build(hall,hall.Owned),"court fire",e=>Debug.LogWarning("[Starlight Cabaret] Courtyard fire place: "+e.GetType().Name+" "+e.Message));}
                     yield return null;
@@ -180,7 +182,7 @@ namespace StarlightCabaret
                     yield return null;
                     using(LoadTrace.Mark("build "+"MapCoins")){root.AddComponent<MapCoins>();}
                     yield return null;
-                    using(LoadTrace.Mark("build "+"EstateLife")){estate=root.AddComponent<EstateLife>();estate.Bind(hall,line,post);}
+                    using(LoadTrace.Mark("build "+"EstateLife")){estate=root.AddComponent<EstateLife>();estate.Bind(hall,line,post);Fox.Install(estate.transform);}
                     yield return null;
                     using(LoadTrace.Mark("build "+"giftHomes=hall.Gifts")){giftHomes=hall.Gifts.Select(g=>g.localPosition).ToArray();}
                     yield return null;
@@ -384,7 +386,10 @@ namespace StarlightCabaret
         /// (2.30) Where one seated on seat `seat` is drawn sitting (NativeGuestView.Seat): over the seat, a little forward
         /// towards the backrest's clearance, facing the way the seat faces, and the height of what one sits on.
         internal bool SeatPose(int seat,out Vector3 at,out Quaternion facing,out float surface){at=default;facing=default;surface=0;return hall!=null&&hall.SeatPose(seat,out at,out facing,out surface);}
-        internal bool NativeRiderCenter(int actor,out Vector3 center){return Prison.Rides(actor,out center) || Places.NightCenter(actor,out center) || train!=null&&train.NativeRiderCenter(actor,out center);}
+        /// "Chair", "Bench" or "LogSeat"; and the place on the train's bench somebody has (HostFrost.cs, SeatPlace).
+        internal string SeatKind(int seat)=>hall!=null&&hall.SeatKinds.TryGetValue(seat,out var kind)?kind:"Chair";
+        internal bool TrainBench(int actor,out Transform car,out Vector3 at){car=null;at=default;return train!=null&&train.BenchOf(actor,out car,out at);}
+        internal bool NativeRiderCenter(int actor,out Vector3 center){return Prison.Rides(actor,out center) || GreatTree.Rides(actor,out center) || Places.NightCenter(actor,out center) || train!=null&&train.NativeRiderCenter(actor,out center);}
         void FixedUpdate(){if(HallStaging.Waits(typeof(CabaretPlugin)))return;train?.FixedStep();if(inside)Places.CarrySpecial();}
         void Tick()
         {
@@ -500,12 +505,27 @@ namespace StarlightCabaret
             var roomPos=pc.col && pc.col.enabled?pc.col.bounds.center-Origin:pos;
             hall.ShowThirdChairs(!NativeCabaretClient.Active||NativeCabaretClient.Implements("third_chairs"));
             hall.ShowCourtLogs(!NativeCabaretClient.Active||NativeCabaretClient.Implements("court_logs"));
+            hall.ShowTunnel(!NativeCabaretClient.Active||NativeCabaretClient.Implements("snow_tunnel"));
             if(Places.RideSpecial(pc,pressed,use.Value,Travel,out var specialHint)){hint=specialHint;return;}
             if(input && carried<0 && Places.UseMidnight(pos,pressed,use.Value,out var parcelHint)){hint=parcelHint;return;}
             if(input && carried<0 && Places.UseDawn(pos,pressed,use.Value,out var featherHint)){hint=featherHint;return;}
             if(input && carried<0 && Places.UseRoute(pos,pressed,use.Value,out var routeHint)){hint=routeHint;return;}
+            // A seat of the bar one looks at has the key before all that: with a cocktail in the hand one sits down as well (and drinks looking elsewhere, or once one sits).
+            if(input&&carried<0&&!chairs.Sitting&&Bar.Seat()&&chairs.Target(pc,pressed,use.Value,out var stoolHint)){hint=stoolHint;return;}
+            // The bar: its card, its glasses, the bartender's hands (BarMix.cs).
+            if(carried<0&&BarMix.Use(input,use.Value,out var barHint)){if(chairs.Tick(pc,false,use.Value,out _))barHint+=L.T("   •   Прыжок — встать");hint=barHint;return;}
             string drinkHint="";
-            if(drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out drinkHint)){hint=drinkHint;return;}
+            if(drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out drinkHint)){hint=drinkHint+GoodsStage.AwayGrabbed();return;}
+            // With a treat in the hand the stall still sells: whoever looks at it from the counter shops, and eats looking elsewhere.
+            if(carried<0&&input&&drinks!=null&&GoodsStage.Mine.Hand!=null&&!GoodsStage.Offering&&drinks.Stall(pc,pressed,use.Value,out var shopHint)){hint=shopHint;return;}
+            // Whoever looks at the fox from near means the fox, also with food in the hand.
+            if(carried<0&&input&&Fox.Use(pressed,use.Value,out var foxHint,NativeProps.InHand<0&&!(PhysGrabber.instance&&PhysGrabber.instance.grabbed)&&GoodsStage.InMyHand==null)){hint=foxHint;return;}
+            if(carried<0&&input&&GreatTreePresents.Use(use.Value,out var presentHint)){hint=presentHint;return;}
+            if(carried<0&&GoodsStage.Use(input,use.Value,out var goodsHint))
+            {
+                if(chairs.Tick(pc,false,use.Value,out _))goodsHint+=L.T("   •   Прыжок — встать");else train.Use(pc,input,false,use.Value,out _);
+                hint=goodsHint;return;
+            }
             if(festivities&&festivities.Use(input,pressed,use.Value,out var itemHint))
             {
                 // E belongs to the held item. Continue servicing seat claims, stand-up inputs and train berths.
@@ -550,9 +570,10 @@ namespace StarlightCabaret
         void UseInWing(PlayerController pc,bool input,bool pressed)
         {
             // A mug that came in through the prison's hatch is drunk as at the tables (PrisonLife.cs).
-            if(Prison.Life&&drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out var cupHint)){hint=cupHint;return;}
+            if(Prison.Life&&drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out var cupHint)){hint=cupHint+GoodsStage.AwayGrabbed();return;}
             // A held item keeps priority over packing. SnowAt includes the yard,
             // excludes the raised gallery and ice, and uses the same map as the server.
+            if(GoodsStage.Use(input,use.Value,out var goodsHint)){hint=goodsHint;return;}
             if(festivities&&festivities.Use(input,pressed,use.Value,out var festiveHint))hint=festiveHint;
             else if(PropThrow.Use(input,use.Value,out var wingHint)){hint=wingHint;string belongs=Prison.Belongs();if(belongs.Length>0)hint=hint.Length>0?hint+"   •   "+belongs:belongs;}
             else if(Prison.Use(input,use.Value,out var mineHint))hint=mineHint;
@@ -584,6 +605,13 @@ namespace StarlightCabaret
         // (2.34.30) The use key at the hall's exit takes everybody to the lobby (a visit hosted by a player; on the
         // Event Server nobody moves the group): asked once more, on the prompt line.
         readonly TwoPress leave=new TwoPress();
+        /// A long line breaks before its last part («• 8  Убрать»), not between the key and its word.
+        static string Whole(string line)
+        {
+            int at=line.LastIndexOfAny(new[]{'•','|'});if(at<=0)return line;var end=line.Substring(at);
+            int seen=0;bool tag=false;foreach(char c in end){if(c=='<')tag=true;if(!tag)seen++;if(c=='>')tag=false;}
+            return seen>24?line:line.Substring(0,at)+"<nobr>"+end+"</nobr>";
+        }
         void ShowPrompt()
         {
             // What a passenger can do along the line (2.25): said beside whatever else is said.
@@ -597,7 +625,7 @@ namespace StarlightCabaret
             try
             {
                 var ui=ItemInfoUI.instance;if(!ui||!ui.isActiveAndEnabled||!PhysGrabber.instance)return;
-                if(!promptType)promptType=ui.GetComponent<TMPro.TextMeshProUGUI>();
+                if(!promptType){promptType=ui.GetComponent<TMPro.TextMeshProUGUI>();if(promptType)DjHud.Alphabet(promptType.font);}
                 var binding=Pad.On?Pad.Binding(InputKey.Interact):null;
                 if(hint!=promptFrom||Pad.On!=promptPad||Pad.On&&Pad.Kind!=promptKind||binding!=promptBinding)
                 {
@@ -609,9 +637,12 @@ namespace StarlightCabaret
                         if(c==' '||font==null||font.HasCharacter(c)){set.Append(c);continue;}
                         // (It has no small з, for one: the line is set in capitals, so a capital it has does as well.)
                         char upper=char.ToUpperInvariant(c);if(upper!=c&&font.HasCharacter(upper)){set.Append(upper);continue;}
-                        set.Append(c=='•'?"|":c=='—'||c=='–'?"-":c=='…'?"...":c=='«'||c=='»'||c=='“'||c=='”'?"\"":c=='ё'?"е":c=='Ё'?"Е":c=='ë'?"e":c=='Ë'?"E":""); // loc:keep (glyph fallback)
+                        // (Nor a Cyrillic Х: the same letters stand in the Latin half of the face, so those come first, before another face lends a fatter one.)
+                        int twin="АВЕКМНОРСТХ".IndexOf(upper);if(twin>=0&&font.HasCharacter("ABEKMHOPCTX"[twin])){set.Append("ABEKMHOPCTX"[twin]);continue;} // loc:keep (the same letters in the Latin half of the face)
+                        // (No hard sign either, and one was asked to sit where one was to eat: another face lends it, as on the DJ's panel.)
+                        set.Append(c=='•'?"|":c=='—'||c=='–'?"-":c=='…'?"...":c=='«'||c=='»'||c=='“'||c=='”'?"\"":c=='ё'?"е":c=='Ё'?"Е":c=='ë'?"e":c=='Ë'?"E":char.IsLetter(upper)&&font.HasCharacter(upper,true,false)?"<size=78%>"+upper+"</size>":""); // loc:keep (glyph fallback)
                     }
-                    promptSet=Pad.Hint(set.ToString(),true);
+                    promptSet=Whole(Pad.Hint(set.ToString(),true));
                 }
                 ui.ItemInfoText(null,promptSet);promptShown=true;
             }

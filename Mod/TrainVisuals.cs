@@ -169,7 +169,10 @@ namespace StarlightCabaret
         void Puff(Vector3 source,Vector3 velocity,float size,float life,Color tint)
         {
             // One shared world-space system for stack, whistle and cylinder cocks.
-            var p=new ParticleSystem.EmitParams{position=engine.TransformPoint(source),velocity=velocity,
+            var from=engine.TransformPoint(source);
+            // Under the snow tunnel's roof it cannot rise: it rolls along the boards and hangs there a little longer.
+            if(SnowTunnel.Room(from,out float room)){velocity.y=Mathf.Min(velocity.y,Mathf.Max(.08f,(room-size*.5f)/life));velocity.x*=.55f;velocity.z*=.55f;life*=1.25f;}
+            var p=new ParticleSystem.EmitParams{position=from,velocity=velocity,
                 startSize=size,startLifetime=life,rotation=137*(++plume%360),startColor=tint};
             steam.Emit(p,1);
         }

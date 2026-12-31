@@ -9,7 +9,13 @@ use std::{collections::BTreeMap, sync::Arc};
 
 // ID 0 is the native appearance sent by older clients. IDs 11–28 require a staff role.
 const GRINCH_PRESET: u8 = 61;
-const MAX_COSTUME_PRESET: u8 = GRINCH_PRESET;
+// Дед Мороз and Снегурочка (Mod/HostFrost.cs): any guest may have them on.
+const MOROZ_PRESET: u8 = 62;
+const MAIDEN_PRESET: u8 = 63;
+/// The bartender's two: black waistcoat, wine red waistcoat (bar.rs).
+const BARTENDER_BLACK: u8 = 64;
+const BARTENDER_WINE: u8 = 65;
+const MAX_COSTUME_PRESET: u8 = BARTENDER_WINE;
 /// The avatar's colour parts (the game's SemiFunc.CosmeticType has 33); room to grow.
 const MAX_COLOR_PARTS: usize = 48;
 
@@ -142,6 +148,9 @@ pub struct Map {
     /// The tops of the meshes that are snow, seen from above (laid by lay_drifts in snow.rs).
     #[serde(skip)]
     pub drifts: SnowGrid,
+    /// The ground as the fox sees it, made when she first looks round (fox_ways.rs).
+    #[serde(skip)]
+    pub fox: std::sync::OnceLock<FoxGround>,
     /// (2.41) Snow under a roof, where none falls (Server/data/snow_roofs.json, shared with the client; snow.rs).
     #[serde(skip)]
     pub roofs: SnowRoofs,
@@ -219,6 +228,8 @@ impl Map {
             m.snow.extend(snow);
             m.ice.extend(ice);
         }
+        m.lay_bar()?; // (first, with the great tree: what follows reads the ground, the boxes and the snowmen as they are then)
+        m.lay_great_tree()?;
         m.lay_cups();
         m.lay_snow();
         m.lay_festive();
@@ -460,7 +471,8 @@ pub enum Action {
         berth: usize,
     },
     Disembark,
-    DrinkSip { drink: usize },
+    /// A sip, or with the key held one gulp of many.
+    DrinkSip { drink: usize, #[serde(default)] gulp: bool },
     /// Throw what is in the cup one holds the way one looks.
     DrinkSplash { drink: usize },
     /// A cup of this kind from the market stall, for a token.
@@ -962,6 +974,12 @@ pub struct Room {
     drinks: Vec<Drink>,
     snow: Snow,
     festive: FestiveShop,
+    goods: Goods,
+    bar: Bar,
+    great_tree: GreatTree,
+    new_year: NewYear,
+    presents: Presents,
+    fox: Fox,
     fires: Fires,
     /// The last few impacts of a tumbling body on a player (tumble.rs).
     tumble_hits: Vec<TumbleHit>,
@@ -1189,6 +1207,12 @@ impl Room {
             drinks,
             snow,
             festive: FestiveShop::default(),
+            goods: Goods::default(),
+            bar: Bar::default(),
+            great_tree: GreatTree::default(),
+            new_year: NewYear::default(),
+            presents: Presents::default(),
+            fox: Fox::default(),
             fires,
             tumble_hits: Vec::new(),
             props,
@@ -1261,14 +1285,14 @@ impl Room {
             r.evening_restore(evening)?;
         }
         r.hall_lights_restore(s.hall_lights)?;
-        r.festive_gifts_restore(s.gifts);
-        r.gift_slots_restore(s.gift_slots);
+        r.older_load(s.gifts, s.gift_slots);
         Ok(r)
     }
     pub fn estate(&self) -> crate::activities::EstateSave {
         self.activities.estate()
     }
     pub fn saved(&self) -> SavedRoom {
+        let (gifts, gift_slots, _) = self.older_saved();
         SavedRoom {
             room: self.room.clone(),
             open: self.open,
@@ -1277,8 +1301,8 @@ impl Room {
             activities: self.activities.clone(),
             evening: self.evening_saved(),
             hall_lights: self.hall.now.classic(),
-            gifts: self.festive_gifts_saved().0,
-            gift_slots: self.gift_slots_saved(),
+            gifts,
+            gift_slots,
         }
     }
     /// Changes when the evening's checkpoint would: the engine saves on it (solving a room or finding a
@@ -1287,8 +1311,8 @@ impl Room {
         use std::hash::{Hash, Hasher};
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         serde_json::to_vec(&self.evening_saved()).unwrap_or_default().hash(&mut hasher);
-        serde_json::to_vec(&self.festive_gifts_saved()).unwrap_or_default().hash(&mut hasher);
-        serde_json::to_vec(&self.gift_slots_saved()).unwrap_or_default().hash(&mut hasher);
+        serde_json::to_vec(&self.goods_saved()).unwrap_or_default().hash(&mut hasher);
+        serde_json::to_vec(&self.bar_saved()).unwrap_or_default().hash(&mut hasher);
         hasher.finish()
     }
     pub fn len(&self) -> usize {
@@ -1460,7 +1484,9 @@ impl Room {
         self.evening_rejoin(actor);
         self.title_rejoin(actor);
         self.evening_rejoin_stars(actor);
-        self.festive_gifts_rejoin(actor);
+        self.wishes_join(actor);
+        self.goods_rejoin(actor);
+        self.present_rejoin(actor);
         self.jail_rejoin(actor);
         self.revision += 1;
         Ok(())
@@ -1476,6 +1502,9 @@ impl Room {
     }
     pub fn leave(&mut self, actor: i32) -> Result<()> {
         self.festive_leave(actor);
+        self.fox_leave(actor); // (What she took goes back into the bag first.)
+        self.goods_leave(actor);
+        self.bar_leave(actor);
         let p = self.players.remove(&actor).ok_or("not_joined")?;
         self.quest.party.leave(actor);
         // A new guest can take this number before the next world tick.
@@ -1500,6 +1529,8 @@ impl Room {
             self.seats[s] = 0;
         }
         self.activities.detach(actor);
+        // (An empty room stands still: a test run of New Year would hang in it.)
+        if self.players.is_empty() { self.year_test_end(); }
         // Cancel an empty boarding countdown. An empty train already in motion
         // completes its circuit for the people watching from the platform.
         let night = &mut self.activities.night;
@@ -1517,6 +1548,7 @@ impl Room {
         self.title_leave(actor, &p.name);
         self.evening_leave(actor);
         self.screen_leave(actor);
+        self.wishes_leave(actor, p.removed);
         self.photos.leave(actor);
         self.karaoke_leave(actor);
         self.physics.remove_body(p.body);
@@ -1618,6 +1650,8 @@ impl Room {
         if self.visit_refuses(actor, &action) {
             return Err("visiting".into());
         }
+        self.goods_make_way(actor, &action);
+        let p = self.players.get(&actor).ok_or("not_joined")?;
         if self.quest.party.active(actor) && (matches!(action, Action::Board { .. } | Action::Sit { .. })
             || matches!(&action, Action::Property { key, .. } if key.starts_with("StarlightCabaret.skyRide.") || key.starts_with("StarlightCabaret.nightRide."))) {
             return Err("party_ineligible".into());
@@ -1693,22 +1727,18 @@ impl Room {
             Action::Quest { command } => return self.quest_command(actor, command),
             Action::Screen { command } => return self.screen_command(actor, command),
             Action::QuestPress { button, begun, attempt } => self.quest_press(actor, button, begun, attempt)?,
-            Action::DrinkSip { drink } => self.drink_sip(actor, drink)?,
+            Action::DrinkSip { drink, gulp } => self.drink_sip(actor, drink, gulp)?,
             Action::DrinkSplash { drink } => self.drink_splash(actor, drink)?,
             Action::DrinkBuy { kind } => self.drink_buy(actor, kind)?,
-            Action::FestiveBuy { kind, physical: true } => return self.festive_order(actor, kind),
-            Action::FestiveBuy { kind, physical: false } => return self.festive_buy(actor, kind),
+            Action::FestiveBuy { kind, .. } => return self.festive_buy(actor, kind),
             Action::FestiveUse { kind: 0, mode: Some(mode @ (FestiveMode::Pet | FestiveMode::CatPlay)), prop: None, slot: None } =>
                 return self.visit_cat(actor, if matches!(mode, FestiveMode::CatPlay) { CatVisit::Play } else { CatVisit::Pet }),
-            Action::FestiveUse { kind: CAT_TREAT, mode: Some(FestiveMode::Use), prop: None, slot: None } =>
-                return self.visit_cat(actor, CatVisit::Feed),
             Action::FestiveUse { kind: 4, mode: Some(mode @ (FestiveMode::Enable | FestiveMode::Disable)), .. } =>
                 return self.petards_allow(actor, matches!(mode, FestiveMode::Enable)),
-            Action::FestiveUse { kind, mode: Some(mode @ (FestiveMode::Store | FestiveMode::Take | FestiveMode::Activate)), prop, slot } =>
+            Action::FestiveUse { kind, mode: Some(mode @ (FestiveMode::Store | FestiveMode::Take | FestiveMode::Activate)), prop, .. } =>
                 return match prop {
-                    Some(prop) => self.festive_item_action(actor, kind, mode, prop, slot),
-                    // A host's gift is in the slot, and no prop yet (festive_gifts.rs).
-                    None if matches!(mode, FestiveMode::Take) => self.gift_take(actor, kind, slot),
+                    Some(prop) => self.festive_item_action(actor, kind, mode, prop),
+                    None if matches!(mode, FestiveMode::Take) => self.goods_command(actor, GoodsAct::Take { kind }),
                     None => Err("invalid_prop".into()),
                 },
             Action::FestiveUse { kind, mode, .. } => return self.festive_action(actor, kind, mode),
@@ -1946,6 +1976,11 @@ impl Room {
                     || local.z < self.map.bounds[1] + 0.4
                     || local.z > self.map.bounds[3] - 0.4
                 {
+                    continue;
+                }
+                // Nor through a wall of the bar, or over its counter.
+                let from = position - Vector::from_array(self.map.origin);
+                if in_bar(from) && (!in_bar(local - Vector::Y * 0.9) || behind_bar(local - Vector::Y * 0.9) != behind_bar(from - Vector::Y * 1.4)) {
                     continue;
                 }
                 if self
@@ -2256,6 +2291,11 @@ impl Room {
                 let (pos, _) = self.activities.rider(&self.map, berth);
                 self.physics.bodies[p.body]
                     .set_next_kinematic_translation(pos + Vector::from_array(self.map.origin));
+                continue;
+            }
+            if self.activities.hoisted == *actor {
+                p.motor = Default::default();
+                self.physics.bodies[p.body].set_next_kinematic_translation(self.map.point(self.great_tree.hoist.seat()));
                 continue;
             }
             if let Some(seat) = self.activities.glass_riders.get(actor) {
@@ -2981,6 +3021,11 @@ impl Room {
         self.stage_fence_step();
         self.party_step();
         self.step_stall_cat();
+        self.goods_step();
+        self.bar_step();
+        self.tree_step();
+        self.presents_step();
+        self.step_fox();
         self.festive_step(); // Check the final corrected positions, including seated bodies.
         self.fire_step();
         if let Some(stamp) = self.activities.photobooth.shutter(self.tick) {
@@ -3040,6 +3085,9 @@ impl Room {
             // A local contact is constant throughout a hold. Send it once per change,
             // including an explicit null on release for incremental player patches.
             self.evening_row(p, &mut row);
+            row["goods"] = self.goods_row(*actor);
+            self.bar_row(*actor, p, &mut row);
+            row["present"] = self.present_row(&p.name);
             row["grip"] = json!(p.grab.as_ref().map(|g| rounded(g.surface.to_array(), 1e3)));
             // The adapter includes this player's row with its tick and applied input in event 186.
             // Absent on idle rows and on older worlds. The shared NP01 prop layout does not change.
@@ -3096,14 +3144,30 @@ impl Room {
         state["screen_work"] = self.screen_work_snapshot();
         state["screen_net"] = self.screen_net_snapshot();
         state["sparks"] = Value::Array(self.festive.sparks());
+        state["fox"] = self.fox_snapshot();
+        state["goods"] = self.goods_told(false);
+        state["goods_out"] = self.goods_told(true);
+        state["tree"] = self.tree_shown();
+        state["new_year"] = self.year_told();
+        state["ornaments"] = self.ornaments_told();
+        state["presents"] = self.presents_told();
+        state["present_shakes"] = self.present_shakes_told();
+        state["hoist"] = self.hoist_told();
+        state["goods_prices"] = self.goods_prices();
+        self.bar_put(&mut state);
+        state["postcards"] = json!(!self.goods.cards_off);
+        state["salutes"] = json!(!self.goods.salutes_off);
+        state["cups"] = Value::Array(self.cup_rows());
         state["mod"] = json!(WORLD_MOD.as_str());
         state["mod_old"] = json!({"ru": old_mod()["ru"], "en": old_mod()["en"]});
-        state["implemented"].as_array_mut().unwrap().extend([json!("quest_time"), json!("free_sparklers"), json!("free_gift_sparklers"), json!("host_suits"), json!("screen_clear"), json!("grinch")]);
+        state["implemented"].as_array_mut().unwrap().extend([json!("quest_time"), json!("free_sparklers"), json!("free_gift_sparklers"), json!("goods"), json!("one_bag"), json!("great_tree"), json!("presents"), json!("teams_board"), json!("fox"), json!("host_suits"), json!("screen_clear"), json!("grinch"), json!("snow_tunnel"), json!("frost_pair")]);
+        if bar_on() { state["implemented"].as_array_mut().unwrap().push(json!("bar")); }
         if self.library_door.is_some() {
             state["implemented"].as_array_mut().unwrap().extend([json!("clock_gravity"), json!("clock_tunnel")]);
         }
         self.titles_put(&mut state);
         self.evening_put(&mut state);
+        self.wishes_put(&mut state);
         self.moon_put(&mut state);
         self.hour_put(&mut state);
         self.finery_put(&mut state);
@@ -3208,7 +3272,10 @@ mod snow_ground {
         for part in parts {
             let name = part["name"].as_str().unwrap();
             let mesh = map.meshes.iter().find(|m| m.name == name).unwrap_or_else(|| panic!("{name} is not in the server's map: run Server/export_map.py"));
-            assert_eq!(mesh.vertices.len(), part["vertices"].as_array().unwrap().len(), "{name}: the server's is not the one drawn");
+            // (On the great tree's square both cut the same triangles out and lay the same new ones: Server/data/great_tree.json, GreatTree.Clear in the mod.)
+            let cut = tree_plan().cut.iter().find(|c| c.part == name);
+            assert_eq!(mesh.vertices.len(), part["vertices"].as_array().unwrap().len() + cut.map_or(0, |c| c.vertices.len()), "{name}: the server's is not the one drawn");
+            assert_eq!(mesh.triangles.len(), part["triangles"].as_array().unwrap().len() + cut.map_or(0, |c| c.triangles.len()) - cut.map_or(0, |c| c.gone.len()), "{name}: the server's is not the one drawn");
             assert_eq!(mesh.snow, part["snow"] == true, "{name}");
             let triangles = part["triangles"].as_array().unwrap();
             assert!(
@@ -3222,11 +3289,15 @@ mod snow_ground {
                 continue;
             }
             let (mut checked, mut covered, mut moraine) = (0, 0, 0);
-            for t in triangles.iter().step_by(triangles.len() / 60 + 1) {
+            for (_, t) in triangles.iter().enumerate().step_by(triangles.len() / 60 + 1).filter(|(k, _)| cut.is_none_or(|c| !c.gone.contains(k))) {
                 let [a, b, c] = [0, 1, 2].map(|k| vertex(part, &t[k]));
                 let middle = [(a[0] + b[0] + c[0]) / 3., (a[1] + b[1] + c[1]) / 3., (a[2] + b[2] + c[2]) / 3.];
                 // (where it lies under the plain, the plain is what is stood on)
                 if middle[1] < -0.28 {
+                    continue;
+                }
+                // (Under and before the bar it is pressed down, here and in the mod by one rule: bar_place.rs.)
+                if bar_plan().level.iter().any(|l| l.holds(middle[0], middle[2], 0.35)) {
                     continue;
                 }
                 let from = map.point([middle[0], middle[1] + 2., middle[2]]);
@@ -3249,7 +3320,8 @@ mod snow_ground {
                 assert!((fall - 2.).abs() < 0.03, "{name}: at {middle:?} the ground is {:.3} m from where it is drawn", 2. - fall);
                 if mesh.snow {
                     let foot = map.point(middle);
-                    assert!(map.snowy(foot.x, foot.y, foot.z), "{name}: {middle:?} is snow one packs a snowball on");
+                    // (or it lies under a roof: the long tunnel's portal stands over the end of the embankment)
+                    assert!(map.snowy(foot.x, foot.y, foot.z) || map.roofed(foot.x, foot.y, foot.z), "{name}: {middle:?} is snow one packs a snowball on");
                 }
                 checked += 1;
             }
@@ -4138,7 +4210,18 @@ include!("night_ride.rs");
 include!("sky_ride.rs");
 include!("drinks.rs");
 include!("festive.rs");
+include!("goods.rs");
+include!("bar.rs");
+include!("bar_place.rs");
+include!("great_tree.rs");
+include!("new_year.rs");
+include!("new_year_tests.rs");
+include!("presents.rs");
+#[cfg(test)]
+#[path = "presents_tests.rs"]
+mod presents_tests;
 include!("stall_cat.rs");
+include!("fox.rs");
 include!("festive_props.rs");
 include!("train_ticket.rs");
 include!("train_ticket_tests.rs");
@@ -4190,6 +4273,7 @@ include!("tidy.rs");
 include!("quest.rs");
 include!("party_world.rs");
 include!("screen_video.rs");
+include!("screen_wishes.rs");
 include!("host_visit.rs");
 include!("karaoke.rs");
 include!("score_ledger.rs");
@@ -4529,8 +4613,14 @@ mod players_kick_tests;
 #[path = "chairs_tests.rs"]
 mod chairs_tests;
 #[cfg(test)]
+#[path = "bar_place_tests.rs"]
+mod bar_place_tests;
+#[cfg(test)]
 #[path = "courtyard_tests.rs"]
 mod courtyard_tests;
+#[cfg(test)]
+#[path = "tunnel_tests.rs"]
+mod tunnel_tests;
 #[path = "karaoke_tests.rs"]
 mod karaoke_tests;
 #[cfg(test)]

@@ -435,7 +435,7 @@ namespace StarlightCabaret
                     if (kept.piece.shadowCastingMode != kept.shadows) kept.piece.shadowCastingMode = kept.shadows;
                 }
             changedPieces.Clear();
-            if (cutBank && drift && drift.sharedMesh == cutBank) drift.sharedMesh = fullBank;
+            if (cutBank && drift && drift.sharedMesh == cutBank) drift.sharedMesh = GreatTree.Lies(fullBank);
             OpenPlain(false);
             HideStarTide();
             DrawInterior(false);

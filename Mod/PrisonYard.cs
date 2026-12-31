@@ -12,7 +12,7 @@ namespace StarlightCabaret
     {
         static JToken Plan(string way, string what) => Prison.WayOut[way][what];
         static Vector3 P(JToken t) => CabaretPlugin.Origin + new Vector3((float)t[0], (float)t[1], (float)t[2]);
-        static Vector3 Doors => P(Plan("shelf", "door"));
+        static Vector3 Doors => P(Plan("shelf", "door")) + (Bar.Supported ? Bar.CellarBy : Vector3.zero); // (the bar stands where they were: Server/src/prison_escape.rs does the same)
         static Vector3 Shed => P(Plan("cart", "shed"));
         /// Where they come out this evening.
         static Vector3 Exit => Prison.WayNow == 1 ? Doors + Vector3.up * .5f : Prison.WayNow == 2 ? Shed + new Vector3(0, .8f, .4f) : Drift + Vector3.up * .5f;
@@ -28,7 +28,7 @@ namespace StarlightCabaret
             var wood = QuestReplaceKit.Lit(new Color(.30f, .19f, .11f), 0, .12f, new Color(.020f, .013f, .008f), owned); var iron = QuestReplaceKit.Lit(new Color(.17f, .16f, .17f), .6f, .4f, new Color(.010f, .010f, .012f), owned);
             var coal = QuestReplaceKit.Lit(new Color(.05f, .05f, .055f), .1f, .35f, new Color(.006f, .006f, .008f), owned); var black = QuestReplaceKit.Lit(new Color(.02f, .018f, .016f), 0, 0, Color.black, owned);
             void Block(Transform home, Vector3 at, Vector3 size, Material paint, Quaternion? turn = null, PrimitiveType kind = PrimitiveType.Cube) { var g = QuestReplaceKit.Block(home, kind, at, size, turn ?? Quaternion.identity, paint); g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; }
-            for (int i = 0; i < 2; i++) { yard[i] = new GameObject(i == 0 ? "Escape cellar doors" : "Escape siding").transform; yard[i].SetParent(transform, false); yard[i].position = i == 0 ? Doors : Shed; yard[i].gameObject.SetActive(false); }
+            for (int i = 0; i < 2; i++) { yard[i] = new GameObject(i == 0 ? "Escape cellar doors" : "Escape siding").transform; yard[i].SetParent(transform, false); yard[i].position = i == 0 ? P(Plan("shelf", "door")) : Shed; yard[i].gameObject.SetActive(false); }
             void Solids(int which, JToken rows)
             {
                 foreach (var row in (JArray)rows)
@@ -102,7 +102,7 @@ namespace StarlightCabaret
         }
         void Yard(JObject way, bool burst, double now, float hz, float t)
         {
-            var stands = way["ways"]?["yard"] as JArray;
+            var stands = way["ways"]?["yard"] as JArray; if ((yard[0].position - Doors).sqrMagnitude > 1e-4f) yard[0].position = Doors;
             for (int i = 0; i < 2; i++)
             {
                 bool there = stands != null && (bool)stands[i]; if (yard[i].gameObject.activeSelf != there) yard[i].gameObject.SetActive(there);

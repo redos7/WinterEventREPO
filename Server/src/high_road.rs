@@ -50,8 +50,16 @@ struct RoadPlan {
     ground: Vec<String>,
 }
 fn road_plan() -> &'static RoadPlan {
-    static PLAN: std::sync::OnceLock<RoadPlan> = std::sync::OnceLock::new();
-    PLAN.get_or_init(|| serde_json::from_str(include_str!("../data/sky_road.json")).expect("invalid sky road"))
+    // (One with the bar, one without: bar_on.)
+    static PLANS: [std::sync::OnceLock<RoadPlan>; 2] = [const { std::sync::OnceLock::new() }; 2];
+    PLANS[usize::from(bar_on())].get_or_init(|| {
+        let mut plan: RoadPlan = serde_json::from_str(include_str!("../data/sky_road.json")).expect("invalid sky road");
+        // (Where the bar stands nobody is put down: bar_place.rs. The mod has the same rows, HighRoad.cs.)
+        for (row, land, ground) in bar_plan().land.iter().filter(|_| bar_on()) {
+            (plan.land[*row], plan.ground[*row]) = (land.clone(), ground.clone());
+        }
+        plan
+    })
 }
 impl HighRoad {
     fn joined(&self, a: u8, b: u8) -> bool {

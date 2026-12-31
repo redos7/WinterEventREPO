@@ -20,7 +20,7 @@ impl Census {
 }
 /// What a guest is about to do.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Next { Buy(u8), Take(usize), Grab(usize), Light(usize), Hold(usize), Use, Wait, Done }
+enum Next { Buy(u8), Use, Wait, Done }
 struct Guest { at: u64, next: Next, yaw: f32, pitch: f32, lit: usize, first: Option<u64>, last: u64, unput: usize }
 
 fn crowd(n: i32, gap: f32) -> (Room, BTreeMap<i32, Guest>) {
@@ -45,16 +45,6 @@ fn look(r: &mut Room, a: i32, g: &Guest) {
     let seq = r.players[&a].last_seq + 1;
     r.input(a, Input { seq, yaw: g.yaw, pitch: g.pitch, ..Default::default() }).unwrap();
 }
-fn look_at(r: &mut Room, a: i32, g: &mut Guest, prop: usize) {
-    let d = r.physics.bodies[r.props[prop].body].translation() - r.eye(&r.players[&a]);
-    g.yaw = d.x.atan2(d.z).to_degrees();
-    g.pitch = (-d.y).atan2((d.x * d.x + d.z * d.z).sqrt()).to_degrees();
-    look(r, a, g);
-}
-fn free_slot(r: &Room, a: i32) -> Option<usize> {
-    (0..FESTIVE_SLOTS).find(|&s| r.gift_in_slot(a, s).is_some_and(|u| usize::from(u.kind) == SPARKLER)
-        || r.festive.items.values().any(|i| i.owner == a && i.slot == s as i32 && i.kind == SPARKLER))
-}
 /// Plays the hall for so many seconds. What comes into the hand is lit, then the next is taken.
 fn play(r: &mut Room, all: &mut BTreeMap<i32, Guest>, seconds: f64, c: &mut Census) {
     let end = r.tick + crate::ticks(seconds);
@@ -66,54 +56,22 @@ fn play(r: &mut Room, all: &mut BTreeMap<i32, Guest>, seconds: f64, c: &mut Cens
             if r.tick < g.at { continue; }
             let now = r.tick;
             let soon = move |s: f64| now + crate::ticks(s);
-            let in_bag = |r: &Room| r.festive.bags.get(&a).map_or(0, |b| b.counts[SPARKLER]);
+            let in_bag = |r: &Room| r.has(a, SPARKLER as u8);
             match g.next {
                 Next::Done => {}
                 Next::Wait => {
-                    g.next = if in_bag(r) > 0 { Next::Use } else { free_slot(r, a).map_or(Next::Done, Next::Take) };
+                    g.next = if in_bag(r) > 0 { Next::Use } else { Next::Done };
                 }
                 Next::Buy(left) => {
                     g.at = soon(1.2); // (The stall's page closes after each and is opened again.)
-                    let before: Vec<_> = r.festive.items.keys().copied().collect();
                     if c.note(a, "buy", do_it(r, a, json!({"action":"festive_buy","physical":true,"kind":SPARKLER}))).is_some() {
-                        let new = r.festive.items.keys().find(|k| !before.contains(k)).copied();
-                        g.next = match new { Some(p) => Next::Grab(p), None if left > 1 => Next::Buy(left - 1), None => Next::Use };
+                        g.next = if left > 1 { Next::Buy(left - 1) } else { Next::Use };
                     }
                 }
-                Next::Take(slot) => {
-                    let handed = r.festive.gift.handed.len();
-                    let prop = r.festive.items.values().find(|i| i.owner == a && i.slot == slot as i32).map(|i| i.prop);
-                    let mut msg = json!({"action":"festive_use","mode":"take","kind":SPARKLER,"slot":slot});
-                    if let Some(p) = prop { msg["prop"] = json!(p); }
-                    if c.note(a, "take out", do_it(r, a, msg)).is_some() {
-                        g.at = soon(0.25);
-                        let given = r.festive.gift.handed.back().filter(|h| h.0 == a && h.2 == r.tick && handed < r.festive.gift.handed.len()).map(|h| h.1);
-                        g.next = match given.or(prop.filter(|p| r.festive.items.contains_key(p))) { Some(p) => Next::Grab(p), None => Next::Use };
-                    } else { g.at = soon(1.); }
-                }
-                Next::Grab(p) => {
-                    if !r.festive.items.contains_key(&p) { g.next = Next::Wait; continue; }
-                    look_at(r, a, g, p);
-                    if c.note(a, "grab", do_it(r, a, json!({"action":"prop_grab","prop":p}))).is_some() { g.next = Next::Light(p); g.at = soon(0.4); } else {
-                        // (A step to where one sees it.)
-                        g.at = soon(0.6); let to = r.physics.bodies[r.props[p].body].translation() - r.eye(&r.players[&a]);
-                        let body = r.players[&a].body; let from = r.physics.bodies[body].translation();
-                        r.physics.bodies[body].set_translation(from + Vector::new(to.x, 0., to.z).normalize_or_zero() * (to.length() - 0.9).clamp(-0.3, 0.6) + Vector::new(to.z, 0., -to.x).normalize_or_zero() * 0.35, true);
-                    }
-                }
-                Next::Light(p) => {
-                    // (In a crowd it may have caught from a neighbour's on its way: the mod asks for no light then.)
-                    if r.sparkler_lit_prop(p) || c.note(a, "light the prop", do_it(r, a, json!({"action":"festive_use","mode":"activate","kind":SPARKLER,"prop":p}))).is_some() {
-                        g.lit += 1; g.first.get_or_insert(r.tick - began); g.last = r.tick - began;
-                        g.next = Next::Hold(p); g.at = soon(0.5);
-                    } else { g.at = soon(0.5); g.next = Next::Wait; }
-                }
-                // The hand is free again when it has burnt down.
-                Next::Hold(p) => { g.at = soon(0.4); if !r.festive.items.contains_key(&p) || r.players[&a].grab.is_none() { g.next = Next::Wait; } }
                 Next::Use => {
-                    if r.festive.bags.get(&a).is_some_and(|b| b.held != Some(SPARKLER)) {
+                    if r.held(a) != Some(SPARKLER as u8) {
                         g.at = soon(0.3);
-                        if c.note(a, "key 7", do_it(r, a, bag_msg("equip"))).is_none() { g.at = soon(1.); }
+                        if c.note(a, "its digit", do_it(r, a, bag_msg("equip"))).is_none() { g.at = soon(1.); }
                         continue;
                     }
                     if c.note(a, "light out of the bag", do_it(r, a, bag_msg("use"))).is_some() {
@@ -144,11 +102,11 @@ fn gift_to_all(n: i32, gap: f32) -> (Census, BTreeMap<i32, Guest>) {
     let mut c = Census::default();
     c.note(1, "gift", do_it(&mut r, 1, json!({"action":"quest","command":{"do":"gift","kind":SPARKLER,"count":3,"to":"all","press":7}})));
     play(&mut r, &mut all, 60., &mut c);
-    c.say(&format!("a sparkler gift of three to all {n}, {gap} m apart, out of the slots"));
+    c.say(&format!("a sparkler gift of three to all {n}, {gap} m apart"));
     (c, all)
 }
 #[test]
-fn a_gift_to_the_whole_hall_comes_out_of_everybodys_slots_at_once() {
+fn a_gift_to_the_whole_hall_comes_out_for_everybody_at_once() {
     let mut bad = Vec::new();
     for n in [3, 4, 30, 60] {
         for gap in [1.2, 0.8] {
@@ -183,9 +141,8 @@ fn a_whole_hall_buys_at_the_stall_as_fast_as_the_page_opens() {
         let mut c = Census::default();
         play(&mut r, &mut all, 60., &mut c);
         c.say(&format!("{n} buy four each"));
-        // (One on the counter may stand behind another: a step to the side, and it is had. Nobody goes without.)
-        let steps = c.refused.remove("grab: prop_obstructed").unwrap_or(0);
-        if !c.refused.is_empty() || steps > 6 || all.values().any(|g| g.lit == 0) { bad.push((n, c.refused)); }
+        // (Until 2.36.1 six stood on the counter as props and the others went into the bag; now all are the same.)
+        if !c.refused.is_empty() || all.values().any(|g| g.lit != 4) { bad.push((n, c.refused)); }
     }
     assert!(bad.is_empty(), "{bad:?}");
 }
@@ -193,7 +150,7 @@ fn a_whole_hall_buys_at_the_stall_as_fast_as_the_page_opens() {
 fn a_whole_hall_lights_and_plants_out_of_the_bag() {
     for n in [30, 60] {
         let (mut r, mut all) = crowd(n, 0.8);
-        for a in 1..=n { r.festive.bags.entry(a).or_default().counts[SPARKLER] = 12; }
+        for a in 1..=n { r.stock_up(a, SPARKLER as u8, 12); }
         let mut c = Census::default();
         play(&mut r, &mut all, 60., &mut c);
         c.say(&format!("{n} with twelve each in the bag"));
@@ -201,27 +158,31 @@ fn a_whole_hall_lights_and_plants_out_of_the_bag() {
         assert!(all.values().all(|g| g.lit == 12));
     }
 }
+/// What lies on the snow or the floor is picked up and put away by anybody, and comes out again in a dense crowd.
 #[test]
-fn a_bought_one_put_away_comes_out_again_in_a_dense_crowd() {
+fn a_thrown_one_picked_up_and_put_away_comes_out_again_in_a_dense_crowd() {
     let (mut r, mut all) = crowd(60, 0.7);
     for _ in 0..25 { for (&a, g) in &all { look(&mut r, a, g); } r.step(); }
-    let props: Vec<_> = (0..r.props.len()).filter(|&i| r.map.festive_kind(i) == Some(SPARKLER) && !r.map.gift_pool.goods.contains(&i)).collect();
-    assert_eq!(props.len(), FESTIVE_PER_KIND);
-    for (k, &prop) in props.iter().enumerate() {
-        r.festive.items.insert(prop, FestiveItem { prop, kind: SPARKLER, owner: 23 + k as i32, slot: 1, world_tick: r.tick, toasted: false, roast_start: None, cook: 0 });
+    for a in 23..29 {
+        let prop = r.put_out(a, SPARKLER as u8);
+        let yaw = r.players[&a].camera_yaw;
+        r.players.get_mut(&a).unwrap().grab = Some(Grab { prop, local_point: Vector::ZERO, surface: Vector::ZERO, distance: 1., yaw, rotation: Rotation::IDENTITY, force: Vector::ZERO, torque: Vector::ZERO, pulled: None });
+        do_it(&mut r, a, json!({"action":"quest","command":{"do":"goods","k":{"op":"keep"}}})).unwrap();
+        assert_eq!(r.has(a, SPARKLER as u8), 1);
     }
+    assert!(r.festive.items.is_empty());
     let mut c = Census::default();
     play(&mut r, &mut all, 40., &mut c);
-    c.say("six bought ones out of the slots of six in the middle of a crowd");
+    c.say("six picked up and put away, out again in the middle of a crowd");
     assert!(c.refused.is_empty() && all.values().map(|g| g.lit).sum::<usize>() == 6);
 }
 #[test]
 fn what_stops_one_guest_alone() {
-    // Not a matter of numbers: said here so that it is known. (slot = a gift out of slot 1, bag = the key and the light)
+    // Not a matter of numbers: said here so that it is known. (take = its digit, light = the use key)
     let mut said = Vec::new();
     for case in ["nothing", "seated", "a cup in the hand", "a popper out of the bag in the hand", "an unlit sparkler in the hand", "on the train", "no aim for a second", "nose to a wall"] {
         let (mut r, all) = crowd(1, 1.);
-        r.festive.bags.entry(1).or_default().counts = [1, 2, 0, 0, 0];
+        r.stock_up(1, 0, 1); r.stock_up(1, SPARKLER as u8, 2);
         let mut c = Census::default();
         r.tick += 400;
         for _ in 0..25 { look(&mut r, 1, &all[&1]); r.step(); }
@@ -241,11 +202,10 @@ fn what_stops_one_guest_alone() {
                 look(&mut r, 1, &Guest { at: 0, next: Next::Wait, yaw: 0., pitch: 0., lit: 0, first: None, last: 0, unput: 0 }); }
             _ => {}
         }
-        c.note(1, "slot", do_it(&mut r, 1, json!({"action":"festive_use","mode":"take","kind":SPARKLER,"slot":0})));
         let (mut r2, c2) = (r, &mut c);
         c2.note(1, "bag", do_it(&mut r2, 1, bag_msg("equip")));
         c2.note(1, "light", do_it(&mut r2, 1, bag_msg("use")));
-        said.push(format!("{case}: {} of 3 {:?}", c.ok, c.refused));
+        said.push(format!("{case}: {} of 2 {:?}", c.ok, c.refused));
     }
     for line in said { eprintln!("ALONE {line}"); }
 }

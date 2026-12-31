@@ -75,6 +75,16 @@ letter_inputs = sorted(p for p in (letter_src/'Assets').rglob('*') if p.suffix i
 if (letter_bake.get('editor') != '6000.3.28f1' or letter_bake['bundle'] != hashlib.sha256(letter_bundle.read_bytes()).hexdigest() or
     letter_bake['sources'] != {p.relative_to(letter_src).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in letter_inputs}):
     raise SystemExit('Lettering shader build is stale. Run python3 Authoring/LetteringShaders/build.py before packaging.')
+# (2.37) The New Year's pieces, one rule for all: a bundle is packed only if it was baked from the shaders in this checkout.
+new_year = {'Goods': 'Goods', 'StallShow': 'StallShow', 'Fireworks': 'GuestFireworks', 'GuideStar': 'GuideStar', 'GreatTree': 'GreatTree', 'Fox': 'fox', 'LiquidShaders': 'LiquidShaders'}
+for folder, source in new_year.items():
+    bake = json.loads((mod / folder / 'build.json').read_text())
+    def fresh(name, digest):
+        beside = Path('Authoring') / source
+        return any(p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == digest for p in (beside / name, beside / 'Shaders' / name))
+    if (bake.get('editor') != '6000.3.28f1' or not all(fresh(n, d) for n, d in bake['sources'].items()) or
+        not any(hashlib.sha256(p.read_bytes()).hexdigest() == bake['bundle'] for p in (mod / folder).iterdir() if p.is_file())):
+        raise SystemExit(f'Mod/{folder}: the shader bundle is stale. Rebuild it with Authoring/{source}/build.py.')
 if args.build:
     subprocess.run(['dotnet', 'build', str(project), '-c', 'Release', '--no-incremental', '-p:UseSharedCompilation=false'], check=True)
     shutil.copyfile(mod / 'bin/Release/netstandard2.1' / dll.name, dll)
@@ -88,7 +98,7 @@ loading_sprites = ('Foreground', 'Midground', 'Background', 'Engine', 'Wagon', '
                    'ClockHand', 'HallDoor', 'SashLight', 'Glow', 'Firework')
 loading_art = [*(mod / 'LoadingArt' / (name + '.png') for name in loading_sprites), *mod.joinpath('NoticeArt').glob('*.png')]
 inputs = sorted([project, dll, fire_bundle, fire_record, sky_bundle, sky_record, bundle, bake_record, letter_bundle, letter_bundle.with_name("build.json"), *mod.joinpath("FestiveSurfaces").glob("*.png"), *mod.joinpath("FireArt").glob("*.png"), *mod.joinpath("FestiveFonts").glob("*.ttf"), mod / "FestiveFonts/LICENSES.txt", *join_art, *loading_art, Path('Map/StarlightCabaret.glb'), Path('Map/QuestWing.glb'), *Path('Map').glob('QuestWing2.glb'), Path('Mod/Quest/wing.json'), Path('Mod/Quest/stationmaster.bin'), mod / 'Lang/strings.json', *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
-inputs.extend(mod / 'Grounds' / name for name in ('terrain.json', 'crawlway.json', 'snowmask.png'))
+inputs.extend(mod / 'Grounds' / name for name in ('terrain.json', 'crawlway.json', 'snowmask.png', 'tunnel.json', 'TunnelWood.png'))
 inputs.extend(mod / 'Places' / name for name in ('places.json','KuzmaAndVarya.jpg','songbird.bin','winterplaces.bin','moondoor.bin','dawn.bin','dawn-bird.bin','midnight.bin'))
 inputs.extend([Path('Server/data/dawn.json'), mod / 'Finery/kin5.bin', mod / 'Finery/portrait5.png', mod / 'Finery/kin6.bin', mod / 'Finery/portrait6.png'])
 clock_src = Path('Authoring/Midnight')
@@ -107,6 +117,9 @@ inputs.append(Path('Server/data/library_stairs.json'))
 inputs.append(Path('Server/data/clock_tunnel.json'))
 inputs.append(Path('Server/data/hour_workshop.json'))
 inputs.extend([*Path('Map').glob('Prison*.glb'), Path('Server/data/prison_escape.json'), Path('Server/data/prison_bench.json'), Path('Server/data/prison.json'), *mod.joinpath('Prison').glob('*.bin'), *mod.joinpath('Prison').glob('*.png')])
+inputs.extend(p for folder in new_year for p in (mod / folder).iterdir() if p.is_file() and not p.name.startswith('.'))
+inputs.extend([Path('Server/data/great_tree.json'), mod / 'Grounds/tunnel.json'])
+inputs = sorted(set(inputs))
 hashes = {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(inputs)}
 if args.build:
     record.write_text(json.dumps(hashes, indent=2) + '\n')

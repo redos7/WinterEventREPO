@@ -116,7 +116,8 @@ namespace StarlightCabaret
                 string kind = (string)r[1], name = (string)r[2];
                 if (Mine(r)) { sentHome = kind; continue; }
                 if (PrisonEscape.Told(kind, name)) continue;
-                if (kind == "in") NoticeCards.Show(NoticeIcon.Barred, L.F("{0} — в тюрьме", name), L.T("срок: ") + Span((int)r[3]));
+                if (kind == "in") NoticeCards.Show(NoticeIcon.Barred, L.F("{0} — в тюрьме", name), Prison.Own((int)r[4]) ? L.T("по собственному желанию") : L.T("срок: ") + Span((int)r[3]));
+                else if (kind == "left") NoticeCards.Show(NoticeIcon.Arrive, L.F("{0} — на свободе", name), L.T("насиделся"));
                 else NoticeCards.Show(NoticeIcon.Arrive, L.F("{0} — на свободе", name), kind == "freed" ? L.T("выпустили раньше срока") : L.T("срок вышел"));
             }
         }

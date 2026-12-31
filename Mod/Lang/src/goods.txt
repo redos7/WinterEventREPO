@@ -1,0 +1,242 @@
+= Ещё товары
+> More goods
+=   • есть 
+>   • have 
+=    •   угощения — сразу в руку, остальное ждёт на прилавке или в сумке
+>    •   treats go straight to your hand, the rest waits on the counter or in the bag
+=  · в сумке, клавиша 4
+>  · in your bag, key 4
+=  у 
+>  from 
+= бросить
+> throw
+= удерживать — 
+> hold to 
+=    Удерживать — 
+>    Hold to 
+=   •  надето
+>   •  worn
+= Мандарин
+> Mandarin
+= почистить, поделиться или бросить
+> peel it, share it or throw it
+= Почистить
+> Peel
+= Съесть дольку
+> Eat a segment
+= Отдать мандарин
+> Hand over the mandarin
+= Угостить долькой
+> Offer a segment
+= Взять дольку
+> Take a segment
+= Печенье с предсказанием
+> Fortune cookie
+= разломить и прочесть всем вокруг
+> break it and read it to everyone near
+= Разломить
+> Break it
+= Съесть половинку
+> Eat a half
+= Отпустить записку
+> Let the slip go
+= Отдать печенье
+> Hand over the cookie
+= Угостить половинкой
+> Offer a half
+= Взять половинку
+> Take a half
+= Петушок на палочке
+> Rooster lollipop
+= леденец, на котором можно свистеть
+> a sugar rooster you can whistle on
+= Лизнуть
+> Lick
+= Разгрызть
+> Crunch it
+= свистеть
+> whistle
+= Отдать петушка
+> Hand over the rooster
+= Связка сушек
+> String of sushki
+= на шею: друзья откусывают тоже
+> wear it: friends may bite one off too
+= Откусить сушку
+> Bite one off
+= надеть на шею
+> put it round your neck
+= Отдать связку
+> Hand over the string
+= Угостить сушкой
+> Offer one
+= Горячие каштаны
+> Hot chestnuts
+= греют руки, хватит на компанию
+> they warm your hands, enough to share
+= Очистить и съесть
+> Peel and eat
+= Угостить каштаном
+> Offer a chestnut
+= Взять каштан
+> Take a chestnut
+= В новом году вас ждёт тёплый шарф и ещё более тёплая компания.
+> A warm scarf awaits you this year, and even warmer company.
+= Тот, кто смеётся рядом с вами, запомнит этот вечер.
+> Whoever is laughing beside you will remember this evening.
+= Ваша звезда уже взошла. Она просто очень далеко паркуется.
+> Your star has already risen. It just parks very far away.
+= Сегодня вам простят любой танец.
+> Tonight you will be forgiven any dance.
+= Скоро вы найдёте то, что искали. Проверьте второй карман.
+> You will soon find what you were looking for. Check the other pocket.
+= Кот из лавки думает о вас хорошо. Но вслух не скажет.
+> The stall cat thinks well of you. He will never say so.
+= Удача идёт к вам пешком: не уходите слишком быстро.
+> Luck is coming to you on foot, so do not leave too quickly.
+= Поделитесь мандарином, и год поделится с вами.
+> Share your mandarin and the year will share with you.
+= Большие дела начинаются с маленького печенья.
+> Great things begin with a small cookie.
+= Вы нравитесь людям больше, чем вам кажется.
+> People like you more than you think.
+= Кто-то в этом зале рад, что вы пришли.
+> Someone in this hall is glad you came.
+= Ваш смех сегодня слышно до самой станции.
+> Tonight your laugh can be heard all the way to the station.
+= Снег растает, а друзья останутся.
+> The snow will melt, your friends will stay.
+= Не спешите: самое вкусное подают в конце.
+> Do not hurry: the best is served last.
+= В феврале вы вспомните этот вечер и улыбнётесь в автобусе.
+> In February you will remember this evening and smile on a bus.
+= Вселенная готовит вам сюрприз. Она плохо хранит секреты.
+> The universe is planning you a surprise. It is bad at keeping secrets.
+= Ваш снеговик гордится вами.
+> Your snowman is proud of you.
+= Обнимите того, кто стоит ближе. Если это ёлка, осторожно.
+> Hug whoever stands nearest. If it is the tree, be careful.
+= Скажите «да» следующему приглашению.
+> Say yes to the next invitation.
+= В этом году у вас всё сойдётся: и планы, и носки.
+> Everything will match this year: your plans and your socks.
+= Хорошая новость уже в пути. Сова немного устала.
+> Good news is on its way. The owl is a little tired.
+= Вам к лицу и колпак, и корона.
+> A party hat suits you, and so does a crown.
+= Сегодня звёзды советуют добавку.
+> Tonight the stars recommend a second helping.
+= Ошибка, которой вы боитесь, станет лучшей историей вечера.
+> The mistake you fear will become the best story of the evening.
+= Вас ждёт дорога. Возьмите бутерброд.
+> A journey awaits you. Take a sandwich.
+= Кто споёт первым, тому подпоют все.
+> Whoever sings first will have everyone sing along.
+= Ваше терпение вознаградят. Может быть, даже сегодня.
+> Your patience will be rewarded. Perhaps even tonight.
+= Старый друг напишет первым. Или напишите вы.
+> An old friend will write first. Or you could.
+= Чудеса случаются после полуночи. Не ложитесь рано.
+> Wonders happen after midnight. Do not go to bed early.
+= Счастье любит, когда ему оставляют место за столом.
+> Happiness likes to have a place kept for it at the table.
+= В новом году вы выучите новое слово и новый танец.
+> This year you will learn a new word and a new dance.
+= То, что вы считаете странным в себе, кому-то дороже всего.
+> What you find odd in yourself is what someone treasures most.
+= Ваш следующий бросок снежка войдёт в историю.
+> Your next snowball will go down in history.
+= Не верьте предсказаниям. Кроме этого.
+> Do not believe in fortunes. Except this one.
+= Это печенье выбрало вас само.
+> This cookie chose you itself.
+= Тепло, которое вы дарите, вернётся к вам в январе.
+> The warmth you give away will come back to you in January.
+= Сегодня хороший вечер, чтобы помириться.
+> Tonight is a good evening to make up.
+= Ваши мечты просят не откладывать их на понедельник.
+> Your dreams ask not to be put off until Monday.
+= Вы на верном пути. Просто он немного заснежен.
+> You are on the right path. It is just a little snowed over.
+= Скоро кто-то скажет вам спасибо за мелочь, о которой вы забыли.
+> Soon someone will thank you for a small thing you have forgotten.
+= Не всё золото, что блестит. Иногда это бенгальский огонь.
+> All that glitters is not gold. Sometimes it is a sparkler.
+= Самый важный подарок не нужно заворачивать.
+> The most important gift needs no wrapping.
+= В этом году вам повезёт в игре, в дружбе и в очереди.
+> This year you will be lucky at games, in friendship and in queues.
+= Ваше желание услышано. Его передают по инстанциям.
+> Your wish has been heard. It is going through the proper channels.
+= Будьте как чайник: пусть кипит, а вы пойте.
+> Be like a kettle: when it boils, sing.
+= Тот, кого вы ждёте, тоже ищет вас в толпе.
+> The one you are waiting for is looking for you in the crowd too.
+= Одно доброе слово сегодня стоит трёх монет.
+> One kind word tonight is worth three coins.
+= Завтрак завтра будет поздним и прекрасным.
+> Tomorrow's breakfast will be late and wonderful.
+= Ваша смелость больше, чем кажется вашим коленям.
+> Your courage is bigger than your knees believe.
+= Новый год начнётся с хорошего знакомства.
+> The new year will begin with a good new friend.
+= Не бойтесь темноты: в ней лучше видно огни.
+> Do not fear the dark: it is where lights show best.
+= Вы ещё станцуете с ведущим.
+> You will yet dance with the host.
+= Всё, что потерялось в этом году, найдётся под диваном.
+> Everything lost this year will turn up under the sofa.
+= Сделайте шаг навстречу, и дорога станет вдвое короче.
+> Take one step towards it and the way grows half as long.
+= Ваш вкус безупречен: вы выбрали это печенье.
+> Your taste is flawless: you chose this cookie.
+= Ночь коротка, зато песен много.
+> The night is short, but there are many songs.
+= Кто загадал шёпотом, у того сбудется громко.
+> What is wished in a whisper comes true out loud.
+= Пусть вам снятся поезда, которые приходят вовремя.
+> May you dream of trains that come on time.
+= В вашем году будет тринадцать месяцев радости.
+> Your year will have thirteen months of joy.
+= Сегодня можно всё, что не разбудит сову.
+> Tonight anything goes that does not wake the owl.
+= Вы чей-то любимый голос в этом зале.
+> You are somebody's favourite voice in this hall.
+= Маленький огонёк видно за десять вёрст. Светите.
+> A small light is seen from miles away. Shine.
+= Впереди много хорошего. Запаситесь печеньем.
+> There is much good ahead. Stock up on cookies.
+= Здесь было другое предсказание, но это лучше.
+> There was another fortune here, but this one is better.
+= Ваше предсказание
+> Your fortune
+= Предсказание: 
+> Fortune of 
+= УГОЩЕНИЯ
+> TREATS
+= ляжет в сумку, место есть у всех · на руках в зале сразу до трёх
+> goes into the bag, room for everyone · up to three out in the hall at once
+= Напитки и угощения
+> Drinks and treats
+= Для вечера
+> For the evening
+= Фейерверки
+> Fireworks
+= кружка встанет на прилавок
+> a mug set on the counter for you
+= сразу в руку, а если занята — в инвентарь
+> straight into your hand, or into your inventory if it is full
+= костёр на пять минут, погреться всем
+> a bonfire for five minutes, warmth for all
+= угостить кота у лавки
+> a treat for the stall cat
+= дёрнуть за нитку: хлопок и серпантин
+> pull the string: a bang and streamers
+= горит двенадцать секунд, втыкается в снег
+> burns for twelve seconds, stands in the snow
+= горсть бумажного снега
+> a handful of paper snow
+= поджарить у огня и съесть
+> toast it at a fire and eat it
+= поджечь, бросить и отойти
+> light it, throw it, step back

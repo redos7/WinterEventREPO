@@ -41,6 +41,8 @@ namespace StarlightCabaret
             }
         }
 
+        /// One sits, or is about to.
+        internal bool Sitting=>selected>=0;
         public bool OccupiedBy(int id)
         {
             var session=Current;
@@ -61,7 +63,7 @@ namespace StarlightCabaret
             if(hall.SeatHits.TryGetValue(hit.collider,out index))
             {
                 Vector3 local=pc.rb.position-hall.Root.transform.position;
-                if(Mathf.Abs(local.x)>7.6f || Mathf.Abs(local.z)>7.6f || local.y>3)return false;
+                if(index<Bar.SeatsBefore&&(Mathf.Abs(local.x)>7.6f || Mathf.Abs(local.z)>7.6f) || local.y>3)return false;
             }
             else if(hall.SeatSets.TryGetValue(hit.collider,out var places))
             {
@@ -79,7 +81,7 @@ namespace StarlightCabaret
             // Out of doors one sits on the Event Server of 2.16 and later only (it keeps the places).
             if(outdoors&&!NativeCabaretClient.Implements("outdoor_seats"))return false;
             // The third chairs (2.30) only where the world has them (VenueModel.ShowThirdChairs hides them elsewhere).
-            if(index>=VenueModel.Chairs&&!outdoors&&NativeCabaretClient.Active&&!NativeCabaretClient.Implements("third_chairs"))return false;string thing=outdoors&&hall.SeatKinds.TryGetValue(index,out var kind)&&kind=="LogSeat"?L.T("бревно"):L.T("скамейку");
+            if(index>=VenueModel.Chairs&&!outdoors&&NativeCabaretClient.Active&&!NativeCabaretClient.Implements("third_chairs"))return false;string thing=outdoors&&hall.SeatKinds.TryGetValue(index,out var kind)&&kind=="LogSeat"?L.T("бревно"):outdoors?Bar.Seat(hall.SeatKinds.TryGetValue(index,out var bar)?bar:"")??L.T("скамейку"):L.T("скамейку");if(index>=Bar.SeatsBefore&&NativeCabaretClient.Active&&!Bar.Supported)return false;
             // The logs round the courtyard's fire (2.34.46) likewise.
             if(outdoors&&NativeCabaretClient.Active&&hall.CourtSeat(index)&&!NativeCabaretClient.Implements("court_logs"))return false;
             object owner=network?.CustomProperties[Keys[index]];

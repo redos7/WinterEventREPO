@@ -35,7 +35,7 @@ const PUFF_GAP: u64 = (TICK_HZ / 3) as u64;
 impl Map {
     /// Whether a point lies on the top of a table or of a counter: what a cup is set down on.
     fn on_shelf(&self, at: Vector) -> bool {
-        self.colliders.iter().filter(|b| b.name.starts_with("Table") || b.name.ends_with("counter")).any(|b| {
+        self.colliders.iter().filter(|b| b.name.starts_with("Table") || b.name.ends_with("counter") || b.name == "Bar table" || b.name.starts_with("Bar counter") || b.name == "Bar back bar").any(|b| {
             let local = Rotation::from_rotation_y(b.yaw.to_radians()).inverse() * (at - self.point(b.center));
             local.x.abs() <= b.size[0] / 2. && local.z.abs() <= b.size[2] / 2. && (local.y - b.size[1] / 2.).abs() < 0.04
         })
@@ -208,7 +208,7 @@ mod tidy_regression {
     fn a_bought_cup_left_on_the_ground_is_gone_a_minute_after_in_a_puff() {
         let (mut r, _) = stall_room();
         let tables = r.map.drinks.len();
-        r.action(1, Action::DrinkBuy { kind: 2 }).unwrap();
+        r.serve_cup(1, 2);
         steps(&mut r, 30);
         let cup = r.drinks[tables + 2].prop;
         // Taken off the counter and dropped on the snow a couple of metres away.
@@ -230,7 +230,7 @@ mod tidy_regression {
     fn a_bought_cup_on_the_counter_or_a_table_waits_for_its_buyer() {
         let (mut r, _) = stall_room();
         let tables = r.map.drinks.len();
-        r.action(1, Action::DrinkBuy { kind: 4 }).unwrap();
+        r.serve_cup(1, 4);
         steps(&mut r, 30);
         let cup = r.drinks[tables + 4].prop;
         let served = place(&r, cup);
@@ -240,7 +240,7 @@ mod tidy_regression {
         steps(&mut r, CUP_TIDY_TICKS - LITTER_TICKS - 60);
         assert!(r.physics.bodies[r.props[cup].body].is_fixed() && r.snow.serial == serial + 1, "two minutes on, it is taken back");
         // Carried into the hall and stood on a table: the same.
-        r.action(1, Action::DrinkBuy { kind: 4 }).unwrap();
+        r.serve_cup(1, 4);
         steps(&mut r, 2);
         // (Beside the table's own cups, on its cloth.)
         let table = r.map.point([r.map.tables[0][0] - 0.3, r.map.drinks[0][1], r.map.tables[0][2] + 0.3]);
@@ -257,7 +257,7 @@ mod tidy_regression {
     fn every_touch_starts_the_minute_again() {
         let (mut r, _) = stall_room();
         let tables = r.map.drinks.len();
-        r.action(1, Action::DrinkBuy { kind: 0 }).unwrap();
+        r.serve_cup(1, 0);
         steps(&mut r, 30);
         let cup = r.drinks[tables].prop;
         let me = r.physics.bodies[r.players[&1].body].translation();

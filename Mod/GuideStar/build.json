@@ -1,0 +1,13 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "StandaloneWindows64/D3D11",
+  "bundle": "e6cab2fcb3404f948f8e64c22186799761fcec4cbd5c8bdd0dda822b1cb86a94",
+  "sources": {
+    "Assets/Editor/BuildGuide.cs": "fe83ab25a66c861f3f2d050e4a5fe458bf5181f822b7aaf76325100f0da80897",
+    "Assets/Guide.cginc": "0cda29d2da692596121d1207e9b7221925f4584dffe3f3869ac7505ad8700bf7",
+    "Assets/GuideAir.shader": "1b6b562ad8ae5dc510dfb308e8a4a3b3dc6ef2a7083cfcb0aef601f795f19e54",
+    "Assets/GuideBell.shader": "f432b40f0c29945ea728f5b50312bcdeebf1ea7d99ae923fff47260746dc973b",
+    "Assets/GuideGleam.shader": "ccfc54466a91a52bd98aa7330e1968662ba5831442bd7c0f248d2aacd7175f61",
+    "Assets/GuideGround.shader": "3f7355771e75b62f4f8de5d60949a086d943306bcb8f416f26343fa07c526eee"
+  }
+}

@@ -40,7 +40,7 @@ CSRF = secrets.token_urlsafe(32)          # LAN mode: one token per panel proces
 LOCK = threading.Lock()
 NATIVE_APP, NATIVE_VERSION = "99515094-45b7-4c98-ab70-a448c548c83d", "v0.5.4.net3.native1"
 STARTED = time.time()
-ROLES = ("guest", "jury", "dj", "operator", "host")
+ROLES = ("guest", "jury", "bartender", "dj", "operator", "host")
 # Room passwords: the adapter verifies on its event loop, so the rounds are bounded (native_password.hpp: 5000 ≈ 5 ms).
 ROOM_KDF_ROUNDS = 5000
 PANEL_KDF_ROUNDS = 200_000                # the panel's own login: checked here, in a request thread
@@ -303,6 +303,33 @@ def tick_health(room, tick, *, epoch=None, connected=True, paused=False, capture
         return "running", round((k1 - k0) / (t1 - t0), 1), age
 
 
+YEARS = {"seen": None, "rooms": {}}
+
+
+def new_years(state):
+    """What each room's world says of New Year (Server/src/new_year.rs, year_told). The quick summary.json leaves it out and no
+    adapter was changed for it: then it is read from the full state, once for every time that is written."""
+    here = {r["room"]: (r.get("native_world") or {}).get("new_year") for r in state["rooms"]}
+    if any(here.values()):
+        return here
+    try:
+        path = CONTROL / "state.json"
+        seen = path.stat().st_mtime_ns
+        if YEARS["seen"] != seen:
+            full = json.loads(path.read_text())
+            YEARS.update(seen=seen, rooms={r["room"]: (r.get("native_world") or {}).get("new_year") for r in full["rooms"]})
+        return YEARS["rooms"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def new_year_of(told):
+    """[tick, year, by itself, .., a test run, the moment in seconds since 1970, why no test run just now]; None: a world that knows no test run."""
+    if not isinstance(told, list) or len(told) < 7 or not isinstance(told[5], (int, float)) or told[5] <= 0:
+        return None
+    return {"left": round(told[5] - time.time(), 1), "year": told[1], "on": bool(told[2]), "test": bool(told[4]), "why": str(told[6])}
+
+
 def tick_rate(room, tick):
     return tick_health(room, tick)[1]
 
@@ -312,6 +339,7 @@ def summary():
     state = snapshot(compact=True)
     age = max(0, int(time.time() - state.get("timestamp", 0)))
     procs, bins = processes(), binaries()
+    years = new_years(state)
     rooms = []
     for r in state["rooms"]:
         w = r.get("native_world") or {}
@@ -349,7 +377,7 @@ def summary():
             "capacity": r.get("capacity") or w.get("capacity"), "count": len([p for p in players if not p["server"]]),
             "tick": w.get("tick"), "tick_rate": rate, "tick_status": tick_status, "tick_age_ms": tick_age,
             "paused_empty": w.get("paused_empty"), "map_commit": (w.get("map") or {}).get("source_commit"),
-            "players": players,
+            "players": players, "new_year": new_year_of(years.get(r["room"])),
             "evening": {"difficulty": quest.get("difficulty"), "solved": quest.get("solved"), "goal": quest.get("goal"),
                         "teams": [{"name": t.get("name"), "members": len(t.get("members") or []), "place": t.get("place")} for t in teams],
                         "hunt": {"running": hunt.get("running"), "remaining": hunt.get("remaining")} if isinstance(hunt, dict) else None},
@@ -889,10 +917,14 @@ const T={ru:{
  pwNote:'Смена или снятие пароля никого не выгоняет: кто уже внутри, остаётся. Пароль хранится на сервере только в виде хеша; панель его не показывает.',
  pwOld:'Этот адаптер не поддерживает пароли комнат (нужно обновить сервер).',pwShow:'Показать',
  playersH:'Игроки',name:'Игрок',role:'Роль',team:'Команда',place:'Где',noPlayers:'В комнате никого.',hall:'зал',
- roles:{guest:'Гость',jury:'Жюри',dj:'DJ',operator:'Оператор',host:'Ведущий'},kick:'Отключить',kickQ:'Отключить игрока?',kickT:n=>'«'+n+'» будет отключён. Он сможет зайти снова, пока вход открыт (это не бан).',
+ roles:{guest:'Гость',jury:'Жюри',bartender:'Бармен',dj:'DJ',operator:'Оператор',host:'Ведущий'},kick:'Отключить',kickQ:'Отключить игрока?',kickT:n=>'«'+n+'» будет отключён. Он сможет зайти снова, пока вход открыт (это не бан).',
  roleOk:(n,r)=>'«'+n+'»: роль «'+r+'»',evening:'Вечер',difficulty:'Сложность',solved:'Пройдено',teams:'Команды',noTeams:'Команд пока нет.',hunt:'Поиск',left:'осталось',
  diff:{easy:'лёгкая',normal:'обычная',hard:'сложная'},stage:'Сцена',nowPlaying:'Сейчас',nothing:'ничего не идёт',paused:'пауза',waiting:'ждёт загрузки',
  queue:'Очередь',empty:'пусто',films:'Фильмов в каталоге',fetcher:'сборщик фильмов',seen:'на связи',unseen:'не отвечает',noFilms:'Фильмы для сцены не настроены (сборщик фильмов не запущен) — это необязательно.',dj:'DJ-трек',lights:'Свет',
+ ny:'Новый год',nyLeft:'До полуночи по Москве',nyCame:y=>'Новый '+y+' год наступил',nyTest:'Идёт прогон: до полуночи',nyFinale:'Идёт прогон: финал у ёлки',nyEnds:'Прогон заканчивается',nyBtn:'Тестовый прогон (полночь через 90 секунд)',nyStop:'Остановить прогон',
+ nyQ:'Начать тестовый прогон?',nyT:n=>'Через 90 секунд в комнате наступит Новый год: предупреждение, таймер, отсчёт, финал у ёлки и поздравление. '+(n%10===1&&n%100!==11?'Это увидит '+n+' игрок':'Это увидят все игроки ('+n+')')+'. Настоящая полночь от этого не изменится.',nyYes:'Начать прогон',
+ nyNote:'Всё как в саму ночь: видят и слышат все, кто в комнате. Через 75 секунд после полуночи прогон кончается сам, ёлка становится прежней; ничего не выдаётся и не засчитывается.',
+ err:{new_year_near:'настоящий Новый год слишком близко (нельзя за 20 минут до него и 5 минут после)',new_year_off:'Новый год выключен на пульте ведущего',new_year_nobody:'в комнате никого нет, её мир стоит',new_year_test_runs:'прогон уже идёт'},
  danger:'Опасные действия',resetBtn:'Начать мир заново',resetQ:'Начать мир комнаты заново?',resetT:r=>'Всё, что накоплено в «'+r+'» (вечер, результаты, предметы), будет стёрто, все игроки комнаты отключатся. Отменить нельзя.',
  deleteBtn:'Удалить комнату',deleteQ:'Удалить комнату?',deleteT:r=>'«'+r+'» будет удалена вместе с её сохранением, все её игроки отключатся. Отменить нельзя.',
  create:'Новая комната',createNote:'Комната создаётся закрытой и сохраняется после выхода всех игроков. Откройте вход, когда будете готовы.',createLabel:'Название',createBtn:'Создать комнату',
@@ -919,10 +951,14 @@ const T={ru:{
  pwNote:'Changing or removing the password kicks nobody: players already inside stay. The server keeps only a hash; the panel never shows it.',
  pwOld:'This adapter has no room passwords (update the server).',pwShow:'Show',
  playersH:'Players',name:'Player',role:'Role',team:'Team',place:'Where',noPlayers:'Nobody in the room.',hall:'hall',
- roles:{guest:'Guest',jury:'Jury',dj:'DJ',operator:'Operator',host:'Host'},kick:'Disconnect',kickQ:'Disconnect player?',kickT:n=>'“'+n+'” will be disconnected. They can come back while entry is open (this is not a ban).',
+ roles:{guest:'Guest',jury:'Jury',bartender:'Bartender',dj:'DJ',operator:'Operator',host:'Host'},kick:'Disconnect',kickQ:'Disconnect player?',kickT:n=>'“'+n+'” will be disconnected. They can come back while entry is open (this is not a ban).',
  roleOk:(n,r)=>'“'+n+'”: role “'+r+'”',evening:'Evening',difficulty:'Difficulty',solved:'Solved',teams:'Teams',noTeams:'No teams yet.',hunt:'Hunt',left:'left',
  diff:{easy:'easy',normal:'normal',hard:'hard'},stage:'Stage',nowPlaying:'Now',nothing:'nothing on',paused:'paused',waiting:'loading',
  queue:'Queue',empty:'empty',films:'Films in the library',fetcher:'film fetcher',seen:'connected',unseen:'not answering',noFilms:'Stage films are not set up (no film fetcher running) — that is optional.',dj:'DJ track',lights:'Lights',
+ ny:'New Year',nyLeft:'Until midnight in Moscow',nyCame:y=>'New Year '+y+' has come',nyTest:'Test run: until midnight',nyFinale:'Test run: the finale at the tree',nyEnds:'The test run is ending',nyBtn:'Test run (midnight in 90 seconds)',nyStop:'Stop the test run',
+ nyQ:'Begin a test run?',nyT:n=>'In 90 seconds New Year comes in this room: the notice, the timer, the count, the finale at the tree and the greeting. '+(n===1?'1 player sees it':'All '+n+' players see it')+'. The real midnight does not change.',nyYes:'Begin the test run',
+ nyNote:'All of it as in the night itself: everybody in the room sees and hears it. It ends by itself 75 seconds after midnight, the tree is as it was before; nothing is given out or counted.',
+ err:{new_year_near:'the real New Year is too close (not within 20 minutes before it and 5 minutes after)',new_year_off:'New Year is switched off on the host’s desk',new_year_nobody:'nobody is in the room, its world stands still',new_year_test_runs:'a test run is going on already'},
  danger:'Dangerous actions',resetBtn:'Start the world over',resetQ:'Start this room’s world over?',resetT:r=>'Everything kept in “'+r+'” (evening, results, items) is wiped and every player in the room is disconnected. This cannot be undone.',
  deleteBtn:'Delete room',deleteQ:'Delete room?',deleteT:r=>'“'+r+'” is deleted with its save and every player in it is disconnected. This cannot be undone.',
  create:'New room',createNote:'A room starts closed and is kept after everyone leaves. Open entry when you are ready.',createLabel:'Name',createBtn:'Create room',
@@ -957,7 +993,7 @@ async function post(body,el){if(busy)return false;if(!usable()){if(el)status(el,
  busy=true;gate();if(el)status(el,'busy',L.busy);let kind='unknown',text=L.unknown;
  try{const r=await fetch(BASE+'/api/command',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Token':CSRF},body:JSON.stringify(body)});if(r.status===401){location.reload();return false}
   let j=null;try{j=await r.json()}catch(e){}
-  if(j&&j.ok){kind='ok';text='✓ '+L.done}else if(j&&j.code==='not_taken'){kind='bad';text=L.failed+L.notTaken}else if(j&&j.code!=='unknown'&&j.error){kind='bad';text=L.failed+j.error}
+  if(j&&j.ok){kind='ok';text='✓ '+L.done}else if(j&&j.code==='not_taken'){kind='bad';text=L.failed+L.notTaken}else if(j&&j.code!=='unknown'&&j.error){kind='bad';text=L.failed+(L.err[j.error]||j.error)}
  }catch(e){/* the connection broke after the command was sent: nobody can say */}
  finally{busy=false}
  if(el)status(el,kind,text);await refresh(true);return kind==='ok'}
@@ -975,6 +1011,12 @@ function renderCards(){const d=data;const rooms=d.rooms;const live=d.age<=10;con
   card(L.checkpoint,d.checkpoint_age==null?L.never:dur(d.checkpoint_age)+L.ago,null,d.checkpoint_age!=null&&d.checkpoint_age>900?'warn':''),
   card(L.version,ver||'—',mc?L.map+' '+String(mc).slice(0,10):null)])}
 function renderTabs(){const rooms=data.rooms;if(!rooms.find(r=>r.room===selected))selected=rooms[0]?.room;swap('tabs',JSON.stringify([lang,selected,rooms.map(r=>[r.room,r.open,r.password,r.count,r.capacity,r.ready])]),()=>rooms.length?rooms.map(r=>h('button',{type:'button',class:'tab',role:'tab','aria-selected':String(r.room===selected),onclick:()=>{selected=r.room;localStorage.setItem('panel-room',selected);render()}},h('span',{text:r.room}),h('small',{text:(r.ready?(r.open?L.open:L.closed):L.notReady)+(r.password?' · 🔒 '+L.locked:'')+' · '+r.count+'/'+(r.capacity||'—')}))):[h('p',{class:'empty',text:L.noRooms})])}
+// Seconds are counted on between two looks at the server.
+function yearText(ny){const left=ny.left-(Date.now()-lastOk)/1000,s=Math.max(0,Math.ceil(left)),two=n=>String(n).padStart(2,'0');
+ if(ny.test)return left>0?L.nyTest+' '+Math.floor(s/60)+':'+two(s%60):left>-47?L.nyFinale:L.nyEnds;
+ if(left<=0)return L.nyCame(ny.year);const d=Math.floor(s/86400),hh=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
+ return L.nyLeft+': '+(d?d+' '+L.d+' ':'')+(d||hh?hh+' '+L.h+' ':'')+m+' '+L.min+(d||hh?'':' '+s%60+' '+L.sec)}
+function yearTick(){const e=$('ny-clock'),r=data&&data.rooms.find(x=>x.room===selected);if(e&&r&&r.new_year)e.textContent=yearText(r.new_year)}
 function renderRoom(){const r=data.rooms.find(x=>x.room===selected);const box=$('room');if(!r){box.replaceChildren();keys.room=null;return}
  swap('room',JSON.stringify([lang,r]),()=>{
   const out=[];
@@ -1003,7 +1045,7 @@ function renderRoom(){const r=data.rooms.find(x=>x.room===selected);const box=$(
   const rows=[h('div',{class:'prow head'},h('span',{text:L.name}),h('span',{text:L.team}),h('span',{text:L.place}),h('span',{text:L.role}),h('span'))];
   const ps=sbox('players:'+r.room);
   for(const p of r.players.filter(p=>!p.server)){const rs=sbox('row:'+r.room+':'+p.actor,'rs');const nm=p.name||('#'+p.actor);
-   const sel=h('select',cmd(p.role==null,{'aria-label':L.role+': '+nm}),...['guest','jury','dj','operator','host'].map(v=>{const o=h('option',{value:v,text:L.roles[v]});if(v===(p.role||'guest'))o.selected=true;return o}));
+   const sel=h('select',cmd(p.role==null,{'aria-label':L.role+': '+nm}),...['guest','jury','bartender','dj','operator','host'].map(v=>{const o=h('option',{value:v,text:L.roles[v]});if(v===(p.role||'guest'))o.selected=true;return o}));
    sel.addEventListener('change',async()=>{const v=sel.value,grant=L.grantT[v];if(grant&&!await ask(L.grantQ(L.roles[v]),grant(nm),L.grantBtn)){sel.value=p.role||'guest';sel.blur();return}
     if(await post({action:'role',actor:p.actor,role:v,...ident(r)},rs))status(rs,'ok','✓ '+L.roleOk(nm,L.roles[v]));else sel.value=p.role||'guest';sel.blur()});
    rows.push(h('div',{class:'prow'},h('span',{class:'name'},nm,p.title?h('span',{class:'ttl',text:p.title.text}):null),h('span',{class:'meta',text:p.team||'—'}),h('span',{class:'meta',text:p.place||L.hall}),sel,
@@ -1021,6 +1063,12 @@ function renderRoom(){const r=data.rooms.find(x=>x.room===selected);const box=$(
     s.fetcher||s.films||(s.queue&&s.queue.length)?h('li',{},L.films+': '+(s.films??'—')+' · '+L.fetcher+': '+(s.fetcher?L.seen:L.unseen)):h('li',{class:'muted'},L.noFilms),
     s.dj_track?h('li',{},L.dj+': '+s.dj_track):null,h('li',{},L.lights+': '+(s.lights||'—')+(s.brightness!=null?' · '+s.brightness+'%':''))));
   out.push(h('div',{class:'grid2'},ev,sg));
+  // New Year: the moment as the world has it, and a test run of it (a world that knows none has no box)
+  const ny=r.new_year;if(ny){const yst=sbox('year:'+r.room);const why=!r.ready?L.notReady:r.count<1?L.err.new_year_nobody:ny.why?L.err[ny.why]||ny.why:'';
+   out.push(h('section',{class:'box'},h('h3',{text:L.ny}),h('div',{class:'row'},h('p',{id:'ny-clock',class:ny.test?'warn':'',text:yearText(ny)}),
+    ny.test?h('button',cmd(!r.ready,{type:'button',class:'danger',onclick:()=>post({action:'new_year_test',on:false,...ident(r)},yst)}),L.nyStop)
+           :h('button',cmd(!!why,{type:'button',onclick:async()=>{if(await ask(L.nyQ,L.nyT(r.count),L.nyYes))post({action:'new_year_test',on:true,...ident(r)},yst)}}),L.nyBtn)),
+    !ny.test&&why?h('p',{class:'muted small',text:why[0].toUpperCase()+why.slice(1)}):null,yst,h('p',{class:'muted small',text:L.nyNote})))}
   // danger zone
   const dst=sbox('danger:'+r.room);
   out.push(h('details',{class:'box danger'},h('summary',{text:L.danger}),h('div',{class:'row'},
@@ -1057,7 +1105,7 @@ async function refresh(force){if(inflight&&!force)return;inflight=true;try{const
 for(const b of document.querySelectorAll('[data-lang]'))b.onclick=()=>{lang=b.dataset.lang;L=T[lang];localStorage.setItem('panel-lang',lang);keys={};render()};
 $('create').onsubmit=async e=>{e.preventDefault();const n=$('create-name').value.trim();if(!n)return;if(await post({action:'create',room:n,app:'__APP__',version:'__VERSION__'},$('create-status'))){$('create-name').value='';selected=n;localStorage.setItem('panel-room',n)}};
 const lo=$('logout');if(lo)lo.onclick=async()=>{await fetch(BASE+'/logout',{method:'POST',headers:{'X-Admin-Token':CSRF}});location.reload()};
-render();refresh();setInterval(refresh,2500);setInterval(()=>{renderConn();gate()},1000);refreshLedger(true);setInterval(()=>refreshLedger(false),5000);
+render();refresh();setInterval(refresh,2500);setInterval(()=>{renderConn();gate();yearTick()},1000);refreshLedger(true);setInterval(()=>refreshLedger(false),5000);
 </script></body></html>'''
 
 # The login page alone is styled like the public landing (ServerHost/web: --night-0/2/3, --gold/--gold-2, --ink).
@@ -1379,11 +1427,17 @@ def main(argv=None):
             try:
                 req = json.loads(self.body())
                 if not isinstance(req, dict) or req.get("action") not in ("create", "open", "close", "delete", "kick", "role", "reset",
-                                                                          "password", "password_clear"):
+                                                                          "password", "password_clear", "new_year_test"):
                     raise ValueError("Unknown command")
                 action = req["action"]
                 if action == "role" and req.get("role") not in ROLES:
                     raise ValueError("Unknown role")
+                if action == "new_year_test":
+                    if not isinstance(req.get("on"), bool):
+                        raise ValueError("A test run is switched on or off")
+                    # It travels as a role for nobody (actor 0): every adapter hands that on unread (Server/src/engine.rs, RoleWord).
+                    req = {**{k: req[k] for k in ("room", "app", "version") if k in req},
+                           "action": "role", "actor": 0, "role": "new_year_test:on" if req["on"] else "new_year_test:off"}
                 if action == "create" and not (isinstance(req.get("room"), str) and 0 < len(req["room"].strip()) <= 80):
                     raise ValueError("Room name: 1-80 characters")
                 if action == "reset" and snapshot().get("backend") != "rust_native":

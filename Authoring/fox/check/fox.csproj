@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>latest</LangVersion><Nullable>disable</Nullable><ImplicitUsings>disable</ImplicitUsings><NoWarn>CS0649;CS0169;CS0414;CS0108;CS0660;CS0661;CS8632</NoWarn><EnableDefaultCompileItems>false</EnableDefaultCompileItems><Optimize>true</Optimize><DebugType>none</DebugType><AssemblyName>foxbench</AssemblyName><InvariantGlobalization>true</InvariantGlobalization></PropertyGroup>
+  <ItemGroup><Compile Include="Shim.cs;Main.cs" /><Compile Include="$(Tree)/Mod/StaticGltf.cs;$(Tree)/Mod/FoxWay.cs;$(Tree)/Mod/FoxBody.cs;$(Tree)/Mod/FoxActs.cs;$(Tree)/Mod/FoxRig.cs" />
+  <Reference Include="Newtonsoft.Json"><HintPath>/Users/server/Desktop/REPO/REPO_Data/Managed/Newtonsoft.Json.dll</HintPath></Reference></ItemGroup>
+</Project>

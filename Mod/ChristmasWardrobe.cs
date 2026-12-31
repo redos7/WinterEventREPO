@@ -112,6 +112,8 @@ namespace StarlightCabaret
             ("", "", ""), // FineryKin.Firebird
             ("", "", ""), // FineryKin.Sentinel
             (L.T("Гринч"), L.T("Похититель Рождества"), "Grinch"),
+            (L.T("Дед Мороз"), L.T("Хозяин зимы"), ""), (L.T("Снегурочка"), L.T("Внучка Деда Мороза"), ""), // HostSuits.Frost draws these two.
+            (L.T("Полночь"), L.T("Бармен · чёрный жилет"), "BartenderBlack"), (L.T("Глинтвейн"), L.T("Бармен · винный жилет"), "BartenderWine"), // 64, 65
         });
         // The first 49 tiles retain their indices. IDs 50–60 use separate
         // portraits or have no card, so the Grinch takes the next tile.
@@ -119,8 +121,9 @@ namespace StarlightCabaret
         internal static int PortraitIndex(int preset) => preset == GrinchPaint.Preset ? Pictured - 1 :
             preset is >= 1 and <= 49 ? preset - 1 : 0;
         internal static bool Exists(int preset) => preset >= 1 && preset <= Options.Count && Options[preset - 1].Model.Length > 0;
-        internal static bool Supported(int preset) => preset != GrinchPaint.Preset ||
-            !NativeCabaretClient.Active || NativeCabaretClient.Implements("grinch");
+        internal const int BartenderFirst = 64;
+        internal static bool Supported(int preset) => HostSuits.Guests(preset) ? HostSuits.KnownTo(preset) : !NativeCabaretClient.Active ||
+            (preset != GrinchPaint.Preset || NativeCabaretClient.Implements("grinch")) && (preset < BartenderFirst || NativeCabaretClient.Implements("bar"));
         static readonly AccessTools.FieldRef<GameplayManager, bool> CosmeticsVisible =
             AccessTools.FieldRefAccess<GameplayManager, bool>("cosmetics");
         static readonly AccessTools.FieldRef<PlayerCosmetics, bool> AwaitingSetup =
@@ -151,30 +154,31 @@ namespace StarlightCabaret
         // costumes instead of renumbering the existing tabs.
         internal static int Category(int preset) => preset switch
         {
-            >= 1 and <= 10 or >= 29 and <= 33 or GrinchPaint.Preset => 0,
+            >= 1 and <= 10 or >= 29 and <= 33 or GrinchPaint.Preset or >= HostSuits.Frost and < HostSuits.Frost + HostSuits.Pair => 0,
             >= 34 and <= 43 or >= 45 and <= 49 => 1,
             11 or 12 or 13 or 20 or 21 or 26 => 2,
             14 or 15 or 16 or 22 or 23 or 27 => 3,
             17 or 18 or 19 or 24 or 25 or 28 => 4,
+            BartenderFirst or BartenderFirst + 1 => 5,
             >= HostSuits.First and < HostSuits.First + HostSuits.Count => 4,
             _ when FineryKin.Any(preset) => 0,
             _ => throw new ArgumentOutOfRangeException(nameof(preset))
         };
         internal static string RequiredRole(int preset) => Category(preset) switch
         {
-            2 => "dj", 3 => "operator", 4 => "host", _ => null
+            2 => "dj", 3 => "operator", 4 => "host", 5 => "bartender", _ => null
         };
         internal static bool Allowed(int preset)
         {
             if (preset == Finery.Preset) return Finery.Mine;
             if (FineryKin.Is(preset)) return FineryKin.Mine(preset);
             if (!Supported(preset)) return false;
-            if (!Exists(preset) && !(HostSuits.Is(preset) && HostSuits.Known)) return false;
+            if (!Exists(preset) && !(HostSuits.Is(preset) && HostSuits.KnownTo(preset))) return false;
             string role = RequiredRole(preset);
             return role == null || NativeCabaretClient.Active && role == (string)StageRoles.Mine?["role"]?["kind"];
         }
         // (A server that has not heard of a host's suit is told its cover.)
-        int Chosen => Allowed(Selected) ? Selected : HostSuits.Is(Selected) && !HostSuits.Known && Allowed(HostSuits.Cover(Selected)) ? HostSuits.Cover(Selected) : 1;
+        int Chosen => Allowed(Selected) ? Selected : HostSuits.Is(Selected) && !HostSuits.KnownTo(Selected) && Allowed(HostSuits.Cover(Selected)) ? HostSuits.Cover(Selected) : 1;
         /// Which of the single ones is on, or 0.
         static int Fine => Finery.On && Finery.Ready ? Finery.Preset : FineryKin.Worn;
         /// In prison the robe is drawn over the choice, which stays (PrisonRobe.cs).
@@ -251,7 +255,7 @@ namespace StarlightCabaret
                 {
                     if (avatar == PlayerAvatar.instance) preset = Effective;
                     else if (online && avatar.photonView && avatar.photonView.Owner?.CustomProperties[Property] is int remote &&
-                             Exists(remote)) preset = remote;
+                             (Exists(remote) || HostSuits.Guests(remote))) preset = HostSuits.Drawn(remote);
                 }
                 Equip(target, preset);
                 if (avatar == PlayerAvatar.instance) Gear(target, preset);

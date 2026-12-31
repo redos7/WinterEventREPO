@@ -2,7 +2,7 @@
 from bisect import bisect_left, bisect_right
 from collections import Counter
 import json
-from math import degrees, hypot, atan2, isfinite
+from math import cos, degrees, hypot, atan2, isfinite, radians, sin
 from pathlib import Path
 from snow_world import accessor, estate, placed_prop, read_glb
 
@@ -165,6 +165,55 @@ def surface(mesh, plain, rail_samples, deck):
     print(f'{name}: {len(t):,} faces, seams OK' + (f', max slope {max_slope:.1f}°' if max_slope else ''))
 
 
+def tunnel_banks(terrain, meshes, world):
+    """The snow tunnel's banks lie at the end of the drifts, its strip of floor at the end of the gallery's deck (snow_tunnel.py).
+    They rest on other snow and against the tunnel's walls, so theirs is a rule of their own, and a harder one: every open edge ends
+    in other ground (4 cm over a crease of the old moraine at most), under the floor or inside a wall, and nothing is steeper than 50 degrees. Returns the parts without them, for the checks they always had."""
+    marks = terrain['tunnel']
+    parts = {p['name']:p for p in terrain['parts']}
+    drifts, deck = parts['Grounds drifts'], parts['Grounds gallery deck']
+    n, m = marks['vertices'], marks['triangles']
+    dn, dm = marks['deck']
+    bank = [[tuple(drifts['vertices'][i]) for i in f] for f in drifts['triangles'][m:]]
+    floor = [[tuple(deck['vertices'][i]) for i in f] for f in deck['triangles'][dm:]]
+    assert bank and floor and min(i for f in drifts['triangles'][m:] for i in f)>=n and min(i for f in deck['triangles'][dm:] for i in f)>=dn
+    rest = [[tuple(p['vertices'][i]) for i in f] for p,upto in ((drifts,m),(meshes['Grounds embankment'],None),(meshes['Glasswater creek and moraine'],None),(meshes['Frostline road deck'],None))
+            for f in p['triangles'][:upto] if all(-36<p['vertices'][i][0]<9 and p['vertices'][i][2]<-47 for i in f)]
+    def height(faces,x,z):
+        best = -.31
+        for a,b,c in faces:
+            if min(a[0],b[0],c[0])>x or max(a[0],b[0],c[0])<x or min(a[2],b[2],c[2])>z or max(a[2],b[2],c[2])<z: continue
+            d = (b[2]-c[2])*(a[0]-c[0])+(c[0]-b[0])*(a[2]-c[2])
+            if abs(d)<1e-12: continue
+            u = ((b[2]-c[2])*(x-c[0])+(c[0]-b[0])*(z-c[2]))/d; v = ((c[2]-a[2])*(x-c[0])+(a[0]-c[0])*(z-c[2]))/d
+            if min(u,v,1-u-v)>-1e-6: best = max(best,u*a[1]+v*b[1]+(1-u-v)*c[1])
+        return best
+    walls = [b for b in world['colliders'] if b['name'].startswith('Snow tunnel ')]
+    def walled(p):
+        for b in walls:
+            a = radians(b['yaw']); x,z = p[0]-b['center'][0],p[2]-b['center'][2]; u,v = x*cos(a)-z*sin(a),x*sin(a)+z*cos(a)
+            if abs(u)<b['size'][0]/2+.05 and abs(v)<b['size'][2]/2+.03 and abs(p[1]-b['center'][1])<b['size'][1]/2: return True
+        return False
+    for name,faces in (('banks',bank),('floor',floor)):
+        edges = Counter(); steep = 0.
+        for a,b,c in faces:
+            x,y,z = (p-q for p,q in zip(b,a)); u,w,s = (p-q for p,q in zip(c,a))
+            rise, area = hypot(y*s-z*w,x*w-y*u), z*u-x*s
+            assert area>1e-6, ('folded ground',name,a)
+            if degrees(atan2(rise,area))>steep: steep = degrees(atan2(rise,area)); worst = a,b,c
+            edges.update(((a,b),(b,c),(c,a)))
+        assert max(edges.values())==1 and steep<50, ('abrupt or doubled',name,steep,worst,max(edges.values()))
+        loose = [(p,q) for p,q in edges if (q,p) not in edges]
+        if name=='banks':
+            for p,q in loose:
+                for k in (0,.5,1):
+                    at = [a+(b-a)*k for a,b in zip(p,q)]
+                    assert at[1]<=max(height(rest,at[0],at[2]),height(floor,at[0],at[2]))+.04 or walled(at), ('open edge of a tunnel bank',at,height(rest,at[0],at[2]))
+        print(f'Snow tunnel {name}: {len(faces)} faces, {len(loose)} open edges, max slope {steep:.1f}°')
+    clean = lambda p,a,b: dict(p,vertices=p['vertices'][:a],triangles=p['triangles'][:b],**({'normals':p['normals'][:a]} if 'normals' in p else {}))
+    return {'Grounds drifts':clean(drifts,n,m),'Grounds gallery deck':clean(deck,dn,dm)}
+
+
 def check_glasswater(meshes):
     # Reconstruct the original GLB surfaces with the same handedness as
     # Unity. Every triangle must occur once, on its correct contact surface.
@@ -293,12 +342,15 @@ if __name__=='__main__':
     deck = check_floors(world,read('Mod/Venue/extras.json'),layout['ground'])
     meshes = {p['name']:p for p in world['meshes']}
     assert meshes['Grounds drifts']['snow'], 'missing packable field and apron snow'
-    parts = read('Mod/Grounds/terrain.json')['parts'] + read('Mod/Grounds/crawlway.json')['parts']
+    terrain = read('Mod/Grounds/terrain.json')
+    parts = terrain['parts'] + read('Mod/Grounds/crawlway.json')['parts']
+    alone = tunnel_banks(terrain,meshes,world)
     for part in [deck] + [p for p in parts if p['collide']]:
         name = part['name']
         assert all(meshes[name][k]==part[k] for k in ('vertices','triangles')), ('stale collision mesh',name)
         if part.get('snow') or part is deck:
-            surface(part,layout['ground'],len(world['express_path']),deck)
+            assert len(part['vertices'])<65535
+            surface(alone.get(name,part),layout['ground'],len(world['express_path']),deck)
     check_glasswater(meshes)
     check_clearances(world,meshes,layout)
     check_boiler(world)

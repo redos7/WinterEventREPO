@@ -134,6 +134,9 @@ pub struct Activities {
     /// Who sits in the small train there, and where: not saved.
     #[serde(skip)]
     pub glass_riders: std::collections::BTreeMap<i32, usize>,
+    /// Who stands in the basket on the great tree's rope (great_tree.rs). 0: nobody. Not kept: the basket is down again by morning.
+    #[serde(skip)]
+    pub hoisted: i32,
 }
 /// Everybody keeps theirs; only past any number that ever came would the oldest be forgotten.
 /// (2.35, finery.rs) Whose one of the single things is, as a hash, and since when.
@@ -392,9 +395,11 @@ impl Activities {
         self.berths.contains(actor) || self.night.seats.contains(actor)
             || self.sky.is_some_and(|s| s.actor == *actor)
             || self.glass_riders.contains_key(actor)
+            || self.hoisted == *actor && *actor != 0
     }
     pub fn detach(&mut self, actor: i32) {
         self.glass_riders.remove(&actor);
+        if self.hoisted == actor { self.hoisted = 0; }
         if self.sky.is_some_and(|s| s.actor == actor) { self.sky = None; }
         for owner in &mut self.night.seats {
             if *owner == actor { *owner = 0; }

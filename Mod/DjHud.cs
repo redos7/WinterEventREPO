@@ -76,26 +76,61 @@ namespace StarlightCabaret
         }
         static void Fill(RectTransform r){r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=r.offsetMax=Vector2.zero;}
 
-        /// The prompt's face itself (its glyphs are in its atlas; it cannot load its font file in the game to make more,
-        /// so neither a copy nor a new instance of it can draw them), with every Cyrillic letter: the letters it lacks are
-        /// drawn by TMP's own fallback chain (the face's list, then TMP's global fallbacks and default face) when that has
-        /// them; if not, a face the game ships with the whole alphabet (found by its character table) joins the face's
-        /// fallbacks, which draws only letters that would otherwise not draw at all.
+        // (2.37) The game's prompt face has no Russian letter of its own: all of them are borrowed. TextMeshPro writes a borrowed letter
+        // into the borrower's own table when it is first drawn, and it stays there for the whole game. So what looked like «the letters it
+        // lacks» was only what nobody had drawn yet, and those few came from the first complete face Unity happened to list: from our own
+        // bold one, once the device had made its alphabet. One fat letter in a word, another one in every game. Now the whole alphabet is
+        // borrowed at once and from one face, the game's own lender (TMP's fallbacks in their order); what that one has not comes from
+        // the face most like it, and never from one of ours while the game has any.
+        static readonly Dictionary<TMP_FontAsset,(TMP_FontAsset who,char what)> lenders=new Dictionary<TMP_FontAsset,(TMP_FontAsset,char)>();
+        static bool Ours(TMP_FontAsset f)=>f.name.StartsWith("Festive ",System.StringComparison.Ordinal);
+        /// A letter that is this face's own (not one it has borrowed); a face that draws its letters as they are asked for is asked.
+        static TMP_Character Own(TMP_FontAsset f,char c,bool ask)
+        {
+            var table=f.characterLookupTable;if(table==null)return null;
+            if(table.TryGetValue(c,out var have)){if(have.textAsset==f)return have;if(!ask)return null;table.Remove(c);}
+            return ask&&f.atlasPopulationMode!=AtlasPopulationMode.Static&&f.HasCharacter(c,false,true)&&table.TryGetValue(c,out have)&&have.textAsset==f?have:null;
+        }
+        /// How far two faces are apart: width and height of the letters both have, and how thick an upright is (all of it for one size of type).
+        static float Unlike(TMP_FontAsset a,TMP_FontAsset b)
+        {
+            float sum=0;int n=0;float pa=Mathf.Max(1,a.faceInfo.pointSize),pb=Mathf.Max(1,b.faceInfo.pointSize);
+            foreach(char c in "нораеилткв"+"HEnoI"){var x=Own(a,c,false);var y=Own(b,c,false);if(x?.glyph==null||y?.glyph==null)continue;var g=x.glyph.metrics;var h=y.glyph.metrics;n++;sum+=Mathf.Abs(g.horizontalAdvance/pa-h.horizontalAdvance/pb)+Mathf.Abs(g.height/pa-h.height/pb)+(c=='I'?6*Mathf.Abs(g.width/pa-h.width/pb):0);} // loc:keep (the letters themselves)
+            return n==0?9:sum/n;
+        }
+        /// The game's face itself, with every Cyrillic letter. (It cannot load its font file in the game to make more, so neither a copy nor
+        /// a new instance of it can draw them.)
         internal static TMP_FontAsset Alphabet(TMP_FontAsset face)
         {
-            if(!face)return face;
-            var lacking=Cyrillic.Where(c=>!face.HasCharacter(c,false,false)).ToArray();
-            if(lacking.Length==0){Fonts="the prompt's face "+face.name+" has the whole alphabet";return face;}
-            var chain=new List<TMP_FontAsset>();if(face.fallbackFontAssetTable!=null)chain.AddRange(face.fallbackFontAssetTable);
-            try{if(TMP_Settings.fallbackFontAssets!=null)chain.AddRange(TMP_Settings.fallbackFontAssets);if(TMP_Settings.defaultFontAsset)chain.Add(TMP_Settings.defaultFontAsset);}catch(System.Exception){}
-            // (Looked up, never added: a face that cannot load its file would only log errors trying.)
-            var cover=chain.FirstOrDefault(f=>f&&lacking.All(c=>f.HasCharacter(c,false,false)));
-            if(cover){Fonts="the prompt's face "+face.name+" lacks «"+new string(lacking)+"»; TMP's own fallback "+cover.name+" draws them";return face;}
-            var all=Resources.FindObjectsOfTypeAll<TMP_FontAsset>().Where(f=>f&&f!=face).ToArray();
-            var whole=all.FirstOrDefault(f=>f.atlasPopulationMode==AtlasPopulationMode.Static&&f.HasCharacters(Cyrillic,out uint[] _,false,false))??all.FirstOrDefault(f=>f.HasCharacters(Cyrillic,out uint[] _,false,false));
-            if(whole){var list=new List<TMP_FontAsset>{whole};if(face.fallbackFontAssetTable!=null)list.AddRange(face.fallbackFontAssetTable.Where(f=>f&&f!=whole));face.fallbackFontAssetTable=list;}
-            Fonts="the prompt's face "+face.name+" lacks «"+new string(lacking)+"»; "+(whole?whole.name+" joins its fallbacks":"left to TMP's own fallback chain ("+string.Join(", ",chain.Where(f=>f).Select(f=>f.name))+")")+" (of "+all.Length+" faces)";
+            if(!face||Ours(face))return face;
+            if(lenders.TryGetValue(face,out var known)&&known.who&&face.characterLookupTable.TryGetValue(known.what,out var still)&&still.textAsset==known.who)return face;
+            try{Borrow(face);}catch(System.Exception e){Fonts="the letters of "+face.name+" stay as they are: "+e.Message;Debug.LogWarning("[Starlight Cabaret] "+Fonts);}
             return face;
+        }
+        static void Borrow(TMP_FontAsset face)
+        {
+            var watch=System.Diagnostics.Stopwatch.StartNew();var table=face.characterLookupTable;var lacking=Cyrillic.Where(c=>Own(face,c,false)==null).ToArray();
+            if(lacking.Length==0){lenders[face]=(face,Cyrillic[0]);Fonts="the prompt's face "+face.name+" has the whole alphabet";return;}
+            var chain=new List<TMP_FontAsset>();void Add(IEnumerable<TMP_FontAsset> more){if(more!=null)foreach(var f in more)if(f&&f!=face&&!chain.Contains(f))chain.Add(f);}
+            Add(face.fallbackFontAssetTable?.Where(f=>f&&!Ours(f)));try{Add(TMP_Settings.fallbackFontAssets);Add(new[]{TMP_Settings.defaultFontAsset});}catch(System.Exception){}
+            // The first of them that has most of what is needed; none: the most like of all the faces there are, ours last.
+            TMP_FontAsset main=chain.FirstOrDefault(f=>lacking.Count(c=>Own(f,c,true)!=null)*4>=lacking.Length*3);
+            var others=Resources.FindObjectsOfTypeAll<TMP_FontAsset>().Where(f=>f&&f!=face&&f!=main).ToArray();
+            IEnumerable<TMP_FontAsset> ByLikeness(TMP_FontAsset to)=>others.OrderBy(f=>Ours(f)?1:0).ThenBy(f=>Unlike(to,f)).ThenBy(f=>f.name,System.StringComparer.Ordinal);
+            if(!main)main=ByLikeness(face).FirstOrDefault(f=>lacking.All(c=>Own(f,c,false)!=null));
+            if(!main){Fonts="the prompt's face "+face.name+" lacks "+lacking.Length+" letters and nobody has them (of "+others.Length+" faces)";Debug.LogWarning("[Starlight Cabaret] Letters: "+Fonts);return;}
+            // What it had borrowed before is forgotten, in every weight and style.
+            var had=new Dictionary<string,int>();foreach(var key in table.Where(p=>p.Value.textAsset!=face&&(p.Key&0xFFFFFF)<0x10000&&System.Array.IndexOf(lacking,(char)(p.Key&0xFFFFFF))>=0).Select(p=>p.Key).ToArray()){string who=table[key].textAsset?table[key].textAsset.name:"?";had.TryGetValue(who,out int k);had[who]=k+1;table.Remove(key);}
+            var rest=new Dictionary<string,string>();TMP_FontAsset[] near=null;
+            foreach(char c in lacking)
+            {
+                var letter=Own(main,c,true);if(letter==null){near??=ByLikeness(main).ToArray();foreach(var f in near)if((letter=Own(f,c,chain.Contains(f)))!=null){rest.TryGetValue(f.name,out string s);rest[f.name]=s+c;break;}}
+                if(letter!=null)table[c]=letter;
+            }
+            // (Asked for in another weight a face looks into its own list of lenders first.)
+            var list=new List<TMP_FontAsset>{main};if(face.fallbackFontAssetTable!=null)list.AddRange(face.fallbackFontAssetTable.Where(f=>f&&f!=main&&!Ours(f)));face.fallbackFontAssetTable=list;lenders[face]=(main,lacking.First(c=>Own(main,c,false)!=null));
+            Fonts="the prompt's face "+face.name+" borrows "+lacking.Length+" letters from "+main.name+(rest.Count>0?", but "+string.Join(", ",rest.Select(r=>"«"+r.Value+"» from "+r.Key)):"")+"; had borrowed "+(had.Count>0?string.Join(", ",had.OrderBy(h=>h.Key,System.StringComparer.Ordinal).Select(h=>h.Value+" from "+h.Key)):"none");
+            Debug.Log("[Starlight Cabaret] Letters: "+Fonts+" ("+watch.Elapsed.TotalMilliseconds.ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+" ms)");
         }
 
 

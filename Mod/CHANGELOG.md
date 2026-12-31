@@ -1,5 +1,57 @@
 # Changelog
 
+## 2.37.0
+
+**New Year's Eve.** Everybody needs this version, and so does the Event Server.
+
+- **New Year comes by itself at midnight, Moscow time.** Ten minutes before, everybody is told, and one key leads you to the great tree. In the last minute the tree shows the seconds, then it goes dark and counts from ten. On the stroke: music, comets, a new star, fireworks and paper streamers, for everybody at the same second. The host can switch it off.
+- **A bar next to the hall.** Walk in through the hall's glass wall or from the yard. The bartender mixes twelve cocktails: hold E and the hands do it all, or shake and stir yourself. Each one does something to whoever drinks it: your breath sparkles, ribbons of light wander round your shoulders, you walk as if on the moon. Look at the menu, tell the bartender out loud what you would like, and drop a coin in the jar. The bartender is appointed in the admin panel, like the host; the host can also open the bar to everybody. The neon sign bears the name of your server.
+- **One place for everything you own.** The row of cells at the bottom holds it all: goods from the stall, gifts, drinks. A digit takes a thing into your hand, the same digit puts it away. With more than nine kinds, 0 turns the page. E uses what you hold; holding E is its second use, and with a friend in front of you it gives the thing to them. No limit, nothing gets lost: what you leave waits for you under your name.
+- **The stall has three departments:** drinks and treats, for the evening, fireworks.
+- **Treats to share:** a mandarin whose peel comes off in one strip, a fortune cookie, a rooster lollipop you can whistle on, sushki to wear round your neck, hot chestnuts. A friend can ask you for a piece.
+- **For the evening:** a sky lantern you let go with a wish, glowing "2027" glasses, a postcard with your own words, soap bubbles that freeze in the frost, a glass bauble with your name on it.
+- **Fireworks you launch yourself:** a golden fountain, a Roman candle, chrysanthemum, golden willow, snowflake, firebird, northern lights, galaxy, a battery that writes 2027 across the sky, and a salvo of eight shells at once. E sets one down and lights it; hold E to set it down unlit, and anybody can put a match to it. Open sky only. The host can switch them off.
+- **The great tree** stands on a square of its own by the pond. Take an ornament from a basket and hang it on a bough, or wind yourself up to the top in the basket on a rope. Thousands of lights draw pictures on it: falling snow, a heart, 2027. The host chooses them and starts the lighting ceremony, for which everybody pulls the lever together.
+- **Open the presents under the great tree.** Shake one and listen, or hold E to open it: something from the stall is inside.
+- **A bottle of sparkling wine:** shake it, pop the cork, pour for your friends.
+- **Drinks pour like drinks.** A cup stays upright in your hand. Tip it and it runs over the lip, into another cup too, and the two mix. Look up and hold E to drink. The marshmallows float and are eaten one by one.
+- **The device on Tab:** pages turn left and right with Q and E, the side buttons of the mouse, or LB and RB. The left button calls a guest, the right one finds them. If you can't call from where you stand, it says why.
+- **Suggest a video:** open the device on Tab and paste a YouTube or VK link. The host sees who asked for what and decides. While a video loads, the screen shows its title and picture.
+- **Find a friend:** a star leaves your hand and flies ahead, and footsteps of light show in the snow behind it. It waits when you stop.
+- **Call a friend:** you ring a bell and a star rises above you. Whoever you call hears the bell from your side and sees the star over the roofs.
+- **The train's snow tunnel** is almost forty metres long now and opens onto the great tree through a row of arches.
+- **The fox is alive.** She roams the estate, hunts under the snow, and if you sit still, she comes closer. Feed her from your hand. Mind your mandarin.
+- **Ded Moroz and Snegurochka** stand first under **Esc → Costumes → Guests**, for everybody. His beard moves when he talks, and he carries a sack and a staff of ice. Take something in your hand and the staff goes on his back; stand still for a while and he knocks, and flowers of frost run out over the ground. She has a kokoshnik, a long plait and a muff to warm her hands in.
+- **Teams:** splitting the guests into teams moves nobody any more. The host seats them with a button of its own, **All to the train**.
+- **Prison of your own accord:** on Tab, pick yourself in the list and press **To prison**. You sit for five minutes and can leave at any moment.
+- **For server owners: rehearse New Year.** In the web panel press **Test run**: midnight comes 90 seconds later, with the notice, the countdown, the finale at the tree and the greeting, for everybody in the room. The real midnight stays where it is.
+- Digits 5 to 9 and 0 no longer pull a face while something lies under them. The other digits and the face wheel work as before.
+
+**Новый год.** Эта версия нужна всем, и серверу вечера тоже.
+
+- **Новый год наступит сам, в полночь по Москве.** За десять минут придёт весть, и одна клавиша приведёт вас к большой ёлке. В последнюю минуту ёлка покажет секунды, потом погаснет и посчитает от десяти. С ударом: музыка, кометы, новая звезда, салют и бумажные ленты, у всех в одну и ту же секунду. Ведущий может это выключить.
+- **Бар рядом с залом.** Вход через стеклянную стену зала или со двора. Бармен смешивает двенадцать коктейлей: удерживайте E, и руки всё сделают сами, или трясите и мешайте по-своему. Каждый коктейль что-то делает с тем, кто его выпил: дыхание искрится, вокруг плеч плывут ленты света, а походка становится лунной. Загляните в меню, скажите бармену вслух, что вам смешать, и бросьте ему монету. Бармена, как и ведущего, назначают в панели управления сервером, а ещё ведущий может открыть бар для всех. На неоновой вывеске имя вашего сервера.
+- **Всё ваше лежит в одном месте.** В ряду клеток внизу экрана и товары лавки, и подарки, и напитки. Цифра берёт вещь в руку, та же цифра убирает. Если видов больше девяти, 0 листает страницу. E — воспользоваться тем, что в руке, удерживать E — второе действие, а если перед вами друг, вещь достанется ему. Ограничений нет, и ничего не пропадает: что оставили, ждёт вас под вашим именем.
+- **В лавке три отдела:** напитки и угощения, для вечера, фейерверки.
+- **Угощения на компанию:** мандарин, с которого кожура сходит одной лентой, печенье с предсказанием, петушок, в который можно свистеть, сушки на шею, горячие каштаны. Друг может попросить у вас кусочек.
+- **Для вечера:** небесный фонарик, который отпускают с желанием, светящиеся очки «2027», открытка с вашими словами, мыльные пузыри, застывающие на морозе, стеклянный шар с вашим именем.
+- **Фейерверки, которые запускаете вы:** золотой фонтан, римская свеча, хризантема, золотая ива, снежинка, жар-птица, северное сияние, галактика, батарея, которая пишет в небе 2027, и залп из восьми шаров разом. E — поставить и поджечь, удерживать E — поставить без огня, и поджечь фитиль сможет любой. Только под открытым небом. Ведущий может их выключить.
+- **Большая ёлка** стоит на своей площади у пруда. Возьмите игрушку из корзины и повесьте на ветку или поднимитесь к верхушке в корзине на верёвке. Тысячи огней рисуют на ней картины: снегопад, сердце, «2027». Ведущий выбирает их и начинает зажжение: рычаг тянут все вместе.
+- **Подарки под большой ёлкой можно открывать.** Потрясите и послушайте или удерживайте E: внутри что-нибудь из лавки.
+- **Бутылка игристого:** встряхните, откройте, разлейте друзьям.
+- **Напитки льются по-настоящему.** Чашка в руке стоит ровно. Наклоните её, и напиток потечёт через край, хоть в чужую чашку, и смешается с тем, что там было. Посмотрите вверх и держите E, чтобы пить. Маршмеллоу плавают и съедаются по одному.
+- **Прибор на Tab:** страницы листаются влево и вправо клавишами Q и E, боковыми кнопками мыши или LB и RB. Левая кнопка мыши зовёт гостя, правая ищет. Если отсюда позвать нельзя, прибор напишет почему.
+- **Предложите видео:** откройте прибор на Tab и вставьте ссылку на YouTube или VK. Ведущий видит, кто что предложил, и решает сам. Пока видео грузится, на экране его название и картинка.
+- **Найти друга:** звезда вылетает из руки и летит впереди, а за ней на снегу загораются следы света. Остановитесь, и она подождёт.
+- **Позвать друга:** вы звоните в колокольчик, и над вами поднимается звезда. Тот, кого зовёте, слышит звон с вашей стороны и видит звезду над крышами.
+- **Снежный тоннель** теперь почти сорок метров, и рядом с большой ёлкой его стена превращается в ряд арок.
+- **Лиса ожила.** Она бродит по усадьбе, мышкует в снегу и, если посидеть тихо, подходит ближе. Покормите её с руки. И следите за мандарином.
+- **Дед Мороз и Снегурочка** стоят первыми в меню **Esc → Костюмы → Гости** и доступны всем. У него борода, которая шевелится, когда он говорит, мешок и ледяной посох. Возьмёте что-нибудь в руку, и посох уйдёт за спину. Постоите немного, и Дед Мороз стукнет им о землю: вокруг побегут ледяные цветы. У неё кокошник, длинная коса и муфта, в которой греются руки.
+- **Команды:** раздача гостей по командам больше никого не перемещает. В поезд ведущий сажает отдельной кнопкой **«Всех на поезд»**.
+- **Тюрьма по собственному желанию:** в Tab выберите в списке себя и нажмите **«В тюрьму»**. Срок пять минут, выйти можно в любой момент.
+- **Хозяевам сервера: репетиция Нового года.** В веб-панели нажмите **«Тестовый прогон»**: через 90 секунд для всех в комнате наступит полночь с предупреждением, отсчётом, финалом у ёлки и поздравлением. Настоящая полночь останется на своём месте.
+- Цифры с 5 по 9 и 0 больше не корчат рожицу, если под ними лежит вещь. Остальные цифры и колесо эмоций работают как раньше.
+
 ## 2.36.2
 
 - Choose the Grinch under **Esc → Costumes → Guests**. He raises one eyebrow and the heart on his strap beats. His green enamel lasts until you switch costumes.

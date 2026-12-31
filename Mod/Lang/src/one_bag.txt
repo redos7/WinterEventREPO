@@ -1,0 +1,72 @@
+=  · в инвентаре
+>  · in your inventory
+=  · в инвентаре, клавиша 
+>  · in your inventory, key 
+= Все чашки этого напитка сейчас у гостей — он подождёт в инвентаре
+> Every cup of this drink is out with guests, it will wait in your inventory
+= Использовать билет и сесть в поезд
+> Use the ticket and board the train
+= Костёр
+> Bonfire
+= Развести костёр
+> Light a bonfire
+= Рыбка для кота
+> Fish for the cat
+= горит двенадцать секунд, можно воткнуть в снег
+> burns for twelve seconds, stands in snow
+= горсть снежинок над головой
+> a handful of snowflakes overhead
+= дёрнуть за верёвочку: бумажный салют
+> pull the string for a burst of paper
+= место в экспрессе
+> a seat on the express
+= поджечь от огня и бросить
+> light it at a flame and throw it
+= подрумянить у огня
+> toast it by a fire
+= развести на улице, горит пять минут
+> light it outdoors, burns for five minutes
+= угостить кота у лавки
+> a treat for the cat at the stall
+= Бросить!
+> Throw it!
+= Зажечь от огня
+> Light it at the flame
+= Отдать
+> Give it
+= воткнуть горящий
+> plant the burning one
+= глоток за глотком, или одним махом
+> sip by sip, or all at once
+= Взять: 
+> Take: 
+= Воткнуть горящий огонь
+> Plant the burning sparkler
+= выбран в «Людях»
+> picked in People
+= место есть у всех
+> everybody has room for it
+= место есть у всех · на руках в зале сразу до двух
+> everybody has room for it · up to two out in the hall at once
+= место есть у всех · на руках в зале сразу до трёх
+> everybody has room for it · up to three out in the hall at once
+= Подарок ложится в инвентарь к каждому, монеты не тратятся.
+> A gift goes into each guest's inventory and costs no coins.
+= По 3
+> 3 each
+= по 3
+> 3 each
+=  · подарок ложится в инвентарь к каждому
+>  · a gift goes into each guest's inventory
+= МЕСТО У ПОЛУЧАТЕЛЕЙ
+> ROOM THEY HAVE
+= Выбрать в инвентаре
+> Choose in the inventory
+= Глоток
+> Sip
+= пить
+> drink
+= Пусто
+> Empty
+= бросить, глядя вверх — пить
+> throw it, looking up drink

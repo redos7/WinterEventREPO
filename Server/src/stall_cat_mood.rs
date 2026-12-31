@@ -994,7 +994,7 @@ mod stall_cat_tests_mood {
         stand(&mut r, 1, at + Vector::Z * 0.6, Vector::ZERO);
         r.tick = crate::ticks(20.);
         r.festive.cat.roam = Some(CatPath::new(Rest, r.tick - 50, at, 0., at, 0., false, &[]));
-        r.festive.bags.entry(1).or_default().treats = 1;
+        r.stock_up(1, BAG_TREAT, 1); r.goods_take(1, BAG_TREAT.into()).unwrap();
         r.visit_cat(1, CatVisit::Feed).unwrap();
         let fed = r.festive.cat.memory.bond(1);
         assert!(fed > 0.3 && r.festive.cat.temper[1] > 10);

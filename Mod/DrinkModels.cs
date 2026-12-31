@@ -39,6 +39,7 @@ namespace StarlightCabaret
             if(night!=null)return night;
             night=new MaterialPropertyBlock();night.CopySHCoefficientArraysFrom(new[]{NightLight});return night;
         }
+        internal DrinkLiquid.Look Look(int kind)=>kind>=0&&kind<6?liquids[kind]:null;
         /// Every drink's liquid, once a frame (after the vessels are where the server has them).
         internal void Frame()=>DrinkLiquid.Frame(poured);
         void Load(int index)
@@ -96,13 +97,13 @@ namespace StarlightCabaret
                 drink.SetTexture("_PaintTex",paint);var amb=new Color(.055f,.045f,.075f);drink.SetColor("_Ambient",amb);drink.SetColor("_Body",scatter);drink.SetVector("_Absorb",Absorb[index]);
                 drink.SetVector("_Shape",new Vector4(shape.K.Axis,shape.Bottom,shape.K.Lip,shape.RadiusMost));drink.SetVector("_Finish",Finish[index]);drink.SetFloatArray("_Profile",shape.Profile(tuck));
             }
-            liquids[index]=new DrinkLiquid.Look{Shape=shape,Volume=volume,Drink=drink,Surface=surface,Body=body,Finish=mat,Raft=Raft(shape,Files[index]),Dregs=Dregs(shape,Files[index]),Remains=dregs,
+            liquids[index]=new DrinkLiquid.Look{Shape=shape,Volume=volume,Drink=drink,Surface=surface,Body=body,Finish=mat,Loose=Loose(shape,Files[index]),Dregs=Dregs(shape,Files[index]),Remains=dregs,
                 Steam=shape.K.Air==1?Puff(ref steam,"Drink steam",false,3005):null,Bubble=shape.K.Air==2?Puff(ref bubble,"Drink bubble",true,3002):null,
                 SurfaceTriangles=LiquidShape.SurfaceTriangles(),BandTriangles=shape.K.Glass?LiquidShape.BandTriangles(LiquidShape.SurfaceVertices):null,Light=Night()};
             // The mesh and texture uploads own these now. Keep only the small hull for fitting.
             shape.Vertices=shape.Normals=null;shape.Uv=null;shape.Opaque=shape.Clear=null;shape.Painted=null;
-            var raft=shape.Raft;
-            if(raft!=null){raft.Vertices=raft.Normals=null;raft.Uv=null;raft.Triangles=null;}
+            foreach(var raft in shape.Loose){raft.Vertices=raft.Normals=null;raft.Uv=null;raft.Triangles=null;}
+            shape.Raft=null;
         }
         // ---- (2.34.33) made ready on workers from the join's click: the model read, its atlas decoded with its mips
         // (native memory, WorkerImage/WorkerDxt), the drink cut out of the shell (LiquidShape is arithmetic only)
@@ -182,6 +183,12 @@ namespace StarlightCabaret
             m.renderQueue=(int)RenderQueue.Transparent;
             return m;
         }
+        /// A drink in the air: shining, thick as cocoa or clear as tea.
+        internal Material Pouring(bool clear)
+        {
+            if(clear){var m=Glass("Drink running, clear");Smooth(m,.95f);return m;}
+            var t=Lit("Drink running, thick");Smooth(t,.88f);if(t.HasProperty("_Metallic"))t.SetFloat("_Metallic",0);return t;
+        }
         // Unlit, blended, coloured by the particle or vertex: a soft puff of steam, or a bubble (a bright rim round a clear middle).
         Material steam,bubble;
         Material Puff(ref Material made,string name,bool ring,int queue)
@@ -207,10 +214,15 @@ namespace StarlightCabaret
             }
             assets.Add(made);return made;
         }
-        Mesh Raft(LiquidShape shape,string name)
+        Mesh[] Loose(LiquidShape shape,string name)
         {
-            var f=shape.Raft;if(f==null)return null;
-            var mesh=new Mesh{name=name+" garnish",vertices=f.Vertices,normals=f.Normals,uv=f.Uv};mesh.SetTriangles(f.Triangles,0,true);mesh.UploadMeshData(true);assets.Add(mesh);return mesh;
+            var made=new Mesh[shape.Loose.Length];
+            for(int i=0;i<made.Length;i++)
+            {
+                var f=shape.Loose[i];var mesh=new Mesh{name=name+" topping "+i,vertices=f.Vertices,normals=f.Normals,uv=f.Uv};
+                mesh.SetTriangles(f.Triangles,0,true);mesh.UploadMeshData(true);assets.Add(mesh);made[i]=mesh;
+            }
+            return made;
         }
         // What an emptied cup keeps: a film of the drink over its bottom (a little way up a glass's narrow foot).
         Mesh Dregs(LiquidShape shape,string name)

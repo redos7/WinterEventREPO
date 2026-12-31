@@ -18,7 +18,7 @@ namespace StarlightCabaret
     internal sealed partial class RouteExtras : MonoBehaviour
     {
         const float CrossingS = 52, StreamS = 168, FoxFrom = 180, FoxTo = 214, FoxSide = 4.6f;
-        EstateLife craft; Action<float,float> stride;
+        EstateLife craft; Action<float,float> stride; FoxRunner runner;
         RouteSights sights; ScenicTrack track; Transform root;
         GameObject crossing, stream, fox; readonly Transform[] arms = new Transform[2]; Light[] lamps; EstateLife.Team team;
         sealed class Skater
@@ -123,7 +123,8 @@ namespace StarlightCabaret
         {
             var at = Holder("Route fox", FoxFrom); fox = at; fox.transform.SetParent(transform, false);
             for (int i = 0; i < foxGround.Length; i++) { float s = FoxFrom - 4 + i; var w = sights.Beside(s, FoxSide, 0); foxGround[i] = sights.Ground(w, w.y - 1); }
-            stride=craft.Runner(fox.transform);
+            // The fox of the estate herself; where she cannot be made, the old runner.
+            try{runner=new FoxRunner(fox.transform,sights.owned);}catch(Exception e){Debug.LogWarning("[Starlight Cabaret] The fox beside the train: "+e.Message);runner=null;stride=craft.Runner(fox.transform);}
             fox.SetActive(false);
             var shader = new[] { "Sprites/Default", "Particles/Standard Unlit", "Universal Render Pipeline/Particles/Unlit" }.Select(Shader.Find).FirstOrDefault(x => x && x.isSupported);
             if (shader)
@@ -211,7 +212,7 @@ namespace StarlightCabaret
                 fox.SetActive(runs);
                 if (!runs && snow && foxSeen > 0) for (int q = 0; q < 30; q++) snow.Emit(new ParticleSystem.EmitParams { position = fox.transform.position + Vector3.up * .3f, velocity = Vector3.up * 2 + UnityEngine.Random.insideUnitSphere * 1.5f, startSize = .18f, startLifetime = 1f, startColor = new Color(.93f, .96f, 1f, .9f) }, 1);
                 if (runs && yip && yipClip) { yip.transform.position = root.TransformPoint(sights.Beside(sights.CoachS(0), FoxSide, 0)); yip.PlayOneShot(yipClip); }
-                foxSeen = runs ? t : -1;
+                foxSeen = runs ? t : -1; if (runs) runner?.Reset();
             }
             if (runs && foxSeen > 0 && !foxYipped && t - foxSeen > 3.2f && yip && yipClip) { foxYipped = true; yip.transform.position = fox.transform.position; yip.PlayOneShot(yipClip); }
             if (!runs) foxYipped = false;
@@ -223,7 +224,7 @@ namespace StarlightCabaret
                 float phase=preview ? (t-foxSeen)*15 : distance*(2*Mathf.PI/1.92f);
                 float Glance(float centre,float width)=>Mathf.SmoothStep(1,0,Mathf.Abs(distance-centre)/width);
                 float watch=Glance(5,3.1f)+Glance(16,4.2f)+Glance(29,2.6f);
-                stride(phase,watch);
+                if(runner!=null)runner.Step(preview ? (t-foxSeen)*5 : distance,preview ? 5 : v,watch,Mathf.Sign(-FoxSide),t,Time.deltaTime,Vector3.Distance(eye,fox.transform.localPosition));else stride(phase,watch);
                 PlaceFox(cs,FoxSide+.52f*Mathf.Sin(distance*.37f)-.08f*watch);
                 float hop = Mathf.Pow(Mathf.Sin(phase),2);
                 if (snow && hop < .15f && t>=nextSpray) { nextSpray=t+.13f; snow.Emit(new ParticleSystem.EmitParams { position = fox.transform.position, velocity = Vector3.up * .6f + UnityEngine.Random.insideUnitSphere * .4f, startSize = .1f, startLifetime = .6f, startColor = new Color(.93f, .96f, 1f, .8f) }, 3); }

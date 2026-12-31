@@ -37,7 +37,7 @@ namespace StarlightCabaret
             if(seat<0||seat>=Seats.Length||!Seats[seat])return false;
             var t=Seats[seat];string kind=SeatKinds.TryGetValue(seat,out var k)?k:"Chair";
             facing=Quaternion.LookRotation(-t.forward,Vector3.up);
-            float forward=kind=="Bench"?.06f:kind=="LogSeat"?0f:.12f;
+            float forward=kind=="Bench"||kind=="BarBench"?.06f:kind=="LogSeat"||kind=="BarStool"?0f:kind=="BarChair"?.04f:.12f;
             surface=t.position.y+(kind=="Bench"?.495f:kind=="LogSeat"?.5f:.455f);
             at=t.position+facing*Vector3.forward*forward;return true;
         }
@@ -52,6 +52,16 @@ namespace StarlightCabaret
         }
         /// (2.34.46) The courtyard fire's logs and their boxes, and the two old ones an earlier server still has (CourtFire).
         internal readonly List<GameObject> CourtNew = new List<GameObject>(), CourtOld = new List<GameObject>();
+        /// The snow tunnel (SnowTunnel) with its boxes, and the shed, handrails and lanterns that a world without `snow_tunnel` still has there.
+        internal readonly List<GameObject> TunnelNew = new List<GameObject>(), TunnelOld = new List<GameObject>();
+        internal bool? TunnelShown { get; private set; } int tunnelParts;
+        internal void ShowTunnel(bool shown)
+        {
+            // (the grounds are built in steps: what joined the lists since the last look is set too)
+            int parts=TunnelNew.Count+TunnelOld.Count;if(TunnelShown==shown&&parts==tunnelParts)return;TunnelShown=shown;tunnelParts=parts;
+            foreach(var o in TunnelNew)if(o)o.SetActive(shown);
+            foreach(var o in TunnelOld)if(o)o.SetActive(!shown);
+        }
         internal readonly List<(int index,Vector3 at,float face)> CourtSeats = new List<(int,Vector3,float)>();
         /// Where the little pile of firewood stands (x, -, z) and its turn.
         internal Vector4? CourtWood { get; private set; }
@@ -415,6 +425,9 @@ namespace StarlightCabaret
                 indices.RemoveRange((int)crossing["start"],(int)crossing["count"]);
                 trestle.SetTriangles(indices,slot,false);
             }
+            // The handrails that stood where the snow tunnel's walls are now leave the mesh, drawn and solid; a copy to look at stays for an older world.
+            Mesh oldRails=null;Material[] oldRailPaints=null;int railMesh=-1;
+            if(beyond["tunnelRails"] is JArray walled&&walled.Count>0){railMesh=(int)walled[0]["mesh"];oldRails=SnowTunnel.TakeRails(meshes[railMesh],palettes[railMesh],walled,beyond["railCut"] as JObject,out oldRailPaints);owned.Add(oldRails);}
             foreach(var n in doc["nodes"])
             {
                 yield return null;
@@ -459,6 +472,12 @@ namespace StarlightCabaret
                         go.AddComponent<MeshCollider>().sharedMesh=meshes[i];continue;
                     }
                     var renderer=go.AddComponent<MeshRenderer>();renderer.sharedMaterials=Paints(name,palettes[i]);
+                    if(name==SnowTunnel.OldShed)TunnelOld.Add(go);
+                    if(oldRails&&i==railMesh)
+                    {
+                        var bars=Child("Old rails by the snow shed");bars.AddComponent<MeshFilter>().sharedMesh=oldRails;var seen=bars.AddComponent<MeshRenderer>();seen.sharedMaterials=oldRailPaints;
+                        seen.lightProbeUsage=LightProbeUsage.CustomProvided;seen.SetPropertyBlock(nightBounce);TunnelOld.Add(bars);
+                    }
                     renderer.lightProbeUsage=LightProbeUsage.CustomProvided;
                     renderer.reflectionProbeUsage=ReflectionProbeUsage.BlendProbes;
                     renderer.SetPropertyBlock(nightBounce);
@@ -485,6 +504,7 @@ namespace StarlightCabaret
                     else if(name.StartsWith("East casement",StringComparison.Ordinal))lamp.intensity*=NightLevels.Moonlight;
                     else if(OutdoorLamps.Any(o=>name.StartsWith(o,StringComparison.Ordinal)))lamp.intensity*=NightLevels.LampsOutdoors;
                     else if(!name.EndsWith(" fire",StringComparison.Ordinal))lamp.intensity*=NightLevels.Lamps;
+                    if(name.StartsWith(SnowTunnel.OldLamp,StringComparison.Ordinal))TunnelOld.Add(go);
                     if(name.StartsWith("Moon shaft ",StringComparison.Ordinal))
                     {
                         var q=n["rotation"];
@@ -545,6 +565,8 @@ namespace StarlightCabaret
                     }
                     var o=Child(label+" collision");o.transform.localPosition=V(g["center"]);o.transform.localRotation=Quaternion.Euler(0,(float)g["yaw"],0);var added=o.AddComponent<BoxCollider>();added.size=V(g["size"]);solid.Add((label,added));if((string)g["unless"]=="snow")snowmenAsBlocks.Add(added);
                     if((string)g["unless"]=="court_logs"){o.SetActive(false);CourtOld.Add(o);}
+                    if((string)g["unless"]=="snow_tunnel"){o.SetActive(false);TunnelOld.Add(o);}
+                    if((string)g["needs"]=="snow_tunnel")TunnelNew.Add(o);
                     if((string)g["needs"]=="court_logs"){CourtNew.Add(o);if(label=="Grounds court firewood"){var c=V(g["center"]);CourtWood=new Vector4(c.x,0,c.z,(float)g["yaw"]);}}
                 }
                 if(beyond["stall"] is JObject stall){Stall=V(stall["counter"]);var stock=V(stall["stock"]);StallHut=new Vector3(stock.x,Stall.Value.y,stock.z);}
@@ -587,6 +609,7 @@ namespace StarlightCabaret
                     }
                     foreach(var pair in sets)SeatSets[pair.Key]=pair.Value.ToArray();
                     if(Seats.Any(t=>!t))throw new InvalidDataException("Missing seat out of doors");
+                    Bar.Lay(this,Child); // the bar's twenty after them, asleep until the world has the bar
                 }
             }
             if(Tables.Count!=(int)extra["tables"] || Arrivals.Length!=(int)extra["seats"] || AudienceStars.Count!=Tables.Count || TableLights.Count!=Tables.Count || Gifts.Count!=4 || !StageLight || !BeaconLight || FestivalStations.Length!=3 || FestivalStars.Any(r=>!r))throw new InvalidDataException("Incomplete cabaret");

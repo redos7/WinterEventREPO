@@ -87,8 +87,18 @@ struct EscapePlan {
     cart: CartPlan,
 }
 fn escape_plan() -> &'static EscapePlan {
-    static PLAN: std::sync::OnceLock<EscapePlan> = std::sync::OnceLock::new();
-    PLAN.get_or_init(|| serde_json::from_str(include_str!("../data/prison_escape.json")).expect("invalid prison escape"))
+    // (One with the bar, one without: bar_on.)
+    static PLANS: [std::sync::OnceLock<EscapePlan>; 2] = [const { std::sync::OnceLock::new() }; 2];
+    PLANS[usize::from(bar_on())].get_or_init(|| {
+        let mut plan: EscapePlan = serde_json::from_str(include_str!("../data/prison_escape.json")).expect("invalid prison escape");
+        // The cellar's doors made way for the bar (bar_place.rs): further along the same glass wall. The mod does the same (PrisonYard.cs).
+        let by = if bar_on() { bar_plan().cellar.by } else { [0.; 3] };
+        for k in 0..3 {
+            plan.shelf.door[k] += by[k];
+            for solid in plan.shelf.door_solids.iter_mut() { solid[k] += by[k]; }
+        }
+        plan
+    })
 }
 /// The hole behind the stone and the cleft behind the shelf as boxes, [x, y, z, w, h, d], through a wall half a metre thick.
 fn escape_plugs() -> [[f32; 6]; 2] {

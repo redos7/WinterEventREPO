@@ -667,6 +667,7 @@ namespace StarlightCabaret
                 if (bellRoot) RingBell(.48f, "cat");
                 else if (Sound(bellClip, home, .48f)) Count("bell cat");
             }
+            Fox.StallCatAt = visible ? cat.HeadAt : (Vector3?)null;
             if (!visible && catSounds && catSounds.isPlaying) catSounds.Stop();
             if (!purr || !purrClip) return;
             purr.volume = visible ? Mathf.MoveTowards(purr.volume, cat.Purr, dt * 1.5f) : 0;

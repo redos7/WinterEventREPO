@@ -85,6 +85,15 @@ pub enum ScreenCommand {
     Wait { on: bool },
     /// Host: have the fetcher try a refused video again.
     Again { item: u32 },
+    /// (2.37, screen_wishes.rs) Anybody: suggest a video by its link; take one's own suggestion back.
+    Wish { link: String },
+    WishBack { n: u32 },
+    /// Host: a suggestion into the queue, onto the screen, or not tonight; all of them away; whether any are taken.
+    WishQueue { n: u32 },
+    WishShow { n: u32 },
+    WishNo { n: u32 },
+    WishClear,
+    Wishes { on: bool },
 }
 
 /// What the fetcher says (status.json). Everything in it is checked before it reaches a client.
@@ -109,6 +118,9 @@ pub struct FetchStatus {
     /// The paid spare way is used up: a calm word for the hosts, nothing else changes.
     #[serde(default)]
     pub spare_used: bool,
+    /// (2.37) Title and picture of every id asked for, before anything of the video.
+    #[serde(default)]
+    pub cards: BTreeMap<String, FetchCard>,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct FetchVideo {
@@ -194,8 +206,13 @@ struct ScreenItem {
     again_at: Option<u64>,
     /// It came in with a karaoke song, and goes with it.
     karaoke: bool,
+    /// <base><id>-card/poster.jpg is there.
+    poster: bool,
 }
 impl ScreenItem {
+    fn new(item: u32, source: ScreenSource, id: String) -> Self {
+        Self { item, source, id, title: String::new(), duration: 0., state: ScreenState::Preparing, error: String::new(), key: String::new(), seg: 0., have: Vec::new(), ready: Default::default(), failed: Default::default(), work: Value::Null, small: false, again: 0, again_at: None, karaoke: false, poster: false }
+    }
     fn segments(&self) -> u32 { if self.seg > 0. && self.duration > 0. { (self.duration / self.seg).ceil() as u32 } else { 0 } }
     fn complete(&self) -> bool { let n = self.segments(); n > 0 && self.have.iter().any(|r| r[0] == 0 && r[1] >= n) }
     /// How far from `at` (seconds) the segments are there without a gap: the end of that stretch, or None.
@@ -252,12 +269,14 @@ pub(crate) struct Screen {
     able: std::collections::BTreeSet<i32>,
     loads: BTreeMap<i32, ScreenLoad>,
     without: BTreeMap<i32, u64>,
+    /// What the guests suggest (screen_wishes.rs).
+    wishes: Wishes,
 }
 #[derive(Clone, Debug)]
 struct ScreenLoad { item: u32, pct: u8, ok: bool, why: &'static str }
 impl Default for Screen {
     fn default() -> Self {
-        Self { queue: Vec::new(), films: BTreeMap::new(), serial: 0, current: None, volume: SCREEN_DEFAULT_VOLUME, base: String::new(), fetcher_seen: false, vk: false, bases: Vec::new(), spare_used: false, wait: true, able: Default::default(), loads: BTreeMap::new(), without: BTreeMap::new() }
+        Self { queue: Vec::new(), films: BTreeMap::new(), serial: 0, current: None, volume: SCREEN_DEFAULT_VOLUME, base: String::new(), fetcher_seen: false, vk: false, bases: Vec::new(), spare_used: false, wait: true, able: Default::default(), loads: BTreeMap::new(), without: BTreeMap::new(), wishes: Wishes::default() }
     }
 }
 
@@ -405,6 +424,7 @@ impl Room {
             return Ok(());
         }
         match &command {
+            ScreenCommand::Wish { .. } | ScreenCommand::WishBack { .. } | ScreenCommand::WishQueue { .. } | ScreenCommand::WishShow { .. } | ScreenCommand::WishNo { .. } | ScreenCommand::WishClear | ScreenCommand::Wishes { .. } => return self.wish_command(actor, command),
             ScreenCommand::Able => { self.screen.able.insert(actor); return Ok(()); }
             ScreenCommand::Load { item, pct, ok, why } => {
                 // (No `revision` here: sixty clients report every second.)
@@ -453,6 +473,7 @@ impl Room {
         let now = self.tick;
         match command {
             ScreenCommand::Ready { .. } | ScreenCommand::Able | ScreenCommand::Load { .. } | ScreenCommand::Force | ScreenCommand::Wait { .. } | ScreenCommand::Again { .. } => unreachable!(),
+            ScreenCommand::Wish { .. } | ScreenCommand::WishBack { .. } | ScreenCommand::WishQueue { .. } | ScreenCommand::WishShow { .. } | ScreenCommand::WishNo { .. } | ScreenCommand::WishClear | ScreenCommand::Wishes { .. } => unreachable!(),
             ScreenCommand::Add { link } | ScreenCommand::Film { id: link } => {
                 let (source, id) = if source == ScreenSource::Plex {
                     if !self.screen.films.contains_key(&link) { return Err("unknown_film".into()); } (source, link)
@@ -460,7 +481,8 @@ impl Room {
                 if self.screen.queue.iter().any(|i| i.id == id) { return Err("already_queued".into()); }
                 if self.screen.queue.len() >= SCREEN_QUEUE { return Err("queue_full".into()); }
                 self.screen.serial += 1;
-                self.screen.queue.push(ScreenItem { item: self.screen.serial, source, id, title: String::new(), duration: 0., state: ScreenState::Preparing, error: String::new(), key: String::new(), seg: 0., have: Vec::new(), ready: Default::default(), failed: Default::default(), work: Value::Null, small: false, again: 0, again_at: None, karaoke: false });
+                self.wish_queued(&id, self.screen.serial);
+                self.screen.queue.push(ScreenItem::new(self.screen.serial, source, id));
             }
             ScreenCommand::Show { item } => {
                 let index = self.screen_item(item)?;
@@ -600,6 +622,7 @@ impl Room {
     /// playable one in the queue, or leaves it free.
     fn screen_step(&mut self) {
         self.screen_watch();
+        self.wishes_step();
         let Some(c) = self.screen.current else { return };
         let Some(index) = self.screen.queue.iter().position(|i| i.item == c.item) else { self.screen.current = None; self.revision += 1; return };
         let duration = self.screen.queue[index].duration;
@@ -642,6 +665,7 @@ impl Room {
         if alive != self.screen.fetcher_seen { self.screen.fetcher_seen = alive; changed = true; }
         let vk = status.sources.iter().any(|s| s == "vk");
         if alive && vk != self.screen.vk { self.screen.vk = vk; changed = true; }
+        changed |= self.screen_cards_read(&status.cards);
         let (tick, on_screen) = (self.tick, self.screen.current.map(|c| c.item));
         for entry in &mut self.screen.queue {
             let Some(v) = status.videos.get(&entry.id) else { continue };
@@ -684,7 +708,7 @@ impl Room {
         let s_vk = s.vk;
         json!({
             "poster_base": s.base, "films": s.films, "fetcher": s.fetcher_seen, "volume": s.volume, "wait": s.wait, "spare_used": s.spare_used, "sources": SCREEN_SOURCES.iter().filter(|s| **s != "vk" || s_vk).collect::<Vec<_>>(),
-            "queue": s.queue.iter().map(|i| json!({"item": i.item, "source": i.source, "id": i.id, "title": i.title, "duration": i.duration, "state": i.state, "error": i.error, "made": i.made()})).collect::<Vec<_>>(),
+            "bases": s.bases, "queue": s.queue.iter().map(|i| json!({"item": i.item, "source": i.source, "id": i.id, "title": i.title, "duration": i.duration, "state": i.state, "error": i.error, "made": i.made(), "poster": i.poster})).collect::<Vec<_>>(),
         })
     }
     /// What is on the screen and where (changes on every command, and as segments are made: a key of its own).
@@ -693,7 +717,7 @@ impl Room {
         let Some(c) = s.current else { return Value::Null };
         let Some(i) = s.queue.iter().find(|i| i.item == c.item) else { return Value::Null };
         json!({
-            "item": c.item, "source": i.source, "owner": i.source.role(), "title": i.title, "duration": i.duration,
+            "item": c.item, "source": i.source, "owner": i.source.role(), "id": i.id, "poster": i.poster, "title": i.title, "duration": i.duration,
             "playing": c.playing, "waiting": c.waiting, "tick": c.tick, "at": (c.at * 1000.).round() / 1000.,
             "gate": c.gate.map(|t| t + SCREEN_WAIT_TICKS), "bases": s.bases, "small": i.small,
             "base": s.base, "key": i.key, "seg": i.seg, "have": i.have, "volume": s.volume,
@@ -736,11 +760,14 @@ pub struct ScreenWant {
     pub again: u32,
 }
 
+/// The videos wanted, and the ids of which only the card is (screen_wishes.rs).
+type ScreenAsk = (Vec<ScreenWant>, Vec<String>);
+
 /// The world's side of the fetcher's two files, on a thread of its own. `want` and `latest` never block.
 pub struct ScreenLink {
-    wanted: std::sync::mpsc::Sender<Vec<ScreenWant>>,
+    wanted: std::sync::mpsc::Sender<ScreenAsk>,
     status: std::sync::mpsc::Receiver<FetchStatus>,
-    told: Option<Vec<ScreenWant>>,
+    told: Option<ScreenAsk>,
     last: Option<FetchStatus>,
 }
 impl ScreenLink {
@@ -751,12 +778,12 @@ impl ScreenLink {
         }
         std::fs::create_dir_all(&dir)?;
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
-        let (want_tx, want_rx) = std::sync::mpsc::channel::<Vec<ScreenWant>>();
+        let (want_tx, want_rx) = std::sync::mpsc::channel::<ScreenAsk>();
         let (status_tx, status_rx) = std::sync::mpsc::channel::<FetchStatus>();
         std::thread::Builder::new().name("screen-link".into()).spawn(move || Self::run(dir, want_rx, status_tx))?;
         Ok(Self { wanted: want_tx, status: status_rx, told: None, last: None })
     }
-    fn run(dir: std::path::PathBuf, wanted: std::sync::mpsc::Receiver<Vec<ScreenWant>>, status: std::sync::mpsc::Sender<FetchStatus>) {
+    fn run(dir: std::path::PathBuf, wanted: std::sync::mpsc::Receiver<ScreenAsk>, status: std::sync::mpsc::Sender<FetchStatus>) {
         use std::sync::mpsc::RecvTimeoutError;
         let (requests, state) = (dir.join("requests.json"), dir.join("status.json"));
         let mut seen: Option<(std::time::SystemTime, u64)> = None;
@@ -768,8 +795,10 @@ impl ScreenLink {
                 Err(RecvTimeoutError::Disconnected) => return,
             };
             while let Ok(w) = wanted.try_recv() { latest = Some(w); }
-            if let Some(videos) = latest {
-                let body = json!({"schema": 2, "videos": videos}).to_string();
+            if let Some((videos, cards)) = latest {
+                let mut body = json!({"schema": 2, "videos": videos});
+                if !cards.is_empty() { body["cards"] = json!(cards); }
+                let body = body.to_string();
                 let temp = dir.join(format!("requests.{}.tmp", std::process::id()));
                 let written = std::fs::write(&temp, body).and_then(|_| std::fs::rename(&temp, &requests));
                 if let Err(e) = written { if !warned { eprintln!("screen_link: requests.json: {e}"); warned = true; } }
@@ -787,16 +816,20 @@ impl ScreenLink {
         }
     }
     /// What the rooms need; written only when it changes.
-    pub fn want(&mut self, mut videos: Vec<ScreenWant>) {
+    pub fn want(&mut self, mut videos: Vec<ScreenWant>, mut cards: Vec<String>) {
         // Group each id with its active playheads first. A queued copy is redundant,
         // but two rooms may need the same film at entirely different positions.
         videos.sort_unstable_by(|a, b| b.cmp(a));
         videos.dedup_by(|a, b| a.id == b.id && (!a.screen || a.from == b.from));
         // The fetcher reads at most 200 entries. Keep active screens ahead of prefetches.
         videos.sort_unstable_by(|a, b| b.screen.cmp(&a.screen).then_with(|| a.cmp(b)));
-        if self.told.as_ref() != Some(&videos) {
-            self.told = Some(videos.clone());
-            let _ = self.wanted.send(videos);
+        cards.sort_unstable();
+        cards.dedup();
+        cards.retain(|id| !videos.iter().any(|v| v.id == *id));
+        let ask = (videos, cards);
+        if self.told.as_ref() != Some(&ask) {
+            self.told = Some(ask.clone());
+            let _ = self.wanted.send(ask);
         }
     }
     /// The newest status the fetcher has written (kept: a fetcher that has gone quiet is judged by its `alive`).
@@ -814,9 +847,9 @@ fn screen_link_preserves_distinct_playheads_before_prefetches() {
     let mut link = ScreenLink { wanted, status, told: None, last: None };
     let item = |id: &str, from: Option<u32>| ScreenWant { id: id.into(), screen: from.is_some(), from, place: 0, again: 0 };
     let mut rooms = vec![item("a", None), item("z", Some(88)), item("z", None), item("z", Some(2)), item("z", Some(2))];
-    link.want(rooms.clone());
-    assert_eq!(requests.try_recv().unwrap(), vec![item("z", Some(2)), item("z", Some(88)), item("a", None)]);
+    link.want(rooms.clone(), Vec::new());
+    assert_eq!(requests.try_recv().unwrap().0, vec![item("z", Some(2)), item("z", Some(88)), item("a", None)]);
     rooms.reverse();
-    link.want(rooms);
+    link.want(rooms, Vec::new());
     assert!(requests.try_recv().is_err());
 }

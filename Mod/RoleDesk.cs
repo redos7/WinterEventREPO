@@ -31,11 +31,11 @@ namespace StarlightCabaret
             var board=UnityEngine.InputSystem.Keyboard.current;return board!=null&&key!=UnityEngine.InputSystem.Key.None&&board[key].wasPressedThisFrame;
         }
         /// The key is still down from the press that opened or closed a desk: its letters (the keyboard repeats them) are nobody's.
-        internal static bool Held{get;private set;}
+        internal static bool Held{get=>held||QuestConsole.Turning;private set=>held=value;}static bool held;
         /// Every frame, before the pages read the keyboard (Pad).
         internal static void Frame()
         {
-            if(Held&&!Input.GetKey(CabaretPlugin.DeskKey)&&!(UnityEngine.InputSystem.Keyboard.current is UnityEngine.InputSystem.Keyboard b&&key!=UnityEngine.InputSystem.Key.None&&b[key].isPressed))Held=false;
+            if(held&&!Input.GetKey(CabaretPlugin.DeskKey)&&!(UnityEngine.InputSystem.Keyboard.current is UnityEngine.InputSystem.Keyboard b&&key!=UnityEngine.InputSystem.Key.None&&b[key].isPressed))Held=false;
             bool pad=Pad.Down(PadKey.Desk);if(!pad&&!Pressed()||Time.unscaledTime<next||!Application.isFocused||!MenuManager.instance)return;
             // A letter of a message, a song's title or a name is a letter.
             if(WorldKeys.Typing||QuestConsole.Typing||DjDesk.Typing)return;

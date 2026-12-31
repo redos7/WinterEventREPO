@@ -41,6 +41,7 @@ namespace StarlightCabaret
         internal static string Of(Vector3 p)
         {
             if (Mathf.Abs(p.x) <= 7.5f && Mathf.Abs(p.z) <= 7.5f) return L.T("зал");
+            if (Bar.Supported && Bar.Within(p)) return L.T("бар");
             if (PartyGame.Pond.Contains(new Vector2(p.x, p.z))) return L.T("пруд");
             string best = null; float near = 10;
             foreach (var s in Spots)
@@ -51,15 +52,15 @@ namespace StarlightCabaret
             return best == "station" ? L.T("вокзал") : best == "market" ? L.T("рынок") : best == "booth" ? L.T("фотобудка") : L.T("на улице");
         }
         /// The world's own word for where a call came from (evening.rs evening_place).
-        internal static string Named(string code) => code == "hall" ? L.T("зал") : code == "pond" ? L.T("пруд") : code == "station" ? L.T("вокзал") : code == "market" ? L.T("рынок") : code == "booth" ? L.T("фотобудка") : L.T("на улице");
+        internal static string Named(string code) => code == "hall" ? L.T("зал") : code == "bar" ? L.T("бар") : code == "pond" ? L.T("пруд") : code == "station" ? L.T("вокзал") : code == "market" ? L.T("рынок") : code == "booth" ? L.T("фотобудка") : L.T("на улице");
         /// "К пруду": where a call comes from.
         internal static string Towards(string place) =>
-            place == L.T("зал") ? L.T("в зал") : place == L.T("пруд") ? L.T("к пруду") : place == L.T("вокзал") ? L.T("на вокзал") :
+            place == L.T("зал") ? L.T("в зал") : place == L.T("бар") ? L.T("в бар") : place == L.T("пруд") ? L.T("к пруду") : place == L.T("вокзал") ? L.T("на вокзал") :
             place == L.T("рынок") ? L.T("на рынок") : place == L.T("фотобудка") ? L.T("к фотобудке") : L.T("к себе");
     }
 
-    /// The light trail to a friend: seen by the one who asked for it and by nobody else. The way is looked for on the
-    /// estate's own colliders, a little every frame, on foot only (steps, no jumps), and drawn as sparks over the ground.
+    /// The way to a friend: seen by the one who asked for it and by nobody else. It is looked for on the estate's own
+    /// colliders, a little every frame, on foot only (steps, no jumps); a guiding star leads along it (GuideStar, drawn by CallSignal).
     [DefaultExecutionOrder(15700)]
     internal sealed class EveningTrail : MonoBehaviour
     {
@@ -70,27 +71,35 @@ namespace StarlightCabaret
         internal static string Said { get; private set; } = "";
         internal static float SaidAt { get; private set; } = -100;
         internal static bool On => Goal != 0;
+        /// Not a guest but a place: the great tree, a few steps before its stage on the side one comes from.
+        internal const int Tree = -1; static Vector3 spot;
         internal static float Length => instance ? instance.length : 0;
         internal static bool Ready => instance && instance.way.Count > 1;
+        /// Metres still to go from where I am, along the way.
+        internal static float Left => Ready ? Mathf.Max(0, instance.length - instance.gone) : Length;
+        /// Where the friend stands to whom I am being led; nobody as long as there is no way.
+        internal static Vector3? Friend => Ready && !instance.refused && Goal == Tree ? spot : Ready && !instance.refused && NativeCabaretClient.PlayerRow(Goal) is JObject row && EveningDevice.Findable(row) ? CallSignal.Standing(Goal, row) : (Vector3?)null;
 
         internal static void To(int actor)
         {
             if (!instance) { var go = new GameObject("Evening trail"); DontDestroyOnLoad(go); instance = go.AddComponent<EveningTrail>(); }
             if (Goal == actor) { Stop(""); return; }
-            Stop(""); Goal = actor; instance.refused = false; instance.asked = Time.unscaledTime; instance.Begin();
+            if (actor == Tree) { if (GreatTree.Foot is not { } foot || !PlayerController.instance || !PlayerController.instance.rb) return; var side = Feet - foot; side.y = 0; spot = foot + Vector3.down * GreatTree.Stage + (side.sqrMagnitude > 1 ? side.normalized : Vector3.right) * 7.5f; }
+            Stop(""); Goal = actor; instance.refused = false; instance.asked = Time.unscaledTime; CallSignal.Begin(actor); instance.Begin();
         }
         /// Every «no» sounds the same and takes the same while to come, whatever the reason: an operator, a train, a quest
         /// room, no way on foot, or a place nobody is to hear of. So the answer tells nothing.
         const float Thinks = 2.4f;
         void Refuse()
         {
-            searching = false; way.Clear(); refused = true; if (drawn) drawn.enabled = false;
+            searching = false; way.Clear(); refused = true; CallSignal.Star?.Lose(); if (drawn) drawn.enabled = false;
             if (Time.unscaledTime - asked >= Thinks) Stop(L.T("Сейчас не найти"));
         }
         bool refused; float asked;
         internal static bool Thinking => instance && Goal != 0 && instance.way.Count == 0;
-        internal static void Stop(string why)
+        internal static void Stop(string why, bool there = false)
         {
+            if (Goal != 0) CallSignal.End(there && Goal == Tree ? spot : there && NativeCabaretClient.PlayerRow(Goal) is JObject row ? CallSignal.Standing(Goal, row) : (Vector3?)null, PlayerController.instance && PlayerController.instance.rb ? Feet : Vector3.zero);
             Goal = 0; Said = why; SaidAt = Time.unscaledTime;
             if (instance) { instance.way.Clear(); instance.open.Clear(); instance.searching = false; instance.length = 0; if (instance.drawn) instance.drawn.enabled = false; }
         }
@@ -110,9 +119,9 @@ namespace StarlightCabaret
         readonly List<Vector3> way = new();
         static readonly RaycastHit[] hits = new RaycastHit[24];
         static readonly Collider[] touch = new Collider[24];
-        bool searching; float begun, nearest, sightCost = -1; Key sightKey; int nearestAt; Key nearestKey; Vector3 start, goal; float again, length, planned; int looked;
+        bool searching; float begun, nearest, sightCost = -1; Key sightKey; int nearestAt; Key nearestKey; Vector3 start, goal; float again, length, planned, gone; int looked;
 
-        static Vector3 Feet
+        internal static Vector3 Feet
         {
             get
             {
@@ -121,7 +130,7 @@ namespace StarlightCabaret
                 return pc.col && pc.col.enabled ? new Vector3(p.x, pc.col.bounds.min.y, p.z) : p;
             }
         }
-        static bool Fixed(Collider c) => !c.attachedRigidbody && !c.GetComponentInParent<PlayerController>() && !c.GetComponentInParent<PlayerAvatar>();
+        internal static bool Fixed(Collider c) => !c.attachedRigidbody && !c.GetComponentInParent<PlayerController>() && !c.GetComponentInParent<PlayerAvatar>();
         /// The ground a guest can stand on there, near the height they come from.
         static bool Stand(Vector3 p, float feet, out float ground)
         {
@@ -155,13 +164,14 @@ namespace StarlightCabaret
         }
         bool Target(out Vector3 at)
         {
+            if (Goal == Tree) { at = spot; return true; }
             var row = NativeCabaretClient.PlayerRow(Goal); at = default;
             if (row == null || (bool?)row["removed"] == true) { Stop(L.T("Гость ушёл")); return false; }
             if (!EveningDevice.Findable(row)) { Refuse(); return false; }
             at = EveningPlaces.Local(row) + CabaretPlugin.Origin; return true;
         }
         /// Whoever is not on the open ground or in the hall themselves (the train, a quest room, the mine) is led nowhere.
-        static bool Kept(JObject mine) => mine != null && (!EveningPlaces.Public(mine) || PlayerList.RoomName(mine["wing"]) != null || (bool?)mine["riding"] == true);
+        internal static bool Kept(JObject mine) => mine != null && (!EveningPlaces.Public(mine) || PlayerList.RoomName(mine["wing"]) != null || (bool?)mine["riding"] == true);
         void Begin()
         {
             if (!Target(out goal)) return;
@@ -194,7 +204,7 @@ namespace StarlightCabaret
             {
                 // A friend behind a counter or among the instruments: as near to them as one can walk.
                 bool near = nearest < 5;
-                if (open.Count == 0 || looked > Most || looked - nearestAt > (near ? 3000 : 16000) || Time.unscaledTime - asked > Thinks && way.Count == 0 && looked > 6000)
+                if (open.Count == 0 || looked > Most || looked - nearestAt > (near ? 3000 : 16000) || way.Count == 0 && Time.unscaledTime - asked > (looked > 6000 ? Thinks : Thinks * 3))
                 {
                     if (near) { Trace(nearestKey); return; }
                     searching = false; Debug.Log("[Starlight Cabaret] Evening trail: no way, " + looked + " cells looked at in " + (Time.unscaledTime - begun).ToString("F1") + " s");
@@ -232,11 +242,11 @@ namespace StarlightCabaret
             // The staircase of the cells drawn out into a line a person would walk.
             for (int round = 0; round < 3; round++) for (int i = 1; i < back.Count - 1; i++) { var m = (back[i - 1] + back[i + 1] + back[i] * 2) * .25f; m.y = back[i].y; back[i] = m; }
             way.AddRange(back); length = 0; for (int i = 1; i < way.Count; i++) length += Vector3.Distance(way[i - 1], way[i]);
-            nodes.Clear(); open.Clear();
+            nodes.Clear(); open.Clear(); CallSignal.Star?.Way(way);
             Debug.Log("[Starlight Cabaret] Evening trail: " + length.ToString("F1") + " m, " + looked + " cells looked at in " + (Time.unscaledTime - begun).ToString("F1") + " s");
         }
 
-        // ---- the sparks
+        // ---- the way as plain sparks: only where the star's own shaders cannot be had
         MeshRenderer drawn; Mesh mesh; Material paint; Texture2D soft;
         readonly List<Vector3> verts = new(); readonly List<Color> inks = new(); readonly List<Vector2> uvs = new(); readonly List<int> tris = new();
         void Awake()
@@ -261,14 +271,15 @@ namespace StarlightCabaret
             if (refused) { if (Time.unscaledTime - asked >= Thinks) Stop(L.T("Сейчас не найти")); return; }
             if (Kept(StageRoles.Mine)) { Refuse(); return; }
             if (!Target(out var now)) return;
-            if ((new Vector2(now.x, now.z) - new Vector2(me.x, me.z)).sqrMagnitude < 2.2f * 2.2f && Mathf.Abs(now.y - me.y) < 2.5f) { Stop(L.T("Вы на месте")); return; }
-            if (!searching && way.Count > 0 && (way[way.Count - 1] - me).sqrMagnitude < 1 && (now - goal).sqrMagnitude < 4) { Stop(L.T("Вы на месте")); return; }
+            if ((new Vector2(now.x, now.z) - new Vector2(me.x, me.z)).sqrMagnitude < 2.2f * 2.2f && Mathf.Abs(now.y - me.y) < 2.5f) { Stop(L.T("Вы на месте"), true); return; }
+            if (!searching && way.Count > 0 && (way[way.Count - 1] - me).sqrMagnitude < 1 && (now - goal).sqrMagnitude < 4) { Stop(L.T("Вы на месте"), true); return; }
             if (searching) Search();
             if (Goal == 0) return;
             float off = float.MaxValue; int at = 0;
             for (int i = 0; i < way.Count; i++) { float q = (way[i] - me).sqrMagnitude; if (q < off) { off = q; at = i; } }
             if (!searching && way.Count > 0 && Time.unscaledTime > again && ((now - goal).sqrMagnitude > 4 || off > 6)) { again = Time.unscaledTime + 1; Begin(); if (Goal == 0) return; }
-            Draw(at, me);
+            gone = 0; for (int i = 1; i <= at && i < way.Count; i++) gone += Vector3.Distance(way[i - 1], way[i]);
+            if (CallSignal.Star == null) Draw(at, me);
         }
         void Draw(int at, Vector3 me)
         {
