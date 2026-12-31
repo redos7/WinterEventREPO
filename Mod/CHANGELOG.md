@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.38.0
+
+- **Take a cocktail with your hand.** The bar's glasses are things of the world now: grab one from the counter, carry it, turn it with the rotate key, set it down anywhere, throw it. Tip it and it pours: into another glass, onto the floor, into a friend's mouth. Look up and hold E to drink.
+- **Both ways, whenever you like.** Press the number of its cell: the glass in your hand becomes the one from your inventory, as before. Press again and it is back in your hand as a real glass. Hold the number to put it away.
+- On the counter the hand takes the real glass, E takes it into your inventory as before. A glass that waits for somebody still waits for them.
+- Everybody sees how you hold and turn your glass.
+- **Everybody needs this version, and so does the Event Server.**
+- **Коктейль можно взять рукой.** Бокалы в баре теперь настоящие предметы: берите со стойки, носите, поворачивайте клавишей поворота, ставьте где угодно, бросайте. Наклоните, и коктейль польётся: в другой бокал, на пол, другу в рот. Чтобы выпить, посмотрите вверх и держите E.
+- **Оба способа, когда захочется.** Нажмите цифру ячейки, и бокал в руке станет таким, как раньше, из инвентаря. Нажмите ещё раз, и в руке снова настоящий бокал. Держите цифру, чтобы убрать его.
+- Со стойки рука берёт настоящий бокал, а E кладёт в инвентарь, как раньше. Бокал, который ждёт своего гостя, по-прежнему ждёт именно его.
+- Все видят, как вы держите и поворачиваете бокал.
+- **Эта версия нужна всем, и серверу вечера тоже.**
+
 ## 2.37.1
 
 - **Drinks turn in your hand again.** Hold the game's rotate key (the right mouse button) and move the mouse. A cup keeps the pose you gave it, and tipped far enough it pours. In 2.37.0 it stood upright whatever you did.

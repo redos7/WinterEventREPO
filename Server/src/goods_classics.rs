@@ -289,6 +289,7 @@ impl Room {
     }
     /// What one holds with the grabber goes into the bag: a thing of the stall's, or a cup with what is left in it.
     fn goods_keep(&mut self, actor: i32) -> Result<()> {
+        if self.bar_glass_keep(actor)? { return Ok(()); }
         let prop = self.players[&actor].grab.as_ref().ok_or("not_holding_item")?.prop;
         let cup = self.drinks.iter().position(|d| d.prop == prop);
         if cup.is_none() && !self.festive.items.contains_key(&prop) { return Err("not_holding_item".into()); }

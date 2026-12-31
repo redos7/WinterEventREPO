@@ -218,7 +218,7 @@ mod festive_gift_tests {
     fn everybody_here_gets_it_free_with_no_body_in_the_world_and_no_end_to_it() {
         let mut r = room(42);
         assert_eq!((r.map.gift_pool.goods.len(), r.map.gift_pool.cups.len()), (12, 12));
-        assert!(r.props.len() <= MAX_PROPS && r.props.len() < 256, "the prop stream names a prop with one byte");
+        assert!(r.props.len() <= MAX_PROPS && r.map.first_glass <= ESTATE_PROPS, "a byte names all but the bar's glasses");
         let coins: Vec<u32> = (1..=43).map(|a| r.tokens(a)).collect();
         gift(&mut r, 2, 3, "all", json!({}), 10).unwrap();
         for a in 1..=43 { assert_eq!(bag(&r, a), [0, 0, 3, 0]); }

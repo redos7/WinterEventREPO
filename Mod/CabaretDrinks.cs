@@ -214,12 +214,15 @@ namespace StarlightCabaret
         {
             if(!amounts.TryGetValue(i,out var r)||!(r is JArray a)||a.Count<3||!(a[2] is JArray mix)||mix.Count!=6)return Liquid[i%6];
             var c=Color.clear;float all=0;for(int k=0;k<6;k++){float part=(int)mix[k];c+=Liquid[k]*part;all+=part;}
+            // (2.38: and of the bar's cocktails, if any were poured in: [[kind, hundredths]...].)
+            if(a.Count>5&&a[5] is JArray bar)foreach(var m in bar){float part=(int)m[1];var one=BarGlasses.Runny((int)m[0],0);one.a=1;c+=one*part;all+=part;}
             return all>0?c/all:Liquid[i%6];
         }
         // A mouth the stream passes close by, its holder's first (mouthful.rs: MOUTH_WIDE, and one's own wider the further one looks up).
-        bool Lips(int cup,Vector3 a,Vector3 b,out Vector3 lips,out int who)
+        static int HolderOf(int cup){var state=NativeCabaretClient.Drinks;return (int?)(state!=null&&cup<state.Count?state[cup]["owner"]:null)??0;}
+        bool Lips(int holder,Vector3 a,Vector3 b,out Vector3 lips,out int who)
         {
-            lips=default;who=0;var state=NativeCabaretClient.Drinks;int holder=(int?)(state!=null&&cup<state.Count?state[cup]["owner"]:null)??0;
+            lips=default;who=0;
             bool Near(int actor,float wide,out Vector3 at)
             {
                 if(!Mouth(actor,out at))return false;
@@ -237,24 +240,40 @@ namespace StarlightCabaret
             swallows.Add(new Swallow{Actor=who,Left=1,Next=Time.realtimeSinceStartupAsDouble+.15});
         }
         // Where the stream of a cup ends, looked for eight times a second: a mouth, a cup, or neither (then it finds its own ground).
-        sealed class Aim{internal float Asked=-9;internal int Cup=-1,Who;internal bool Mouth;}
+        sealed class Aim{internal float Asked=-9;internal int Cup=-1,Glass=-1,Who;internal bool Mouth;}
         readonly Dictionary<int,Aim> aims=new Dictionary<int,Aim>();internal static float RunsCost;static readonly System.Diagnostics.Stopwatch runs=new System.Diagnostics.Stopwatch();
         void RunsOver(DrinkLiquid from,Vector3 lip,Vector3 pace,float part,float dt)
         {
             int i=Array.IndexOf(liquids,from);if(i<0||streams==null)return;runs.Start();
             float volume=part*DrinkPour.Of(i%6).Full,full=-1;Vector3? into=null;
             if(!aims.TryGetValue(i,out var aim))aims[i]=aim=new Aim();
-            if(Time.time-aim.Asked>.12f){aim.Asked=Time.time;Find(i,lip,pace,aim);}
-            if(aim.Mouth&&Mouth(aim.Who,out var lips)){into=lips;Drunk(aim.Who,part);}
-            else if(aim.Cup>=0&&vessels[aim.Cup])
-            {
-                var t=vessels[aim.Cup].transform;var k=LiquidShape.Kinds[aim.Cup%6];into=t.TransformPoint(new Vector3(k.Axis,k.Lip-.02f,0));
-                liquids[aim.Cup].TakeIn(volume/DrinkPour.Of(aim.Cup%6).Full);full=liquids[aim.Cup].Remaining;
-            }
+            if(Time.time-aim.Asked>.12f){aim.Asked=Time.time;Find(i,-1,HolderOf(i),lip,pace,aim);}
+            into=Into(aim,part,volume,ref full);
             var colour=ColourOf(i);colour.a=i%6==0||i%6==1?1:i%6==4?.45f:.82f;streams.Run(i,lip,pace,volume,colour,dt,into);
             running?.Hear(i,into??lip,volume/Mathf.Max(dt,.004f),full,vessels[i].transform.up.y<.1f);
             runs.Stop();
         }
+        /// Where a stream ends, and what it does there.
+        Vector3? Into(Aim aim,float part,float volume,ref float full)
+        {
+            if(aim.Mouth&&Mouth(aim.Who,out var lips)){Drunk(aim.Who,part);return lips;}
+            if(aim.Cup>=0&&vessels[aim.Cup])
+            {
+                liquids[aim.Cup].TakeIn(volume/DrinkPour.Of(aim.Cup%6).Full);full=liquids[aim.Cup].Remaining;
+                var k=LiquidShape.Kinds[aim.Cup%6];return vessels[aim.Cup].transform.TransformPoint(new Vector3(k.Axis,k.Lip-.02f,0));
+            }
+            if(aim.Glass>=0&&BarGlasses.TakeIn(aim.Glass,volume,out var at,out full))return at;
+            return null;
+        }
+        /// A glass of the bar runs over (BarGlasses.cs): `part` of a full one, `volume` in m³.
+        internal static void GlassRuns(int prop,int holder,Vector3 lip,Vector3 pace,float part,float volume,Color colour,float dt,bool lying)
+        {
+            var c=live;if(c==null||c.streams==null||c.liquids==null)return;int source=3000+prop;float full=-1;
+            if(!c.aims.TryGetValue(source,out var aim))c.aims[source]=aim=new Aim();
+            if(Time.time-aim.Asked>.12f){aim.Asked=Time.time;c.Find(-1,prop,holder,lip,pace,aim);}
+            var into=c.Into(aim,part,volume,ref full);c.streams.Run(source,lip,pace,volume,colour,dt,into);c.running?.Hear(source,into??lip,volume/Mathf.Max(dt,.004f),full,lying);
+        }
+        internal static Color ColourOfKind(int kind)=>Liquid[Mathf.Clamp(kind,0,5)];
         // ---- a bottle poured by somebody (GoodsWine.cs; the world: goods_wine.rs): where it goes is what its holder looks at
         internal static bool Wine(int actor,Vector3 eye,Vector3 look,Vector3 lip,Vector3 pace,float volume,float dt,out bool own)
         {
@@ -281,9 +300,9 @@ namespace StarlightCabaret
         internal static void Foam(int actor,Vector3 lip,Vector3 pace,float volume,float dt){live?.streams?.Run(2000+actor,lip,pace,volume,new Color(1f,.965f,.88f,1f),dt,null);}
         internal static void Cork(Mesh mesh,Material skin,Vector3 at,Quaternion turn,Vector3 pace,float shaken){live?.streams?.Drop(mesh,skin,at,turn,pace);live?.running?.Pop(at,shaken);}
         readonly List<int> nearCups=new List<int>();
-        void Find(int i,Vector3 lip,Vector3 pace,Aim aim)
+        void Find(int i,int glass,int holder,Vector3 lip,Vector3 pace,Aim aim)
         {
-            aim.Mouth=false;aim.Cup=-1;nearCups.Clear();
+            aim.Mouth=false;aim.Cup=aim.Glass=-1;nearCups.Clear();
             for(int j=0;j<liquids.Length;j++)
             {
                 if(j==i||!vessels[j]||!vessels[j].activeInHierarchy)continue;var at=vessels[j].transform.position;float x=at.x-lip.x,z=at.z-lip.z;if(x*x+z*z<.8f&&at.y<lip.y)nearCups.Add(j);
@@ -292,12 +311,13 @@ namespace StarlightCabaret
             for(int n=0;n<40;n++)
             {
                 v+=Vector3.down*(9.81f*.02f);var b=a+v*.02f;
-                if(n<26&&Lips(i,a,b,out _,out int who)){aim.Mouth=true;aim.Who=who;return;}
+                if(n<26&&Lips(holder,a,b,out _,out int who)){aim.Mouth=true;aim.Who=who;return;}
                 foreach(int j in nearCups)
                 {
                     var t=vessels[j].transform;var k=LiquidShape.Kinds[j%6];var mouth=t.TransformPoint(new Vector3(k.Axis,k.Lip,0));float above=Vector3.Dot(a-mouth,t.up),below=Vector3.Dot(b-mouth,t.up);
                     if(t.up.y<.35f||above<0||below>=0)continue;var at=Vector3.Lerp(a,b,above/(above-below));if((at-mouth).magnitude<=k.Wall[k.Wall.Length-1]){aim.Cup=j;return;}
                 }
+                if((aim.Glass=BarGlasses.Catch(glass,a,b))>=0)return;
                 a=b;
             }
         }

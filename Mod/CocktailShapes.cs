@@ -86,6 +86,12 @@ namespace StarlightCabaret
             Name = name; Level = level; outline = Pairs(line); hollow = Pairs(inside); this.bump = bump; Solid = solid; Bottom = hollow[0].x; Top = hollow[hollow.Length - 1].x;
             var fine = ShapeKit.Smooth(hollow, 400); for (int i = 0; i < 33; i++) Inner[i] = At(fine, Mathf.Lerp(Bottom, Top, i / 32f)); foreach (var r in Inner) Widest = Mathf.Max(Widest, r); foreach (var q in outline) Outer = Mathf.Max(Outer, q.y);
         }
+        /// So much larger than its outline a glass is drawn, and so large it is for the world.
+        internal const float Drawn = 1.25f;
+        /// The inner wall from the bottom up, height and radius in turn, as LiquidShape.Kind has it.
+        internal float[] Wall(float size) { var o = new float[hollow.Length * 2]; for (int i = 0; i < hollow.Length; i++) { o[i * 2] = hollow[i].x * size; o[i * 2 + 1] = hollow[i].y * size; } return o; }
+        /// Its foot to its rim, and its widest: the cylinder it is for the world.
+        internal (float half, float radius) Body(float size) => (outline[outline.Length - 1].x * size / 2, Outer * size);
         static Vector2[] Pairs(float[] f) { var o = new Vector2[f.Length / 2]; for (int i = 0; i < o.Length; i++) o[i] = new Vector2(f[i * 2], f[i * 2 + 1]) * .001f; return o; }
         static float At(Vector2[] line, float y) { for (int i = 1; i < line.Length; i++) if (line[i].x >= y) { float w = line[i].x - line[i - 1].x; return w < 1e-7f ? line[i].y : Mathf.Lerp(line[i - 1].y, line[i].y, (y - line[i - 1].x) / w); } return line[line.Length - 1].y; }
         float[] volume;

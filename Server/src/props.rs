@@ -10,12 +10,15 @@
 // speed and a fifth of its spin a step. Acceleration is bounded by 32/mass, so one player cannot lift anything much
 // heavier than about 3 kg, several holders add up, and a player cannot raise the prop they are standing on.
 
-/// The adapter and client encode the prop count in a byte. The estate uses all
-/// 255; the last two are cups before the hall's third chairs, whose four others stand in vacated places (drinks.rs).
-pub const MAX_PROPS: usize = u8::MAX as usize;
+/// The estate's own things: all 255 that a byte can name are in use; the last two are cups before the hall's third chairs, whose four others stand
+/// in vacated places (drinks.rs).
+pub const ESTATE_PROPS: usize = u8::MAX as usize;
+/// And after them the bar's blank glasses (2.38, bar_glasses.rs). Past 255 the prop stream says the upper bits of a number in the spare bits of the flags
+/// (the adapter's props(), Mod/NativeProps.cs Observe; up to 1023): a world with glasses needs an adapter that knows it.
+pub const MAX_PROPS: usize = ESTATE_PROPS + GLASS_BLANKS;
 /// The festive goods fill the room left once the props laid AFTER them are set aside: the host's gift pool (24),
 /// the firecrackers (12), the firewood (4) and the route's props (6). So the 2.24 stock stays six of each kind.
-pub const FESTIVE_PROPS_CAP: usize = MAX_PROPS - 24 - 12 - 4 - 6;
+pub const FESTIVE_PROPS_CAP: usize = ESTATE_PROPS - 24 - 12 - 4 - 6;
 const PROP_MAX_HOLDERS: usize = 4;
 const GRAB_RANGE: f32 = 4.;
 const GRAB_RELEASE_DISTANCE: f32 = 10.;
@@ -342,7 +345,7 @@ impl Room {
     /// was refused or ended the moment one sat, so a cup could not be had seated at all). Reach and sight are the
     /// same as standing (`prop_grab`), from the seated eye.
     pub(crate) fn seat_holdable(&self, prop: usize) -> bool {
-        self.festive.items.contains_key(&prop) || self.drinks.iter().any(|d| d.prop == prop)
+        self.festive.items.contains_key(&prop) || self.drinks.iter().any(|d| d.prop == prop) || self.map.props.get(prop).is_some_and(|p| p.kind == GLASS_KIND)
     }
     fn eye(&self, p: &Player) -> Vector {
         self.physics.bodies[p.body].translation() + Vector::Y * (p.eye_lift() + if p.crouched { 0.35 } else { 0.65 })
@@ -364,6 +367,7 @@ impl Room {
         if self.map.festive_kind(prop).is_some() {
             if festive.is_none() { return Err("no_item".into()); }
         }
+        if self.map.props[prop].kind == GLASS_KIND { self.bar_glass_may(actor, prop)?; }
         // (Seated in the train one may take a ball of snow, the whistle cord or the mail bag: route_world.rs.)
         if (p.seat.is_some() && !self.seat_holdable(prop)) || (self.activities.riding(&actor) && !self.route_holdable(prop)) {
             return Err("already_seated".into());
@@ -390,7 +394,7 @@ impl Room {
             return Err("invalid_point".into());
         }
         // (A lump of snow is as big as it has grown, not as it is described: snow.rs.)
-        let extent = self.snow_extent(prop).unwrap_or_else(|| self.map.props[prop].shape.half_extent());
+        let extent = self.snow_extent(prop).or_else(|| self.bar_glass_extent(prop)).unwrap_or_else(|| self.map.props[prop].shape.half_extent());
         let aimed = point.map_or(body.center_of_mass(), |p| {
             let local = body.rotation().inverse() * (Vector::from_array(p) - body.translation());
             body.translation() + *body.rotation() * local.clamp(-extent, extent)
@@ -445,6 +449,7 @@ impl Room {
         if let Some(item) = self.festive.items.get_mut(&prop) { item.roast_start = None; }
         // (A lump taken off a snowman comes off it.)
         self.snow_grabbed(prop);
+        self.bar_glass_grabbed(prop, actor);
         Ok(())
     }
     /// Stock release: the remaining pull becomes a small throw.
@@ -537,6 +542,7 @@ impl Room {
     /// How big a prop is as the stock grabber measures it (the bounds it was made with): a lump of snow is as big as
     /// it has grown.
     fn prop_size(&self, prop: usize) -> Vector {
+        if let Some(e) = self.bar_glass_extent(prop) { return e * 2.; }
         self.snow_extent(prop).map_or_else(|| self.map.props[prop].shape.half_extent(), |e| e / 0.55) * 2.
     }
     /// The stock grabber's pull and turn on every held prop, including the pull-only branch for hinges.
@@ -780,18 +786,21 @@ impl Room {
         for d in &mut self.drinks {
             d.fill();
         }
+        self.bar_glasses_home();
         self.stall_stock();
         self.festive_reset_props();
         self.snow_reset();
         self.revision += 1;
     }
-    /// Static description for clients: what to draw and how heavy it is.
+    /// Static description for clients: what to draw and how heavy it is. The bar's blank glasses, one like the other, are said once, with how many `times`:
+    /// the whole of it goes to every guest as one string, which may have 32767 bytes and no more, or nobody comes in.
     pub fn prop_defs(&self) -> Value {
         Value::Array(
             self.map
                 .props
                 .iter()
                 .enumerate()
+                .filter(|(index, def)| def.kind != GLASS_KIND || *index == self.map.first_glass)
                 .map(|(index, def)| {
                     // Rounded: an f32 widened to f64 prints as 0.4000000059604645.
                     let n = |x: f32| round(x, 1e4);
@@ -810,6 +819,7 @@ impl Room {
                     if def.friction != prop_friction() || def.restitution != prop_restitution() {
                         out["mat"] = json!([n(def.friction), n(def.restitution)]);
                     }
+                    if def.kind == GLASS_KIND { out["times"] = json!(self.map.props.iter().filter(|p| p.kind == GLASS_KIND).count()); }
                     // A pin it turns on (hinge.rs), for the holder's prediction; older clients ignore it.
                     if let Some(h) = self.map.hinged(index) {
                         out["hinge"] = json!({"anchor":h.anchor.map(n),"axis":h.axis.map(n),"min":n(h.min),"max":n(h.max),"drag":n(h.drag),"bounce":n(h.bounce),"home":def.position.map(n),"home_rotation":def.rotation.map(n)});

@@ -137,20 +137,21 @@ impl Room {
         Ok(())
     }
     /// Where a cup out of the bag appears: before the eyes, else a little higher or to a side, clear of everything (a full hall).
-    fn take_pose(&self, actor: i32, prop: usize) -> Result<Pose> {
+    fn take_pose(&self, actor: i32, prop: usize) -> Result<Pose> { self.take_pose_of(actor, self.map.props[prop].shape.half_extent()) }
+    /// The same for something of this size.
+    fn take_pose_of(&self, actor: i32, extent: Vector) -> Result<Pose> {
         let mut said = Ok(Pose::IDENTITY);
         for (yaw, pitch) in [(0., 0.), (0., -28.), (32., -8.), (-32., -8.), (32., -34.), (-32., -34.), (0., -58.)] {
-            match self.take_pose_at(actor, prop, yaw, pitch) { Ok(pose) => return Ok(pose), Err(e) => if said.is_ok() { said = Err(e); } }
+            match self.take_pose_at(actor, extent, yaw, pitch) { Ok(pose) => return Ok(pose), Err(e) => if said.is_ok() { said = Err(e); } }
         }
         said
     }
-    fn take_pose_at(&self, actor: i32, prop: usize, turn: f32, tilt: f32) -> Result<Pose> {
+    fn take_pose_at(&self, actor: i32, shape: Vector, turn: f32, tilt: f32) -> Result<Pose> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let input = p.input.as_ref().filter(|_| self.tick.saturating_sub(p.input_tick) <= INPUT_FRESH).ok_or("no_aim")?;
         let eye = self.eye(p);
         let way = aim(input.yaw + turn, (input.pitch + tilt).clamp(-85., 85.));
         let filter = QueryFilter::default().exclude_collider(p.collider).exclude_sensors();
-        let shape = self.map.props[prop].shape.half_extent();
         let reach = self.physics.cast_ray(&Ray::new(eye, way), 1.15, true, filter).map_or(1.15, |(_, d)| d - shape.y - 0.04);
         if reach < 0.5 { return Err("drop_blocked".into()); }
         let pose = Pose::from_translation(eye + way*reach);

@@ -104,6 +104,8 @@ pub enum BarAct {
     /// What is in the hand onto the counter; `slide`: from the near end along it.
     Serve { place: u8, #[serde(default)] slide: bool },
     Take { place: u8 },
+    /// A gulp of the glass one holds with the grabber (bar_glasses.rs).
+    Sip,
     /// A guest's slip on the rail: a new one takes the place of his old one.
     Order { kind: u8 },
     Unorder,
@@ -115,6 +117,8 @@ pub enum BarAct {
     Open { on: bool },
 }
 
+/// As it was poured: all of it, and nothing else in it.
+fn bar_whole(ware: &Ware) -> bool { ware.uses == COCKTAIL_GULPS && ware.glass.as_ref().is_none_or(|k| k.mix.is_empty() && k.amount > 0.9) }
 struct Mixing { kind: u8, step: u8, since: u64, marks: u32 }
 struct Order { id: u32, actor: i32, kind: u8, since: u64 }
 struct Served {
@@ -126,6 +130,8 @@ struct Served {
     whom: i32,
     name: String,
     slid: bool,
+    /// Its body in the world (bar_glasses.rs), which then says what is in it. None: they were all out, and it is only drawn, as until 2.37.
+    glass: Option<usize>,
 }
 struct Glow { kind: u8, since: u64, until: u64 }
 struct Tower { since: u64, left: u8, had: std::collections::BTreeSet<i32> }
@@ -196,6 +202,8 @@ impl Room {
             if self.bar.self_service != on { self.bar.self_service = on; self.revision += 1; }
             return Ok(());
         }
+        // (Wherever one has carried it, one drinks from it, like from a cup.)
+        if k == BarAct::Sip { self.bar_glass_sip(actor)?; self.revision += 1; return Ok(()); }
         if !self.bar_free(actor) { return Err("cannot_use".into()); }
         let tick = self.tick;
         match k {
@@ -273,7 +281,7 @@ impl Room {
                 let v = cocktail_made(goods_mix(self.goods.next(), tick), 2);
                 self.goods_to_hand(actor, Ware { v, ..Ware::new(good(COCKTAIL.into()).ok_or("invalid_cocktail")?) }, tick, -1);
             }
-            BarAct::Open { .. } => unreachable!("handled above"),
+            BarAct::Open { .. } | BarAct::Sip => unreachable!("handled above"),
         }
         self.revision += 1;
         Ok(())
@@ -286,27 +294,56 @@ impl Room {
     }
     fn bar_serve(&mut self, actor: i32, place: usize, slid: bool) -> Result<()> {
         if place >= COUNTER { return Err("invalid_place".into()); }
-        let kind = self.goods.hand(actor).filter(|h| cocktail(h.ware.kind)).ok_or("not_holding_item")?.ware.kind;
-        self.goods_idle(actor, kind)?;
+        // (As a glass of the world, or as a good in the hand.)
+        let held = self.bar_glass_held(actor);
+        if held.is_none() {
+            let kind = self.goods.hand(actor).filter(|h| cocktail(h.ware.kind)).ok_or("not_holding_item")?.ware.kind;
+            self.goods_idle(actor, kind)?;
+        }
         // (Sliding, it goes along the counter: one must stand at it, not at its end.)
         if !self.bar_near(actor, self.counter_place(place), BAR_REACH) && !(slid && self.at_bar(actor)) { return Err("out_of_reach".into()); }
-        if self.bar.top[place].is_some() { return Err("place_taken".into()); }
-        let h = self.goods.bags.get_mut(&actor).and_then(|b| b.hand.take()).ok_or("not_holding_item")?;
-        let whom = if h.ware.uses == COCKTAIL_GULPS && self.may_mix(actor) { self.order_done(kind, None, actor) } else { 0 };
+        if self.bar.top[place].is_some() || self.bar_place_blocked(place) { return Err("place_taken".into()); }
+        let (ware, born, id, glass) = match held {
+            Some(i) => {
+                if self.prop_holders(self.glasses[i].prop).any(|other| other != actor) { return Err("shared_item".into()); }
+                let o = self.glasses[i].out.as_ref().ok_or("not_holding_item")?;
+                (o.pack().ok_or("drink_empty")?, o.born, o.id, Some(i))
+            }
+            None => {
+                let h = self.goods.bags.get_mut(&actor).and_then(|b| b.hand.take()).ok_or("not_holding_item")?;
+                let pose = self.bar_glass_stands(usize::from(h.ware.kind - COCKTAIL), place, 1.);
+                let glass = self.bar_glass_out(&h.ware, h.born, pose, actor);
+                (h.ware, h.born, h.id, glass)
+            }
+        };
+        let whom = self.bar_made_for(&ware, actor);
         let name = self.players[if whom == 0 { &actor } else { &whom }].name.clone();
-        self.bar.top[place] = Some(Served { ware: h.ware, born: h.born, id: h.id, since: self.tick, whom, name, slid });
+        if let Some(i) = glass {
+            self.bar_glass_set(i, place, slid);
+            self.bar_glass_placed(i, place, whom, slid);
+        }
+        self.bar.top[place] = Some(Served { ware, born, id, since: self.tick, whom, name, slid, glass });
         Ok(())
+    }
+    /// Whose slip comes off the rail with this glass, set down by `by` (0: nobody's): full and unmixed, out of the hands of whoever mixes.
+    fn bar_made_for(&mut self, ware: &Ware, by: i32) -> i32 {
+        if bar_whole(ware) && self.may_mix(by) { self.order_done(ware.kind, None, by) } else { 0 }
+    }
+    /// Made for somebody else who is here, not long ago: it waits for him, and only a bartender may move it.
+    fn bar_kept(&self, actor: i32, whom: i32, since: u64) -> bool {
+        whom != 0 && whom != actor && self.players.contains_key(&whom) && self.tick < since + crate::ticks(KEPT_FOR) && !self.bartender(actor)
     }
     fn bar_take(&mut self, actor: i32, place: usize) -> Result<()> {
         if place >= COUNTER { return Err("invalid_place".into()); }
         if !self.bar_near(actor, self.counter_place(place), BAR_REACH) { return Err("out_of_reach".into()); }
         if !p_hand_free(&self.players[&actor]) { return Err("already_holding".into()); }
         let s = self.bar.top[place].as_ref().ok_or("no_item")?;
-        let kept = s.whom != 0 && s.whom != actor && self.players.contains_key(&s.whom) && self.tick < s.since + crate::ticks(KEPT_FOR);
-        if kept && !self.bartender(actor) { return Err("kept_for_guest".into()); }
+        if self.bar_kept(actor, s.whom, s.since) { return Err("kept_for_guest".into()); }
         let s = self.bar.top[place].take().unwrap();
+        // (By the key it comes to the hand as it always did; with the grabber one takes the glass itself.)
+        let ware = match s.glass { Some(i) => self.bar_glass_stock(i).and_then(|o| o.pack()), None => Some(s.ware) };
         self.goods_stow(actor);
-        self.goods_to_hand(actor, s.ware, s.born, -1);
+        self.goods_to_hand(actor, ware.ok_or("no_item")?, s.born, -1);
         Ok(())
     }
     /// The oldest slip for this cocktail (or the one of `of`) comes off the rail. Whose it was; 0: there was none.
@@ -336,9 +373,12 @@ impl Room {
         Ok(())
     }
     fn gulp(&mut self, actor: i32, kind: u8) {
-        let Some(v) = self.goods.hand(actor).map(|h| h.ware.v) else { return };
+        let Some(does) = self.goods.hand(actor).map(|h| h.ware.glass_does()) else { return };
         self.goods_bite(actor, actor, kind, GULP_SECONDS);
-        let does = cocktail_does(kind, v);
+        if let Some(does) = does { self.cocktail_glow(actor, does); }
+    }
+    /// A gulp of a cocktail that does this has gone down.
+    fn cocktail_glow(&mut self, actor: i32, does: u8) {
         // (A second gulp of the same does not begin it anew.)
         if self.bar.glows.get(&actor).is_some_and(|g| g.kind == does && g.until > self.tick) { return; }
         let since = self.tick + crate::ticks(0.6);
@@ -362,7 +402,11 @@ impl Room {
         let mut changed = false;
         let gone: Vec<i32> = self.bar.mixing.iter().filter(|(a, m)| tick > m.since + crate::ticks(MIX_IDLE) || !self.bar_free(**a) || self.bar_hands(**a).is_err() || !p_hand_free(&self.players[*a])).map(|(a, _)| *a).collect();
         for a in gone { self.bar.mixing.remove(&a); changed = true; }
-        for s in &mut self.bar.top { if s.as_ref().is_some_and(|s| tick > s.since + crate::ticks(STANDS_FOR)) { *s = None; changed = true; } }
+        for place in 0..COUNTER {
+            if self.bar.top[place].as_ref().is_none_or(|s| tick <= s.since + crate::ticks(STANDS_FOR)) { continue; }
+            if let Some(i) = self.bar.top[place].take().and_then(|s| s.glass) { self.bar_glass_stock(i); }
+            changed = true;
+        }
         let before = self.bar.glows.len();
         self.bar.glows.retain(|_, g| g.until > tick);
         changed |= before != self.bar.glows.len();
@@ -377,7 +421,11 @@ impl Room {
         self.bar.hopped.remove(&actor);
     }
     /// What stands on the counter when the evening is saved belongs to whom it was made for.
-    fn bar_wares(&self) -> impl Iterator<Item = (&str, &Ware, u64)> { self.bar.top.iter().flatten().map(|s| (s.name.as_str(), &s.ware, s.born)) }
+    /// (What stands or lies about elsewhere, to whoever had it last.)
+    fn bar_wares(&self) -> Vec<(String, Ware, u64)> {
+        let there = |s: &Served| match s.glass.and_then(|i| self.glasses[i].out.as_ref()) { Some(o) => o.pack(), None => Some(s.ware.clone()) };
+        self.bar.top.iter().flatten().filter_map(|s| Some((s.name.clone(), there(s)?, s.born))).chain(self.bar_glasses_saved()).collect()
+    }
     pub(crate) fn bar_saved(&self) -> SavedBar { SavedBar { self_service: self.bar.self_service, jar: self.bar.jar, tower_done: self.bar.tower_done } }
     pub(crate) fn bar_load(&mut self, saved: SavedBar) {
         self.bar.self_service = saved.self_service;
@@ -390,10 +438,10 @@ impl Room {
         row["glow"] = self.bar.glows.get(&actor).filter(|_| !self.quest.party.hiding()).map_or(json!(0), |g| json!([g.kind, g.since, g.until]));
         if p.finery_told == 0 && self.bar.hopped.contains(&actor) { row["passive"] = json!(p.passive); }
     }
-    /// Two keys of their own, small: the adapter sends a changed one whole.
+    /// Two keys of their own, small: the adapter sends a changed one whole. (A glass on the counter that is a thing of the world is told with those: `glasses`.)
     fn bar_put(&self, state: &mut Value) {
         if !bar_on() { return; }
-        let top: Vec<Value> = self.bar.top.iter().enumerate().filter_map(|(k, s)| s.as_ref().map(|s| json!([k, s.ware.kind, s.ware.v, s.ware.uses, s.id, s.whom, s.since, u8::from(s.slid)]))).collect();
+        let top: Vec<Value> = self.bar.top.iter().enumerate().filter_map(|(k, s)| s.as_ref().filter(|s| s.glass.is_none()).map(|s| json!([k, s.ware.kind, s.ware.v, s.ware.uses, s.id, s.whom, s.since, u8::from(s.slid)]))).collect();
         let mix: Vec<Value> = self.bar.mixing.iter().map(|(a, m)| json!([a, m.kind, m.step, m.since])).collect();
         state["bar"] = json!({"self": self.bar.self_service, "top": top, "mix": mix, "jar": self.bar.jar, "rang": [self.bar.rang.0, self.bar.rang.1],
             "tower": self.bar.tower.as_ref().map_or(json!(0), |t| json!([t.since, t.left]))});

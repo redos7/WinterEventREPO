@@ -148,11 +148,13 @@ namespace StarlightCabaret
         // (A refusal within three seconds is said in the old shop's words: «Таких подарков сейчас слишком много…».) // loc:keep
         static void Say(JObject k) { FestiveShop.Asked(); NativeCabaretClient.QuestAction(new JObject { { "action", "quest" }, { "command", new JObject { { "do", "goods" }, { "k", k } } } }); }
         internal static void Buy(int kind) => Say(new JObject { { "op", "buy" }, { "kind", kind } });
-        internal static void Take(int kind) { if (Classic.IsDrink(kind)) FestiveShop.ExpectCup(); Say(new JObject { { "op", "take" }, { "kind", kind } }); }
+        internal static void Take(int kind) { if (Classic.IsDrink(kind) || CocktailKind.Is(kind) && BarGlasses.Supported) FestiveShop.ExpectCup(); Say(new JObject { { "op", "take" }, { "kind", kind } }); }
         internal static void Stow() => Say(new JObject { { "op", "stow" } });
         internal static void Use() => Say(new JObject { { "op", "use" } });
         internal static void Hold(bool on) => Say(new JObject { { "op", "hold" }, { "on", on } });
         internal static void Keep() { FestiveShop.LetCup(); Say(new JObject { { "op", "keep" } }); }
+        /// The cocktail in the hand: `real`, out of the bag's keeping into the world, a glass in the grabber; else what the grabber holds into its cell and at once in the hand as a good.
+        internal static void Glass(bool real) { if (real) FestiveShop.ExpectCup(); else FestiveShop.LetCup(); Say(new JObject { { "op", "glass" }, { "real", real } }); }
         internal static void Plant() => Say(new JObject { { "op", "plant" } });
         internal static void Pop(ulong id, int n) => Say(new JObject { { "op", "pop" }, { "id", id & 0xffffff }, { "n", n } });
         internal static void Hang(int seat) => Say(new JObject { { "op", "hang" }, { "seat", seat } });

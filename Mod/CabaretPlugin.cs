@@ -11,7 +11,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.37.0")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.38.0")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -515,6 +515,7 @@ namespace StarlightCabaret
             // The bar: its card, its glasses, the bartender's hands (BarMix.cs).
             if(carried<0&&BarMix.Use(input,use.Value,out var barHint)){if(chairs.Tick(pc,false,use.Value,out _))barHint+=L.T("   •   Прыжок — встать");hint=barHint;return;}
             string drinkHint="";
+            if(carried<0&&BarGlasses.Use(input,use.Value,out var glassHint)){if(chairs.Tick(pc,false,use.Value,out _))glassHint+=L.T("   •   Прыжок — встать");hint=glassHint+GoodsStage.AwayGrabbed();return;}
             if(drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out drinkHint)){hint=drinkHint+GoodsStage.AwayGrabbed();return;}
             // With a treat in the hand the stall still sells: whoever looks at it from the counter shops, and eats looking elsewhere.
             if(carried<0&&input&&drinks!=null&&GoodsStage.Mine.Hand!=null&&!GoodsStage.Offering&&drinks.Stall(pc,pressed,use.Value,out var shopHint)){hint=shopHint;return;}
@@ -570,6 +571,7 @@ namespace StarlightCabaret
         void UseInWing(PlayerController pc,bool input,bool pressed)
         {
             // A mug that came in through the prison's hatch is drunk as at the tables (PrisonLife.cs).
+            if(BarGlasses.Use(input,use.Value,out var glassHint)){hint=glassHint+GoodsStage.AwayGrabbed();return;}
             if(Prison.Life&&drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out var cupHint)){hint=cupHint+GoodsStage.AwayGrabbed();return;}
             // A held item keeps priority over packing. SnowAt includes the yard,
             // excludes the raised gallery and ice, and uses the same map as the server.

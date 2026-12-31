@@ -5356,6 +5356,22 @@
    "ru": "правый стик",
    "en": "right stick"
   },
+  "glass.68531f22": {
+   "ru": ", держать — убрать",
+   "en": ", hold to put away"
+  },
+  "glass.6ab6eb46": {
+   "ru": "  Взять рукой",
+   "en": "  Take in hand"
+  },
+  "glass.74984086": {
+   "ru": "  В инвентарь",
+   "en": "  To inventory"
+  },
+  "glass.9593fe3f": {
+   "ru": "Все бокалы сейчас на руках у гостей",
+   "en": "All the glasses are with the guests just now"
+  },
   "glass.sit": {
    "ru": "   Войти в вагон",
    "en": "   Step aboard"

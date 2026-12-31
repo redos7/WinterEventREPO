@@ -8,6 +8,7 @@
 #include "luxon/server/handler_nameserver.hpp"
 #include "luxon/server/peer_persistence.hpp"
 #include "luxon/server/server_manager.hpp"
+#include "native_props.hpp"
 #include "native_wire.hpp"
 #include "replication.hpp"
 #include "platform.hpp"
@@ -629,11 +630,11 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
   // Moving props and props whose holder/sleep state just changed go out with
   // every motion sample; everything is repeated once a second so a lost
   // datagram or a late capability cannot leave a stale pose. At most 40 props
-  // per event (982 bytes).
+  // per event (982 bytes). Past 255 props: native_props.hpp.
   void props(const J &data) {
     auto found = data.find("props");
     if (found == data.end() || !found->is_array() || found->empty() ||
-        found->size() > 255)  // (an index is one byte in the stream)
+        found->size() > native_props::Most)
       return;
     std::unordered_set<int32_t> receivers;
     for (auto &[id, s] : sessions)
@@ -646,17 +647,17 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
       last_prop_key = Clock::now();
     if (prop_sent.size() != found->size())
       prop_sent.assign(found->size(), 0xffffffffu), key = true;
-    std::vector<uint8_t> chosen;
+    std::vector<uint16_t> chosen;
     for (size_t i = 0; i < found->size(); i++) {
       const auto &p = found->at(i);
       uint32_t state = (p.at(8).get<uint32_t>() & 0xffff) |
                        (uint32_t(p.at(7).get<int32_t>() & 0xffff) << 16);
       if (key || !(state & 1) || state != prop_sent[i])
-        chosen.push_back(uint8_t(i));
+        chosen.push_back(uint16_t(i));
       prop_sent[i] = state;
     }
-    for (size_t first = 0; first < chosen.size(); first += 40) {
-      size_t count = std::min<size_t>(40, chosen.size() - first);
+    for (size_t first = 0; first < chosen.size(); first += native_props::EntriesMost) {
+      size_t count = std::min(native_props::EntriesMost, chosen.size() - first);
       server::ser::ByteArray bytes;
       auto number = [&](uint64_t n, int width) {
         for (int i = 0; i < width; i++)
@@ -665,12 +666,14 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
       number(0x3130504e, 4);
       number(data.at("epoch").get<uint64_t>(), 8);
       number(data.at("tick").get<uint64_t>(), 8);
-      number(found->size(), 1);
-      number(count, 1);
+      const auto counts = native_props::counts(found->size(), count);
+      number(counts.first, 1);
+      number(counts.second, 1);
       for (size_t k = 0; k < count; k++) {
         const auto &p = found->at(chosen[first + k]);
-        number(chosen[first + k], 1);
-        number(p.at(8).get<uint32_t>() & 0xff, 1);
+        const auto entry = native_props::entry(chosen[first + k], p.at(8).get<uint32_t>());
+        number(entry.first, 1);
+        number(entry.second, 1);
         number(uint32_t(p.at(7).get<int32_t>()) & 0xffff, 2);
         for (int axis = 0; axis < 3; axis++)
           number(std::bit_cast<uint32_t>(p.at(axis).get<float>()), 4);

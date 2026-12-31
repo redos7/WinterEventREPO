@@ -120,7 +120,7 @@ fn a_cup_put_away_keeps_exactly_what_is_in_it() {
     let d = 2; // a tea from a table
     let prop = r.drinks[d].prop;
     let hold = |r: &mut Room, prop: usize| { r.players.get_mut(&1).unwrap().grab = Some(Grab { prop, local_point: Vector::ZERO, surface: Vector::ZERO, distance: 1., yaw: 0., rotation: Rotation::IDENTITY, force: Vector::ZERO, torque: Vector::ZERO, pulled: None }); };
-    let kept = CupKept { kind: 2, amount: 0.63, mix: Some([0.5, 0., 0.5, 0., 0., 0.]), toppings: 0b1, extras: vec![(0, 1)] };
+    let kept = CupKept { kind: 2, amount: 0.63, mix: Some([0.5, 0., 0.5, 0., 0., 0.]), bar: vec![], toppings: 0b1, extras: vec![(0, 1)] };
     r.drinks[d].unpack(&kept);
     let was = r.drinks[d].pack(2);
     hold(&mut r, prop);

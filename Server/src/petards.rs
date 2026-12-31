@@ -85,7 +85,7 @@ impl Map {
     /// After the firewood, before the ticket pool. Older prop ids do not move.
     fn lay_petards(&mut self) {
         let Some(stall) = &self.stall else { return };
-        let room = MAX_PROPS.saturating_sub(self.props.len() + self.third_cups_to_come()).min(PETARD_PROPS);
+        let room = ESTATE_PROPS.saturating_sub(self.props.len() + self.third_cups_to_come()).min(PETARD_PROPS);
         let [h, r] = PETARD_EXTENT;
         for n in 0..room {
             self.props.push(PropDef {
@@ -445,7 +445,7 @@ mod petard_tests {
         let first = (0..r.props.len()).find(|&i| r.map.festive_kind(i) == Some(PETARD)).unwrap();
         let last = first + PETARD_PROPS;
         assert!((first..last).all(|i| r.map.festive_kind(i) == Some(PETARD)));
-        assert!((last..r.props.len()).all(|i| r.map.festive_kind(i) == Some(TRAIN_TICKET) || r.map.third_cups.contains(&i)));
+        assert!((last..r.map.first_glass).all(|i| r.map.festive_kind(i) == Some(TRAIN_TICKET) || r.map.third_cups.contains(&i)));
         assert!(r.props.len() <= MAX_PROPS);
         let old = (0..first).filter(|&i| r.map.festive_kind(i).is_some() && !r.map.gift_pool.goods.contains(&i)).count(); // (2.25 int: not the gift pool)
         assert_eq!(old, 4 * FESTIVE_PER_KIND, "the four 2.24 kinds keep their sets and ids");

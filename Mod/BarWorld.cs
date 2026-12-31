@@ -51,8 +51,11 @@ namespace StarlightCabaret
         internal static void Mix(int kind) => Say(new JObject { { "op", "mix" }, { "kind", kind } });
         internal static void Step(int n, int q) => Say(new JObject { { "op", "step" }, { "n", n }, { "q", Mathf.Clamp(q, 0, 100) } });
         internal static void Drop() => Say(new JObject { { "op", "drop" } });
-        internal static void Serve(int place, bool slide) => Say(new JObject { { "op", "serve" }, { "place", place }, { "slide", slide } });
+        internal static void Serve(int place, bool slide) { FestiveShop.CupServed(); Say(new JObject { { "op", "serve" }, { "place", place }, { "slide", slide } }); }
+        /// (By the key it comes to the hand as a good, as ever; with the grabber one takes the glass itself: BarGlasses.cs.)
         internal static void Take(int place) => Say(new JObject { { "op", "take" }, { "place", place } });
+        /// A gulp of the glass one holds with the grabber.
+        internal static void Sip() => Say(new JObject { { "op", "sip" } });
         internal static void Order(int kind) => Say(new JObject { { "op", "order" }, { "kind", kind } });
         internal static void Unorder() => Say(new JObject { { "op", "unorder" } });
         static JArray Orders => NativeCabaretClient.World?["bar_orders"] as JArray;
@@ -62,7 +65,7 @@ namespace StarlightCabaret
         internal static (int Asked, int Ready) Waiting(int kind)
         {
             int asked = 0, ready = 0, me = CabaretNetwork.Actor; bool all = Mine; if (Orders is { } o) foreach (var r in o) if ((int)r[2] == kind && (all || (int)r[1] == me)) asked++;
-            if (State?["top"] is JArray top) foreach (var r in top) if ((int)r[1] == kind && (int)r[5] is var whom && whom != 0 && (all || whom == me)) ready++; return (asked, ready);
+            if (State?["top"] is JArray top) foreach (var r in top) if ((int)r[1] == kind && (int)r[5] is var whom && whom != 0 && (all || whom == me)) ready++; return (asked, ready + (BarGlasses.Supported ? BarGlasses.Ready(kind, all) : 0));
         }
         static int slip = -1;
         /// A new slip: whoever is at work is told what and for whom.
@@ -85,6 +88,7 @@ namespace StarlightCabaret
             "not_mixing" or "wrong_step" => L.T("Начните коктейль заново"),
             "no_bartender" => L.T("Бармен скоро вернётся"),
             "kept_for_guest" => L.T("Этот бокал ждёт своего гостя"),
+            "glasses_out" => L.T("Все бокалы сейчас на руках у гостей"),
             "place_taken" => L.T("Здесь уже стоит бокал"),
             "own_jar" => L.T("Это ваши чаевые"),
             "jar_full" => L.T("Банка полна"),
@@ -142,13 +146,14 @@ namespace StarlightCabaret
         internal static int Looked(out int whom, out int kind)
         {
             whom = kind = 0; var cam = Camera.main; if (!cam) return -1; int best = -1; float most = .965f; var eye = cam.transform.position;
+            if (BarGlasses.Supported) for (int k = 0; k < BarWorld.Places.Length; k++) { var to = BarWorld.Places[k].at + Vector3.up * .11f - eye; float far = to.magnitude; if (far > 2.3f) continue; float look = Vector3.Dot(cam.transform.forward, to / Mathf.Max(far, .01f)); if (look > most && BarGlasses.Stands(BarWorld.Places[k].at, out int his, out int what)) { most = look; best = k; whom = his; kind = what; } }
             foreach (var g in glasses.Values) { var to = BarWorld.Places[g.Place].at + Vector3.up * .11f - eye; float far = to.magnitude; if (far > 2.3f) continue; float look = Vector3.Dot(cam.transform.forward, to / Mathf.Max(far, .01f)); if (look > most) { most = look; best = g.Place; whom = g.Whom; kind = g.Kind; } } return best;
         }
         /// Where one looks on the counter to set a glass down: the free place nearest to it. -1: none.
         internal static int FreeAt(bool far, out bool slide)
         {
             slide = false; var cam = Camera.main; if (!cam) return -1; int best = -1; float most = far ? .90f : .93f; var eye = cam.transform.position;
-            for (int k = 0; k < BarWorld.Places.Length; k++) { bool taken = false; foreach (var g in glasses.Values) taken |= g.Place == k; if (taken) continue; var to = BarWorld.Places[k].at - eye; float way = to.magnitude; if (way > (far ? 7 : 2.4f)) continue; float look = Vector3.Dot(cam.transform.forward, to / Mathf.Max(way, .01f)); if (look > most) { most = look; best = k; slide = way > 2.4f; } } return best;
+            for (int k = 0; k < BarWorld.Places.Length; k++) { bool taken = false; foreach (var g in glasses.Values) taken |= g.Place == k; if (taken || BarGlasses.Supported && BarGlasses.Stands(BarWorld.Places[k].at, out _, out _)) continue; var to = BarWorld.Places[k].at - eye; float way = to.magnitude; if (way > (far ? 7 : 2.4f)) continue; float look = Vector3.Dot(cam.transform.forward, to / Mathf.Max(way, .01f)); if (look > most) { most = look; best = k; slide = way > 2.4f; } } return best;
         }
 
         /// Thirty coupes in four storeys, filled from the top: gold runs down from glass to glass.

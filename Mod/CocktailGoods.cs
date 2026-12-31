@@ -57,7 +57,7 @@ namespace StarlightCabaret
     /// One glass drawn: in a hand, on the counter, in the bartender's fingers. It stands where it is put; the drink in it swings by itself.
     internal sealed class CocktailGlass
     {
-        internal const float Size = 1.25f; const float FarAway = 5.5f;
+        internal const float Size = GlassShape.Drawn; const float FarAway = 5.5f;
         static readonly int PlaneId = Shader.PropertyToID("_Plane"), StateId = Shader.PropertyToID("_State"), StandId = Shader.PropertyToID("_Stand"), BurnId = Shader.PropertyToID("_Burn"), ClockId = Shader.PropertyToID("_CocktailClock");
         internal readonly GameObject Root; internal readonly int Kind; internal readonly GlassShape Shape; readonly MeshFilter body; readonly MeshRenderer paint, fog, fire; float burns = 1; readonly List<GameObject> small = new(); readonly MaterialPropertyBlock block = new(), foggy = new();
         readonly Vector4 state; Vector2 tilt, spin; Vector3 last, pace; float stir, full = 1, stand = 1; bool begun, far, dressed = true;
@@ -112,8 +112,14 @@ namespace StarlightCabaret
         internal CocktailView(Transform parent, int kind, uint which)
         {
             glass = new CocktailGlass(parent, kind, which); Root = glass.Root;
-            var c = Shine(kind); if (c == Color.black) return; glow = new GameObject("Its light").AddComponent<Light>(); glow.transform.SetParent(Root.transform, false); glow.transform.localPosition = Vector3.up * glass.Shape.Level * .8f; glow.type = LightType.Point; glow.color = c; glow.range = 1.5f; glow.shadows = LightShadows.None; glow.enabled = false;
+            glow = Lamp(glass);
         }
+        /// The soft light some of them give (null: none of its own). Whoever shows the glass says how strong, and asks for its place among the lights (ShowTime.Ask).
+        internal static Light Lamp(CocktailGlass glass)
+        {
+            var c = Shine(glass.Kind); if (c == Color.black) return null; var l = new GameObject("Its light").AddComponent<Light>(); l.transform.SetParent(glass.Root.transform, false); l.transform.localPosition = Vector3.up * glass.Shape.Level * .8f; l.type = LightType.Point; l.color = c; l.range = 1.5f; l.shadows = LightShadows.None; l.enabled = false; return l;
+        }
+        internal static float Glows(int kind, float stood) => kind == CocktailLook.Firebird && stood > 40 ? .15f : .55f;
         static Color Shine(int kind) => kind switch { CocktailLook.Star => new Color(.62f, .86f, 1), CocktailLook.Aurora => new Color(.34f, .92f, .66f), CocktailLook.Firebird => new Color(1, .62f, .26f), _ => Color.black };
         float Ago => Time.unscaledTime - gulp;
         internal override void Frame(in GoodsHand h)
@@ -127,7 +133,7 @@ namespace StarlightCabaret
             var held = h.Grip - turn * Vector3.up * middle; var atLips = h.Lips - turn * new Vector3(0, glass.Shape.Top, -glass.Shape.Outer) * CocktailGlass.Size;
             glass.Frame(Vector3.Lerp(held, atLips, e), turn, Mathf.Max(part, 0), false, stood, h.Dt, h.Far);
             if (Kind == CocktailLook.Firebird && stood < 40 && h.Far < 9 && (spark -= h.Dt) < 0) { spark = .05f; Stage.Throw(Bit.Spark, glass.Spark, Vector3.up * .25f, .9f, 2, new Color32(255, 196, 96, 255), .006f, .35f); }
-            if (glow) { glow.intensity = (One.Kind == CocktailLook.Firebird && stood > 40 ? .15f : .55f) * part; glow.enabled = true; ShowTime.Ask(glow, h.Far); }
+            if (glow) { glow.intensity = Glows(One.Kind, stood) * part; glow.enabled = true; ShowTime.Ask(glow, h.Far); }
         }
         int Kind => glass.Kind;
         internal override void Did(GoodsDid d)

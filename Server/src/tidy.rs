@@ -91,6 +91,7 @@ impl Room {
             }
             self.cup_back(i);
         }
+        self.bar_glasses_tidy(&held, &mut puffed);
         // The snow.
         for i in 0..self.snow.lumps.len() {
             let l = &self.snow.lumps[i];

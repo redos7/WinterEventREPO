@@ -84,7 +84,7 @@ namespace StarlightCabaret
                 else if (s.View.Root && s.View.Root.activeSelf != there) s.View.Root.SetActive(there);
             }
             foreach (var key in over) { views[key].View.Dispose(); views.Remove(key); }
-            BubblesAbout.Tick(this, hall); BaubleTree.Tick(this, hall); CocktailGlow.Tick(this); BarTop.Tick(this); BarMix.Tick(this); ShowTime.Settle(Time.unscaledDeltaTime); SaluteTime.Settle(Time.unscaledDeltaTime);
+            BubblesAbout.Tick(this, hall); BaubleTree.Tick(this, hall); CocktailGlow.Tick(this); BarTop.Tick(this); BarGlasses.Tick(this); BarMix.Tick(this); ShowTime.Settle(Time.unscaledDeltaTime); SaluteTime.Settle(Time.unscaledDeltaTime);
         }
         readonly HashSet<int> broken = new();
         void Show(int actor, GoodsOne one, bool worn, int frame)
@@ -244,7 +244,7 @@ namespace StarlightCabaret
         void Clear()
         {
             ClearBits();
-            foreach (var s in views.Values) s.View.Dispose(); views.Clear(); foreach (var d in told.Values) d.View?.Dispose(); told.Clear(); eventsFrom = lastingFrom = null; BubblesAbout.Clear(); BaubleTree.Clear(); CocktailGlow.Clear(); BarTop.Clear(); BarMix.Clear(); foreach (var v in voices) if (v) v.Stop();
+            foreach (var s in views.Values) s.View.Dispose(); views.Clear(); foreach (var d in told.Values) d.View?.Dispose(); told.Clear(); eventsFrom = lastingFrom = null; BubblesAbout.Clear(); BaubleTree.Clear(); CocktailGlow.Clear(); BarTop.Clear(); BarGlasses.Clear(); BarMix.Clear(); foreach (var v in voices) if (v) v.Stop();
         }
         void OnDestroy()
         {

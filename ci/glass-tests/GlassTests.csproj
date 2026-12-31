@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <NuGetAudit>false</NuGetAudit>
+    <Nullable>disable</Nullable>
+    <!-- The game's own UnityEngine.CoreModule: only its plain arithmetic (Mathf, vectors) is run here. -->
+    <GameManaged Condition="'$(GameManaged)' == ''">$(HOME)/Desktop/REPO/REPO_Data/Managed</GameManaged>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(GameManaged)/UnityEngine.CoreModule.dll" />
+    <Compile Include="../../Mod/GlassFill.cs;../../Mod/PropFrame.cs;../../Mod/DrinkPour.cs;../../Mod/DrinkLiquidShape.cs;../../Mod/CocktailShapes.cs" LinkBase="Mod" />
+  </ItemGroup>
+</Project>

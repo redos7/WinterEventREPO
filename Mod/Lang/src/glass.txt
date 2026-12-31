@@ -1,0 +1,11 @@
+=   В инвентарь
+>   To inventory
+
+=   Взять рукой
+>   Take in hand
+
+= , держать — убрать
+> , hold to put away
+
+= Все бокалы сейчас на руках у гостей
+> All the glasses are with the guests just now

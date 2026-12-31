@@ -126,6 +126,8 @@ pub enum GoodsAct {
     Light,
     /// What is held with the grabber goes into the bag.
     Keep,
+    /// A cocktail: the good in the hand becomes a glass of the world in the grabber (`real`), or the other way (bar_glasses.rs).
+    Glass { real: bool },
     /// The burning sparkler last lit, into the snow or down where one looks.
     Plant,
     /// A finger into bubble `n` of the string or the big one told with the number `id` (goods_glass.rs).
@@ -153,6 +155,8 @@ pub struct Ware {
     #[serde(default, skip_serializing_if = "is_false")] gift: bool,
     /// A cup that is not as it was served: exactly what is in it (pour.rs).
     #[serde(default, skip_serializing_if = "Option::is_none")] cup: Option<CupKept>,
+    /// The same of a glass of the bar (bar_glasses.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")] glass: Option<GlassKept>,
 }
 fn is_zero_u32(v: &u32) -> bool { *v == 0 }
 impl Ware {
@@ -332,6 +336,7 @@ impl Room {
             GoodsAct::Stow => if !self.goods_stow(actor) { return Err("not_holding_item".into()); },
             GoodsAct::Light => self.fountain_match(actor)?,
             GoodsAct::Keep => self.goods_keep(actor)?,
+            GoodsAct::Glass { real } => self.bar_glass_switch(actor, real)?,
             GoodsAct::Plant => self.sparkler_plant(actor)?,
             GoodsAct::Pop { id, n } => self.bubble_pop(actor, id, n)?,
             GoodsAct::Unhang { seat } => self.ornament_down(actor, seat)?,
@@ -398,6 +403,7 @@ impl Room {
         if is_drink(g.kind) { return self.cup_take(actor, g.kind); }
         if !p_hand_free(&self.players[&actor]) { return Err("already_holding".into()); }
         if self.goods.hand(actor).is_some_and(|h| h.ware.kind == g.kind) { return Ok(()); }
+        if cocktail(g.kind) && !self.glasses.is_empty() { return self.cocktail_take(actor, g.kind); }
         let gifts = self.gift_may_come(g.kind);
         // Beside a fire one wants a marshmallow to roast, elsewhere the roasted one.
         let at = self.physics.bodies[self.players[&actor].body].translation();
@@ -573,7 +579,7 @@ impl Room {
             let mine = bag.saved(self.tick);
             if let Some(p) = self.players.get(actor).filter(|_| !mine.is_empty()) { bags.insert(p.name.clone(), mine); }
         }
-        for (name, ware, born) in self.bar_wares() { bags.entry(name.to_owned()).or_default().open.push(Ware { age: self.tick.saturating_sub(born).min(u32::MAX.into()) as u32, ..ware.clone() }); }
+        for (name, ware, born) in self.bar_wares().into_iter().filter(|w| !w.0.is_empty()) { bags.entry(name).or_default().open.push(Ware { age: self.tick.saturating_sub(born).min(u32::MAX.into()) as u32, ..ware }); }
         // What the fox has in her mouth or in the snow is its owner's.
         for (name, ware, born) in self.fox_owes() {
             let mut one = GoodsBag::default();

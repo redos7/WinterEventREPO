@@ -48,7 +48,7 @@ namespace StarlightCabaret
         }
         /// A drink is on its way out of the bag: its cup is taken hold of as soon as the world says which one it is.
         internal static void ExpectCup(){if(!shop)return;shop.takeGiftSlot=99;shop.takeGiftAt=Time.unscaledTime;shop.takeGiftTick=NativeCabaretClient.FestiveTick;shop.takeBag=-1;}
-        int takeGiftSlot=-1;float takeGiftAt;ulong takeGiftTick;
+        int takeGiftSlot=-1,tookProp=-1;float takeGiftAt;ulong takeGiftTick,tookTick;
         internal static void TakeGift(int slot,int kind)
         {
             if(!shop||!GiftSlots||slot<0||slot>=3)return;
@@ -57,20 +57,26 @@ namespace StarlightCabaret
             NativeCabaretClient.PropAction(new JObject{{"action","festive_use"},{"mode","take"},{"kind",kind},{"slot",slot}});
         }
         // The world says which prop it handed me; grab it like a stored purchase taken out.
-        int keptCup=-1;float keptAt,keptLost;bool keptSeen;
+        int keptCup=-1,servedCup=-1;float keptAt,keptLost,servedAt=-9;bool keptSeen,servedDown;
+        /// The use key sets it on the counter: when the world takes it out of the hand now, that is no hitch and no word on its way, and the grabber opens
+        /// with it. (Else it asked for the glass again at once, and what had been served came back.) Refused, it stays in the hand as it was.
+        internal static void CupServed(){if(!shop)return;shop.servedCup=shop.keptCup;shop.servedAt=Time.unscaledTime;shop.servedDown=NativeProps.InHand>=0&&SemiFunc.InputHold(InputKey.Grab);}
+        bool Served=>servedCup>=0&&Time.unscaledTime-servedAt<2;
         /// The game's grabber lets go of what it was made to hold after a moment unless the button is held. A digit is a digit for
         /// everything in the bar: the cup stays, until its digit is pressed again, it is thrown, or one takes hold of it oneself.
         void KeepCup()
         {
+            // (Served with the grab button still down: the stock grabber would catch it off the counter again a tenth of a second later. It stays open until the button is let go.)
+            if(servedDown){if(!SemiFunc.InputHold(InputKey.Grab))servedDown=false;else if(PhysGrabber.instance&&!PhysGrabber.instance.grabbed)PhysGrabber.instance.OverrideGrabDisable(.2f);}
             if(keptCup<0)return;bool held=NativeProps.InHand==keptCup;keptSeen|=held;keptLost=held?0:keptLost+Mathf.Min(Time.unscaledDeltaTime,.1f);
             // (A hitch, or a word of the world's on its way, is no letting go: for half a second it is taken back, a long frame counted as a short one.)
-            bool gone=!held&&(keptSeen?keptLost>.6f:Time.unscaledTime-keptAt>3);
+            bool gone=!held&&(keptSeen?keptLost>.6f||Served&&servedCup==keptCup:Time.unscaledTime-keptAt>3);
             // (The world holds it already; if our own grabber cannot get there, it is set down again.)
             if(!held&&!keptSeen&&Time.unscaledTime-keptAt>3)NativeCabaretClient.PropAction(new JObject{{"action","prop_release"}});
             if(SemiFunc.InputHold(InputKey.Grab)||Cursor.visible||!PlayerAvatar.instance||SemiFunc.IsSpectating()||gone||!NativeProps.Hold(keptCup))LetCup();
         }
         /// The world has put this cup into my hand, and the game's own grabber is still on its way to it.
-        internal static bool CupComing(int prop)=>shop&&(shop.takeGiftSlot==99||shop.keptCup==prop);
+        internal static bool CupComing(int prop)=>shop&&!(shop.Served&&shop.servedCup==prop)&&(shop.takeGiftSlot==99||shop.keptCup==prop);
         /// From here on the game's own rule holds again: what no button holds is let go.
         internal static void LetCup(){if(shop)shop.keptCup=-1;if(PhysGrabber.instance)PhysGrabber.instance.OverrideGrab(null,0);}
         void GiftTakeFrame(JObject state)
@@ -78,12 +84,15 @@ namespace StarlightCabaret
             KeepCup();
             if(takeGiftSlot<0)return;
             if(CameToHand(state)){takeGiftSlot=-1;return;}
+            // (The one just served is still leaving the grabber: the next one waits for that, it is not given up.)
+            if(takeGiftSlot==99&&Served&&Time.unscaledTime<takeGiftAt+1&&PhysGrabber.instance&&PhysGrabber.instance.grabbed)return;
             if(Time.unscaledTime>takeGiftAt+3||Cursor.visible||Cursor.lockState!=CursorLockMode.Locked||!PlayerAvatar.instance||SemiFunc.IsSpectating()||PhysGrabber.instance&&PhysGrabber.instance.grabbed)
             {Debug.Log("[Cabaret] GIFT TAKE gave up: late "+(Time.unscaledTime>takeGiftAt+3)+" cursor "+Cursor.lockState+" grabbed "+(PhysGrabber.instance&&PhysGrabber.instance.grabbed)+" handed "+state?["handed"]?.ToString(Newtonsoft.Json.Formatting.None));takeGiftSlot=-1;return;}
             if(!(state?["handed"] is JArray handed))return;
             int me=CabaretNetwork.Actor;
-            foreach(var h in handed)
-                if((int)h[0]==me&&(ulong)h[2]+(ulong)NativeCabaretClient.TickHz>=takeGiftTick&&NativeProps.GrabRetrieved((int)h[1])){Debug.Log("[Cabaret] GIFT TAKE grabbing prop "+h[1]);if(takeGiftSlot==99){keptCup=(int)h[1];keptAt=Time.unscaledTime;keptSeen=false;keptLost=0;NativeProps.Hold(keptCup);}takeGiftSlot=-1;return;}
+            // (The newest of mine alone, and none twice: the list still names the one before, which may stand on the counter by now.)
+            JToken h=null;foreach(var one in handed)if((int)one[0]==me)h=one;if(h==null||(int)h[1]==tookProp&&(ulong)h[2]==tookTick)return;
+            if((ulong)h[2]+(ulong)NativeCabaretClient.TickHz>=takeGiftTick&&NativeProps.GrabRetrieved((int)h[1])){tookProp=(int)h[1];tookTick=(ulong)h[2];Debug.Log("[Cabaret] GIFT TAKE grabbing prop "+h[1]);if(takeGiftSlot==99){keptCup=(int)h[1];servedCup=-1;keptAt=Time.unscaledTime;keptSeen=false;keptLost=0;NativeProps.Hold(keptCup);}takeGiftSlot=-1;return;}
         }
         readonly HashSet<ulong> giftsSeen=new HashSet<ulong>();
         void GiftNotices(JObject state)

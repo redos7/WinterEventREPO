@@ -143,6 +143,9 @@ struct Drink {
     /// Of which of the six it is made up, once something else was poured in.
     #[serde(skip)]
     mix: Option<[f32; 6]>,
+    /// What of the bar's cocktails was poured in (bar_glasses.rs): their shares; then `mix` has the rest.
+    #[serde(skip)]
+    bar: Blend,
     /// Which of its toppings are still in it (a bit each, as many as TOPPINGS says), and what has run out since the last one went.
     #[serde(skip)]
     toppings: u8,
@@ -273,7 +276,7 @@ impl Room {
         }
         // The host's gift cups follow the stall's (festive_gifts.rs): drink `cups() + j` is of kind `j % 6`. Then the third chairs'.
         (0..map.cups()).map(|i| map.first_cup + i).chain(map.gift_pool.cups.iter().copied()).chain(map.third_cups.iter().copied())
-            .map(|prop| Drink { prop, owner: 0, sips: CUP_SIPS, amount: 1., slosh: Slosh::default(), mix: None, toppings: 0xff, extras: vec![], swept: 0., drunk: None, close: false, spilled_empty: false, sip_tick: 0, serial: 0, spilt: 0, spill_at: None, spill: [0.; 6], thrown: false, hit: vec![], gulp: None, bought: 0, idle: 0, flight: None })
+            .map(|prop| Drink { prop, owner: 0, sips: CUP_SIPS, amount: 1., slosh: Slosh::default(), mix: None, bar: vec![], toppings: 0xff, extras: vec![], swept: 0., drunk: None, close: false, spilled_empty: false, sip_tick: 0, serial: 0, spilt: 0, spill_at: None, spill: [0.; 6], thrown: false, hit: vec![], gulp: None, bought: 0, idle: 0, flight: None })
             .collect()
     }
     fn drink_held(&self, actor: i32, drink: usize) -> Result<usize> {
@@ -302,6 +305,8 @@ impl Room {
             // With every third but the last a marshmallow or a berry goes down too. The last one waits at the bottom.
             if d.sips > 0 { d.eat(drink % CUP_KINDS.len()); }
         }
+        // (With a cocktail in it: what that does.)
+        if let Some(does) = blend_does(&self.drinks[drink].bar, 0, 0) { self.cocktail_glow(actor, does); }
         Ok(())
     }
     /// The stall's stock stays put under its floor until it is bought.

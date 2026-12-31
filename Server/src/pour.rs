@@ -138,6 +138,7 @@ impl Drink {
         self.amount = 1.;
         self.slosh = Slosh::default();
         self.mix = None;
+        self.bar.clear();
         self.toppings = 0xff;
         self.extras.clear();
         self.swept = 0.;
@@ -163,13 +164,16 @@ impl Drink {
         }
     }
     /// `part` of a full drink comes in, made up of `of`.
-    fn take_in(&mut self, kind: usize, part: f32, of: [f32; 6]) {
+    fn take_in(&mut self, kind: usize, part: f32, of: [f32; 6]) { self.take_in_with(kind, part, of, &[]); }
+    /// With so much of the bar's cocktails in it (`of` has the rest).
+    fn take_in_with(&mut self, kind: usize, part: f32, of: [f32; 6], bar: &[(u8, f32)]) {
         let own = self.mixed(kind);
         let whole = self.amount + part;
         if whole <= 0. { return; }
-        if self.amount <= 0. || (0..6).any(|k| (own[k] - of[k]).abs() > 1e-3) {
+        if self.amount <= 0. || !bar.is_empty() || !self.bar.is_empty() || (0..6).any(|k| (own[k] - of[k]).abs() > 1e-3) {
             self.mix = Some(std::array::from_fn(|k| (own[k] * self.amount + of[k] * part) / whole));
         }
+        blend_into(&mut self.bar, self.amount, bar, part);
         self.amount = whole;
         self.sips = sips_of(whole);
         self.spilled_empty = false;
@@ -199,6 +203,10 @@ impl Drink {
     fn mixed(&self, kind: usize) -> [f32; 6] {
         self.mix.unwrap_or_else(|| std::array::from_fn(|k| if k == kind { 1. } else { 0. }))
     }
+    /// All that is in it, the bar's as well.
+    fn blend(&self, kind: usize) -> Blend {
+        self.mixed(kind).iter().enumerate().filter(|(_, p)| **p > 0.).map(|(k, p)| (k as u8, *p)).chain(self.bar.iter().copied()).collect()
+    }
 }
 
 /// What is in a cup, to be kept while the cup itself is put away (a cell of the bag, a save): the kind of its vessel, how much
@@ -210,6 +218,9 @@ pub(crate) struct CupKept {
     pub amount: f32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mix: Option<[f32; 6]>,
+    /// The shares of the bar's cocktails in it (an older world passes over them).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bar: Vec<(u8, f32)>,
     pub toppings: u8,
     /// Those that came from another cup: (kind, which).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -218,13 +229,15 @@ pub(crate) struct CupKept {
 impl Drink {
     pub(crate) fn pack(&mut self, kind: usize) -> CupKept {
         self.measure();
-        CupKept { kind: kind as u8, amount: self.amount, mix: self.mix, toppings: self.toppings, extras: self.extras.clone() }
+        CupKept { kind: kind as u8, amount: self.amount, mix: self.mix, bar: self.bar.clone(), toppings: self.toppings, extras: self.extras.clone() }
     }
     /// As it was put away, standing still. What a broken save could say is brought within bounds.
     pub(crate) fn unpack(&mut self, kept: &CupKept) {
         self.fill();
         self.amount = if kept.amount.is_finite() { kept.amount.clamp(0., 1.2) } else { 1. };
-        self.mix = kept.mix.filter(|m| m.iter().all(|p| p.is_finite() && *p >= 0.) && (m.iter().sum::<f32>() - 1.).abs() < 0.05);
+        let bar = if kept.bar.len() <= 12 && kept.bar.iter().all(|b| cocktail(b.0) && b.1.is_finite() && b.1 >= 0.) { kept.bar.clone() } else { vec![] };
+        self.mix = kept.mix.filter(|m| m.iter().all(|p| p.is_finite() && *p >= 0.) && (m.iter().sum::<f32>() + bar.iter().map(|b| b.1).sum::<f32>() - 1.).abs() < 0.05);
+        self.bar = if self.mix.is_some() { bar } else { vec![] };
         self.toppings = kept.toppings;
         self.extras = kept.extras.iter().copied().filter(|e| (e.0 as usize) < 6 && (e.1 as u32) < TOPPINGS[e.0 as usize]).take(EXTRAS).collect();
         self.lose(0.);
@@ -287,6 +300,8 @@ impl Slosh {
     }
 }
 
+/// What a stream comes down in: which cup, which glass of the bar.
+enum Below { Cup(usize), Glass(usize) }
 /// What ran over a lip in one tick.
 struct Stream {
     cup: usize,
@@ -309,42 +324,65 @@ impl Room {
             let gulp = Some(Gulp { actor: mouth.actor, sips: sips_of(so_far + s.out).clamp(1, of.max(1)), of });
             let news = d.gulp != gulp;
             d.gulp = gulp;
+            // (A gulp of a cocktail that was poured into this cup: what it does.)
+            let does = if so_far < GLASS_GULP && so_far + s.out >= GLASS_GULP { blend_does(&d.bar, 0, 0) } else { None };
+            if let Some(does) = does { self.cocktail_glow(mouth.actor, does); }
             return news;
         }
+        let from_kind = s.cup % CUP_KINDS.len();
+        match self.stream_finds(self.drinks[s.cup].prop, s.from, s.way) {
+            None => false,
+            Some(Below::Cup(j)) => {
+                let kind = j % CUP_KINDS.len();
+                let of = self.drinks[s.cup].mixed(from_kind);
+                let bar = self.drinks[s.cup].bar.clone();
+                let d = &mut self.drinks[j];
+                d.measure();
+                let sips = d.sips;
+                d.take_in_with(kind, s.out * POURS[from_kind].full / POURS[kind].full, of, &bar);
+                let came = s.topping.filter(|_| d.extras.len() < EXTRAS);
+                d.extras.extend(came);
+                d.sips != sips || came.is_some()
+            }
+            // (Nothing floats in a cocktail but its own.)
+            Some(Below::Glass(j)) => {
+                let of = self.drinks[s.cup].blend(from_kind);
+                self.bar_glass_fills(j, s.out * POURS[from_kind].full, &of)
+            }
+        }
+    }
+    /// What a stream from this vessel (a prop) comes down in: a cup, a glass of the bar, or neither.
+    fn stream_finds(&self, source: usize, from: Vector, way: Vector) -> Option<Below> {
         const STEP: f32 = 0.02;
-        let (mut at, mut v) = (s.from, s.way);
+        // Whether the way from `at` to `to` goes in by this opening, so high over the body's middle and so wide.
+        let enters = |prop: usize, over: f32, wide: f32, at: Vector, to: Vector| {
+            let body = &self.physics.bodies[self.props[prop].body];
+            if prop == source || body.translation().distance_squared(to) > 0.16 { return false; }
+            let up = *body.rotation() * Vector::Y;
+            let mouth = body.translation() + up * over;
+            let (above, below) = ((at - mouth).dot(up), (to - mouth).dot(up));
+            up.y > 0.35 && above >= 0. && below < 0. && (at + (to - at) * (above / (above - below))).distance(mouth) <= wide
+        };
+        let glasses: Vec<(usize, usize, usize)> = self.glasses.iter().enumerate().filter_map(|(j, g)| g.out.as_ref().map(|o| (j, g.prop, o.cocktail()))).collect();
+        let (mut at, mut v) = (from, way);
         let mut into = None;
         for _ in 0..60 {
             v += self.physics.gravity * STEP;
             let to = at + v * STEP;
-            into = (0..self.drinks.len()).filter(|&j| j != s.cup).find(|&j| {
-                let body = &self.physics.bodies[self.props[self.drinks[j].prop].body];
-                let kind = j % CUP_KINDS.len();
-                if body.translation().distance_squared(to) > 0.16 { return false; }
-                let up = *body.rotation() * Vector::Y;
-                let mouth = body.translation() + up * (CUP_LIP[kind].0 - CUP_SHAPE[kind].0);
-                let (above, below) = ((at - mouth).dot(up), (to - mouth).dot(up));
-                up.y > 0.35 && above >= 0. && below < 0. && (at + (to - at) * (above / (above - below))).distance(mouth) <= CUP_LIP[kind].1
-            });
-            if into.is_some() || to.y < s.from.y - 4. { break; }
+            into = (0..self.drinks.len())
+                .find(|&j| { let k = j % CUP_KINDS.len(); enters(self.drinks[j].prop, CUP_LIP[k].0 - CUP_SHAPE[k].0, CUP_LIP[k].1, at, to) })
+                .map(|j| (Below::Cup(j), self.drinks[j].prop))
+                .or_else(|| glasses.iter().find(|(_, prop, n)| enters(*prop, GLASS_VESSELS[*n].lip - glass_shape(*n).0, GLASS_POURS[*n].lip, at, to)).map(|(j, prop, _)| (Below::Glass(*j), *prop)));
+            if into.is_some() || to.y < from.y - 4. { break; }
             at = to;
         }
-        let Some(j) = into else { return false };
-        let run = at - s.from;
-        // Not through a table, a wall or a person: only the two cups themselves are in nobody's way.
-        let own = self.props[self.drinks[s.cup].prop].collider;
-        let other = self.props[self.drinks[j].prop].collider;
+        let (below, found) = into?;
+        let run = at - from;
+        // Not through a table, a wall or a person: only the two vessels themselves are in nobody's way.
+        let (own, other) = (self.props[source].collider, self.props[found].collider);
         let free = |c: ColliderHandle, _: &Collider| c != own && c != other;
-        if run.length() > 0.02 && self.physics.cast_ray(&Ray::new(s.from, run.normalize()), run.length(), true, QueryFilter::default().exclude_sensors().predicate(&free)).is_some() { return false; }
-        let (from_kind, kind) = (s.cup % CUP_KINDS.len(), j % CUP_KINDS.len());
-        let of = self.drinks[s.cup].mixed(from_kind);
-        let d = &mut self.drinks[j];
-        d.measure();
-        let sips = d.sips;
-        d.take_in(kind, s.out * POURS[from_kind].full / POURS[kind].full, of);
-        let came = s.topping.filter(|_| d.extras.len() < EXTRAS);
-        d.extras.extend(came);
-        d.sips != sips || came.is_some()
+        if run.length() > 0.02 && self.physics.cast_ray(&Ray::new(from, run.normalize()), run.length(), true, QueryFilter::default().exclude_sensors().predicate(&free)).is_some() { return None; }
+        Some(below)
     }
     /// What the thirds do not say: [cup, thousandths of a full drink, parts of the six in hundredths if it is mixed or null, the
     /// toppings still in it (a bit each), what came into it from others: [kind, which]…]; the last three only where there is something to say.
@@ -356,7 +394,8 @@ impl Room {
             if plain && d.mix.is_none() && !some_gone && d.extras.is_empty() { return None; }
             let amount = (d.amount * 200.).round() as u32 * 5;
             let mix = d.mix.map(|mix| mix.map(|m| (m * 100.).round() as u32));
-            Some(if !d.extras.is_empty() { json!([i, amount, mix, d.toppings & all, d.extras]) } else if some_gone { json!([i, amount, mix, d.toppings & all]) } else if mix.is_some() { json!([i, amount, mix]) } else { json!([i, amount]) })
+            // (With some of the bar's cocktails in it, their shares come sixth: [[kind, hundredths]…].)
+            Some(if !d.bar.is_empty() { json!([i, amount, mix, d.toppings & all, d.extras, blend_told(&d.bar)]) } else if !d.extras.is_empty() { json!([i, amount, mix, d.toppings & all, d.extras]) } else if some_gone { json!([i, amount, mix, d.toppings & all]) } else if mix.is_some() { json!([i, amount, mix]) } else { json!([i, amount]) })
         }).collect()
     }
 }
@@ -405,9 +444,9 @@ mod pour_tests {
         let (a, b) = (&r.drinks[0], &r.drinks[6]);
         assert_eq!((a.amount, a.mix, a.toppings, &a.extras, a.sips), (b.amount, b.mix, b.toppings, &b.extras, b.sips));
         assert_eq!(r.drinks[6].pack(0), kept);
-        r.drinks[6].unpack(&CupKept { kind: 0, amount: f32::NAN, mix: Some([f32::NAN; 6]), toppings: 0xff, extras: vec![(9, 9); 40] });
+        r.drinks[6].unpack(&CupKept { kind: 0, amount: f32::NAN, mix: Some([f32::NAN; 6]), bar: vec![(200, f32::NAN)], toppings: 0xff, extras: vec![(9, 9); 40] });
         assert_eq!((r.drinks[6].amount, r.drinks[6].mix, r.drinks[6].sips, r.drinks[6].extras.len()), (1., None, 3, 0));
-        r.drinks[6].unpack(&CupKept { kind: 0, amount: 0., mix: None, toppings: 0, extras: vec![] });
+        r.drinks[6].unpack(&CupKept { kind: 0, amount: 0., mix: None, bar: vec![], toppings: 0, extras: vec![] });
         assert_eq!((r.drinks[6].amount, r.drinks[6].sips), (0., 0), "an empty cup stays empty");
     }
     /// Three marshmallows: two go down with the drink, the last one stays; poured out they go along, into another cup if there is one.

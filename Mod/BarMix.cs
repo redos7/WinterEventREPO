@@ -43,12 +43,12 @@ namespace StarlightCabaret
         {
             string name = key.ToString(); var held = GoodsStage.Mine.Hand;
             // The jar first, with a glass in the hand as well: that is when one feels like leaving something.
-            if (!BarWorld.Mine && !behind && NativeProps.InHand < 0 && !GoodsStage.Offering && Looks(BarWorld.Jar + Vector3.up * .09f, 2.6f, held != null ? .972f : .955f) && Aim(BarWorld.Jar + Vector3.up * .09f) > Aim(BarWorld.Menu + Vector3.up * .10f)) { hint = name + "   " + L.T("Оставить монету бармену"); if (pressed) BarWorld.Tip(); return true; }
-            if (held != null)
+            int glass = BarGlasses.InMyHand; if (!BarWorld.Mine && !behind && (NativeProps.InHand < 0 || glass >= 0) && !GoodsStage.Offering && Looks(BarWorld.Jar + Vector3.up * .09f, 2.6f, held != null || glass >= 0 ? .972f : .955f) && Aim(BarWorld.Jar + Vector3.up * .09f) > Aim(BarWorld.Menu + Vector3.up * .10f)) { hint = name + "   " + L.T("Оставить монету бармену"); if (pressed) BarWorld.Tip(); return true; }
+            if (held != null || glass >= 0)
             {
                 // Looking at the counter one sets the glass down; looking elsewhere one drinks.
-                if (!CocktailKind.Is(held.Kind)) return false; int place = BarTop.FreeAt(behind && BarWorld.MayMix, out bool slide); if (place < 0 || GoodsStage.Offering) return false;
-                hint = name + "   " + (slide ? L.T("Пустить бокал по стойке") : L.T("Поставить на стойку")) + GoodsStage.Away(held.Kind); if (pressed) BarWorld.Serve(place, slide); return true;
+                int carried = glass >= 0 ? glass : held.Kind; if (!CocktailKind.Is(carried)) return false; int place = BarTop.FreeAt(behind && BarWorld.MayMix, out bool slide); if (place < 0 || GoodsStage.Offering) return false;
+                hint = name + "   " + (slide ? L.T("Пустить бокал по стойке") : L.T("Поставить на стойку")) + GoodsStage.Away(carried); if (pressed) BarWorld.Serve(place, slide); return true;
             }
             if (NativeProps.InHand >= 0) return false;
             int at = BarTop.Looked(out int whom, out int what);
@@ -78,7 +78,7 @@ namespace StarlightCabaret
             float dt = Time.unscaledDeltaTime; var steps = BarRecipes.Of(kind);
             // The world has the last word: refused, or poured away by it.
             var told = (BarWorld.State["mix"] as JArray)?.FirstOrDefault(r => (int)r[0] == CabaretNetwork.Actor); if (told == null && step < steps.Length) { lostAt += dt; if (lostAt > 1.2f) { mine = false; return; } } else lostAt = 0;
-            if (step >= steps.Length) { if (GoodsStage.Mine.Hand is { } g && g.Kind == kind || Time.unscaledTime - askedAt > 2) mine = false; hint = "«" + Goods.Name(kind) + "»  " + Stars(); return; }
+            if (step >= steps.Length) { if (GoodsStage.Mine.Hand is { } g && g.Kind == kind || BarGlasses.InMyHand == kind || Time.unscaledTime - askedAt > 2) mine = false; hint = "«" + Goods.Name(kind) + "»  " + Stars(); return; }
             if (WorldKeys.Down(KeyCode.Q)) { mine = false; BarWorld.Drop(); return; }
             var s = steps[step]; bool holds = BarRecipes.Holds(s.What); if (pressed) fresh = true; if (pressed || down) running = true; else if (holds) running = false;
             // A little longer than the least the world takes, so that nothing is told too soon.

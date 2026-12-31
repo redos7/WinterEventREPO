@@ -415,7 +415,7 @@ fn wire_actions_decode_and_authoring_is_validated() {
     // The four authored here, after them the thirty cups the tables are laid with and the six the stall keeps,
     // and after those the thirty-five lumps of snow and a cup in the place of one more, the festive stock, the host's gift pool (12 goods, 12 cups), the
     // route's five cord handles and mail bag, the campfire's four logs the twelve firecrackers and six tickets, and the other five cups of the third chairs.
-    assert_eq!((map.first_cup, map.first_lump, map.props.len()), (4, 40, 157));
+    assert_eq!((map.first_cup, map.first_lump, map.props.len()), (4, 40, 157 + 48)); // (the last are the bar's blank glasses)
     for (field, bad) in [("mass", json!(0.01)), ("mass", json!(1e9)), ("position", json!([900.0, 0.2, 0.0])), ("position", json!([0.0, 500.0, 0.0])), ("rotation", json!([0, 0, 0, 0])), ("kind", json!("")), ("pushable", json!(false)), ("shape", json!({"type":"box","size":[0.0,1.0,1.0]})), ("shape", json!({"type":"mesh"}))] {
         let mut broken = value.clone();
         broken["props"][0][field] = bad.clone();
@@ -424,7 +424,7 @@ fn wire_actions_decode_and_authoring_is_validated() {
     let mut broken = value.clone();
     // Two hundred and fifty-five in all, the cups, the snow and the gift pool among them
     // (72 always laid, the campfire's 4 logs, the route's 6 and 5 of the third chairs' cups); optional stock only fills what is left. The client's prop stream
-    // names a prop with one byte, so never past 255.
+    // names a prop with one byte, so never past 255 (the bar's 48 glasses come after those).
     broken["props"] = Value::Array(vec![value["props"][0].clone(); 169]);
     assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_err(), "more than 255 props accepted");
     broken["props"] = Value::Array(vec![value["props"][0].clone(); 168]);
@@ -441,7 +441,8 @@ fn wire_actions_decode_and_authoring_is_validated() {
     // Static descriptions are published once, when the room opens.
     assert_eq!(opened["data"]["prop_defs"][0], json!({"kind":"crate","shape":{"type":"box","size":[0.4,0.4,0.4]},"mass":1.0}));
     assert_eq!(opened["data"]["prop_defs"][3]["pushable"], false);
-    assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 157); // (gift pool, the route's six, four logs, firecrackers, tickets and five cups)
+    assert_eq!(opened["data"]["prop_defs"][157]["times"], 48);
+    assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 158); // (the bar's glasses once, gift pool, the route's six, four logs, firecrackers, tickets and five cups)
     assert_eq!(opened["data"]["prop_defs"][133]["kind"], "log");
     assert_eq!(opened["data"]["prop_defs"][134]["kind"], "festive_firecracker");
     assert_eq!(opened["data"]["prop_defs"][40]["kind"], "snow_lump");
@@ -449,7 +450,7 @@ fn wire_actions_decode_and_authoring_is_validated() {
     assert!(opened["data"]["prop_defs"][4].get("pushable").is_none());
     assert_eq!(opened["data"]["prop_defs"][4]["mat"], json!([0.8, 0.05]));
     let joined = call(json!({"op":"join","room":"r","actor":1,"name":"a"}));
-    assert_eq!(joined["data"]["props"].as_array().unwrap().len(), 157);
+    assert_eq!(joined["data"]["props"].as_array().unwrap().len(), 157 + 48);
     // The stall sells over the wire too (nobody stands at its counter here).
     assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"drink_buy","kind":2}}))["error"], "out_of_reach");
     // Drinks are drunk and thrown from the hand: decoded, and judged by the world.

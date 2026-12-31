@@ -100,6 +100,8 @@ namespace StarlightCabaret
         /// What stands behind every hint of a thing in the hand: the digit that puts it away, in the same words for all.
         internal static string Away(int kind)
         {
+            // (A cocktail's key changes how it is held: BarGlasses.cs. Held down it puts it away.)
+            if (CocktailKind.Is(kind) && BarGlasses.Supported && (Pad.On ? BagBar.PadGlyph(kind) ?? Pad.Name(PadKey.Bag, true) : BagBar.DigitOf(kind)) is { Length: > 0 } cell) return "   •   " + cell + (BarGlasses.InMyHand == kind ? L.T("  В инвентарь") : L.T("  Взять рукой")) + (Pad.On ? "" : L.T(", держать — убрать"));
             if (Pad.On) return "   •   " + (BagBar.PadGlyph(kind) ?? Pad.Name(PadKey.Bag, true)) + L.T("  Убрать"); string digit = BagBar.DigitOf(kind); return digit.Length == 0 ? "" : "   •   " + digit + L.T("  Убрать");
         }
         /// The kind of what the grabber holds, if it can lie in the bag: a thing of the stall's or a cup. -1: something else, or nothing.
@@ -108,7 +110,7 @@ namespace StarlightCabaret
             get
             {
                 int prop = NativeProps.InHand; if (prop < 0) return -1; var item = FestiveShop.WorldItem(prop); if (item != null) return Classic.OfProp((int)item["kind"]);
-                int cup = CabaretDrinks.KindOfProp(prop); return cup < 0 ? -1 : Classic.Drink + cup;
+                int cup = CabaretDrinks.KindOfProp(prop); return cup < 0 ? BarGlasses.KindOfProp(prop) : Classic.Drink + cup;
             }
         }
         /// The same behind the hints of what is held with the grabber (a cup, a popper picked up).
@@ -140,13 +142,29 @@ namespace StarlightCabaret
                 if (SlotsTaken) why.Add("slots off for " + OffTimer(im).ToString("0.00") + " s (" + string.Join(" ", OffList(im)) + ")"); if (MenuManager.instance && CurrentPage(MenuManager.instance)) why.Add("a menu page"); if (SemiFunc.IsSpectating()) why.Add("spectating"); if (!PlayerController.instance || !PlayerController.instance.isActiveAndEnabled || !PlayerAvatar.instance) why.Add("no player"); return string.Join(", ", why);
             }
         }
+        int pageFor = -1;
         void Keys()
         {
-            bool free = Free && Here; BagBar.DigitsFree = free || !WorldKeys.Live; if (!free) { Pressed = -1; return; }
-            if (Pad.On) Walk(); int digit = Digit(); if (digit < 0 || Time.unscaledTime < nextBag) return; nextBag = Time.unscaledTime + .16f;
+            bool free = Free && Here; BagBar.DigitsFree = free || !WorldKeys.Live; if (!free) { Pressed = switching = -1; return; }
+            // (The hint names the digit of the glass in the hand: one mixed or taken off the counter turns the bag to its page, or that digit would take what lies in the same place of the page shown.)
+            int carried = BarGlasses.InMyHand is var glass && glass >= 0 ? glass : Mine.Hand?.Kind ?? -1; if (carried != pageFor && (!CocktailKind.Is(carried) || BagBar.DigitOf(carried).Length > 0)) { pageFor = carried; if (CocktailKind.Is(carried)) BagBar.ShowPageOf(carried); }
+            if (Pad.On) Walk(); Switching(); int digit = Digit(); if (digit < 0 || Time.unscaledTime < nextBag) return; nextBag = Time.unscaledTime + .16f;
             if (digit == 0 && BagBar.Pages > 1) { BagBar.Turn(); return; }
-            int kind = digit == 0 ? -1 : BagBar.KindOfDigit(digit); if (kind < 0) kind = Old(digit); Press(kind, digit > 0);
+            int kind = digit == 0 ? -1 : BagBar.KindOfDigit(digit); if (kind < 0) kind = Old(digit); lastDigit = !Pad.On && DigitHeld(digit) ? digit : -1; Press(kind, digit > 0); lastDigit = -1;
         }
+        // ---- a cocktail: tapped, the key of its cell changes the glass of the world into the good in the hand and back; held down it puts it away
+        const float PutsAway = .4f; int switching = -1, switchKind; float switchAt; bool switchOut;
+        void Switch(int kind, bool real) { switching = lastDigit; switchKind = kind; switchAt = Time.unscaledTime; switchOut = real; if (!real || switching < 0) Goods.Glass(real); }
+        void Switching()
+        {
+            if (switching < 0) return; bool down = DigitHeld(switching), mine = Mine.Hand?.Kind == switchKind || BarGlasses.InMyHand == switchKind; if (!mine && Time.unscaledTime - switchAt > 1.5f) { switching = -1; return; }
+            if (down && Time.unscaledTime - switchAt < PutsAway) return;
+            // (Into the hand it goes on letting go, so that a glass does not flash up only to be put away; out of the hand at once.)
+            if (!down) { switching = -1; if (switchOut) Goods.Glass(true); return; }
+            if (Mine.Hand?.Kind != switchKind) return; switching = -1; Goods.Stow();
+        }
+        int lastDigit = -1;
+        static bool DigitHeld(int digit) => digit switch { 1 => SemiFunc.InputHold(InputKey.Inventory1), 2 => SemiFunc.InputHold(InputKey.Inventory2), 3 => SemiFunc.InputHold(InputKey.Inventory3), _ => Input.GetKey(KeyCode.Alpha0 + digit) || Input.GetKey(KeyCode.Keypad0 + digit) };
         /// The keys of the old bag still find their things while no cell has that digit (one evening's habit; the cells come first).
         internal static int Old(int digit)
         {
@@ -159,10 +177,11 @@ namespace StarlightCabaret
             if (grabbed >= 0)
             {
                 if (NativeProps.Shared(NativeProps.InHand)) { FestiveShop.Say(L.T("Сначала остальные должны отпустить предмет")); return; }
-                if (!cell && kind < 0) return; Goods.Keep(); BagBar.PutInto = kind < 0 ? BagBar.CellPressed : -1; if (kind >= 0 && kind != grabbed) Goods.Take(kind); return;
+                if (!cell && kind < 0) return; if (CocktailKind.Is(grabbed) && BarGlasses.Supported && (kind < 0 || kind == grabbed)) { BagBar.PutInto = kind < 0 ? BagBar.CellPressed : -1; Switch(grabbed, false); return; }
+                Goods.Keep(); BagBar.PutInto = kind < 0 ? BagBar.CellPressed : -1; if (kind >= 0 && kind != grabbed) Goods.Take(kind); return;
             }
             if (kind < 0) return; if (HandsBusy) { FestiveShop.HandFull(); return; }
-            if (Mine.Hand?.Kind == kind) { Goods.Stow(); return; }
+            if (Mine.Hand?.Kind == kind) { if (CocktailKind.Is(kind) && BarGlasses.Supported) Switch(kind, true); else Goods.Stow(); return; }
             if (kind == Classic.Sparkler && FestiveShop.OwnSpark && !Mine.Bag.ContainsKey(kind)) { Goods.Plant(); return; }
             if (!Mine.Bag.ContainsKey(kind) && !Mine.Worn.Any(w => w.Kind == kind)) return; BagBar.ShowPageOf(kind); Goods.Take(kind);
         }

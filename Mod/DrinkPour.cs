@@ -13,6 +13,14 @@ namespace StarlightCabaret
         internal float Full=>full;
         static readonly DrinkPour[] all=new DrinkPour[LiquidShape.Kinds.Length];
         internal static DrinkPour Of(int kind)=>all[kind]??=new DrinkPour(LiquidShape.Kinds[kind]);
+        /// The same for a glass of the bar (0 to 11), as large as it is drawn and as the world has it (Server/src/glass_vessels.rs).
+        internal static DrinkPour OfGlass(int cocktail)=>glasses[cocktail]??=new DrinkPour(GlassKind(cocktail));
+        static readonly DrinkPour[] glasses=new DrinkPour[GlassShape.All.Length];
+        internal static LiquidShape.Kind GlassKind(int cocktail)
+        {
+            var g=GlassShape.All[cocktail];const float size=GlassShape.Drawn;
+            return new LiquidShape.Kind{Name=g.Name,Level=g.Level*size,Lip=g.Top*size,Wall=g.Wall(size)};
+        }
         DrinkPour(LiquidShape.Kind k)
         {
             lip=Radius(k.Wall,k.Lip);mouth=Mathf.PI*lip*lip;full=UnderLip(k,0,k.Level);

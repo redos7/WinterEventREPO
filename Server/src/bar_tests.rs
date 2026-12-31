@@ -1,6 +1,6 @@
 use super::*;
 
-fn room(guests: i32) -> Room {
+pub(super) fn room(guests: i32) -> Room {
     let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
     let mut r = Room::new("bar".into(), map, 1).unwrap();
     r.open = true;
@@ -8,28 +8,28 @@ fn room(guests: i32) -> Room {
     r
 }
 /// Guest 1 keeps the bar and stands behind it; the others stand before it.
-fn evening(guests: i32) -> Room {
+pub(super) fn evening(guests: i32) -> Room {
     let mut r = room(guests);
     r.set_role(1, StageRole::Bartender).unwrap();
     stand(&mut r, 1, 12.5, 2.4);
     for a in 2..=guests { stand(&mut r, a, 10. + (a % 24) as f32 * 0.23, 0.5); }
     r
 }
-fn stand(r: &mut Room, a: i32, x: f32, z: f32) {
+pub(super) fn stand(r: &mut Room, a: i32, x: f32, z: f32) {
     let at = r.map.point([x, 0.85, z]);
     let b = r.players[&a].body;
     r.physics.bodies[b].set_translation(at, true);
 }
-fn command(r: &mut Room, a: i32, of: &str, k: Value) -> Result<()> {
+pub(super) fn command(r: &mut Room, a: i32, of: &str, k: Value) -> Result<()> {
     // As it comes over the wire.
     r.action(a, serde_json::from_value(json!({"action":"quest","command":{"do":of,"k":k}})).unwrap())
 }
-fn bar(r: &mut Room, a: i32, k: Value) -> Result<()> { command(r, a, "bar", k) }
-fn goods(r: &mut Room, a: i32, k: Value) -> Result<()> { command(r, a, "goods", k) }
+pub(super) fn bar(r: &mut Room, a: i32, k: Value) -> Result<()> { command(r, a, "bar", k) }
+pub(super) fn goods(r: &mut Room, a: i32, k: Value) -> Result<()> { command(r, a, "goods", k) }
 /// Only the clock and what hangs on it: nobody falls or walks.
-fn wait(r: &mut Room, seconds: f64) { r.tick += crate::ticks(seconds); r.goods_step(); r.bar_step(); }
+pub(super) fn wait(r: &mut Room, seconds: f64) { r.tick += crate::ticks(seconds); r.goods_step(); r.bar_step(); }
 /// The whole recipe, each step in its own time.
-fn mix(r: &mut Room, a: i32, kind: u8, q: u8) {
+pub(super) fn mix(r: &mut Room, a: i32, kind: u8, q: u8) {
     bar(r, a, json!({"op":"mix","kind":kind})).unwrap();
     for (n, step) in RECIPES[usize::from(kind - COCKTAIL)].iter().enumerate() {
         wait(r, f64::from(step.2));
@@ -37,8 +37,8 @@ fn mix(r: &mut Room, a: i32, kind: u8, q: u8) {
     }
     wait(r, 0.4);
 }
-fn held(r: &Room, a: i32) -> Option<(u8, u8)> { r.goods.hand(a).map(|h| (h.ware.kind, h.ware.uses)) }
-fn row(r: &Room, a: i32) -> Value { r.snapshot()["players"].as_array().unwrap().iter().find(|p| p["actor"] == a).unwrap().clone() }
+pub(super) fn held(r: &Room, a: i32) -> Option<(u8, u8)> { r.goods.hand(a).map(|h| (h.ware.kind, h.ware.uses)) }
+pub(super) fn row(r: &Room, a: i32) -> Value { r.snapshot()["players"].as_array().unwrap().iter().find(|p| p["actor"] == a).unwrap().clone() }
 
 #[test]
 fn the_room_has_a_place_for_all_that_the_bar_counts_on() {

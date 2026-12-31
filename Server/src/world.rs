@@ -133,6 +133,9 @@ pub struct Map {
     /// Where the cups begin among the props (see drinks.rs): they are laid after the authored ones.
     #[serde(skip)]
     pub first_cup: usize,
+    /// Where the bar's blank glasses begin (bar_glasses.rs): after everything else.
+    #[serde(skip)]
+    pub first_glass: usize,
     /// Server-simulated physics props (see props.rs). Absent in maps without them.
     #[serde(default)]
     pub props: Vec<PropDef>,
@@ -243,6 +246,7 @@ impl Map {
         m.lay_petards();
         m.lay_train_tickets();
         m.lay_third_cups();
+        m.lay_glasses();
         if m.schema != 1
             || m.arrivals.len() != MAP_SEATS
             || m.seats.len() < MAP_SEATS
@@ -976,6 +980,7 @@ pub struct Room {
     festive: FestiveShop,
     goods: Goods,
     bar: Bar,
+    glasses: Vec<BarGlass>,
     great_tree: GreatTree,
     new_year: NewYear,
     presents: Presents,
@@ -1055,7 +1060,7 @@ impl Room {
                 ColliderBuilder::cuboid(b.size[0] / 2., b.size[1] / 2., b.size[2] / 2.)
                     .translation(map.point(b.center))
                     .rotation(Vector::new(0., b.yaw.to_radians(), 0.))
-                    .collision_groups(if library_frame { InteractionGroups::all() } else { door_groups(false) })
+                    .collision_groups(if library_frame { InteractionGroups::all() } else { ground_groups() })
                     .friction(0.7)
                     .build(),
             );
@@ -1081,7 +1086,7 @@ impl Room {
                     mesh.triangles.clone(),
                 )
                 .map_err(|e| format!("collision_mesh: {e}"))?
-                .collision_groups(door_groups(false))
+                .collision_groups(ground_groups())
                 .friction(0.7)
                 .build(),
             );
@@ -1171,6 +1176,7 @@ impl Room {
         }
         let quest = Quest::new(wing.map_or(0, |q| q.rooms.len()), epoch ^ 0x9E3779B97F4A7C15);
         let drinks = Self::drinks_new(&map);
+        let glasses = Self::bar_glasses_new(&map);
         let snow = Self::snow_new(&map);
         let fires = Self::fires_new(&map);
         let seats = vec![0; map.seats.len()];
@@ -1209,6 +1215,7 @@ impl Room {
             festive: FestiveShop::default(),
             goods: Goods::default(),
             bar: Bar::default(),
+            glasses,
             great_tree: GreatTree::default(),
             new_year: NewYear::default(),
             presents: Presents::default(),
@@ -1248,6 +1255,7 @@ impl Room {
             car_bodies,
         };
         made.stall_stock();
+        made.bar_glasses_home();
         made.festive_stock();
         made.snow_reset();
         made.kinematic_targets(true);
@@ -2702,6 +2710,7 @@ impl Room {
         }
         self.props_settle();
         self.drinks_step();
+        self.bar_glasses_step();
         self.snow_step();
         self.quest_step();
         self.props_tidy();
@@ -3162,6 +3171,10 @@ impl Room {
         state["mod_old"] = json!({"ru": old_mod()["ru"], "en": old_mod()["en"]});
         state["implemented"].as_array_mut().unwrap().extend([json!("quest_time"), json!("free_sparklers"), json!("free_gift_sparklers"), json!("goods"), json!("one_bag"), json!("great_tree"), json!("presents"), json!("teams_board"), json!("fox"), json!("host_suits"), json!("screen_clear"), json!("grinch"), json!("snow_tunnel"), json!("frost_pair")]);
         if bar_on() { state["implemented"].as_array_mut().unwrap().push(json!("bar")); }
+        if bar_on() && !self.glasses.is_empty() {
+            state["implemented"].as_array_mut().unwrap().push(json!("glasses"));
+            state["glasses"] = self.bar_glass_rows();
+        }
         if self.library_door.is_some() {
             state["implemented"].as_array_mut().unwrap().extend([json!("clock_gravity"), json!("clock_tunnel")]);
         }
@@ -3207,7 +3220,7 @@ mod terrain_regression {
             .colliders
             .iter()
             // The estate's own: the snow behind the glass (winter_glass.rs) is in the other space.
-            .filter(|(_, c)| c.shape().as_trimesh().is_some() && c.collision_groups() == door_groups(false))
+            .filter(|(_, c)| c.shape().as_trimesh().is_some() && c.collision_groups() == ground_groups())
             .collect();
         assert!(surfaces.len() >= 3);
         assert_eq!(surfaces.len(), map.meshes.len());
@@ -4209,9 +4222,11 @@ include!("hinge.rs");
 include!("night_ride.rs");
 include!("sky_ride.rs");
 include!("drinks.rs");
+include!("glass_vessels.rs");
 include!("festive.rs");
 include!("goods.rs");
 include!("bar.rs");
+include!("bar_glasses.rs");
 include!("bar_place.rs");
 include!("great_tree.rs");
 include!("new_year.rs");

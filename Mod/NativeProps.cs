@@ -57,6 +57,18 @@ namespace StarlightCabaret
             height=0;if(!instance||index<0||index>=instance.items.Length||!instance.items[index].Root)return null;
             var item=instance.items[index];item.Modelled=true;if(item.Plain)item.Plain.enabled=false;height=item.Size.y;return item.Root.transform;
         }
+        /// One of the bar's blank glasses has become a glass of this height and width (the world gives its body the same cylinder as it comes out).
+        internal static void Shape(int index,float half,float radius)
+        {
+            if(!instance||(uint)index>=(uint)instance.items.Length)return;var item=instance.items[index];if(item.Kind!=BarGlasses.Prop||!item.Collider)return;
+            var scale=new Vector3(radius*2,half,radius*2);if(item.Collider.transform.localScale==scale)return;item.Collider.transform.localScale=scale;item.Size=new Vector3(scale.x,scale.y*2,scale.z);
+        }
+        /// Where a prop is drawn, and whether it lies still. False: it is not to be seen.
+        internal static bool Drawn(int index,out Transform at,out bool asleep,out int holder)
+        {
+            at=null;asleep=false;holder=0;if(!instance||(uint)index>=(uint)instance.items.Length)return false;var item=instance.items[index];if(!item.Placed||!item.Root||!item.Root.activeSelf)return false;
+            at=item.Root.transform;asleep=item.Asleep;holder=item.Holders>0?item.Holder:0;return true;
+        }
         /// Where a prop is drawn (null before the props are built): the mail rush letters its tags on it (2.25), the stall
         /// (StallDressing) feels things thrown into it.
         internal static Transform RootOf(int index)=>instance&&index>=0&&index<instance.items.Length&&instance.items[index].Root?instance.items[index].Root.transform:null;
@@ -156,13 +168,15 @@ namespace StarlightCabaret
         System.Collections.IEnumerator BuildSteps(string source)
         {
             Clear();built=source;
-            // (As many as the prop stream can name: an index is one byte there.)
-            var defs=JArray.Parse(source);if(defs.Count>255)throw new InvalidOperationException("Too many props");
+            // (As many as the prop stream can name: Observe.)
+            var defs=Many(JArray.Parse(source));if(defs.Count>PropFrame.Most)throw new InvalidOperationException("Too many props");
             var list=new List<Item>();
             yield return null;
             for(int i=0;i<defs.Count;i++){list.Add(Create(i,(JObject)defs[i]));yield return null;}
             items=list.ToArray();
         }
+        /// One that is said once for many alike (the bar's blank glasses: `times`), as many times.
+        static List<JToken> Many(JArray said){var all=new List<JToken>();foreach(var d in said)for(int n=(int?)d["times"]??1;n>0;n--)all.Add(d);return all;}
         Item Create(int index,JObject def)
         {
             string kind=(string)def["kind"]??"prop";var shape=(JObject)def["shape"];string type=(string)shape["type"];
@@ -190,7 +204,7 @@ namespace StarlightCabaret
             foreach(var field in typeof(PhysGrabObjectImpactDetector).GetFields(System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic))
                 if(field.FieldType==typeof(UnityEngine.Events.UnityEvent)&&field.GetValue(impact)==null)field.SetValue(impact,new UnityEngine.Events.UnityEvent());
             var festive=kind.StartsWith("festive_",StringComparison.Ordinal);
-            if(festive||kind=="snow_lump")renderer.forceRenderingOff=true; // A collider only. FestiveItemArt / Snowmen own the mesh.
+            if(festive||kind=="snow_lump"||kind==BarGlasses.Prop)renderer.forceRenderingOff=true; // A collider only. FestiveItemArt / Snowmen / BarGlasses own the mesh.
             var item=new Item{Index=index,Festive=festive,Root=root,Body=body,Grab=grab,Collider=collider,Pushable=(bool?)def["pushable"]!=false,Kind=kind,Type=type,Size=scale,Mass=body.mass,Plain=renderer};item.Pin=ReadHinge(def["hinge"] as JObject);if(item.Pin!=null){item.Pin.At=transform.TransformPoint(item.Pin.At);item.Pin.HomeP=transform.TransformPoint(item.Pin.HomeP);item.Pin.Axis=transform.TransformDirection(item.Pin.Axis).normalized;item.Pin.HomeQ=transform.rotation*item.Pin.HomeQ;}
             if(def["mat"] is JArray mat&&mat.Count==2){item.Friction=(float)mat[0];item.Restitution=(float)mat[1];}
             else if(kind=="snow_lump"){item.Friction=.9f;item.Restitution=.02f;}
@@ -324,11 +338,11 @@ namespace StarlightCabaret
             Remote(item,out var nowAt,out var nowTurned);
             item.Offset+=wasAt-nowAt;item.CorrectTurn(wasTurned,nowTurned);
         }
-        /// Event188 NP01: moving props between full snapshots.
+        /// Event188 NP01: moving props between full snapshots (the numbers past 255: PropFrame.cs).
         internal static void Observe(byte[] frame,ulong epoch)
         {
             var self=instance;if(!self||frame.Length<22||BitConverter.ToUInt32(frame,0)!=0x3130504e||BitConverter.ToUInt64(frame,4)!=epoch)return;
-            int count=frame[21];if(count>40||frame.Length!=22+count*24||frame[20]!=self.items.Length)return;
+            int count=PropFrame.Entries(frame[21]);if(count>PropFrame.EntriesMost||frame.Length!=22+count*24||PropFrame.Props(frame[20],frame[21])!=self.items.Length)return;
             ulong tick=BitConverter.ToUInt64(frame,12);Clock(tick);
             for(int o=22;o<frame.Length;o+=24)
             {
@@ -336,7 +350,7 @@ namespace StarlightCabaret
                 var rotation=new Quaternion(BitConverter.ToInt16(frame,o+16)/32767f,BitConverter.ToInt16(frame,o+18)/32767f,BitConverter.ToInt16(frame,o+20)/32767f,BitConverter.ToInt16(frame,o+22)/32767f);
                 float norm=rotation.x*rotation.x+rotation.y*rotation.y+rotation.z*rotation.z+rotation.w*rotation.w;
                 if(float.IsNaN(position.x+position.y+position.z)||float.IsInfinity(position.x+position.y+position.z)||norm<.9f||norm>1.1f)return;
-                self.Accept(frame[o],position,rotation.normalized,BitConverter.ToUInt16(frame,o+2),frame[o+1]>>1,(frame[o+1]&1)!=0,tick);
+                self.Accept(PropFrame.Index(frame[o],frame[o+1]),position,rotation.normalized,BitConverter.ToUInt16(frame,o+2),PropFrame.Holders(frame[o+1]),PropFrame.Asleep(frame[o+1]),tick);
             }
         }
         // The server's clock as seen from here: arrival time less the sample's tick, at its smallest (the sample that came
@@ -567,6 +581,7 @@ namespace StarlightCabaret
                 var unit=item.Festive?FestiveShop.WorldItem(item.Index):null;
                 int slot=item.Index-first;
                 bool waiting=item.Kind=="snow_lump"&&(first<0||lumps==null||slot<0||slot>=lumps.Count||!SnowReady(item,lumps[slot] as JArray));
+                waiting|=item.Kind==BarGlasses.Prop&&!(item.Placed&&BarGlasses.Out(item.Index,out ulong since)&&item.Tick>=since);
                 if(waiting||item.Festive&&(unit==null||item.Tick<((ulong?)unit["world_tick"]??0)))
                 {
                     if(item.Root.activeSelf)
@@ -662,7 +677,7 @@ namespace StarlightCabaret
             if(!self||index<0||index>=self.items.Length||!grabber||!eye||grabber.grabbed||!grabber.playerAvatar||!grabber.playerAvatar.localCamera)return false;
             var item=self.items[index];
             // (A festive good, or a host's gift cup just taken out of a slot: FestiveGifts.cs.)
-            if(!(item.Festive||item.Kind.StartsWith("drink_",StringComparison.Ordinal)||item.Kind=="snow_lump"&&Prison.TreatBites(index-((int?)NativeCabaretClient.World?["snow"]?["first"]??0))>=0)||!item.Placed||!item.Root.activeInHierarchy||item.Holders>=4||
+            if(!(item.Festive||IsCup(item)||item.Kind=="snow_lump"&&Prison.TreatBites(index-((int?)NativeCabaretClient.World?["snow"]?["first"]??0))>=0)||!item.Placed||!item.Root.activeInHierarchy||item.Holders>=4||
                 (item.Root.transform.position-eye.transform.position).sqrMagnitude>3f*3f)return false;
             grabber.OverrideGrab(item.Grab,.25f);return true;
         }
@@ -701,7 +716,8 @@ namespace StarlightCabaret
             foreach(var c in pc.GetComponentsInChildren<Collider>(true))if(c&&c!=cup)Physics.IgnoreCollision(cup,c,ignore);
             var avatar=pc.playerAvatarScript;if(avatar)foreach(var c in avatar.GetComponentsInChildren<Collider>(true))if(c&&c!=cup)Physics.IgnoreCollision(cup,c,ignore);
         }
-        static bool IsCup(Item item)=>item.Kind!=null&&item.Kind.StartsWith("drink_",StringComparison.Ordinal);
+        /// A vessel with a drink in it: one of the six cups, or a glass of the bar.
+        static bool IsCup(Item item)=>item.Kind!=null&&(item.Kind.StartsWith("drink_",StringComparison.Ordinal)||item.Kind==BarGlasses.Prop);
         /// How the cup in hand stands to its holder's heading: upright as it is taken, then as the player turns it.
         Quaternion cupPose=Quaternion.identity;
         /// The drinking pose of the cup in hand (CabaretDrinks): 0 carried, 1 at the mouth, and how far it is tipped there (degrees).
