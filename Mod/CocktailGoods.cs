@@ -72,6 +72,8 @@ namespace StarlightCabaret
             if (kind == CocktailLook.Fog && CocktailArt.Mist() is { } m) { fog = GoodsArt.Part(Root.transform, "Mist", GoodsArt.Mesh("cocktail mist", () => Shape.Mist(56)), m); fog.shadowCastingMode = ShadowCastingMode.Off; fog.receiveShadows = false; }
             if (kind == CocktailLook.SnowFire && CocktailArt.Flame() is { } f) { fire = GoodsArt.Part(Root.transform, "Flame", GoodsArt.Mesh("cocktail flame", Shape.Flame), f); fire.shadowCastingMode = ShadowCastingMode.Off; fire.receiveShadows = false; }
         }
+        /// So far it may lean before what is in it comes to the lip, two degrees less (an empty one any way).
+        internal float Leans => full <= .01f ? 180 : Mathf.Max(3, Mathf.Atan2(Shape.Top - Shape.LevelAt(full) - (Kind is CocktailLook.SnowFire or CocktailLook.MoonMilk or CocktailLook.FiveMinutes ? .0075f : 0), Shape.Inner[32]) * Mathf.Rad2Deg - 2);
         /// Blown out by the first gulp.
         internal bool Burning => fire && fire.enabled;
         /// `part`: how much is left (0 to 1); `standing`: on wood, where the mist can spread; `stood`: seconds since it was made.
@@ -106,7 +108,7 @@ namespace StarlightCabaret
 
     internal sealed class CocktailView : GoodsView
     {
-        readonly CocktailGlass glass; readonly Light glow; float raised, gulp = -9, spark; int left = CocktailKind.Gulps;
+        readonly CocktailGlass glass; readonly Light glow; readonly HandTurn hand = new(); float raised, gulp = -9, spark; int left = CocktailKind.Gulps;
         internal CocktailView(Transform parent, int kind, uint which)
         {
             glass = new CocktailGlass(parent, kind, which); Root = glass.Root;
@@ -120,7 +122,8 @@ namespace StarlightCabaret
             if (h.Actor < 0) { glass.Frame(h.Grip - h.Turn * Vector3.up * middle, h.Turn, 1, false, 60, 0, 0); return; }
             // Carried upright, whatever its guest looks at; to the lips it rises, tips further the less is in it, and comes down again.
             raised = Mathf.MoveTowards(raised, Ago < .95f || One.Hold > 0 && left > 0 ? 1 : 0, h.Dt * 3.2f); float e = raised * raised * (3 - 2 * raised), swallow = Mathf.Clamp01(1 - Mathf.Abs(Ago - .55f) / .45f);
-            var level = h.Body * Quaternion.Euler(0, 24, 0); float lean = Mathf.Lerp(18, 76, 1 - part) + 12 * swallow; var tipped = h.Body * Quaternion.Euler(-lean, 0, 0); var turn = Quaternion.Slerp(level, tipped, e);
+            // (Turned by hand it stays so until it has been at the lips.)
+            if (raised >= 1) hand.Forget(); var level = hand.Of(h, h.Body * Quaternion.Euler(0, 24, 0), glass.Leans, raised <= 0); float lean = Mathf.Lerp(18, 76, 1 - part) + 12 * swallow; var tipped = h.Body * Quaternion.Euler(-lean, 0, 0); var turn = Quaternion.Slerp(level, tipped, e);
             var held = h.Grip - turn * Vector3.up * middle; var atLips = h.Lips - turn * new Vector3(0, glass.Shape.Top, -glass.Shape.Outer) * CocktailGlass.Size;
             glass.Frame(Vector3.Lerp(held, atLips, e), turn, Mathf.Max(part, 0), false, stood, h.Dt, h.Far);
             if (Kind == CocktailLook.Firebird && stood < 40 && h.Far < 9 && (spark -= h.Dt) < 0) { spark = .05f; Stage.Throw(Bit.Spark, glass.Spark, Vector3.up * .25f, .9f, 2, new Color32(255, 196, 96, 255), .006f, .35f); }

@@ -1,16 +1,17 @@
 {
   "editor": "6000.3.28f1",
   "target": "StandaloneWindows64/D3D11",
-  "bundle": "c8b2a9308bf1c65980b6d16ab7361746bfbbc52965b4e0ab79436f16df06f1db",
+  "bundle": "43ac33eb14b8770762b50e9ef33403c8fe8e51f2f89dd1f006b6430ebbe48956",
   "sources": {
-    "Assets/Bar.cginc": "4487c44dddb6c7d30f865e87d9c667859ded79535f85535148a81df02429ca46",
+    "Assets/Bar.cginc": "9139b6cba34158ceb11442d643cefbfa1a88b575819841cd888acccb5192b3fd",
     "Assets/BarAir.shader": "9140dfa6f1f8526d798c7193605fea8894df8f7ec4724967df2d72446065d2ac",
+    "Assets/BarArch.shader": "a54d6a7e7d2afdc19ebddb4da28a1ab83065b2ec0091345dbe6e3929a125826a",
     "Assets/BarBottle.shader": "59e4500fd71fbd18d5cc944af91a587d60ec1f4a99d954cc785c78ca5f4e5346",
-    "Assets/BarFolk.shader": "f8d322bdb31f31f6e829345cc81b0673a64b1f542a313e3160f1c4bf96433ffd",
+    "Assets/BarFolk.shader": "a7689ea317970ba0bf9eb5eb4c5f70250d0432d7ae827efc89af55c28a285170",
     "Assets/BarGlass.shader": "88afff1a9b930c34277566525034eba18e2921f90d1faf9bb0b35e99ae6c55ee",
-    "Assets/BarGuest.shader": "4c2573743ed72966d18e12fb1d5aa04d623e47604a4f0a03552575518643a84e",
-    "Assets/BarMirror.shader": "c2e6f41a843413dd053304e1f2de48bb26b9fd404aa2d5cc311def48c2552cf9",
+    "Assets/BarGuest.shader": "e156568a5f7696d560ae9ac6b16c111121668b9aae50c18fb3935457298cf6a9",
+    "Assets/BarMirror.shader": "38e5f5c12596e113c6593b3df629c57be315f6f6a167284e4918fdd8446d5329",
     "Assets/BarSolid.shader": "5edbfc2c9e5fb41578a40f3977ac1246caacf7219332f6a31a3de8b22c0ed558",
-    "Assets/Editor/BuildBar.cs": "7cab7ce9a2c8fe36a7fb55d730bbcb3a3398b5e86c886271dcaaf456d9af6ce0"
+    "Assets/Editor/BuildBar.cs": "841de4bd094a62d1c1c8ce50ba4cd7de444cff7d55318dd3abfc8a664aee923d"
   }
 }

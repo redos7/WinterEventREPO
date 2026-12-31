@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.37.1
+
+- **Drinks turn in your hand again.** Hold the game's rotate key (the right mouse button) and move the mouse. A cup keeps the pose you gave it, and tipped far enough it pours. In 2.37.0 it stood upright whatever you did.
+- Cocktails from the bar turn with the same key. They never tip far enough to spill.
+- **New Year: you hear the fireworks now.** Every shell over the estate cracks, rolls and crackles, and the music steps back under it.
+- **Every firework is heard from where it is,** the New Year's too: left, right, overhead. After the last chord the northern lights fly up from behind the tree, over your heads and the hall, and stay for a minute.
+- The four fountains by the great tree burn calmly. On a server that had been running for hours their sparks flickered instead of flying.
+- **For the host:** the desk's stall page has the stall's three departments, with pictures again and the fireworks on a page of their own. **Me** next to "Everyone" puts a gift into your own cells, free.
+- A new thing lands in the first free cell. Before, everything new went further and further to the right.
+- **For the bartender:** the recipe can be changed again. After the first choice with E the button on the Tab page did nothing.
+- **Orders with a star:** a guest at the bar picks a cocktail on the Tab page and it gets a star. The bartender sees a star for everybody who is still waiting: full while it has to be mixed, hollow once it stands ready on the counter.
+- **Tips:** leave the bartender a coin with a glass in your hand too, or from the device: Tab, the bar's page, last line. The bartender sees who it came from.
+- The bar's mirror shows everybody in their own colours, and pictures and the dart board no longer flicker in it. The slits beside the fireplace are closed.
+- No more white islands on the pond's ice: near by the old snow drifts stuck out of the frost, from far off they went dark.
+- No more scraps of snow hanging on the log wall by the great tree, and no lantern standing in the middle of the bench there.
+- On a computer without a graphics card the prison opens again.
+- Only the mod changed: the server may stay on 2.37.0.
+- **Напитки снова поворачиваются в руке.** Зажмите клавишу поворота (правую кнопку мыши) и ведите мышью. Чашка остаётся в том положении, которое вы ей придали, а если наклонить её сильно, напиток потечёт. В 2.37.0 она стояла ровно, что бы вы ни делали.
+- Коктейли из бара поворачиваются той же клавишей. Наклонить их так, чтобы разлить, нельзя.
+- **Новый год: теперь слышно салют.** Каждый залп над усадьбой хлопает, раскатывается и трещит, а музыка под ним становится тише.
+- **Каждый фейерверк слышно оттуда, где он в небе,** и новогодний салют тоже: слева, справа, над головой. После последнего аккорда из-за ёлки взлетает северное сияние, проходит над гостями и залом и остаётся на минуту.
+- Четыре фонтана у большой ёлки горят спокойно. На сервере, который работал несколько часов, их искры мелькали, а не летели.
+- **Ведущему:** на пульте во вкладке «Лавка» три отдела, как в самой лавке. Картинки вернулись, фейерверки лежат отдельно. Кнопка **«Себе»** рядом с «Всем» бесплатно кладёт подарок в ваши ячейки.
+- Новый предмет ложится в первую свободную ячейку. Раньше всё новое уезжало вправо.
+- **Бармену:** рецепт снова можно сменить. После первого выбора через E кнопка на странице Tab не срабатывала.
+- **Заказ со звёздочкой:** гость в баре выбирает коктейль на странице Tab, и у него появляется звезда. Бармен видит звезду за каждого, кто ещё ждёт: полная, если надо смешать, пустая, если бокал уже стоит на стойке.
+- **Чаевые:** монету бармену можно оставить и с бокалом в руке, и с планшета: Tab, страница бара, последняя строка. Бармен видит, от кого она.
+- В зеркале бара все в своих цветах, картины и дартс в нём больше не мелькают. Щели у камина закрыты.
+- На льду пруда больше нет белых островов. Это были старые сугробы: вблизи они торчали из инея, а издалека темнели.
+- На бревенчатой стене у большой ёлки больше не висят клочья снега, а посреди скамейки рядом не стоит фонарь.
+- На компьютере без видеокарты снова открывается тюрьма.
+- Изменился только мод: сервер может оставаться на 2.37.0.
+
 ## 2.37.0
 
 **New Year's Eve.** Everybody needs this version, and so does the Event Server.

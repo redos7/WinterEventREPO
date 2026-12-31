@@ -56,3 +56,7 @@
 > Nobody to give to: the team is empty right now
 = Некуда класть: у всех заняты все 3 слота
 > Nowhere to put it: everyone's 3 slots are full
+= Себе
+> Me
+= Фейерверк ставят на улице: возьмите его в руку, дальше подскажет экран. Монеты не тратятся.
+> Fireworks go outdoors: take one in your hand and the screen tells you the rest. No coins spent.

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace StarlightCabaret
 {
     /// A sound of a firework: when it leaves its place. How long it is on its way to an ear is the listener's affair (SaluteSound.cs).
-    internal struct SaluteCue { internal float At, Level, Pitch; internal string Clip; internal Vector3 From; }
+    internal struct SaluteCue { internal float At, Level, Pitch; internal string Clip; internal Vector3 From; /** Of what flies: where it is so many seconds after it began to sound. */ internal Func<float, Vector3> Way; }
     /// One that lasts: where it is, how loud, how high, at any moment.
     internal sealed class SaluteLoop { internal string Clip; internal Func<float, (Vector3 at, float level, float pitch)> Now; }
 
@@ -88,7 +88,7 @@ namespace StarlightCabaret
         internal virtual Shell Flight => null;
         protected SaluteLook(Transform parent, Vector3 foot, int seed) { Root = new GameObject("Salute"); Root.transform.SetParent(parent, false); Root.layer = parent ? parent.gameObject.layer : 0; this.foot = foot; chance = ShowArt.Hash(seed * .731f + 3); }
         protected Shell Add(Shell s) { shells.Add(s); return s; }
-        protected void Cue(float at, string clip, Vector3 from, float level, float pitch = 1) => Cues.Add(new SaluteCue { At = at, Clip = clip, From = from, Level = level, Pitch = pitch });
+        protected void Cue(float at, string clip, Vector3 from, float level, float pitch = 1, Func<float, Vector3> way = null) => Cues.Add(new SaluteCue { At = at, Clip = clip, From = from, Level = level, Pitch = pitch, Way = way });
         internal void Draw(float since, Vector3 eye, float share) { Frame(since, eye, share); foreach (var s in shells) s.Draw(Root.transform, since, share); }
         protected virtual void Frame(float since, Vector3 eye, float share) { }
         internal virtual void Drop() { foreach (var s in shells) s.Drop(); Root.SetActive(false); if (Application.isPlaying) UnityEngine.Object.Destroy(Root); else UnityEngine.Object.DestroyImmediate(Root); }

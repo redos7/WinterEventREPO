@@ -3,23 +3,26 @@ using System.Collections.Generic;
 using System.Linq;
 using StarlightCabaret;
 
-// Which cell a thing lies in (Mod/BagCells.cs): the hand learns it once and it stays. dotnet run --project ci/bag-tests
+// Which cell a thing lies in (Mod/BagCells.cs): what comes takes the first free one, what lies there stays. dotnet run --project ci/bag-tests
 int bad = 0; void Check(bool ok, string what) { if (!ok) bad++; Console.WriteLine((ok ? "PASS " : "FAIL ") + what); }
 List<BagThing> Of(params int[] kinds) => kinds.Select(k => new BagThing { Kind = k, Count = 1 }).ToList();
 BagThing Held(int kind) => new() { Kind = kind, Count = 1, Held = true, Passing = true };
 string At(BagCells c, params int[] kinds) => string.Join(" ", kinds.Select(k => c.CellOf(k) + 1));
 
 var c = new BagCells(); c.Update(Of(0, 1, 7), 0); Check(At(c, 0, 1, 7) == "1 2 3", "in the order they come: " + At(c, 0, 1, 7));
-c.Update(Of(0, 7), 1); c.Update(Of(0, 7, 20), 2); Check(At(c, 0, 7, 20) == "1 3 4", "an empty cell waits for its kind: " + At(c, 0, 7, 20));
-c.Update(Of(0, 7, 20, 1), 3); Check(At(c, 1) == "2", "and gets it back where it was");
+c.Update(Of(0, 7), 1); c.Update(Of(0, 7), 1.5f); c.Update(Of(0, 7, 1), 1.8f); Check(At(c, 0, 1, 7) == "1 2 3", "out of sight for a moment, it comes back where it was");
+c.Update(Of(0, 7), 2); c.Update(Of(0, 7, 20), 4); Check(At(c, 0, 7, 20) == "1 3 2", "what comes takes the first free cell: " + At(c, 0, 7, 20));
+c.Update(Of(0, 7, 20, 1), 5); Check(At(c, 0, 1, 7, 20) == "1 4 3 2", "and nothing moves for it: " + At(c, 0, 1, 7, 20));
+c.Update(Of(), 6); c.Update(Of(1), 9); Check(At(c, 1) == "1", "an empty bar begins at the first cell, whatever lay where before");
+c = new BagCells(); c.Update(Of(), 0); for (int k = 0; k < 6; k++) { c.Update(Of(40 + k), 1 + 3 * k); Check(At(c, 40 + k) == "1", "given and used up, one after the other: always the first (" + At(c, 40 + k) + ")"); c.Update(Of(), 2 + 3 * k); }
 
-c = new BagCells(); for (int k = 0; k < 9; k++) c.Update(Of(100 + k), k); c.Update(Of(108, 50), 9); Check(At(c, 50) == "1" && c.CellOf(100) < 0, "nine kinds had a cell: the one gone the longest gives its up, no second page for two things");
+c = new BagCells(); for (int k = 0; k < 9; k++) c.Update(Of(100 + k), k); c.Update(Of(108, 50), 9); Check(c.CellOf(50) < 9, "nine kinds had a cell: no second page for two things");
 c = new BagCells(); c.Update(Of(Enumerable.Range(0, 11).ToArray()), 0); Check(At(c, 8, 9, 10) == "9 10 11", "more than nine at once: the second page");
 c.Update(Of(3, 9, 10), 1); Check(At(c, 3, 9, 10) == "4 10 11", "what lies there stays there");
 
 c = new BagCells(); c.Update(Of(0), 0); var cup = Of(0); cup.Add(Held(5)); c.Update(cup, 1); Check(At(c, 5) == "2", "a cup in the hands shows where it would go");
 c.Update(Of(0), 1.2f); c.Update(Of(0), 2); Check(At(c, 5) == "2", "for a moment it may be on its way into the bag"); c.Update(Of(0), 4); Check(c.CellOf(5) < 0, "set down on the table again, the cell is nobody's");
-c.Update(cup, 5); Check(c.Move(5, 2, cup) && At(c, 5) == "3", "the digit of an empty cell puts it there"); c.Update(Of(0), 5.3f); c.Update(Of(0, 5), 5.6f); c.Update(Of(0), 9); c.Update(Of(0), 20); Check(At(c, 5) == "3", "once put away it keeps the cell");
+c.Update(cup, 5); Check(c.Move(5, 2, cup) && At(c, 5) == "3", "the digit of an empty cell puts it there"); c.Update(Of(0), 5.3f); c.Update(Of(0, 5), 5.6f); c.Update(Of(0, 5), 9); Check(At(c, 5) == "3", "put away it lies there");
 Check(!c.Move(5, 0, Of(0, 5)) && At(c, 0, 5) == "1 3", "not into one where something lies");
 
 c = new BagCells(); c.Update(Of(0, 1), 0, i => i == 0); Check(At(c, 0, 1) == "2 3", "a cell with something of the game's own stays the game's");

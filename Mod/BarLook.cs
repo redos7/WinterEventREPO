@@ -81,7 +81,7 @@ namespace StarlightCabaret
 
         // ---- what stands there
         internal readonly GameObject Root; internal bool Ready { get; private set; } internal string Missing = ""; internal int Triangles { get; private set; }
-        internal JObject Head => file?.Head; File1 file; readonly List<UnityEngine.Object> owned = new(); Material solid, outer, mirror, bottle, glass, air, moving; readonly List<Renderer> link = new(), within = new(), twin = new(), house = new(); Renderer airs, smoke;
+        internal JObject Head => file?.Head; File1 file; readonly List<UnityEngine.Object> owned = new(); Material solid, outer, mirror, shows, bottle, glass, air, moving; readonly List<Renderer> link = new(), within = new(), house = new(); Renderer airs, smoke;
         /// The bartender's tools by their names in bar.json, their foot at their transform; the two wings of the grille (narrow their x to fold them away); the wings of the doors, the clock's hands.
         internal readonly Dictionary<string, Transform> Tools = new(); internal readonly Transform[] Grille = new Transform[2]; internal readonly List<(Transform Wing, float Shut, float Way, bool Street)> Wings = new(); internal Transform Hour, Minute;
         readonly List<(Transform At, Renderer[] Drawn)> moves = new(); MaterialPropertyBlock block; readonly Plan plan;
@@ -98,7 +98,7 @@ namespace StarlightCabaret
 
         internal IEnumerator Raise()
         {
-            solid = Paint("BarSolid"); mirror = Paint("BarMirror"); bottle = Paint("BarBottle"); glass = Paint("BarGlass"); air = Paint("BarAir"); if (Missing.Length > 0) yield break; outer = Own(new Material(solid) { name = "Bar outside" }); moving = Own(new Material(solid) { name = "Bar moving" }); outer.SetVector("_Out", new Vector4(1, 1, 0, 0));
+            solid = Paint("BarSolid"); mirror = Paint("BarMirror"); shows = Paint("BarArch"); bottle = Paint("BarBottle"); glass = Paint("BarGlass"); air = Paint("BarAir"); if (Missing.Length > 0) yield break; outer = Own(new Material(solid) { name = "Bar outside" }); moving = Own(new Material(solid) { name = "Bar moving" }); outer.SetVector("_Out", new Vector4(1, 1, 0, 0));
             var bytes = Bytes("bar.bin"); var letters = Bytes("script.bin"); var reading = Task.Run(() => { try { hand = BarScript.Read(letters); } catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] The bar's sign cannot be written: " + e.Message); } return Read(bytes); }); while (!reading.IsCompleted) yield return reading; if (reading.IsFaulted) { Missing = reading.Exception.GetBaseException().Message; yield break; } file = reading.Result;
             Texture2D sheet = Sheet("sheet.jpg", false, false); yield return null; Texture2D ferns = Sheet("ferns.png", true, true), round = Sheet("round.jpg", true, true); yield return null; foreach (var m in new[] { solid, outer, moving, mirror, bottle, glass }) { m.SetTexture("_Sheet", sheet); m.SetTexture("_Ferns", ferns); m.SetTexture("_Round", round); }
             foreach (var s in file.Shapes)
@@ -109,7 +109,7 @@ namespace StarlightCabaret
             foreach (var s in file.Shapes)
             {
                 if ((bool?)s.Head["moves"] == true) continue; Triangles += (int)s.Head["triangles"]; bool outside = (bool?)s.Head["outside"] == true; var r = Draw(s, Root.transform, outside ? outer : null); (outside ? house : (bool?)s.Head["always"] == true ? link : within).Add(r); if (outside) r.shadowCastingMode = ShadowCastingMode.TwoSided;
-                if ((bool?)s.Head["mirrored"] == true) { var t = Draw(s, Root.transform, mirror); t.gameObject.name += ", in the mirror"; var b = s.B; b.Encapsulate(new Vector3(b.center.x, b.center.y, 2 * plan.N("room", "z", 1) - b.min.z)); t.localBounds = b; twin.Add(t); }
+                if ((bool?)s.Head["mirrored"] == true) turned.Add(s.Mesh);
             }
             block = new MaterialPropertyBlock(); Moving(); Air(); yield return null; Fixed(); Ready = true;
         }
@@ -203,52 +203,83 @@ namespace StarlightCabaret
             if (sign) UnityEngine.Object.DestroyImmediate(sign); sign = mesh; Debug.Log("[Starlight Cabaret] The bar's sign: " + s.Lines);
         }
 
-        // ---- guests in the mirror
-        CommandBuffer twins; Camera twinned; readonly Dictionary<int, Material> skins = new(); static readonly List<Renderer> parts = new(); static readonly int GuestLit = Shader.PropertyToID("_GuestLit"), MainTex = Shader.PropertyToID("_MainTex"), Tint = Shader.PropertyToID("_Color"), Emission = Shader.PropertyToID("_EmissionColor");
-        // (Before what is transparent: that there always is in here, and so this moment of the picture comes; a deferred camera leaves out the one after opaque things if it draws none of them straight on.)
-        const CameraEvent After = CameraEvent.BeforeForwardAlpha;
-        Material Skin(Material of) { if (skins.TryGetValue(of.GetInstanceID(), out var m) && m) { m.SetColor(Tint, of.HasProperty(Tint) ? of.GetColor(Tint) : Color.white); return m; } var s = Shade("BarGuest"); if (!s) return null; m = Own(new Material(s) { name = "In the bar's mirror: " + of.name }); if (of.HasProperty(MainTex)) { m.SetTexture(MainTex, of.GetTexture(MainTex)); m.SetTextureScale(MainTex, of.GetTextureScale(MainTex)); m.SetTextureOffset(MainTex, of.GetTextureOffset(MainTex)); } if (of.HasProperty(Tint)) m.SetColor(Tint, of.GetColor(Tint)); if (of.IsKeywordEnabled("_EMISSION") && of.HasProperty(Emission)) m.SetColor("_Glow", of.GetColor(Emission)); Placed(m); return skins[of.GetInstanceID()] = m; }
-        /// Draws these guests (where each stands: the estate's metres) into the mirror as `cam` sees it; an empty list ends it. What is transparent of them is left out.
-        internal int Twins(Camera cam, List<(GameObject Who, Vector3 At)> who)
+        // ---- the mirror behind the bottles, and who stands behind the doors: pictures drawn before the camera's own
+        // Every guest is drawn by his own materials, as the camera itself would draw him: his colour, his costume's cloth, lace and embroidery are what those say, whatever names they keep them under
+        // (2.37.1: the game's own skin has no _Color, and whoever looked into the mirror saw himself white).
+        CommandBuffer twins, folk; Camera twinned, folked; bool hooked, mirrored; Material presence; Renderer archway; const CameraEvent First = CameraEvent.BeforeGBuffer; readonly RenderTexture[] arch_ = new RenderTexture[5]; RenderTexture behind, behindSkin, behindDepth; readonly List<Mesh> turned = new(); readonly List<(GameObject Who, Vector3 At)> inMirror = new(); readonly List<GameObject> inGlass = new(); readonly Vector4[] archAt = new Vector4[9], archLit = new Vector4[9];
+        static readonly List<Renderer> parts = new(); static readonly ShaderTagId LightMode = new("LightMode"); static readonly int EyeAt = Shader.PropertyToID("_WorldSpaceCameraPos"); readonly Dictionary<int, int> passes = new(); readonly Dictionary<int, Material> skins = new();
+        static readonly string[] Pictures = { "_MainTex", "_AlbedoTexture", "_Albedo", "_BaseMap", "_AlbedoMap", "_Texture" }, Colours = { "_AlbedoColor", "_Color", "_BaseColor", "_TintColor" };
+        /// Which of a material's passes fills a deferred picture (-1: none; then BarGuest stands in for it).
+        int PassOf(Material m) { var s = m.shader; int id = s.GetInstanceID(); if (passes.TryGetValue(id, out int p)) return p; p = -1; for (int k = 0; k < m.passCount && p < 0; k++) if (string.Equals(s.FindPassTagValue(k, LightMode).name, "Deferred", StringComparison.OrdinalIgnoreCase)) p = k; Debug.Log("[Starlight Cabaret] The bar's mirror: «" + s.name + "» " + (p >= 0 ? "draws itself" : "is drawn plain")); return passes[id] = p; }
+        Material Skin(Material of)
         {
-            if (twinned && twinned != cam) Still(); if (!Ready || !cam || who == null || who.Count == 0) { Still(); return 0; } if (twins == null) twins = new CommandBuffer { name = "Guests in the bar's mirror" }; else twins.Clear(); int drawn = 0; var into = Root.transform.worldToLocalMatrix;
-            foreach (var (g, at) in who)
-            {
-                if (!g) continue; var l = LightAt(at + Vector3.up); twins.SetGlobalVector(GuestLit, new Vector4(l.r + .05f, l.g + .05f, l.b + .06f, 1)); g.GetComponentsInChildren(false, parts);
-                foreach (var r in parts) { if (!r.enabled || r is not (MeshRenderer or SkinnedMeshRenderer)) continue; int subs = r is SkinnedMeshRenderer k ? k.sharedMesh ? k.sharedMesh.subMeshCount : 0 : r.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh ? f.sharedMesh.subMeshCount : 0; var mats = r.sharedMaterials; for (int s = 0; s < subs && s < mats.Length; s++) { if (!mats[s] || mats[s].renderQueue > 2500) continue; var skin = Skin(mats[s]); if (!skin) return 0; skin.SetMatrix("_BarIn", into); twins.DrawRenderer(r, skin, s, 0); drawn++; } }
-            }
-            parts.Clear(); if (!twinned) { cam.AddCommandBuffer(After, twins); twinned = cam; } return drawn;
+            if (!skins.TryGetValue(of.GetInstanceID(), out var m) || !m) { var s = Shade("BarGuest"); if (!s) return null; skins[of.GetInstanceID()] = m = Own(new Material(s) { name = "In the bar's mirror: " + of.name }); if (of.IsKeywordEnabled("_ALPHATEST_ON")) m.SetFloat("_Cut", of.HasProperty("_Cutoff") ? Mathf.Clamp(of.GetFloat("_Cutoff"), .05f, .95f) : .5f); }
+            var picture = Array.Find(Pictures, n => of.HasProperty(n) && of.GetTexture(n)); var tint = Array.Find(Colours, of.HasProperty); if (picture != null) { m.SetTexture("_MainTex", of.GetTexture(picture)); m.SetTextureScale("_MainTex", of.GetTextureScale(picture)); m.SetTextureOffset("_MainTex", of.GetTextureOffset(picture)); }
+            m.SetColor("_Color", tint != null ? of.GetColor(tint) : Color.white); m.SetColor("_Glow", of.IsKeywordEnabled("_EMISSION") && of.HasProperty("_EmissionColor") ? of.GetColor("_EmissionColor") : Color.black); return m;
         }
-        void Still() { if (twinned && twins != null) twinned.RemoveCommandBuffer(After, twins); twinned = null; }
-
-        // ---- who stands behind the doors' glass: the guests themselves, in all they wear and carry, flat, from where one's own eye is; the panes look them up at their own place (Bar.cginc, `folk`)
-        CommandBuffer folk; Camera folked; RenderTexture behind; Material flat; readonly Dictionary<int, Material> cuts = new(); static readonly int FolkView = Shader.PropertyToID("_FolkView"), FolkFrom = Shader.PropertyToID("_FolkFrom"); const CameraEvent First = CameraEvent.BeforeGBuffer;
-        internal int Folk(Camera cam, List<GameObject> who)
+        int Guest(CommandBuffer into, GameObject g)
         {
-            if (folked && folked != cam) Unfolk(); if (!Real || Shadow <= 0 || !Ready || !cam || who.Count == 0) { Unfolk(); return 0; }
-            if (!flat) { var s = Shade("BarFolk"); if (!s || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RGHalf)) { Real = false; Unfolk(); return 0; } flat = Own(new Material(s) { name = "Behind the bar's doors" }); }
-            int w = Mathf.Max(160, cam.pixelWidth / 2), h = Mathf.Max(90, cam.pixelHeight / 2); if (behind && (behind.width != w || behind.height != h)) { behind.Release(); UnityEngine.Object.Destroy(behind); behind = null; }
-            if (!behind) behind = new RenderTexture(w, h, 16, RenderTextureFormat.RGHalf, RenderTextureReadWrite.Linear) { name = "Behind the bar's doors", useMipMap = true, autoGenerateMips = false, filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
-            // (One matrix for drawing and for looking up: whichever way up the graphics card has it, and wherever the camera still goes this frame, the two agree.)
-            var view = GL.GetGPUProjectionMatrix(cam.projectionMatrix, true) * cam.worldToCameraMatrix; var eye = cam.transform.position; if (folk == null) folk = new CommandBuffer { name = "Guests behind the bar's doors" }; else folk.Clear(); folk.SetRenderTarget(behind); folk.ClearRenderTarget(true, true, Color.clear); folk.SetGlobalMatrix(FolkView, view); folk.SetGlobalVector(FolkFrom, eye); int drawn = 0;
-            foreach (var g in who)
+            if (!g) return 0; int drawn = 0; g.GetComponentsInChildren(false, parts);
+            foreach (var r in parts)
             {
-                if (!g) continue; g.GetComponentsInChildren(false, parts);
-                foreach (var r in parts) { if (!r.enabled || r.forceRenderingOff || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly || r is not (MeshRenderer or SkinnedMeshRenderer)) continue; int subs = r is SkinnedMeshRenderer k ? k.sharedMesh ? k.sharedMesh.subMeshCount : 0 : r.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh ? f.sharedMesh.subMeshCount : 0; var mats = r.sharedMaterials; for (int s = 0; s < subs && s < mats.Length; s++) if (mats[s] && mats[s].renderQueue <= 2500) { folk.DrawRenderer(r, Cut(mats[s]), s, 0); drawn++; } }
+                if (!r.enabled || r.forceRenderingOff || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly || r is not (MeshRenderer or SkinnedMeshRenderer)) continue; int subs = r is SkinnedMeshRenderer k ? k.sharedMesh ? k.sharedMesh.subMeshCount : 0 : r.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh ? f.sharedMesh.subMeshCount : 0; var mats = r.sharedMaterials;
+                // (What is transparent is left out: spectacles, veils.)
+                for (int s = 0; s < subs && s < mats.Length; s++) { var m = mats[s]; if (!m || m.renderQueue > 2500) continue; int pass = PassOf(m); if (pass < 0) { m = Skin(m); pass = 0; if (!m) continue; } into.DrawRenderer(r, m, s, pass); drawn++; }
             }
-            parts.Clear(); folk.GenerateMips(behind); var at = Root.transform.worldToLocalMatrix.MultiplyPoint3x4(eye); moving.SetTexture("_BarFolk", behind); moving.SetMatrix("_FolkAt", view * Root.transform.localToWorldMatrix); moving.SetVector("_FolkEye", new Vector4(at.x, at.y, at.z, .5f * h * Mathf.Abs(cam.projectionMatrix.m11))); moving.SetVector("_FolkSize", new Vector4(1f / w, 1f / h, 0, 0)); if (!folked) { cam.AddCommandBuffer(First, folk); folked = cam; } return drawn;
+            parts.Clear(); return drawn;
         }
-        /// (Hair, lace and feathers are cut out of their pictures; everything else is what its shape is.)
-        Material Cut(Material of) { if (of.renderQueue < 2400 && !of.IsKeywordEnabled("_ALPHATEST_ON") || !of.HasProperty(MainTex) || !of.GetTexture(MainTex)) return flat; if (cuts.TryGetValue(of.GetInstanceID(), out var m) && m) return m; m = Own(new Material(flat.shader) { name = "Behind the bar's doors: " + of.name }); m.SetTexture(MainTex, of.GetTexture(MainTex)); m.SetTextureScale(MainTex, of.GetTextureScale(MainTex)); m.SetTextureOffset(MainTex, of.GetTextureOffset(MainTex)); m.SetFloat("_Cut", of.HasProperty("_Cutoff") ? Mathf.Clamp(of.GetFloat("_Cutoff"), .05f, .95f) : .4f); return cuts[of.GetInstanceID()] = m; }
+        static RenderTexture Sheet(ref RenderTexture t, int w, int h, int depth, RenderTextureFormat format, string name, bool copies = false)
+        {
+            if (t && t.width == w && t.height == h) return t; Gone(ref t); return t = new RenderTexture(w, h, depth, format, RenderTextureReadWrite.Linear) { name = name, useMipMap = copies, autoGenerateMips = false, filterMode = copies ? FilterMode.Trilinear : FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+        }
+        static void Gone(ref RenderTexture t) { if (t) { t.Release(); UnityEngine.Object.Destroy(t); } t = null; }
+        /// Who is seen in the mirror from now on (where each stands: the estate's metres), and in the doors' glass; both pictures are drawn when `cam` begins its own.
+        internal void Look(Camera cam, List<(GameObject Who, Vector3 At)> who, List<GameObject> behindDoors)
+        {
+            inMirror.Clear(); inGlass.Clear(); if (who != null) inMirror.AddRange(who); if (behindDoors != null) inGlass.AddRange(behindDoors); bool mirror_ = Ready && cam && mirrored, glass_ = Ready && cam && Real && Shadow > 0 && inGlass.Count > 0;
+            if (twinned && (twinned != cam || !mirror_)) Still(); if (folked && (folked != cam || !glass_)) Unfolk();
+            if (mirror_ && !twinned) { twins ??= new CommandBuffer { name = "The bar's mirror" }; cam.AddCommandBuffer(First, twins); twinned = cam; } if (glass_ && !folked) { folk ??= new CommandBuffer { name = "Guests behind the bar's doors" }; cam.AddCommandBuffer(First, folk); folked = cam; }
+            bool want = twinned || folked; if (want != hooked) { hooked = want; if (want) Camera.onPreCull += Before; else Camera.onPreCull -= Before; }
+        }
+        void Still() { if (twinned && twins != null) twinned.RemoveCommandBuffer(First, twins); twinned = null; }
         void Unfolk() { if (folked && folk != null) folked.RemoveCommandBuffer(First, folk); folked = null; }
+        bool troubled;
+        void Before(Camera cam)
+        {
+            try { if (cam == twinned) Reflect(cam); if (cam == folked) Folk(cam); }
+            catch (Exception e) { if (!troubled) Debug.LogWarning("[Starlight Cabaret] The bar's mirror or its doors' glass: " + e.GetType().Name + " " + e.Message); troubled = true; }
+        }
+        readonly RenderTargetIdentifier[] four = new RenderTargetIdentifier[4];
+        /// The room turned over at the glass, then the guests, both with the whole depth of a picture of their own: what hangs a hair before a wall stays before it (pressed into the few centimetres behind the glass it flickered).
+        internal int Reflect(Camera cam)
+        {
+            int w = cam.pixelWidth, h = cam.pixelHeight; for (int k = 0; k < 5; k++) Sheet(ref arch_[k], w, h, k == 4 ? 32 : 0, k == 4 ? RenderTextureFormat.Depth : k == 3 ? RenderTextureFormat.ARGBHalf : RenderTextureFormat.ARGB32, "The bar's mirror " + k); for (int k = 0; k < 4; k++) four[k] = arch_[k];
+            var view = cam.worldToCameraMatrix; var lens = cam.projectionMatrix; var eye = cam.transform.position; var inn = Root.transform.worldToLocalMatrix; var back = Root.transform.localToWorldMatrix; twins.Clear();
+            twins.SetRenderTarget(arch_[3]); twins.ClearRenderTarget(false, true, Color.white); twins.SetRenderTarget(arch_[0]); twins.ClearRenderTarget(false, true, Color.clear); twins.SetRenderTarget(four, arch_[4]); twins.ClearRenderTarget(true, false, Color.clear); twins.SetViewProjectionMatrices(view, lens); foreach (var m in turned) twins.DrawMesh(m, back, mirror, 0, 0);
+            var over = Matrix4x4.identity; over.m22 = -1; over.m23 = 2 * arch.A.x; var turn = back * over * inn; twins.SetViewProjectionMatrices(view * turn, lens); twins.SetInvertCulling(true); twins.SetGlobalVector(EyeAt, turn.MultiplyPoint3x4(eye)); int drawn = 0, n = 0;
+            foreach (var (g, at) in inMirror) { if (!g || n == archAt.Length) continue; var l = LightAt(at + Vector3.up); archAt[n] = at + Vector3.up; archLit[n++] = new Vector4(l.r + .05f, l.g + .05f, l.b + .06f, 1); drawn += Guest(twins, g); }
+            twins.SetInvertCulling(false); twins.SetGlobalVector(EyeAt, eye); twins.SetViewProjectionMatrices(view, lens); var a = archway.sharedMaterial; var e = inn.MultiplyPoint3x4(eye);
+            a.SetTexture("_ArchSkin", arch_[0]); a.SetTexture("_ArchTurn", arch_[2]); a.SetTexture("_ArchLight", arch_[3]); a.SetVector("_ArchEye", new Vector4(e.x, e.y, e.z, n)); a.SetVectorArray("_ArchAt", archAt); a.SetVectorArray("_ArchLit", archLit); return drawn;
+        }
+        /// Who stands behind the doors' glass, from where one's own eye is, in half as many points: only how deep in the picture somebody is counts; the panes look it up at their own place (Bar.cginc, `folk`).
+        internal int Folk(Camera cam)
+        {
+            if (!presence) { var s = Shade("BarFolk"); if (!s || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RGHalf)) { Real = false; return 0; } presence = Own(new Material(s) { name = "Behind the bar's doors" }); }
+            int w = Mathf.Max(160, cam.pixelWidth / 2), h = Mathf.Max(90, cam.pixelHeight / 2); Sheet(ref behindSkin, w, h, 0, RenderTextureFormat.ARGB32, "Behind the bar's doors, skin"); Sheet(ref behindDepth, w, h, 32, RenderTextureFormat.Depth, "Behind the bar's doors, depth"); Sheet(ref behind, w, h, 0, RenderTextureFormat.RGHalf, "Behind the bar's doors", true);
+            var view = cam.worldToCameraMatrix; var lens = cam.projectionMatrix; var card = GL.GetGPUProjectionMatrix(lens, true); var eye = cam.transform.position; folk.Clear(); folk.SetRenderTarget(new RenderTargetIdentifier(behindSkin), new RenderTargetIdentifier(behindDepth)); folk.ClearRenderTarget(true, true, Color.clear); folk.SetViewProjectionMatrices(view, lens); int drawn = 0; foreach (var g in inGlass) drawn += Guest(folk, g);
+            presence.SetVector("_FolkDepth", new Vector4(1 / card.m23, card.m22 / card.m23, SystemInfo.usesReversedZBuffer ? 0 : 1, 0)); folk.Blit(behindDepth, behind, presence, 0); folk.GenerateMips(behind); folk.SetViewProjectionMatrices(view, lens);
+            var at = Root.transform.worldToLocalMatrix.MultiplyPoint3x4(eye); moving.SetTexture("_BarFolk", behind); moving.SetMatrix("_FolkAt", card * view * Root.transform.localToWorldMatrix); moving.SetVector("_FolkEye", new Vector4(at.x, at.y, at.z, .5f * h * Mathf.Abs(lens.m11))); moving.SetVector("_FolkSize", new Vector4(1f / w, 1f / h, 0, 0)); return drawn;
+        }
 
         // ---- what does not change, and what does
-        IEnumerable<Material> All() { yield return solid; yield return outer; yield return moving; yield return mirror; yield return bottle; yield return glass; yield return air; }
+        IEnumerable<Material> All() { yield return solid; yield return outer; yield return moving; yield return mirror; yield return shows; yield return bottle; yield return glass; yield return air; }
         void Fixed()
         {
             var at = new Vector4[3]; var paint = new Vector4[3]; int q = 0; foreach (var l in plan["real"]) { at[q] = new Vector4((float)l[1], (float)l[2], (float)l[3], 1 / ((float)l[6] * (float)l[6])); paint[q++] = new Vector4((float)l[4][0], (float)l[4][1], (float)l[4][2]) * (float)l[5]; } var e = Head["eye"]; float w0 = plan.N("room", "x", 0), w1 = plan.N("room", "x", 1), s = plan.N("room", "z", 0), n = plan.N("room", "z", 1); var mi = plan["back"]["mirror"]; var bays = plan["back"]["bays"];
             real = (at, paint); foreach (var m in All()) { m.SetVectorArray("_RealAt", at); m.SetVectorArray("_RealColour", paint); m.SetVector("_RoundEye", V(e)); m.SetVector("_RoundLow", new Vector4(w0, 0, s)); m.SetVector("_RoundHigh", new Vector4(w1, plan.N("room", "ceiling"), n)); m.SetVector("_Back", new Vector4(n - .012f, .90f, 1.94f, .20f)); m.SetVector("_Back2", new Vector4((float)bays[0][1], (float)bays[1][0])); }
-            arch = (new Vector4(n - .05f, (float)mi["x"], (float)mi["half"], (float)mi["foot"]), new Vector4((float)mi["spring"], (float)mi["rise"])); Placed(mirror);
+            arch = (new Vector4(n - .05f, (float)mi["x"], (float)mi["half"], (float)mi["foot"]), new Vector4((float)mi["spring"], (float)mi["rise"])); Placed(mirror); Placed(shows);
+            // The arch itself: one pane at the glass, cut to its shape by its own shader.
+            float x0 = arch.A.y - arch.A.z, x1 = arch.A.y + arch.A.z, y0 = arch.A.w, y1 = arch.B.x + arch.B.y; var pane = Own(new Mesh { name = "Bar mirror" }); pane.vertices = new[] { new Vector3(x0, y0, arch.A.x), new Vector3(x0, y1, arch.A.x), new Vector3(x1, y1, arch.A.x), new Vector3(x1, y0, arch.A.x) }; pane.triangles = new[] { 0, 1, 2, 0, 2, 3 }; pane.RecalculateBounds(); archway = Draw(new Shape { Name = "mirror", Of = "solid", Mesh = pane }, Root.transform, shows); archway.enabled = false;
         }
         (Vector4[] At, Vector4[] Paint) real; (Vector4 A, Vector4 B) arch; void Placed(Material m) { m.SetVector("_Mirror", arch.A); m.SetVector("_Mirror2", arch.B); m.SetVectorArray("_RealAt", real.At); m.SetVectorArray("_RealColour", real.Paint); }
         readonly Vector4[] shapes = new Vector4[24], walk = new Vector4[8], pace = new Vector4[8], breath = new Vector4[6];
@@ -261,10 +292,10 @@ namespace StarlightCabaret
             foreach (var m in All()) { m.SetMatrix("_BarIn", into); m.SetVector("_BarTime", new Vector4(s.Time, s.Fire, s.Neon, 1)); m.SetVectorArray("_Breath", breath); m.SetVector("_Show", Show); m.SetFloat("_ShowPale", Pale); } foreach (var m in skins.Values) if (m) { m.SetVector("_Show", Show); m.SetFloat("_ShowPale", Pale); }
             if (lamps != Lamps) { lamps = Lamps; for (int k = 0; k < 3; k++) { var c = plan["real"][k]; real.Paint[k] = new Vector4((float)c[4][0], (float)c[4][1], (float)c[4][2]) * ((float)c[5] * lamps); } foreach (var m in All()) m.SetVectorArray("_RealColour", real.Paint); foreach (var m in skins.Values) if (m) m.SetVectorArray("_RealColour", real.Paint); }
             outer.SetVectorArray("_Shapes", shapes); outer.SetVector("_Out", new Vector4(1, 1, n, 0)); int f = Shadow <= 0 ? 0 : Real ? folked ? 1 : 0 : Mathf.Min(6, s.Figures?.Count ?? 0); for (int k = 0; k < 6; k++) figures[k] = k < f ? s.Figures[k] : new Vector4(0, -99, 0, 1.6f); moving.SetVectorArray("_Figures", figures); moving.SetVector("_Figure", new Vector4(f, Shadow, folked ? 1 : 0, 0)); moving.SetVectorArray("_Shapes", shapes); moving.SetVector("_Out", new Vector4(0, 1, Shadow > 0 ? 0 : n, 0)); air.SetVectorArray("_Walk", walk); air.SetVectorArray("_Pace", pace); air.SetVector("_Air", new Vector4(s.StreetDoor, s.HallDoor, s.Haze, s.Steam));
-            foreach (var r in link) if (r.enabled != (s.Within || s.House)) r.enabled = s.Within || s.House; foreach (var r in within) if (r.enabled != s.Within) r.enabled = s.Within; foreach (var r in twin) if (r.enabled != (s.Within && s.Mirror)) r.enabled = s.Within && s.Mirror; if (airs.enabled != s.Within) airs.enabled = s.Within; if (smoke.enabled != s.House) smoke.enabled = s.House; foreach (var r in house) { var want = s.House ? ShadowCastingMode.TwoSided : ShadowCastingMode.ShadowsOnly; if (r.shadowCastingMode != want) r.shadowCastingMode = want; }
+            foreach (var r in link) if (r.enabled != (s.Within || s.House)) r.enabled = s.Within || s.House; foreach (var r in within) if (r.enabled != s.Within) r.enabled = s.Within; mirrored = s.Within && s.Mirror; if (archway && archway.enabled != mirrored) archway.enabled = mirrored; if (airs.enabled != s.Within) airs.enabled = s.Within; if (smoke.enabled != s.House) smoke.enabled = s.House; foreach (var r in house) { var want = s.House ? ShadowCastingMode.TwoSided : ShadowCastingMode.ShadowsOnly; if (r.shadowCastingMode != want) r.shadowCastingMode = want; }
             for (int k = 0; k < Wings.Count; k++) { var w = Wings[k]; w.Wing.localRotation = Quaternion.Euler(0, w.Shut + w.Way * (s.Swing != null && k < s.Swing.Count ? s.Swing[k] : 96 * (w.Street ? s.StreetDoor : s.HallDoor)), 0); }
             foreach (var (t, drawn) in moves) { bool door = t.name.StartsWith("Door", StringComparison.Ordinal), show = door || s.Within; var l = LightAt(t.localPosition + Vector3.up * (door ? 1.2f : .45f)); block.SetVector("_Lit", new Vector4(l.r, l.g, l.b, 1)); foreach (var r in drawn) { if (doors.Contains(r)) { bool seen = s.Within && s.Mirror; if (r.enabled != seen) r.enabled = seen; if (seen) r.SetPropertyBlock(block); continue; } if (r.enabled != show) r.enabled = show; if (show) r.SetPropertyBlock(block); } }
         }
-        internal void Drop() { Still(); twins?.Release(); twins = null; Unfolk(); folk?.Release(); folk = null; if (behind) { behind.Release(); UnityEngine.Object.DestroyImmediate(behind); } foreach (var o in owned) if (o) UnityEngine.Object.DestroyImmediate(o); owned.Clear(); if (sign) UnityEngine.Object.DestroyImmediate(sign); if (Root) UnityEngine.Object.DestroyImmediate(Root); Ready = false; }
+        internal void Drop() { if (hooked) Camera.onPreCull -= Before; hooked = false; Still(); twins?.Release(); twins = null; Unfolk(); folk?.Release(); folk = null; Gone(ref behind); Gone(ref behindSkin); Gone(ref behindDepth); for (int k = 0; k < arch_.Length; k++) Gone(ref arch_[k]); foreach (var o in owned) if (o) UnityEngine.Object.DestroyImmediate(o); owned.Clear(); if (sign) UnityEngine.Object.DestroyImmediate(sign); if (Root) UnityEngine.Object.DestroyImmediate(Root); Ready = false; }
     }
 }

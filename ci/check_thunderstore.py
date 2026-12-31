@@ -15,7 +15,7 @@ from zipfile import BadZipFile, ZipFile
 
 TEAM = 'redos7'
 MOST_MB, MOST_FILES, MOST_TEXT, MOST_ICON = 500, 10_000, 100_000, 6 * 1024 * 1024  # (500 is the default in the code; the site itself says 10 GB)
-HOSTS = {'github.com', 'raw.githubusercontent.com'}  # what the page may link to: never the address of a server
+HOSTS = {'github.com', 'raw.githubusercontent.com', 'creativecommons.org'}  # what the page may link to: never the address of a server
 
 
 def ask(url):

@@ -64,13 +64,18 @@ namespace StarlightCabaret
             float lo = -.42f, hi = .42f; for (int i = 0; i < 15; i++) { float m = (lo + hi) * .5f; if (Under(n, m) < volume) lo = m; else hi = m; }
             return (lo + hi) * .5f;
         }
+        /// How far an open one may lean before the wine comes to the lip, two degrees less (an empty one any way).
+        internal static float Leans(float full)
+        {
+            if (full <= .001f) return 180; float lo = 0, hi = 90; for (int i = 0; i < 10; i++) { float m = (lo + hi) * .5f, a = m * Mathf.Deg2Rad; if (Plane(new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0), Whole * full) < Mathf.Cos(a) * Top - Mathf.Sin(a) * Inner[32]) lo = m; else hi = m; } return Mathf.Max(3, lo - 2);
+        }
         /// How far a bottle that full is tipped to run well (degrees).
         internal static float Tip(float full) => Mathf.Lerp(112, 66, Mathf.Clamp01(full));
     }
     internal sealed class WineView : GoodsView
     {
         readonly MaterialPropertyBlock block = new(); readonly Transform body; MeshRenderer glass; readonly List<GameObject> dress = new();
-        readonly GoodsDid stands; Vector3 was, smooth, rough; Vector2 tilt, spin; float tip, shake, foam = .003f, wet, stir, spray, sprayed, pouring; bool first = true, open; ulong last;
+        readonly GoodsDid stands; Vector3 was, smooth, rough; Vector2 tilt, spin; readonly HandTurn hand = new(); float leans = 180, leansFor = -1; float tip, shake, foam = .003f, wet, stir, spray, sprayed, pouring; bool first = true, open; ulong last;
         static readonly int PlaneId = Shader.PropertyToID("_Plane"), StateId = Shader.PropertyToID("_State");
         internal WineView(Transform parent, GoodsDid d = null) { Root = new GameObject("Goods bottle"); Root.transform.SetParent(parent, false); body = Root.transform; stands = d; }
         void Make()
@@ -98,6 +103,8 @@ namespace StarlightCabaret
             tip = Mathf.MoveTowards(tip, pours ? WineArt.Tip(full) : 0, dt * (pours ? 210 : 260)); shake = Mathf.MoveTowards(shake, held && One.Phase == WineKind.Corked ? 1 : 0, dt * 5);
             // It lies in the fist a little below its middle; poured it is lifted and leans over what one looks at, or toward one's own mouth.
             float lift = Mathf.Clamp01(tip / 60), t = (float)(h.Now % 1000); var turn = Quaternion.AngleAxis((up ? -1 : 1) * tip, right) * Quaternion.LookRotation(up ? flat : -flat) * Quaternion.Euler(0, 0, -4 * (1 - lift));
+            // Turned by hand it stays so; poured from it goes over to the way it is poured, and back.
+            if (h.Own && h.Actor >= 0) { if (One.Phase != WineKind.Corked && Mathf.Abs(full - leansFor) > .004f) leans = WineArt.Leans(leansFor = full); var stands = hand.Of(h, Quaternion.LookRotation(-flat) * Quaternion.Euler(0, 0, -4), One.Phase == WineKind.Corked ? 180 : leans, !held && tip <= 0 && shake <= 0); if (hand.Turned) turn = Quaternion.Slerp(stands, turn, Mathf.Max(Mathf.Clamp01(tip / 30), shake)); }
             var grip = h.Grip + Vector3.up * (.10f * lift) + (up ? -flat * .02f : flat * .10f) * lift; if (shake > 0) { grip += (Vector3.up * Mathf.Sin(t * 38) * .055f + right * Mathf.Sin(t * 19) * .012f) * shake; stir = Mathf.Max(stir, shake); }
             body.SetPositionAndRotation(grip - turn * Vector3.up * .125f, turn);
             var lip = body.TransformPoint(0, WineArt.Lip, 0);

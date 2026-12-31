@@ -33,6 +33,8 @@ namespace StarlightCabaret
         static JArray Players=>NativeCabaretClient.World?["players"] as JArray;
         internal static string Name(int actor){string name=NativeCabaretClient.NameFor(actor);return string.IsNullOrWhiteSpace(name)?L.T("Игрок ")+actor:name;}
         internal static string People(int n)=>L.N(n,L.T("игроку|игрокам|игрокам"));
+        /// A name that has quotation marks of its own does not get a second pair round them.
+        internal static string Once(string said)=>said.Replace("««","«").Replace("»»","»").Replace("\"\"","\"");
         internal static int FreeSlots(int actor)=>FestiveShop.FreeSlots(NativeCabaretClient.Festive,actor);
         /// Who a press gives to right now (the world decides again when it arrives).
         internal static int[] Recipients(JObject[] teams)
@@ -60,7 +62,7 @@ namespace StarlightCabaret
         internal static string Preview(int kind,JObject[] teams,Func<int,string> teamLabel)
         {
             var whom=Recipients(teams);int none=NoRoom(whom,kind);
-            return L.T("выдать «")+FestiveShop.GiftName(kind)+L.Close+" "+Amount+" "+(Target==To.Player?L.T("игроку ")+Name(Player):Whom(teamLabel,whom.Length))+(none>0?L.T(" · нет места у ")+none:"");
+            return Once(L.T("выдать «")+FestiveShop.GiftName(kind)+L.Close)+" "+Amount+" "+(Target==To.Player?L.T("игроку ")+Name(Player):Whom(teamLabel,whom.Length))+(none>0?L.T(" · нет места у ")+none:"");
         }
         internal static void Give(int kind)
         {

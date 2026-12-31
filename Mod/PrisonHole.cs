@@ -118,9 +118,15 @@ namespace StarlightCabaret
             // The art's earth comes as the picture of a square that is not shown.
             if (parts.TryGetValue("Escape.earth", out var square))
             {
-                square.gameObject.SetActive(false); var picture = square.GetComponent<MeshRenderer>().sharedMaterial.mainTexture; picture.wrapMode = TextureWrapMode.Repeat;
-                clayPaint = QuestReplaceKit.Lit(new Color(1, .84f, .68f), 0, .04f, new Color(.46f, .34f, .235f), owned); clayPaint.mainTexture = picture;
-                if (clayPaint.HasProperty("_EmissionMap")) clayPaint.SetTexture("_EmissionMap", picture);
+                square.gameObject.SetActive(false); var drawn = square.GetComponent<MeshRenderer>().sharedMaterial; var picture = drawn ? drawn.mainTexture : null;
+                // (Seen on 31 December in the client of the server's gate, which plays without a graphics card: no picture here. The plain clay stays then, and with it the prison.)
+                if (picture)
+                {
+                    picture.wrapMode = TextureWrapMode.Repeat;
+                    clayPaint = QuestReplaceKit.Lit(new Color(1, .84f, .68f), 0, .04f, new Color(.46f, .34f, .235f), owned); clayPaint.mainTexture = picture;
+                    if (clayPaint.HasProperty("_EmissionMap")) clayPaint.SetTexture("_EmissionMap", picture);
+                }
+                else Debug.LogWarning("[Starlight Cabaret] Prison: the earth has no picture (" + (drawn && drawn.shader ? drawn.shader.name : "no paint") + "), plain clay instead");
             }
             var plankGrey = QuestReplaceKit.Lit(new Color(.42f, .28f, .16f), 0, .1f, new Color(.13f, .085f, .05f), owned);
             var snowGrey = QuestReplaceKit.Lit(new Color(.70f, .80f, .95f), 0, .1f, new Color(.16f, .24f, .42f), owned);

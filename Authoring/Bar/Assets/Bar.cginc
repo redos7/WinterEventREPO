@@ -78,7 +78,7 @@ float folk(float3 at)
 {
     float4 c = mul(_FolkAt, float4(at, 1)); float2 uv = float2(.5 + .5 * c.x / max(c.w, .01), .5 - .5 * c.y / max(c.w, .01)); float away = max(length(at - _FolkEye.xyz), .05), px = _FolkEye.w / away;
     float2 b = tex2Dlod(_BarFolk, float4(uv, 0, log2(max(1, .14 * px)))).xy + .06 * tex2Dlod(_BarFolk, float4(uv, 0, log2(max(1, .45 * px)))).xy; if (b.x < .001) return 0;
-    float behind = max(0, b.y / b.x - away), soft = (.012 + behind * .050) * px, level = log2(max(1, soft)); float2 o = soft * .62 * _FolkSize.xy; float s = 2 * tex2Dlod(_BarFolk, float4(uv, 0, level)).x;
+    float behind = max(0, (b.y / b.x / max(c.w, .01) - 1) * away), soft = (.012 + behind * .050) * px, level = log2(max(1, soft)); float2 o = soft * .62 * _FolkSize.xy; float s = 2 * tex2Dlod(_BarFolk, float4(uv, 0, level)).x;
     s += tex2Dlod(_BarFolk, float4(uv + o, 0, level)).x + tex2Dlod(_BarFolk, float4(uv - o, 0, level)).x + tex2Dlod(_BarFolk, float4(uv + float2(o.x, -o.y), 0, level)).x + tex2Dlod(_BarFolk, float4(uv + float2(-o.x, o.y), 0, level)).x;
     return 1 - pow(1 - saturate(s / 6) * pow(saturate(1 - behind * .25), 1.15) * _Figure.y, 1.7);
 }
@@ -174,10 +174,7 @@ float3 counted(float3 p, float3 n)
 float4 _Mirror, _Mirror2;              // z of the glass, x of its middle, half its width, its foot; spring and rise of the arch
 float3 out_of(float3 p) { return mul(p - float3(_BarIn._m03, _BarIn._m13, _BarIn._m23), (float3x3)_BarIn); }     // from the estate's metres into the world (_BarIn has neither scale nor shear)
 // A place turned over at the glass, on the screen; its depth pressed into a thin sheet just behind the glass, near still before far, so that neither wall nor firs outside can stand in the picture.
-float4 turned_over(float3 p)
-{
-    float3 m = float3(p.xy, 2 * _Mirror.x - p.z), eye = mul(_BarIn, float4(_WorldSpaceCameraPos, 1)).xyz; float4 o = UnityWorldToClipPos(out_of(m)); float t = (_Mirror.x - eye.z) / max(m.z - eye.z, 1e-4); float4 q = UnityWorldToClipPos(out_of(eye + (m - eye) * t)); o.z = lerp(q.z / q.w, o.z / o.w, .003) * o.w; return o;       // (so thin that it stays before the wall, 5 cm behind the glass, from sixteen metres off as well)
-}
+float4 turned_over(float3 p) { return UnityWorldToClipPos(out_of(float3(p.xy, 2 * _Mirror.x - p.z))); }      // (into a picture of its own, with the whole depth to itself: BarLook.Reflect)
 // Only what one sees through the arch stays. Gives how far the point of the glass is from its rim, and where it is.
 float3 through_arch(float3 p)
 {

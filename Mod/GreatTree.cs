@@ -11,7 +11,7 @@ namespace StarlightCabaret
     // For others (fireworks, the fox, baubles): GreatTree.Foot and GreatTree.Top are its foot and its star in the world, null
     // while there is no tree; GreatTree.Phase and GreatTree.Since say how far the moment of the lighting is.
     [DefaultExecutionOrder(15620)]
-    internal sealed class GreatTree : MonoBehaviour
+    internal sealed partial class GreatTree : MonoBehaviour
     {
         /// Where it stands, in the estate's own metres (as Server/data/cabaret.json counts).
         internal static Vector3 Place { get { var a = GreatTreeStand.Plan["at"]; return new Vector3((float)a[0], (float)a[1], (float)a[2]); } }
@@ -72,7 +72,8 @@ namespace StarlightCabaret
                 string name = (string)cut["part"]; MeshFilter seen = null; MeshCollider felt = null; foreach (var f in hall.Root.GetComponentsInChildren<MeshFilter>(true)) if (f.name == name) seen = f; foreach (var c in hall.Root.GetComponentsInChildren<MeshCollider>(true)) if (c.name == name + " collision") felt = c;
                 if (!seen || !felt || !seen.sharedMesh.isReadable) { Debug.LogWarning("[Starlight Cabaret] The great tree's square is not level: no " + name); continue; }
                 int laid = Bar.Laid; var whole = seen.sharedMesh; var v = new System.Collections.Generic.List<Vector3>(whole.vertices); var n = whole.normals; int old = v.Count; var t = whole.triangles; var gone = new System.Collections.Generic.HashSet<int>(); foreach (var k in cut["gone"]) gone.Add((int)k); var left = new System.Collections.Generic.List<int>(t.Length); for (int k = 0; k < t.Length / 3; k++) if (!gone.Contains(k)) { left.Add(t[k * 3]); left.Add(t[k * 3 + 1]); left.Add(t[k * 3 + 2]); }
-                foreach (var p in cut["vertices"]) v.Add(new Vector3((float)p[0], (float)p[1], (float)p[2])); foreach (var f in cut["triangles"]) for (int q = 0; q < 3; q++) left.Add(old + (int)f[q]); yield return null;
+                var held = new System.Collections.Generic.HashSet<int>(); foreach (var p in cut["vertices"]) { var at = new Vector3((float)p[0], (float)p[1], (float)p[2]); if (GreatTreeStand.Behind(ref at)) held.Add(v.Count); v.Add(at); }
+                foreach (var f in cut["triangles"]) { int a = old + (int)f[0], b = old + (int)f[1], c = old + (int)f[2]; if (held.Contains(a) && held.Contains(b) && held.Contains(c)) continue; left.Add(a); left.Add(b); left.Add(c); } yield return null;
                 var level = new Mesh { name = name + ", level under the great tree", indexFormat = v.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 }; level.SetVertices(v); level.SetTriangles(left, 0); level.RecalculateNormals(); var made = level.normals; if (n.Length == old) System.Array.Copy(n, made, old); level.normals = made; level.RecalculateBounds(); yield return null;
                 int id = level.GetInstanceID();
                 while (true)
@@ -123,7 +124,7 @@ namespace StarlightCabaret
             Read(); ticks[3] = toldAt; Phase = NewYearNight.Step(told, ref ticks[3]); if (Pushing && (Phase != Lever || !AtLever)) { Pushing = false; if (Phase == Lever) Push(false); }
             var ornaments = NativeCabaretClient.World?["ornaments"]; if (!ReferenceEquals(ornaments, hungFrom) && ornaments is JArray list) { hungFrom = ornaments; hung = list.Count; look.Hang(list); }
             Hear(); Lean(); Give(); Mark(); Hoist.Keys(); Hoist.Draw(now, Time.unscaledDeltaTime, (float)(now % 4096)); Yard(); var cam = Camera.main; if (!cam) return;
-            int clock = NativeCabaretClient.Timestamp; var wind = new EstateWind(clock, Quaternion.identity, Spindrift.Gust); var show = Now(); Fire(cam.transform.position); look.Watch(Time.unscaledDeltaTime, Fin > 0 || Showing >= 0 || Phase == Count, NewYearNight.Near ? 50 : 10); Rehearse(cam.transform.position, shown);
+            int clock = NativeCabaretClient.Timestamp; var wind = new EstateWind(clock, Quaternion.identity, Spindrift.Gust); var show = Now(); Fire(cam.transform.position); Lights(cam.transform.position); look.Watch(Time.unscaledDeltaTime, Fin > 0 || Showing >= 0 || Phase == Count, NewYearNight.Near ? 50 : 10); Rehearse(cam.transform.position, shown);
             // One gust for snow, dust and tree (EstateWind is worked out from the room's clock, so that the last three seconds of it are known). It lies down while it is counted
             // and until the star wakes; in the finale it is half a breath.
             lull = Mathf.MoveTowards(lull, Fin > 0 ? Fin < TreeFinale.Star ? 0 : .5f : Phase != Lit || show.Is == 13 ? 0 : 1, Time.unscaledDeltaTime * .4f); for (int k = 0; k < look.Gusts.Length; k++) look.Gusts[k] = lull * GreatTreeLook.Felt(new EstateWind(unchecked(clock - (int)(k * GreatTreeLook.GustStep * 1000)), Quaternion.identity, Spindrift.Gust).Gust);
@@ -278,7 +279,7 @@ namespace StarlightCabaret
         {
             if (!voice) { voice = Voice("The tree's voice", 75, false); hands = Voice("The great lever", 26, true); }
             void Play(string name, float loud) { var clip = Clip(name); if (clip) voice.PlayOneShot(clip, loud); }
-            Bed();
+            Bed(); Shots();
 // (Soft oak and rope; gone within a third of a second when the last hand lets go, and nothing of it under the count.)
             bool work = Phase == Lever && TreeHands > 0; if (work && !hands.isPlaying) { hands.clip = TreeSound.Get("tree_lever"); if (hands.clip) hands.Play(); } hands.volume = Mathf.MoveTowards(hands.volume, work ? .70f : 0, Time.unscaledDeltaTime * (work ? 3 : 3.4f)); if (!work && hands.isPlaying && (hands.volume <= 0 || Phase == Climb)) hands.Stop(); Bow();
             // At every tenth ornament it answers; and the fuller it hangs the fuller it shines.
@@ -302,7 +303,7 @@ namespace StarlightCabaret
         internal static void Wind(int way) => Send(new JObject { ["op"] = "wind", ["way"] = way });
         internal static void Push(bool on) => Send(new JObject { ["op"] = "push", ["on"] = on });
 
-        void OnDisable() { Bright(); Unbow(); }
+        void OnDisable() { Bright(); Unbow(); Quiet(); }
         void OnDestroy() { Stills = false; if (Instance == this) Hoist = null; if (cord) Destroy(cord); foreach (var g in ground) if (g.Level) Destroy(g.Level); ground.Clear(); look?.Drop(); look = null; if (Instance == this) Instance = null; }
     }
 }

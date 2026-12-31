@@ -51,7 +51,7 @@ def shell(m):
         # what the panelling and the paper have to leave out
         cut = [(s - h - .02, s + h + .02, 0, high + .02) for s, h, high in doors(name)]; win = windows(name); skip = [(a - .06, b + .06) for a, b, *_ in cut]
         if name == "north": skip += [(w.s(E - .0), w.s(B.EASTX - B.HALF)), (w.s(B.BACK["x"][1]), w.s(B.BACK["x"][0]))]; skip[0] = (w.s(B.EASTX + B.HALF - .115), w.s(B.EASTX - B.HALF + .115))
-        if name == "south": skip += [(w.s(B.HEARTH["x"]) - B.HEARTH["half"] - .02, w.s(B.HEARTH["x"]) + B.HEARTH["half"] + .02)]
+        if name == "south": skip += [(w.s(B.HEARTH["x"]) - B.HEARTH["half"] + .02, w.s(B.HEARTH["x"]) + B.HEARTH["half"] - .02)]      # (two centimetres behind its pillars: never a slit beside them)
         edges = sorted([0., w.length] + [v for a in skip for v in a]); runs = [(a, b) for a, b in zip(edges, edges[1:]) if b - a > .12 and not any(p <= (a + b) / 2 <= q_ for p, q_ in skip)]
         for r, (a, b) in enumerate(runs):
             k = max(1, round((b - a) / .66))

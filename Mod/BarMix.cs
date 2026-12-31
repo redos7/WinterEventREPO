@@ -42,6 +42,8 @@ namespace StarlightCabaret
         static bool Idle(in GoodsHand h, bool behind, bool pressed, KeyCode key, ref string hint)
         {
             string name = key.ToString(); var held = GoodsStage.Mine.Hand;
+            // The jar first, with a glass in the hand as well: that is when one feels like leaving something.
+            if (!BarWorld.Mine && !behind && NativeProps.InHand < 0 && !GoodsStage.Offering && Looks(BarWorld.Jar + Vector3.up * .09f, 2.6f, held != null ? .972f : .955f) && Aim(BarWorld.Jar + Vector3.up * .09f) > Aim(BarWorld.Menu + Vector3.up * .10f)) { hint = name + "   " + L.T("Оставить монету бармену"); if (pressed) BarWorld.Tip(); return true; }
             if (held != null)
             {
                 // Looking at the counter one sets the glass down; looking elsewhere one drinks.
@@ -63,10 +65,11 @@ namespace StarlightCabaret
                 hint = name + "   " + L.T("Смешать") + " «" + Goods.Name(Chosen) + "»   •   " + EveningDevice.KeyName + "  " + L.T("выбрать другой"); if (pressed) Begin(Chosen); return true;
             }
             if (GoodsStage.Mine.Hand == null && !behind && Bar.Seat()) return false;      // (who looks at a stool wants to sit)
-            if (!BarWorld.Mine && Looks(BarWorld.Jar + Vector3.up * .08f, 2f, .975f)) { hint = name + "   " + L.T("Оставить монету бармену"); if (pressed) BarWorld.Tip(); return true; }
             if (!behind && Looks(BarWorld.Menu + Vector3.up * .10f, 3.2f, .955f)) { hint = name + "   " + L.T("Меню"); if (pressed) EveningDevice.Raise(); return true; }
             return false;
         }
+        /// How near the middle of the view (the card and the jar stand half a metre apart: the one looked at more is meant).
+        static float Aim(Vector3 at) { var cam = Camera.main; return cam ? Vector3.Dot(cam.transform.forward, (at - cam.transform.position).normalized) : -1; }
         static bool Looks(Vector3 at, float far, float narrow) { var cam = Camera.main; if (!cam) return false; var to = at - cam.transform.position; float d = to.magnitude; return d < far && Vector3.Dot(cam.transform.forward, to / Mathf.Max(d, .01f)) > narrow; }
 
         static void Begin(int which) { kind = which; step = 0; done = shaken = 0; mine = true; running = false; fresh = false; marks.Clear(); askedAt = Time.unscaledTime; lostAt = 0; BarWorld.Mix(which); }

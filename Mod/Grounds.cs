@@ -486,13 +486,7 @@ namespace StarlightCabaret
                 shape.Quad("Frost ridge", At(a, Swept(a), y), At(b, Swept(b), y), At(b, Frosted(b), y), At(a, Frosted(a), y));
                 shape.Quad(palette.ContainsKey("Ice blue glaze") ? "Ice blue glaze" : "Ice blue", At(a, Frosted(a), y), At(b, Frosted(b), y), At(b, .985f, y), At(a, .985f, y));
             }
-            // Drifts lying on the ice.
-            for (int k = 0; k < 6; k++)
-            {
-                float where = Hash(k, 41.3f) * Mathf.PI * 2, out2 = .25f + .5f * Hash(k, 13.7f), size = .5f + .8f * Hash(k, 5.9f); var mid = At(where, out2, y + .015f); const int Sides = 9;
-                Vector3 Edge(int q) { float t = q * Mathf.PI * 2 / Sides; float r = size * (.65f + .7f * Hash(k * 7 + q % Sides, 2.4f)); return mid + new Vector3(Mathf.Cos(t) * r * 1.5f, 0, Mathf.Sin(t) * r * .8f); }
-                for (int q = 0; q < Sides; q++) shape.Tri("Ice blue", mid, Edge(q + 1), Edge(q));
-            }
+            // (The six drifts that lay on the ice are gone: flat white islands with corners, and through the frost of the great tree one still saw them. RED, 31 Dec.)
             // What skates have left: loops and long curves, faint.
             for (int k = 0; k < 8; k++)
             {

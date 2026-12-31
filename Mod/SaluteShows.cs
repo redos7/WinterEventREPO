@@ -26,7 +26,7 @@ namespace StarlightCabaret
             }
             halo = Shell.Card(Root.transform, "Its light", 0); var mouth = foot + Vector3.up * .5f;
             Add(new Shell { Shape = "Fan", Joints = 8, At = Fuse, Over = 6, Centre = mouth, Fly = new Vector4(13, 2.2f, 5, .4f), Last = new Vector4(1.3f, .6f, .5f, 1), Hold = new Vector4(99, 1, 0, foot.y), Size = new Vector4(.03f, .03f, 50, .8f), Burn = new Vector4(1.6f, 1.4f, 1, .3f), T0 = Shell.Amber, T1 = Shell.Amber, T2 = Shell.Amber, Mix = .9f, SparkCount = 700, Grain = new Vector4(.03f, 1.2f, 1.6f, 3), SparkBurn = new Vector4(1, .4f, 1, 0), S0 = Shell.Gold, S1 = Shell.Pearl, PuffCount = 12, Puff = new Vector4(1.6f, 1.6f, 6, .14f), Flash = Shell.Gold, FlashPower = 1.6f, FlashReach = 3, LightTint = Shell.Gold, LightPower = 2.4f, LightReach = 5, Light = t => Mathf.Exp(-1.8f * t) });
-            Cue(Fuse, "salute_bird_rise", mouth, .9f); Cue(Cry, "salute_bird_cry", At(Cry - Fuse), 1); Cue(Fuse + Rise + Round + .3f, "salute_bird_gone", At(Rise + Round + 1), .7f); Loops.Add(new SaluteLoop { Clip = "salute_bird_wings", Now = t => (At(t - Fuse), .62f * Span(Fuse + .6f, Fuse + 2, t) * (1 - Span(Fuse + Rise + Round, Fuse + Flight_ - .8f, t)), 1) });
+            Cue(Fuse, "salute_bird_rise", mouth, .9f, 1, At); Cue(Cry, "salute_bird_cry", At(Cry - Fuse), 1, 1, t => At(Cry - Fuse + t)); Cue(Fuse + Rise + Round + .3f, "salute_bird_gone", At(Rise + Round + .3f), .7f, 1, t => At(Rise + Round + .3f + t)); Loops.Add(new SaluteLoop { Clip = "salute_bird_wings", Now = t => (At(t - Fuse), .62f * Span(Fuse + .6f, Fuse + 2, t) * (1 - Span(Fuse + Rise + Round, Fuse + Flight_ - .8f, t)), 1) });
         }
         /// Where it is: the same bend through the same points as in the shader.
         internal Vector3 At(float t)
@@ -51,8 +51,9 @@ namespace StarlightCabaret
             // Up from the snow, then in long bends over the estate: from where it was lit across the middle and beyond.
             var to = new Vector3(middle.x - foot.x, 0, middle.z - foot.z); var d = to.magnitude > 6 ? to.normalized : Quaternion.Euler(0, chance * 360, 0) * Vector3.forward; var n = new Vector3(d.z, 0, -d.x) * (chance < .5f ? 1 : -1); float reach = Mathf.Clamp(to.magnitude + 46, 62, 92);
             for (int i = 0; i < 32; i++) { float u = i / 31f, w = Mathf.Clamp01((u - .10f) / .90f), up = 1 - Mathf.Pow(1 - Mathf.Clamp01(u / .24f), 2.2f); var p = foot + d * (reach * w - 6 * Mathf.Sin(w * Mathf.PI)) + n * (19 * Mathf.Sin(w * 6.9f) * (.35f + .65f * w)); p.y = foot.y + .8f + 23.5f * up + 2.2f * Mathf.Sin(w * 8); way[i] = new Vector4(p.x, p.y, p.z, 0); }
-            head = Shell.Card(Root.transform, "Comet", 2); halo = Shell.Card(Root.transform, "Its light", 0); var mouth = foot + Vector3.up * .5f; Cue(Fuse, "salute_comet", mouth, .85f);
-            Loops.Add(new SaluteLoop { Clip = "salute_veil", Now = t => (At(Mathf.Clamp(.45f * Draws + 2 * Mathf.Sin(t * .2f), 0, Draws)) + Vector3.up * 2, .5f * Span(Fuse + 2, Fuse + 9, t) * (1 - Span(Fuse + Breathes - 9, Fuse + Breathes - 1, t)), 1) });
+            head = Shell.Card(Root.transform, "Comet", 2); halo = Shell.Card(Root.transform, "Its light", 0); var mouth = foot + Vector3.up * .5f; Cue(Fuse, "salute_comet", mouth, 1, 1, At);
+            // The veil hums where it is being drawn, then its hum wanders along it, to one end and back.
+            Loops.Add(new SaluteLoop { Clip = "salute_veil", Now = t => (At(t - Fuse < .92f * Draws ? t - Fuse : Draws * (.50f + .42f * Mathf.Cos((t - Fuse - .92f * Draws) * .16f))) + Vector3.up * 2, .5f * Span(Fuse + 2, Fuse + 9, t) * (1 - Span(Fuse + Breathes - 9, Fuse + Breathes - 1, t)), 1) });
         }
         Vector3 At(float t) { float k = Mathf.Clamp01(t / Draws) * 31, f = k - Mathf.Floor(k); int i = (int)k; Vector3 P(int m) => way[Mathf.Clamp(m, 0, 31)]; Vector3 a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2); return .5f * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f); }
         internal static readonly Color Low = new Color(.16f, 1, .42f), Mid = new Color(.03f, .66f, .82f), High = new Color(.50f, .14f, 1);

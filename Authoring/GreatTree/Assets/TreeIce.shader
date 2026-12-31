@@ -8,7 +8,7 @@ Shader "StarlightCabaret/TreeIce"
         Tags { "RenderType" = "Transparent" "Queue" = "Transparent-94" "IgnoreProjector" = "True" }
         Pass
         {
-            Blend One OneMinusSrcAlpha ZWrite Off Cull Off Offset -1, -1
+            Blend One OneMinusSrcAlpha ZWrite Off Cull Off
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
@@ -19,6 +19,10 @@ Shader "StarlightCabaret/TreeIce"
             sampler2D _Glow; float4 _Foot, _Air, _Wash, _Star, _Wave; float _Lit, _Gain;   // _Gain: how much of the tree's light the ice gives back; more while the tree burns low, so that its shine is there before the first lighting, too
             struct V { float4 p : SV_POSITION; float3 w : TEXCOORD0; float2 q : TEXCOORD1; };
             V vert(float4 v : POSITION, float2 q : TEXCOORD0) { V o; o.w = mul(unity_ObjectToWorld, v).xyz; o.p = UnityWorldToClipPos(o.w); o.q = q; return o; }
+            // The six old drifts of the map lie on this ice (Grounds.Pond: metres from its middle, size), white as snow and cut with a knife. The sheet lies over them, at every distance (no
+            // depth offset: with one it lost to them close by and won farther off, and they were white and dark by turns), and where they are it is closed: ice in the tone of the ice round it, with a soft rim.
+            static const float3 old_[6] = { float3(5.64, 0.07, 1.27), float3(4.82, -1.56, 0.94), float3(3.03, 2.00, 0.57), float3(0.67, -2.50, 0.94), float3(-0.40, -1.74, 1.20), float3(5.36, -0.23, 1.24) };
+            float bed_(float2 on) { float near_ = 9, ragged = .30 * (n2(on * 1.9 + 4) - .5) + .12 * (n2(on * 6.3) - .5); [unroll] for (int k = 0; k < 6; k++) near_ = min(near_, length((on - old_[k].xy) / (old_[k].z * float2(1.5, .8)))); return smoothstep(1.85, 1.36, near_ + ragged * saturate(near_ - .9) * 2); }
             // Fine lines in one direction: short strokes, never two alike; `wide` of a cell, held at a pixel's breadth.
             float lines_(float2 p, float turn, float dense, float bend, float seed)
             {
@@ -37,7 +41,7 @@ Shader "StarlightCabaret/TreeIce"
                 float2 uv = i.w.xz; float3 eye = _WorldSpaceCameraPos - i.w; float far = length(eye); float3 v = eye / far; float flat_ = 1 - saturate(v.y), fres = .03 + .97 * flat_ * flat_ * flat_ * flat_;
                 // What the ice is like here: matt frost in patches, thin snow drawn out along the wind, both denser towards the shore.
                 float rim = length(i.q), warp = n2(uv * .8 + 11), patch_ = n2(uv * .47 + 3.7) * .40 + n2(uv * 1.35 + warp * 1.5) * .26 + n2(uv * 3.7 - warp) * .18 + n2(uv * 11) * .16, frost = smoothstep(.40, .72, patch_ + .16 * rim * rim); float2 wind = float2(.8, -.6), blown = float2(dot(uv, wind), dot(uv, float2(-wind.y, wind.x)));
-                float drift = smoothstep(.56, .80, n2(blown * float2(.26, 1.05) + warp * 1.3) * .56 + n2(blown * float2(.9, 3.7) + warp) * .26 + n2(blown * float2(3, 13)) * .18 + .20 * smoothstep(.70, 1, rim)); float grain = n2(uv * 23) * .5 + n2(uv * 61) * .5;
+                float drift = smoothstep(.56, .80, n2(blown * float2(.26, 1.05) + warp * 1.3) * .56 + n2(blown * float2(.9, 3.7) + warp) * .26 + n2(blown * float2(3, 13)) * .18 + .20 * smoothstep(.70, 1, rim)); float grain = n2(uv * 23) * .5 + n2(uv * 61) * .5, bed = bed_(i.q * float2(8.7, 4.75)); frost = max(frost, bed * (.14 + .34 * patch_));
                 // The tree stands in it upside down, but a breath of colour is all that is left of it: where the ray that leaves the ice passes the tree, how high and how near, over a wide and
                 // widening patch of its light.
                 float2 w = uv - _Foot.xz, h = -v.xz / max(length(v.xz), .001); float slope = v.y / max(length(v.xz), .001), way = -dot(w, h), miss = length(w + h * way), y0 = slope * way; float3 shine = 0; float sum = 0;
@@ -53,7 +57,7 @@ Shader "StarlightCabaret/TreeIce"
                 float ring = 0; if (_Wave.y > 0 && _Wave.x > 0) { float reach = 31 * (1 - exp(-_Wave.x / 2.6)), x = length(w) - reach + 1.3 * (n2(uv * .7) - .5); ring = exp(-x * x * .9) * saturate(1.3 - _Wave.x * .2) * min(_Wave.y, 1.5); }
                 float3 yard = float3(.30, .46, .82) * _Lit + _Air.rgb * .24; c += marks * (shine * (.20 + .50 * fres) + yard * .030 + float3(1, .78, .48) * (ring * .55)) + vein * yard * .034 + float3(1, .80, .52) * (ring * .06 * smoothstep(.70, .95, grain) * (.4 + frost));
                 // The ground of it: milky blue grey, white where frost and snow lie.
-                float cover = lerp(.62, .93, saturate(frost * .7 + drift)); float3 milk = lerp(float3(.036, .052, .074), float3(.090, .115, .150), frost * (.70 + .6 * grain)); milk = lerp(milk, float3(.25, .29, .35), drift * (.75 + .4 * grain)); c += milk * yard * cover;
+                float cover = max(lerp(.62, .93, saturate(frost * .7 + drift)), .965 * bed); float3 milk = lerp(float3(.036, .052, .074), float3(.090, .115, .150), frost * (.70 + .6 * grain)); milk = lerp(milk, float3(.25, .29, .35), drift * (.75 + .4 * grain)); c += milk * yard * cover;
                 float shore = smoothstep(1, .985, rim); c *= shore; cover *= shore;
                 #if defined(FOG_EXP2)
                 float f = unity_FogParams.x * far; f = max(.5, exp2(-f * f)); c *= f;

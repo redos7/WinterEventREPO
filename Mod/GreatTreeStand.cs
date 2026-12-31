@@ -110,11 +110,24 @@ namespace StarlightCabaret
             Wall(s); Rim(s); yield return null;
         }
 
+        /// The plan's `rim`, in degrees: but no post in the bench that was carried to the rim (the plan has one there).
+        static IEnumerable<float> RimPosts()
+        {
+            float r = Edge + Size("clear") + .22f; foreach (var w in Plan["rim"]) { float a = (float)w * Mathf.Deg2Rad; var at = new Vector2((float)Plan["at"][0] + Mathf.Cos(a) * r, (float)Plan["at"][2] + Mathf.Sin(a) * r); bool free = true; foreach (var m in Plan["moved"]) if ((string)m[0] == "Grounds Bench" && (new Vector2((float)m[3], (float)m[4]) - at).sqrMagnitude < 1.2f * 1.2f) free = false; if (free) yield return (float)w; }
+        }
         /// Lanterns on low posts round the open part of the rim, and jars of light in the snow along the ways that lead here.
         static void Rim(Shape s)
         {
-            float r = Edge + Size("clear") + .22f; foreach (var w in Plan["rim"]) { float a = (float)w * Mathf.Deg2Rad; var at = new Vector3(Mathf.Cos(a) * r, -High, Mathf.Sin(a) * r); s.Turned(at, Quaternion.identity, 10, oak * .85f, Oak, (.095f, 0), (.095f, .10f), (.060f, .14f), (.055f, .80f), (.075f, .84f), (.075f, .90f)); s.Turned(at + Vector3.up * .46f, Quaternion.identity, 12, brass, Brass, (.058f, 0), (.068f, .008f), (.068f, .040f), (.058f, .048f)); Lantern(s, at + Vector3.up * .90f); s.Turned(at, Quaternion.identity, 12, white, Snow, (.30f, -.01f), (.20f, .05f), (.10f, .085f), (.05f, .10f)); }
+            float r = Edge + Size("clear") + .22f; foreach (float w in RimPosts()) { float a = w * Mathf.Deg2Rad; var at = new Vector3(Mathf.Cos(a) * r, -High, Mathf.Sin(a) * r); s.Turned(at, Quaternion.identity, 10, oak * .85f, Oak, (.095f, 0), (.095f, .10f), (.060f, .14f), (.055f, .80f), (.075f, .84f), (.075f, .90f)); s.Turned(at + Vector3.up * .46f, Quaternion.identity, 12, brass, Brass, (.058f, 0), (.068f, .008f), (.068f, .040f), (.058f, .048f)); Lantern(s, at + Vector3.up * .90f); s.Turned(at, Quaternion.identity, 12, white, Snow, (.30f, -.01f), (.20f, .05f), (.10f, .085f), (.05f, .10f)); }
             foreach (var w in Plan["lights"]) { var at = new Vector3((float)w[0], -High, (float)w[1]); s.Turned(at, Quaternion.identity, 10, flame, Glass, (.050f, .03f), (.062f, .08f), (.058f, .15f), (.040f, .17f)); s.Turned(at, Quaternion.identity, 10, brass, Brass, (.044f, .165f), (.050f, .172f), (.050f, .19f), (.030f, .20f), (0, .202f)); s.Turned(at, Quaternion.identity, 12, white, Snow, (.17f, -.01f), (.12f, .035f), (.066f, .055f), (.055f, .03f)); }
+        }
+        /// The bank's snow is cut in small triangles along the round, and its ragged edge would hang out between the logs and in front of them:
+        /// where the wall stands it ends in the middle of the logs. True for a corner that was drawn back.
+        internal static bool Behind(ref Vector3 at)
+        {
+            float x = at.x - (float)Plan["at"][0], z = at.z - (float)Plan["at"][2], far = Mathf.Sqrt(x * x + z * z), logs = Edge + Size("clear") + .12f; if (far >= logs || far < 1) return false;
+            int k = (int)(Mathf.Repeat(Mathf.Atan2(z, x) * Mathf.Rad2Deg, 360) / 5); bool wall = false; foreach (var w in Plan["wall"]) if ((int)w[0] == k) { wall = true; break; }
+            if (!wall) return false; at.x += x / far * (logs - far); at.z += z / far * (logs - far); return true;
         }
         /// The railway's bank is held back from the square by a wall of upright logs, as high as the snow behind it, with a beam and a pillow of snow
         /// on top and a lantern on every third post. (The plan's `wall`: which five degrees, and how high over the plain.)
@@ -136,7 +149,7 @@ namespace StarlightCabaret
         internal static IEnumerable<(Vector3 At, float Big)> Lit()
         {
             for (int k = 0; k < Posts; k += 2) { float a = (k + .5f) * Mathf.PI * 2 / Posts; if (!Gate(a)) yield return (new Vector3(Mathf.Cos(a) * Rail, RailTall + .055f + .125f * 1.35f, Mathf.Sin(a) * Rail), 1.2f); }
-            float r = Edge + Size("clear") + .22f; foreach (var w in Plan["rim"]) { float a = (float)w * Mathf.Deg2Rad; yield return (new Vector3(Mathf.Cos(a) * r, -High + 1.025f, Mathf.Sin(a) * r), 1); } foreach (var w in Plan["lights"]) yield return (new Vector3((float)w[0], -High + .11f, (float)w[1]), .7f);
+            float r = Edge + Size("clear") + .22f; foreach (float w in RimPosts()) { float a = w * Mathf.Deg2Rad; yield return (new Vector3(Mathf.Cos(a) * r, -High + 1.025f, Mathf.Sin(a) * r), 1); } foreach (var w in Plan["lights"]) yield return (new Vector3((float)w[0], -High + .11f, (float)w[1]), .7f);
         }
 
         internal static bool PresentsApart;

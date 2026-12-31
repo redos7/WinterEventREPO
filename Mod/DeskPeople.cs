@@ -55,7 +55,7 @@ namespace StarlightCabaret
             pickHome=kit.Button(root,L.T("В зал"),()=>{if(picked!=0)Do(new JObject{{"do","home"},{"actor",picked}});},.5f);
             pickRemove=kit.Button(root,L.T("Выгнать"),()=>{int a=picked;Confirmed("remove"+a,L.T("выгнать ")+Name(a)+(NativeCabaretClient.Implements("kick")?L.T(" с сервера (вернуться сможет через 5 минут)"):L.T(" с сервера (может зайти снова)")),()=>Do(new JObject{{"do","remove"},{"actor",a}}));},.5f);
             // «Подарить…»: the «Лавка» with this player as the one to give to (2.25 gifts).
-            pickGift=kit.Button(root,L.T("Подарить…"),()=>{if(picked==0)return;StallGifts.Target=StallGifts.To.Player;StallGifts.Player=picked;Show(Section.Shop);},.5f);
+            pickGift=kit.Button(root,L.T("Подарить…"),()=>{if(picked==0)return;shopMe=false;StallGifts.Target=StallGifts.To.Player;StallGifts.Player=picked;Show(Section.Shop);},.5f);
             kit.Place(pickHome,px+8,Main+176);kit.Place(pickGift,px+8+CabaretPauseMenu.Fit(pickHome,kit.Type)*.5f+18,Main+176);kit.Place(pickRemove,px+pw-60,Main+176);
             BuildJail(root);
             DeskKit.Box("Split",root,px+8,Main+190,pw-16,1,DeskKit.Line);

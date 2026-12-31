@@ -24,8 +24,8 @@ V spark_(A i)
     }
     else if (of == 3)                                                                         // four fountains of golden fire at the stage's edge, the two before the pond the tallest
     {
-        float k = floor(a0 * 4), full = k < 1.5 ? 10.5 : 7.5, g = 8.2, tall = full * (.72 + .28 * a1) * _Fount[(int)k], up = sqrt(2 * g * max(tall, .01)), life = 1.72 * up / g + .25, age = frac(t / max(life, .3) + a2) * life; float a = float4(-1.34, .82, -2.62, 2.10)[(int)k], lean = (.030 + .035 * a1) * sqrt(a3) * up, b = s * TAU * 97; float3 root = float3(cos(a) * 7.0, -.30, sin(a) * 7.0);
-        vel = float3(cos(b) * lean, up - g * age, sin(b) * lean); p = root + float3(vel.x * age, up * age - .5 * g * age * age, vel.z * age); float u = age / life; c = lerp(float3(1, .70, .30), float3(1, .40, .07), saturate(u * 1.25)) * ((2.3 - 1.7 * u) * smoothstep(.02, .12, _Fount[(int)k]) * step(-.42, p.y) * (.7 + .3 * sin(t * 27 + s * 500))); size = .020; least = 1.0; streak = .070;
+        float k = floor(a0 * 4), full = k < 1.5 ? 10.5 : 7.5, g = 8.2, tall = _Fount[(int)k], up = sqrt(2 * g * full * (.72 + .28 * a1)), life = 1.72 * up / g + .25, age = frac(t * .85 / life + a2) * life;   /* (the room's clock is thousands of seconds: divided by anything that changes it races. A spark's life is its own, the height only scales its way) */ float a = float4(-1.34, .82, -2.62, 2.10)[(int)k], lean = (.030 + .035 * a1) * sqrt(a3) * up, b = s * TAU * 97; float3 root = float3(cos(a) * 7.0, -.30, sin(a) * 7.0);
+        vel = float3(cos(b) * lean, up - g * age, sin(b) * lean) * tall; p = root + float3(cos(b) * lean * age, up * age - .5 * g * age * age, sin(b) * lean * age) * tall; float u = age / life; c = lerp(float3(1, .70, .30), float3(1, .40, .07), saturate(u * 1.25)) * ((2.3 - 1.7 * u) * saturate((1 - u) * 7) * smoothstep(.02, .12, _Fount[(int)k]) * step(-.42, p.y) * (.7 + .3 * sin(t * 27 + s * 500))); size = .020; least = 1.0; streak = .070;
     }
     else if (of == 4)                                                                         // the wave: no line one could draw with compasses. Snow dust breathed up and sinking again, and sparks that glitter once each as the front passes them
     {
@@ -37,7 +37,7 @@ V spark_(A i)
     }
     else if (of == 5)                                                                         // snow of light: a box of it goes with whoever looks, thinner the farther from the tree
     {
-        const float3 box = float3(26, 11, 26); float3 eye = _WorldSpaceCameraPos - _Foot.xyz, d = float3(a0, a1, a2), drift = float3(.32 * sin(t * .23 + s * 40) + _Wind.x * _Wind.w * t * .22, -t * (.42 + .30 * a3), .32 * cos(t * .19 + s * 50) + _Wind.z * _Wind.w * t * .22); p = (frac(d + (drift - eye) / box) - .5) * box + eye; float r = length(p.xz), near_ = length(p - eye); c = lerp(gold, hot, a3) * (saturate((_Fin.z - a3 * .8) * 5) * saturate(1.25 - r / 30) * step(-.4, p.y) * saturate(near_ * .8 - .4) * (.35 + .9 * pow(.5 + .5 * sin(t * (1.1 + 1.6 * a2) + s * 300), 4))); size = .020; least = 1.0; round_ = 0;
+        const float3 box = float3(26, 11, 26); float3 eye = _WorldSpaceCameraPos - _Foot.xyz, d = float3(a0, a1, a2), drift = float3(.32 * sin(t * .23 + s * 40) + t * .045 + _Wind.x * _Wind.w * .7, -t * (.42 + .30 * a3), .32 * cos(t * .19 + s * 50) - t * .034 + _Wind.z * _Wind.w * .7);   /* (a steady drift, and a gust leans all of it by half a metre: never the gust times the clock) */ p = (frac(d + (drift - eye) / box) - .5) * box + eye; float r = length(p.xz), near_ = length(p - eye); c = lerp(gold, hot, a3) * (saturate((_Fin.z - a3 * .8) * 5) * saturate(1.25 - r / 30) * step(-.4, p.y) * saturate(near_ * .8 - .4) * (.35 + .9 * pow(.5 + .5 * sin(t * (1.1 + 1.6 * a2) + s * 300), 4))); size = .020; least = 1.0; round_ = 0;
     }
     else if (of == 6)                                                                         // sparks that leap from bough to bough
     {

@@ -1,5 +1,5 @@
 // The room once more, turned over at the arched mirror behind the bottles: the same shapes and the same light, seen only through the arch. No second camera: the picture is always sharp, and it
-// costs what its triangles cost. All of it is pressed, in depth, into a thin sheet just behind the glass, so that neither the wall nor the firs outside can stand in it.
+// costs what its triangles cost. It goes into a picture of its own (BarLook.Reflect), which the arch shows (BarArch): neither the wall nor the firs outside can stand in it.
 Shader "StarlightCabaret/BarMirror"
 {
     Properties { _Sheet("Prints", 2D) = "gray" {} _Ferns("Frost", 2D) = "black" {} _Round("All round", 2D) = "black" {} }
@@ -15,7 +15,7 @@ Shader "StarlightCabaret/BarMirror"
     ENDCG
     SubShader
     {
-        Tags { "RenderType" = "Opaque" "Queue" = "Geometry+5" }
+        Tags { "RenderType" = "Opaque" "Queue" = "Geometry" }
         // (turned over, a face's front is its back)
         Cull Front
         Pass

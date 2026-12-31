@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 
 public static class BuildBar
 {
-    static readonly string[] Names = { "BarSolid", "BarMirror", "BarBottle", "BarGlass", "BarAir", "BarGuest", "BarFolk" };
+    static readonly string[] Names = { "BarSolid", "BarMirror", "BarBottle", "BarGlass", "BarAir", "BarGuest", "BarFolk", "BarArch" };
     public static void Build()
     {
         var target = BuildTarget.StandaloneWindows64;

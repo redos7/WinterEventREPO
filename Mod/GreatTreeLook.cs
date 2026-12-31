@@ -162,10 +162,10 @@ namespace StarlightCabaret
         }
         /// Where the pond's ice is, in the tree's own space: middle, height, half its breadth and depth (nothing told: it stays as it is).
         internal void Ice(Vector3 mid, Vector2 half) { ice = mid; iceWide = half; Freeze(); }
-        /// Frost over the pond's dark glass, a hand's breadth inside its shore (TreeIce).
+        /// Frost over the pond's dark glass, a hand's breadth inside its shore (TreeIce): over the old drifts that lie there (a centimetre and a half), under the skaters' loops (nearly three).
         void Freeze()
         {
-            if (!frost || iced || iceWide.x <= 0) return; const int around = 72; var v = new List<Vector3> { Vector3.up * .006f }; var q = new List<Vector2> { Vector2.zero }; var t = new List<int>(); for (int k = 0; k < around; k++) { float a = k * Mathf.PI * 2 / around, x = Mathf.Cos(a), z = Mathf.Sin(a); v.Add(new Vector3(x * iceWide.x, .006f, z * iceWide.y)); q.Add(new Vector2(x, z)); t.Add(0); t.Add(1 + (k + 1) % around); t.Add(1 + k); }
+            if (!frost || iced || iceWide.x <= 0) return; const int around = 72; var v = new List<Vector3> { Vector3.up * .0215f }; var q = new List<Vector2> { Vector2.zero }; var t = new List<int>(); for (int k = 0; k < around; k++) { float a = k * Mathf.PI * 2 / around, x = Mathf.Cos(a), z = Mathf.Sin(a); v.Add(new Vector3(x * iceWide.x, .0215f, z * iceWide.y)); q.Add(new Vector2(x, z)); t.Add(0); t.Add(1 + (k + 1) % around); t.Add(1 + k); }
             var m = Own(new Mesh { name = "Great tree frost on the pond" }); m.SetVertices(v); m.SetUVs(0, q); m.SetTriangles(t, 0); m.RecalculateBounds(); var part = Part("Frost on the pond", m, frost, false); part.transform.localPosition = ice; iced = part.GetComponent<MeshRenderer>();
         }
 

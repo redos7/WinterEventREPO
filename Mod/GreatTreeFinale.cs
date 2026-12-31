@@ -21,7 +21,7 @@ namespace StarlightCabaret
         internal static (float Age, float Power) RingAt(float t) { var best = (-1f, 0f); foreach (var r in rings) if (t >= r.At && t < r.At + 7.5f) best = (t - r.At, r.Power); return best; }
         /// The two waves that run now: x age and y strength of the newest, z and w of the one before it.
         internal static Vector4 WavesAt(float t) { var w = new Vector4(-1, 0, -1, 0); foreach (var r in rings) if (t >= r.At && t < r.At + 7.5f) w = new Vector4(t - r.At, r.Power, w.x, w.y); return w; }
-        internal static Vector4 Fountains(float t) { float beat = .90f + .12f * Pulse(t), end = 1 - Span(Last + .4f, Last + 2.4f, t), one = Span(Music - .3f, Music + .9f, t) * end * beat, two = Span(Music + Part - .3f, Music + Part + .9f, t) * end * beat; float grown = Mathf.Lerp(.48f, 1, Span(Music + 2 * Part - .5f, Music + 2 * Part + 1.5f, t) * .5f + .5f * Span(Music + 3 * Part - .5f, Music + 3 * Part + 1.5f, t)); return new Vector4(one * grown, one * grown, two * grown, two * grown); }
+        internal static Vector4 Fountains(float t) { /* (they do not breathe with the beat: a real fountain burns evenly) */ const float beat = .94f; float end = 1 - Span(Last + .4f, Last + 2.4f, t), one = Span(Music - .3f, Music + .9f, t) * end * beat, two = Span(Music + Part - .3f, Music + Part + .9f, t) * end * beat; float grown = Mathf.Lerp(.48f, 1, Span(Music + 2 * Part - .5f, Music + 2 * Part + 1.5f, t) * .5f + .5f * Span(Music + 3 * Part - .5f, Music + 3 * Part + 1.5f, t)); return new Vector4(one * grown, one * grown, two * grown, two * grown); }
         internal static float StarFlash(float t) => t < Star ? 0 : .8f * Burst(t) + .12f * Pulse(t);
         /// The lamp in the star grows, at its waking and with the last chord: up within a second and a half, back over three.
         static float Swell(float x) => Ease(x / .9f) * (1 - Ease((x - 1.5f) / 3));
@@ -38,8 +38,8 @@ namespace StarlightCabaret
 
     /// The sky over the estate, a display with a score (the shells' flight and light are the guests' fireworks'): low fans on the bar's first
     /// beats; always the same shell left and right, in the family of tones the tree has at that moment: ruby and gold, the blue night, gold alone, then a family to a bar; with the last
-    /// chord one great golden crown that hangs until the music has ended. Everything opens beside or behind the tree, seen from the pond, never on it. It has no
-    /// sound of its own: its booms, soft and far, are in the piece (tree_finale).
+    /// chord one great golden crown that hangs until the music has ended. Everything opens beside or behind the tree, seen from the pond, never on it. Every
+    /// shell is heard from where it is (Sounds; the voices: finale_sounds.shell); the piece steps back under each.
     internal sealed class TreeSky : SaluteLook
     {
         internal override float Seconds => TreeFinale.Whole + 6;
@@ -80,9 +80,23 @@ namespace StarlightCabaret
         /// The tones of the tree's own pictures (GreatTree.cginc), a little brighter: the sky takes the family of the picture under it.
         static Color Tone(string n) => n switch { "gold" => new Color(1.22f, .50f, .088f), "champagne" => new Color(1.24f, .75f, .32f), "amber" => new Color(1.176f, 0.302f, 0.034f), "ruby" => new Color(1.03f, 0.028f, 0.05f), "rose" => new Color(1.03f, 0.224f, 0.291f), "pearl" => new Color(1.12f, 1.008f, 0.851f), "ice" => new Color(0.47f, 0.851f, 1.232f), "sapphire" => new Color(.030f, .14f, 1.02f), _ => new Color(.27f, .10f, .98f) };
         const float Climbs = 1.15f, Pond = -.26f;
+        internal static readonly Vector3 Right = new Vector3(-Mathf.Sin(Pond), 0, Mathf.Cos(Pond)), Behind = new Vector3(-Mathf.Cos(Pond), 0, -Mathf.Sin(Pond));
+        /// How loud each kind is against the others (finale_sounds.STRONG), and what that is measured by.
+        static float Strong(string kind) => kind switch { "ball" => 1.02f, "flower" => 1.10f, "double" => 1.18f, "crown" => 1.45f, "fan" => .40f, _ => 1.25f }; internal const float Loudest = 1.75f;
+        /// The rule for any firework (RED, 31 Dec): it is heard where it is. The tube's hiss climbs with its shell, the report comes from where that opens.
+        internal static List<SaluteCue> Sounds(Vector3 foot)
+        {
+            var all = new List<SaluteCue>(); int n = 0; foreach (var b in score)
+            {
+                float luck = ++n * .137f % 1, q = luck * 2 - 1; var at = foot + Right * b.X + Vector3.up * b.Y + Behind * b.Z; if (b.Kind == "fan") { all.Add(new SaluteCue { At = b.At, Clip = "salute_sky_fan", From = at, Level = Strong(b.Kind) * b.Size / Loudest, Pitch = 1 + .08f * q }); continue; }
+                if (b.Kind != "crown") { var from = foot + Right * (b.X * .8f + 2 * (luck - .5f)) + Behind * b.Z; all.Add(new SaluteCue { At = b.At - Climbs, Clip = "salute_sky_lift", From = from, Level = .18f / Loudest, Pitch = 1 + .09f * q, Way = t => { float u = Mathf.Clamp01(t / Climbs); return Vector3.Lerp(from, at, u * (1.62f - .62f * u)); } }); }
+                all.Add(new SaluteCue { At = b.At, Clip = "salute_sky_" + b.Kind, From = at, Level = Strong(b.Kind) * Mathf.Sqrt(b.Size) / Loudest, Pitch = b.Kind == "crown" ? 1 : 1 + .06f * q });
+            }
+            return all;
+        }
         internal TreeSky(Vector3 foot) : base(null, foot, 2027)
         {
-            Vector3 right = new Vector3(-Mathf.Sin(Pond), 0, Mathf.Cos(Pond)), behind = new Vector3(-Mathf.Cos(Pond), 0, -Mathf.Sin(Pond)); int n = 0;
+            Vector3 right = Right, behind = Behind; int n = 0;
             foreach (var b in score)
             {
                 var at = foot + right * b.X + Vector3.up * b.Y + behind * b.Z; Color one = Tone(b.A), two = Tone(b.B); float s = b.Size, chance_ = ++n * .137f % 1;
@@ -155,14 +169,15 @@ namespace StarlightCabaret
         }
         // ---- the rehearsal. What a graphics card has never drawn it must first prepare, and so must we: the sky's list, every kind of shell, the paper, the light on the roofs (the first
         // shell of an evening has the whole estate surveyed from above). All of that once, long before, a piece every few frames: the same sky, six hundred metres under the ground.
-        TreeSky trial, ready; int rehearsed; static readonly float[] cues = { 10.6f, 12.6f, 13.6f, 15.6f, 18.4f, 27.8f, 34.4f, 42.7f, 43.2f }; const int Between = 5;
+        TreeSky trial, ready; VeilLook lights; int rehearsed; static readonly float[] cues = { 10.6f, 12.6f, 13.6f, 15.6f, 18.4f, 27.8f, 34.4f, 42.7f, 43.2f }; const int Between = 5;
         internal bool Rehearsed => rehearsed > (cues.Length + 1) * Between;
         /// One frame of it.
         internal void Rehearse(Vector3 eye, float share)
         {
             if (!Ready || Rehearsed) return; int k = rehearsed / Between, at = rehearsed++ % Between; if (rehearsed > 1) longest = Mathf.Max(longest, Time.unscaledDeltaTime); if (!SaluteArt.Ready) { rehearsed = int.MaxValue / 2; return; }
             if (k < cues.Length) { trial ??= new TreeSky(Root.transform.position + Vector3.down * 600); if (at < 2) trial.Draw(cues[k], eye, share); }
-            if (Rehearsed) { trial?.Drop(); trial = null; ready = new TreeSky(Root.transform.position + Vector3.down * GreatTree_.Stage); Debug.Log("[Starlight Cabaret] The great tree has rehearsed its finale in " + rehearsed + " frames, the longest " + (longest * 1000).ToString("F0") + " ms"); }
+            else { var deep = Root.transform.position + Vector3.down * 600; lights ??= new VeilLook(null, deep, 5, deep + Vector3.forward * 9); if (at < 2) lights.Draw(SaluteLook.Fuse + 4, eye, share); }
+            if (Rehearsed) { trial?.Drop(); trial = null; lights?.Drop(); lights = null; ready = new TreeSky(Root.transform.position + Vector3.down * GreatTree_.Stage); Debug.Log("[Starlight Cabaret] The great tree has rehearsed its finale in " + rehearsed + " frames, the longest " + (longest * 1000).ToString("F0") + " ms"); }
         }
         bool Rehearsing => rehearsed > 0 && !Rehearsed;
         void Fly(in TreeShow s, float time, Vector4 wind, float show)
@@ -176,7 +191,7 @@ namespace StarlightCabaret
             washed = wash; if (ringOn) { bool lit = power > 0 && age >= 0 && age < 6.6f || wash.maxColorComponent > .015f; /* (a layer over the whole picture: only while one could tell it from none) */ ringOn.enabled = lit; if (lit) { ring.SetVector(FootId, new Vector4(foot.x, foot.y, foot.z, GreatTreeForm.Wide)); ring.SetVector(RingId, new Vector4(age, power * .13f, 0, 0)); ring.SetColor(RingHueId, hue); ring.SetColor(WashId, wash); } }
             if (darkOn) { float stays = on && f < TreeFinale.Blow ? Mathf.Lerp(s.Dark, .05f, Mathf.Clamp01(f * 9)) : on ? .05f : s.Dark, back = on ? (f - TreeFinale.Blow) * 21 : 0; bool want = on ? f < TreeFinale.Blow + 3.2f : s.Dark < .995f || Rehearsing; darkOn.enabled = want; if (want) { dark.SetVector(FootId, foot); dark.SetVector(DarkId, new Vector4(stays, back, on ? Mathf.Clamp01((f - TreeFinale.Blow) * .7f) : 0, 0)); } }
         }
-        /// The fire over the estate (only for whoever is outdoors). It has no sound of its own.
+        /// The fire over the estate (only for whoever is outdoors; heard by everybody: GreatTree.Shots).
         internal void Fire(float f, Vector3 eye, float share)
         {
             bool want = f > TreeFinale.Star - 1.5f && f < TreeFinale.Whole + 6 && share > .01f && SaluteArt.Ready; if (!want) { Unfire(); return; }

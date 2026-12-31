@@ -16,7 +16,8 @@ namespace StarlightCabaret
         {
             if (raised || !Here || !Instance || Open || !Map.Instance || !BarWorld.Supported) return; var me = Instance; raised = true; me.lowering = false; me.raisedAt = Now; me.raisedFrom = Camera.main ? Camera.main.transform.position : default; Shown = Page.Bar; AsIfHeld(Map.Instance) = true;
         }
-        static void PutAway() { raised = false; if (Map.Instance) AsIfHeld(Map.Instance) = false; }
+        /// (And it no longer means to go down: left standing, that word kept every later choice on the bar's page from being taken. RED, 31 Dec.)
+        static void PutAway() { raised = false; if (Instance) Instance.lowering = false; if (Map.Instance) AsIfHeld(Map.Instance) = false; }
         /// The use key puts it away and does the next thing as well: so it goes down when the fingers have let go.
         static bool Fingers { get { var m = UnityEngine.InputSystem.Mouse.current; var g = Pad.Device; return Input.GetKey(CabaretPlugin.UseKey) || m != null && (m.leftButton.isPressed || m.rightButton.isPressed) || g != null && (g.buttonWest.isPressed || g.rightTrigger.isPressed || g.leftTrigger.isPressed); } }
         void Held(bool open)
@@ -34,15 +35,23 @@ namespace StarlightCabaret
         static string ActKey => !UseActs ? KeyOf(Pad.On ? 1 : 2) : Pad.On ? Pad.Word("buttonWest") : CabaretPlugin.UseKey.ToString();
 
         // ---- the list
+        /// Under the cocktails a guest finds one line more: a coin for the bartender, as long as there is one.
+        static bool Tips => !BarWorld.Mine && BarWorld.Manned; static bool Tipping => Tips && Drink == TowerLine;
         /// The line that is lit: one of the cocktails, or the tower (the bartender's, while it is still to be built).
         internal static int Drink { get; private set; } internal const int TowerLine = CocktailLook.Count; int firstDrink;
-        static int Drinks => BarWorld.Mine && BarWorld.State?["tower"] is not Newtonsoft.Json.Linq.JArray ? CocktailLook.Count + 1 : CocktailLook.Count;
+        static int Drinks => BarWorld.Mine && BarWorld.State?["tower"] is not Newtonsoft.Json.Linq.JArray || Tips ? CocktailLook.Count + 1 : CocktailLook.Count;
         internal static bool InTheBar => BarWorld.Supported && GoodsStage.Instance && GoodsStage.Instance.Pose(CabaretNetwork.Actor, out var h) && StarlightCabaret.Bar.Within(h.Neck - CabaretPlugin.Origin);
         static void LightChosen() { if (BarMix.Chosen != 0) Drink = BarMix.Chosen - CocktailLook.First; }
         void BarKeys(int step, bool go)
         {
-            int n = Drinks, was = Drink; Drink = Mathf.Clamp(Drink + step, 0, n - 1); if (was != Drink) { painted = -1; Sound(false); } if (!go || lowering) return;
-            if (!BarMix.MayChoose) { if (raised) lowering = true; return; }
+            int n = Drinks, was = Drink; Drink = Mathf.Clamp(Drink + step, 0, n - 1); if (was != Drink) { painted = -1; Sound(false); } if (!go || raised && lowering) return;
+            if (Tipping) { pressed = 1; pressedAt = Now; painted = -1; if (!InTheBar) { No(1, L.T("Подойдите к бару")); return; } BarWorld.Tip(); Sound(true); return; }
+            if (!BarMix.MayChoose)
+            {
+                // A guest puts a star to what he would like, or takes it back; the bartender finds it in his own list.
+                if (!BarWorld.Manned) { if (raised) lowering = true; return; } int want = CocktailLook.First + Drink; bool mine = BarWorld.Asked == want; pressed = 1; pressedAt = Now; painted = -1; if (!mine && !InTheBar) { No(1, L.T("Подойдите к бару")); return; }
+                if (mine) BarWorld.Unorder(); else BarWorld.Order(want); Sound(true); Say(mine ? L.T("Заказ снят") : L.T("Заказано: ") + Goods.Name(want), mine ? L.T("Заказ снят") : L.T("Заказано")); if (!mine) lowering = raised; return;
+            }
             pressed = 1; pressedAt = Now; painted = -1;
             if (Drink == TowerLine) { if (!BarMix.StandsBehind) { No(1, L.T("Встаньте за стойку")); return; } BarWorld.BuildTower(); Sound(true); lowering = raised; return; }
             int kind = CocktailLook.First + Drink; bool back = BarMix.Chosen == kind; BarMix.Chosen = back ? 0 : kind; Sound(true); Say(back ? L.T("Выбор убран") : L.T("Выбрано: ") + Goods.Name(kind), L.T("Выбрано")); if (!back) lowering = raised;
@@ -55,16 +64,20 @@ namespace StarlightCabaret
             {
                 int d = firstDrink + i; float y = Top + i * ShelfHigh, mid = y + ShelfHigh / 2 - 1; bool on = d == Drink, chosen = d < TowerLine && BarMix.Chosen == CocktailLook.First + d;
                 if (on) { s.Plate(Side, y, right - Side + 8, ShelfHigh - 2, Chosen); s.Plate(Side, y, 5, ShelfHigh - 2, Lit); }
-                Glass(s, d == TowerLine ? 0 : d, Edge + 2, y + 1, on ? Lit : Mid); float x = Edge + GlassWide + 14; s.Text(d == TowerLine ? L.T("Башня бокалов") : Goods.Name(CocktailLook.First + d), x, mid, right - x - (chosen ? 30 : 0), 32, chosen ? Warm : on ? Lit : Mid); if (chosen) s.Star(right - 12, mid, 12, Warm);
+                if (d == TowerLine && Tips) s.Star(Edge + 2 + GlassWide / 2, mid, 13, Warm); else Glass(s, d == TowerLine ? 0 : d, Edge + 2, y + 1, on ? Lit : Mid); float x = Edge + GlassWide + 14; s.Text(d == TowerLine ? Tips ? L.T("Оставить на чай") : L.T("Башня бокалов") : Goods.Name(CocktailLook.First + d), x, mid, right - x - (chosen ? 24 : 0) - Starred(d) * 25, 32, chosen ? Warm : on ? Lit : Mid);
+                // A star for everybody who waits for it: full while it is to be mixed, hollow when it stands ready. (More than three: one, and how many.)
+                var (asked, ready) = d < TowerLine ? BarWorld.Waiting(CocktailLook.First + d) : (0, 0); int all = asked + ready, stars = Starred(d); if (all > 3) { s.Star(right - 12 - 50, mid, 11, Warm); s.Text("×" + all, right - 46, mid, 46, 28, Warm); } else for (int k = 0; k < stars; k++) s.Star(right - 12 - k * 25, mid, 11, Warm, k >= asked);
+                if (chosen) s.Plate(right - 16 - stars * 25, mid - 5, 10, 10, Warm);
             }
             float h = ShelfHigh * Shelf - 4, w = h * Shelf / n; s.Plate(Wide - Edge - 5, Top, 6, h, Bar); s.Plate(Wide - Edge - 5, Top + (h - w) * firstDrink / (n - Shelf), 6, w, Lit);
             // What it does; then what one may do about it.
-            float under = Top + ShelfHigh * Shelf + 3; s.Plate(Side, under, Full, 2, Dim); s.Lines(Drink == TowerLine ? L.T("тридцать бокалов для всего зала, раз за вечер") : Goods.Of(CocktailLook.First + Drink).Line, Edge, under + 5, Inner, 62, Words, Lit, TextAlignmentOptionsLeft, -26);
+            float under = Top + ShelfHigh * Shelf + 3; s.Plate(Side, under, Full, 2, Dim); s.Lines(Tipping ? L.T("одна монета, и бармену приятно") : Drink == TowerLine ? L.T("тридцать бокалов для всего зала, раз за вечер") : Goods.Of(CocktailLook.First + Drink).Line, Edge, under + 4, Inner, 76, Words, Lit, TextAlignmentOptionsLeft, -26);
             const float high = 44; float at = Foot - high - 9;
-            if (!BarMix.MayChoose) { s.Lines(BarWorld.Open ? L.T("Скажите бармену, что вам приготовить") : L.T("Бармен скоро вернётся"), Side, at - 8, Full, 62, Words, Warm, Middle, -26); return; }
-            bool tower = Drink == TowerLine, off = tower && !BarMix.StandsBehind, marked = !tower && BarMix.Chosen == CocktailLook.First + Drink, give = pressed == 1 && Now - pressedAt < Give; float px = Side + Shaken(1); if (give) at += 2;
-            var plate = marked ? Spent : off ? Bar : Chosen; s.Plate(px, at, Full, high, give ? Color.Lerp(plate, Lit, .25f) : plate); Hint(s, ActKey, px + 9, at + (high - KeyHigh) / 2, off ? Dim : Cool); s.Text(off ? L.T("Встаньте за стойку") : tower ? L.T("Построить башню") : marked ? L.T("Убрать выбор") : L.T("Выбрать"), px + KeyWide + 24, at + high / 2, Full - KeyWide - 34, 32, marked ? Warm : off ? Dim : Lit);
+            bool guest = !BarMix.MayChoose && !Tipping; if (guest && !BarWorld.Manned) { s.Lines(BarWorld.Open ? L.T("Встаньте за стойку") : L.T("Бармен скоро вернётся"), Side, at - 8, Full, 62, Words, Warm, Middle, -26); return; }
+            bool tower = Drink == TowerLine, marked = !tower && (guest ? BarWorld.Asked : BarMix.Chosen) == CocktailLook.First + Drink, off = Tipping || guest && !marked ? !InTheBar : tower && !BarMix.StandsBehind, give = pressed == 1 && Now - pressedAt < Give; float px = Side + Shaken(1); if (give) at += 2;
+            var plate = marked ? Spent : off ? Bar : Chosen; s.Plate(px, at, Full, high, give ? Color.Lerp(plate, Lit, .25f) : plate); Hint(s, ActKey, px + 9, at + (high - KeyHigh) / 2, off ? Dim : Cool); s.Text(off ? Tipping || guest ? L.T("Подойдите к бару") : L.T("Встаньте за стойку") : Tipping ? L.T("Оставить монету") : guest ? marked ? L.T("Снять заказ") : L.T("Заказать") : tower ? L.T("Построить башню") : marked ? L.T("Убрать выбор") : L.T("Выбрать"), px + KeyWide + 24, at + high / 2, Full - KeyWide - 34, 32, marked ? Warm : off ? Dim : Lit);
         }
+        static int Starred(int line) { if (line >= TowerLine) return 0; var (asked, ready) = BarWorld.Waiting(CocktailLook.First + line); return Mathf.Min(3, asked + ready); }
         const TMPro.TextAlignmentOptions TextAlignmentOptionsLeft = TMPro.TextAlignmentOptions.TopLeft;
         /// The cocktail's own glass with its drink, small.
         static void Glass(EveningSheet s, int vessel, float x, float y, Color lines)
@@ -74,7 +87,7 @@ namespace StarlightCabaret
         }
         void BarLine(EveningSheet s)
         {
-            if (Answered(s)) return; if (raised && !BarMix.MayChoose) { Footer(s, L.T("закрыть"), Mid, ActKey); return; }
+            if (Answered(s)) return; if (raised && !BarMix.MayChoose && !Tipping && !BarWorld.Manned) { Footer(s, L.T("закрыть"), Mid, ActKey); return; }
             Footer(s, Pad.On ? L.T("крестовина: листать") : L.T("колесо: листать"), Mid);
         }
 

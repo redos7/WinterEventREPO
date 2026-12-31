@@ -21,6 +21,8 @@ namespace StarlightCabaret
         internal static bool Host => (string)StageRoles.Mine?["role"]?["kind"] == "host";
         internal static bool MayMix => Mine || SelfService;
         /// Somebody keeps the bar this evening, or everybody may: the grille is up.
+        /// Somebody is at work here (whom a coin in the jar goes to).
+        internal static bool Manned => (NativeCabaretClient.World?["players"] as JArray)?.Any(p => (string)p["role"]?["kind"] == "bartender") == true;
         internal static bool Open => SelfService || (NativeCabaretClient.World?["players"] as JArray)?.Any(p => (string)p["role"]?["kind"] == "bartender") == true;
 
         static JObject plan; static bool read;
@@ -51,6 +53,20 @@ namespace StarlightCabaret
         internal static void Drop() => Say(new JObject { { "op", "drop" } });
         internal static void Serve(int place, bool slide) => Say(new JObject { { "op", "serve" }, { "place", place }, { "slide", slide } });
         internal static void Take(int place) => Say(new JObject { { "op", "take" }, { "place", place } });
+        internal static void Order(int kind) => Say(new JObject { { "op", "order" }, { "kind", kind } });
+        internal static void Unorder() => Say(new JObject { { "op", "unorder" } });
+        static JArray Orders => NativeCabaretClient.World?["bar_orders"] as JArray;
+        /// What I have asked for and nobody has mixed yet (0: nothing).
+        internal static int Asked => (int?)Orders?.FirstOrDefault(r => (int)r[1] == CabaretNetwork.Actor)?[2] ?? 0;
+        /// How many guests wait for this one (RED, 31 Dec: a star for each until he has it): not mixed yet, and ready on the counter. A guest sees his own only.
+        internal static (int Asked, int Ready) Waiting(int kind)
+        {
+            int asked = 0, ready = 0, me = CabaretNetwork.Actor; bool all = Mine; if (Orders is { } o) foreach (var r in o) if ((int)r[2] == kind && (all || (int)r[1] == me)) asked++;
+            if (State?["top"] is JArray top) foreach (var r in top) if ((int)r[1] == kind && (int)r[5] is var whom && whom != 0 && (all || whom == me)) ready++; return (asked, ready);
+        }
+        static int slip = -1;
+        /// A new slip: whoever is at work is told what and for whom.
+        internal static void Slips() { int last = 0; if (Orders is { } o) foreach (var r in o) { int id = (int)r[0]; last = Mathf.Max(last, id); if (slip >= 0 && id > slip && Mine && (int)r[1] != CabaretNetwork.Actor) BagBar.Say(L.T("Заказ: ") + Goods.Name((int)r[2]) + ", " + (NativeCabaretClient.NameFor((int)r[1]) ?? "")); } slip = Mathf.Max(slip, last); }
         internal static void Tip() => Say(new JObject { { "op", "tip" } });
         internal static void BuildTower() => Say(new JObject { { "op", "tower" } });
         internal static void TakeFromTower() => Say(new JObject { { "op", "tower_take" } });
@@ -106,7 +122,8 @@ namespace StarlightCabaret
                 g.View.Frame(at, Quaternion.Euler(0, face, 0), g.Uses / (float)CocktailKind.Gulps, true, stage.Since(g.Since) + 8, dt, away);
                 if (g.Kind == CocktailLook.Firebird && stage.Since(g.Since) < 30 && away < 8 && Time.frameCount % 4 == 0) stage.Throw(Bit.Spark, g.View.Spark, Vector3.up * .25f, .9f, 2, new Color32(255, 196, 96, 255), .006f, .35f);
             }
-            int now = (int?)state["rang"]?[0] ?? 0; if (rang < 0) rang = now; if (now != rang) { rang = now; stage.Sound("bar_coin", BarWorld.Jar, .5f, Random.Range(.96f, 1.05f)); stage.Throw(Bit.Sugar, BarWorld.Jar + Vector3.up * .16f, Vector3.up * .5f, .3f, 7, new Color32(255, 214, 110, 255), .008f, .8f); }
+            BarWorld.Slips(); int now = (int?)state["rang"]?[0] ?? 0; if (rang < 0) rang = now; if (now != rang) { rang = now; stage.Sound("bar_coin", BarWorld.Jar, .5f, Random.Range(.96f, 1.05f)); stage.Throw(Bit.Sugar, BarWorld.Jar + Vector3.up * .16f, Vector3.up * .5f, .3f, 7, new Color32(255, 214, 110, 255), .008f, .8f);
+                int from = (int?)state["rang"]?[1] ?? 0; if (from == CabaretNetwork.Actor) BagBar.Say(L.T("Монета в банке: бармен благодарит")); else if (BarWorld.Mine && from != 0) BagBar.Say(L.T("Чаевые, монета от ") + (NativeCabaretClient.NameFor(from) ?? "")); }
             if (state["tower"] is JArray t) { tower ??= new Tower(root); tower.Frame(stage, (ulong)t[0], (int)t[1], eye); } else if (tower != null) { tower.Drop(); tower = null; }
         }
         static void ReadTop(GoodsStage stage, JToken top)

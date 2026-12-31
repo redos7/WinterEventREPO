@@ -622,7 +622,7 @@ namespace StarlightCabaret
                 if(held>=0&&IsCup(items[held])&&Camera.main)
                 {
                     var turned=items[held].Root.transform.rotation;var face=turned*Vector3.forward;if(Mathf.Abs(face.y)>.8f)face=turned*Vector3.right;
-                    cupHeading=Mathf.DeltaAngle(Camera.main.transform.eulerAngles.y,Mathf.Atan2(face.x,face.z)*Mathf.Rad2Deg);AtMouth=0;
+                    cupPose=Quaternion.Euler(0,Mathf.DeltaAngle(Camera.main.transform.eulerAngles.y,Mathf.Atan2(face.x,face.z)*Mathf.Rad2Deg),0);AtMouth=0;
                 }
             }
             // The server refused or ended the hold (out of reach from its point of view, too many holders, prop returned home): let go locally too.
@@ -702,7 +702,8 @@ namespace StarlightCabaret
             var avatar=pc.playerAvatarScript;if(avatar)foreach(var c in avatar.GetComponentsInChildren<Collider>(true))if(c&&c!=cup)Physics.IgnoreCollision(cup,c,ignore);
         }
         static bool IsCup(Item item)=>item.Kind!=null&&item.Kind.StartsWith("drink_",StringComparison.Ordinal);
-        float cupHeading;
+        /// How the cup in hand stands to its holder's heading: upright as it is taken, then as the player turns it.
+        Quaternion cupPose=Quaternion.identity;
         /// The drinking pose of the cup in hand (CabaretDrinks): 0 carried, 1 at the mouth, and how far it is tipped there (degrees).
         internal static float AtMouth,MouthTip;
         internal static bool Aim(uint seq,out Vector3 pull,out Quaternion turn)
@@ -723,18 +724,27 @@ namespace StarlightCabaret
             if(IsCup(items[sent]))
             {
                 // A cup is carried upright, wherever its holder looks: the stock hold turns a thing with the eyes, up and down
-                // too, and would pour it out over the first glance at the stars. What the player turns by hand counts in full.
-                turn=Quaternion.Euler(0,view.eulerAngles.y,0)*twist*Quaternion.Euler(0,cupHeading,0);
+                // too, and would pour it out over the first glance at the stars. What the player turns by hand counts in full: the game
+                // writes that (the rotate key and the mouse) into the grabber's two directions, so they are read while it turns and
+                // laid down again as the cup stands while it does not.
+                var facing=Quaternion.Euler(0,view.eulerAngles.y,0);
+                if(grabber.isRotating)cupPose=Quaternion.Inverse(facing)*turn;
+                else
+                {
+                    turn=facing*cupPose;var bare=Quaternion.Inverse(twist);
+                    grabber.cameraRelativeGrabbedForward=bare*view.InverseTransformDirection(turn*Vector3.forward);grabber.cameraRelativeGrabbedUp=bare*view.InverseTransformDirection(turn*Vector3.up);
+                }
                 if(AtMouth>0)
                 {
                     float eased=AtMouth*AtMouth*(3-2*AtMouth);
                     // At the mouth, the lip toward it, as far over as what is left in it allows.
                     // Never nearer than its holder's own body allows (20 cm round the middle), however far it reaches out when it is tipped:
                     // a cup pressed into the body it belongs to throws the player into the air. A little below where one looks.
-                    var facing=Quaternion.Euler(0,view.eulerAngles.y,0);float tip=MouthTip*Mathf.Deg2Rad,half=items[sent].Size.y*.5f,wide=items[sent].Size.x*.5f;
+                    float tip=MouthTip*Mathf.Deg2Rad,half=items[sent].Size.y*.5f,wide=items[sent].Size.x*.5f;
                     float clear=.20f+.11f+Mathf.Sin(tip)*half+Mathf.Cos(tip)*wide,rise=Mathf.Clamp(-Mathf.DeltaAngle(0,view.eulerAngles.x)-17,-22,42)*Mathf.Deg2Rad;
                     var mouth=view.position+facing*new Vector3(0,Mathf.Tan(rise)*clear,clear);
-                    pull=Vector3.Lerp(pull,mouth,eased);turn=Quaternion.AngleAxis(-MouthTip*eased,facing*Vector3.right)*turn;
+                    pull=Vector3.Lerp(pull,mouth,eased);// (However it was turned before, it comes to the mouth standing, and goes back to that pose.)
+                    var stands=turn*Vector3.up;turn=Quaternion.AngleAxis(-MouthTip*eased,facing*Vector3.right)*Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(stands,Vector3.up),eased)*turn;
                 }
             }
             return !(float.IsNaN(pull.x+pull.y+pull.z)||float.IsNaN(turn.x+turn.y+turn.z+turn.w));

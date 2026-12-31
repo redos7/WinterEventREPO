@@ -248,3 +248,27 @@
 > Alarm clock
 = Розовый неон
 > Pink neon
+= Монета в банке: бармен благодарит
+> A coin in the jar: the bartender says thank you
+= Чаевые, монета от 
+> A tip, one coin from 
+= Подойдите к бару
+> Come to the bar
+= Оставить на чай
+> Leave a tip
+= одна монета, и бармену приятно
+> one coin, and the bartender is pleased
+= Оставить монету
+> Leave a coin
+= Заказ: 
+> Ordered: 
+= Заказ снят
+> Order taken back
+= Заказано: 
+> You ordered: 
+= Заказано
+> Ordered
+= Снять заказ
+> Take back the order
+= Заказать
+> Order

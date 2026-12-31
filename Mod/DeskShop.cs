@@ -27,41 +27,44 @@ namespace StarlightCabaret
             var note=(NativeCabaretClient.Festive?["gifts"] as JArray)?.LastOrDefault(n=>(int)n["by"]==CabaretNetwork.Actor);
             if(note==null||(ulong)note["until"]<=NativeCabaretClient.FestiveTick)return null;
             int given=((JArray)note["given"]).Count,full=((JArray)note["full"]).Count,shortOf=(int?)note["short"]??0;bool fill=(int)note["count"]>1;
-            return L.T("Выдано «")+FestiveShop.GiftName((int)note["kind"])+L.Close+(fill?L.T(", до 3"):"")+": "+StallGifts.People(given)+(fill&&shortOf>0?L.T(" · меньше 3 — у ")+shortOf+L.T(" (не хватило слотов)"):"")+(full>0?L.T(" · нет места у ")+full:"");
+            return StallGifts.Once(L.T("Выдано «")+FestiveShop.GiftName((int)note["kind"])+L.Close)+(fill?L.T(", до 3"):"")+": "+StallGifts.People(given)+(fill&&shortOf>0?L.T(" · меньше 3 — у ")+shortOf+L.T(" (не хватило слотов)"):"")+(full>0?L.T(" · нет места у ")+full:"");
         }
         // ---- the panel
-        static int giftKind;
-        sealed class GiftTile{internal RectTransform Rect;internal Image Back,Edge;internal RawImage Icon;internal TextMeshProUGUI Name,Price;internal int Kind;}
+        static int giftKind,shopDepartment;static bool shopMe;
+        /// The stall's own three departments (CabaretStallMenu.Stock). All the goods on one sheet left each tile a line of text without its picture, and nobody found the fireworks.
+        static int DepartmentOf(int gift)=>gift<3?2:gift<Goods.First?0:CabaretStallMenu.DepartmentOf(gift);
+        sealed class GiftTile{internal RectTransform Rect;internal Image Back,Edge;internal RawImage Icon;internal TextMeshProUGUI Name;internal int Kind,Department;}
         readonly List<GiftTile> giftTiles=new List<GiftTile>();readonly List<Chip> giftChips=new List<Chip>();string giftChipShape;
-        TextMeshProUGUI barLine,shopWhom,shopNote,shopPreview,shopPicked,shopRoom;MenuButton barSwitch,toAll,toTeam,toPlayer,give,toPeople,giveOne,giveFill;
+        TextMeshProUGUI barLine,shopWhom,shopNote,shopPreview,shopPicked,shopRoom,shopHint;string shopWords;readonly MenuButton[] shopTabs=new MenuButton[3];MenuButton barSwitch,toAll,toTeam,toPlayer,toMe,give,toPeople,giveOne,giveFill;
         const float ShopW=420;
         void BuildShop(RectTransform root)
         {
-            var goods=GiftCatalog();int cols=goods.Length>6?5:4,rows=Math.Max(1,(goods.Length+cols-1)/cols);float tw=(ShopW-(cols-1)*8)/cols,th=Mathf.Min(180,(Foot-Main-46-(rows-1)*8)/rows);
+            var goods=GiftCatalog();var here=new int[3];int most=goods.Length==0?1:goods.GroupBy(g=>DepartmentOf(g.Kind)).Max(d=>d.Count()),cols=5,rows=Math.Max(3,(most+cols-1)/cols);const float Shelf=Main+42;float tw=(ShopW-(cols-1)*8)/cols,th=(Foot-20-Shelf-(rows-1)*7)/rows;
             kit.Text("Shop caption",root,14,Main+7,ShopW,11,10.5f,DeskKit.Dim).text=L.T("ЧТО ПОДАРИТЬ — БЕСПЛАТНО, ИЗ ЛАВКИ");
             // The bar: with no bartender the bottles are behind the grille, unless the host lets everybody mix.
             barLine=kit.Text("Bar line",root,14+ShopW-215,Main+7,150,11,10.5f,DeskKit.Dim,TextAlignmentOptions.MidlineRight);barSwitch=kit.Button(root,L.T("Разрешить"),()=>BarWorld.LetAll(Wanted.Not("bar",BarWorld.SelfService)),.44f);
+            string[] sections={L.T("Напитки и угощения"),L.T("Для вечера"),L.T("Фейерверки")};float sx=14;
+            for(int d=0;d<3;d++){int which=d;shopTabs[d]=kit.Button(root,sections[d],()=>{shopDepartment=which;var all=GiftCatalog();if(all.Any(g=>DepartmentOf(g.Kind)==which)&&DepartmentOf(giftKind)!=which)giftKind=all.First(g=>DepartmentOf(g.Kind)==which).Kind;Refresh(true);},.54f);sx+=kit.Place(shopTabs[d],sx,Main+24)+20;}
             for(int i=0;i<goods.Length;i++)
             {
-                var g=goods[i];var t=new GiftTile{Kind=g.Kind};
-                t.Rect=DeskKit.Node("Quest row",root,12+(i%cols)*(tw+8),Main+16+(i/cols)*(th+8),tw,th);
+                var g=goods[i];var t=new GiftTile{Kind=g.Kind,Department=DepartmentOf(g.Kind)};int at=here[t.Department]++;
+                t.Rect=DeskKit.Node("Quest row",root,12+(at%cols)*(tw+8),Shelf+(at/cols)*(th+7),tw,th);
                 t.Back=DeskKit.Box("Tile",t.Rect,0,0,tw,th,DeskKit.Panel);t.Edge=DeskKit.Box("Edge",t.Rect,0,th-2,tw,2,Color.clear);
                 // The title first: a probe reads a row by its first text.
                 // Two lines for the long drink names («Какао с маршмеллоу» in a fifth of the panel).
-                t.Name=kit.Text("Title",t.Rect,4,th-27,tw-8,22,10.5f,DeskKit.Ink,TextAlignmentOptions.Center);t.Name.text=g.Name;t.Name.textWrappingMode=TextWrappingModes.Normal;t.Name.lineSpacing=-18;
-                t.Price=kit.Text("Price",t.Rect,6,th-8,tw-12,9,9f,DeskKit.Dim,TextAlignmentOptions.Center);
-                float icon=Mathf.Min(tw-20,th-44);var p=new GameObject("Gift icon",typeof(RectTransform),typeof(RawImage));p.transform.SetParent(t.Rect,false);
-                DeskKit.Put((RectTransform)p.transform,(tw-icon)/2,4,icon,icon);t.Icon=p.GetComponent<RawImage>();t.Icon.raycastTarget=false;
+                t.Name=kit.Text("Title",t.Rect,3,th-24,tw-6,22,10f,DeskKit.Ink,TextAlignmentOptions.Center);t.Name.text=g.Name;t.Name.textWrappingMode=TextWrappingModes.Normal;t.Name.lineSpacing=-18;
+                float icon=Mathf.Max(16,Mathf.Min(tw-20,th-28));var p=new GameObject("Gift icon",typeof(RectTransform),typeof(RawImage));p.transform.SetParent(t.Rect,false);
+                DeskKit.Put((RectTransform)p.transform,(tw-icon)/2,3,icon,icon);t.Icon=p.GetComponent<RawImage>();t.Icon.raycastTarget=false;
                 giftTiles.Add(t);PadSpot.Make(t.Rect);
             }
-            kit.Text("Shop hint",root,14,Foot-14,ShopW,11,10,DeskKit.Dim).text=!FestiveShop.Older?L.T("Подарок ложится в инвентарь к каждому, монеты не тратятся."):Pad.On?L.T("Подарок ложится в свободный слот инвентаря, монеты не тратятся."):L.T("Подарок ложится в свободный слот инвентаря (клавиши 1–3), монеты не тратятся.");
+            shopHint=kit.Text("Shop hint",root,14,Foot-14,ShopW,11,10,DeskKit.Dim);shopWords=!FestiveShop.Older?L.T("Подарок ложится в инвентарь к каждому, монеты не тратятся."):Pad.On?L.T("Подарок ложится в свободный слот инвентаря, монеты не тратятся."):L.T("Подарок ложится в свободный слот инвентаря (клавиши 1–3), монеты не тратятся.");
             // Whom, how many, the room they have, the press.
             float x=12+ShopW+10,w=W-12-x;
             DeskKit.Box("Give panel",root,x,Main,w,Foot-Main-6,DeskKit.Panel);
             kit.Text("Whom caption",root,x+8,Main+9,w-16,11,10.5f,DeskKit.Dim).text=L.T("КОМУ");
-            toAll=kit.Button(root,L.T("Всем"),()=>{StallGifts.Target=StallGifts.To.All;Refresh(true);},.5f);toTeam=kit.Button(root,L.T("Команде"),()=>{StallGifts.Target=StallGifts.To.Team;Refresh(true);},.5f);
-            toPlayer=kit.Button(root,L.T("Игроку"),()=>{StallGifts.Target=StallGifts.To.Player;Refresh(true);},.5f);
-            float bx=x+8;bx+=kit.Place(toAll,bx,Main+25)+16;bx+=kit.Place(toTeam,bx,Main+25)+16;kit.Place(toPlayer,bx,Main+25);
+            toAll=kit.Button(root,L.T("Всем"),()=>{shopMe=false;StallGifts.Target=StallGifts.To.All;Refresh(true);},.5f);toTeam=kit.Button(root,L.T("Команде"),()=>{shopMe=false;StallGifts.Target=StallGifts.To.Team;Refresh(true);},.5f);
+            toPlayer=kit.Button(root,L.T("Игроку"),()=>{shopMe=false;StallGifts.Target=StallGifts.To.Player;Refresh(true);},.5f);toMe=kit.Button(root,L.T("Себе"),()=>{shopMe=true;StallGifts.Target=StallGifts.To.Player;Refresh(true);},.5f);
+            float bx=x+8;bx+=kit.Place(toAll,bx,Main+25)+12;bx+=kit.Place(toTeam,bx,Main+25)+12;bx+=kit.Place(toPlayer,bx,Main+25)+12;kit.Place(toMe,bx,Main+25);
             shopWhom=kit.Text("Whom",root,x+8,Main+44,w-16,12,12f,DeskKit.Ink);
             shopPicked=kit.Text("Picked",root,x+8,Main+62,w-16,11,10.5f,DeskKit.Dim);
             toPeople=kit.Button(root,L.T("Выбрать в «Людях»"),()=>Show(Section.People),.46f);kit.Place(toPeople,x+8,Main+80);
@@ -86,14 +89,15 @@ namespace StarlightCabaret
         void RefreshShop(bool force)
         {
             var teams=Teams;var goods=GiftCatalog();
-            StallGifts.Player=picked;
+            int chosen=shopMe?CabaretNetwork.Actor:picked;StallGifts.Player=chosen;
             if(teams.Length==0&&StallGifts.Target==StallGifts.To.Team)StallGifts.Target=StallGifts.To.All;
             if(StallGifts.Target==StallGifts.To.Team&&teams.All(t=>(int)t["id"]!=StallGifts.Team))StallGifts.Team=(int)teams[0]["id"];
-            if(goods.All(g=>g.Kind!=giftKind)&&goods.Length>0)giftKind=goods[0].Kind;
+            if(goods.All(g=>g.Kind!=giftKind)&&goods.Length>0){giftKind=goods[0].Kind;shopDepartment=DepartmentOf(giftKind);}
+            for(int d=0;d<3;d++){int which=d;DeskKit.Show(shopTabs[d],giftTiles.Any(t=>t.Department==which));DeskKit.Colour(shopTabs[d],d==shopDepartment?DeskKit.Gold:DeskKit.Ink);}
+            DeskKit.Say(shopHint,shopDepartment==2?L.T("Фейерверк ставят на улице: возьмите его в руку, дальше подскажет экран. Монеты не тратятся."):shopWords);
             foreach(var t in giftTiles)
             {
-                var g=goods.FirstOrDefault(z=>z.Kind==t.Kind);bool on=t.Kind==giftKind;
-                DeskKit.Say(t.Price,g.Drink?L.T("напиток"):"");
+                DeskKit.Show(t.Rect,t.Department==shopDepartment);if(t.Department!=shopDepartment)continue;bool on=t.Kind==giftKind;
                 if(!t.Icon.texture){var icon=GiftIcon(t.Kind);if(icon){t.Icon.texture=icon;t.Icon.color=Color.white;}else t.Icon.color=new Color(1,1,1,.06f);}
                 DeskKit.Tint(t.Back,on?new Color(1f,.84f,.42f,.20f):DeskKit.Panel);DeskKit.Tint(t.Edge,on?DeskKit.Gold:Color.clear);DeskKit.Tint(t.Name,on?DeskKit.Gold:DeskKit.Ink);
             }
@@ -118,11 +122,11 @@ namespace StarlightCabaret
                 DeskKit.Tint(c.Back,c.Team==StallGifts.Team?new Color(1f,.84f,.42f,.26f):DeskKit.PanelHi);DeskKit.Colour(c.Button,c.Team==StallGifts.Team?DeskKit.Gold:DeskKit.Ink);
             }
             var whom=StallGifts.Recipients(teams);
-            string to=StallGifts.Target==StallGifts.To.All?L.T("все в зале — ")+whom.Length+L.T(" чел."):toOne?(whom.Length>0?Name(picked):L.T("никто не выбран")):"";
+            string to=StallGifts.Target==StallGifts.To.All?L.T("все в зале — ")+whom.Length+L.T(" чел."):toOne?(whom.Length>0?Name(chosen):L.T("никто не выбран")):"";
             DeskKit.Say(shopWhom,to);DeskKit.Tint(shopWhom,toOne&&whom.Length>0?DeskKit.Gold:DeskKit.Ink);
-            DeskKit.Show(shopPicked,toOne);DeskKit.Show(toPeople,toOne);
+            DeskKit.Show(shopPicked,toOne&&!shopMe);DeskKit.Show(toPeople,toOne&&!shopMe);
             DeskKit.Say(shopPicked,whom.Length>0?(FestiveShop.Older?L.T("выбран в «Людях» · свободных слотов: ")+StallGifts.FreeSlots(picked)+L.T(" из 3"):L.T("выбран в «Людях»")):L.T("выберите игрока в «Людях» — он появится здесь"));
-            DeskKit.Colour(toAll,StallGifts.Target==StallGifts.To.All?DeskKit.Gold:DeskKit.Ink);DeskKit.Colour(toTeam,toTeams?DeskKit.Gold:DeskKit.Ink);DeskKit.Colour(toPlayer,toOne?DeskKit.Gold:DeskKit.Ink);
+            DeskKit.Colour(toAll,StallGifts.Target==StallGifts.To.All?DeskKit.Gold:DeskKit.Ink);DeskKit.Colour(toTeam,toTeams?DeskKit.Gold:DeskKit.Ink);DeskKit.Colour(toPlayer,toOne&&!shopMe?DeskKit.Gold:DeskKit.Ink);DeskKit.Colour(toMe,toOne&&shopMe?DeskKit.Gold:DeskKit.Ink);
             DeskKit.Enable(toTeam,teams.Length>0);
             DeskKit.Colour(giveOne,!StallGifts.Fill?DeskKit.Gold:DeskKit.Ink);DeskKit.Colour(giveFill,StallGifts.Fill?DeskKit.Gold:DeskKit.Ink);
             // How much room the recipients have: «3 слота — 30 · 2 — 5 · 1 — 4 · нет места — 5».
@@ -138,7 +142,7 @@ namespace StarlightCabaret
             bool can=whom.Length>0&&goods.Length>0&&!nowhere;
             DeskKit.Say(shopPreview,whom.Length==0?(toOne?L.T("Сначала выберите игрока"):L.T("Некому выдать: в команде сейчас никого нет")):nowhere?L.T("Некуда класть: у всех заняты все 3 слота"):char.ToUpper(what[0])+what.Substring(1));
             DeskKit.Tint(shopPreview,can?DeskKit.Gold:Misfit);
-            string key="gift"+kind+"|"+StallGifts.Target+"|"+StallGifts.Team+"|"+picked+"|"+StallGifts.Fill;
+            string key="gift"+kind+"|"+StallGifts.Target+"|"+StallGifts.Team+"|"+chosen+"|"+StallGifts.Fill;
             DeskKit.Relabel(give,Sure(key,L.T("Выдать")));DeskKit.Enable(give,can);
             DeskKit.Rebind(give,()=>Confirmed(key,what,()=>StallGifts.Give(kind)));
             DeskKit.Say(shopNote,GiftNote()??"");

@@ -223,7 +223,7 @@ namespace StarlightCabaret
         readonly List<(GameObject Who, Vector3 At)> twins = new();
         void Mirrored(Camera cam, Vector3 eye, bool on)
         {
-            twins.Clear(); if (on) { OwnBody.Want(); var own = OwnBody.View; if (own) twins.Add((own.gameObject, eye + Vector3.down * 1.4f)); var glass = new Vector3(N("back", "mirror", "x"), 1, N("room", "z", 1)); foreach (var (t, at) in people.Where(p => p.At && p.At.gameObject.activeInHierarchy && Within(p.Was) && p.At.GetComponent<NativeGuestView>()).OrderBy(p => (p.Was - glass).sqrMagnitude).Take(8)) if (!own || t != own.transform) twins.Add((t.gameObject, at)); } look.Twins(cam, twins);
+            twins.Clear(); if (on) { OwnBody.Want(); var own = OwnBody.View; if (own) twins.Add((own.gameObject, eye + Vector3.down * 1.4f)); var glass = new Vector3(N("back", "mirror", "x"), 1, N("room", "z", 1)); foreach (var (t, at) in people.Where(p => p.At && p.At.gameObject.activeInHierarchy && Within(p.Was) && p.At.GetComponent<NativeGuestView>()).OrderBy(p => (p.Was - glass).sqrMagnitude).Take(8)) if (!own || t != own.transform) twins.Add((t.gameObject, at)); } look.Look(cam, twins, behind);
         }
         float breath; void Breathe(Transform root, Vector3 eye, Vector3 way, float dt) { breath += dt; if (breath < .25f) return; breath = 0; var d = root.InverseTransformDirection(way); float e = N("room", "x", 1) + .07f, s = N("room", "z", 0) - .07f; if (d.x > .3f && e - eye.x < .75f) look.Breathe(eye + d * ((e - eye.x) / d.x)); else if (d.z < -.3f && eye.z - s < .75f) look.Breathe(eye + d * ((s - eye.z) / d.z)); }
         void People(Transform root, float dt)
@@ -246,7 +246,7 @@ namespace StarlightCabaret
                     if ((here || two && (p.x - b.x) * (eye.x - b.x) < 0) && t && t.GetComponent<NativeGuestView>()) behind.Add(t.gameObject); if (behind.Count == 6) break;
                 }
             }
-            look.Folk(cam, behind);
+            
         }
         void OnDestroy() { if (Instance == this) Instance = null; if (roof) Destroy(roof); foreach (var p in panes) if (p.Open) Destroy(p.Open); look?.Drop(); look = null; Solid.Clear(); }
     }
