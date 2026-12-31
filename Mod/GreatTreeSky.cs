@@ -8,7 +8,7 @@ namespace StarlightCabaret
     internal sealed partial class GreatTree
     {
         /// As loud against the piece as RED has heard and approved them (31 Dec, finale_sounds.py; measured for a guest between the tree and the far shore).
-        const float ShotsRaised = 4.6f, LightsRaised = 2.6f;
+        const float ShotsRaised = 4.6f, LightsRaised = 1.1f; // (2.6 was 9 dB over the last chord and over full scale: proof game 2)
         List<SaluteCue> shots; SaluteSound.Ear hears; float heardUntil;
         void Shots()
         {
