@@ -13,6 +13,7 @@ namespace StarlightCabaret
         static ShowPieces pieces; static readonly Dictionary<string, (Mesh mesh, string[] finishes)> models = new Dictionary<string, (Mesh, string[])>(); static readonly Dictionary<string, Texture2D> sheets = new Dictionary<string, Texture2D>(); static readonly Dictionary<string, Vector3[]> fuses = new Dictionary<string, Vector3[]>();
         static byte[] Bytes(string name) { using var s = SaluteArt.Open(name) ?? throw new FileNotFoundException("Missing firework", name); using var m = new MemoryStream(); s.CopyTo(m); return m.ToArray(); }
         static (Mesh mesh, string[] finishes) Model(string name) { if (models.TryGetValue(name, out var m) && m.mesh) return m; pieces ??= new ShowPieces(Bytes("fireworks.bin")); var mesh = pieces.Read(name, out var f); return models[name] = (mesh, f); }
+        internal static Texture2D Loaded(string name) => sheets.TryGetValue(name, out var t) && t ? t : null;
         static Texture2D Sheet(string name, bool linear)
         {
             if (sheets.TryGetValue(name, out var t) && t) return t; t = new Texture2D(2, 2, TextureFormat.RGB24, true, linear) { name = "Firework " + name, filterMode = FilterMode.Trilinear, anisoLevel = 6, wrapMode = TextureWrapMode.Clamp }; ImageConversion.LoadImage(t, Bytes(name), false); if (name != "labels-n.jpg") t.Compress(true); t.Apply(false, true); return sheets[name] = t;

@@ -127,7 +127,7 @@ namespace StarlightCabaret
         byte step = 255;
         void LateUpdate()
         {
-            Read(); double told = NativeCabaretClient.FestiveTick / (double)NativeCabaretClient.TickHz; now += Time.unscaledDeltaTime; double off = told - now; now = Math.Abs(off) > .35 ? told : now + off * Mathf.Min(1, Time.unscaledDeltaTime * 3);
+            Read(); TheYear.Look(this, Told ? Left : 0); double told = NativeCabaretClient.FestiveTick / (double)NativeCabaretClient.TickHz; now += Time.unscaledDeltaTime; double off = told - now; now = Math.Abs(off) > .35 ? told : now + off * Mathf.Min(1, Time.unscaledDeltaTime * 3);
             if (!Told || !EveningDevice.Here) { if (root) root.SetActive(false); was = double.NaN; evening = null; return; }
             double left = Left; Notices(left); if (On && !ahead && left > 0 && left < 90) { ahead = true; StartCoroutine(Ahead()); } Draw(left);
             // (For whoever compares the guests' films: each step with the room's own second.)

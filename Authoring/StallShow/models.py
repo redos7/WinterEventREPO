@@ -294,16 +294,32 @@ def stroke(points, n=46, soften=10):
 
 
 def digit(d):
-    """In a box one high, .62 wide, as a glass blower would bend it: one tube, soft corners."""
+    """In a box one high, .62 wide, as a glass blower would bend it: one tube, soft corners. (2, 0 and 7 are the ones of 2027, approved; the others are bent in the same hand.)"""
     arc = lambda cx, cy, rx, ry, a, b, n=20: [(cx + rx * math.cos(math.radians(t)), cy + ry * math.sin(math.radians(t))) for t in np.linspace(a, b, n)]
     if d == 0: return np.array(arc(.31, .5, .29, .47, 78, 430, 66))
+    # A one has its flag and stands in the middle of its box; a foot would make a two of it from a few steps off.
+    if d == 1: return stroke([(.09, .71), (.37, .97), (.37, .03)], 54, 2)
     if d == 2: return stroke(arc(.31, .70, .28, .27, 172, -32) + [(.42, .44), (.05, .04), (.09, .03), (.62, .03)], 60, 5)
+    if d == 3: return stroke(arc(.30, .735, .255, .235, 158, -78) + arc(.30, .275, .30, .245, 78, -158, 24), 72, 3)
+    # The stem first, then over the top down to the left and straight across it.
+    if d == 4: return stroke([(.46, .03), (.46, .97), (-.03, .31), (.67, .31)], 76, 2)
+    if d == 5: return stroke([(.57, .97), (.11, .97), (.065, .53)] + arc(.285, .315, .315, .285, 126, -154, 26), 72, 2)
+    if d == 6: return stroke(arc(.50, .33, .48, .64, 84, 176, 16) + arc(.31, .31, .29, .28, 184, 528, 40), 84, 2)
     # A seven must not pass for a one from the side: a long straight bar, a sharp corner, a stem that slants all the way.
     if d == 7: return stroke([(-.03, .97), (.66, .97), (.20, .03)], 64, 2)
+    # Like the nought it begins and ends beside its top; in the middle it crosses itself once.
+    if d == 8: return stroke(arc(.31, .745, .235, .225, 78, 212, 14) + arc(.31, .275, .29, .245, 32, -212, 26) + arc(.31, .745, .235, .225, -32, 70, 12), 92, 2)
+    if d == 9: return np.array([(.62, 1.)]) - digit(6)
 
 
-def glasses(far=False):
-    """far: the same for whoever stands a few steps off: a sixth of the triangles, no clear glass, no posts and screws."""
+def bar(d):
+    """The second, thinner tube of a digit that has one: the seven's stroke."""
+    if d == 7: c = np.linspace(-1, 1, 12); return np.stack([.385 + .20 * c, np.full(12, .47)], 1)
+
+
+HIGH, STEP = .140, .1130   # a digit's height, and from one to the next
+def glasses(far=False, year=2027, seen=None):
+    """year: the four digits (Mod/YearTubes.cs bends any other year than 2027 in the game, from the same lines; ci/year-tests). seen: told which corners of the solid part are the boots of which digit. far: the same for whoever stands a few steps off: a sixth of the triangles, no clear glass, no posts and screws."""
     def sweep(path, radius, sides=10, closed=False, **more):  # (thinned out for the far one)
         if not far: return globals()["sweep"](path, radius, sides, closed, **more)
         p = np.asarray(path); k = 3 if len(p) > 24 else 2 if len(p) > 9 else 1; keep = np.arange(0, len(p), k) if closed else np.unique(np.r_[np.arange(0, len(p), k), len(p) - 1]); r = radius if np.ndim(radius) == 0 else np.asarray(radius)[keep]; return globals()["sweep"](p[keep], r, max(4, sides // 2), closed, cap=False, **more)
@@ -323,15 +339,17 @@ def glasses(far=False):
     bridge = np.stack([np.linspace(-.026, .026, 13), .052 + .010 * np.cos(np.linspace(-1.5, 1.5, 13)), np.full(13, .002)], 1); solid.add("frame", *sweep(wrap(bridge), .0085, 12, uv=(0, 0, 1, .5)))
     # The brow: a bar over both rims the digits stand on.
     x = np.linspace(-.218, .218, 49); brow = np.stack([x, .1235 - .030 * (np.abs(x) / .218) ** 3, np.full(49, .002)], 1); solid.add("frame", *sweep(wrap(brow), .0088, 14, uv=(0, 0, 8, .5), section=flat))
-    high = .140; step = .1130
-    for k, d in enumerate((2, 0, 2, 7)):
+    high, step = HIGH, STEP
+    for k, d in enumerate(int(c) for c in str(year)):
+        start = solid.count
         # Whoever reads them stands before the face and sees its +x on the left: digits and their order are laid out the other way about.
         p = digit(d); lift = .139 - .012 * (abs(k - 1.5) - .5); x0 = (1.5 - k) * step; lean = (1.5 - k) * -.035
         q = np.stack([(.31 - p[:, 0]) * high * .98, p[:, 1] * high], 1); q = np.stack([q[:, 0] * math.cos(lean) - q[:, 1] * math.sin(lean), q[:, 0] * math.sin(lean) + q[:, 1] * math.cos(lean)], 1)
         # Each digit is flat and turned only a third as far as the brow it stands on: a row that follows the face shows its end edge-on.
         foot, yaw = wrap([(x0, lift, .006)])[0], x0 / .40 * .34; stand = lambda c: foot + np.stack([c[:, 0] * math.cos(yaw), c[:, 1], -c[:, 0] * math.sin(yaw)], 1)
         tube(stand(q), k, .0070)
-        if d == 7: c = np.linspace(-1, 1, 12); tube(stand(np.stack([(.31 - (.385 + .20 * c)) * high * .98, np.full(12, .47 * high)], 1)), k, .0056)
+        if (c := bar(d)) is not None: tube(stand(np.stack([(.31 - c[:, 0]) * high * .98, c[:, 1] * high], 1)), k, .0056)
+        if seen is not None: seen.append((start, solid.count - start))
         for u in () if far else (-.019, .019):  # two clear posts carry each digit
             solid.add("post", *sweep(wrap(np.array([(x0 + u, .118, .002), (x0 + u, .128, .003), (x0 + u, lift + .010, .004)])), .0022, 8))
     for side in (-1, 1):  # temples: from the brow's end round the head, down behind
@@ -345,6 +363,7 @@ def glasses(far=False):
         solid.add("black", *slab((.017, .034, .062), (.2795, .073, -.075), power=8)); solid.add("steel", *revolve([(.0001, 0), (.0042, 0), (.0042, .0016), (.0001, .0024)], 14))
         m = solid.nrm[-1]; q = solid.pos[-1]; solid.pos[-1] = np.stack([q[:, 1] + .2880, q[:, 0] + .060, q[:, 2] - .095], 1); solid.nrm[-1] = np.stack([m[:, 1], m[:, 0], m[:, 2]], 1); t = solid.subs["steel"][-1]; o = t.min(); solid.subs["steel"][-1] = outward(solid.pos[-1], solid.nrm[-1], t - o) + o
         solid.add("lamp", *slab((.004, .005, .005), (.2885, .084, -.055), power=2.4, n=6))
+    if seen is not None: return {"Glasses": solid.done(), "GlassesGas": gas.done(), "GlassesGlass": glass.done(), "GlassesAura": aura.done()}
     if far: return {"GlassesFar": occlude(solid.done(), .035, 16), "GlassesGasFar": gas.done(), "GlassesAuraFar": aura.done()}
     return {"Glasses": occlude(solid.done(), .035), "GlassesGas": gas.done(), "GlassesGlass": glass.done(), "GlassesAura": aura.done()}
 

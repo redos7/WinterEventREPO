@@ -33,12 +33,15 @@ The tree, bridges, night sky, flowers, animated Firebird and costume are origina
 
 `Mod/CatTreatArt.cs` generates the fish-shaped biscuit mesh and its baked crust texture at runtime. The market icon and the feeding animation use the same model.
 
-## Sky lantern, golden fountain, glasses “2027” and postcard
+## Sky lantern, golden fountain, glasses of the year and postcard
 
 `Authoring/StallShow/models.py` models all four (`Mod/StallShow/show.bin`) with NumPy in Blender. Blender’s cloth simulation crumples the lantern’s paper.
 No outside models are used. `Authoring/StallShow/paint.py` draws the lantern’s skyline and stars, the fountain’s label and the card’s inside, back and
 gold foil as SVG, sets them with headless Chrome in the open fonts of `Mod/FestiveFonts`, and computes the paper fibres, creases and normal maps with NumPy.
 The shaders are in `Authoring/StallShow/Assets`; `build.py` bakes the Windows bundle.
+All of them bear a year, and the one they are made with is 2027. Any other (2000 to 2099) is laid over them in the game: `Authoring/StallShow/year.py` makes the
+digits of each lettering and the places without them (`Mod/StallShow/year.jpg`, `year-ink.bin`, `year.json`) from the same scripts and open fonts, the glasses’ digits
+are bent along lines of `models.py`, and `ci/year-tests` holds the result against sheets and models made with that year in one go.
 
 The six cover pictures (`Authoring/StallShow/covers`, cut to `Mod/StallShow/card-1.jpg` … `card-6.jpg`) are illustrations generated with OpenAI ImageGen
 (`gpt-image-2`). The references were the project’s own pictures from `ServerHost/web/assets/art`.

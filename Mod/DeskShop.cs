@@ -99,7 +99,7 @@ namespace StarlightCabaret
             {
                 DeskKit.Show(t.Rect,t.Department==shopDepartment);if(t.Department!=shopDepartment)continue;bool on=t.Kind==giftKind;
                 if(!t.Icon.texture){var icon=GiftIcon(t.Kind);if(icon){t.Icon.texture=icon;t.Icon.color=Color.white;}else t.Icon.color=new Color(1,1,1,.06f);}
-                DeskKit.Tint(t.Back,on?new Color(1f,.84f,.42f,.20f):DeskKit.Panel);DeskKit.Tint(t.Edge,on?DeskKit.Gold:Color.clear);DeskKit.Tint(t.Name,on?DeskKit.Gold:DeskKit.Ink);
+                DeskKit.Tint(t.Back,on?new Color(1f,.84f,.42f,.20f):DeskKit.Panel);DeskKit.Tint(t.Edge,on?DeskKit.Gold:Color.clear);DeskKit.Tint(t.Name,on?DeskKit.Gold:DeskKit.Ink);if(t.Kind>=Goods.First)DeskKit.Say(t.Name,Goods.Name(t.Kind)); /* (some bear the year) */
             }
             // Team chips (only while «Команде» is chosen), in the teams' colours.
             bool toTeams=StallGifts.Target==StallGifts.To.Team,toOne=StallGifts.Target==StallGifts.To.Player;

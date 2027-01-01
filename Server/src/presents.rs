@@ -170,7 +170,7 @@ impl Room {
         if kind == BAUBLE {
             // It bears his name already, and is only waiting for a bough.
             let own = title_clean(&name);
-            (ware.phase, ware.v, ware.text) = (BAUBLE_CHOSEN, (self.presents.roll(salt) & 0xff) as u32, if own.is_empty() { "2027".into() } else { own });
+            (ware.phase, ware.v, ware.text) = (BAUBLE_CHOSEN, (self.presents.roll(salt) & 0xff) as u32, if own.is_empty() { self.year_kept().to_string() } else { own });
         }
         let bag = self.goods.bags.entry(actor).or_default();
         if bag.open.len() >= PRESENT_BAG || bag.sealed.get(&kind).is_some_and(|n| *n >= GOODS_PURSE) { return Err("present_bag".into()); }

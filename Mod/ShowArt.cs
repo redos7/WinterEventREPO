@@ -45,7 +45,10 @@ namespace StarlightCabaret
         /// Whether this player can draw them as they are meant (Windows, Direct3D 11): the game's only platform.
         internal static bool Ready => Shade("ShowSolid");
 
-        static byte[] Bytes(string name) { using var s = Open(name) ?? throw new FileNotFoundException("Missing show piece " + name, name); using var m = new MemoryStream(); s.CopyTo(m); return m.ToArray(); }
+        internal static byte[] Bytes(string name) { using var s = Open(name) ?? throw new FileNotFoundException("Missing show piece " + name, name); using var m = new MemoryStream(); s.CopyTo(m); return m.ToArray(); }
+        /// One that has been read already, or null (TheYear.cs).
+        internal static Texture2D Loaded(string name) => sheets.TryGetValue(name, out var t) && t ? t : null;
+        internal static Mesh Shaped(string name) => meshes.TryGetValue(name, out var m) && m ? m : null;
         internal static Texture2D Sheet(string name, bool linear, bool clamp = false)
         {
             if (sheets.TryGetValue(name, out var tex) && tex) return tex;

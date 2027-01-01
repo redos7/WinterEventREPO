@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.39.0
+
+- **The year follows the calendar by itself.** The digits on the great tree and in the sky, the neon glasses, the glass balls, the postcard with its stamp, the golden fountain and the salute battery all show the coming year from 1 December on.
+- Names and pictures in the shop and in your bag change with them.
+- 2.38 and 2.39 play together. Until the server is restarted, the mod tells the year by its own clock.
+- **Год теперь сам идёт за календарём.** Цифры на большой ёлке и в небе, неоновые очки, стеклянные шары, открытка с маркой, золотой фонтан и батарея салютов с 1 декабря показывают наступающий год.
+- Названия и картинки в лавке и в инвентаре меняются вместе с ними.
+- 2.38 и 2.39 играют вместе. Пока сервер не перезапущен, мод узнаёт год по своим часам.
+
 ## 2.38.1
 
 - **No more stumble every twenty seconds.** The picture used to stop for a moment, three times a minute, the whole evening.

@@ -433,7 +433,7 @@ impl Room {
         let own = title_clean(&self.players[&actor].name);
         let h = &self.goods.hand(actor).ok_or("not_holding_item")?.ware;
         // A bauble bears the name written on it, whoever hangs it; anything else that of the hand it came from.
-        let (what, name) = if h.kind == BAUBLE { (0, h.text.clone()) } else { (h.phase, if own.is_empty() { "2027".into() } else { own }) };
+        let (what, name) = if h.kind == BAUBLE { (0, h.text.clone()) } else { (h.phase, if own.is_empty() { self.year_kept().to_string() } else { own }) };
         let one = Ornament { seat, what, v: h.v as u8, name };
         // (An ornament that came out of no basket is none.)
         if seat >= ORNAMENT_SEATS || h.kind == ORNAMENT && what == 0 { return Err("cannot_use".into()); }

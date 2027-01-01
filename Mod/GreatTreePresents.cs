@@ -233,7 +233,7 @@ namespace StarlightCabaret
         static string Thing(int kind) => kind switch
         {
             0 => L.T("хлопушку"), 1 => L.T("бенгальский огонь"), Goods.Mandarin => L.T("мандарин"), Goods.Cookie => L.T("печенье с предсказанием"), Goods.Lollipop => L.T("петушка на палочке"), Goods.Sushki => L.T("связку сушек"), Goods.Chestnuts => L.T("горячие каштаны"), Goods.Lantern => L.T("небесный фонарик"),
-            Goods.Fountain => L.T("золотой фонтан"), Goods.Glasses => L.T("очки «2027»"), Goods.Postcard => L.T("открытку"), Goods.Bubbles => L.T("мыльные пузыри"), Goods.Bauble => L.T("ёлочный шар со своим именем"), _ => kind > 40 ? L.T("фейерверк: ") + Goods.Name(kind) : Goods.Name(kind) ?? L.T("подарок")
+            Goods.Fountain => L.T("золотой фонтан"), Goods.Glasses => L.F("очки «{0}»", TheYear.Shown), Goods.Postcard => L.T("открытку"), Goods.Bubbles => L.T("мыльные пузыри"), Goods.Bauble => L.T("ёлочный шар со своим именем"), _ => kind > 40 ? L.T("фейерверк: ") + Goods.Name(kind) : Goods.Name(kind) ?? L.T("подарок")
         };
         void Tell(Box b)
         {

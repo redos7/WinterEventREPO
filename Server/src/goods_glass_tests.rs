@@ -239,3 +239,19 @@ fn sixty_blow_bubbles_and_the_list_stays_short() {
     wait(&mut r, 2.);
     assert_eq!(r.goods_told(false), json!([]));
 }
+
+#[test]
+fn a_guest_without_a_name_has_the_year_on_what_is_his() {
+    // 1 December 2027 in Moscow, and the second before it; a summer's day of 2046.
+    let december = year_begins(2027) + 334. * 86_400. - MOSCOW_AHEAD;
+    for (wall, word) in [(december - 1., "2027"), (december, "2028"), (year_begins(2046) + 180. * 86_400., "2046")] {
+        let mut r = room(1);
+        r.players.get_mut(&1).unwrap().name = "\u{2063}".into();
+        r.new_year.wall = wall;
+        chosen(&mut r, 1, 0);
+        assert_eq!(r.goods.hand(1).unwrap().ware.text, word, "a ball of his own");
+        by_tree(&mut r, 1);
+        go(&mut r, 1, json!({"op":"hang","seat":3})).unwrap();
+        assert_eq!(r.great_tree.hung.last().unwrap().name, word, "and on its bough");
+    }
+}

@@ -80,13 +80,14 @@ impl Room {
         self.goods_idle(actor, BAUBLE)?;
         let tick = self.tick;
         let own = title_clean(&self.players[&actor].name);
+        let year = self.year_kept();
         let h = self.goods.hand_mut(actor).ok_or("no_item")?;
         match (k, h.ware.phase) {
             // Form, painting and colour; with that it bears its owner's name. One's own may be chosen anew.
             (GoodsAct::Set { n, .. }, phase) => {
                 if *n > 0xff || phase != BAUBLE_PLAIN && h.ware.text != own { return Err("cannot_use".into()); }
                 (h.ware.v, h.ware.phase, h.since, h.busy) = (*n, BAUBLE_CHOSEN, tick, tick + crate::ticks(0.5));
-                h.ware.text = if own.is_empty() { "2027".into() } else { own };
+                h.ware.text = if own.is_empty() { year.to_string() } else { own };
             }
             (GoodsAct::Hang { seat }, BAUBLE_CHOSEN) => self.ornament_hang(actor, *seat)?,
             (GoodsAct::Give { to }, _) => self.goods_pass(actor, *to)?,

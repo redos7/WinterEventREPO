@@ -12,7 +12,7 @@ namespace StarlightCabaret
         internal static readonly GoodsKind[] Kinds =
         {
             new CandleKind(), new SaluteKind(Bloom, L.T("Ракета «Хризантема»"), L.T("огромный цветок меняет цвет")), new SaluteKind(Willow, L.T("«Золотая ива»"), L.T("золотые нити до самого снега")), new SaluteKind(Flake, L.T("«Снежинка»"), L.T("ледяной кристалл осыпается снегом")),
-            new SaluteKind(Bird, L.T("«Жар-птица»"), L.T("облетит весь двор")), new SaluteKind(Veil, L.T("«Северное сияние»"), L.T("минута сияния над крышами")), new SaluteKind(Galaxy, L.T("«Галактика»"), L.T("взлетает волчком и раскрывается звёздами")), new SaluteKind(Battery, L.T("Батарея «2027»"), L.T("36 залпов и год в небе")),
+            new SaluteKind(Bird, L.T("«Жар-птица»"), L.T("облетит весь двор")), new SaluteKind(Veil, L.T("«Северное сияние»"), L.T("минута сияния над крышами")), new SaluteKind(Galaxy, L.T("«Галактика»"), L.T("взлетает волчком и раскрывается звёздами")), new SaluteKind(Battery, L.T("Батарея «{0}»"), L.T("36 залпов и год в небе")),
             new SaluteKind(Volley, L.T("«Залп»"), L.T("восемь огромных шаров разом")),
         };
         /// The host's one switch for everything of the guests' that burns with powder (the world also stops the golden fountains).

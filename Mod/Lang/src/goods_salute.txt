@@ -36,8 +36,8 @@
 > Salvo
 = восемь огромных шаров разом
 > eight huge balls at once
-= Батарея «2027»
-> Battery 2027
+= Батарея «{0}»
+> Battery {0}
 = 36 залпов и год в небе
 > 36 shots and the year in the sky
 = Воткнуть в снег и поджечь

@@ -36,8 +36,8 @@
 > Hand over the fountain
 = Поджечь фитиль
 > Light the fuse
-= Очки «2027»
-> “2027” glasses
+= Очки «{0}»
+> “{0}” glasses
 = светятся до конца вечера, а в полночь мигают
 > glow all evening and blink at midnight
 = Надеть очки

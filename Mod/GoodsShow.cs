@@ -169,7 +169,7 @@ namespace StarlightCabaret
 
     internal sealed class GlassesKind : GoodsKind
     {
-        internal GlassesKind() : base(Goods.Glasses, L.T("Очки «2027»")) { }
+        internal GlassesKind() : base(Goods.Glasses, L.T("Очки «{0}»")) { }
         internal override string Line => L.T("светятся до конца вечера, а в полночь мигают");
         internal override string Tap(GoodsOne s) => L.T("Надеть очки");
         internal override string Offer(GoodsOne s) => L.T("Отдать очки");

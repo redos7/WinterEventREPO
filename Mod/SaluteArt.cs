@@ -57,20 +57,38 @@ namespace StarlightCabaret
                 case "Serpents": for (int i = 0; i < 7; i++) Add(new Vector3(Mathf.Sin((i - 3) * .30f), Mathf.Cos((i - 3) * .30f), (d.Next() - .5f) * .5f), .8f + .3f * d.Next()); break;
                 case "One": Add(Vector3.forward, 1); break;
                 case "Comet": for (int i = 0; i < 5; i++) Add(Vector3.forward, 1); break;
-                case "Two": case "Nought": case "Seven": foreach (var p in Along(Digit(name), 170)) Add(new Vector3(p.x, p.y, 0) + Off(.010f), 1); break;
+                case var digit when Array.IndexOf(Digits, digit) >= 0: { var line = Digit(digit); float far = 0; for (int i = 1; i < line.Length; i++) far += (line[i] - line[i - 1]).magnitude; /* (as close together in an eight, whose line is the longest) */ foreach (var p in Along(line, Mathf.RoundToInt(170 * Mathf.Max(1, far / 2.6f)))) Add(new Vector3(p.x, p.y, 0) + Off(.010f), 1); } break;
                 // For the great tree's finale: a row of comets side by side (Row, how many, leaning + or -, narrow |).
                 case var row when row.StartsWith("Row", StringComparison.Ordinal): { int n = row[3] - '0'; char last = row[row.Length - 1]; float wide = last == '|' ? .19f : .52f, lean = last == '+' ? .1f : last == '-' ? -.1f : 0; for (int i = 0; i < n; i++) { float u = n > 1 ? i / (n - 1f) * 2 - 1 : 0, a = u * wide + lean; Add(new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0), 1 - .10f * Mathf.Abs(u)); } } break;
                 default: throw new ArgumentException(name);
             }
             // A lone star is always drawn and flies exactly as reckoned; of a drawn shape few may be left out.
-            for (int i = 0; i < all.Count; i++) { var one = all[i]; if (name == "One" || name == "Comet") { one.Luck.y = .5f; one.Luck.w = 0; } else if (name == "Two" || name == "Nought" || name == "Seven") one.Luck.w *= .3f; all[i] = one; }
+            for (int i = 0; i < all.Count; i++) { var one = all[i]; if (name == "One" || name == "Comet") { one.Luck.y = .5f; one.Luck.w = 0; } else if (Array.IndexOf(Digits, name) >= 0) one.Luck.w *= .3f; all[i] = one; }
             return shapes[name] = all.ToArray();
         }
         // Digits in a box one high, .62 wide, about its middle; as wide open as a hand writes them on a frosty pane.
+        static readonly string[] Digits = { "Nought", "Digit 1", "Two", "Digit 3", "Digit 4", "Digit 5", "Digit 6", "Seven", "Digit 8", "Digit 9" };
+        internal static string DigitShape(int d) => Digits[d];
+        /// Its stars are made ahead: nobody waits for them under the sky.
+        internal static void Write(int d) => Stars(Digits[d], 6);
         static Vector2[] Digit(string name)
         {
             var p = new List<Vector2>(); void Arc(float cx, float cy, float rx, float ry, float a, float b, int n) { for (int i = 0; i <= n; i++) { float t = Mathf.Lerp(a, b, i / (float)n) * Mathf.Deg2Rad; p.Add(new Vector2(cx + rx * Mathf.Cos(t), cy + ry * Mathf.Sin(t))); } }
-            if (name == "Nought") Arc(0, 0, .30f, .5f, 90, 450, 40); else if (name == "Two") { Arc(0, .21f, .29f, .29f, 168, -35, 22); p.Add(new Vector2(-.30f, -.5f)); p.Add(new Vector2(.32f, -.5f)); } else { p.Add(new Vector2(-.31f, .5f)); p.Add(new Vector2(.32f, .5f)); p.Add(new Vector2(-.08f, -.5f)); }
+            void To(float x, float y) => p.Add(new Vector2(x, y));
+            switch (Array.IndexOf(Digits, name))
+            {
+                case 0: Arc(0, 0, .30f, .5f, 90, 450, 40); break;
+                case 1: To(-.20f, .25f); To(.07f, .5f); To(.07f, -.5f); break;
+                case 2: Arc(0, .21f, .29f, .29f, 168, -35, 22); To(-.30f, -.5f); To(.32f, -.5f); break;
+                case 3: Arc(-.01f, .245f, .265f, .255f, 155, -80, 22); Arc(-.01f, -.23f, .31f, .27f, 80, -155, 26); break;
+                // (The stem first, over the top down to the left, and across it.)
+                case 4: To(.15f, -.5f); To(.15f, .5f); To(-.33f, -.19f); To(.35f, -.19f); break;
+                case 5: To(.28f, .5f); To(-.20f, .5f); To(-.245f, .04f); Arc(-.02f, -.19f, .32f, .31f, 128, -152, 28); break;
+                case 6: Arc(.20f, -.18f, .50f, .68f, 82, 176, 16); Arc(0, -.20f, .30f, .30f, 184, 530, 34); break;
+                case 7: To(-.31f, .5f); To(.32f, .5f); To(-.08f, -.5f); break;
+                case 8: Arc(0, .26f, .24f, .24f, 90, 212, 14); Arc(0, -.235f, .30f, .265f, 32, -212, 26); Arc(0, .26f, .24f, .24f, -32, 90, 14); break;
+                default: Arc(.20f, -.18f, .50f, .68f, 82, 176, 16); Arc(0, -.20f, .30f, .30f, 184, 530, 34); for (int i = 0; i < p.Count; i++) p[i] = -p[i]; break;
+            }
             return p.ToArray();
         }
         static List<Vector2> Along(Vector2[] line, int n)
@@ -230,7 +248,8 @@ namespace StarlightCabaret
         /// The meshes of the bursts, one a step, while the hall is built: nobody waits for the first rocket.
         internal static IEnumerable<int> Warm()
         {
-            foreach (var (shape, joints) in new[] { ("Comet", 34), ("Comet", 44), ("One", 26), ("One", 44), ("Fan", 4), ("Fan", 5), ("Fan", 8), ("Puff", 9), ("Heart", 10), ("Flower", 18), ("Flower", 16), ("Flower", 15), ("Flower", 14), ("Flower", 2), ("Willow", 13), ("Ball", 9), ("Palm", 16), ("Two", 6), ("Nought", 6), ("Seven", 6) }) { Stars(shape, joints); yield return 0; }
+            foreach (var (shape, joints) in new[] { ("Comet", 34), ("Comet", 44), ("One", 26), ("One", 44), ("Fan", 4), ("Fan", 5), ("Fan", 8), ("Puff", 9), ("Heart", 10), ("Flower", 18), ("Flower", 16), ("Flower", 15), ("Flower", 14), ("Flower", 2), ("Willow", 13), ("Ball", 9), ("Palm", 16) }) { Stars(shape, joints); yield return 0; }
+            foreach (int d in TheYear.Digits()) { Write(d); yield return 0; }
             foreach (var (shape, count) in new[] { ("Comet", 520), ("Comet", 200), ("Flower", 3400), ("Flower", 2200), ("Flower", 5200), ("Willow", 5200), ("Crystal", 6000), ("Ball", 420), ("Palm", 520) }) { Sparks(shape, count); yield return 0; }
             Flake(); yield return 0; Bird(); yield return 0; Embers("bird", 3600); yield return 0; Veil(); yield return 0; WheelSparks(2600); yield return 0; Galaxy(9000); yield return 0;
         }

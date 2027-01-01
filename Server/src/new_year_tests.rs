@@ -47,7 +47,84 @@ mod new_year_tests {
         assert_eq!(year_meant(MIDNIGHT + 3600., None), (MIDNIGHT, 2027), "still this one");
         assert_eq!(year_meant(MIDNIGHT + YEAR_AFTER, None), (1_830_297_600. - 10_800., 2028));
         // A stand may say when; the year is the one that is near.
-        assert_eq!(year_meant(MIDNIGHT - 40_000., Some(MIDNIGHT - 39_000.)), (MIDNIGHT - 39_000., 2027));
+        assert_eq!(year_meant(MIDNIGHT - 40_000., Some((MIDNIGHT - 39_000., None))), (MIDNIGHT - 39_000., 2027));
+        // ... or the one it names.
+        assert_eq!(year_meant(MIDNIGHT, Some((MIDNIGHT + 300., Some(2046)))), (MIDNIGHT + 300., 2046));
+        for (said, read) in [("1798750800", Some((MIDNIGHT, None))), (" 1798750800 , 2031 ", Some((MIDNIGHT, Some(2031)))), ("1798750800,x", Some((MIDNIGHT, None))), ("0", None), ("", None), ("soon", None), ("-5,2031", None)] { assert_eq!(year_set_read(said), read, "{said}"); }
+    }
+
+    /// Midnight in Moscow with which a day of a year begins (1 January: day 1).
+    fn day(year: i64, month: usize, day: i64) -> f64 {
+        let long = [31, if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        year_begins(year) - MOSCOW_AHEAD + (long[..month - 1].iter().sum::<i64>() + day - 1) as f64 * 86_400.
+    }
+    /// What a room shows at a moment of the clock, and what its greeting would say.
+    fn shown(wall: f64) -> (i64, i64) {
+        let mut r = room(0.);
+        r.new_year.wall = wall;
+        r.players.clear();
+        // (Before its first tick a world says the same as after it.)
+        let first = r.year_shown();
+        r.year_aim();
+        assert_eq!(first, r.year_shown(), "{wall}");
+        assert_eq!(r.year_told()[7], first);
+        (first, r.new_year.year)
+    }
+    #[test]
+    fn the_year_that_is_shown_turns_on_the_first_of_december() {
+        // Two ordinary years, one before a leap year, leap years themselves, and the last one of the hundred that fit.
+        for year in [2026, 2027, 2028, 2031, 2032, 2046, 2098] {
+            let (next, second) = (year + 1, 1.);
+            for (at, is) in [
+                (day(year, 1, 2), year), (day(year, 2, 28), year), (day(year, 7, 1), year), (day(year, 11, 30), year), (day(year, 12, 1) - second, year),
+                (day(year, 12, 1), next), (day(year, 12, 31), next), (day(next, 1, 1) - second, next), (day(next, 1, 1), next), (day(next, 1, 1) + YEAR_AFTER - second, next),
+                (day(next, 1, 1) + YEAR_AFTER, next), (day(next, 1, 2), next), (day(next, 1, 31), next),
+            ] { assert_eq!(shown(at).0, is, "{year}, {at}"); }
+            assert_eq!(day(year, 12, 1) + YEAR_AHEAD, day(next, 1, 1), "December has thirty-one days");
+            // Round the moment the greeting and the pictures say one thing. (Half a day later the world aims at the next year: that is not the one to show.)
+            for at in [day(next, 1, 1) - 100., day(next, 1, 1) + 1., day(next, 1, 1) + YEAR_AFTER - second] { assert_eq!(shown(at), (next, next)); }
+            assert_eq!(shown(day(next, 1, 1) + YEAR_AFTER), (next, next + 1));
+        }
+        assert_eq!(year_runs(day(2028, 12, 31) + 86_399.), 2028, "the last second of a leap year");
+    }
+    #[test]
+    fn in_a_test_run_everything_shows_the_year_of_its_greeting() {
+        for (at, before) in [(day(2027, 7, 14), 2027), (day(2028, 2, 29), 2028), (day(2027, 1, 5), 2027)] {
+            let mut r = room(0.);
+            r.new_year.wall = at;
+            go(&mut r, 5.);
+            assert_eq!((r.year_shown(), r.year_told()[1].as_i64()), (before, Some(before + 1)));
+            r.year_test(true).unwrap();
+            let mut seen = 0;
+            while r.new_year.test.is_some() {
+                let told = r.year_told();
+                assert_eq!((told[7].as_i64(), told[1].as_i64()), (Some(before + 1), Some(before + 1)));
+                // (What is written for good is not the test's.)
+                assert_eq!(r.year_kept(), before);
+                step(&mut r, STEP);
+                seen += 1;
+            }
+            assert!(seen as f64 * STEP >= YEAR_TEST_LEAD + YEAR_TEST_TAIL - 1.);
+            assert_eq!(r.year_shown(), before);
+        }
+        // In December, and in the night itself, there is but one number anyway.
+        let mut r = room(-7200.);
+        go(&mut r, 1.);
+        r.year_test(true).unwrap();
+        assert_eq!((r.year_shown(), r.year_kept()), (2027, 2027));
+    }
+    #[test]
+    fn a_world_that_runs_over_the_first_of_december_turns_by_itself() {
+        let mut r = room(0.);
+        r.new_year.wall = day(2027, 12, 1) - 2.;
+        go(&mut r, 1.);
+        let before = r.year_told();
+        go(&mut r, 2.);
+        let after = r.year_told();
+        assert_eq!((before[7].as_i64(), after[7].as_i64()), (Some(2027), Some(2028)));
+        // Whoever reads by place finds all else where it was: seven entries of the same kinds, and the year behind them.
+        assert_eq!((before.as_array().unwrap().len(), before[1].as_i64(), before[4].as_bool(), before[6].as_str()), (8, Some(2028), Some(false), Some("")));
+        assert!(before.as_array().unwrap()[..7] == after.as_array().unwrap()[..7] && before[0].is_u64() && before[2].is_boolean() && before[3].is_u64() && before[5].is_f64());
     }
     #[test]
     fn it_comes_by_itself_on_the_second_with_nobodys_hands() {

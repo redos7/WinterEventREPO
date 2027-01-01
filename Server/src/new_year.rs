@@ -15,6 +15,8 @@ const YEAR_LATE: f64 = 60.;
 const YEAR_STRIKE: f64 = 75.;
 /// Half a day later the next one is meant.
 const YEAR_AFTER: f64 = 12. * 3600.;
+/// The year that is shown everywhere (the tree, the sky, glasses, cards, a ball) is the coming one so long before the moment: from 1 December in Moscow.
+const YEAR_AHEAD: f64 = 31. * 86_400.;
 
 /// A test run from the web panel: its moment is so long after the button, and it is over so long after its moment.
 const YEAR_TEST_LEAD: f64 = 90.;
@@ -69,19 +71,30 @@ fn year_begins(year: i64) -> f64 {
     ((year - 1970) * 365 + leap(year - 1) - leap(1969)) as f64 * 86_400.
 }
 /// Which midnight is meant at this time, and the year it brings; `set` is a stand's own.
-fn year_meant(wall: f64, set: Option<f64>) -> (f64, i64) {
+fn year_meant(wall: f64, set: Option<(f64, Option<i64>)>) -> (f64, i64) {
     let nearest = |t: f64| (t / 86_400. / 365.2425 + 1970.).round() as i64;
-    if let Some(at) = set { return (at, nearest(at)); }
+    if let Some((at, year)) = set { return (at, year.unwrap_or(nearest(at))); }
     let mut year = nearest(wall) - 1;
     while wall >= year_begins(year) - MOSCOW_AHEAD + YEAR_AFTER { year += 1; }
     (year_begins(year) - MOSCOW_AHEAD, year)
 }
+/// The year that runs in Moscow at this time.
+fn year_runs(wall: f64) -> i64 {
+    let wall = wall + MOSCOW_AHEAD;
+    let mut year = (wall / 86_400. / 365.2425 + 1970.).floor() as i64 - 1;
+    while wall >= year_begins(year + 1) { year += 1; }
+    year
+}
 /// A moment of the clock as a tick of the room.
 fn year_tick(left: f64, tick: u64) -> u64 { (tick as f64 + left * crate::TICK_HZ as f64).round().max(0.) as u64 }
-/// STARLIGHT_NEW_YEAR=<seconds since 1970>, for a stand; read once.
-fn year_set() -> Option<f64> {
-    static SET: std::sync::OnceLock<Option<f64>> = std::sync::OnceLock::new();
-    *SET.get_or_init(|| std::env::var("STARLIGHT_NEW_YEAR").ok()?.trim().parse().ok().filter(|t: &f64| t.is_finite() && *t > 0.))
+/// STARLIGHT_NEW_YEAR=<seconds since 1970>[,<the year it brings>], for a stand; read once. (Without the year it is the one that is near.)
+fn year_set() -> Option<(f64, Option<i64>)> {
+    static SET: std::sync::OnceLock<Option<(f64, Option<i64>)>> = std::sync::OnceLock::new();
+    *SET.get_or_init(|| year_set_read(&std::env::var("STARLIGHT_NEW_YEAR").ok()?))
+}
+fn year_set_read(said: &str) -> Option<(f64, Option<i64>)> {
+    let (at, year) = said.split_once(',').map_or((said, None), |(at, year)| (at, year.trim().parse().ok()));
+    at.trim().parse().ok().filter(|t: &f64| t.is_finite() && *t > 0.).map(|at| (at, year))
 }
 
 impl Room {
@@ -212,6 +225,17 @@ impl Room {
         self.revision += 1;
         eprintln!("new_year (test run): over at tick {tick}, the real one is {:+.0} s away", at - wall);
     }
-    /// [the tick of the moment (0: not known yet), the year it brings, by itself, the evening's own midnight the tree plays its finale for (0: none), a test run, and for the panel: the moment in seconds since 1970, why there can be no test run just now].
-    fn year_told(&self) -> Value { let y = &self.new_year; json!([y.tick, y.year, y.on, self.year_struck(), y.test.is_some(), y.at, self.year_test_refused().unwrap_or("")]) }
+    /// The one year that everything with a year on it shows: from 1 December in Moscow the coming one, else the one that runs. Round the moment it is the very year the
+    /// greeting says, and in a test run that of the test's greeting: nowhere are there two different numbers.
+    fn year_shown(&self) -> i64 { if self.new_year.test.is_some() { self.new_year.year } else { self.year_kept() } }
+    /// The same by the real clock alone: for what outlives a test run (the word on the ball of a guest without a name; the mod draws an older one as the year that is shown).
+    pub(crate) fn year_kept(&self) -> i64 {
+        let y = &self.new_year;
+        let wall = self.year_clock();
+        let (at, year) = y.test.as_ref().map_or((y.at, y.year), |t| (t.real.0, t.real.1));
+        let (at, year) = if at == 0. { year_meant(wall, if cfg!(test) { None } else { year_set() }) } else { (at, year) };
+        if wall >= at - YEAR_AHEAD && wall < at + YEAR_AFTER { year } else { year_runs(wall) }
+    }
+    /// [the tick of the moment (0: not known yet), the year it brings, by itself, the evening's own midnight the tree plays its finale for (0: none), a test run, for the panel: the moment in seconds since 1970, why there can be no test run just now; and the year that is shown].
+    fn year_told(&self) -> Value { let y = &self.new_year; json!([y.tick, y.year, y.on, self.year_struck(), y.test.is_some(), y.at, self.year_test_refused().unwrap_or(""), self.year_shown()]) }
 }

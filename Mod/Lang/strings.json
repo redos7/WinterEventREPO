@@ -6005,8 +6005,8 @@
    "en": "golden threads down to the snow"
   },
   "goods_salute.5de16c98": {
-   "ru": "Батарея «2027»",
-   "en": "Battery 2027"
+   "ru": "Батарея «{0}»",
+   "en": "Battery {0}"
   },
   "goods_salute.5fd8b573": {
    "ru": "минута сияния над крышами",
@@ -6105,8 +6105,8 @@
    "en": "Fire wheel"
   },
   "goods_show.02c34d1e": {
-   "ru": "Очки «2027»",
-   "en": "“2027” glasses"
+   "ru": "Очки «{0}»",
+   "en": "“{0}” glasses"
   },
   "goods_show.0a18e60e": {
    "ru": "переписать",
@@ -6305,8 +6305,8 @@
    "en": "Programme runs by itself"
   },
   "greattree.3eacf9a7": {
-   "ru": "«2027»",
-   "en": "“2027”"
+   "ru": "«{0}»",
+   "en": "“{0}”"
   },
   "greattree.402e3d81": {
    "ru": "Догонялки",
@@ -6729,8 +6729,8 @@
    "en": "Shake the present"
   },
   "greattreepresents.e3e51c0a": {
-   "ru": "очки «2027»",
-   "en": "“2027” glasses"
+   "ru": "очки «{0}»",
+   "en": "“{0}” glasses"
   },
   "greattreepresents.f0a475cb": {
    "ru": "петушка на палочке",

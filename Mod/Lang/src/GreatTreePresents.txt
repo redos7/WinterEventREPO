@@ -16,8 +16,8 @@
 > a sky lantern
 = золотой фонтан
 > a golden fountain
-= очки «2027»
-> “2027” glasses
+= очки «{0}»
+> “{0}” glasses
 = открытку
 > a postcard
 = мыльные пузыри

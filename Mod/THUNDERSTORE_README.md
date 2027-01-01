@@ -37,7 +37,7 @@
 
 You can also take the train around the estate or squeeze into the photo booth with friends.
 
-The market stall sells things to share and things that burn: mandarins and hot chestnuts, sky lanterns, glowing "2027" glasses, and nine fireworks you launch yourself. By the pond stands a great tree. Hang an ornament on it, or ride the basket on its rope up to the star. A fox roams the snow. Sit still and she may come closer.
+The market stall sells things to share and things that burn: mandarins and hot chestnuts, sky lanterns, glowing glasses with the new year on them, and nine fireworks you launch yourself. By the pond stands a great tree. Hang an ornament on it, or ride the basket on its rope up to the star. A fox roams the snow. Sit still and she may come closer.
 
 ## Seven secret places
 

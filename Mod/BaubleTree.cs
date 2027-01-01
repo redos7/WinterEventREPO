@@ -77,8 +77,8 @@ namespace StarlightCabaret
         }
         /// The one looked at (-1: none).
         internal static int Aimed(GoodsStage stage) { if (Time.unscaledTime >= aimAt) { aimAt = Time.unscaledTime + .07f; aimed = all.Count == 0 ? -1 : Nearest(stage, false); } return all.ContainsKey(aimed) ? aimed : -1; }
-        internal static string Whose(int seat) => all.TryGetValue(seat, out var h) ? Titles.Plain(h.Name) : "";
-        internal static bool Own(int seat) => all.TryGetValue(seat, out var h) && h.Name == BaubleKind.MyName;
+        internal static string Whose(int seat) => all.TryGetValue(seat, out var h) ? Titles.Plain(TheYear.OnBall(h.Name)) : "";
+        internal static bool Own(int seat) => all.TryGetValue(seat, out var h) && TheYear.OnBall(h.Name) == BaubleKind.MyName;
 
         internal static void Clear() { all.Clear(); foreach (var h in hung.Values) if (h.Top) Object.Destroy(h.Top.gameObject); hung.Clear(); from = null; if (root) Object.Destroy(root.gameObject); root = null; BaubleNames.Clear(); }
     }
@@ -88,6 +88,9 @@ namespace StarlightCabaret
     {
         const int Wide = 2048, Tall = 2048, Columns = 10, Rows = 25, Layer = 30; static readonly Dictionary<string, int> cells = new(); static readonly Queue<string> asked = new(); static RenderTexture sheet; static Camera pen; static TextMeshPro name, year; static int next;
         internal static int Cell(string who) { who ??= ""; if (cells.TryGetValue(who, out int k)) return k; k = next++ % (Columns * Rows); foreach (var pair in cells) if (pair.Value == k) { cells.Remove(pair.Key); break; } cells[who] = k; asked.Enqueue(who); return k; }
+        internal static bool Waiting => asked.Count > 0;
+        /// Another year: every name is written anew, where it stands.
+        internal static void Again() { foreach (string who in cells.Keys) if (!asked.Contains(who)) asked.Enqueue(who); }
         /// One name a frame.
         internal static void Tick()
         {
@@ -97,9 +100,9 @@ namespace StarlightCabaret
             {
                 pen = new GameObject("Brush").AddComponent<Camera>(); pen.enabled = false; pen.transform.position = Vector3.down * 460; pen.orthographic = true; pen.orthographicSize = .5f; pen.nearClipPlane = .1f; pen.farClipPlane = 5; pen.cullingMask = 1 << Layer; pen.clearFlags = CameraClearFlags.SolidColor; pen.backgroundColor = Color.black; pen.allowHDR = pen.allowMSAA = false; pen.renderingPath = RenderingPath.Forward;
                 TextMeshPro Line(string n, float y, float tall, float most) { var t = new GameObject(n).AddComponent<TextMeshPro>(); t.gameObject.layer = Layer; t.transform.SetParent(pen.transform, false); t.transform.localPosition = new Vector3(0, y, 1); var face = FestiveLettering.Face(Treatment.Frost); if (face) t.font = face; t.rectTransform.sizeDelta = new Vector2(2.30f, tall); t.alignment = TextAlignmentOptions.Center; t.color = Color.white; t.richText = t.parseCtrlCharacters = false; t.enableAutoSizing = true; t.fontSizeMin = .6f; t.fontSizeMax = most; t.textWrappingMode = TextWrappingModes.NoWrap; t.overflowMode = TextOverflowModes.Truncate; return t; }
-                name = Line("Name", .15f, .62f, 7.5f); year = Line("Year", -.30f, .34f, 3.4f); year.text = "2027";
+                name = Line("Name", .15f, .62f, 7.5f); year = Line("Year", -.30f, .34f, 3.4f);
             }
-            name.text = Titles.Plain(who); name.ForceMeshUpdate(); year.ForceMeshUpdate(); name.gameObject.SetActive(true); year.gameObject.SetActive(who != "2027"); int c = k % Columns, r = k / Columns; pen.rect = new Rect(c / (float)Columns, 1 - (r + 1) / (float)Rows, 1f / Columns, 1f / Rows); pen.targetTexture = sheet; pen.aspect = Wide / (float)Columns / (Tall / (float)Rows); var fog = RenderSettings.fog; RenderSettings.fog = false; pen.Render(); RenderSettings.fog = fog; pen.targetTexture = null; name.gameObject.SetActive(false); year.gameObject.SetActive(false); sheet.GenerateMips();
+            who = TheYear.OnBall(who); year.text = TheYear.Word; name.text = Titles.Plain(who); name.ForceMeshUpdate(); year.ForceMeshUpdate(); name.gameObject.SetActive(true); year.gameObject.SetActive(who != year.text); int c = k % Columns, r = k / Columns; pen.rect = new Rect(c / (float)Columns, 1 - (r + 1) / (float)Rows, 1f / Columns, 1f / Rows); pen.targetTexture = sheet; pen.aspect = Wide / (float)Columns / (Tall / (float)Rows); var fog = RenderSettings.fog; RenderSettings.fog = false; pen.Render(); RenderSettings.fog = fog; pen.targetTexture = null; name.gameObject.SetActive(false); year.gameObject.SetActive(false); sheet.GenerateMips();
         }
         internal static void Clear() { cells.Clear(); asked.Clear(); next = 0; if (pen) Object.Destroy(pen.gameObject); if (sheet) { sheet.Release(); Object.Destroy(sheet); sheet = null; BaubleLook.NameSheet = null; } }
     }

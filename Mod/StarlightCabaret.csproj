@@ -4,7 +4,7 @@
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>StarlightCabaret</AssemblyName>
-    <Version>2.38.1</Version>
+    <Version>2.39.0</Version>
     <Deterministic>true</Deterministic>
     <!-- The debug file is named in the DLL by its path: keep the builder's own folders out of what is published. -->
     <PathMap>$(MSBuildProjectDirectory)=/StarlightCabaret</PathMap>
@@ -95,7 +95,7 @@
     <EmbeddedResource Include="Finery/frames.png" LogicalName="FineryKin.frames" />
     <EmbeddedResource Include="../Server/data/great_tree.json" LogicalName="GreatTree.plan.json" />
     <EmbeddedResource Include="GreatTree/*.png;GreatTree/toys*;GreatTree/great-tree*;GreatTree/*.wav" LogicalName="GreatTree.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="StallShow/*.jpg;StallShow/*.png;StallShow/*.bin;StallShow/show-d3d11" LogicalName="StallShow.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="StallShow/*.jpg;StallShow/*.png;StallShow/*.bin;StallShow/year.json;StallShow/show-d3d11" LogicalName="StallShow.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Fireworks/*.jpg;Fireworks/fireworks.bin;Fireworks/fireworks-d3d11" LogicalName="Fireworks.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../Server/data/bar.json" LogicalName="Bar.plan.json" />
     <EmbeddedResource Include="Bar/bar.bin;Bar/script.bin;Bar/*.jpg;Bar/*.png" LogicalName="Bar.%(Filename)%(Extension)" />

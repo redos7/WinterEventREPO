@@ -14,14 +14,14 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 FONTS = {"Ruslan": "RuslanDisplay-Regular", "Lobster": "Lobster-Regular", "Marck": "MarckScript-Regular", "Playfair": "PlayfairDisplaySC-Bold", "Narrow": "PT_Sans-Narrow-Web-Bold", "Yeseva": "YesevaOne-Regular", "Neucha": "Neucha"}
 
 
-def render(svg, w, h, name):
-    """An SVG as an RGBA picture, twice as large and then shrunk."""
+def render(svg, w, h, name, large=False):
+    """An SVG as an RGBA picture, twice as large and then shrunk (large: left as it is)."""
     face = "".join("@font-face{font-family:%s;src:url(data:font/ttf;base64,%s)}" % (k, base64.b64encode((ROOT / "Mod/FestiveFonts" / (v + ".ttf")).read_bytes()).decode()) for k, v in FONTS.items() if "'%s'" % k in svg or '"%s"' % k in svg)
     with tempfile.TemporaryDirectory(prefix="show-paint-") as t:
         page, shot = Path(t) / "p.html", Path(t) / "p.png"
         page.write_text("<!doctype html><meta charset=utf-8><style>%s*{margin:0}body{width:%dpx;height:%dpx;overflow:hidden;background:transparent}</style><svg xmlns='http://www.w3.org/2000/svg' width='%d' height='%d' viewBox='0 0 %d %d'>%s</svg>" % (face, w, h, w, h, w, h, svg))
         subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=2", "--default-background-color=00000000", "--user-data-dir=" + t + "/u", "--window-size=%d,%d" % (w, h), "--virtual-time-budget=4000", "--screenshot=" + str(shot), page.as_uri()], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
-        im = Image.open(shot).convert("RGBA"); print("SET", name, im.size); return im.resize((w, h), Image.LANCZOS)
+        im = Image.open(shot).convert("RGBA"); print("SET", name, im.size); return im if large else im.resize((w, h), Image.LANCZOS)
 
 
 def ink(im):  # how much of a layer drawn in black lies there
@@ -165,7 +165,8 @@ def save_normal(path, height, strength, shade=None, wrap_y=False, size=None):
 
 
 # ---- the fountain's label: once round the cone (front at a quarter), 2048 x 1024
-def label(out):
+def label(out, year=None):
+    """year: what stands in the gold layer where the year is (year.py leaves it out, or inks all of its place)."""
     W, H = 2048, 1024; f = W / 4; rng = random.Random(12)
     s = "<defs><radialGradient id='g' cx='.25' cy='.56' r='.75' gradientTransform='scale(1 1)'><stop offset='0' stop-color='#2c3f8f'/><stop offset='.55' stop-color='#17235c'/><stop offset='1' stop-color='#0d1338'/></radialGradient><linearGradient id='r' x2='0' y2='1'><stop offset='0' stop-color='#c8283f'/><stop offset='1' stop-color='#8e1430'/></linearGradient></defs><rect width='%d' height='%d' fill='url(#g)'/>" % (W, H)
     gold = ""
@@ -185,7 +186,7 @@ def label(out):
     s += "<rect width='%d' height='100' fill='url(#r)'/>%s" % (W, stripes); gold += "<rect y='96' width='%d' height='14'/><rect y='806' width='%d' height='16'/>" % (W, W)
     s += "<rect y='820' width='%d' height='204' fill='url(#r)'/>" % W
     gold += "".join("<text x='%d' y='%d' font-family=\"'Ruslan'\" font-size='88' text-anchor='middle' letter-spacing='2'>%s</text>" % (x, 934, t) for x, t in ((f, "ЗОЛОТОЙ ФОНТАН"), (f + W / 2, "GOLDEN FOUNTAIN"))) + "".join(star(x, 906, 30, 8, .4) for x in (f - 505, f + 512, (f + W / 2 + 512) % W))
-    gold += "<text x='%d' y='784' font-family=\"'Lobster'\" font-size='136' text-anchor='middle'>2027</text>" % f
+    gold += year if year is not None else "<text x='%d' y='784' font-family=\"'Lobster'\" font-size='136' text-anchor='middle'>2027</text>" % f
     # behind: how to do it, in three pictures (set it in the snow, light it, step back)
     x = f + W / 2; card = "<rect x='%d' y='594' width='420' height='190' rx='18' fill='#f3ead6'/>" % (x - 210)
     for k, (dx, body) in enumerate(((-138, "<path d='M-34 40h68M-14 40l6 -50h16l6 50z' /><path d='M0 -62v34m-10 -12l10 12l10 -12' fill='none' stroke='#8e1430' stroke-width='6'/>"), (0, "<path d='M-34 40h68M-14 40l6 -50h16l6 50z'/><path d='M8 -14q14 -14 24 -4' fill='none' stroke='#23305f' stroke-width='5'/>" + star(38, -24, 16, 8, .4, 0, "fill='#d9581c'")), (138, "<path d='M-44 40h30M-40 40l5 -34h10l5 34z'/>" + star(-29, -20, 20, 8, .4, 0, "fill='#e0a02a'") + robot(28, 40, 74, 1.2).replace("#000", "#23305f")))): card += "<g transform='translate(%d 684)' fill='#23305f' stroke='none'>%s<text x='0' y='78' font-family=\"'Narrow'\" font-size='30' text-anchor='middle'>%d</text></g>" % (x + dx, body, k + 1)
@@ -244,7 +245,8 @@ def twig(x, y, len_, ang, seed):
     return s + "</g>"
 
 
-def card(out):
+def card(out, stamped=None, marked=None):
+    """stamped, marked: what stands in place of the year on the stamp and of the last two digits in the postmark (year.py)."""
     W, H = 1024, 722; cream = "#f6ecd8"
     paper = lambda w: "<rect width='%d' height='%d' fill='%s'/>" % (w, H, cream)
     # Left page: the greeting, with two small guests at the fountain; right page: lines to write on.
@@ -256,8 +258,8 @@ def card(out):
     g += "<g transform='translate(%d 0)'>%s</g></g>" % (W, frame(W, H, 34, "#000"))
     inside = np.asarray(render(s, 2 * W, H, "card inside").convert("RGB")).astype(np.float32) / 255; gi = ink(render(g, 2 * W, H, "card inside foil"))
     b = paper(W) + "<path d='M512 96V626' stroke='#c9b48c' stroke-width='3'/>" + "".join("<path d='M572 %dH944' stroke='#c9b48c' stroke-width='3'/>" % y for y in (392, 456, 520, 584)) + "<g transform='translate(250 420) scale(.62)' fill='#26346b'>%s</g>" % (manor(0, 0, 1) + fir(-352, 4, 170, seed=2) + fir(356, 4, 190, seed=3))
-    stamp = "<g transform='translate(800 80)'><path d='M0 0h144v172h-144z' fill='#8e1430'/>%s<g fill='#f6ecd8'>%s%s<text x='72' y='156' font-family=\"'Yeseva'\" font-size='26' text-anchor='middle'>2027</text></g></g>" % ("".join("<circle cx='%d' cy='%d' r='6' fill='%s'/>" % (x, y, cream) for x in range(0, 145, 16) for y in (0, 172)) + "".join("<circle cx='%d' cy='%d' r='6' fill='%s'/>" % (x, y, cream) for y in range(0, 173, 16) for x in (0, 144)), robot(72, 124, 88, 1, 1, True).replace("#000", cream), star(26, 32, 9, 4, .3))
-    b += stamp + "<g fill='none' stroke='#26346b' stroke-opacity='.72' stroke-width='5'><circle cx='764' cy='176' r='72'/><circle cx='764' cy='176' r='50'/>%s</g><g fill='#26346b' fill-opacity='.78'><text x='764' y='170' font-family=\"'Narrow'\" font-size='27' text-anchor='middle'>31.12.2026</text><text x='764' y='198' font-family=\"'Narrow'\" font-size='22' text-anchor='middle'>23:55</text></g>" % "".join("<path d='M%d %dq22 -14 44 0t44 0t44 0'/>" % (560, 140 + 22 * k) for k in range(4))
+    stamp = "<g transform='translate(800 80)'><path d='M0 0h144v172h-144z' fill='#8e1430'/>%s<g fill='#f6ecd8'>%s%s%s</g></g>" % ("".join("<circle cx='%d' cy='%d' r='6' fill='%s'/>" % (x, y, cream) for x in range(0, 145, 16) for y in (0, 172)) + "".join("<circle cx='%d' cy='%d' r='6' fill='%s'/>" % (x, y, cream) for y in range(0, 173, 16) for x in (0, 144)), robot(72, 124, 88, 1, 1, True).replace("#000", cream), star(26, 32, 9, 4, .3), stamped if stamped is not None else "<text x='72' y='156' font-family=\"'Yeseva'\" font-size='26' text-anchor='middle'>2027</text>")
+    b += stamp + "<g fill='none' stroke='#26346b' stroke-opacity='.72' stroke-width='5'><circle cx='764' cy='176' r='72'/><circle cx='764' cy='176' r='50'/>%s</g><g fill='#26346b' fill-opacity='.78'><text x='764' y='170' font-family=\"'Narrow'\" font-size='27' text-anchor='middle'>31.12.20%s</text>%s<text x='764' y='198' font-family=\"'Narrow'\" font-size='22' text-anchor='middle'>23:55</text></g>" % ("".join("<path d='M%d %dq22 -14 44 0t44 0t44 0'/>" % (560, 140 + 22 * k) for k in range(4)), *(("26", "") if marked is None else ("<tspan fill='none'>26</tspan>", marked)))
     gb = "<g fill='#000'><text x='250' y='560' font-family=\"'Yeseva'\" font-size='38' text-anchor='middle'>STARLIGHT CABARET</text>%s</g>" % "".join(star(250 + dx, 600, r, 8, .36) for dx, r in ((0, 13), (-44, 8), (44, 8)))
     back = np.asarray(render(b, W, H, "card back").convert("RGB")).astype(np.float32) / 255; gb = ink(render(gb, W, H, "card back foil"))
     gc = "<g fill='#000'>%s</g>" % frame(W, H, 26, "#000"); gc = ink(render(gc, W, H, "card cover foil"))

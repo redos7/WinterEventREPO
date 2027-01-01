@@ -270,6 +270,8 @@ class NewYear(unittest.TestCase):
         self.assertEqual(self.rooms(self.state([5, 2027, True, 0, True, self.NOW - 12, "new_year_test_runs"]))[1], {"left": -12, "year": 2027, "on": True, "test": True, "why": "new_year_test_runs"})
 
     def test_a_world_without_it_has_no_box(self):
+        # A newer world tells one thing more at the end (the year that is shown): nothing here minds.
+        self.assertEqual(self.rooms(self.state([5, 2027, True, 0, False, self.NOW + 60, "", 2026]))[1], {"left": 60, "year": 2027, "on": True, "test": False, "why": ""})
         for told in (None, [5, 2027, True, 0], [0, 0, True, 0, False, 0, ""], "x", {}, [1, 2, 3, 4, 5, None, 7]):
             self.assertEqual(self.rooms(self.state(told)), [None, None], told)
         self.assertEqual(self.rooms(fake_state(timestamp=self.NOW)), [None, None], "and no full state either")

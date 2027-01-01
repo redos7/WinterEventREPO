@@ -15,7 +15,7 @@ namespace StarlightCabaret
         // colours, the pace, the brightness, the programme that goes on by itself, the lighting together, and what hangs on it.
         // Everything is a press for the world: what is shown as chosen is what everybody sees.
         static bool TreeSupported=>GreatTree.Supported;
-        static readonly string[] TreeNames={"Свечи","Звёзды","Дыхание","Спираль к звезде","Волны","Светопад","Цветные ленты","Догонялки","Сердце","Северное сияние","Искры","Под музыку сцены","«2027»"}; // loc:keep (L.T below)
+        static readonly string[] TreeNames={"Свечи","Звёзды","Дыхание","Спираль к звезде","Волны","Светопад","Цветные ленты","Догонялки","Сердце","Северное сияние","Искры","Под музыку сцены","«{0}»"}; // loc:keep (L.F below)
         static readonly string[] TreeColours={"Тихое золото","Старое стекло","Лёд","Рубин и золото","Красное и белое","Северная ночь","Свои у каждого узора"}; // loc:keep (L.T below)
         sealed class TreeTile{internal RectTransform Rect;internal Image Back,Edge;internal TextMeshProUGUI Name;internal int Of;}
         readonly List<TreeTile> treeTiles=new List<TreeTile>(),treePaints=new List<TreeTile>();
@@ -30,7 +30,7 @@ namespace StarlightCabaret
             {
                 var t=new TreeTile{Of=i,Rect=DeskKit.Node("Tree pattern",root,12+(i%cols)*(tw+7),Main+16+(i/cols)*(th+7),tw,th)};t.Back=DeskKit.Box("Tile",t.Rect,0,0,tw,th,DeskKit.Panel);
                 // The name first: a probe reads a tile by its first text.
-                t.Name=kit.Text("Title",t.Rect,3,th-12,tw-6,20,9.5f,DeskKit.Ink,TextAlignmentOptions.Center);t.Name.text=L.T(TreeNames[i]);t.Name.textWrappingMode=TextWrappingModes.Normal;t.Name.lineSpacing=-20;
+                t.Name=kit.Text("Title",t.Rect,3,th-12,tw-6,20,9.5f,DeskKit.Ink,TextAlignmentOptions.Center);t.Name.text=L.F(TreeNames[i],TheYear.Shown);t.Name.textWrappingMode=TextWrappingModes.Normal;t.Name.lineSpacing=-20;
                 var p=new GameObject("Living picture",typeof(RectTransform),typeof(RawImage));p.transform.SetParent(t.Rect,false);float tall=th-26;DeskKit.Put((RectTransform)p.transform,(tw-tall*.75f)/2,3,tall*.75f,tall);var raw=p.GetComponent<RawImage>();raw.raycastTarget=false;treePictures.Give(raw,i);
                 t.Edge=DeskKit.Box("Edge",t.Rect,0,th-2,tw,2,Color.clear);treeTiles.Add(t);PadSpot.Make(t.Rect);
             }
@@ -67,7 +67,7 @@ namespace StarlightCabaret
         void RefreshTree(bool force)
         {
             int pattern=TreeOf(3),paint=TreeOf(4),phase=TreeOf(10);bool runs=TreeRuns;treePictures.Paint=paint;
-            foreach(var t in treeTiles)Mark(t,t.Of==pattern,DeskKit.Panel);foreach(var t in treePaints)Mark(t,t.Of==paint,DeskKit.PanelHi);
+            foreach(var t in treeTiles){Mark(t,t.Of==pattern,DeskKit.Panel);if(TreeNames[t.Of].Contains("{0}"))DeskKit.Say(t.Name,L.F(TreeNames[t.Of],TheYear.Shown));}foreach(var t in treePaints)Mark(t,t.Of==paint,DeskKit.PanelHi);
             void Mark(TreeTile t,bool on,Color plain){DeskKit.Tint(t.Back,on?new Color(1f,.84f,.42f,.20f):plain);DeskKit.Tint(t.Edge,on?DeskKit.Gold:Color.clear);DeskKit.Tint(t.Name,on?DeskKit.Gold:DeskKit.Ink);}
             DeskKit.Relabel(treeRuns,runs?L.T("Идёт программа «Вечер»"):L.T("Включить «Вечер»"));DeskKit.Colour(treeRuns,runs?DeskKit.Gold:DeskKit.Ink);
             bool calm=phase==GreatTree.Lit,waits=phase==GreatTree.Hush||phase==GreatTree.Lever;DeskKit.Show(treeLight,calm);DeskKit.Show(treeOff,waits);

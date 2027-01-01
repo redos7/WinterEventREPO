@@ -217,6 +217,16 @@ namespace StarlightCabaret
             if (cooking.TryGetValue(kind, out var pot)) { if (!pot.IsCompleted) return null; madeAt = Time.frameCount; cooking.Remove(kind); if (pot.IsFaulted) { Debug.LogWarning("[Starlight Cabaret] picture for the bar " + kind + ": " + pot.Exception?.InnerException?.Message); return icons[kind] = BagIcon.Plain(Goods.Picture(kind), kind); } return icons[kind] = BagIcon.Serve(pot.Result, kind); }
             var t = Goods.Picture(kind); if (!t) return null; madeAt = Time.frameCount; var raw = t.GetPixels32(); int w = t.width; cooking[kind] = System.Threading.Tasks.Task.Run(() => BagIcon.Cook(raw, w, kind == Classic.Sparkler)); return null;
         }
+        /// Its picture is another one now (TheYear.cs): worked out anew, and put where the old one stands.
+        internal static void Again(int kind)
+        {
+            cooking.Remove(kind); var t = Goods.Picture(kind); if (!Instance || !t || !icons.ContainsKey(kind)) return; var raw = t.GetPixels32(); int w = t.width; Instance.StartCoroutine(Put(kind, System.Threading.Tasks.Task.Run(() => BagIcon.Cook(raw, w, false))));
+        }
+        static System.Collections.IEnumerator Put(int kind, System.Threading.Tasks.Task<BagIcon.Dish> pot)
+        {
+            while (!pot.IsCompleted) yield return null; if (pot.IsFaulted) { Debug.LogWarning("[Starlight Cabaret] picture for the bar " + kind + ": " + pot.Exception?.InnerException?.Message); yield break; } if (!icons.TryGetValue(kind, out var old)) yield break; var s = icons[kind] = BagIcon.Serve(pot.Result, kind);
+            foreach (var c in Instance.cells) if (c.Icon.sprite == old) c.Icon.sprite = s; if (old) { Destroy(old.texture); Destroy(old); }
+        }
         static Sprite Round(string name, int n, Func<float, float> of)
         {
             var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = name, wrapMode = TextureWrapMode.Clamp }; var p = new Color32[n * n];

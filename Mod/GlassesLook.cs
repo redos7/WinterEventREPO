@@ -17,7 +17,7 @@ namespace StarlightCabaret
 
         internal GlassesLook(Transform head, int number, bool light)
         {
-            seed = ShowArt.Hash(number * .531f); Root = new GameObject("Glasses 2027"); Root.transform.SetParent(head, false); Root.transform.localPosition = OnHead; Root.layer = head ? head.gameObject.layer : 0;
+            seed = ShowArt.Hash(number * .531f); Root = new GameObject("Glasses of the year"); Root.transform.SetParent(head, false); Root.transform.localPosition = OnHead; Root.layer = head ? head.gameObject.layer : 0;
             Material Tube(string name, int part, BlendMode src, BlendMode dst, int z, int queue) => ShowArt.Paint("ShowNeon", name, m => { m.SetFloat("_Part", part); m.SetFloat("_Src", (float)src); m.SetFloat("_Dst", (float)dst); m.SetFloat("_Z", z); m.SetFloat("_Mask", part == 0 ? 15 : 14); m.renderQueue = queue; });
             solid = ShowArt.Part(Root.transform, "Frame", "Glasses", ShowArt.Solids("glasses", "Glasses")); Bounds Box(string mesh) => ShowArt.Mesh(mesh).bounds;
             gas = ShowArt.Glow(Root.transform, "Gas", "GlassesGas", Tube("gas", 0, BlendMode.One, BlendMode.Zero, 1, 2450), Box("GlassesGas")); glass = ShowArt.Glow(Root.transform, "Tubes", "GlassesGlass", Tube("glass", 1, BlendMode.One, BlendMode.OneMinusSrcAlpha, 0, 2995), Box("GlassesGlass")); aura = ShowArt.Glow(Root.transform, "Glow", "GlassesAura", Tube("aura", 2, BlendMode.One, BlendMode.One, 0, 3002), Box("GlassesAura"));

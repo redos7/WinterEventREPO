@@ -13,7 +13,7 @@ namespace StarlightCabaret
         internal const int Plain = 0, Chosen = 1;
         internal BaubleKind() : base(Goods.Bauble, L.T("Ёлочный шар")) { }
         internal override string Line => L.T("с вашим именем: повесить на большую ёлку во дворе");
-        internal static string MyName { get { string n = Titles.Line(NativeCabaretClient.NameFor(CabaretNetwork.Actor) ?? "", 64).TrimEnd(); return n.Length == 0 ? "2027" : n; } }
+        internal static string MyName { get { string n = Titles.Line(NativeCabaretClient.NameFor(CabaretNetwork.Actor) ?? "", 64).TrimEnd(); return n.Length == 0 ? TheYear.Word : n; } }
         static GoodsStage Stage => GoodsStage.Instance;
         internal override string Tap(GoodsOne s) => s.Phase == Plain ? L.T("Выбрать шар") : BaubleTree.AtTree(Stage) && BaubleTree.Free(Stage) >= 0 ? L.T("Повесить на ёлку") : null;
         internal override string Note(GoodsOne s) => null;
@@ -25,7 +25,7 @@ namespace StarlightCabaret
         internal override bool Heard(GoodsStage stage, GoodsDid d) { if ((d.V & 15) != 3) return false; BaubleTree.Ting(stage, d.Other, (d.V >> 4 & 1) != 0, d.Actor); return true; }
         internal override GoodsView View(GoodsStage stage, Transform parent, GoodsOne one) => new BaubleGoods(parent);
         internal override Quaternion Portrait => Quaternion.Euler(3, 14, 0);
-        internal override GoodsOne Sample => new() { Kind = Kind, Uses = 1, Id = 1, Phase = Chosen, Which = BaubleLook.Pack(0, 2, 0), Words = "2027" };
+        internal override GoodsOne Sample => new() { Kind = Kind, Uses = 1, Id = 1, Phase = Chosen, Which = BaubleLook.Pack(0, 2, 0), Words = TheYear.Word };
         internal override void World(GoodsStage stage, GoodsDid d, bool fresh)
         {
             if (d.What != GoodsDid.Burst || !fresh) return; BaubleGoods.Flew.TryGetValue(d.V, out uint which); d.View = new BaubleCrash(stage, d, which); stage.Sound("show_crash", d.At, .5f, Random.Range(.94f, 1.06f));
@@ -84,7 +84,7 @@ namespace StarlightCabaret
             void Choice(int kind, int value, float x, float yy, float w, float h, Color? fill) { var edge = DeskKit.Box("Choice", layer, x, yy, w, h, DeskKit.Line); if (fill is { } c) DeskKit.Box("Fill", edge.transform, 2, 2, w - 4, h - 4, c); else { DeskKit.Box("Night", edge.transform, 2, 2, w - 4, h - 4, new Color(.02f, .035f, .04f, 1)); int cell = kind == 0 ? value : 8 + value; Pic(edge.transform, sheet, 2, 2, w - 4, h - 4, new Rect(cell % 4 / 4f, 1 - (cell / 4 + 1) / 3f, .25f, 1 / 3f)); } PadSpot.Make(edge.rectTransform); choices.Add((edge.rectTransform, edge, kind, value)); }
             float gap = (W - 24 - x0 - 4 * Small) / 3; for (int k = 0; k < 8; k++) Choice(0, k, x0 + k % 4 * (Small + gap), y + k / 4 * (Small + 8), Small, Small, null); float y2 = y + 2 * (Small + 8) + 8; for (int k = 0; k < 4; k++) Choice(1, k, x0 + k * (Small + gap), y2, Small, Small, null);
             float y3 = y2 + Small + 14, dot = 25, dg = (W - 24 - x0 - 8 * dot) / 7; for (int k = 0; k < 8; k++) { var c = BaubleLook.Hues[k]; Choice(2, k, x0 + k * (dot + dg), y3, dot, dot, new Color(Mathf.Sqrt(c.r), Mathf.Sqrt(c.g), Mathf.Sqrt(c.b), 1)); }
-            var who = kit.Text("Whose", layer, 24, y + Big + 14, Big, 14, 12, DeskKit.Dim); who.alignment = TextAlignmentOptions.Center; who.text = L.T("на шаре: ") + BaubleKind.MyName + " · 2027";
+            var who = kit.Text("Whose", layer, 24, y + Big + 14, Big, 14, 12, DeskKit.Dim); who.alignment = TextAlignmentOptions.Center; who.text = L.T("на шаре: ") + BaubleKind.MyName + " · " + TheYear.Word;
             var back = popup.okButton; back.transform.SetParent(layer, false); back.maxWidth = float.PositiveInfinity; back.transform.localScale = Vector3.one * .62f; kit.Place(back, 24, H - 20); DeskKit.Rebind(back, Leave); var done = kit.Button(layer, L.T("Готово"), Take, .62f); kit.Place(done, W - 24 - CabaretPauseMenu.Fit(done, kit.Type) * .62f, H - 20);
             var box = page.GetComponentInChildren<MenuSelectionBox>(true); if (box) box.transform.SetAsLastSibling(); var pad = PadPage.On(popup); pad.Start = () => choices[0].area; pad.Back = () => { Leave(); return true; }; opened = Time.unscaledTime; Mark();
         }

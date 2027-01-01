@@ -78,8 +78,10 @@ namespace StarlightCabaret
     /// A kind of thing: one class a kind, one line in Goods.All.
     internal abstract class GoodsKind
     {
-        internal readonly int Kind; internal readonly string Name;
-        protected GoodsKind(int kind, string name) { Kind = kind; Name = name; }
+        internal readonly int Kind; readonly string name; readonly bool dated; string said; int year;
+        /// What bears the year has it in its name, as {0} (TheYear.cs).
+        internal string Name { get { if (!dated) return name; if (year != TheYear.Shown) { year = TheYear.Shown; said = name.Replace("{0}", TheYear.Word); } return said; } }
+        protected GoodsKind(int kind, string name) { Kind = kind; this.name = name; dated = name != null && name.Contains("{0}"); }
         /// Half a line for the card at the stall: what one does with it.
         internal abstract string Line { get; }
         /// `one`: what it is (a colour, a picture), null for one that has no guest.

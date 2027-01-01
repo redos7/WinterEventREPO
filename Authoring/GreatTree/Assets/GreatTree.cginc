@@ -50,6 +50,7 @@ struct Bulb { float turn, high, along, thread, seed; int kind; };   // turns rou
 float4 _Show;                 // the pattern that goes, the one that comes, how far it has come, how bright
 float4 _Age;                  // seconds of each at its own pace; z beat of the stage 0..1 (falls after each), w bass 0..1
 float4 _Climb;                // x how far up the tree is lit (1 all of it), y softness, z the number of the count
+float4 _TreeYear;             // the last two digits of the year that is shown, each and one more (TheYear.cs sets it for all shaders; nothing: 27)
 float4 _Paint[8]; float4 _Paint2[8];           // a family of tones (own_ tells how), or w of the first 1: each pattern's own
 float hump(float x, float w) { x = saturate(1 - abs(x) / w); return x * x * (3 - 2 * x); }
 float wrap(float x) { return x - floor(x + .5); }              // the short way round, -.5 to .5
@@ -141,7 +142,7 @@ float flake6(float2 q)
 float round_(Bulb b, float pace) { return wrap((b.turn + _Room * pace) * 4) / 4 * TAU * radius_(b.high); }
 float2 year_(Bulb b)
 {
-    float x = round_(b, PACE_YEAR), y = b.high * TREE_TALL; return max(max(dot57(2, float2((x + 1.75) / 1.6, (y - 6.9) / 3.1)), dot57(0, float2((x - .15) / 1.6, (y - 6.9) / 3.1))), max(dot57(2, float2((x + 2.15) / 1.95, (y - 3.0) / 3.4)), dot57(7, float2((x - .20) / 1.95, (y - 3.0) / 3.4))));
+    int2 d = _TreeYear.x > .5 ? int2(_TreeYear.xy - .5) : int2(2, 7); float x = round_(b, PACE_YEAR), y = b.high * TREE_TALL; return max(max(dot57(2, float2((x + 1.75) / 1.6, (y - 6.9) / 3.1)), dot57(0, float2((x - .15) / 1.6, (y - 6.9) / 3.1))), max(dot57(d.x, float2((x + 2.15) / 1.95, (y - 3.0) / 3.4)), dot57(d.y, float2((x - .20) / 1.95, (y - 3.0) / 3.4))));
 }
 // Any number from 59 to 1: single ones as large as the tree allows, ten a little smaller, those above it (the last minute) smaller still.
 float2 number_(Bulb b, int n)
@@ -211,7 +212,7 @@ float3 field(int id, Bulb b, float t, float4 p[8])
         int d = (int)(_Climb.z + .5); float2 l = number_(b, d); float ring_ = exp(-pow((h - (1 - t * 1.4)) * 7, 2)) * exp(-t * 2.5), last = d > 10 ? .55 : 1;
         return ((NIGHT * .9 + SAPPHIRE * (.10 + .34 * exp(-t * 3) + .5 * ring_)) * (1 - .97 * l.y) + float3(1.3, 1.0, .58) * (l.x * (.95 + .9 * exp(-t * 2.6)) * (b.kind == NET || b.kind <= INNER ? 1.1 : .5))) * last;
     }
-    {                                                                                         // «2027», twenty over twenty-seven, on three sides: written in champagne on ruby, plum, violet and sapphire
+    {                                                                                         // the year, twenty over twenty-seven, on three sides: written in champagne on ruby, plum, violet and sapphire
         float write = ease((u - .6) / 4.2) * 1.05, off = ease((u - 11) / 2.2), stays = step(h + .05 * seed, write) * (1 - step(seed, off)); float2 l = year_(b) * stays; float now = l.x, pen = l.x * exp(-pow((h - write) * 26, 2)) * step(u, 5), v = sea(a, h * 2.2, t * .9, 4);
         return cyc(.10 + .30 * h + .16 * v + t * .012, p) * ((.62 + .30 * v) * (1 - .97 * l.y)) + p[0].rgb * (now * (1.15 + .15 * sin(t * 2 + h * 7)) * (b.kind == NET ? 1 : .55)) + SHINE * (.8 * pen);
     }

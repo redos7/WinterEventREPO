@@ -263,20 +263,32 @@ namespace StarlightCabaret
             // (What cannot be read costs its own picture, not everybody's.)
             foreach (var warm in new System.Collections.IEnumerator[] { ShowArt.Warm(), SaluteTime.Warm(this) })
                 while (true) { bool more = false; try { more = warm.MoveNext(); } catch (Exception e) { Debug.LogError("[Starlight Cabaret] Goods, the show's shapes: " + e.Message); } if (!more) break; yield return null; }
-            float till = Time.unscaledTime + 20; while (FestiveShop.Art == null && Time.unscaledTime < till) yield return null;
-            foreach (var kind in Goods.All) { yield return null; if (!pictures.ContainsKey(kind.Kind)) try { pictures[kind.Kind] = Photograph(kind, 256); } catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] picture of " + kind.Kind + ": " + e.Message); } }
+            // (And what bears the year has it on by then: TheYear.cs.)
+            float till = Time.unscaledTime + 20; while ((FestiveShop.Art == null || TheYear.Undressed) && Time.unscaledTime < till) yield return null;
+            foreach (var kind in Goods.All) { yield return null; if (!pictures.ContainsKey(kind.Kind)) try { pictures[kind.Kind] = Photograph(kind, 256); TheYear.Taken(kind.Kind); } catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] picture of " + kind.Kind + ": " + e.Message); } }
         }
-        internal Texture2D Photograph(GoodsKind kind, int size)
+        /// Another year: its picture is taken anew, onto the same sheet (whoever shows it need not know).
+        internal System.Collections.IEnumerator Again(int kind)
         {
-            var studio = new GameObject("Goods studio"); studio.transform.position = Vector3.down * 420; const int Layer = 30; GoodsView view = null; RenderTexture rt = null; var active = RenderTexture.active; var sun = RenderSettings.sun;
+            if (!pictures.TryGetValue(kind, out var old) || !old) yield break; TheYear.Taken(kind); Texture2D t = null; var taking = Photographing(Goods.Of(kind), old.width, true, made => t = made); while (taking.MoveNext()) yield return null; if (!t) yield break; yield return null;
+            if (old) { old.SetPixels32(t.GetPixels32()); old.Apply(true); } Destroy(t);
+        }
+        internal Texture2D Photograph(GoodsKind kind, int size) { Texture2D t = null; var taking = Photographing(kind, size, false, made => t = made); while (taking.MoveNext()) { } return t; }
+        /// slowly: in small steps: set up, held still, looked at, then each time it is taken. Between them the studio is dark and the world has its own sun.
+        System.Collections.IEnumerator Photographing(GoodsKind kind, int size, bool slowly, Action<Texture2D> take)
+        {
+            var studio = new GameObject("Goods studio"); studio.transform.position = Vector3.down * 420; const int Layer = 30; GoodsView view = null; RenderTexture rt = null; var active = RenderTexture.active; var sun = RenderSettings.sun; Light key = null;
+            void Dark() { RenderSettings.sun = sun; RenderTexture.active = active; studio.SetActive(false); }
+            bool Lit() { if (!studio) return false; /* (the hall was left) */ studio.SetActive(true); sun = RenderSettings.sun; active = RenderTexture.active; RenderSettings.sun = key; return true; }
             try
             {
                 // (An eye of its own: the thing hangs on the studio, and would move along with it.)
                 var cam = new GameObject("Eye").AddComponent<Camera>(); cam.transform.SetParent(studio.transform, false); cam.enabled = false; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.clear; cam.orthographic = true; cam.nearClipPlane = .01f; cam.farClipPlane = 4; cam.cullingMask = 1 << Layer; cam.allowHDR = false;
                 var lamps = new List<Light>(); Light Lamp(Vector3 turn, Color c, float power) { var l = new GameObject("Lamp").AddComponent<Light>(); l.transform.SetParent(studio.transform, false); l.type = LightType.Directional; l.transform.localRotation = Quaternion.Euler(turn); l.color = c; l.intensity = power; l.cullingMask = 1 << Layer; l.renderMode = LightRenderMode.ForcePixel; lamps.Add(l); return l; }
-                RenderSettings.sun = Lamp(new Vector3(34, 24, 0), new Color(1, .95f, .88f), 1.35f); Lamp(new Vector3(-14, -52, 0), new Color(.82f, .9f, 1), .5f); Lamp(new Vector3(10, 170, 0), new Color(1, .8f, .55f), .7f);
+                key = RenderSettings.sun = Lamp(new Vector3(34, 24, 0), new Color(1, .95f, .88f), 1.35f); Lamp(new Vector3(-14, -52, 0), new Color(.82f, .9f, 1), .5f); Lamp(new Vector3(10, 170, 0), new Color(1, .8f, .55f), .7f);
                 view = kind.View(this, studio.transform, kind.Sample); view.Stage = this; view.Actor = -1; view.One = kind.Sample;
-                for (int round = 0; round < 40; round++) view.Frame(new GoodsHand { Actor = -1, Dt = .02f, Grip = studio.transform.position + Vector3.forward * 1.5f, Turn = kind.Portrait, Mouth = studio.transform.position, Neck = studio.transform.position + Vector3.forward * 1.5f, Face = Quaternion.identity, Body = kind.Portrait, Now = now });
+                for (int round = 0; round < 40; round++) { if (slowly && round % 10 == 0) { Dark(); yield return null; if (!Lit()) yield break; } view.Frame(new GoodsHand { Actor = -1, Dt = .02f, Grip = studio.transform.position + Vector3.forward * 1.5f, Turn = kind.Portrait, Mouth = studio.transform.position, Neck = studio.transform.position + Vector3.forward * 1.5f, Face = Quaternion.identity, Body = kind.Portrait, Now = now }); }
+                if (slowly) { Dark(); yield return null; if (!Lit()) yield break; }
                 var ambient = new SphericalHarmonicsL2(); ambient.AddAmbientLight(new Color(.34f, .34f, .34f)); Bounds all = default; bool any = false;
                 foreach (var r in view.Root.GetComponentsInChildren<Renderer>())
                 {
@@ -289,12 +301,13 @@ namespace StarlightCabaret
                 // The picture has no eye that gets used to the light: whatever comes out burnt is taken again with the lamps turned down.
                 for (int again = 0; ; again++)
                 {
+                    if (slowly) { Dark(); yield return null; if (!Lit()) yield break; }
                     cam.Render(); RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, size, size), 0, 0); int solid = 0, burnt = 0;
                     foreach (var c in tex.GetPixels32()) if (c.a > 200) { solid++; if ((c.r > 249 ? 1 : 0) + (c.g > 249 ? 1 : 0) + (c.b > 249 ? 1 : 0) >= 2) burnt++; }
                     if (again == 5 || burnt <= solid * .03f) break; foreach (var l in lamps) l.intensity *= .74f;
                     foreach (var r in view.Root.GetComponentsInChildren<Renderer>()) { if (r is ParticleSystemRenderer) continue; var dim = new SphericalHarmonicsL2(); dim.AddAmbientLight(Color.white * (.34f * Mathf.Pow(.80f, again + 1))); var block = new MaterialPropertyBlock(); r.GetPropertyBlock(block); block.CopySHCoefficientArraysFrom(new[] { dim }); r.SetPropertyBlock(block); }
                 }
-                tex.Apply(true); cam.targetTexture = null; return tex;
+                tex.Apply(true); cam.targetTexture = null; take(tex);
             }
             finally { RenderSettings.sun = sun; RenderTexture.active = active; if (rt) RenderTexture.ReleaseTemporary(rt); view?.Dispose(); DestroyImmediate(studio); }
         }
