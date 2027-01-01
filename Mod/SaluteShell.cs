@@ -91,7 +91,7 @@ namespace StarlightCabaret
         protected void Cue(float at, string clip, Vector3 from, float level, float pitch = 1, Func<float, Vector3> way = null) => Cues.Add(new SaluteCue { At = at, Clip = clip, From = from, Level = level, Pitch = pitch, Way = way });
         internal void Draw(float since, Vector3 eye, float share) { Frame(since, eye, share); foreach (var s in shells) s.Draw(Root.transform, since, share); }
         protected virtual void Frame(float since, Vector3 eye, float share) { }
-        internal virtual void Drop() { foreach (var s in shells) s.Drop(); Root.SetActive(false); if (Application.isPlaying) UnityEngine.Object.Destroy(Root); else UnityEngine.Object.DestroyImmediate(Root); }
+        internal virtual void Drop() { foreach (var s in shells) s.Drop(); if (!Root) return; /* (whoever leaves the level finds it gone already) */ Root.SetActive(false); if (Application.isPlaying) UnityEngine.Object.Destroy(Root); else UnityEngine.Object.DestroyImmediate(Root); }
         protected static float Ease(float x) => ShowArt.Ease(x);
         protected static float Span(float a, float b, float x) => ShowArt.Span(a, b, x);
         internal static SaluteLook Make(int kind, Transform parent, Vector3 foot, float yaw, int seed, Vector3 middle) => kind switch

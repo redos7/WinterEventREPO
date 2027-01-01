@@ -13,7 +13,7 @@
   "Assets/HostSuitGlow.shader": "428ab8df189d60644e1d4869a61831220c0b0a845ca440c2ee6ddbbfde9b3f25",
   "Assets/Chains.cginc": "1b1c4644d20e23ab703e875d8f006462859747bdec8a497cb225ba578d042477",
   "Assets/Demon.cginc": "f87e7e8c0ceeb66beb5d489113d890d84aa67d6bdfc46984d2ec2b608a9fca05",
-  "Assets/Frost.cginc": "a94a4c94c8694f16b5fddbc9ef1f8e3ffb1c7790c3b643a453f17c466720024c",
+  "Assets/Frost.cginc": "55e43b0e8a14047531af73feecaa867706d449d94d05fac99245cf4ed21e8567",
   "Assets/Gown.cginc": "e0b749c4ab10886db25a63125ed5ee5cba01098c3320e3e89d2c9fb8b109764a",
   "Assets/Gowns.cginc": "72bc50a3784a470ea81b7ac99212425c5c347cf861779949e4899f9567ef18f4",
   "Assets/HostAtlas.cginc": "4a1f1bce6eeddfc8d99ca3b116378b5a8bbcb669ec5bb0a27c0938f9e1470c0e",
@@ -51,7 +51,7 @@
   "Tex/suit7_normal.png": "a7ebb0a12573829253303729a1642b69f11862a66351f3a1e674492dfb0b72d4"
  },
  "bundles": {
-  "host-suits-d3d11": "79a0303cb0569f9766e6b41ef8c7ca5ebe863e9ed0c7fefb85c75206f7dc480a",
+  "host-suits-d3d11": "bfb9d511d560a9e1c446d2e63610f4b7b3a1eb8dbe6c75c89a504f20e08aace6",
   "tex-1": "0432648195644d7f862d08e5cb9d5c999815b3cad941195fe0202c4bba331148",
   "tex-2": "8f45d52c024c3cd662a89eeaf62c231a8203f52974c4a1b06e93a52b4e342fb6",
   "tex-3": "7de103eb8cd438fa93562ec5b5cd4d04706e02ee4e38b7c825e91ff118bc2934",

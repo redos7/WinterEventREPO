@@ -8,6 +8,8 @@ Shader "StarlightCabaret/FineryKin"
         CGPROGRAM
         #pragma target 4.0
         #pragma surface surf Standard fullforwardshadows vertex:vert addshadow nolightmap nodynlightmap nodirlightmap nometa
+        #include "Seat.cginc"
+        #define KIN_DRAPE(p, t) SeatFold(Hang(p, t), t, _Tuck.w)
         #include "Kin.cginc"
         sampler2D _Frames;
         struct appdata

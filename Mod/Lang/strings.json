@@ -5368,6 +5368,10 @@
    "ru": "  В инвентарь",
    "en": "  To inventory"
   },
+  "glass.86cfae98": {
+   "ru": "Секунду: бокал ещё в движении",
+   "en": "One moment: the glass is still moving"
+  },
   "glass.9593fe3f": {
    "ru": "Все бокалы сейчас на руках у гостей",
    "en": "All the glasses are with the guests just now"

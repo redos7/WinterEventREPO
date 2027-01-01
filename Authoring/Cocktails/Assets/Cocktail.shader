@@ -53,7 +53,7 @@ Shader "StarlightCabaret/Cocktail"
             sincos(dot(p,k0)+t*13,s,c);h+=s;slope+=k0*c;sincos(dot(p,k1)-t*11,s,c);h+=s*.7;slope+=k1*c*.7;sincos(dot(p,k2)+t*19,s,c);h+=s*.3;slope+=k2*c*.3;slope*=a;return h*a;
         }
         float Over(float3 p){float2 s;return dot(_Plane.xyz,p)-_Plane.w-Waves(p.xz,s);}
-        float3 Env(float3 n,float3 v,float rough){half4 e=UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0,reflect(-v,n),rough*6);return DecodeHDR(e,unity_SpecCube0_HDR);}
+        float3 Room(float3 n,float3 v,float rough){half4 e=UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0,reflect(-v,n),rough*6);return DecodeHDR(e,unity_SpecCube0_HDR);}
         float Fresnel(float nv,float f0){float f=1-saturate(nv);float f2=f*f;return f0+(1-f0)*f2*f2*f;}
         float Spec(float3 n,float3 v,float3 l,float smooth){float3 h=normalize(l+v);float p=exp2(10*smooth+1);return pow(saturate(dot(n,h)),p)*(p+8)/25.1327;}
         float3 WorldN(float3 n){return normalize(mul(n,(float3x3)unity_WorldToObject));}
@@ -115,14 +115,14 @@ Shader "StarlightCabaret/Cocktail"
         }
 
         // ---- the drink, at a point of it: what it takes away there, and what light it gives
-        void Drink(float3 p,float deep,out float3 take,out float3 give)
+        void Drink(float3 p,float deep,const bool lampOnly,out float3 take,out float3 give)
         {
             float t=Now(),wander=_Glow.w;float h=1-saturate(deep/max(_Plane.w-_Hollow.x,.001));
             // The layers wander: slow folds, as in a curtain.
-            float fold=Noise(float3(p.x*46,p.y*16-t*.10,p.z*46+t*.13))-.5,fine=Noise(float3(p.x*120+t*.2,p.y*30,p.z*120))-.5;
+            float fold=0,fine=0;[branch] if(wander>0){fold=Noise(float3(p.x*46,p.y*16-t*.10,p.z*46+t*.13))-.5;if(!lampOnly)fine=Noise(float3(p.x*120+t*.2,p.y*30,p.z*120))-.5;}
             float at=saturate(h+wander*(fold*.62+fine*.16));
             float4 c=at<.5?lerp(_Low,_Mid,smoothstep(.10,.5,at)):lerp(_Mid,_High,smoothstep(.5,.88,at));
-            take=(1.02-saturate(c.rgb))*c.a;
+            take=(1.02-saturate(c.rgb))*c.a;give=0;if(lampOnly)return;
             float veil=1;
             if(wander>.5)
             {
@@ -160,8 +160,11 @@ Shader "StarlightCabaret/Cocktail"
             }
             return sum;
         }
+        #define ENV(n,v,rough) (lampOnly?float3(0,0,0):Room(n,v,rough))
         struct Look { float3 through,light;float2 bend; };
-        Look Follow(v2f i,float3 lamp,float3 way,float ambient)
+        // `lampOnly`: one lamp more on a glass that is drawn already (the pass below, once for EVERY lamp that reaches it). It adds only what that lamp does, goes in longer strides and leaves out
+        // all that the first pass has given: the room in the glass, the drink's own light. (31 Dec: twelve glasses on the counter cost a third of the frame, all of it here.)
+        Look Follow(v2f i,float3 lamp,float3 way,float ambient,const bool lampOnly,const int Steps,const int Slices,const int IceSteps)
         {
             Look o;float3 eye=mul(unity_WorldToObject,float4(_WorldSpaceCameraPos,1)).xyz,n=normalize(i.nrm),dir=normalize(i.obj-eye);bool open=i.part.x>.5;
             float3 V=normalize(_WorldSpaceCameraPos-i.world),N=WorldN(n);float nv=saturate(dot(N,V));float3 lit=lamp*(.40+.60*saturate(dot(N,way))),room=_Ambient.rgb*ambient;
@@ -173,7 +176,7 @@ Shader "StarlightCabaret/Cocktail"
             float ahead=max(dot(-V,-UNITY_MATRIX_V[2].xyz),.2),solid=(scene-i.screen.z)/ahead/scale;
             // (The camera of the bag's pictures looks in parallel lines and makes no depth: there nothing stops the way.)
             if(unity_OrthoParams.w>.5)solid=1000;
-            const int Steps=40;float len=min(2*_Hollow.w/max(length(into.xz),.13),.22);float t=0,t0=open?0:-1,t1=len,was=0;
+            float len=min(2*_Hollow.w/max(length(into.xz),.13),.22);float t=0,t0=open?0:-1,t1=len,was=0;
             [loop] for(int k=0;k<Steps;k++)
             {
                 t=len*(k+.5)/Steps;float d=Out(i.obj+into*t);
@@ -187,7 +190,7 @@ Shader "StarlightCabaret/Cocktail"
                 bool stops=solid<t1&&solid>t0;if(stops)t1=solid;
                 // A thing of ice on the way.
                 float hit=-1;
-                if(_Ice.x>.5){float s=t0;[loop] for(int k=0;k<46;k++){float d=Ice(i.obj+into*s);if(d<.00025){hit=s;break;}s+=max(d*.85,.0003);if(s>t1)break;}}
+                if(_Ice.x>.5){float s=t0;[loop] for(int k=0;k<IceSteps;k++){float d=Ice(i.obj+into*s);if(d<.00025){hit=s;break;}s+=max(d*(lampOnly?.95:.85),.0003);if(s>t1)break;}}
                 float end=hit>=0?hit:t1;float3 a=i.obj+into*t0,b=i.obj+into*end;float la=Over(a),lb=Over(b);bool under=la<0;float ts=-1;
                 if((la<0)!=(lb<0)){ts=lerp(t0,end,la/(la-lb));float e=Over(i.obj+into*ts);ts=clamp(ts+(la<0?-1:1)*e/max(abs(dot(_Plane.xyz,into)),.2),t0,end);}
                 // Foam: nothing is seen through it.
@@ -198,22 +201,23 @@ Shader "StarlightCabaret/Cocktail"
                 if(ts>=0&&froth<0)
                 {
                     float3 p=i.obj+into*ts;float2 slope;Waves(p.xz,slope);sn=normalize(_Plane.xyz-float3(slope.x,0,slope.y));float3 wn=WorldN(sn);edge=saturate(1-(Wall(p.y)-length(p.xz))/.0022);
-                    if(!under){float f=Fresnel(dot(wn,wv),.028);light+=through*(Env(wn,wv,.06)*f*ambient+lamp*Spec(wn,wv,way,.94)*.45);through*=1-f;bend+=mul((float3x3)UNITY_MATRIX_V,wn).xy*.010;}
-                    else{float mirror=smoothstep(.70,.58,abs(dot(sn,into)));float4 c=_High;light+=through*exp(-(1.02-saturate(c.rgb))*c.a*wet)*(c.rgb*(lit*.35+room*2+_Glow.rgb*.02)+Env(-wn,wv,.3)*.2*ambient)*mirror*.7;through*=1-mirror*.8;}
+                    if(!under){float f=Fresnel(dot(wn,wv),.028);light+=through*(ENV(wn,wv,.06)*f*ambient+lamp*Spec(wn,wv,way,.94)*.45);through*=1-f;bend+=mul((float3x3)UNITY_MATRIX_V,wn).xy*.010;}
+                    else{float mirror=smoothstep(.70,.58,abs(dot(sn,into)));float4 c=_High;light+=through*exp(-(1.02-saturate(c.rgb))*c.a*wet)*(c.rgb*(lit*.35+room*2+_Glow.rgb*.02)+ENV(-wn,wv,.3)*.2*ambient)*mirror*.7;through*=1-mirror*.8;}
                     light+=through*edge*(lit*.5+room*2+_Glow.rgb*.02)*lerp(1,_High.rgb,.6);
                 }
                 if(wet>.0002)
                 {
                     // Colour and light added up on the way.
                     // (Begun a little differently from pixel to pixel: no contour lines.)
-                    const int Slices=22;float ds=wet/Slices;float3 p=i.obj+into*(w0+ds*frac(52.9829189*frac(dot(i.pos.xy,float2(.06711056,.00583715))))),shine=0,left=1;
+                    float ds=wet/Slices;float3 p=i.obj+into*(w0+ds*frac(52.9829189*frac(dot(i.pos.xy,float2(.06711056,.00583715))))),shine=0,left=1;
                     [loop] for(int k=0;k<Slices;k++)
                     {
-                        float3 take,give;Drink(p,max(_Plane.w-dot(_Plane.xyz,p),0),take,give);
+                        float3 take,give;Drink(p,max(_Plane.w-dot(_Plane.xyz,p),0),lampOnly,take,give);
                         float3 body=1-exp(-take*ds);float3 lampIn=(lit*.55+lamp*pow(saturate(dot(-V,way)),2)*.7+room*2.2)*saturate(1-take*.0004);
-                        shine+=left*(give*ds*ambient+(1-exp(-(take.r+take.g+take.b)*.33*ds))*lampIn*lerp(_Mid.rgb,give/max(max(_Glow.r,max(_Glow.g,_Glow.b)),.001),ambient*step(.001,_Glow.r+_Glow.g+_Glow.b))*.9);
+                        float3 tint=_Mid.rgb;if(!lampOnly)tint=lerp(_Mid.rgb,give/max(max(_Glow.r,max(_Glow.g,_Glow.b)),.001),ambient*step(.001,_Glow.r+_Glow.g+_Glow.b));
+                        shine+=left*(give*ds*ambient+(1-exp(-(take.r+take.g+take.b)*.33*ds))*lampIn*tint*.9);
                         // Light out of the ice, in the drink round it.
-                        if(_Ice.z>0&&ambient>0){float d=max(Ice(p),0);shine+=left*_IceGlow.rgb*_Ice.z*(exp(-d*170)*34+exp(-d*45)*5)*ds;}
+                        if(!lampOnly&&_Ice.z>0){float d=max(Ice(p),0);shine+=left*_IceGlow.rgb*_Ice.z*(exp(-d*170)*34+exp(-d*45)*5)*ds;}
                         left*=1-body;p+=into*ds;
                     }
                     light+=through*shine;float3 first=i.obj+into*w0;
@@ -226,18 +230,18 @@ Shader "StarlightCabaret/Cocktail"
                     // The ice: clear at its faces, bright where it is thin, full of light in the middle.
                     float3 p=i.obj+into*hit;float2 e=float2(.0004,0);float3 g=normalize(float3(Ice(p+e.xyy)-Ice(p-e.xyy),Ice(p+e.yxy)-Ice(p-e.yxy),Ice(p+e.yyx)-Ice(p-e.yyx))+1e-6);
                     float3 wn=WorldN(g);float f=Fresnel(dot(wn,wv),.05);float vein=Noise(p*620)*.5+Noise(p*1500)*.3;float3 heart=_IceGlow.rgb*_Ice.z*(.55+.45*vein+.35*saturate(1-dot(wn,wv)));
-                    float3 ice=(float3(.62,.74,.82)*(lit*.45+room*3.0)*(.5+.6*vein)+heart*ambient)+Env(wn,wv,.10)*(f+.10)*ambient+lamp*Spec(wn,wv,way,.90)*.8;
+                    float3 ice=(float3(.62,.74,.82)*(lit*.45+room*3.0)*(.5+.6*vein)+heart*ambient)+ENV(wn,wv,.10)*(f+.10)*ambient+lamp*Spec(wn,wv,way,.90)*.8;
                     float solidIce=_Ice.x<1.5?.80:.42;light+=through*ice*solidIce;through*=1-solidIce;bend+=mul((float3x3)UNITY_MATRIX_V,wn).xy*.028;
                 }
                 else if(!stops)
                 {
                     // Out through the far wall: a last glint of it. (Not where one looks out through the open top.)
-                    float3 q=i.obj+into*t1;if(q.y<_Hollow.y-.0006){float3 fn=q.y<_Hollow.x+.0012?float3(0,1,0):normalize(float3(-q.x,0,-q.z));float3 fw=WorldN(fn);light+=through*(Env(fw,V,.04)*.09*ambient+lamp*Spec(fw,V,way,.95)*.12);through*=_Glass.rgb;}
+                    float3 q=i.obj+into*t1;if(q.y<_Hollow.y-.0006){float3 fn=q.y<_Hollow.x+.0012?float3(0,1,0):normalize(float3(-q.x,0,-q.z));float3 fw=WorldN(fn);light+=through*(ENV(fw,V,.04)*.09*ambient+lamp*Spec(fw,V,way,.95)*.12);through*=_Glass.rgb;}
                     bend+=mul((float3x3)UNITY_MATRIX_V,WorldN(normalize(float3(q.x,0,q.z)+1e-5))).xy*-.35*wet;
                 }
             }
             // Solid glass: stem, foot, the thick bottom.
-            else if(!open){bend*=2.6;through*=.86;light+=_Glass.rgb*(lit*.045+room*.6);float under=saturate(1-(_Hollow.x-i.obj.y)/.014)*step(i.obj.y,_Hollow.x+.004);light+=_Low.rgb*(_Glow.rgb*.010+lit*.06)*under*(.35+.65*nv)*ambient;float3 inner=normalize(N*.55-V*.65);light+=Env(inner,V,.12)*.22*ambient+lamp*(Spec(inner,V,way,.80)*.10+pow(saturate(dot(-V,way)),3)*.10);}
+            else if(!open){bend*=2.6;through*=.86;light+=_Glass.rgb*(lit*.045+room*.6);float under=saturate(1-(_Hollow.x-i.obj.y)/.014)*step(i.obj.y,_Hollow.x+.004);light+=_Low.rgb*(_Glow.rgb*.010+lit*.06)*under*(.35+.65*nv)*ambient;float3 inner=normalize(N*.55-V*.65);light+=ENV(inner,V,.12)*.22*ambient+lamp*(Spec(inner,V,way,.80)*.10+pow(saturate(dot(-V,way)),3)*.10);}
             if(!open)
             {
                 float f=Fresnel(nv,.045);
@@ -251,7 +255,7 @@ Shader "StarlightCabaret/Cocktail"
                 }
                 frost=max(frost,cut*.62);
                 {float3 white=float3(.86,.94,1)*(pale*.95+room*5+.010*ambient);light=lerp(light,white+light*.75,frost*.72);through*=1-frost*.62;light+=lamp*pow(frost,6)*.35;}
-                float rimmed=1-nv;rimmed*=rimmed*rimmed;light+=_Glass.rgb*rimmed*(lit*.30+room*3.4)*(1-frost);light=light*(1-f)+Env(N,V,.02)*f*(1-frost)*ambient+lamp*Spec(N,V,way,.97)*.8*(1-frost);through*=1-f;
+                float rimmed=1-nv;rimmed*=rimmed*rimmed;light+=_Glass.rgb*rimmed*(lit*.30+room*3.4)*(1-frost);light=light*(1-f)+ENV(N,V,.02)*f*(1-frost)*ambient+lamp*Spec(N,V,way,.97)*.8*(1-frost);through*=1-f;
             }
             o.through=through;o.light=light;o.bend=bend;return o;
         }
@@ -267,7 +271,7 @@ Shader "StarlightCabaret/Cocktail"
             #pragma multi_compile_fog
             fixed4 frag(v2f i):SV_Target
             {
-                float3 L=_WorldSpaceLightPos0.xyz;L=dot(L,L)>1e-4?normalize(L):float3(0,1,0);Look o=Follow(i,_LightColor0.rgb,L,1);
+                float3 L=_WorldSpaceLightPos0.xyz;L=dot(L,L)>1e-4?normalize(L):float3(0,1,0);Look o=Follow(i,_LightColor0.rgb,L,1,false,40,22,46);
                 float3 behind=tex2D(_StarlightBehindCocktail,i.grab.xy/i.grab.w-o.bend).rgb;float3 c=behind*o.through+o.light;UNITY_APPLY_FOG(i.fogCoord,c);return fixed4(c,1);
             }
             ENDCG
@@ -282,9 +286,15 @@ Shader "StarlightCabaret/Cocktail"
             #pragma target 4.5
             #pragma multi_compile_fog
             #pragma multi_compile_fwdadd
+            #define LAMP_STEPS 20
+            #define LAMP_SLICES 6
+            #define LAMP_ICE 24
             fixed4 frag(v2f i):SV_Target
             {
-                float3 L=normalize(_WorldSpaceLightPos0.xyz-i.world*_WorldSpaceLightPos0.w);UNITY_LIGHT_ATTENUATION(a,0,i.world);Look o=Follow(i,_LightColor0.rgb*a,L,0);
+                float3 L=normalize(_WorldSpaceLightPos0.xyz-i.world*_WorldSpaceLightPos0.w);UNITY_LIGHT_ATTENUATION(a,0,i.world);float3 lamp=_LightColor0.rgb*a;
+                // (Where the lamp hardly reaches there is nothing to add: a two-hundred-fiftieth is less than the picture can show.)
+                [branch] if(max(lamp.r,max(lamp.g,lamp.b))<.004)return 0;
+                Look o=Follow(i,lamp,L,0,true,LAMP_STEPS,LAMP_SLICES,LAMP_ICE);
                 float3 c=o.light;UNITY_APPLY_FOG_COLOR(i.fogCoord,c,fixed4(0,0,0,0));return fixed4(c,1);
             }
             ENDCG

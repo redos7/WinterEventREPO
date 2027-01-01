@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.38.1
+
+- **No more stumble every twenty seconds.** The picture used to stop for a moment, three times a minute, the whole evening.
+- Glass balls on the great tree no longer make the picture stop when you come near.
+- A counter full of glasses costs your computer about half of what it did.
+- **Nothing gets lost while you mix.** What you are given or take out of your bag meanwhile goes into the bag when the cocktail is ready.
+- **Behind the counter, E does what you look at.** Look at the counter and the glass goes down, even with the guest right in front of you. Look at the guest and hold E, and it is theirs. Before, you took a sip of their drink.
+- A drink left on the counter for five minutes goes back into its owner's bag, if he is still here and has room for it. Before, it was thrown away.
+- Set down a glass from your bag and it no longer knocks over the ones beside it.
+- If you press a glass's number while it is still moving, it is done a moment later. Before, nothing happened.
+- The Firebird and the Midnight Sentinel sit down neatly: wings, tail and key no longer go through the back of a seat. Ded Moroz and Snegurochka sit just as neatly on the bar's chairs.
+- The prison's walls stop a cup or a glass you hold close to you.
+- 2.38.0 and 2.38.1 play together. The drinks and the prison's walls are the server's part and come when it is restarted.
+- **Картинка больше не спотыкается каждые двадцать секунд.** Раньше она замирала на миг три раза в минуту, весь вечер.
+- Стеклянные шары на большой ёлке больше не заставляют картинку замирать, когда вы подходите.
+- Стойка, полная бокалов, нагружает компьютер примерно вдвое меньше.
+- **Пока вы смешиваете, ничего не пропадает.** Всё, что вам подарили или что вы достали за это время, ляжет в инвентарь, когда коктейль будет готов.
+- **За стойкой E делает то, на что вы смотрите.** Смотрите на стойку, и бокал встанет на неё, даже если гость прямо перед вами. Смотрите на гостя и держите E, и бокал перейдёт к нему. Раньше вы отпивали из чужого бокала.
+- Напиток, который простоял на стойке пять минут, возвращается в инвентарь хозяина, если тот ещё здесь и место есть. Раньше его выбрасывали.
+- Ставите бокал из инвентаря на стойку, и он больше не сбивает соседние.
+- Нажали цифру бокала, пока он ещё в движении: всё сработает через мгновение. Раньше не происходило ничего.
+- Жар-птица и Страж полуночи садятся аккуратно: крылья, хвост и ключ больше не проходят сквозь спинку. Дед Мороз и Снегурочка так же аккуратно сидят на стульях бара.
+- Стены тюрьмы не пропускают чашку или бокал, которые вы держите близко к себе.
+- 2.38.0 и 2.38.1 играют вместе. Напитки и стены тюрьмы исправляет сервер, это придёт с его перезапуском.
+
 ## 2.38.0
 
 - **Take a cocktail with your hand.** The bar's glasses are things of the world now: grab one from the counter, carry it, turn it with the rotate key, set it down anywhere, throw it. Tip it and it pours: into another glass, onto the floor, into a friend's mouth. Look up and hold E to drink.

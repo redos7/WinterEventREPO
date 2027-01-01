@@ -62,7 +62,7 @@ impl SlatePlan {
         let [w, h, d] = self.solid;
         ColliderBuilder::cuboid(w * 0.5, h * 0.5, d * 0.5)
             .position(Pose::from_parts(centre + Vector::new(self.at[0], h * 0.5, self.at[1]), Rotation::from_rotation_y(self.yaw.to_radians())))
-            .collision_groups(door_groups(false))
+            .collision_groups(ground_groups())
             .friction(0.7)
             .build()
     }

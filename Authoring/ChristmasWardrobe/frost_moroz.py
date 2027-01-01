@@ -138,7 +138,7 @@ def belt():
     n = 11; y0 = .824; hx = .050
     for i in range(n):
         a = np.linspace(tau * i / n, tau * (i + 1) / n, 6) + .05; v = np.linspace(1, -1, 4)[:, None]; G = ring(.3560 - .004 * v ** 2 + .0022 * np.sin(a * 9)[None] * v, a[None], y0 + v * hx + .0025 * np.sin(a * 5)[None]); Piece(BODY, G, K['brocade'], out=(0, y0, 0), far=True)
-    a = np.linspace(0, tau, 12); Piece(BODY, np.stack([ring(r, a, np.full(12, y)) for r, y in ((.354, y0 + hx), (.330, y0 + hx + .004))]), K['gold'], out=(0, y0 - .2, 0), shade=.5); Piece(BODY, np.stack([ring(r, a, np.full(12, y)) for r, y in ((.330, y0 - hx - .004), (.354, y0 - hx))]), K['gold'], out=(0, y0 + .2, 0), shade=.4)
+    a = np.linspace(0, tau, 48); Piece(BODY, np.stack([ring(r, a, np.full(48, y)) for r, y in ((.354, y0 + hx), (.330, y0 + hx + .004))]), K['gold'], out=(0, y0 - .2, 0), shade=.5); Piece(BODY, np.stack([ring(r, a, np.full(48, y)) for r, y in ((.330, y0 - hx - .004), (.354, y0 - hx))]), K['gold'], out=(0, y0 + .2, 0), shade=.4)
     # The knot of the sash on his left hip, two tassels under it.
     a0 = radians(-23); at = ring(.378, a0, .822); o = unit(at * (1, 0, 1)); r_ = np.cross((0, 1., 0), o); U = np.array((0, 1., 0)); G = lathe([(.0001, .020), (.018, .017), (.026, .006), (.024, -.010), (.016, -.018)], at, o, 10, oval=(1, 1.25)); Piece(BODY, G, K['brocade'], uv=(.30, .25, .70, .75), out=at, far=True, sky=.95, shade=1.45)
     for s, l, w in ((1, .050, .017), (-1, .046, .015)): P = [at + o * .004, at + r_ * s * l * .8 + U * .030 + o * .012, at + r_ * s * l * 1.15 + U * .004 + o * .010, at + r_ * s * l * .75 - U * .020 + o * .006, at + o * .004]; tube(BODY, spline(np.array(P), 13), w * .62, K['cord'], 6, False, 1, up=o, squash=.7, sky=.95, shade=1.55)

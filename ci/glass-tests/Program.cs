@@ -1,5 +1,6 @@
 using System;
 using StarlightCabaret;
+using UnityEngine;
 
 // What is in a glass of the bar and how it runs out (Mod/GlassFill.cs, DrinkPour.OfGlass; the world: Server/src/glass_vessels.rs, pour.rs). Needs the game's UnityEngine.CoreModule.dll.
 // dotnet run --project ci/glass-tests
@@ -46,4 +47,22 @@ for (int k = 0; k < 12; k++)
 foreach (var (index, flags, a, b) in new[] { (254, 3, 0xfe, 0x03), (255, 9, 0xff, 0x09), (256, 9, 0x00, 0x19), (303, 2, 0x2f, 0x12) })
     Check(PropFrame.Index((byte)a, (byte)b) == index && PropFrame.Asleep((byte)b) == ((flags & 1) != 0) && PropFrame.Holders((byte)b) == flags >> 1, $"prop {index} with flags {flags} is read out of {a:x2} {b:x2}");
 Check(PropFrame.Props(0xff, 0x28) == 255 && PropFrame.Entries(0x28) == 40 && PropFrame.Props(0x2f, 0x68) == 303 && PropFrame.Entries(0x68) == 40, "255 and 303 props, forty of them in the frame");
+// A glass out of the bag, about to be set down: over the wood and nearer to its holder than the 70 cm within which it touches nothing loose in the world (drinks.rs CUP_CLOSE), whoever looks at
+// whichever place of the counter's straight part (Server/data/bar.json); and this side of the row, for all but who leans on the wood: he has the row itself nearer than that.
+{
+    const float Wood = 1.04f, Row = 1.32f, Tall = .1407f; float widest = 0; for (int k = 0; k < 12; k++) widest = Math.Max(widest, GlassShape.All[k].Body(GlassShape.Drawn).radius);
+    foreach (var (who, z, high) in new[] { ("a bartender", 2.4f, 1.52f), ("a bartender close to it", 2.1f, 1.5f), ("a guest", .45f, 1.55f), ("a guest close to it", .7f, 1.52f) })
+    {
+        float nearest = 9, before = 9, foot = 9, far = 0;
+        for (float x = 10.6f; x < 13.4f; x += .13f) for (int k = 0; k < 18; k++)
+        {
+            var eye = new Vector3(x, high, z); var at = new Vector3(10.12f + k * .2544f, Wood, Row); var way = at - eye; float length = (float)Math.Sqrt(way.x * way.x + way.y * way.y + way.z * way.z); if (length > 2.4f) continue;
+            var pull = eye + way * (Math.Min(1.1f, length) / length); var held = GlassHold.Clear(eye, pull, Wood, Tall, 1);
+            nearest = Math.Min(nearest, Math.Abs(held.z - Row)); before = Math.Min(before, Math.Abs(pull.z - Row)); foot = Math.Min(foot, held.y - Tall - Wood); far = Math.Max(far, (float)Math.Sqrt(Math.Pow(held.x - x, 2) + Math.Pow(held.z - z, 2)));
+        }
+        Check((nearest > widest * 2 || who == "a guest close to it") && foot > .02f && far < .6f, $"{who}: {nearest * 100:0} cm from the row's line at the nearest (two glasses side by side need {widest * 200:0}; the grabber alone has it at {before * 100:0}), its foot {foot * 100:0} cm over the wood, {far * 100:0} cm from the eyes");
+    }
+    var e = new Vector3(0, 1.5f, 0); var p = new Vector3(0, 1.2f, 1.1f); var half = GlassHold.Clear(e, p, 1, .1f, .5f); var close = new Vector3(.2f, 1.3f, .3f);
+    Check(GlassHold.Clear(e, p, 1, .1f, 0).Equals(p) && half.z < p.z && half.z > GlassHold.Near && GlassHold.Clear(e, close, 1, .1f, 1).Equals(close), "not asked for it stays with the grabber, half way it is half way, and what is near already stays there");
+}
 Console.WriteLine(bad == 0 ? "all well" : bad + " FAILED"); return bad == 0 ? 0 : 1;

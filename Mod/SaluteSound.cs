@@ -8,11 +8,11 @@ namespace StarlightCabaret
     // all: of a crowded sky the loudest are heard, and under a roof everything steps back behind the stage and the guests' talk.
     internal static class SaluteSound
     {
-        const float Speed = 335, Near = 90, Far = 140; const int Voices = 22;
+        const float Speed = 335, Near = 90, Far = 140; const int Voices = 22, Sky = 36;
         /// The front of the hall that throws a report back, over its door.
         static readonly Vector3 House = new Vector3(0, 4, 8.5f);
         internal sealed class Ear { internal readonly HashSet<int> Played = new HashSet<int>(); internal readonly Dictionary<SaluteLoop, AudioSource> Loops = new Dictionary<SaluteLoop, AudioSource>(); internal bool Met; }
-        sealed class Voice { internal AudioSource Source; internal AudioLowPassFilter Dull; internal float Level, Until; internal bool Echo; internal TreeLoud Raised; /** What flies is heard where it flies (RED, 31 Dec): its way, when it began, how far off it was a moment ago. */ internal System.Func<float, Vector3> Way; internal float Began, Pitch, Off; }
+        sealed class Voice { internal AudioSource Source; internal AudioLowPassFilter Dull; internal float Level, Until; internal bool Echo; internal TreeLoud Raised; /** What flies is heard where it flies (RED, 31 Dec): its way, when it began, how far off it was a moment ago. */ internal System.Func<float, Vector3> Way; internal float Began, Pitch, Off; /** Made ahead, for nobody yet: as if it were not there. */ internal bool Kept; }
         static readonly List<Voice> voices = new List<Voice>(); static Transform root; static Vector3 ear; static float roofed, frame = -1;
         internal static int Heard;
 
@@ -33,13 +33,16 @@ namespace StarlightCabaret
         static void Tune(Voice v) { if (v.Way != null) Fly(v); float far = (v.Source.transform.position - ear).magnitude; v.Source.volume = Mathf.Min(1, v.Level * Gain(far) * (1 - .68f * roofed)); v.Dull.cutoffFrequency = Mathf.Lerp(v.Echo ? 1500 : 17500 / (1 + far * .019f), 950, roofed); }
         static Voice Free(float worth, int most = Voices)
         {
-            foreach (var v in voices) if (!v.Source.isPlaying && Time.unscaledTime > v.Until) return v;
-            if (voices.Count < most) { var go = new GameObject("Firework voice"); go.transform.SetParent(root, false); var s = go.AddMapSound(); s.playOnAwake = false; s.spatialBlend = 1; s.dopplerLevel = 0; s.rolloffMode = AudioRolloffMode.Custom; s.SetCustomCurve(AudioSourceCurveType.CustomRolloff, AnimationCurve.Constant(0, 1, 1)); s.maxDistance = 500; s.priority = 72; var v = new Voice { Source = s, Dull = go.AddComponent<AudioLowPassFilter>() }; v.Dull.lowpassResonanceQ = 1; voices.Add(v); return v; }
-            Voice least = null; foreach (var v in voices) if (v.Source.volume < worth && (least == null || v.Source.volume < least.Source.volume)) least = v; return least;
+            int used = 0; Voice kept = null; foreach (var v in voices) if (v.Kept) kept ??= v; else { used++; if (!v.Source.isPlaying && Time.unscaledTime > v.Until) return v; }
+            if (used < most) { if (kept == null) return Make(); kept.Kept = false; return kept; }
+            Voice least = null; foreach (var v in voices) if (!v.Kept && v.Source.volume < worth && (least == null || v.Source.volume < least.Source.volume)) least = v; return least;
         }
+        static Voice Make() { var go = new GameObject("Firework voice"); go.transform.SetParent(root, false); var s = go.AddMapSound(); s.playOnAwake = false; s.spatialBlend = 1; s.dopplerLevel = 0; s.rolloffMode = AudioRolloffMode.Custom; s.SetCustomCurve(AudioSourceCurveType.CustomRolloff, AnimationCurve.Constant(0, 1, 1)); s.maxDistance = 500; s.priority = 72; var v = new Voice { Source = s, Dull = go.AddComponent<AudioLowPassFilter>() }; v.Dull.lowpassResonanceQ = 1; voices.Add(v); return v; }
+        /// One voice more for the New Year's sky, made ahead (each is a source with two filters, and with the last chord a dozen were wanted at once). False: there are enough.
+        internal static bool Ahead(GoodsStage stage) { Listen(stage); if (voices.Count >= Sky) return false; var v = Make(); v.Raised = v.Source.gameObject.AddComponent<TreeLoud>(); v.Kept = true; return true; }
         static void Play(GoodsStage stage, string clip, Vector3 at, float level, float pitch, float wait, bool echo, float way, System.Func<float, Vector3> path = null, float raise = 1)
         {
-            var c = stage.Clip(clip); if (!c || wait < -1.6f) return; float worth = level * Gain(way); if (worth < .012f) return; var v = Free(worth, raise > 1 ? 36 : Voices); if (v == null) return; v.Source.Stop(); if (raise != 1 && !v.Raised) v.Raised = v.Source.gameObject.AddComponent<TreeLoud>(); if (v.Raised) v.Raised.Gain = raise; v.Source.ignoreListenerVolume = raise > 1; v.Source.priority = raise > 1 ? 40 : 72; v.Source.transform.position = at; v.Source.clip = c; v.Source.pitch = v.Pitch = pitch; v.Way = path; v.Off = 0; v.Began = Time.unscaledTime + wait; v.Level = echo ? level * Gain(way) / Mathf.Max(.05f, Gain((at - ear).magnitude)) : level; v.Echo = echo; v.Source.spread = way < 25 ? 20 : 50; v.Until = Time.unscaledTime + Mathf.Max(0, wait) + .05f; Tune(v); v.Source.PlayDelayed(Mathf.Max(0, wait)); Heard++; // (After a hitch rather a little late than never.)
+            var c = stage.Clip(clip); if (!c || wait < -1.6f) return; float worth = level * Gain(way); if (worth < .012f) return; var v = Free(worth, raise > 1 ? Sky : Voices); if (v == null) return; v.Source.Stop(); if (raise != 1 && !v.Raised) v.Raised = v.Source.gameObject.AddComponent<TreeLoud>(); if (v.Raised) v.Raised.Gain = raise; v.Source.ignoreListenerVolume = raise > 1; v.Source.priority = raise > 1 ? 40 : 72; v.Source.transform.position = at; v.Source.clip = c; v.Source.pitch = v.Pitch = pitch; v.Way = path; v.Off = 0; v.Began = Time.unscaledTime + wait; v.Level = echo ? level * Gain(way) / Mathf.Max(.05f, Gain((at - ear).magnitude)) : level; v.Echo = echo; v.Source.spread = way < 25 ? 20 : 50; v.Until = Time.unscaledTime + Mathf.Max(0, wait) + .05f; Tune(v); v.Source.PlayDelayed(Mathf.Max(0, wait)); Heard++; // (After a hitch rather a little late than never.)
         }
         static bool Loud(string clip) => clip is "salute_boom" or "salute_pop" or "salute_thump" or "salute_volley" or "salute_crackle" or "salute_ball";
 

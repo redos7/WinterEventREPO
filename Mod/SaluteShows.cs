@@ -56,11 +56,19 @@ namespace StarlightCabaret
             Loops.Add(new SaluteLoop { Clip = "salute_veil", Now = t => (At(t - Fuse < .92f * Draws ? t - Fuse : Draws * (.50f + .42f * Mathf.Cos((t - Fuse - .92f * Draws) * .16f))) + Vector3.up * 2, .5f * Span(Fuse + 2, Fuse + 9, t) * (1 - Span(Fuse + Breathes - 9, Fuse + Breathes - 1, t)), 1) });
         }
         Vector3 At(float t) { float k = Mathf.Clamp01(t / Draws) * 31, f = k - Mathf.Floor(k); int i = (int)k; Vector3 P(int m) => way[Mathf.Clamp(m, 0, 31)]; Vector3 a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2); return .5f * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f); }
+        /// Curtain and dust: when the comet rises, or long before that by whoever knows when it will (the great tree). Unseen until then.
+        internal void Weave()
+        {
+            if (!veil) veil = SaluteArt.Draw(Root.transform, "Northern lights", SaluteArt.Veil(), SaluteArt.Paint("SaluteVeil", "veil", m => { m.SetColor("_Low", Low); m.SetColor("_Mid", Mid); m.SetColor("_High", High); m.SetVector("_Sheet", new Vector4(11.5f, 2.7f, .85f, 0)); }));
+            if (!embers) embers = SaluteArt.Draw(Root.transform, "Its dust", SaluteArt.Embers("comet", 900), SaluteArt.Paint("SaluteBird", "embers", m => m.SetFloat("_Shed", 1)));
+        }
+        /// Still fit to be shown (its meshes and paints go when the goods' stage does).
+        internal bool Whole => Root && veil && embers && veil.sharedMaterial && embers.sharedMaterial && veil.GetComponent<MeshFilter>().sharedMesh && embers.GetComponent<MeshFilter>().sharedMesh;
         internal static readonly Color Low = new Color(.16f, 1, .42f), Mid = new Color(.03f, .66f, .82f), High = new Color(.50f, .14f, 1);
         protected override void Frame(float since, Vector3 eye, float share)
         {
             float t = since - Fuse; bool on = t > 0 && t < Breathes; if (!on) { if (veil) veil.enabled = embers.enabled = head.enabled = halo.enabled = false; return; }
-            if (!veil) { veil = SaluteArt.Draw(Root.transform, "Northern lights", SaluteArt.Veil(), SaluteArt.Paint("SaluteVeil", "veil", m => { m.SetColor("_Low", Low); m.SetColor("_Mid", Mid); m.SetColor("_High", High); m.SetVector("_Sheet", new Vector4(11.5f, 2.7f, .85f, 0)); })); embers = SaluteArt.Draw(Root.transform, "Its dust", SaluteArt.Embers("comet", 900), SaluteArt.Paint("SaluteBird", "embers", m => m.SetFloat("_Shed", 1))); }
+            Weave();
             float fade = Span(Breathes - 10, Breathes, t); block.SetVectorArray("_Way", way); block.SetVector("_WayTime", new Vector4(Draws, 0, 0, 0)); block.SetFloat("_Now", t); block.SetFloat("_Fade", fade); veil.SetPropertyBlock(block); veil.enabled = true;
             bool dusty = t < Draws + 2.6f; embers.enabled = dusty; if (dusty) { dust.SetVectorArray("_Way", way); dust.SetVector("_WayTime", new Vector4(Draws, 0, 0, 0)); dust.SetFloat("_Now", t); dust.SetVector("_Wing", new Vector4(0, 0, 1, 1)); dust.SetFloat("_Gone", 0); dust.SetFloat("_Burn", 1.3f); dust.SetFloat("_Floor", foot.y); dust.SetFloat("_Share", share); embers.SetPropertyBlock(dust); }
             var at = At(t); float comet = t < Draws ? Mathf.Clamp01(t * 5) * (1 - Span(Draws - .7f, Draws, t)) : 0; var tone = Color.Lerp(new Color(.55f, 1.4f, 1.0f), Shell.Pearl, .3f); Shell.Glow(head, card, at, tone, 2.6f * comet, .95f, 4, t, chance); Shell.Glow(halo, card, at, Turquoise, .30f * comet, 9, 0, t, chance); SaluteSky.Shine(at, Turquoise, 2.0f * comet, 7);

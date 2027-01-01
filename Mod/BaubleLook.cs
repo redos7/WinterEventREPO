@@ -12,8 +12,11 @@ namespace StarlightCabaret
         static readonly Vector4 OnGlass = new Vector4(0, -.084f, .084f, .034f), OnPlate = new Vector4(0, .0225f, .0650f, .0250f);
         internal static readonly Color[] Hues = { new Color(.72f, .035f, .07f), new Color(.05f, .16f, .62f), new Color(.03f, .36f, .17f), new Color(.86f, .52f, .12f), new Color(.40f, .09f, .52f), new Color(.80f, .84f, .92f), new Color(.86f, .30f, .36f), new Color(.05f, .46f, .56f) };
         static readonly int Hue = Shader.PropertyToID("_Hue"), LookId = Shader.PropertyToID("_Look"), T = Shader.PropertyToID("_T");
-        /// The hall as the tree sees it, and the sheet the names are written on (one cell a name, in rows of ten).
-        internal static Texture Hall, NameSheet; internal static readonly Vector4 Grid = new Vector4(10, 25, 0, 0);
+        // What the glass mirrors: the yard with its tree lit, as one sees it from just before the tree. Taken there once, without guests, and shipped.
+        // (Up to 2.38.0 every game took it for itself, a side a frame and again every 45 s: 2.4 s the first time, 80 to 90 ms each time after that.)
+        internal static Texture Hall => ShowArt.Round("bauble-yard.png");
+        /// The sheet the names are written on (one cell a name, in rows of ten).
+        internal static Texture NameSheet; internal static readonly Vector4 Grid = new Vector4(10, 25, 0, 0);
 
         /// Which one: form in bits 0..2, painting 3..4, colour 5..7.
         internal static uint Pack(int form, int painting, int colour) => (uint)(form & 7 | (painting & 3) << 3 | (colour & 7) << 5);

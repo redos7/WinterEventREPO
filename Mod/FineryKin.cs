@@ -96,12 +96,12 @@ namespace StarlightCabaret
             if (preset == Finery.Preset) return Finery.Attach(mountFor, body, own, still);
             var near = new List<Renderer>(); var far = new List<Renderer>(); var model = suits[Kind(preset)].Model;
             const string Chest = "Cosmetic Parent - Body Top", Port = "Cosmetic Parent - Wing Left", Starboard = "Cosmetic Parent - Wing Right";
-            const string Winder = "Cosmetic Parent - Winding Key", Quill = "Cosmetic Parent - Plume Head Top", Hand = "Cosmetic Parent - Hand Head Top";
+            const string Winder = "Cosmetic Parent - Winding Key", Tooth = "Cosmetic Parent - Winding Bearing", Quill = "Cosmetic Parent - Plume Head Top", Hand = "Cosmetic Parent - Hand Head Top";
             // Hinges share the guest's real sockets, including on the display form.
-            Transform left = null, right = null, torso = null, chest = null, head = null, key = null, plume = null, hand = null;
+            Transform left = null, right = null, torso = null, chest = null, head = null, bearing = null, key = null, plume = null, hand = null;
             Transform Mount(string name) => name switch
             {
-                Port or Starboard or Chest or Winder => torso ??= mountFor(Chest),
+                Port or Starboard or Chest or Winder or Tooth => torso ??= mountFor(Chest),
                 Head or Quill or Hand => head ??= mountFor(Head),
                 _ => mountFor(name)
             };
@@ -113,6 +113,7 @@ namespace StarlightCabaret
                     case Port: left = root; break;
                     case Starboard: right = root; break;
                     case Winder: key = root; break;
+                    case Tooth: bearing = root; break;
                     case Quill: plume = root; break;
                     case Hand: hand = root; break;
                     default: return;
@@ -127,7 +128,7 @@ namespace StarlightCabaret
                 var drive = chest.gameObject.AddComponent<KinDrive>();
                 drive.Configure(Kind(preset), body, near, far, own, still);
                 drive.Left = left; drive.Right = right;
-                drive.Key = key; drive.Plume = plume; drive.Hand = hand;
+                drive.Key = key; drive.Bearing = bearing; drive.Plume = plume; drive.Hand = hand;
             }
             return roots;
         }
@@ -171,7 +172,8 @@ namespace StarlightCabaret
         const float FarAt = 13;
         const int Points = 10;
         static readonly int ClockId = Shader.PropertyToID("_Clock"), FlowId = Shader.PropertyToID("_Flow"), SwayId = Shader.PropertyToID("_Sway"), HemId = Shader.PropertyToID("_Hem"),
-            FloorId = Shader.PropertyToID("_Floor"), TuckId = Shader.PropertyToID("_Tuck"), LiveId = Shader.PropertyToID("_Live"), FillId = Shader.PropertyToID("_Fill"), RibId = Shader.PropertyToID("_Rib"), FanId = Shader.PropertyToID("_Fan");
+            FloorId = Shader.PropertyToID("_Floor"), TuckId = Shader.PropertyToID("_Tuck"), LiveId = Shader.PropertyToID("_Live"), FillId = Shader.PropertyToID("_Fill"), RibId = Shader.PropertyToID("_Rib"), FanId = Shader.PropertyToID("_Fan"),
+            SeatRightId = Shader.PropertyToID("_SeatRight"), SeatUpId = Shader.PropertyToID("_SeatUp"), SeatWayId = Shader.PropertyToID("_SeatWay"), SeatBackId = Shader.PropertyToID("_SeatBack"), SeatLayId = Shader.PropertyToID("_SeatLay"), SeatRoundId = Shader.PropertyToID("_SeatRound");
         List<Renderer> near, far;
         Transform body; int kind;
         MaterialPropertyBlock block;
@@ -180,8 +182,10 @@ namespace StarlightCabaret
         Vector3 last, velocity, sway, swing, hem, trailing, ahead;
         NativeGuestView guest;
         internal float Live = 1, Fill;
-        internal Transform Left, Right, Key, Plume, Hand;
+        internal Transform Left, Right, Key, Bearing, Plume, Hand;
         float spread, plumage, winding;
+        /// How far wings, train, key and coat tails are folded away for the back of a seat, 0..1, eased.
+        SeatPlace seat; float folding, fold;
 
         internal void Configure(int which, Transform wearer, List<Renderer> close, List<Renderer> away, bool local, bool standing)
         {
@@ -220,8 +224,14 @@ namespace StarlightCabaret
             }
             bell = Mathf.Clamp(bell, -.3f, .75f); rush = Mathf.Lerp(rush, still || gathered ? 0 : Mathf.Clamp01((-here.y - 1.5f) / 5), 1 - Mathf.Exp(-8 * dt));
             sway = Vector3.ClampMagnitude(sway, .44f); hem = Vector3.ClampMagnitude(hem, .32f); lag = Mathf.Clamp(lag, -.8f, .8f);
-            if (!still && Time.unscaledTime > asked) { asked = Time.unscaledTime + .2f; gathered = Low(); }
+            if (!still && Time.unscaledTime > asked) { asked = Time.unscaledTime + .2f; gathered = Low(); } else if (!still && guest) gathered = guest.Gathered;
             tuck = Mathf.MoveTowards(tuck, gathered ? 1 : 0, dt * 4);
+            if (kind >= 4)
+            {
+                bool sits = !still && gathered && seat.Find(guest, own, FineryKin.Preset(kind)), leans = sits && seat.Kind != SeatPlace.Is.Stool; if (!sits) seat.Left(); else if (leans && !seat.Backed) seat.Guess(transform, body);
+                // (Folded by the time the body is down, a quarter of a second; out again at leisure.)
+                folding = fresh ? leans ? 1 : 0 : Mathf.MoveTowards(folding, leans ? 1 : 0, dt * (leans ? 5 : 2.4f)); fold = folding * folding * (3 - 2 * folding);
+            }
 
             var eye = Camera.main; float away = eye ? Vector3.Distance(eye.transform.position, transform.position) : 0;
             bool now = !own && !still && away > FarAt + (distant ? -1 : 1);
@@ -242,7 +252,8 @@ namespace StarlightCabaret
             block.SetVector(SwayId, new Vector4(sway.x, sway.y, sway.z, lag));
             float ripple = still ? .006f : .013f + .006f * Mathf.Min(along, 4);
             block.SetVector(HemId, new Vector4(hem.x, hem.y * .5f, hem.z, ripple + .011f * plumage));
-            block.SetVector(FloorId, ground); block.SetVector(TuckId, new Vector4(tuck * tuck * (3 - 2 * tuck), bell, .018f * rush, 0));
+            block.SetVector(FloorId, ground); block.SetVector(TuckId, new Vector4(tuck * tuck * (3 - 2 * tuck), bell, .018f * rush, fold));
+            if (fold > 0) { seat.Axes(out var toRight, out var toUp, out var toWay); block.SetVector(SeatRightId, toRight); block.SetVector(SeatUpId, toUp); block.SetVector(SeatWayId, toWay); block.SetVector(SeatBackId, seat.Shape); block.SetVector(SeatLayId, seat.Lay); block.SetVector(SeatRoundId, seat.Round); }
             if (kind == 2) { Fly(fresh || unseen, dt, step); block.SetVectorArray(RibId, told); block.SetVectorArray(FanId, fan); }
             foreach (var r in distant ? far : near) if (r) r.SetPropertyBlock(block);
             // The fitting room has framed its picture by now, so the ribbons may have their room.
@@ -269,11 +280,18 @@ namespace StarlightCabaret
             float raise = 42 * lift + (3 + 5 * Live) * breath + 4 * stroke + 9 * bell - 14 * tuck;
             float sweep = 20 * (1 - lift) + 12 * tuck + 4 * Mathf.Sin(phase - .62f) - 3 * stroke;
             float roll = lag * 10, pitch = 5 * breath - 9 * lift + 3 * stroke;
-            Left.localRotation = Quaternion.Euler(pitch - roll, -sweep, -raise + roll);
-            Right.localRotation = Quaternion.Euler(pitch + roll, sweep, raise + roll);
+            var port = Quaternion.Euler(pitch - roll, -sweep, -raise + roll); var starboard = Quaternion.Euler(pitch + roll, sweep, raise + roll);
+            if (fold > 0)
+            {
+                // Before the back of a seat they close: narrow and flat along her sides, their tips hanging down left and right of it. On a bench or a
+                // sofa they stay behind her: its side may be a hand's breadth away.
+                float stir = 1.5f * breath; port = Quaternion.Slerp(port, Quaternion.Euler(0, -Shut.y, -Shut.z - stir), fold); starboard = Quaternion.Slerp(starboard, Quaternion.Euler(0, Shut.y, Shut.z + stir), fold);
+            }
+            Left.localRotation = port; Right.localRotation = starboard; Left.localScale = Right.localScale = Vector3.Lerp(Vector3.one, seat.Wide ? Before : Beside, fold);
             plumage = .28f * breath + .74f * lift + .12f * wake;
         }
 
+        static readonly Vector3 Shut = new(0, 4, -14), Beside = new(.50f, 1, .40f), Before = new(.20f, .55f, .13f); bool drawn, placed; Vector3 keyAt, bearingAt;
         // The red seconds hand ticks in time across the room. The winding key
         // advances one tooth on every tick, gathering extra turns from movement.
         void Wind(float dt, float up, float along)
@@ -284,7 +302,9 @@ namespace StarlightCabaret
             Hand.localRotation = Quaternion.AngleAxis(6 * seconds, Vector3.forward);
             float stride = still ? 0 : Mathf.Clamp01(along / 5) * (1 - tuck);
             winding = Mathf.Repeat(winding + dt * (130 * stride + 185 * Mathf.Max(0, bell)), 360);
-            Key.localRotation = Quaternion.AngleAxis(11 + 30 * seconds + winding, Vector3.forward);
+            // Whoever leans back has no key behind him: it draws in with one turn, and comes out with one.
+            Key.localRotation = Quaternion.AngleAxis(11 + 30 * seconds + winding + 360 * fold, Vector3.forward);
+            if (fold > 0 || drawn) { drawn = fold > 0; if (!placed) { placed = true; keyAt = Key.localPosition; bearingAt = Bearing ? Bearing.localPosition : default; } float whole = Mathf.Max(1 - fold, .001f); Key.localPosition = keyAt + Vector3.forward * (.225f * fold); Key.localScale = Vector3.one * whole; if (Bearing) { Bearing.localPosition = bearingAt + Vector3.forward * (.070f * fold); Bearing.localScale = Vector3.one * whole; } }
             float wave = Mathf.Sin(flow * 2.3f), bob = stride * Mathf.Sin(flow * 4.2f);
             float lift = still ? 0 : Mathf.Clamp(up * .1f, -.6f, .6f);
             Plume.localRotation = Quaternion.Euler(3 * wave - 11 * stride - 5 * lift, lag * 11,

@@ -268,6 +268,7 @@ namespace StarlightCabaret
         /// Once an evening, when somebody has been outdoors for half a minute and nothing is going on; whoever comes later than that gets it while the yard hushes.
         void Rehearse(Vector3 eye, bool shown)
         {
+            bool calm = Fin <= 0 && (Phase == Lit && Showing < 0 || Phase == Hush || Phase == Lever || NewYearNight.Seconds > 15); if (calm && (look.Rehearsed || !shown)) Ahead(); /* (in the hall one hears the sky as well) */
             if (look.Rehearsed) return; outdoors = shown ? outdoors + Mathf.Min(.1f, Time.unscaledDeltaTime) : 0; bool soon = Phase == Hush || Phase == Lever || NewYearNight.Seconds > 15;
             if (shown && Fin <= 0 && (Phase == Lit && Showing < 0 && outdoors > 25 || soon && outdoors > 1)) look.Rehearse(eye, SaluteTime.Share);
         }

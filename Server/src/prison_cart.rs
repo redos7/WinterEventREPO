@@ -141,14 +141,14 @@ fn install_cart(physics: &mut PhysicsWorld, map: &Map) -> Option<CartBodies> {
         RigidBodyBuilder::kinematic_position_based().translation(map.point(PRISON_AT) + Vector::new(x, CART_HALF[1], z)).build(),
     );
     physics.colliders.insert_with_parent(
-        ColliderBuilder::cuboid(CART_HALF[0], CART_HALF[1], CART_HALF[2]).collision_groups(door_groups(false)).friction(0.3).build(),
+        ColliderBuilder::cuboid(CART_HALF[0], CART_HALF[1], CART_HALF[2]).collision_groups(ground_groups()).friction(0.3).build(),
         body,
         &mut physics.bodies,
     );
     let ([x, z], _) = rail_at(rail_length() - CART_HALF[0] - CART_CAUGHT / 2.);
     let heel = physics.colliders.insert(
         ColliderBuilder::cuboid(CART_HALF[2], CART_HALF[1], CART_CAUGHT / 2.).translation(map.point(PRISON_AT) + Vector::new(x, CART_HALF[1], z))
-            .collision_groups(door_groups(false)).friction(0.3).enabled(false).build(),
+            .collision_groups(ground_groups()).friction(0.3).enabled(false).build(),
     );
     Some(CartBodies { cart: body, heel })
 }

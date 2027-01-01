@@ -53,6 +53,22 @@ namespace StarlightCabaret
             ImageConversion.LoadImage(tex, Bytes(name), false); if (tex.width % 4 == 0 && tex.height % 4 == 0 && !name.EndsWith("-n.jpg")) tex.Compress(true); tex.Apply(false, true);
             return sheets[name] = tex;
         }
+        /// A picture of everything round one place: its six sides in a row (+x -x +y -y +z -z), each with its rows as the card keeps them (a cube's sides have
+        /// their first row on top, so to the eye the file stands on its head). Null if it is missing.
+        static Cubemap round; static bool turned;
+        internal static Cubemap Round(string name)
+        {
+            if (round || turned) return round; turned = true;
+            try
+            {
+                var strip = new Texture2D(2, 2, TextureFormat.RGBA32, false); ImageConversion.LoadImage(strip, Bytes(name), false); int n = strip.height; var from = strip.GetPixels32(); Object.Destroy(strip);
+                var made = new Cubemap(n, TextureFormat.RGBA32, true) { name = "Show " + name, filterMode = FilterMode.Trilinear }; var side = new Color32[n * n];
+                for (int k = 0; k < 6; k++) { for (int y = 0; y < n; y++) Array.Copy(from, (y * 6 + k) * n, side, y * n, n); made.SetPixelData(side, 0, (CubemapFace)k); }
+                made.Apply(true, true); round = made;
+            }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] " + name + ": " + e.GetType().Name + " " + e.Message); }
+            return round;
+        }
 
         internal static Mesh Mesh(string name)
         {
@@ -161,11 +177,12 @@ namespace StarlightCabaret
             foreach (string sheet in new[] { "lantern.jpg", "lantern-n.jpg", "label.jpg", "label-f.jpg", "label-n.jpg" }) { Sheet(sheet, sheet != "label.jpg"); yield return null; }
             foreach (string sheet in new[] { "card-inside.jpg", "card-back.jpg", "card-foil.png" }) { Sheet(sheet, sheet == "card-foil.png", true); yield return null; }
             for (int k = 0; k < PostcardLook.Pictures; k++) { PostcardLook.Picture(k); yield return null; }
+            Round("bauble-yard.png"); yield return null;
         }
         internal static void Forget()
         {
-            foreach (var m in paints.Values) if (m) Object.Destroy(m); foreach (var t in sheets.Values) if (t) Object.Destroy(t); foreach (var m in meshes.Values) if (m) Object.Destroy(m); if (card) Object.Destroy(card);
-            paints.Clear(); sheets.Clear(); meshes.Clear(); finishes.Clear(); files.Clear();
+            foreach (var m in paints.Values) if (m) Object.Destroy(m); foreach (var t in sheets.Values) if (t) Object.Destroy(t); foreach (var m in meshes.Values) if (m) Object.Destroy(m); if (card) Object.Destroy(card); if (round) Object.Destroy(round);
+            turned = false; paints.Clear(); sheets.Clear(); meshes.Clear(); finishes.Clear(); files.Clear();
         }
     }
 }

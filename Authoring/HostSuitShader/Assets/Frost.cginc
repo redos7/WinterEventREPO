@@ -11,6 +11,7 @@ float4 _FrostSackTurn;  // how it is turned: a quaternion (all zero: it hangs as
 // What they sit on, metres of the world: to the right from the body's place, up from the seat, the way the seat faces.
 float4 _FrostChairRight, _FrostChairUp, _FrostChairWay;
 float4 _FrostChair;     // x how far they are down in it 0..1 (0: no seat), y where its back is at the seat's height, z what it leans by a metre, w how high it is (below 0: a back without wings)
+float4 _FrostChairRound; // a round back (the bar's chairs): radius at the seat's height, what it grows by a metre, where its middle is; w 0: straight
 float4 _FrostChairLay;  // cloth under the seat's height lies on it: all of it within x to the side, none beyond y; all behind z, none before w
 float4 _FrostGlow;      // x how bright star, staff and stones are (1 at rest), y how much everything glitters, z what the maiden's stones flash by, w 0 nothing may shine (games of hiding)
 float4 _FrostRoot;      // where the staff (or the muff) stands in the mesh, in the body's frame
@@ -48,7 +49,7 @@ void FrostSit(inout float3 p, inout float3 n, float hangs)
     float far = length(s.xz); s.xz *= lerp(1, (.37 + (far - .37) * .30) / max(far, .01), hangs * step(.37, far) * smoothstep(.02, -.14, y)); float x = abs(s.x);
     // On a bench it lies on the boards, on a chair it sinks into the cushion.
     float on = _FrostChairLay.x > 1 ? .03 : -.08, lies = (1 - smoothstep(_FrostChairLay.x, _FrostChairLay.y, x)) * (1 - smoothstep(_FrostChairLay.z, _FrostChairLay.w, s.z)) * step(y, on); y = lerp(y, on + (y - on) * .10, lies);
-    float wing = clamp(x - .10, 0, .20), most = _FrostChair.y + _FrostChair.z * y + (_FrostChair.w > 0 ? 6 * wing * wing * smoothstep(-.055, .105, y) : 0); most -= 9 * smoothstep(0, .08, y - abs(_FrostChair.w));
+    float wing = clamp(x - .10, 0, .20), most = _FrostChair.y + _FrostChair.z * y + (_FrostChair.w > 0 ? 6 * wing * wing * smoothstep(-.055, .105, y) : 0); if (_FrostChairRound.w > .5) { float r = _FrostChairRound.x + _FrostChairRound.y * y; most = lerp(min(_FrostChairRound.z - sqrt(max(r * r - x * x, 0)), -sqrt(max(.0775 - x * x, 0))), -.6, smoothstep(r * 1.05, r * 1.6, x)); /* never into the robot's own trunk */ } most -= 9 * smoothstep(0, .08, y - abs(_FrostChair.w));
     float z = s.z < most ? most + (s.z - most) * .08 : s.z; float3 up = _FrostChairUp.xyz, by = _FrostChairRight.xyz * (s.x - was.x) + up * (y - was.y) + _FrostChairWay.xyz * (z - was.z);
     p += mul((float3x3)unity_WorldToObject, by) * _FrostChair.x; n = normalize(lerp(n, mul((float3x3)unity_WorldToObject, up), .7 * lies * _FrostChair.x) + 1e-5);
 }

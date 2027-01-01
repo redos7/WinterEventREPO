@@ -58,10 +58,16 @@ namespace StarlightCabaret
             whom = kind = 0; foreach (var g in all.Values) if (g.Shown && g.Holder == 0 && g.Up.y > .9f && Mathf.Abs(g.Foot.y - at.y) < .12f && new Vector2(g.Foot.x - at.x, g.Foot.z - at.z).sqrMagnitude < OnPlace * OnPlace) { whom = g.Whom; kind = g.Kind; return true; } return false;
         }
 
+        /// Whether a glass takes this spot of the counter from another, standing or fallen over (as the world has it: bar_place_blocked). Not one in a hand.
+        internal static bool Taken(Vector3 at)
+        {
+            foreach (var g in all.Values) { if (!g.Shown || g.Holder != 0) continue; var d = g.Foot + g.Up * g.Shape.Body(Size).half - at; if (d.y > -.05f && d.y < .4f && d.x * d.x + d.z * d.z < OnPlace * OnPlace) return true; } return false;
+        }
+
         // ---- shown
         internal static void Tick(GoodsStage stage)
         {
-            if (!Supported) { if (root || all.Count > 0) Clear(); return; } Read(); Refused(); var cam = Camera.main; if (!cam) return; if (!root) { root = new GameObject("Bar: glasses about").transform; root.SetParent(stage.transform, false); }
+            if (!Supported) { if (root || all.Count > 0) Clear(); return; } Read(); Refused(); Again(); var cam = Camera.main; if (!cam) return; if (!root) { root = new GameObject("Bar: glasses about").transform; root.SetParent(stage.transform, false); }
             var eye = cam.transform.position; float dt = Mathf.Min(Time.deltaTime, .05f), time = Time.time; if (all.Count > 0) CocktailGlass.Clock((float)(stage.Now % 3600));
             foreach (var g in all.Values)
             {
@@ -127,7 +133,18 @@ namespace StarlightCabaret
         /// The world would not let one take it: somebody else's, still kept for him. The hand opens at once, with the words. Or all of them are out: the cocktail stays a good in the hand.
         static void Refused()
         {
-            float at = NativeCabaretClient.LastErrorAt; if (at <= errorSeen) return; errorSeen = at; string why = NativeCabaretClient.LastError; if (why == "glasses_out") BagBar.Say(BarWorld.Refusal(why)); if (why != "kept_for_guest") return; BagBar.Say(BarWorld.Refusal(why)); var grabber = PhysGrabber.instance; if (grabber && grabber.grabbed && NativeProps.InHand < 0) grabber.ReleaseObject(-1, .5f);
+            float at = NativeCabaretClient.LastErrorAt; if (at <= errorSeen) return; errorSeen = at; string why = NativeCabaretClient.LastError; if (why == "glasses_out") BagBar.Say(BarWorld.Refusal(why)); if (why == "goods_busy" && at - asked < 1) Later(); if (why != "kept_for_guest") return; BagBar.Say(BarWorld.Refusal(why)); var grabber = PhysGrabber.instance; if (grabber && grabber.grabbed && NativeProps.InHand < 0) grabber.ReleaseObject(-1, .5f);
+        }
+
+        // The key of the cell pressed while the cocktail is still on its way into the hand, or at the lips: the world takes no change then (`goods_busy`). The press is not lost and not passed over in
+        // silence: it is said, and asked again until the movement is over (a gulp takes 1.3 s). Pressed anew, put away or taken otherwise meanwhile, it is forgotten.
+        static float asked = -9, again = -1; static int tries, waitsFor;
+        internal static void Asks() { asked = Time.unscaledTime; if (again < 0) { tries = 0; waitsFor = GoodsStage.InMyHand ?? 0; } again = -1; }
+        static void Later() { if (tries++ == 0) BagBar.Say(L.T("Секунду: бокал ещё в движении")); if (tries <= 6) again = Time.unscaledTime + .3f; }
+        static void Again()
+        {
+            if (again < 0 || Time.unscaledTime < again) return; bool still = CocktailKind.Is(waitsFor) && GoodsStage.InMyHand == waitsFor && NativeProps.InHand < 0; if (!still) { again = -1; tries = 0; return; }
+            Goods.Glass(true);
         }
 
         // ---- the use key with one in the hand: a gulp; held, a throw; looking up, gulp after gulp (as with a cup: CabaretDrinks.Use)
@@ -150,10 +167,13 @@ namespace StarlightCabaret
         {
             nextGulp = Time.unscaledTime + CocktailKind.GulpSeconds; g.Fill.Swallow(Part); BarWorld.Sip(); var stage = GoodsStage.Instance; if (!stage) return; stage.Sound("bar_gulp", g.Foot, .30f, Random.Range(.94f, 1.07f)); if (g.Fill.Now - Part < GlassFill.Dregs) stage.Sound("bar_empty", g.Foot, .22f, Random.Range(.97f, 1.04f));
         }
+        /// How far the glass in the hand is drawn in from over the row on the counter (0 to 1: GlassHold.cs), and the word that one looks at a place there (BarMix.cs, every frame).
+        internal static float Clears { get; private set; } static float overTill = -9;
+        internal static void OverCounter() => overTill = Time.unscaledTime + .2f;
         /// The glass comes to the mouth and leans as far as what is in it allows, and goes down again (NativeProps.Pulling does the way). Here, not in Use: another key's hint may take that turn away in the middle of a gulp.
         static void Mouth()
         {
-            var g = Own; if (g == null) { mouth = 0; return; } bool drinks = g.Id == mouthOf && Time.unscaledTime < mouthTill; float dt = Time.unscaledDeltaTime; mouth = Mathf.MoveTowards(mouth, drinks ? 1 : 0, dt * (drinks ? 2.8f : 2.6f));
+            var g = Own; Clears = g != null && FestiveShop.KeepsItself(g.Index) ? Mathf.MoveTowards(Clears, Time.unscaledTime < overTill ? 1 : 0, Time.unscaledDeltaTime * 8) : 0; if (g == null) { mouth = 0; return; } bool drinks = g.Id == mouthOf && Time.unscaledTime < mouthTill; float dt = Time.unscaledDeltaTime; mouth = Mathf.MoveTowards(mouth, drinks ? 1 : 0, dt * (drinks ? 2.8f : 2.6f));
             float tip = Mathf.Clamp(g.Pour.Lean(Mathf.Max(.02f, g.Fill.Now)) * Mathf.Rad2Deg - 2, 6, 82); NativeProps.AtMouth = mouth; NativeProps.MouthTip = Mathf.Lerp(NativeProps.MouthTip, drinks && mouth > .7f ? tip : 0, 1 - Mathf.Exp(-dt * 9));
         }
     }

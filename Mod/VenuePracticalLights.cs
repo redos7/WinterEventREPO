@@ -147,7 +147,7 @@ namespace StarlightCabaret
         readonly Transform moon,cirrus,aurora,starField;
         readonly Material[] veils;readonly Light[] candles;
         Mesh auroraMesh;Vector3[] auroraRest,auroraWave;
-        float nextFrame,nextReflection;readonly ReflectionProbe reflection;int reflectionRender=-1;
+        float nextFrame;readonly ReflectionProbe reflection;int reflectionRender=-1;bool reflected;
         public VenuePracticalLights(GameObject root, Material[] materials, Material animatedFire)
         {
             reflection=root.GetComponentInChildren<ReflectionProbe>();
@@ -176,6 +176,23 @@ namespace StarlightCabaret
             return 1f + .125f * Noise(t * 2.7f, seed) + .045f * Noise(t * 6.15f, seed + 7.3f);
         }
         static float Chase(float t,float phase)=>.5f+.5f*Mathf.Cos(t*1.36f-phase);
+        // What the whole estate reflects is one picture of its yard, sky and moon, taken from above the roofs. Unity does take it
+        // a side a frame, yet one frame of every such picture lasts 50 to 500 ms, whatever is left out of it; up to 2.38.0 it was
+        // taken anew every twenty seconds, all evening. Now it is taken only where nobody sees that frame, behind the loading
+        // picture: as soon as the venue is drawn, and once more when the hall is whole. After that it stays.
+        static readonly HarmonyLib.AccessTools.FieldRef<LoadingUI,bool> Arrived=HarmonyLib.AccessTools.FieldRefAccess<LoadingUI,bool>("levelAnimationCompleted");
+        static bool Loading{get{var picture=LoadingUI.instance;return picture&&picture.gameObject.activeInHierarchy&&!Arrived(picture);}}
+        void Reflect()
+        {
+            if(reflectionRender>=0)
+            {
+                if(!Loading){reflected=true;return;}
+                if(HallStaging.Loading||!reflection.IsFinishedRendering(reflectionRender))return;
+                reflected=true;
+            }
+            reflectionRender=reflection.RenderProbe();
+            Debug.Log("[Starlight Cabaret] The estate's reflections are taken "+(Loading?"behind the loading picture":"in sight")+(reflected?", the hall is whole":""));
+        }
         public void Tick(float t)
         {
             if(t<nextFrame)return;
@@ -183,8 +200,7 @@ namespace StarlightCabaret
             // Keep scheduling local so a clock reset never stalls updates.
             if(CabaretNetwork.Online)t=EstateCue.LightSeconds;
             moon.localRotation=VenueSky.MoonPose;
-            // Capture only after the venue is visible, above its roof; amortize six faces.
-            if(Time.unscaledTime>=nextReflection&&(reflectionRender<0||reflection.IsFinishedRendering(reflectionRender))){reflectionRender=reflection.RenderProbe();nextReflection=Time.unscaledTime+20f;}
+            if(!reflected)Reflect();
             // The stars stand still: NightSky sets the constellations where the painted Milky Way expects them.
             cirrus.localRotation=Quaternion.Euler(0,Mathf.Repeat(t*.40f,360),0);
             aurora.localRotation=Quaternion.Euler(2*Mathf.Sin(t*.064f),6*Mathf.Sin(t*.025f),1.65f*Mathf.Sin(t*.043f));

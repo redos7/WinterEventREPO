@@ -38,6 +38,11 @@ float3 Hang(float3 p, float t)
     if (under > 0) { p += _Floor.xyz * under; p.xz *= 1 + min(under, .4) * .45; }
     return p;
 }
+// (The finery's own surface knows seats and says so before it takes this file in: FineryKin.shader, Seat.cginc. The host's suits, which share it, do not.)
+#ifndef KIN_DRAPE
+#define KIN_DRAPE(p, t) Hang(p, t)
+#endif
+float3 Drape(float3 p, float t) { return KIN_DRAPE(p, t); }
 float3 Turn(float3 p, float3 axis, float a) { float s, c; sincos(a, s, c); return p * c + cross(axis, p) * s + axis * dot(axis, p) * (1 - c); }
 // Where a dragonfly is, from its home: s is its side, -1 or 1.
 float3 Flight(float s) { float t = _Clock + s * 3.1; return float3(.050 * sin(t * .83) + .012 * sin(t * 5.1), .035 * sin(t * 1.31) + .008 * sin(t * 6.7), .055 * sin(t * .61 + 1)) + _Sway.xyz * .7; }
@@ -71,7 +76,7 @@ void Move(inout float3 p, inout float3 n, float4 pivot, float4 axis, float4 at)
         // The shading follows the cloth: two neighbours are moved with each point.
         float3 a = normalize(cross(n, abs(n.y) < .9 ? float3(0, 1, 0) : float3(1, 0, 0))), b = cross(n, a);
         const float e = .012; float3 p1 = p + a * e, p2 = p + b * e; float t = axis.w;
-        p = Hang(p, t); p1 = Hang(p1, max(0, t - a.y * e)); p2 = Hang(p2, max(0, t - b.y * e));
+        p = Drape(p, t); p1 = Drape(p1, max(0, t - a.y * e)); p2 = Drape(p2, max(0, t - b.y * e));
         float3 m = cross(p1 - p, p2 - p); float l = length(m);
         if (l > 1e-7) { m /= l; n = dot(m, n) < -.2 ? -m : m; }
         return;

@@ -113,7 +113,7 @@ fn install_prison(physics: &mut PhysicsWorld, map: &Map) -> Option<[ColliderHand
         last.push(physics.colliders.insert(
             ColliderBuilder::cuboid(w * 0.5, h * 0.5, d * 0.5)
                 .translation(centre + Vector::new(x, y, z))
-                .collision_groups(door_groups(false))
+                .collision_groups(ground_groups())
                 .friction(0.7)
                 .build(),
         ));

@@ -10,7 +10,7 @@ namespace StarlightCabaret
     // one: to the friend before one, else thrown, put on, set down. With empty hands it asks for a piece of a friend's.
     internal sealed partial class GoodsStage
     {
-        const float Grace = .26f, Full = 1f, AskFar = 2.5f;
+        internal const float Grace = .26f; const float Full = 1f, AskFar = 2.5f;
         float pressedAt = -1, heldFor, nextUse, nextBag; bool wasDown, lasting; int lastFrame = -9, friend; float friendLook; string friendName = "";
         /// For the checks: the use key as a check holds it down (null: the keyboard).
         internal static bool? Holding = null;
@@ -32,6 +32,10 @@ namespace StarlightCabaret
         }
         /// A friend stands before me whom I would treat.
         internal static bool Offering => Active && me.Friend() != 0;
+        /// Who that is (0: nobody), where he has his mouth, and the hint that a held key gives him what one carries.
+        internal static int Treats => Active ? me.Friend() : 0;
+        internal static bool TreatsAt(out Vector3 mouth) { mouth = default; int who = Treats; if (who == 0 || !me.Pose(who, out var h)) return false; mouth = h.Mouth; return true; }
+        internal static string TreatHint(KeyCode key, string offer) => key + L.T("   Удерживать — ") + char.ToLower(offer[0]) + offer.Substring(1) + ": " + me.friendName;
         static bool HandsBusy => NativeProps.InHand >= 0 || PhysGrabber.instance && PhysGrabber.instance.grabbed;
 
         /// The use key, if one of these has it. Called where the hall gives out that key (CabaretPlugin.cs).

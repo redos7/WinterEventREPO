@@ -384,7 +384,7 @@ impl Room {
         if self.players.values().any(within) {
             return;
         }
-        let made = ColliderBuilder::cuboid(size[0] / 2., size[1] / 2., size[2] / 2.).position(pose).collision_groups(door_groups(false)).friction(0.3).build();
+        let made = ColliderBuilder::cuboid(size[0] / 2., size[1] / 2., size[2] / 2.).position(pose).collision_groups(ground_groups()).friction(0.3).build();
         self.jail.escape.ways.ajar = Some(self.physics.colliders.insert(made));
         self.revision += 1;
     }
@@ -723,7 +723,7 @@ impl Room {
         if self.players.values().any(|p| p.wing.is_none() && !p.mine && !p.in_doorway() && there(self.physics.bodies[p.body].translation())) {
             return;
         }
-        let made = shapes.into_iter().map(|s| self.physics.colliders.insert(s.collision_groups(door_groups(false)).friction(0.6).build())).collect();
+        let made = shapes.into_iter().map(|s| self.physics.colliders.insert(s.collision_groups(ground_groups()).friction(0.6).build())).collect();
         self.jail.escape.ways.yard[k] = made;
     }
     /// How each of them comes out: when, from where on the estate, how fast; the first out of the shed on the truck.

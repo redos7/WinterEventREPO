@@ -102,7 +102,7 @@ fn door_groups(inside: bool) -> InteractionGroups {
     groups
 }
 
-/// What the estate is built of. It stops also what somebody holds close to his body (drinks.rs, cup_close_groups: of a group of its own, so that it touches neither him nor other guests).
+/// What the estate, the bar and the prison are built of. It stops also what somebody holds close to his body (drinks.rs, cup_close_groups: of a group of its own, so that it touches neither him nor other guests).
 fn ground_groups() -> InteractionGroups {
     let mut groups = door_groups(false);
     groups.filter = Group::GROUP_1 | Group::GROUP_5;

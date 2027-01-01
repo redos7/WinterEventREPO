@@ -169,14 +169,14 @@ namespace StarlightCabaret
         }
         // ---- the rehearsal. What a graphics card has never drawn it must first prepare, and so must we: the sky's list, every kind of shell, the paper, the light on the roofs (the first
         // shell of an evening has the whole estate surveyed from above). All of that once, long before, a piece every few frames: the same sky, six hundred metres under the ground.
-        TreeSky trial, ready; VeilLook lights; int rehearsed; static readonly float[] cues = { 10.6f, 12.6f, 13.6f, 15.6f, 18.4f, 27.8f, 34.4f, 42.7f, 43.2f }; const int Between = 5;
+        TreeSky trial, ready; VeilLook lights; MeshRenderer gleam; readonly MaterialPropertyBlock gleams = new(); int rehearsed; static readonly float[] cues = { 10.6f, 12.6f, 13.6f, 15.6f, 18.4f, 27.8f, 34.4f, 42.7f, 43.2f }; const int Between = 5;
         internal bool Rehearsed => rehearsed > (cues.Length + 1) * Between;
         /// One frame of it.
         internal void Rehearse(Vector3 eye, float share)
         {
             if (!Ready || Rehearsed) return; int k = rehearsed / Between, at = rehearsed++ % Between; if (rehearsed > 1) longest = Mathf.Max(longest, Time.unscaledDeltaTime); if (!SaluteArt.Ready) { rehearsed = int.MaxValue / 2; return; }
             if (k < cues.Length) { trial ??= new TreeSky(Root.transform.position + Vector3.down * 600); if (at < 2) trial.Draw(cues[k], eye, share); }
-            else { var deep = Root.transform.position + Vector3.down * 600; lights ??= new VeilLook(null, deep, 5, deep + Vector3.forward * 9); if (at < 2) lights.Draw(SaluteLook.Fuse + 4, eye, share); }
+            else { var deep = Root.transform.position + Vector3.down * 600; lights ??= new VeilLook(null, deep, 5, deep + Vector3.forward * 9); if (at < 2) { lights.Draw(SaluteLook.Fuse + 4, eye, share); if (!gleam) { gleam = Shell.Card(lights.Root.transform, "Glow", 1); gleam.localBounds = new Bounds(Vector3.zero, Vector3.one * 1600); /* (a small card: so far down it would be left out as unseen, and never prepared) */ } Shell.Glow(gleam, gleams, deep, Color.white, 1, 1, 0, 0, 0); } }
             if (Rehearsed) { trial?.Drop(); trial = null; lights?.Drop(); lights = null; ready = new TreeSky(Root.transform.position + Vector3.down * GreatTree_.Stage); Debug.Log("[Starlight Cabaret] The great tree has rehearsed its finale in " + rehearsed + " frames, the longest " + (longest * 1000).ToString("F0") + " ms"); }
         }
         bool Rehearsing => rehearsed > 0 && !Rehearsed;

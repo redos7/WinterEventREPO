@@ -1,6 +1,7 @@
 // A mod older than this world does not stay in (owner, 25 Dec 2026): it would not know half of what it is shown.
 //
-// The world's version is that of the mod it was built with (Mod/manifest.json). It is published as `mod` in the state; a
+// From which mod on it lets in is a word of its own (OLDEST_MOD, since 2.38.1: a mod-only or a harmless release must not turn out an evening's
+// guests). It is published as `mod` in the state; a
 // client that knows the word compares it with its own before it goes in and says so itself. Every client since 2.30
 // reports its ping every three seconds; one that knows the word adds its version there. A report without a version is an
 // older mod's: that player's row is marked `removed` with the reason, which those mods show on the way back to the menu.
@@ -11,10 +12,15 @@
 // Not a kick: no block, whoever has updated comes straight in. A newer mod than the world is welcome: many releases
 // change the mod only.
 
-static WORLD_MOD: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+/// The oldest mod this world lets in; {server} in the words. RAISE IT whenever an older mod would show or do something wrong in this world
+/// (new state it does not know, new commands): 2.38.0 brought the bar's glasses as things of the world, 2.38.1 changes nothing an older one sees.
+const OLDEST_MOD: &str = "2.38.0";
+static WORLD_MOD: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| OLDEST_MOD.to_string());
+/// The mod this world was built with (Mod/manifest.json).
+fn built_with() -> String {
     let manifest: Value = serde_json::from_str(include_str!("../../Mod/manifest.json")).expect("the mod's manifest");
     manifest["version_number"].as_str().expect("the mod's version").to_string()
-});
+}
 
 /// The longest line sent to a mod that shows it as the reason of a kick.
 const OLDER_MAX: usize = 200;
@@ -49,7 +55,7 @@ fn old_mod_words(file: Option<Value>) -> Value {
 pub fn old_mod_read(dir: &std::path::Path) {
     let path = dir.join("old_mod.json");
     let file = std::fs::read(&path).ok().and_then(|b| serde_json::from_slice(&b).map_err(|e| eprintln!("old_mod.json is not read: {e}")).ok());
-    eprintln!("old mods: the world is {}, words {}", *WORLD_MOD, if file.is_some() { "from old_mod.json" } else { "plain" });
+    eprintln!("old mods: the world is {}, it lets in from {} on, words {}", built_with(), *WORLD_MOD, if file.is_some() { "from old_mod.json" } else { "plain" });
     let _ = OLD_MOD.set(old_mod_words(file));
 }
 fn old_mod() -> &'static Value { OLD_MOD.get_or_init(|| old_mod_words(None)) }
@@ -100,6 +106,19 @@ mod mod_version_tests {
         assert!(mod_number("2.34.100") > mod_number("2.34.89") && mod_number("2.35.0") > mod_number("2.34.999"));
         for bad in ["", "2.34", "2.34.x", "2.34.8.1", "-1.0.0"] { assert_eq!(mod_number(bad), None, "{bad}"); }
         assert!(mod_number(&WORLD_MOD).is_some());
+    }
+
+    #[test]
+    fn whom_the_world_lets_in_is_decided_anew_for_every_new_series() {
+        let (oldest, built) = (mod_number(OLDEST_MOD).unwrap(), mod_number(&built_with()).unwrap());
+        assert!(oldest <= built, "nobody could come in: {OLDEST_MOD} asked for, built with {}", built_with());
+        assert_eq!(oldest[..2], built[..2], "a new x.y ({}): may an older mod really play on this world? Then say so in OLDEST_MOD", built_with());
+        // The released one before stays in, the one before that does not.
+        let mut r = room();
+        ping(&mut r, 1, Some("2.38.0"));
+        ping(&mut r, 2, Some("2.37.1"));
+        assert_ne!(row(&r, 1)["removed"], json!(true));
+        assert_eq!(row(&r, 2)["removed"], json!(true));
     }
 
     #[test]

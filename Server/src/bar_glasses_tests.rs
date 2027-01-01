@@ -448,6 +448,89 @@ fn held_close_to_a_wall_it_stays_on_this_side_of_it() {
     assert!(least < 0., "this is what it was about: {least:.2}");
 }
 
+/// Nothing that is built on this side of the moon door lets through what somebody holds close to his body: no wall, floor or door of the estate, of the bar, of the prison.
+#[test]
+fn no_wall_lets_through_what_is_held_close() {
+    let r = evening(1);
+    let loose: Vec<ColliderHandle> = r.props.iter().map(|p| p.collider).chain(r.players.values().map(|p| p.collider)).collect();
+    let (walls, open): (Vec<_>, Vec<_>) = r.physics.colliders.iter().filter(|(h, c)| !loose.contains(h) && c.collision_groups().memberships.bits() & Group::GROUP_1.bits() != 0)
+        .partition(|(_, c)| c.collision_groups().filter.bits() & Group::GROUP_5.bits() != 0);
+    let where_: Vec<Vector> = open.iter().map(|(_, c)| c.position().translation).take(5).collect();
+    assert!(walls.len() > 800 && open.is_empty(), "{} hold, {} do not, the first at {where_:?}", walls.len(), open.len());
+}
+
+/// Setting down between the others, ten times, as V played it on 31 Dec (glass7): every second place taken, eyes ahead, a glass out of the bag, eyes to a place, the key. `near`: held as the mod
+/// holds it since then (Mod/GlassHold.cs: so far from the eyes, so far over the wood); none: 1.1 m out, as in 2.38.0. How many of the others were moved or spilt, and by what.
+fn set_down_between_the_others(near: Option<(f32, f32)>) -> (usize, Vec<String>) {
+    let (mut hurt, mut told) = (0, vec![]);
+    for (standing, coming) in [([61, 65, 62, 64], [66, 63, 67, 68, 71]), ([66, 67, 71, 70], [61, 65, 69, 62, 63])] {
+        let mut r = evening(2);
+        stand(&mut r, 1, 11.6, 2.4);
+        for (kind, place) in standing.into_iter().zip([3u8, 5, 7, 9]) {
+            let (tick, pose) = (r.tick, r.bar_glass_stands(usize::from(kind - COCKTAIL), place.into(), 1.));
+            let i = r.bar_glass_out(&ware(kind), tick, pose, 1).unwrap();
+            r.bar_glass_placed(i, place.into(), 0, false);
+            r.bar.top[usize::from(place)] = Some(Served { ware: ware(kind), born: tick, id: 1, since: tick, whom: 0, name: "guest 1".into(), slid: false, glass: Some(i) });
+        }
+        steps(&mut r, 0.5);
+        // Eyes that way, and the hand where the game (or the mod) has it for that.
+        let gaze = |r: &mut Room, way: Vector, half: f32| {
+            let eye = r.eye(&r.players[&1]);
+            let way = way.normalize();
+            let mut pull = eye + way * 1.1;
+            let flat = way.x.hypot(way.z) * 1.1;
+            if let Some((near, over)) = near.filter(|n| flat > n.0) {
+                pull = eye + way * 1.1 * (near / flat);
+                pull.y = pull.y.max(r.counter_place(0).y + half + over);
+            }
+            let p = &r.players[&1];
+            let input = Input { seq: p.last_seq + 1, yaw: way.x.atan2(way.z).to_degrees(), pitch: (-way.y).atan2(way.x.hypot(way.z)).to_degrees(), pull: Some(pull.to_array()), ..Default::default() };
+            r.input(1, input).unwrap();
+            r.step();
+        };
+        for (kind, place) in coming.into_iter().zip([4u8, 6, 8, 2, 10]) {
+            let half = glass_shape(usize::from(kind - COCKTAIL)).0;
+            let ahead = Vector::new(0., -0.14, -0.99);
+            for _ in 0..crate::ticks(0.25) { gaze(&mut r, ahead, half); }
+            let was: Vec<(usize, Vector, f32)> = (0..GLASS_BLANKS).filter(|i| r.glasses[*i].out.is_some()).map(|i| (i, self::place(&r, i), out(&r, i).amount)).collect();
+            give(&mut r, 1, ware(kind));
+            goods(&mut r, 1, json!({"op":"take","kind":kind})).unwrap();
+            let mine = r.bar_glass_held(1).expect("in the grabber");
+            for _ in 0..crate::ticks(0.4) { gaze(&mut r, ahead, half); }
+            // The eyes go there in 0.45 s, softly, rest half a second, and the key.
+            let turn = crate::ticks(0.45);
+            for t in 0..=turn {
+                let k = t as f32 / turn as f32;
+                let to = r.counter_place(place.into()) - r.eye(&r.players[&1]);
+                gaze(&mut r, ahead.lerp(to.normalize(), k * k * (3. - 2. * k)), half);
+            }
+            for _ in 0..crate::ticks(0.5) { let to = r.counter_place(place.into()) - r.eye(&r.players[&1]); gaze(&mut r, to, half); }
+            let set = bar(&mut r, 1, json!({"op":"serve","place":place}));
+            steps(&mut r, 1.);
+            for (i, at, amount) in was {
+                let up = (*r.physics.bodies[r.props[r.glasses[i].prop].body].rotation() * Vector::Y).y;
+                let (moved, left) = (self::place(&r, i).distance(at), r.glasses[i].out.as_ref().map_or(0., |o| o.amount));
+                if up < 0.95 || moved > 0.03 || amount - left > 0.02 { hurt += 1; told.push(format!("{kind} to place {place}: glass {i} moved {moved:.2} m, {left:.2} left of {amount:.2}")); }
+            }
+            let stands = r.glasses[mine].out.as_ref().is_some_and(|o| o.place == Some(usize::from(place)) && o.amount > 0.98);
+            if near.is_some() { assert!(set.is_ok() && stands, "{kind} stands full on place {place}: {set:?}"); }
+        }
+    }
+    (hurt, told)
+}
+/// The key sets it down in one jump: what fell had fallen before, to the glass that hung in the row and went along with the eyes.
+#[test]
+fn a_glass_out_of_the_bag_is_set_down_between_the_others_and_pushes_none() {
+    let source = include_str!("../../Mod/GlassHold.cs");
+    let number = |after: &str| -> f32 { source.split_once(after).unwrap().1.split('f').next().unwrap().trim().parse().unwrap() };
+    let (near, over) = (number("internal const float Near = "), number(", Over = "));
+    assert!(near + 0.1 < CUP_CLOSE, "so near its holder it touches nothing loose: {near}");
+    let (hurt, told) = set_down_between_the_others(Some((near, over)));
+    assert!(hurt == 0, "{told:#?}");
+    let (hurt, told) = set_down_between_the_others(None);
+    eprintln!("GLASSES set down between the others, held 1.1 m out as in 2.38.0: {hurt} hurt in ten times: {told:#?}");
+}
+
 /// RED_GLASSES=off: cocktails as they were until 2.37, for a mod that goes by the word alone.
 #[test]
 fn switched_off_a_cocktail_is_what_it_was() {
@@ -492,6 +575,289 @@ fn switched_off_a_cocktail_is_what_it_was() {
     steps(&mut r, 1.);
     r.props_reset();
     GLASSES_IN_TESTS.with(|b| b.set(None));
+}
+
+/// Every cocktail there is, wherever it is: how much is in each of this kind and look.
+fn ledger(r: &Room) -> BTreeMap<(u8, u32), Vec<f32>> {
+    let mut all: BTreeMap<(u8, u32), Vec<f32>> = BTreeMap::new();
+    let mut note = |w: &Ware, amount: f32, n: usize| if cocktail(w.kind) { for _ in 0..n { all.entry((w.kind, w.v)).or_default().push(amount); } };
+    for b in r.goods.bags.values() {
+        for (w, _) in &b.open { note(w, w.glass_amount(), 1); }
+        for h in b.hand.iter().chain(&b.worn) { note(&h.ware, h.ware.glass_amount(), 1); }
+        for (k, n) in b.sealed.iter().chain(&b.gifts) { note(&Ware { kind: *k, ..Default::default() }, 1., (*n).into()); }
+    }
+    for b in r.goods.kept.values() {
+        for w in &b.open { note(w, w.glass_amount(), 1); }
+        for (k, n) in b.sealed.iter().chain(&b.gifts) { note(&Ware { kind: *k, ..Default::default() }, 1., (*n).into()); }
+    }
+    for o in r.glasses.iter().filter_map(|g| g.out.as_ref()) { note(&o.ware, o.amount, 1); }
+    for s in r.bar.top.iter().flatten().filter(|s| s.glass.is_none()) { note(&s.ware, s.ware.glass_amount(), 1); }
+    for v in all.values_mut() { v.sort_by(f32::total_cmp); }
+    all
+}
+/// None is gone that had something in it, and none is there twice. `made`: so many new ones may have come. `still`: nothing has run or been drunk meanwhile, so there is as much in each as before.
+fn compare(was: &BTreeMap<(u8, u32), Vec<f32>>, now: &BTreeMap<(u8, u32), Vec<f32>>, made: usize, still: bool, what: &str) {
+    let mut new = 0;
+    for (key, had) in was {
+        let has = now.get(key).cloned().unwrap_or_default();
+        // (In a tick no more than 0.045 of a glass runs out: what had less than that may be empty now.)
+        let full = had.iter().filter(|a| **a > if still { 0. } else { 0.06 }).count();
+        assert!(has.len() >= full, "LOST: {key:?} by {what}: there were {had:?}, there are {has:?}");
+        if still && has.len() == had.len() { assert!(had.iter().zip(&has).all(|(a, b)| (a - b).abs() < 0.012), "LESS OR MORE in {key:?} by {what}: {had:?}, now {has:?}"); }
+        new += has.len().saturating_sub(had.len());
+    }
+    new += now.iter().filter(|(k, _)| !was.contains_key(k)).map(|(_, v)| v.len()).sum::<usize>();
+    assert!(new <= made, "TWICE by {what}: {new} new ones");
+}
+fn marked(kind: u8, n: u32) -> Ware { Ware { v: 1 << 20 | n << 8 | 5, ..ware(kind) } }
+
+/// All forty-eight are out: in hands, on the counter, lying about, none long enough to be taken back. One more comes out of the bag, is mixed, given, served, taken: it is always somewhere.
+#[test]
+fn with_forty_eight_out_no_further_drink_is_lost_however_it_comes() {
+    let mut r = evening(24);
+    // (First everybody goes out, then they take theirs: who says nothing for a second lets go of what he holds, and it runs out on the ground.)
+    let ahead: Vec<(i32, Vector)> = (6..=21).map(|a| (a, outside(&mut r, a))).collect();
+    let tick = r.tick;
+    for (a, at) in ahead.clone() {
+        look(&mut r, a, at);
+        r.bar_glass_to_hand(a, &marked(61, a as u32), tick).unwrap();
+    }
+    for place in 8..24u8 {
+        let pose = r.bar_glass_stands(2, place.into(), 1.);
+        let i = r.bar_glass_out(&marked(62, place.into()), tick, pose, 4).unwrap();
+        r.bar_glass_placed(i, place.into(), 0, false);
+        r.bar.top[usize::from(place)] = Some(Served { ware: marked(62, place.into()), born: tick, id: 1, since: r.tick, whom: 0, name: "guest 4".into(), slid: false, glass: Some(i) });
+    }
+    let far = r.map.point([-60., 0.5, -20.]);
+    while all_out(&r) < GLASS_BLANKS { let n = all_out(&r); r.bar_glass_out(&marked(64, n as u32), tick, Pose::from_translation(far + Vector::X * n as f32), 5).unwrap(); }
+    // Nobody lets go, and none has lain about for long.
+    let fresh = |r: &mut Room| {
+        for (a, at) in ahead.clone() { look(r, a, at); }
+        for o in r.glasses.iter_mut().filter_map(|g| g.out.as_mut()) { o.idle = 0; }
+    };
+    let all_there = |r: &Room| {
+        let held = r.glasses.iter().filter(|g| r.prop_holders(g.prop).next().is_some()).count();
+        let standing = r.glasses.iter().filter(|g| g.out.as_ref().is_some_and(|o| o.place.is_some())).count();
+        let full = r.glasses.iter().filter(|g| g.out.as_ref().is_some_and(|o| o.amount > 0.99)).count();
+        (held, standing, full)
+    };
+    fresh(&mut r);
+    assert_eq!(all_there(&r), (16, 16, 48), "held, on the counter, and all of them full");
+    // Out of the bag: into the hand, as until 2.37; the key says that there is none; away and out again.
+    give(&mut r, 3, marked(66, 100));
+    stand(&mut r, 3, 11.65, 0.45);
+    let was = ledger(&r);
+    let mut told = |r: &mut Room, what: &str, a: i32, of: &str, k: Value, made: usize, was: &mut BTreeMap<(u8, u32), Vec<f32>>| {
+        fresh(r);
+        let said = command(r, a, of, k);
+        let now = ledger(r);
+        compare(was, &now, made, true, what);
+        *was = now;
+        said
+    };
+    let mut was = was;
+    told(&mut r, "take", 3, "goods", json!({"op":"take","kind":66}), 0, &mut was).unwrap();
+    assert_eq!((held(&r, 3), all_out(&r)), (Some((66, COCKTAIL_GULPS)), GLASS_BLANKS));
+    wait(&mut r, 0.5);
+    let ahead = r.eye(&r.players[&3]) + Vector::NEG_Z;
+    look(&mut r, 3, ahead);
+    assert_eq!(told(&mut r, "the key", 3, "goods", json!({"op":"glass","real":true}), 0, &mut was).unwrap_err(), "glasses_out");
+    told(&mut r, "stow", 3, "goods", json!({"op":"stow"}), 0, &mut was).unwrap();
+    told(&mut r, "take again", 3, "goods", json!({"op":"take","kind":66}), 0, &mut was).unwrap();
+    wait(&mut r, 0.5);
+    // Served and taken with the key.
+    told(&mut r, "serve", 3, "bar", json!({"op":"serve","place":5}), 0, &mut was).unwrap();
+    assert!(r.bar.top[5].as_ref().unwrap().glass.is_none());
+    told(&mut r, "take from the counter", 3, "bar", json!({"op":"take","place":5}), 0, &mut was).unwrap();
+    wait(&mut r, 0.5);
+    // Given: to one with free hands, and to one who holds a glass of the world.
+    stand(&mut r, 2, 12.3, 0.45);
+    told(&mut r, "give", 3, "goods", json!({"op":"give","to":2}), 0, &mut was).unwrap();
+    assert_eq!(held(&r, 2), Some((66, COCKTAIL_GULPS)));
+    wait(&mut r, 0.5);
+    let i = r.glasses.iter().position(|g| g.out.as_ref().is_some_and(|o| o.ware.kind == 64)).unwrap();
+    let spot = r.eye(&r.players[&3]) + Vector::NEG_Z;
+    put(&mut r, i, spot, Rotation::IDENTITY);
+    fresh(&mut r);
+    look(&mut r, 3, spot);
+    r.step();
+    grab(&mut r, 3, i).unwrap();
+    assert_eq!(all_there(&r), (17, 16, 48));
+    was = ledger(&r);
+    told(&mut r, "give to full hands", 2, "goods", json!({"op":"give","to":3}), 0, &mut was).unwrap();
+    assert!(bag(&r, 3).contains(&(66, COCKTAIL_GULPS)), "into the bag of whom it was given to");
+    // Mixed.
+    fresh(&mut r);
+    mix(&mut r, 1, 65, 95);
+    let now = ledger(&r);
+    compare(&was, &now, 1, true, "mix");
+    assert_eq!((held(&r, 1), all_out(&r)), (Some((65, COCKTAIL_GULPS)), GLASS_BLANKS));
+}
+
+/// While one mixes, something comes into the hand: out of the bag, or from a friend. The finished cocktail does not take its place in the world.
+#[test]
+fn what_comes_to_a_mixing_hand_is_still_there_afterwards() {
+    for by_friend in [false, true] {
+        let mut r = evening(2);
+        bar(&mut r, 1, json!({"op":"mix","kind":60})).unwrap();
+        let steps = RECIPES[0];
+        for (n, step) in steps.iter().enumerate() {
+            wait(&mut r, f64::from(step.2) + 0.4);
+            if n + 1 == steps.len() {
+                r.stock_up(if by_friend { 2 } else { 1 }, MANDARIN, 1);
+                if by_friend {
+                    stand(&mut r, 2, 12.5, 1.);
+                    goods(&mut r, 2, json!({"op":"take","kind":MANDARIN})).unwrap();
+                    wait(&mut r, 0.5);
+                    goods(&mut r, 2, json!({"op":"give","to":1})).unwrap();
+                } else { goods(&mut r, 1, json!({"op":"take","kind":MANDARIN})).unwrap(); }
+                assert_eq!(r.has(1, MANDARIN), 1);
+            }
+            bar(&mut r, 1, json!({"op":"step","n":n,"q":95})).unwrap();
+        }
+        assert_eq!((held(&r, 1), r.has(1, MANDARIN)), (Some((60, COCKTAIL_GULPS)), 1), "by a friend: {by_friend}");
+    }
+}
+
+/// Five minutes on the counter and nobody has taken it: it goes back to whom it was made for or who set it down, if he is here and has room for it; else it is cleared away as it always was.
+#[test]
+fn cleared_off_the_counter_a_drink_goes_home_to_whoever_is_here() {
+    for (out, gone, full) in [(0, false, false), (GLASS_BLANKS, false, false), (0, true, false), (GLASS_BLANKS, true, false), (0, false, true)] {
+        let mut r = evening(3);
+        let (tick, far) = (r.tick, r.map.point([-60., 0.5, -20.]));
+        for n in 0..out { r.bar_glass_out(&marked(64, n as u32), tick, Pose::from_translation(far + Vector::X * n as f32), 2).unwrap(); }
+        bar(&mut r, 3, json!({"op":"order","kind":61})).unwrap();
+        for (kind, place) in [(61, 6), (62, 7)] {
+            mix(&mut r, 1, kind, 95);
+            stand(&mut r, 1, 11.65, 2.4);
+            r.glasses.iter_mut().filter_map(|g| g.out.as_mut()).for_each(|o| o.idle = 0);
+            bar(&mut r, 1, json!({"op":"serve","place":place})).unwrap();
+            assert_eq!(r.bar.top[place as usize].as_ref().unwrap().glass.is_none(), out > 0);
+        }
+        if gone { r.leave(3).unwrap(); }
+        if full { for n in 0..PRESENT_BAG { give(&mut r, 3, marked(66, n as u32)); } }
+        wait(&mut r, STANDS_FOR + 1.);
+        assert!(r.bar.top.iter().all(Option::is_none) && all_out(&r) == out, "the counter is clear");
+        assert_eq!(bag(&r, 1), [(62, COCKTAIL_GULPS)], "to who set it down");
+        let has = r.goods.bags.get(&3).map_or(0, |b| b.open.iter().filter(|(w, _)| w.kind == 61).count());
+        assert_eq!(has, usize::from(!gone && !full), "to who had asked for it: {out} out, gone {gone}, full {full}");
+        assert!(r.goods.kept.values().all(|b| b.open.iter().all(|w| w.kind != 61)), "and once only");
+    }
+}
+
+/// Evenings at a crowded bar, by dice: taken, put away, switched, set down, slid, grabbed, let go, given, mixed, gone home with, come back for, cleared away. Whatever happens, no drink is
+/// ever gone that had something in it, none is there twice, and nothing but running out makes one less. There are only six blank glasses for eight guests, so that they are all out most of the time.
+#[test]
+fn by_dice_no_drink_is_ever_lost_or_doubled() {
+    let mut done: BTreeMap<&str, usize> = BTreeMap::new();
+    let (mut dry, mut turns, mut reused) = (0, 0, 0);
+    for seed in 1..=12u64 {
+        let mut r = evening(9);
+        r.set_role(9, StageRole::Host).unwrap();
+        bar(&mut r, 9, json!({"op":"open","on":true})).unwrap();
+        r.glasses.truncate(6);
+        let blanks = r.glasses.len();
+        let (mut n, mut dice) = (0u32, seed);
+        for a in 1..=8 { for k in 0..8u8 { n += 1; give(&mut r, a, marked(60 + k, n)); } }
+        let place = |r: &mut Room, a: i32| if a <= 3 { stand(r, a, 10.6 + a as f32 * 1.3, 2.4) } else { stand(r, a, 9.4 + (a - 3) as f32 * 0.95, 0.45) };
+        for a in 1..=8 { place(&mut r, a); }
+        let mut was = ledger(&r);
+        for turn in 0..1200u32 {
+            turns += 1;
+            let mut roll = |n: u64| { dice = goods_mix(dice, u64::from(turn) + 77); dice % n };
+            let a = 1 + roll(8) as i32;
+            let (kind, spot, other, act) = (60 + roll(8) as u8, roll(24) as u8, 1 + roll(8) as i32, roll(20));
+            let mut made = 0;
+            for g in 1..=8 {
+                let at = if roll(2) == 0 { r.counter_place(roll(24) as usize) + Vector::Y * 0.1 } else { r.eye(&r.players[&g]) + Vector::new(0., -0.2, if g <= 3 { -1. } else { 1. }) };
+                look(&mut r, g, at);
+            }
+            let full = all_out(&r) == blanks;
+            let (what, went) = match act {
+                0..=3 => {
+                    let before = (r.bar_glass_held(a).is_some(), full);
+                    let went = goods(&mut r, a, json!({"op":"take","kind":kind})).is_ok();
+                    // (All were out, and yet it came as a glass: one that lay about went home for it.)
+                    reused += usize::from(went && before == (false, true) && r.bar_glass_held(a).is_some());
+                    (if full { "take with all out" } else { "take" }, went)
+                }
+                4 => ("keep", goods(&mut r, a, json!({"op":"keep"})).is_ok()),
+                5 | 6 => ("glass", goods(&mut r, a, json!({"op":"glass","real":true})).is_ok()),
+                7 => ("good", goods(&mut r, a, json!({"op":"glass","real":false})).is_ok()),
+                8 => ("stow", goods(&mut r, a, json!({"op":"stow"})).is_ok()),
+                9 => ("give", goods(&mut r, a, json!({"op":"give","to":other})).is_ok()),
+                10 | 11 => (if full { "serve with all out" } else { "serve" }, bar(&mut r, a, json!({"op":"serve","place":spot,"slide":spot % 2 == 0})).is_ok()),
+                12 => {
+                    // (Where something stands, if anything does.)
+                    let stands: Vec<usize> = (0..COUNTER).filter(|k| r.bar.top[*k].is_some()).collect();
+                    let spot = stands.get(roll(24) as usize % stands.len().max(1)).copied().unwrap_or(spot.into());
+                    ("take from the counter", bar(&mut r, a, json!({"op":"take","place":spot})).is_ok())
+                }
+                13 | 14 => {
+                    let i = roll(blanks as u64) as usize;
+                    ("grab", r.glasses[i].out.is_some() && grab(&mut r, a, i).is_ok())
+                }
+                15 => ("let go", r.action(a, Action::PropRelease).is_ok()),
+                16 => {
+                    r.leave(a).unwrap();
+                    compare(&was, &ledger(&r), 0, true, "leave");
+                    r.join(a, format!("guest {a}")).unwrap();
+                    place(&mut r, a);
+                    ("come back", true)
+                }
+                17 => {
+                    // A whole recipe, and something comes to the hand in the middle of it.
+                    let went = bar(&mut r, a, json!({"op":"mix","kind":60})).is_ok();
+                    if went {
+                        for (k, step) in RECIPES[0].iter().enumerate() {
+                            wait(&mut r, f64::from(step.2));
+                            compare(&was, &ledger(&r), 0, true, "waiting while mixing");
+                            if k == 3 { if roll(2) == 0 { let _ = goods(&mut r, a, json!({"op":"take","kind":kind})); } else { let _ = goods(&mut r, other, json!({"op":"give","to":a})); } }
+                            let _ = bar(&mut r, a, json!({"op":"step","n":k,"q":80}));
+                        }
+                        made = 1;
+                    }
+                    ("mix", went)
+                }
+                18 => {
+                    // A minute or two go by for what lies about.
+                    let ages = [LITTER_TICKS, CUP_TIDY_TICKS][roll(2) as usize] + 1;
+                    for i in 0..blanks { let prop = r.glasses[i].prop; if let Some(o) = r.glasses[i].out.as_mut().filter(|o| o.holder == 0) { o.idle += ages; r.props[prop].still += ages; } }
+                    ("time for what lies about", true)
+                }
+                _ if roll(8) == 0 => {
+                    let went = r.bar.top.iter().any(Option::is_some);
+                    r.tick += crate::ticks(STANDS_FOR + 1.);
+                    r.bar_step();
+                    ("five minutes on the counter", went)
+                }
+                _ if roll(25) == 0 => { r.props_reset(); ("the host puts all back", true) }
+                _ => ("nothing", true),
+            };
+            *done.entry(what).or_default() += usize::from(went);
+            let now = ledger(&r);
+            compare(&was, &now, made, true, &format!("{what} (guest {a}, turn {turn}, seed {seed})"));
+            was = now;
+            for _ in 0..1 + roll(4) {
+                r.step();
+                let now = ledger(&r);
+                compare(&was, &now, 0, false, &format!("a step after {what} (guest {a}, turn {turn}, seed {seed})"));
+                was = now;
+            }
+            // (What has run out is poured anew, so that there is something to lose to the end.)
+            if turn % 40 == 39 {
+                let have: usize = was.values().map(Vec::len).sum();
+                for _ in have..64 { n += 1; give(&mut r, 1 + (n % 8) as i32, marked(60 + (n % 8) as u8, n)); }
+                was = ledger(&r);
+            }
+            dry += usize::from(all_out(&r) == blanks);
+        }
+    }
+    eprintln!("GLASSES by dice: {turns} turns, all glasses out in {dry} of them, {reused} times one that lay about went home for another; done: {done:?}");
+    assert!(dry * 5 > turns && reused > 20, "the pool was dry often enough to say something: {dry} of {turns}, {reused} reused");
+    for what in ["take", "take with all out", "keep", "glass", "good", "stow", "give", "serve", "serve with all out", "take from the counter", "grab", "let go", "come back", "mix", "five minutes on the counter", "the host puts all back"] {
+        assert!(done.get(what).is_some_and(|n| *n >= 10), "«{what}» has hardly happened: {done:?}");
+    }
 }
 
 /// What it costs: cargo test --release --lib glasses_cost -- --ignored --nocapture (nothing else running).

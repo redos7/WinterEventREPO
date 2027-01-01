@@ -77,6 +77,8 @@ namespace StarlightCabaret
         }
         /// The world has put this cup into my hand, and the game's own grabber is still on its way to it.
         internal static bool CupComing(int prop)=>shop&&!(shop.Served&&shop.servedCup==prop)&&(shop.takeGiftSlot==99||shop.keptCup==prop);
+        /// It came out of the bag and is held by itself: no mouse button has it.
+        internal static bool KeepsItself(int prop)=>shop&&prop>=0&&shop.keptCup==prop;
         /// From here on the game's own rule holds again: what no button holds is let go.
         internal static void LetCup(){if(shop)shop.keptCup=-1;if(PhysGrabber.instance)PhysGrabber.instance.OverrideGrab(null,0);}
         void GiftTakeFrame(JObject state)

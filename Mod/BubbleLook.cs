@@ -15,7 +15,7 @@ namespace StarlightCabaret
         internal static Mesh Round => round ? round : round = Ball(34, 22, false); static Mesh Shards => shards ? shards : shards = Ball(30, 18, true);
         // (A small one is never larger on the screen than a coin.)
         static Mesh RoundSmall => roundSmall ? roundSmall : roundSmall = Ball(16, 11, false); static Mesh ShardsSmall => shardsSmall ? shardsSmall : shardsSmall = Ball(16, 11, true);
-        internal static Material Skin(bool inside) => ShowArt.Paint("FrostBubble", inside ? "bubble in the hall" : "bubble", m => { m.SetTexture("_Frost", ShowArt.Sheet("frost.jpg", true)); m.SetFloat(Inside, inside ? 1 : 0); m.enableInstancing = true; if (inside && BaubleLook.Hall) m.SetTexture("_Hall", BaubleLook.Hall); });
+        internal static Material Skin(bool inside) => ShowArt.Paint("FrostBubble", inside ? "bubble in the hall" : "bubble", m => { m.SetTexture("_Frost", ShowArt.Sheet("frost.jpg", true)); m.SetFloat(Inside, inside ? 1 : 0); m.enableInstancing = true; });
         static Mesh Ball(int wide, int tall, bool pieces)
         {
             var at = new List<Vector3>(); var uv = new List<Vector2>(); var of = new List<Vector4>(); var tri = new List<int>(); Vector3 P(int i, int j) { float a = i * 2 * Mathf.PI / wide, b = j * Mathf.PI / tall; return new Vector3(Mathf.Sin(b) * Mathf.Cos(a), -Mathf.Cos(b), Mathf.Sin(b) * Mathf.Sin(a)); }

@@ -23,11 +23,12 @@ WORDS = {
               'You already have a costume of your own. This uniform awaits another guest.'),
 }
 
-KEY, QUILL, HAND = 'Winding Key', 'Plume Head Top', 'Hand Head Top'
+KEY, BEARING, QUILL, HAND = 'Winding Key', 'Winding Bearing', 'Plume Head Top', 'Hand Head Top'
 AXLE = np.array((0,.962,-.475))
 WATCH = np.array((0,1.815,.327))
+HOUSING = np.array((0,.962,-.312))                               # the bearing under the key: a hinge of its own, it draws in when he leans back
 REST = {k:v for k,v in f.REST.items() if not k.startswith('Wing')}
-REST.update({KEY:(AXLE,0), HAND:(WATCH,0), QUILL:((0,1.956,.255),0)})
+REST.update({KEY:(AXLE,0), BEARING:(HOUSING,0), HAND:(WATCH,0), QUILL:((0,1.956,.255),0)})
 GOLD, BRASS, LIGHT, ICE = 'ffc655', 'c47025', 'fff0a3', '41f2fc'
 NAVY, INK, SABLE, RUBY, RED = '162752', '0e1228', '271329', '890e28', 'df1322'
 WHITE = 'fff5e3'
@@ -146,7 +147,8 @@ def shako():
 def windup():
     # A toothed bearing underneath a rotating, openwork double-loop key.
     back = -FRONT
-    p = np.array((0,.962,-.312))
+    p = HOUSING
+    f.socket = BEARING
     setting(p,.159,BRASS,face=back,thickness=.26,segments=26)
     ring(p+back*.033,.133,.016,GOLD,face=back)
     setting(p+back*.043,.121,INK,'silk',face=back,thickness=.12,segments=26)

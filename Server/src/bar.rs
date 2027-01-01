@@ -404,7 +404,14 @@ impl Room {
         for a in gone { self.bar.mixing.remove(&a); changed = true; }
         for place in 0..COUNTER {
             if self.bar.top[place].as_ref().is_none_or(|s| tick <= s.since + crate::ticks(STANDS_FOR)) { continue; }
-            if let Some(i) = self.bar.top[place].take().and_then(|s| s.glass) { self.bar_glass_stock(i); }
+            let Some(s) = self.bar.top[place].take() else { continue };
+            let ware = match s.glass { Some(i) => self.bar_glass_stock(i).and_then(|o| o.pack()), None => Some(s.ware) };
+            // Back to whose it is, if he is here and has room for it; else it is cleared away. (Which cells are free only his game knows: room is what the presents call room.)
+            let whose = self.players.iter().find(|(_, p)| p.name == s.name).map(|(a, _)| *a);
+            if let (Some(ware), Some(a)) = (ware, whose) {
+                let bag = self.goods.bags.entry(a).or_default();
+                if bag.open.len() < PRESENT_BAG { bag.put(ware, s.born); }
+            }
             changed = true;
         }
         let before = self.bar.glows.len();

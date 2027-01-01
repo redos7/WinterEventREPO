@@ -753,7 +753,7 @@ impl Room {
         if self.players.values().any(|p| (self.physics.bodies[p.body].translation() - at).length() < plan.drift_ball + 0.8) {
             return;
         }
-        let ball = ColliderBuilder::ball(plan.drift_ball).translation(at - Vector::Y * plan.drift_sunk).collision_groups(door_groups(false)).friction(0.7).build();
+        let ball = ColliderBuilder::ball(plan.drift_ball).translation(at - Vector::Y * plan.drift_sunk).collision_groups(ground_groups()).friction(0.7).build();
         self.jail.escape.drift = Some(self.physics.colliders.insert(ball));
         self.revision += 1;
     }

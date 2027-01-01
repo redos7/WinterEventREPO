@@ -1,0 +1,12 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "Windows/D3D11",
+  "bundle": "85326870e9318a6f45d7e9d19e7110509365d8c46820c63fbcbc9ba07248e3b0",
+  "sources": {
+    "Assets/Editor/KinLook.cs": "18864d6b19f9f4a29b83f1cc087ed532d7372f7ecb351376fbf08b20f9281493",
+    "Assets/FineryKin.shader": "dc7f93f7f91916c5370fa5bf23b16dbbd5d3579bf6113c90204458588a552501",
+    "Assets/FineryKinClear.shader": "233b7abede8436c91594c1b4fdcda49cadb7c32de999577f28b0b3dd786ed963",
+    "Assets/Kin.cginc": "1cdf0fabfee845dbdae4b73c86b0f1535e6c74b64ed3c81d7e866ce9b906ac80",
+    "Assets/Seat.cginc": "d06825fd65401fa81a7df782f01cc4809989c12d2c6ce599c75017a3807a119c"
+  }
+}

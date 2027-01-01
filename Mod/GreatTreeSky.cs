@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -26,7 +27,7 @@ namespace StarlightCabaret
             if (lights == null)
             {
                 if (lightsDone || Fin < LightsAt || Fin >= TreeFinale.Whole || !GoodsStage.Instance || !SaluteArt.Ready || SaluteTime.Strength <= .01f) return;
-                var foot = look.Root.transform.position + Vector3.down * .42f + TreeSky.Behind * 6 + TreeSky.Right * 3; lights = new VeilLook(null, foot, 2027, CabaretPlugin.Origin + new Vector3(0, 0, -12)); lightsHeard = new SaluteSound.Ear(); lightsDone = true;
+                if (waiting != null && waiting.Whole) lights = waiting; else { waiting?.Drop(); lights = NewLights(); } waiting = null; lightsHeard = new SaluteSound.Ear(); lightsDone = true;
             }
             // The room's second while the finale runs, one's own clock after it. Called off in the middle, they go with everything else.
             if (Fin > 0) { lightsFrom = Time.unscaledTime - (Fin - LightsAt); lightsSeen = Fin; } float since = Time.unscaledTime - lightsFrom;
@@ -34,7 +35,27 @@ namespace StarlightCabaret
             bool shown = look.Root.activeSelf; if (lights.Root.activeSelf != shown) lights.Root.SetActive(shown); float share = SaluteTime.Share * SaluteTime.Strength; if (shown) lights.Draw(since, eye, Mathf.Max(.02f, share * (.3f + .7f * look.Brake)));
             if (GoodsStage.Instance) SaluteSound.Follow(GoodsStage.Instance, lights, lightsHeard, since, SaluteTime.Strength, LightsRaised);
         }
+        VeilLook NewLights() => new VeilLook(null, look.Root.transform.position + Vector3.down * .42f + TreeSky.Behind * 6 + TreeSky.Right * 3, 2027, CabaretPlugin.Origin + new Vector3(0, 0, -12));
+
+        // What the finale needs besides its pictures (GreatTreeLook.Rehearse) and would else make in the middle of it, for the first time and at the last chord nearly all at
+        // once: every shell's sound and the comet's read, the voices they speak with, the northern lights, which then wait here unseen. A small piece every third frame.
+        IEnumerator ahead; GoodsStage aheadFor; VeilLook waiting; int aheadTurn;
+        void Ahead()
+        {
+            var stage = GoodsStage.Instance; if (!stage || !SaluteArt.Ready) return;
+            if (!ReferenceEquals(aheadFor, stage)) { waiting?.Drop(); waiting = null; aheadFor = stage; ahead = Pieces(stage); }
+            if (ahead != null && ++aheadTurn % 3 == 0 && !ahead.MoveNext()) ahead = null;
+        }
+        IEnumerator Pieces(GoodsStage stage)
+        {
+            shots ??= TreeSky.Sounds(look.Root.transform.position + Vector3.down * .42f); var clips = new HashSet<string>(); foreach (var c in shots) clips.Add(c.Clip); yield return null;
+            waiting = NewLights(); waiting.Root.SetActive(false); foreach (var c in waiting.Cues) clips.Add(c.Clip); foreach (var l in waiting.Loops) clips.Add(l.Clip); yield return null;
+            waiting?.Weave(); yield return null; /* (a finale that came in between has taken them) */
+            foreach (var name in clips) { stage.Clip(name); yield return null; }
+            while (SaluteSound.Ahead(stage)) yield return null;
+            Debug.Log("[Starlight Cabaret] The great tree has its sky ready: " + clips.Count + " sounds, the voices, the northern lights");
+        }
         void NoLights() { lights?.Drop(); lights = null; if (lightsHeard != null) SaluteSound.Leave(lightsHeard); lightsHeard = null; }
-        void Quiet() { if (hears != null || lights != null) SaluteSound.HushRaised(); hears = null; NoLights(); }
+        void Quiet() { if (hears != null || lights != null) SaluteSound.HushRaised(); hears = null; NoLights(); waiting?.Drop(); waiting = null; ahead = null; aheadFor = null; }
     }
 }

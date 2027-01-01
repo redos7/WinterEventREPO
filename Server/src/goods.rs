@@ -385,7 +385,9 @@ impl Room {
         else { self.goods.bags.entry(actor).or_default().put(Ware::new(g), self.tick); }
         Ok(())
     }
+    /// (What is in it already goes into the bag, never away: a bartender may have been given something while he mixed.)
     fn goods_to_hand(&mut self, actor: i32, ware: Ware, born: u64, from: i32) {
+        self.goods_stow(actor);
         self.goods_in_hand(actor, ware, born, from);
         self.sparkler_make_room(actor, 2);
     }

@@ -13,7 +13,7 @@ namespace StarlightCabaret
     internal abstract class HostFrost : HostSuitPart
     {
         static readonly int FurId = Shader.PropertyToID("_FrostFur"), GlowId = Shader.PropertyToID("_FrostGlow"), RootId = Shader.PropertyToID("_FrostRoot"), ToId = Shader.PropertyToID("_FrostTo"), TurnId = Shader.PropertyToID("_FrostTurn"),
-            ChairId = Shader.PropertyToID("_FrostChair"), ChairLayId = Shader.PropertyToID("_FrostChairLay"), ChairRightId = Shader.PropertyToID("_FrostChairRight"), ChairUpId = Shader.PropertyToID("_FrostChairUp"), ChairWayId = Shader.PropertyToID("_FrostChairWay");
+            ChairId = Shader.PropertyToID("_FrostChair"), ChairLayId = Shader.PropertyToID("_FrostChairLay"), ChairRoundId = Shader.PropertyToID("_FrostChairRound"), ChairRightId = Shader.PropertyToID("_FrostChairRight"), ChairUpId = Shader.PropertyToID("_FrostChairUp"), ChairWayId = Shader.PropertyToID("_FrostChairWay");
         /// How many of the pair were in the picture before this one.
         internal static int Seen { get; private set; } static int counting, countedAt = -1;
         /// The Body Top socket over the floor, as the meshes were made.
@@ -58,11 +58,11 @@ namespace StarlightCabaret
             for (float rest = Mathf.Min(dt, .1f); rest > 0; rest -= .01f) { float h = Mathf.Min(rest, .01f); pressing += ((to - press) * 95 - pressing * 9) * h; press += pressing * h; }
             press = Vector3.ClampMagnitude(press, .7f); wind = Mathf.Lerp(wind, .02f + .030f * Mathf.Min(d.Along, 5) + .02f * Mathf.Min(Mathf.Abs(d.Spin), 5), 1 - Mathf.Exp(-5 * dt)); block.SetVector(FurId, new Vector4(press.x, press.y, press.z, wind));
             // The seat they are on, or the one they are just getting up from.
-            low = !d.Shown && Low(d); sits = low && d.Gathered && seat.Find(d); if (!sits) seat.Left(); down = arrived ? sits ? 1 : 0 : Mathf.MoveTowards(down, sits ? 1 : 0, dt * 4);
+            low = !d.Shown && Low(d); sits = low && d.Gathered && seat.Find(d.Guest, d.Own); if (!sits) seat.Left(); down = arrived ? sits ? 1 : 0 : Mathf.MoveTowards(down, sits ? 1 : 0, dt * 4);
             if (down > 0 && seat.Backed)
             {
                 var up = seat.Up; var to_ = seat.Way; var right_ = Vector3.Cross(up, to_); Vector4 Of(Vector3 a) => new(a.x, a.y, a.z, -Vector3.Dot(a, seat.At));
-                block.SetVector(ChairRightId, Of(right_)); block.SetVector(ChairUpId, Of(up)); block.SetVector(ChairWayId, Of(to_)); var shape = seat.Shape; shape.x = down * down * (3 - 2 * down); block.SetVector(ChairId, shape); block.SetVector(ChairLayId, seat.Lay);
+                block.SetVector(ChairRightId, Of(right_)); block.SetVector(ChairUpId, Of(up)); block.SetVector(ChairWayId, Of(to_)); var shape = seat.Shape; shape.x = down * down * (3 - 2 * down); block.SetVector(ChairId, shape); block.SetVector(ChairLayId, seat.Lay); block.SetVector(ChairRoundId, seat.Round);
             }
 
             // The mouth: how far the upper half of the head stands open. The beard is on the lower one and is shaken by it.
@@ -162,44 +162,6 @@ namespace StarlightCabaret
             told = want;
         }
         internal void Off() { if (!looked) return; looked = false; told = 0; foreach (var (r, _) in parts) if (r) r.SetPropertyBlock(null); parts.Clear(); }
-    }
-
-    /// What somebody sits on, as clothes have to know it: where its back is and what of the cloth lies on the seat. Measured from the
-    /// meshes: the hall's chair (StarlightCabaret.glb), the garden bench (Grounds/Bench.glb), the train's benches (Excursion carriage).
-    internal struct SeatPlace
-    {
-        internal enum Is : byte { Nothing, Other, Chair, Bench, Train }
-        internal Is Kind { get; private set; }
-        /// In the world: on the seat's surface under the middle of the body; the way the seat faces.
-        internal Vector3 At { get; private set; } internal Vector3 Way { get; private set; } internal Vector3 Up { get; private set; }
-        /// The ground under it.
-        internal float Floor { get; private set; }
-        int index; Transform car; Vector3 berth; float asked; bool on;
-        internal bool Backed => Kind >= Is.Chair;
-        /// For Frost.cginc, FrostSit: y the back's middle at the seat's height, z what it leans by a metre, w how high it is, below 0 without wings.
-        internal Vector4 Shape => Kind == Is.Chair ? new Vector4(0, -.285f, -.25f, .47f) : Kind == Is.Bench ? new Vector4(0, -.286f, -.29f, -.51f) : new Vector4(0, -.315f, 0, -.37f);
-        /// Beside the chair the coat hangs down to the floor; a bench goes on to both sides, and it hangs over the front edge only.
-        internal Vector4 Lay => Kind == Is.Chair ? new Vector4(.22f, .36f, -.20f, -.02f) : Kind == Is.Bench ? new Vector4(9, 10, .17f, .28f) : new Vector4(9, 10, .09f, .21f);
-        /// These two are broad behind: on a garden bench they sit a hand's breadth further forward, or its slats would be in their backs.
-        internal static Vector3 Forward(int preset, int seat, Vector3 at, Quaternion facing) => HostSuits.Guests(preset) && CabaretPlugin.Active && CabaretPlugin.Active.SeatKind(seat) == "Bench" ? at + facing * Vector3.forward * .05f : at;
-
-        internal void Left() => on = false;
-        internal bool Find(HostSuitDrive d)
-        {
-            var plugin = CabaretPlugin.Active; int actor = d.Guest ? d.Guest.Actor : d.Own ? CabaretNetwork.Actor : 0; if (!plugin || actor <= 0) return false;
-            if (!on || Time.unscaledTime > asked)
-            {
-                asked = Time.unscaledTime + .2f; var row = NativeCabaretClient.PlayerRow(actor); if (row == null || (bool?)row["tumbling"] == true) return on = false;
-                index = row["seat"] is JValue at && at.Type == JTokenType.Integer ? (int)at : -1; car = null; Kind = Is.Other;
-                if (index >= 0) { var what = plugin.SeatKind(index); Kind = what == "Chair" ? Is.Chair : what == "Bench" ? Is.Bench : Is.Other; }
-                else if ((bool?)row["riding"] == true) { if (plugin.TrainBench(actor, out car, out berth)) Kind = Is.Train; }
-                else return on = false;
-                on = true;
-            }
-            if (Kind == Is.Train) { if (!car) return on = false; At = car.TransformPoint(berth); Way = car.TransformDirection(new Vector3(-Mathf.Sign(berth.x), 0, 0)); Up = car.up; Floor = At.y - .38f; }
-            else if (index >= 0) { if (!plugin.SeatPose(index, out var mark, out var facing, out float surface)) return on = false; mark = Forward(HostSuits.Frost, index, mark, facing); Floor = mark.y; At = new Vector3(mark.x, surface, mark.z); Way = facing * Vector3.forward; Up = Vector3.up; }
-            return true;
-        }
     }
 
     /// Which bones the arms of a copied avatar hang on: its own scripts, which knew it, are gone (NativeGuestView.PrepareVisual).

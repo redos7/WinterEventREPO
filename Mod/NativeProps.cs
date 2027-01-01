@@ -750,6 +750,8 @@ namespace StarlightCabaret
                     turn=facing*cupPose;var bare=Quaternion.Inverse(twist);
                     grabber.cameraRelativeGrabbedForward=bare*view.InverseTransformDirection(turn*Vector3.forward);grabber.cameraRelativeGrabbedUp=bare*view.InverseTransformDirection(turn*Vector3.up);
                 }
+                // (Out of the bag and about to be set down on the counter: this side of the row, not in it.)
+                if(BarGlasses.Clears>0&&items[sent].Kind==BarGlasses.Prop)pull=GlassHold.Clear(view.position,pull,BarWorld.Places[0].at.y,items[sent].Size.y*.5f,BarGlasses.Clears);
                 if(AtMouth>0)
                 {
                     float eased=AtMouth*AtMouth*(3-2*AtMouth);

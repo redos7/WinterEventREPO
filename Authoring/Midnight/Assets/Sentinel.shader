@@ -21,6 +21,7 @@ Shader "StarlightCabaret/Sentinel"
         };
         float _Clock, _Flow, _Live, _Fill;
         float4 _Sway, _Hem, _Tuck, _Floor;
+        #include "Seat.cginc"
         float4 _ChimeShow, _ChimeOrigin, _ChimeBurst, _ChimeHue;
 
         // Short, stiff split tails. Hinge at the waist, pin the embroidery
@@ -44,7 +45,7 @@ Shader "StarlightCabaret/Sentinel"
             p.xz *= max(1, (.307+.023*t)/radius);
             float lift = max(0, .018 - dot(p,_Floor.xyz) - _Floor.w);
             p += lift * _Floor.xyz;
-            return p;
+            return SeatFold(p, .25 + .75*t, _Tuck.w);
         }
 
         void Fit(inout Tailor v)

@@ -115,9 +115,10 @@ namespace StarlightCabaret
             glow = Lamp(glass);
         }
         /// The soft light some of them give (null: none of its own). Whoever shows the glass says how strong, and asks for its place among the lights (ShowTime.Ask).
+        /// (ForceVertex: the wood under it is lit as before, but it is no lamp for the OTHER glasses: each was drawn once more for every lamp that reached it.)
         internal static Light Lamp(CocktailGlass glass)
         {
-            var c = Shine(glass.Kind); if (c == Color.black) return null; var l = new GameObject("Its light").AddComponent<Light>(); l.transform.SetParent(glass.Root.transform, false); l.transform.localPosition = Vector3.up * glass.Shape.Level * .8f; l.type = LightType.Point; l.color = c; l.range = 1.5f; l.shadows = LightShadows.None; l.enabled = false; return l;
+            var c = Shine(glass.Kind); if (c == Color.black) return null; var l = new GameObject("Its light").AddComponent<Light>(); l.transform.SetParent(glass.Root.transform, false); l.transform.localPosition = Vector3.up * glass.Shape.Level * .8f; l.type = LightType.Point; l.color = c; l.range = 1.5f; l.shadows = LightShadows.None; l.renderMode = LightRenderMode.ForceVertex; l.enabled = false; return l;
         }
         internal static float Glows(int kind, float stood) => kind == CocktailLook.Firebird && stood > 40 ? .15f : .55f;
         static Color Shine(int kind) => kind switch { CocktailLook.Star => new Color(.62f, .86f, 1), CocktailLook.Aurora => new Color(.34f, .92f, .66f), CocktailLook.Firebird => new Color(1, .62f, .26f), _ => Color.black };

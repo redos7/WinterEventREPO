@@ -25,30 +25,41 @@ namespace StarlightCabaret
         /// For the panel (BarHud.cs), to read: what is mixed, the step, whether the hands are at it, the stars earned so far.
         internal static int Kind => kind; internal static int Step => step; internal static bool Working => running;
         internal static int Rated { get { if (marks.Count == 0) return 0; float sum = 0; for (int k = 0; k < marks.Count; k++) sum += marks[k]; float mean = sum / marks.Count; return mean >= 90 ? 3 : mean >= 70 ? 2 : mean >= 40 ? 1 : 0; } }
-        internal static void Clear() { mine = false; Chosen = 0; foreach (var m in mixers.Values) m.Drop(); mixers.Clear(); read = null; if (lit) Object.Destroy(lit.gameObject); lit = null; strong = 0; grille = -1; }
+        internal static void Clear() { mine = ours = false; giveTo = 0; Chosen = 0; foreach (var m in mixers.Values) m.Drop(); mixers.Clear(); read = null; if (lit) Object.Destroy(lit.gameObject); lit = null; strong = 0; grille = -1; }
 
         /// The use key at the bar. True: it has it, and this is the hint.
         internal static bool Use(bool input, KeyCode key, out string hint)
         {
             // (While the device is up the key is the device's: the press that chooses there, or turns its page, begins nothing here, not even when it is still down as the device goes away.)
             bool device = EveningDevice.Open, held = !WorldKeys.Typing && input && (Holding ?? Pad.KeyHeld(key)); if (device && Holding == null) held |= EveningDevice.UseDown;
-            hint = ""; bool down = held && !device, pressed = down && !wasDown, up = !down && wasDown; wasDown = held;
+            hint = ""; bool down = held && !device, pressed = down && !wasDown, up = !down && wasDown; wasDown = held; if (!down) ours = false;
             if (!BarWorld.Supported || BarWorld.State == null || !GoodsStage.Instance || !GoodsStage.Instance.Pose(CabaretNetwork.Actor, out var h)) { mine = false; return false; }
             if (!input || device) return false;
             bool behind = BarWorld.Behind(h.Neck); if (mine) { if (!behind) { mine = false; BarWorld.Drop(); return false; } Hands(down, pressed, up, key, ref hint); LastHint = hint; return true; }
             if (!BarWorld.AtBar(h.Neck) && (h.Neck - BarWorld.Tower).sqrMagnitude > 9) return false;
-            bool said = Idle(h, behind, pressed, key, ref hint); if (said) LastHint = hint; return said;
+            bool said = Idle(h, behind, down, pressed, key, ref hint); if (said) LastHint = hint; return said;
         }
-        static bool Idle(in GoodsHand h, bool behind, bool pressed, KeyCode key, ref string hint)
+        // A press that began at the counter ends there (`ours`): it is no gulp and no throw, wherever the eyes go meanwhile. And what is on its way from my hand to a guest's.
+        static bool ours; static float heldFor; static int giveTo, giveKind; static float giveTill;
+        static bool Idle(in GoodsHand h, bool behind, bool down, bool pressed, KeyCode key, ref string hint)
         {
             string name = key.ToString(); var held = GoodsStage.Mine.Hand;
             // The jar first, with a glass in the hand as well: that is when one feels like leaving something.
             int glass = BarGlasses.InMyHand; if (!BarWorld.Mine && !behind && (NativeProps.InHand < 0 || glass >= 0) && !GoodsStage.Offering && Looks(BarWorld.Jar + Vector3.up * .09f, 2.6f, held != null || glass >= 0 ? .972f : .955f) && Aim(BarWorld.Jar + Vector3.up * .09f) > Aim(BarWorld.Menu + Vector3.up * .10f)) { hint = name + "   " + L.T("Оставить монету бармену"); if (pressed) BarWorld.Tip(); return true; }
             if (held != null || glass >= 0)
             {
-                // Looking at the counter one sets the glass down; looking elsewhere one drinks.
-                int carried = glass >= 0 ? glass : held.Kind; if (!CocktailKind.Is(carried)) return false; int place = BarTop.FreeAt(behind && BarWorld.MayMix, out bool slide); if (place < 0 || GoodsStage.Offering) return false;
-                hint = name + "   " + (slide ? L.T("Пустить бокал по стойке") : L.T("Поставить на стойку")) + GoodsStage.Away(carried); if (pressed) BarWorld.Serve(place, slide); return true;
+                // What the eyes rest on decides (RED's bartender, 1 Jan): on the counter one sets the glass down, whoever stands behind it; on a guest one treats him; elsewhere one drinks.
+                int carried = glass >= 0 ? glass : held.Kind; if (!CocktailKind.Is(carried)) return false; bool works = behind && BarWorld.MayMix; if (Giving(held)) return true;
+                int place = BarTop.FreeAt(works, out bool slide); if (place >= 0 && glass >= 0) BarGlasses.OverCounter(); bool someone = GoodsStage.Offering, counter = BarTop.OnCounter();
+                if (place < 0 || someone && !counter)
+                {
+                    // (What a guest waits for is not drunk by whoever mixed it, as long as it can be given or set down.)
+                    if (!works || !counter && !(someone && BarWorld.Wanted(carried))) return ours;
+                    if (pressed) { ours = true; heldFor = 0; } else if (ours && heldFor >= 0) heldFor += Mathf.Min(Time.unscaledDeltaTime, .1f);
+                    if (counter) { hint = L.T("Здесь уже стоит бокал") + GoodsStage.Away(carried); return true; }
+                    hint = GoodsStage.TreatHint(key, L.T("Угостить коктейлем")) + GoodsStage.Away(carried); if (ours && heldFor >= GoodsStage.Grace) { heldFor = -1; giveTo = GoodsStage.Treats; giveKind = carried; giveTill = Time.unscaledTime + 2; if (glass >= 0) Goods.Glass(false); } return true;
+                }
+                hint = name + "   " + (slide ? L.T("Пустить бокал по стойке") : L.T("Поставить на стойку")) + GoodsStage.Away(carried); if (pressed) { ours = true; heldFor = -1; BarWorld.Serve(place, slide); } return true;
             }
             if (NativeProps.InHand >= 0) return false;
             int at = BarTop.Looked(out int whom, out int what);
@@ -67,6 +78,12 @@ namespace StarlightCabaret
             if (GoodsStage.Mine.Hand == null && !behind && Bar.Seat()) return false;      // (who looks at a stool wants to sit)
             if (!behind && Looks(BarWorld.Menu + Vector3.up * .10f, 3.2f, .955f)) { hint = name + "   " + L.T("Меню"); if (pressed) EveningDevice.Raise(); return true; }
             return false;
+        }
+        /// The glass on its way to a guest. One of the world's is first taken as in 2.37, and the world lets that go on only after a moment (0.35 s: Server/src/goods.rs goods_in_hand).
+        static bool Giving(GoodsOne held)
+        {
+            if (giveTo == 0) return false; if (Time.unscaledTime > giveTill) { giveTo = 0; return false; }
+            if (held != null && held.Kind == giveKind && GoodsStage.Instance.Since(held.Since) > .42f) { Goods.Give(giveTo); giveTo = 0; } return true;
         }
         /// How near the middle of the view (the card and the jar stand half a metre apart: the one looked at more is meant).
         static float Aim(Vector3 at) { var cam = Camera.main; return cam ? Vector3.Dot(cam.transform.forward, (at - cam.transform.position).normalized) : -1; }

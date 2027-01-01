@@ -9,3 +9,6 @@
 
 = Все бокалы сейчас на руках у гостей
 > All the glasses are with the guests just now
+
+= Секунду: бокал ещё в движении
+> One moment: the glass is still moving

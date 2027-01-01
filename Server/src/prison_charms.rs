@@ -69,7 +69,7 @@ impl BenchPlan {
         let [w, h, d] = self.solid;
         ColliderBuilder::cuboid(w * 0.5, h * 0.5, d * 0.5)
             .position(Pose::from_parts(centre + Vector::from_array(self.at) + Vector::Y * (h * 0.5), Rotation::from_rotation_y(self.yaw.to_radians())))
-            .collision_groups(door_groups(false)).friction(0.6).build()
+            .collision_groups(ground_groups()).friction(0.6).build()
     }
 }
 

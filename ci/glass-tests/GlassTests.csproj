@@ -9,6 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="$(GameManaged)/UnityEngine.CoreModule.dll" />
-    <Compile Include="../../Mod/GlassFill.cs;../../Mod/PropFrame.cs;../../Mod/DrinkPour.cs;../../Mod/DrinkLiquidShape.cs;../../Mod/CocktailShapes.cs" LinkBase="Mod" />
+    <Compile Include="../../Mod/GlassFill.cs;../../Mod/PropFrame.cs;../../Mod/GlassHold.cs;../../Mod/DrinkPour.cs;../../Mod/DrinkLiquidShape.cs;../../Mod/CocktailShapes.cs" LinkBase="Mod" />
   </ItemGroup>
 </Project>

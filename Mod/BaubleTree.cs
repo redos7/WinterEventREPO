@@ -29,7 +29,7 @@ namespace StarlightCabaret
         internal static void Tick(GoodsStage stage, VenueModel hall)
         {
             var list = NativeCabaretClient.World?["ornaments"]; if (list == null || !ShowArt.Ready) { if (hung.Count > 0) Clear(); return; } var tree = Tree(hall); if (!tree) return; var cam = Camera.main; if (!cam) return; float clock = ShowTime.Clock(stage), now = Time.unscaledTime;
-            if (!ReferenceEquals(list, from)) { from = list; Read((JArray)list, now); first = false; } if (hung.Count == 0) return; Mirror(cam, tree); BaubleNames.Tick();
+            if (!ReferenceEquals(list, from)) { from = list; Read((JArray)list, now); first = false; } if (hung.Count == 0) return; BaubleNames.Tick();
             var eye = cam.transform.position; bool near = (tree.position + Vector3.up * Mathf.Clamp(eye.y - tree.position.y, 0, GreatTreeForm.Tall) - eye).sqrMagnitude < 34 * 34; if (root.gameObject.activeSelf != near) root.gameObject.SetActive(near); if (!near) return;
             foreach (var h in hung.Values)
             {
@@ -80,18 +80,7 @@ namespace StarlightCabaret
         internal static string Whose(int seat) => all.TryGetValue(seat, out var h) ? Titles.Plain(h.Name) : "";
         internal static bool Own(int seat) => all.TryGetValue(seat, out var h) && h.Name == BaubleKind.MyName;
 
-        // What the glass mirrors: the hall itself, taken once from where the tree stands, a side a frame, and again when the evening has moved on.
-        static Camera lens; static RenderTexture cube; static int side = 6; static float taken = -999;
-        static void Mirror(Camera eye, Transform tree)
-        {
-            if (side >= 6) { if (Time.unscaledTime - taken < 45 || (tree.position - eye.transform.position).sqrMagnitude > 14 * 14) return; taken = Time.unscaledTime; side = 0; }
-            if (!cube) { cube = new RenderTexture(128, 128, 16, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { dimension = TextureDimension.Cube, useMipMap = true, autoGenerateMips = false, filterMode = FilterMode.Trilinear, name = "The hall in a bauble" }; cube.Create(); }
-            if (!lens) { lens = new GameObject("Bauble's eye").AddComponent<Camera>(); lens.enabled = false; lens.nearClipPlane = .25f; lens.farClipPlane = 60; lens.clearFlags = CameraClearFlags.SolidColor; lens.backgroundColor = new Color(.02f, .03f, .07f); lens.renderingPath = RenderingPath.Forward; lens.allowHDR = false; lens.allowMSAA = false; lens.useOcclusionCulling = false; }
-            // From just before the tree, on the hall's side: the glass looks away from its own fir.
-            var to = hallMiddle - tree.position; to.y = 0; lens.transform.position = tree.position + to.normalized * (GreatTreeForm.Wide + .5f) + Vector3.up * 2.2f; lens.cullingMask = eye.cullingMask & ~(1 << 5); lens.RenderToCubemap(cube, 1 << side); if (++side == 6) { cube.GenerateMips(); BaubleLook.Hall = cube; for (int f = 0; f < BaubleLook.Forms; f++) { BaubleLook.Glass(f); BaubleLook.Glass(f, true); } }
-        }
-        static readonly Vector3 hallMiddle = new(0, 0, -68);
-        internal static void Clear() { all.Clear(); foreach (var h in hung.Values) if (h.Top) Object.Destroy(h.Top.gameObject); hung.Clear(); from = null; if (root) Object.Destroy(root.gameObject); root = null; if (lens) Object.Destroy(lens.gameObject); if (cube) { cube.Release(); Object.Destroy(cube); cube = null; BaubleLook.Hall = null; } side = 6; taken = -999; BaubleNames.Clear(); }
+        internal static void Clear() { all.Clear(); foreach (var h in hung.Values) if (h.Top) Object.Destroy(h.Top.gameObject); hung.Clear(); from = null; if (root) Object.Destroy(root.gameObject); root = null; BaubleNames.Clear(); }
     }
 
     /// Names in gold letters: written once each into one sheet all baubles share.
@@ -103,7 +92,7 @@ namespace StarlightCabaret
         internal static void Tick()
         {
             if (asked.Count == 0) return; string who = asked.Dequeue(); if (!cells.TryGetValue(who, out int k)) return;
-            if (!sheet) { sheet = new RenderTexture(Wide, Tall, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear) { useMipMap = true, autoGenerateMips = false, filterMode = FilterMode.Trilinear, name = "Names on baubles" }; sheet.Create(); var was = RenderTexture.active; RenderTexture.active = sheet; GL.Clear(false, true, Color.black); RenderTexture.active = was; BaubleLook.NameSheet = sheet; }
+            if (!sheet) { sheet = new RenderTexture(Wide, Tall, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear) { useMipMap = true, autoGenerateMips = false, filterMode = FilterMode.Trilinear, name = "Names on baubles" }; sheet.Create(); var was = RenderTexture.active; RenderTexture.active = sheet; GL.Clear(false, true, Color.black); RenderTexture.active = was; BaubleLook.NameSheet = sheet; for (int f = 0; f < BaubleLook.Forms; f++) { BaubleLook.Glass(f); BaubleLook.Glass(f, true); } /* (glass made before the sheet was) */ }
             if (!pen)
             {
                 pen = new GameObject("Brush").AddComponent<Camera>(); pen.enabled = false; pen.transform.position = Vector3.down * 460; pen.orthographic = true; pen.orthographicSize = .5f; pen.nearClipPlane = .1f; pen.farClipPlane = 5; pen.cullingMask = 1 << Layer; pen.clearFlags = CameraClearFlags.SolidColor; pen.backgroundColor = Color.black; pen.allowHDR = pen.allowMSAA = false; pen.renderingPath = RenderingPath.Forward;
